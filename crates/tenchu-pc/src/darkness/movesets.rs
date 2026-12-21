@@ -22,14 +22,17 @@ pub struct Style {
     hits: Vec<(u16, motions::Hit)>,
 }
 
-const NAMES: [&str; 3] = ["Rikimaru", "Ayame", "Tesshu"];
+const NAMES: [&str; 4] = ["Rikimaru", "Ayame", "Tesshu", "Tatsumaru"];
 const WOH_IDS: [&str; 3] = ["woh:rikimaru", "woh:ayame", "woh:tesshu"];
-const IDS: [&str; 3] = ["rfd:rikimaru", "rfd:ayame", "rfd:tesshu"];
+const IDS: [&str; 4] = ["rfd:rikimaru", "rfd:ayame", "rfd:tesshu", "rfd:tatsumaru"];
 
 pub fn for_body(id: &str) -> Option<&'static str> {
+    if id == "pack:rfd/bs01" {
+        return Some(IDS[3]);
+    }
     if let Some(offset) = id.strip_prefix("pack:woh/") {
         let name = super::catalog::ps2::name(usize::from_str_radix(offset, 16).ok()?)?;
-        return NAMES
+        return NAMES[..WOH_IDS.len()]
             .iter()
             .position(|hero| name.split(" · ").next() == Some(hero))
             .map(|i| WOH_IDS[i]);
@@ -38,7 +41,7 @@ pub fn for_body(id: &str) -> Option<&'static str> {
 }
 
 pub fn load(disc: &Disc<impl ReadAt>) -> Result<Vec<Style>> {
-    motions::load(disc)?
+    motions::combat_styles(disc)?
         .iter()
         .map(|hero| convert(hero, super::Edition::of(disc)))
         .collect()
@@ -54,7 +57,9 @@ fn actions(index: usize, action: u16) -> &'static [i16] {
         8 => &[MOT_MOVE_BACK, MOT_CHASE_BACK],
         0x87 => &[MOT_SQUAT],
         0x74 => &[MOT_ATTACK],
-        0x75 if index == 2 => &[MOT_ATTACK_SLASH2],
+        0x75 if index >= 2 => &[MOT_ATTACK_SLASH2],
+        0x76 if index == 3 => &[MOT_ATTACK_SLASH3],
+        0x77 if index == 3 => &[MOT_ATTACK_LUNGE],
         0x76 => &[MOT_ATTACK_SLASH2],
         0x78 => &[MOT_ATTACK_SLASH3],
         0x73 => &[MOT_ATTACK_LUNGE],
@@ -67,7 +72,7 @@ fn convert(hero: &Hero, edition: super::Edition) -> Result<Style> {
     let base = 0x1000 + hero.index as i16 * 0x100;
     let mut character = Character {
         kind: base,
-        weapon: [kind::NINJA, kind::KODATI, kind::FIST][hero.index],
+        weapon: [kind::NINJA, kind::KODATI, kind::FIST, kind::FIST][hero.index],
         turn: (hero.turn * 4096. / std::f32::consts::TAU).round() as i16,
         health: 100,
         width: 0,
@@ -345,12 +350,12 @@ pub fn include(library: &mut Library, styles: &[Style]) -> Result<()> {
                     body.resource
                         == format!(
                             "tenchu2/actors/{}",
-                            ["rikia", "ayamea", "tatua"][style.index]
+                            ["rikia", "ayamea", "tatua", "tatua"][style.index]
                         )
                 })
             })
             .ok_or("Connect a T1 or T2 player library to prepare imported combat styles")?;
-        let equipment = if style.index == 2 {
+        let equipment = if style.index >= 2 {
             Equipment {
                 draw: Draw::Fixed,
                 attachments: Vec::new(),
@@ -381,7 +386,8 @@ pub fn include(library: &mut Library, styles: &[Style]) -> Result<()> {
         let mut attacks = Vec::new();
         for &(action, hit) in &style.hits {
             let next = match (style.index, action) {
-                (2, 0x74) | (0 | 1, 0x74) => Some(MOT_ATTACK_SLASH2),
+                (_, 0x74) => Some(MOT_ATTACK_SLASH2),
+                (3, 0x75) => Some(MOT_ATTACK_SLASH3),
                 (0 | 1, 0x76) => Some(MOT_ATTACK_SLASH3),
                 _ => None,
             };
@@ -406,8 +412,8 @@ pub fn include(library: &mut Library, styles: &[Style]) -> Result<()> {
                     end: hit.end,
                     combo: hit.combo.map_or(0, |[a, b]| (a + b) / 2),
                     steering: 0,
-                    trail_start: if style.index == 2 { 0 } else { hit.start },
-                    trail_end: if style.index == 2 { 0 } else { hit.end },
+                    trail_start: if style.index >= 2 { 0 } else { hit.start },
+                    trail_end: if style.index >= 2 { 0 } else { hit.end },
                 },
                 ImportedAttack {
                     contacts,
@@ -430,11 +436,11 @@ pub fn include(library: &mut Library, styles: &[Style]) -> Result<()> {
         });
         bodies.push(Body {
             id: if style.edition == super::Edition::Xbox {
-                IDS
+                IDS[style.index]
             } else {
-                WOH_IDS
-            }[style.index]
-                .into(),
+                WOH_IDS[style.index]
+            }
+            .into(),
             name: format!("{} · {}", NAMES[style.index], style.edition.name()),
             resource: format!("darkness/movesets/{}", NAMES[style.index]),
             parts: source.parts.clone(),

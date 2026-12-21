@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Return from Darkness** disc owners can choose Tatsumaru’s movement and
+  unarmed attacks in Gaisen and native Tenchu 2. The first three strikes
+  form a combo and the finishing blow uses the lunge slot. Scripted boss
+  grabs and throws are outside this style.
 - Gameplay presets now choose normal-speed cutscenes with audio in all
   three games. Re-enable 4× for the three guard presets under **Simulation**.
   If an earlier setting speeds through scenes, choose **Restore 1× with

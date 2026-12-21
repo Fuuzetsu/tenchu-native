@@ -306,7 +306,14 @@ mod tests {
         let disc =
             crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
         let library = Library::load(&gaisen).unwrap();
-        assert_eq!(library.extra_movesets.len(), 3);
+        assert_eq!(
+            library.extra_movesets.len(),
+            if library.style("rfd:rikimaru").is_some() {
+                4
+            } else {
+                3
+            }
+        );
         let mut donor = super::super::models::donor(&gaisen).unwrap();
         for sequence in [9, 119, 191] {
             for (style_index, body) in library.extra_movesets.iter().enumerate() {
@@ -338,20 +345,28 @@ mod tests {
                     .unwrap();
                 let before = session.capture_state().unwrap();
                 let start = session.world.actors[owner].actor.position;
-                for _ in 0..30 {
-                    session.step(tenchu_core::tenchu2::input::UP).unwrap();
-                }
-                let player = &session.world.actors[owner].actor;
-                assert_eq!(player.motion.action, 0x103);
-                assert!(player.motion.loops >= 1);
-                assert_ne!(player.position, start);
-                let clip = &session.assets.resources.clips[&player.motion.clip.unwrap()];
+                // A nearby attacker can interrupt the longer BS01 walk. Restore the
+                // unmodified checkpoint before exercising attacks below.
+                session.world.ai.ignore_player = true;
                 let source = body.imported_moveset.as_ref().unwrap();
                 let stride = source
                     .clips
                     .iter()
                     .find(|c| c.id == source.character.kind + 2)
                     .unwrap();
+                for _ in 0..(stride.duration + 6).max(30) {
+                    session.world.actors[owner].actor.hit = None;
+                    session.step(tenchu_core::tenchu2::input::UP).unwrap();
+                }
+                let player = &session.world.actors[owner].actor;
+                assert_eq!(
+                    player.motion.action, 0x103,
+                    "{sequence} {} stride {}",
+                    body.id, stride.duration
+                );
+                assert!(player.motion.loops >= 1);
+                assert_ne!(player.position, start);
+                let clip = &session.assets.resources.clips[&player.motion.clip.unwrap()];
                 assert_eq!(clip.root, stride.root);
                 assert_eq!(clip.forward_speed, stride.forward_speed);
                 session.restore_state(&before).unwrap();
@@ -367,7 +382,7 @@ mod tests {
                     "{sequence}, {}: {actions:?}",
                     body.id
                 );
-                if style_index < 2 {
+                if style_index != 2 {
                     assert!(
                         actions.contains(&0x904),
                         "{sequence}, {}: {actions:?}",

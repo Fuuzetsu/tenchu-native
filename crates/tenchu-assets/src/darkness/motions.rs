@@ -334,7 +334,7 @@ pub struct Hero {
 // lists in the supported retail DEFAULT.XBE.
 const DEFINITIONS: [usize; 3] = [0x4bfa40, 0x4c28b8, 0x4c4468];
 const COMBOS: [usize; 3] = [0x4bd870, 0x4c19c0, 0x4c3a78];
-const ATTACKS: [&[(u16, usize)]; 3] = [
+const ATTACKS: [&[(u16, usize)]; 4] = [
     &[
         (0x74, 0x4be318),
         (0x76, 0x4be3a0),
@@ -350,6 +350,13 @@ const ATTACKS: [&[(u16, usize)]; 3] = [
         (0x8d, 0x4c2230),
     ],
     &[(0x74, 0x4c3b20), (0x75, 0x4c3b90), (0x8d, 0x4c3e70)],
+    // Type 24 BS01 opening, second, third and last unarmed hits.
+    &[
+        (0x74, 0x44f170),
+        (0x75, 0x44f1e0),
+        (0x76, 0x44f238),
+        (0x77, 0x44f290),
+    ],
 ];
 
 fn bank_name(id: u16) -> Result<&'static str> {
@@ -357,6 +364,7 @@ fn bank_name(id: u16) -> Result<&'static str> {
         2 => "pl00/pl00.v2",
         6 => "pl01/pl01.v2",
         9 => "pl02/pl02.v2",
+        15 => "bs01/bs01.v2",
         84 => "comon/cmot.v2",
         85 => "comon/fnmot.v2",
         86 => "comon/mnmot.v2",
@@ -365,6 +373,14 @@ fn bank_name(id: u16) -> Result<&'static str> {
 }
 
 pub fn load(disc: &Disc<impl ReadAt>) -> Result<Vec<Hero>> {
+    load_actors(disc, false)
+}
+
+pub fn combat_styles(disc: &Disc<impl ReadAt>) -> Result<Vec<Hero>> {
+    load_actors(disc, true)
+}
+
+fn load_actors(disc: &Disc<impl ReadAt>, include_boss: bool) -> Result<Vec<Hero>> {
     if !disc.is_xbox() {
         return ps2::load(disc);
     }
@@ -372,9 +388,14 @@ pub fn load(disc: &Disc<impl ReadAt>) -> Result<Vec<Hero>> {
     let archive = Archive::open(disc, "MEDIA/M.CON")?;
     let mut archives = BTreeMap::new();
     let mut heroes = Vec::new();
-    for (index, definition) in DEFINITIONS.into_iter().enumerate() {
+    let boss = include_boss.then_some(data_offset(0x45f390)?);
+    for (index, definition) in DEFINITIONS.into_iter().chain(boss).enumerate() {
         let definition = slice(&executable, definition, 0x50)?;
-        let model = format!("pl0{index}");
+        let model = if index == 3 {
+            "bs01".to_owned()
+        } else {
+            format!("pl0{index}")
+        };
         let rig = characters::rig(&archive.read(disc, &format!("{model}/{model}.s4"))?)?;
         let table = data_offset(u32_le(definition, 0x1c)?)?;
         let mut actions = vec![0, 2, 3, 4, 6, 8, 0x87];
@@ -400,7 +421,12 @@ pub fn load(disc: &Disc<impl ReadAt>) -> Result<Vec<Hero>> {
                 .position(|&(a, _)| a == action)
                 .map(|i| {
                     let combo = if i + 1 < if index == 2 { 2 } else { 3 } {
-                        let window = slice(&executable, COMBOS[index] + i * 6, 6)?;
+                        let offset = if index == 3 {
+                            data_offset([0x472ec4, 0x472ecc][i])?
+                        } else {
+                            COMBOS[index] + i * 6
+                        };
+                        let window = slice(&executable, offset, 6)?;
                         Some([(i16_le(window, 0)? + 1) / 2, (i16_le(window, 2)? - 1) / 2])
                     } else {
                         None

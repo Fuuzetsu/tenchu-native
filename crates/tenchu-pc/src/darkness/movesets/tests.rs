@@ -77,7 +77,14 @@ fn darkness_combos_hit_t1_guards() {
     use tenchu_core::{ids::ATTR_WEAPON_DRAWN, input::SQUARE};
     let assets = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
     let library = Library::load(&assets).unwrap();
-    assert_eq!(library.extra_movesets.len(), 3);
+    assert_eq!(
+        library.extra_movesets.len(),
+        if library.style("rfd:rikimaru").is_some() {
+            4
+        } else {
+            3
+        }
+    );
     for hero in 0..2 {
         for (index, body) in library.extra_movesets.iter().enumerate() {
             let mut game = crate::session::Options {
@@ -101,7 +108,12 @@ fn darkness_combos_hit_t1_guards() {
                 .unwrap();
             let mut walking: tenchu_core::game::Game =
                 postcard::from_bytes(&postcard::to_allocvec(&game).unwrap()).unwrap();
-            for _ in 0..30 {
+            let stride = source
+                .clips
+                .iter()
+                .find(|c| c.id == source.character.kind + 2)
+                .unwrap();
+            for _ in 0..(stride.duration + 6).max(30) {
                 walking.step(tenchu_core::input::UP).unwrap();
             }
             let motion = &walking.player().motion;
@@ -113,7 +125,7 @@ fn darkness_combos_hit_t1_guards() {
             let yaw = game.player().rotation[1];
             let forward = game
                 .math
-                .velocity(yaw, if index == 2 { 650 } else { 1000 }, 0);
+                .velocity(yaw, if index >= 2 { 650 } else { 1000 }, 0);
             let definition = game
                 .mission
                 .characters
@@ -148,7 +160,7 @@ fn darkness_combos_hit_t1_guards() {
                 "{} on {hero}: {actions:?}",
                 body.id
             );
-            if index < 2 {
+            if index != 2 {
                 assert!(
                     actions.contains(&MOT_ATTACK_SLASH3),
                     "{} on {hero}: {actions:?}",
@@ -235,4 +247,34 @@ fn darkness_foot_travel() {
             assert!(error < limit, "excessive longitudinal foot drift: {error}");
         }
     }
+}
+
+#[test]
+#[ignore = "requires TENCHU_RFD_DISC"]
+fn tatsumaru_tracks_and_bs01_hit_windows() {
+    let disc =
+        crate::source::open_disc(std::env::var_os("TENCHU_RFD_DISC").unwrap().as_ref()).unwrap();
+    let styles = load(&disc).unwrap();
+    let boss = styles.iter().find(|s| s.index == 3).unwrap();
+    assert_eq!(for_body("pack:rfd/bs01"), Some("rfd:tatsumaru"));
+    let hits = boss
+        .hits
+        .iter()
+        .filter(|(id, _)| *id < 0xf0)
+        .map(|(id, h)| (*id, h.start, h.end, h.power, h.combo))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        hits,
+        vec![
+            (0x74, 5, 7, 5, Some([7, 11])),
+            (0x75, 5, 15, 6, Some([8, 17])),
+            (0x76, 10, 13, 10, None),
+            (0x77, 12, 15, 13, None),
+        ]
+    );
+    assert!(
+        boss.clips
+            .iter()
+            .all(|c| c.duration > 0 && c.bones.len() == 15)
+    );
 }

@@ -59,7 +59,7 @@ movement** off. You can also pick **Rikimaru**, **Ayame** or **Tesshu** from
 the active disc’s styles independently of your body. Turn on **Use
 player movement** to keep the host hero's movement with the imported attacks.
 
-The styles include standing, turns, forward and backward steps, forward
+The three hero styles include standing, turns, forward and backward steps, forward
 dash, crouching, melee chains and crouching attacks. Rikimaru and Ayame
 also have their forward lunge. Each walk repeats at a pace matched to the
 hero's stride. The attack poses, damage, contact frames and combo windows
@@ -67,6 +67,13 @@ come from the selected disc. Side and rear attacks turn the basic strike.
 Tesshu uses an unarmed two-hit chain. The host engine handles equipment,
 contacts, jumping, grappling, items and stealth kills. Paired moves,
 skill progression and special attacks are outside this import.
+
+With the Xbox **Return from Darkness** disc connected, Gaisen and native
+Tenchu 2 also offer **Tatsumaru**. The style uses the BS01 idle, steps,
+turns, run, crouch and unarmed attack tracks. The host’s three-hit chain
+plays the opening, second and third attacks. The lunge slot plays his
+finishing blow. The boss’s scripted grapples, throws and AI branches
+are outside this style. The PS2 disc supplies the three hero styles.
 
 ## Explore a stage
 

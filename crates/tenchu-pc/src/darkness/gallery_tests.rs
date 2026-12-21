@@ -112,7 +112,14 @@ fn darkness_motion_previews() {
     let heroes = tenchu_assets::darkness::motions::load(&disc).unwrap();
     let assets = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
     let library = Library::load(&assets).unwrap();
-    assert_eq!(library.extra_movesets.len(), 3);
+    assert_eq!(
+        library.extra_movesets.len(),
+        if library.style("rfd:rikimaru").is_some() {
+            4
+        } else {
+            3
+        }
+    );
     let output = std::env::var_os("TENCHU_RFD_REVIEW").map(std::path::PathBuf::from);
     if let Some(path) = &output {
         std::fs::create_dir_all(path).unwrap();

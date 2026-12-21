@@ -10730,3 +10730,15 @@ Imported draw and stow use the selected registration and its weapon event
 where available. The JP T2 disc gives Suzaku no 0700/0701 registrations
 and the related Tatsumaru track 163 has zero duration. Neither supplies
 a playable body-only weapon transition.
+
+## RFD Tatsumaru movement and strikes (2026-12-21)
+
+Checked the user's Xbox disc against tenchu-3-decomp f01592e, specifically
+config/symbols.txt and src/stage/{actor_types,boss_profiles,bs01_actions,
+bs01_events}.cpp. The type 24 profile at 0045f390 selects the BS01 rig
+and V2 bank 15. Actions 0074–0077 use event tables 0045ed10, 0045ed80,
+0045edd8 and 0045ee30. The first two combo windows start at 00472ec4 and
+00472ecc. The existing resource style importer converts these tracks for
+the two PS1 engines. It uses the host three-hit chain and puts the final
+strike in the lunge slot. Scripted grabs, victim actions and AI follow-ups
+stay outside this mapping. Original motion data is read at runtime.

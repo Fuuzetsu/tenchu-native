@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.62.2 — 2026-12-21
+
 - Return from Darkness reuses shadow maps as combat lights appear and fade,
   reducing stutters during fights. Modern lighting now adjusts shadow detail
   for distance and light radius, using the closer camera in split-screen.

@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.63.1 — 2026-12-21
+
 - **Return from Darkness → F1 → Player model** now has searchable tabs for
   the Xbox cast, Shinobi Gaisen and both editions of Tenchu 2. Preview
   the models from your own discs before applying them. Each local

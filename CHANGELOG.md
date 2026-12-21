@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.62.1 — 2026-12-21
+
 - Return from Darkness now decodes mission music one audio frame at a time.
   This fixes periodic **Sim + Audio** spikes that grew larger as a song
   played, including during fights in Retro mode.

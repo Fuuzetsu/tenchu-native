@@ -3,7 +3,7 @@
 ## Return from Darkness campaign progression
 
 Run the [Xbox](rfd.md) progression fixture from the repository root with
-your own game partition.
+your own Xbox ISO or XISO.
 
 ```sh
 TENCHU_RFD_DISC="/path/to/Return from Darkness.iso" \

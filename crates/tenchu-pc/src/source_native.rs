@@ -11,7 +11,7 @@ use tenchu_assets::{ReadAt, Result, cache::PAGE_SIZE, check_span, cue, disc::Dis
 pub(crate) mod archive;
 pub use archive::resolve_disc;
 pub const DISC_EXTENSIONS: &[&str] = &[
-    "cue", "bin", "iso", "zip", "tar", "gz", "tgz", "zst", "tzst", "xz", "txz",
+    "cue", "bin", "iso", "xiso", "zip", "tar", "gz", "tgz", "zst", "tzst", "xz", "txz",
 ];
 
 pub struct DiscSource {

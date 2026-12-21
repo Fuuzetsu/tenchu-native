@@ -146,7 +146,7 @@ fn android_main(app: AndroidApp) {
             .map_err(|e| format!("Import your disc in the launcher: {e}"))?;
         let path = PathBuf::from(disc.trim());
         if xbox {
-            startup_log("Opening Return from Darkness game partition");
+            startup_log("Opening Return from Darkness disc image");
             let disc = crate::source::open_disc(&path)?;
             tenchu_rfd::verify(&disc)?;
             return crate::window::darkness::run_with_loop(

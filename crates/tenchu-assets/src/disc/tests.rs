@@ -40,6 +40,94 @@ fn image() -> Vec<u8> {
     data
 }
 
+// Sparse fixture with a valid ISO-9660 volume in front of the Xbox volume.
+struct XboxDvd {
+    video: Vec<u8>,
+    game: Vec<u8>,
+}
+
+impl ReadAt for XboxDvd {
+    fn byte_len(&self) -> u64 {
+        0x1830_0000 + self.game.byte_len()
+    }
+
+    fn read_exact_at(&self, offset: u64, output: &mut [u8]) -> Result<()> {
+        if let Some(at) = offset.checked_sub(0x1830_0000) {
+            self.game.read_exact_at(at, output)
+        } else if offset >= self.video.byte_len() {
+            output.fill(0);
+            Ok(())
+        } else {
+            self.video.read_exact_at(offset, output)
+        }
+    }
+}
+
+fn xbox_dvd() -> XboxDvd {
+    let mut game = vec![0; 36 * 2048];
+    let header = &mut game[32 * 2048..33 * 2048];
+    header[..20].copy_from_slice(b"MICROSOFT*XBOX*MEDIA");
+    header[2048 - 20..].copy_from_slice(b"MICROSOFT*XBOX*MEDIA");
+    header[20..24].copy_from_slice(&33u32.to_le_bytes());
+    header[24..28].copy_from_slice(&2048u32.to_le_bytes());
+    let file = &mut game[33 * 2048..];
+    file[4..8].copy_from_slice(&34u32.to_le_bytes());
+    file[8..12].copy_from_slice(&2050u32.to_le_bytes());
+    file[13] = 11;
+    file[14..25].copy_from_slice(b"default.xbe");
+    file[4094..4098].copy_from_slice(b"test");
+    XboxDvd {
+        video: image(),
+        game,
+    }
+}
+
+#[test]
+fn xbox_partition_takes_precedence_over_dvd_video_and_keeps_relative_extents() {
+    let partition = Disc::detect(xbox_dvd().game).unwrap();
+    assert_eq!(partition.start_sector(), 0);
+    let file = partition.find("DEFAULT.XBE").unwrap();
+    assert_eq!(partition.file(&file).read(2046, 4).unwrap(), b"test");
+    for disc in [
+        Disc::detect(xbox_dvd()).unwrap(),
+        Disc::open(xbox_dvd(), SectorFormat::Iso, 0).unwrap(),
+    ] {
+        assert!(disc.is_xbox());
+        assert_eq!(disc.start_sector(), 198144);
+        assert_eq!(disc.byte_len(), partition.byte_len());
+        let file = disc.find("DEFAULT.XBE").unwrap();
+        assert_eq!(disc.file(&file).read(2046, 4).unwrap(), b"test");
+        assert!(disc.find("DATA.VOL").is_err());
+    }
+}
+
+#[test]
+fn damaged_xbox_partition_cannot_fall_back_to_video_or_read_past_the_game() {
+    let mut disc = xbox_dvd();
+    disc.game[33 * 2048 - 1] = 0;
+    assert!(Disc::detect(disc).is_err());
+    let mut disc = xbox_dvd();
+    disc.game.truncate(35 * 2048);
+    assert!(Disc::detect(disc).unwrap().find("DEFAULT.XBE").is_err());
+    let mut disc = xbox_dvd();
+    disc.game.truncate(33 * 2048);
+    assert!(Disc::detect(disc).is_err());
+}
+
+#[test]
+fn rebuilt_xbox_iso_keeps_iso9660_directory_records() {
+    let mut data = image();
+    let row = record(b"DEFAULT.XBE;1", 21, 5000, false);
+    data[20 * 2048..21 * 2048].fill(0);
+    data[20 * 2048..][..row.len()].copy_from_slice(&row);
+    data[21 * 2048..][..4].copy_from_slice(b"XBEH");
+    let disc = Disc::detect(data).unwrap();
+    assert!(disc.is_xbox());
+    let entry = disc.find("default.xbe").unwrap();
+    assert_eq!(disc.file(&entry).read(0, 4).unwrap(), b"XBEH");
+    assert!(!Disc::detect(image()).unwrap().is_xbox());
+}
+
 #[test]
 fn cooked_and_raw_images_read_identically_across_sector_boundaries() {
     let cooked = image();

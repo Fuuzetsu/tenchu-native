@@ -4,18 +4,22 @@ use std::collections::BTreeSet;
 
 const SIGNATURE: &[u8; 20] = b"MICROSOFT*XBOX*MEDIA";
 const DESCRIPTOR: u64 = 32 * BLOCK;
+// A full original Xbox DVD (XGD1) has a video partition before the game.
+const XGD1_START: u64 = 0x30600;
 
-pub(super) fn present(source: &impl ReadAt) -> bool {
-    let mut bytes = [0; 20];
-    source.read_exact_at(DESCRIPTOR, &mut bytes).is_ok() && &bytes == SIGNATURE
+pub(super) fn partition_sector(source: &impl ReadAt) -> Option<u64> {
+    [0, XGD1_START].into_iter().find(|sector| {
+        let offset = sector * BLOCK + DESCRIPTOR;
+        let mut bytes = [0; 20];
+        offset + bytes.len() as u64 <= source.byte_len()
+            && source.read_exact_at(offset, &mut bytes).is_ok()
+            && &bytes == SIGNATURE
+    })
 }
 
-pub(super) fn root(source: &impl ReadAt) -> Result<Option<Entry>> {
-    if !present(source) {
-        return Ok(None);
-    }
+pub(super) fn root(source: &impl ReadAt) -> Result<Entry> {
     let bytes = source.read(DESCRIPTOR, BLOCK as usize)?;
-    if !bytes.ends_with(SIGNATURE) {
+    if !bytes.starts_with(SIGNATURE) || !bytes.ends_with(SIGNATURE) {
         return Err("Incomplete Xbox volume descriptor".into());
     }
     let sector = u32_le(&bytes, 20)?;
@@ -24,12 +28,12 @@ pub(super) fn root(source: &impl ReadAt) -> Result<Option<Entry>> {
     if !(14..=0x40000).contains(&size) {
         return Err("Invalid Xbox root directory".into());
     }
-    Ok(Some(Entry {
+    Ok(Entry {
         name: "/".into(),
         sector,
         size,
         directory: true,
-    }))
+    })
 }
 
 pub(super) fn entries(data: &[u8], length: u64) -> Result<Vec<Entry>> {

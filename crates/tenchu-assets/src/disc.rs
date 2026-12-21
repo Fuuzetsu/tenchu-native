@@ -57,13 +57,20 @@ impl Entry {
     }
 }
 
+#[derive(PartialEq)]
+enum Volume {
+    Iso9660,
+    XboxIso9660,
+    Xdvdfs,
+}
+
 pub struct Disc<S> {
     source: S,
     format: SectorFormat,
     start_sector: u64,
     length: u64,
     root: Entry,
-    xbox: bool,
+    volume: Volume,
 }
 
 impl<S: ReadAt> Disc<S> {
@@ -79,7 +86,7 @@ impl<S: ReadAt> Disc<S> {
         let length = source.byte_len() / format.layout().0;
         let mut disc = Self {
             source,
-            xbox: false,
+            volume: Volume::Iso9660,
             format,
             start_sector,
             length: length
@@ -94,10 +101,13 @@ impl<S: ReadAt> Disc<S> {
             },
         };
         if format == SectorFormat::Iso
-            && let Some(root) = xdvdfs::root(&disc)?
+            && let Some(skip) = xdvdfs::partition_sector(&disc)
         {
-            disc.root = root;
-            disc.xbox = true;
+            // Every XDVDFS extent is relative to the start of the game.
+            disc.start_sector += skip;
+            disc.length -= skip * BLOCK;
+            disc.root = xdvdfs::root(&disc)?;
+            disc.volume = Volume::Xdvdfs;
             return Ok(disc);
         }
         for sector in 16..48 {
@@ -118,6 +128,12 @@ impl<S: ReadAt> Disc<S> {
                     if !disc.root.directory {
                         return Err("ISO root is not a directory".into());
                     }
+                    // A rebuilt Xbox image can store the game in ISO-9660 directories.
+                    if format == SectorFormat::Iso
+                        && disc.find("DEFAULT.XBE").is_ok_and(|file| !file.directory)
+                    {
+                        disc.volume = Volume::XboxIso9660;
+                    }
                     return Ok(disc);
                 }
                 255 => break,
@@ -128,8 +144,8 @@ impl<S: ReadAt> Disc<S> {
     }
 
     pub fn detect(source: S) -> Result<Self> {
-        if xdvdfs::present(&source) {
-            return Self::open(source, SectorFormat::Iso, 0);
+        if let Some(start) = xdvdfs::partition_sector(&source) {
+            return Self::open(source, SectorFormat::Iso, start);
         }
         for format in [
             SectorFormat::Iso,
@@ -156,7 +172,7 @@ impl<S: ReadAt> Disc<S> {
     }
 
     pub fn is_xbox(&self) -> bool {
-        self.xbox
+        self.volume != Volume::Iso9660
     }
 
     pub fn xa_sector(&self, sector: u32) -> Result<[u8; 2336]> {
@@ -182,7 +198,7 @@ impl<S: ReadAt> Disc<S> {
             return Err("Invalid or excessive ISO directory".into());
         }
         let data = self.file(directory).read(0, directory.size as usize)?;
-        if self.xbox {
+        if self.volume == Volume::Xdvdfs {
             return xdvdfs::entries(&data, self.length);
         }
         let mut entries = Vec::new();

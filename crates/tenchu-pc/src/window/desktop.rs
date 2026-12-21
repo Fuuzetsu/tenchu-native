@@ -55,7 +55,7 @@ impl Destination {
         #[cfg(not(target_os = "android"))]
         return Ok(rfd::FileDialog::new()
             .set_title(if self == Self::Darkness {
-                "Select Return from Darkness · Xbox game partition"
+                "Select Return from Darkness · Xbox ISO or XISO"
             } else {
                 "Select Shinobi Gaisen · SLPS-019.01"
             })

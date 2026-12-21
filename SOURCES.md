@@ -5037,8 +5037,11 @@ not require a fixed number of models.
 ## Xbox Return from Darkness resource import (2026-12-12)
 
 The source is the privately supplied Xbox game partition with XBE title ID
-`41560026`. The disc reader checks the XDVDFS descriptor at sector 32 before
-the ISO-9660 compatibility stub. The directory word links were cross-checked
+`41560026`. The disc reader checks for the XDVDFS descriptor at sector 32
+relative to either the image start or the Xbox game partition at sector
+`0x30600` before reading any ISO-9660 volume. See
+[XboxDev's full-disc layout notes](https://github.com/XboxDev/extract-xiso/issues/32)
+and [XDVDFS](https://xboxdevwiki.net/XDVDFS). The directory word links were cross-checked
 against the local `tenchu-3-decomp/tools/extract.py` and that project's
 research notes. The older PS2 importer in this repository and private
 `tenchu-native-wrath-assets` observations helped identify shared structures.
@@ -5049,7 +5052,10 @@ No code or media was copied from sibling repositories.
   the ISO. M.CON supplies S4 parts, skin indices, bind matrices, DDS textures,
   alternate palettes and the V2 tracks. The primary body packages and the
   gallery use the same identifiers. The S4 bind tree is in traversal order
-  while motion tracks are keyed by joint ID.
+  while motion tracks are keyed by joint ID. Cross-checked the four model
+  face counts against `tenchu-3-decomp/tools/check_mesh.py` and the disc.
+  The non-shadow materials of `pl01` contain 5,573 nondegenerate strip
+  triangles and eight triangle-list faces.
 - The supported DEFAULT.XBE's player records and action tables select the
   banks and speeds. Its melee events and combo tables supply attack frames
   and damage. These file offsets are specific to the checked build. Rig

@@ -58,7 +58,7 @@ public final class LauncherActivity extends Activity {
     setContentView(scroll);
     label("Tenchu Native", 26);
     label(
-        "Use your own Shinobi Gaisen disc (SLPS-019.01) or Return from Darkness Xbox game partition (XISO). No game assets are included.",
+        "Use your own Shinobi Gaisen disc (SLPS-019.01) or Return from Darkness Xbox ISO or XISO. No game assets are included.",
         16);
     status = label("", 16);
     button("Play Shinobi Gaisen", () -> play(false));
@@ -179,7 +179,7 @@ public final class LauncherActivity extends Activity {
   private void chooseDisc(boolean tenchu2) {
     new AlertDialog.Builder(this)
         .setTitle(tenchu2 ? "Connect another game / resource disc" : "Import Shinobi Gaisen")
-        .setItems(new String[] {"CUE/BIN folder", tenchu2 ? "ISO or ZIP/TAR archive" : "ZIP or TAR archive (gz/xz/zst supported)"},
+        .setItems(new String[] {"CUE/BIN folder", tenchu2 ? "ISO, XISO or ZIP/TAR archive" : "ZIP or TAR archive (gz/xz/zst supported)"},
             (dialog, index) -> {
               if (index == 0) {
                 status.setText("Choose a subfolder containing one CUE and its BIN files.");
@@ -460,11 +460,11 @@ public final class LauncherActivity extends Activity {
     if (name == null || name.contains("/") || name.contains("\\") || name.equals(".."))
       throw new IOException("Cannot read the archive filename");
     String lower = name.toLowerCase(Locale.ROOT);
-    boolean iso = tenchu2 && lower.endsWith(".iso");
+    boolean iso = tenchu2 && (lower.endsWith(".iso") || lower.endsWith(".xiso"));
     if (!(iso || lower.endsWith(".zip") || lower.endsWith(".tar") || lower.endsWith(".tar.gz")
         || lower.endsWith(".tgz") || lower.endsWith(".tar.xz") || lower.endsWith(".txz")
         || lower.endsWith(".tar.zst") || lower.endsWith(".tzst")))
-      throw new IOException(tenchu2 ? "Choose an ISO or ZIP/TAR archive" : "Choose a ZIP, TAR, TAR.GZ, TAR.XZ or TAR.ZST archive");
+      throw new IOException(tenchu2 ? "Choose an ISO, XISO or ZIP/TAR archive" : "Choose a ZIP, TAR, TAR.GZ, TAR.XZ or TAR.ZST archive");
     File folder = new File(getFilesDir(), (iso ? "tenchu2-disc-" : "disc-import-") + System.currentTimeMillis());
     if (!folder.mkdir()) throw new IOException("Cannot create import directory");
     boolean complete = false;

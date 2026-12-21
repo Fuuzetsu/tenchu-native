@@ -3,8 +3,8 @@
 To play the Xbox campaign, see [Return from Darkness](rfd.md). It runs
 with the Xbox disc alone. This page covers using resources in other games.
 
-Connect your own **Return from Darkness** Xbox game-partition ISO (XISO,
-title ID `41560026`) or **Wrath of Heaven** USA PS2 ISO (SLUS-20397).
+Connect your own **Return from Darkness** Xbox ISO or XISO (title ID
+`41560026`) or **Wrath of Heaven** USA PS2 ISO (SLUS-20397).
 Shinobi Gaisen supplies the base game. The native T2 engine also needs
 the Japanese Tenchu 2 disc.
 
@@ -16,12 +16,12 @@ the Japanese Tenchu 2 disc.
 ## Connect a disc
 
 - On desktop, open **F6 → Connect another disc… → Browse…** and select the
-  ISO. You can also paste the path and choose **Connect**. Keep the file
+  image. You can also paste the path and choose **Connect**. Keep the file
   available for future sessions.
 - On Android, follow the [disc import instructions](android.md#return-from-darkness-and-wrath-of-heaven).
-  The launcher keeps a private copy. Allow about 2.2 GiB for Xbox or 3.7 GiB
-  for PS2 and extra space for archives. The archive limit is 5 GiB before
-  and after unpacking.
+  The launcher keeps a private copy. Allow about 7.3 GiB for a full Xbox
+  disc, 2.2 GiB for the trimmed Xbox game or 3.7 GiB for PS2. Archives need
+  extra space. The limit is 8 GiB both before and after unpacking.
 
 Choose **Back to launcher** after connecting. In **F6 → Game**, choose
 **Return from Darkness** or **Wrath of Heaven** to open its stage controls.

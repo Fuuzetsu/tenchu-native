@@ -1,7 +1,7 @@
 Tenchu Native — Linux
 
 Extract the whole archive. Run ./tenchu-native and choose
-your own Return from Darkness Xbox game-partition ISO (XISO, 41560026)
+your own Return from Darkness Xbox ISO or XISO (41560026)
 or Shinobi Gaisen CUE (SLPS-019.01). Each game runs with its own disc.
 
 To start directly from a terminal, run either command.

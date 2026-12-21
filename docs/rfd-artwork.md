@@ -2,7 +2,7 @@
 
 On desktop and Android, open **F1 → Visual assets → Return from Darkness
 HD artwork** and choose **Download and install**. Turn on **Replacement
-artwork**. You still need a supported Xbox game partition.
+artwork**. You still need a supported Xbox disc image.
 
 Use game **v0.62.0 or later** with
 [rfd-artwork-v3](https://github.com/Fuuzetsu/tenchu-native/releases/tag/rfd-artwork-v3).
@@ -36,7 +36,7 @@ remains a separate setting.
 
 ## Find the images
 
-Run this command with your Xbox game partition and a new or empty
+Run this command with your Xbox ISO or XISO and a new or empty
 directory. Keep the exported game files private.
 
 ```sh

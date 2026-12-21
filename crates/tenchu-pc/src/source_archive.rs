@@ -12,8 +12,8 @@ use std::{
 };
 use tenchu_assets::{Result, cue};
 
-// Allow a single-layer PS2 DVD image plus archive overhead.
-const MAX_BYTES: u64 = 5 * 1024 * 1024 * 1024;
+// A full original Xbox DVD takes about 7.3 GiB before archive overhead.
+const MAX_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 const MAX_FILES: usize = 4096;
 const READY: &str = ".tenchu-disc-ready";
 
@@ -121,7 +121,7 @@ pub fn resolve_disc(path: &Path) -> Result<PathBuf> {
     let mut file = File::open(&path).map_err(|e| e.to_string())?;
     let metadata = file.metadata().map_err(|e| e.to_string())?;
     if metadata.len() > MAX_BYTES {
-        return Err("Disc archive exceeds 5 GiB".into());
+        return Err("Disc archive exceeds 8 GiB".into());
     }
     let stamp = Stamp {
         path,
@@ -179,7 +179,7 @@ fn find_disc(root: &Path) -> Result<PathBuf> {
                     .as_deref()
                 {
                     Some("cue") => cues.push(path),
-                    Some("bin" | "iso") => images.push(path),
+                    Some("bin" | "iso" | "xiso") => images.push(path),
                     _ => {}
                 }
             }
@@ -188,7 +188,7 @@ fn find_disc(root: &Path) -> Result<PathBuf> {
     let mut choices = if cues.is_empty() { images } else { cues };
     match choices.len() {
         1 => Ok(choices.remove(0)),
-        0 => Err("No CUE/BIN or ISO found in the disc folder/archive".into()),
+        0 => Err("No CUE/BIN, ISO or XISO found in the disc folder/archive".into()),
         _ => Err("More than one disc found. Choose its CUE explicitly, or use a folder/archive containing one disc".into()),
     }
 }
@@ -310,7 +310,7 @@ impl Extractor<'_> {
             .checked_add(size)
             .ok_or("Disc archive size overflow")?;
         if self.total > MAX_BYTES || (directory && size != 0) {
-            return Err("Disc archive exceeds 5 GiB or has invalid directory data".into());
+            return Err("Disc archive exceeds 8 GiB or has invalid directory data".into());
         }
         let target = self.root.join(path);
         if directory {

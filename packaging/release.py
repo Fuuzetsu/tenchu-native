@@ -77,7 +77,7 @@ def release_notes(root, ref):
 
     body += (
         "\n\nBring your own disc. No original game assets are included.\n\n"
-        "- **Return from Darkness** runs on its own with your Xbox game-partition ISO (XISO, `41560026`). "
+        "- **Return from Darkness** runs on its own with your full Xbox ISO or XISO (`41560026`). "
         "Start the story from the Xbox title or use F6 for practice. Xbox Live is offline.\n"
         "- **Shinobi Gaisen** requires the SLPS-019.01 CUE and BIN files. "
         "Connect a Japanese Tenchu 2 disc for its campaign.\n\n"

@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Return from Darkness** now opens full Xbox ISOs directly, even when
+  DVD video comes first. Game-partition XISOs and rebuilt ISO-9660 images
+  with the same supported game files also work. Desktop and Android accept
+  `.xiso` files, and disc archives can now hold up to 8 GiB.
+
 ## 0.63.1 — 2026-12-21
 
 - **Return from Darkness → F1 → Player model** now has searchable tabs for

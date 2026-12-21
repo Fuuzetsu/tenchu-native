@@ -3,11 +3,12 @@
 ## Start the Xbox game
 
 On Windows or Linux, open **tenchu-native** and select your own **Return
-from Darkness** Xbox game-partition ISO (XISO, USA/Asia title ID `41560026`). Keep
-the file available. The launcher checks the disc layout and executable
-revision, then remembers the game. You can play with this disc alone.
+from Darkness** Xbox disc image (USA/Asia title ID `41560026`). You can
+use a full Xbox DVD image (ISO) or just the game partition (XISO). The
+launcher finds the game even when the disc starts with DVD video. Keep
+the file available. You can play with this disc alone.
 On [Android](android.md#play-return-from-darkness), choose **Play Return
-from Darkness**, import the ISO and tap **Play Return from Darkness** again.
+from Darkness**, import the image and tap **Play Return from Darkness** again.
 
 For an explicit desktop launch, run one of these commands from the game folder.
 
@@ -28,6 +29,12 @@ On desktop, run `tenchu-native verify "path/to/game.iso"` to check that
 specific image. The [Xbox title ID](https://mobcat.zip/XboxIDs/) for the
 supported USA/Asia release is `41560026`. Europe/Australia (`41560036`)
 and the Japanese release (`46530005`) have different IDs and are unsupported.
+
+The reader checks the contents of `.iso`, `.xiso.iso` and `.xiso` files.
+A rebuilt ISO-9660 image also works if it preserves `DEFAULT.XBE` at the
+root and the required media at their original paths. If the launcher finds
+only DVD video, check that your image includes the Xbox game partition.
+Renaming the file cannot restore missing data.
 
 The Rust game reads combat, mission and other tables from `DEFAULT.XBE`
 on your disc. The SHA-256 check covers its section mappings and the two

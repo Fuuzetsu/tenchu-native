@@ -46,10 +46,11 @@ Cross-target linting uses `nix develop .#android --command cargo clippy
 
 ## Play Return from Darkness
 
-Choose **Play Return from Darkness**. The first time, select **ISO or ZIP/TAR
-archive** and choose your Xbox game partition (XISO, title ID 41560026).
+Choose **Play Return from Darkness**. The first time, select **ISO, XISO
+or ZIP/TAR archive** and choose your Xbox disc image (title ID 41560026).
 Wait for the import to finish, then tap **Play Return from Darkness** again.
-Allow about 2.2 GiB for the disc plus temporary space for archive extraction.
+Allow about 7.3 GiB for a full Xbox ISO or 2.2 GiB for a trimmed XISO,
+plus temporary space for archive extraction.
 You can play with just this disc. At the title prompt, tap **Start** to
 continue or **Quick** to choose a practice mission. See the [Xbox guide](rfd.md)
 for campaign saves, co-op, rewind and compatibility.
@@ -264,9 +265,9 @@ toggles both packs; the Tenchu 2 disc is still required.
 
 ## Return from Darkness and Wrath of Heaven
 
-Choose **Import Xbox game or connect another disc… → ISO or ZIP/TAR archive**.
-Select the Xbox game partition (XISO) or the USA PS2 ISO. Allow about
-2.2 GiB for the Xbox copy and 3.7 GiB for the PS2 copy. Importing both
+Choose **Import Xbox game or connect another disc… → ISO, XISO or ZIP/TAR archive**.
+Select your Xbox disc image (ISO or XISO) or the USA PS2 ISO. Allow about
+7.3 GiB for a full Xbox copy, 2.2 GiB for a trimmed XISO or 3.7 GiB for PS2. Importing both
 keeps both files. Choose either game in **Quick → Game** to open its stages or reclaim
 the space for either game through **Manage discs…**. See the
 [resource disc guide](darkness-assets.md) for heroes, combat styles,

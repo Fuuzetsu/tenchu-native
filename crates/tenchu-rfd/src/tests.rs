@@ -62,7 +62,7 @@ fn disc_identity_checks_game_tables_and_accepts_equivalent_executables() -> Resu
     verify(&original)?;
     use sha2::Digest;
     use tenchu_assets::darkness;
-    let start = u64::from(original.find("DEFAULT.XBE")?.sector) * 2048;
+    let start = (original.start_sector() + u64::from(original.find("DEFAULT.XBE")?.sector)) * 2048;
     let changed = |offset| Disc::detect(Changed(disc()?, start + offset));
     // The reference disc and another compatible pressing can have different
     // file hashes even though all tables consumed by the Rust game match.

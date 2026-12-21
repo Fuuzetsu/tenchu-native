@@ -93,13 +93,13 @@ pub fn verify(disc: &Disc<impl ReadAt>) -> Result<()> {
 
 fn verified_executable(disc: &Disc<impl ReadAt>) -> Result<Vec<u8>> {
     if !disc.is_xbox() {
-        return Err("This image opened as a non-Xbox disc. Select the Xbox game partition (XISO) for Return from Darkness, title ID 41560026.".into());
+        return Err("This image opened as a non-Xbox disc. Select a full Xbox ISO or game-partition XISO for Return from Darkness (USA/Asia, 41560026).".into());
     }
     let exe = darkness::executable(disc)?;
     let actual = darkness::game_data_sha256(&exe)?;
     if actual != GAME_DATA_SHA256 {
         return Err(format!(
-            "Return from Darkness (USA/Asia, 41560026) detected. The game tables in DEFAULT.XBE differ from the supported revision. Check your game partition.\n\nGame data SHA-256\nFound {actual}\nExpected {GAME_DATA_SHA256}"
+            "Return from Darkness (USA/Asia, 41560026) detected. The game tables in DEFAULT.XBE differ from the supported revision. Check your disc image.\n\nGame data SHA-256\nFound {actual}\nExpected {GAME_DATA_SHA256}"
         ));
     }
     for name in [

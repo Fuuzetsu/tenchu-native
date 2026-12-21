@@ -9,7 +9,7 @@ use tenchu_assets::{Result, game::GameAssets};
 
 type Assets = GameAssets<source::DiscSource>;
 
-const DISC_HELP: &str = "Select your original Shinobi Gaisen disc (SLPS-019.01, Japan) or Return from Darkness Xbox game partition (41560026).\n\nFor Gaisen select the CUE with its BIN files nearby. For Return from Darkness select your Xbox ISO. Disc folders and ZIP, TAR, TAR.GZ, TAR.XZ or TAR.ZST archives are also accepted. Archives are unpacked once into your local cache. Game assets are not included. Tenchu 2 is an optional import after Gaisen starts.";
+const DISC_HELP: &str = "Select your original Shinobi Gaisen disc (SLPS-019.01, Japan) or Return from Darkness Xbox disc (USA/Asia, 41560026).\n\nFor Gaisen select the CUE with its BIN files nearby. For Return from Darkness select a full Xbox ISO or game-partition XISO. Disc folders and ZIP, TAR, TAR.GZ, TAR.XZ or TAR.ZST archives are also accepted. Archives are unpacked once into your local cache. Game assets are not included. Tenchu 2 is an optional import after Gaisen starts.";
 
 pub enum Game {
     Gaisen(Box<Assets>),
@@ -26,6 +26,9 @@ fn load_game(path: &Path) -> Result<Game> {
         if disc.is_xbox() {
             tenchu_rfd::verify(&disc)?;
             return Ok(Game::Darkness(disc));
+        }
+        if disc.find("VIDEO_TS").is_ok_and(|entry| entry.directory) {
+            return Err("Found DVD video but no Xbox game partition. Select a complete Xbox disc image or the game partition (XISO).".into());
         }
         let assets = GameAssets::open(disc)?;
         assets.verify_contents()?;
@@ -197,7 +200,7 @@ fn choose(problem: Option<&str>) -> Result<Option<(PathBuf, Game)>> {
     MessageDialog::new()
         .set_title("Tenchu Native — game disc required")
         .set_description(match problem {
-            Some(error) => format!("{error}\n\nChoose a different Gaisen CUE or Return from Darkness XISO. Cancelling keeps your saved paths."),
+            Some(error) => format!("{error}\n\nChoose a different Gaisen CUE or Return from Darkness ISO or XISO. Cancelling keeps your saved paths."),
             None => DISC_HELP.to_owned()
         })
         .show();
@@ -215,8 +218,7 @@ fn choose(problem: Option<&str>) -> Result<Option<(PathBuf, Game)>> {
             Err(error) => {
                 eprintln!("{error}");
                 show_error(&error);
-                title =
-                    "Disc unsupported or damaged — select a Gaisen CUE or Return from Darkness ISO";
+                title = "Disc unsupported or damaged — select a Gaisen CUE or Return from Darkness ISO or XISO";
             }
         }
     }

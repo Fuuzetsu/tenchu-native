@@ -94,6 +94,20 @@ fn disc_archives_keep_all_tracks_and_reuse_atomic_cache() {
 }
 
 #[test]
+fn xbox_images_work_in_folders_and_archives() {
+    for name in ["game.iso", "game.xiso.iso", "game.XISO"] {
+        let root = Temporary::new();
+        let input = root.0.join("input.zip");
+        write_archive(&input, Format::Zip, &[(name, b"disc")]);
+        let cache = root.0.join("cache");
+        let path = unpack(File::open(input).unwrap(), Format::Zip, &cache, "xbox").unwrap();
+        let cache = cache.canonicalize().unwrap();
+        assert_eq!(path, cache.join("xbox").join(name));
+        assert_eq!(find_disc(&cache).unwrap(), path);
+    }
+}
+
+#[test]
 fn rejected_archives_never_install_partial_discs_or_escape() {
     for contents in [
         vec![("../escape.cue", CUE)],

@@ -22,8 +22,8 @@
 3. Select your own game disc. The launcher verifies the disc and remembers
    your selection. Keep the files in place for your next session.
 
-   - For [Return from Darkness](rfd.md), select the Xbox game-partition
-     ISO (XISO, `41560026`). This game runs on its own. Use **F6** for
+   - For [Return from Darkness](rfd.md), select the full Xbox ISO or
+     game-partition XISO (`41560026`). This game runs on its own. Use **F6** for
      practice or start a campaign at the Xbox title.
    - For **Shinobi Gaisen (SLPS-019.01)**, choose the `.cue` and keep each
      `.bin` at the path named in it. No PlayStation BIOS is needed. Connect
@@ -64,7 +64,7 @@ path and space shown, then choose **Remove…** and confirm. Each Tenchu 2
 edition has its own entry. Removing the required Shinobi Gaisen disc in the
 game closes it. Select or import Gaisen again to play.
 
-Desktop ISO, BIN and CUE files stay where you put them. Removing a direct
+Desktop ISO, XISO, BIN and CUE files stay where you put them. Removing a direct
 path can show zero space to reclaim. Android imports private copies, and both
 platforms unpack disc archives. The game removes those files when no other
 connected disc uses them, including when replacing an import. **Unused disc

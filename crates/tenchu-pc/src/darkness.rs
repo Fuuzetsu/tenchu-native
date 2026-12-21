@@ -75,7 +75,7 @@ mod tests {
         let expected = if disc.is_xbox() {
             [
                 ("pl00", 4085),
-                ("pl01", 5578),
+                ("pl01", 5573 + 8), // Strip faces plus eight triangle-list faces.
                 ("pl02", 4953),
                 ("em00", 4881),
             ]

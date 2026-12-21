@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Player model → Moveset source** now keeps **Onikage · alternate
+  advance (008A)** selected in Gaisen. Both Onikage styles use the voice
+  for the selected game language.
+
 ## 0.64.0 — 2026-12-21
 
 - **Return from Darkness** disc owners can choose Tatsumaru’s movement and

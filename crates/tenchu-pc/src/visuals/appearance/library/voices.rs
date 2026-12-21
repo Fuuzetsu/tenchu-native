@@ -70,8 +70,10 @@ impl Library {
                         programs.insert(program, voice.clone());
                         voice
                     };
+                    // Onikage's two moveset IDs share one model and its localized voices.
+                    let resource = &self.bodies[index].resource;
                     self.voices
-                        .insert((self.bodies[index].id.clone(), code.into()), voice.clone());
+                        .insert((resource.clone(), code.into()), voice.clone());
                     if language == Language::Japanese {
                         self.bodies[index].voice_set = Some(voice.clone());
                     }
@@ -101,7 +103,7 @@ impl Library {
             if body.is_tenchu2() && body_id == id {
                 body.moveset_voice()
             } else {
-                self.voices.get(&(body.id.clone(), code.into()))
+                self.voices.get(&(body.resource.clone(), code.into()))
             }
         });
         voice

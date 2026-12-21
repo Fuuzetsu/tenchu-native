@@ -249,20 +249,49 @@ fn mixed_style_gaisen_stance_preserves_rikimaru_attack_turns() {
 }
 
 #[test]
+#[ignore = "requires TENCHU_DISC; switch between both Onikage styles with localized voices"]
+fn onikage_moveset_selection_keeps_the_alternate_advance() {
+    use crate::settings::edit::Preference;
+    use std::sync::Arc;
+
+    let assets = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
+    let library = Library::load_gaisen(&assets).unwrap();
+    let mut game = crate::session::Options::default().load(&assets).unwrap();
+    game.events = Default::default();
+    for _ in 0..30 {
+        game.step(0).unwrap();
+    }
+    let mut settings = Settings::default();
+    for (language, _, _) in super::super::voices::LANGUAGES {
+        game.mission.scripts.language = language;
+        let voice = library.voice_in("disc:135", language).unwrap().unwrap();
+        for (id, expected) in [("disc:135", 109), ("style:gaisen-onikage-8a", 93)] {
+            Preference::MovesetModel(id.into()).apply(&mut settings);
+            assert!(library.apply_player(&mut game, &settings).unwrap());
+            let body = library.style(id).unwrap();
+            assert_eq!(
+                library.pick_move(body, MOT_CHASE).unwrap().clip.id,
+                expected
+            );
+            assert_eq!(clip(&game, MOT_CHASE), expected);
+            let kind = game.moveset.kind.unwrap();
+            assert!(Arc::ptr_eq(&game.mission.moveset_voices[&kind], voice));
+            settings = serde_json::from_slice(&serde_json::to_vec(&settings).unwrap()).unwrap();
+            settings.validate();
+            assert_eq!(settings.moveset_id(), Some(id));
+            assert!(!library.apply_player(&mut game, &settings).unwrap());
+        }
+    }
+}
+
+#[test]
 #[ignore = "requires TENCHU_DISC and TENCHU2_DISC"]
-fn alternate_advance_sheath_and_body_transitions_are_independent() {
+fn sheath_and_body_transitions_are_independent() {
     let assets = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
     let disc =
         crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
     let mut library = Library::load(&assets).unwrap();
     library.load_tenchu2(&disc).unwrap();
-    for (id, expected) in [("disc:135", 109), ("style:gaisen-onikage-8a", 93)] {
-        let body = library.style(id).unwrap();
-        assert_eq!(
-            library.pick_move(body, MOT_CHASE).unwrap().clip.id,
-            expected
-        );
-    }
     let mut game = crate::session::Options::default().load(&assets).unwrap();
     game.events = Default::default();
     game.step(0).unwrap();

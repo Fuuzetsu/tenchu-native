@@ -57,6 +57,7 @@ pub(super) fn application(options: Options) -> Application {
         recording_directory: None,
         recording: None,
         settings: Settings::default(),
+        sight_tracker: Default::default(),
         settings_store: settings::Store {
             path: std::env::temp_dir().join("tenchu-unused-test-settings.json"),
         },

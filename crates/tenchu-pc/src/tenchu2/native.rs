@@ -135,6 +135,11 @@ pub struct Session {
 }
 
 impl Session {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn default_lamps(&self) -> Vec<crate::lighting::Source> {
+        render::lamps::defaults(&self.assets.level, &self.assets.resources.math)
+    }
+
     pub fn presentation_tick(&self) -> u64 {
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(scene) = &self.gaisen {

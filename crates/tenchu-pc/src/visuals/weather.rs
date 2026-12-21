@@ -15,6 +15,7 @@ const EAVE_LIMIT: usize = 96;
 mod preview;
 mod runoff;
 mod storm;
+pub(crate) use storm::Storm;
 const SPLASH_LIMIT: usize = 192;
 
 #[derive(serde::Serialize, serde::Deserialize, Clone)]

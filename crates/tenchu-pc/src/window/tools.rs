@@ -571,6 +571,7 @@ impl Application {
         self.set_behavior_profiles(Default::default());
         self.set_reinforcement_limit(0);
         self.set_reinforcement_call(Default::default());
+        self.settings.environment_sight = Default::default();
         self.set_sight(preset.sight);
         self.settings.cutscene_speed = preset.cutscenes;
         self.debug.speed = 100;

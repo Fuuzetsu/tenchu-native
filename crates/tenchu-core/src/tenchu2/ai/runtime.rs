@@ -59,6 +59,8 @@ pub struct System {
     pub last_spotter: Option<usize>,
     #[serde(default = "original_sight")]
     pub sight_percent: u16,
+    #[serde(skip)]
+    pub exposure: crate::ai::Exposure,
     #[serde(default)]
     pub ignore_player: bool,
     pub quick_shuriken_dodge: bool,
@@ -92,6 +94,7 @@ impl System {
             detections: 0,
             last_spotter: None,
             sight_percent: 100,
+            exposure: Default::default(),
             ignore_player: false,
             quick_shuriken_dodge: false,
             strict_corpse_sight: false,
@@ -118,15 +121,20 @@ impl System {
             .actor;
         let player_body = Body::from(player);
         let player_health = player.health;
-        let player_sight_percent = player.sight_percent(self.sight_percent);
+        let player_sight_percent = self.exposure.adjust(
+            player.sight_percent(self.sight_percent),
+            agents
+                .get(index)
+                .ok_or("Missing Tenchu 2 AI actor")?
+                .actor
+                .position,
+            player.position,
+        );
         let quick_shuriken_yaw = (self.quick_shuriken_dodge
             && player.health > 0
             && player.motion.action == 0x802
             && player.inventory.active.index() == 4)
             .then_some(frame.aim_yaw.unwrap_or(player.rotation.y));
-        if index >= agents.len() {
-            return Err("Missing Tenchu 2 AI actor".into());
-        }
         let (before, tail) = agents.split_at_mut(index);
         let (agent, after) = tail.split_first_mut().unwrap();
         agent.actor.encounters.prepare(
@@ -521,8 +529,11 @@ impl<E: Events> entry::Reactions for Reactions<'_, '_, E> {
 
     fn sight(&mut self, c: &mut Context<'_>) -> Result<()> {
         let target = c.actor.target.and_then(|id| self.others.get(id, c.actor));
-        let range_percent =
-            target.map_or(self.sight_percent, |a| a.sight_percent(self.sight_percent));
+        let range_percent = if c.actor.target == Some(self.scene.player) {
+            self.player_sight_percent
+        } else {
+            target.map_or(self.sight_percent, |a| a.sight_percent(self.sight_percent))
+        };
         c.target = target.map(combat::Target::from);
         let target = target.map(Body::from);
         *c.visibility = c.sight.check(

@@ -308,6 +308,10 @@ fn show_on_screen(
                         ui.label("Native JP mission selection and integration tools.");
                         ui.weak("Cutscene speed is in Simulation. Display, artwork, post-processing and controls use the shared categories.");
                     }
+                    if menu.page == Page::Simulation && runtime != Runtime::Darkness
+                        && let Some(rules) = settings.environment_sight.controls(ui) {
+                        edits.push(Edit::Preference(Preference::EnvironmentSight(rules)));
+                    }
                     if menu.page == Page::Weather {
                         if settings.graphics.weather.mode == super::WeatherMode::Random
                             && let Some(forecast) = settings.graphics.weather.forecast.controls(ui) {

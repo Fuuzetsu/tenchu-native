@@ -91,7 +91,7 @@ pub(super) fn sources(
     out
 }
 
-pub(super) fn defaults(level: &Level, math: &Math) -> Vec<Source> {
+pub(in crate::tenchu2::native) fn defaults(level: &Level, math: &Math) -> Vec<Source> {
     let models = super::sources(
         &format!("map{}/props", level.id),
         &level.objects,

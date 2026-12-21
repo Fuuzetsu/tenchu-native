@@ -140,9 +140,13 @@ impl Controller<'_, '_> {
                 clock: self.clock,
                 alert: self.state.alert,
                 range_percent: if self.player_target() {
-                    self.roster
-                        .get(self.player.id)
-                        .sight_percent(self.state.sight_percent)
+                    self.state.exposure.adjust(
+                        self.roster
+                            .get(self.player.id)
+                            .sight_percent(self.state.sight_percent),
+                        self.actor.position,
+                        self.player.position,
+                    )
                 } else {
                     self.state.sight_percent
                 },

@@ -89,6 +89,8 @@ pub struct Playback<S> {
     circle_action: tenchu_core::input::CircleAction,
     bleeding: tenchu_core::game::bleeding::Settings,
     game_over: bool,
+    sight_tracker: crate::settings::sight::Tracker,
+    sight_options: Option<crate::settings::sight::Options>,
     execution_scene: bool,
     english_cinematics: bool,
     pub(super) gaisen: Option<super::gaisen::Source>,
@@ -144,6 +146,7 @@ impl<S: ReadAt> Playback<S> {
             }
         }
         self.game_over = settings.t2_game_over;
+        self.sight_options = crate::settings::sight::Options::from_settings(settings);
         let execution_changed = self.execution_scene != settings.dismemberment.execution_scene;
         self.execution_scene = settings.dismemberment.execution_scene;
         if execution_changed
@@ -370,6 +373,8 @@ impl<S: ReadAt> Playback<S> {
             circle_action: Default::default(),
             bleeding: Default::default(),
             game_over: true,
+            sight_tracker: Default::default(),
+            sight_options: None,
             execution_scene: false,
             english_cinematics: crate::tenchu2::discs::english_cinematics(),
             gaisen: None,
@@ -773,6 +778,11 @@ impl<S: ReadAt> Playback<S> {
                         .experiment
                         .as_ref()
                         .and_then(|e| e.fixed_native_items());
+                    if let Some(options) = &self.sight_options {
+                        self.sight_tracker.native(session, options);
+                    } else {
+                        session.world.ai.exposure = Default::default();
+                    }
                     update.sounds = session.step(buttons)?;
                     update.weather_sound = session.weather_sound;
                     update.music = session.music.audio(&self.disc)?;

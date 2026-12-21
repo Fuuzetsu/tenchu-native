@@ -163,6 +163,7 @@ impl Application {
             || self.settings.back_special
             || self.settings.corpse_dragging
             || self.settings.sight_percent != 100
+            || self.settings.environment_sight.enabled
             || self.settings.model_moveset
             || self.settings.experiment.persistent()
             || game.player().invulnerable

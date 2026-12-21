@@ -84,6 +84,7 @@ struct Application {
     recording_directory: Option<PathBuf>,
     recording: Option<Recorder<BufWriter<File>>>,
     settings: Settings,
+    sight_tracker: settings::sight::Tracker,
     settings_store: settings::Store,
     menu: Menu,
     pointer: [f64; 2],
@@ -530,6 +531,7 @@ impl Application {
         let start = if self.recording_directory.is_some()
             && !self.settings.experiment.persistent()
             && self.debug.sight_percent == 100
+            && !self.settings.environment_sight.enabled
             && !self.settings.keep_enemies_active
             && !self.settings.independent_attacks
             && !self.settings.quick_shuriken_dodge
@@ -592,6 +594,7 @@ impl Application {
                     && self.recording_directory.is_some()
                     && (self.settings.experiment.persistent()
                         || self.debug.sight_percent != 100
+                        || self.settings.environment_sight.enabled
                         || self.settings.keep_enemies_active
                         || self.settings.independent_attacks
                         || self.settings.quick_shuriken_dodge
@@ -2028,6 +2031,7 @@ fn prepare(
         recording_directory,
         recording: None,
         settings,
+        sight_tracker: Default::default(),
         settings_store,
         menu: Menu {
             notice,

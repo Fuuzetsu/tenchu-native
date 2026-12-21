@@ -10,6 +10,7 @@ pub mod overlay;
 pub mod runtime;
 pub(crate) use blood::palette as blood_palette;
 pub use blood::{Blood, Style as BloodStyle};
+pub(crate) mod sight;
 mod sky;
 pub use sky::Sky;
 pub(crate) use sky::backdrop;
@@ -117,6 +118,7 @@ pub struct Settings {
     pub reinforcement_limit: u16,
     pub reinforcement_call: tenchu_core::roster::ReinforcementCall,
     pub sight_percent: u16,
+    pub environment_sight: sight::Rules,
     pub retro: bool,
     pub fullscreen: bool,
     pub vsync: bool,
@@ -227,6 +229,7 @@ impl Default for Settings {
             reinforcement_limit: 0,
             reinforcement_call: Default::default(),
             sight_percent: 100,
+            environment_sight: Default::default(),
             retro: false,
             fullscreen: false,
             vsync: true,
@@ -291,6 +294,7 @@ impl Settings {
         self.live_death_scene = saved.live_death_scene;
         self.navigation.clone_from(&saved.navigation);
         self.cutscene_speed = saved.cutscene_speed;
+        self.environment_sight = saved.environment_sight;
         self.player_model.clone_from(&saved.player_model);
         self.model_moveset = saved.model_moveset;
         self.model_stealth_kills = saved.model_stealth_kills;
@@ -388,6 +392,7 @@ impl Settings {
         self.vibration.validate();
         self.navigation.validate();
         self.sight_percent = self.sight_percent.min(400);
+        self.environment_sight.validate();
         self.damage_escalation.validate();
         self.rfd_damage_escalation.validate();
         self.rfd_reinforcement_limit = self

@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Simulation → Light and weather affect enemy sight** is an optional
+  gameplay edit in Gaisen and native Tenchu 2. With clear night as the
+  baseline, daylight or nearby lamps add 10%, rain or snow subtract 10%,
+  and storms or blizzards subtract 20%. Lightning briefly restores daylight
+  visibility. All three percentages and the lamp rule are adjustable.
 - **Weather → Random** starts clear and checks once per minute for a 15%
   chance of rain or snow. Each spell lasts three to five minutes with short
   fades and a 5% chance of becoming a rainstorm or blizzard. Change the

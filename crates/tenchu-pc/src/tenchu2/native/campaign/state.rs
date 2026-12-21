@@ -104,6 +104,8 @@ impl<S: ReadAt> Playback<S> {
             randomizer,
             experiment: _,
             game_over: _,
+            sight_tracker: _,
+            sight_options: _,
         } = self;
         let content = match content {
             Content::Gameplay(session) => Scene::Gameplay(Box::new(session.snapshot())),

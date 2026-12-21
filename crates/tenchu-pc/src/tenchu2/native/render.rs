@@ -35,7 +35,7 @@ mod gaisen;
 mod gunfire;
 mod hud;
 mod items;
-mod lamps;
+pub(super) mod lamps;
 pub(super) mod lighting;
 mod motion;
 mod particles;

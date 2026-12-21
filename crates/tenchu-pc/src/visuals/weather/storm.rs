@@ -4,7 +4,7 @@ use glam::Vec3;
 use tenchu_audio::ThunderCue;
 
 #[derive(Default, serde::Serialize, serde::Deserialize, Clone)]
-pub(super) struct Storm {
+pub(crate) struct Storm {
     seed: u32,
     remaining: Option<u16>,
     age: Option<u16>,

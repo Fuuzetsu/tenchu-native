@@ -5,6 +5,7 @@ pub enum Preference {
     BloodLimit { memory: bool, value: u32 },
     Sky(super::Sky),
     Forecast(super::weather::Forecast),
+    EnvironmentSight(super::sight::Rules),
     CheckForUpdates(bool),
     Touch(crate::touch::Settings),
     PlayerModel(String),
@@ -30,6 +31,7 @@ impl Preference {
             }
             Self::CheckForUpdates(enabled) => settings.check_for_updates = enabled,
             Self::Touch(value) => settings.touch = value,
+            Self::EnvironmentSight(rules) => settings.environment_sight = rules,
             Self::Forecast(value) => settings.graphics.weather.forecast = value,
             Self::Sky(value) => settings.graphics.sky = value,
             Self::PlayerModel(id) => settings.player_model = id,
@@ -51,6 +53,7 @@ impl Preference {
 
     pub fn capability(&self) -> Option<Item> {
         match self {
+            Self::EnvironmentSight(_) => Some(Item::SightDistance),
             Self::CheckForUpdates(_)
             | Self::Touch(_)
             | Self::Sky(_)

@@ -52,6 +52,8 @@ impl Application {
             } else {
                 None
             };
+            self.sight_tracker
+                .gaisen(&mut self.campaign.game, &self.settings);
             self.campaign.tick(buttons)
         };
         if let Err(error) = result {

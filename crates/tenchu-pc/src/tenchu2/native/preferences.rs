@@ -685,6 +685,7 @@ impl Menu {
         settings.reinforcement_limit = defaults.reinforcement_limit;
         settings.reinforcement_call = defaults.reinforcement_call;
         settings.sight_percent = preset.sight;
+        settings.environment_sight = defaults.environment_sight;
         settings.cutscene_speed = preset.cutscenes;
         self.fast_forward = false;
         state.controls.clear();

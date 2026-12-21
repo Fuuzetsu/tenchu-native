@@ -1,4 +1,6 @@
 pub mod escalation;
+mod exposure;
+pub use exposure::Exposure;
 pub mod profiles;
 pub mod programs;
 use crate::actor::State as ActorState;
@@ -119,6 +121,8 @@ pub enum Recruitment {
 pub struct Intelligence {
     pub difficulty: Difficulty,
     pub sight_percent: u16,
+    #[serde(skip)]
+    pub exposure: crate::ai::Exposure,
     pub ignore_player: bool,
     pub independent_attacks: bool,
     pub quick_shuriken_dodge: bool,
@@ -151,6 +155,7 @@ impl Default for Intelligence {
         Self {
             difficulty: Difficulty::Normal,
             sight_percent: 100,
+            exposure: Default::default(),
             ignore_player: false,
             independent_attacks: false,
             quick_shuriken_dodge: false,

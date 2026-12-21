@@ -805,7 +805,11 @@ impl super::Application {
                 }
                 Edit::Campaign(id) => self.select_campaign(id),
                 Edit::Preference(change) => {
+                    let previously = self.settings.environment_sight;
                     change.apply(&mut self.settings);
+                    if previously != self.settings.environment_sight {
+                        self.stop_edited_recording();
+                    }
                     Ok(())
                 }
                 Edit::Change(item, steps) => self.apply_item(item, steps),

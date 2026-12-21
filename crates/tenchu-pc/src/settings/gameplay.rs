@@ -98,7 +98,8 @@ pub fn current_for(runtime: Runtime, settings: &Settings, debug: &Debug) -> Opti
 }
 
 fn original_ps1_rules(settings: &Settings, active: bool) -> bool {
-    !settings.independent_attacks
+    !settings.environment_sight.enabled
+        && !settings.independent_attacks
         && !settings.quick_shuriken_dodge
         && !settings.strict_corpse_sight
         && !settings.guard_controls

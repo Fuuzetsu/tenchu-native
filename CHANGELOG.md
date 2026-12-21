@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.64.0 — 2026-12-21
+
 - **Return from Darkness** disc owners can choose Tatsumaru’s movement and
   unarmed attacks in Gaisen and native Tenchu 2. The first three strikes
   form a combo and the finishing blow uses the lunge slot. Scripted boss

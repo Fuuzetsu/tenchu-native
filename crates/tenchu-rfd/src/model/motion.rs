@@ -8,6 +8,7 @@ mod actor;
 mod bank;
 pub(crate) mod death;
 mod rig;
+pub(crate) mod styles;
 pub use actor::AnimationClock;
 pub(crate) use actor::clip;
 pub(crate) use rig::Rig;
@@ -166,6 +167,7 @@ impl Playback {
         clip: &Clip,
         d: &Description,
         bone: &mut Bone,
+        imported: Option<&styles::PlayerMotion>,
     ) -> Result<(Position, Quaternion)> {
         let track = clip.track(ram, d.joint)?;
         let [translate, rotate] = ram.read::<[u8; 2]>(track)?;
@@ -181,7 +183,11 @@ impl Playback {
         };
         let p = sample(base, translate);
         let r = sample(rotations, rotate);
-        let mut q = unpack(ram.read(r)?);
+        let borrowed = imported.and_then(|m| m.rotation(self, d.joint));
+        let mut q = match borrowed {
+            Some(q) => q,
+            None => unpack(ram.read(r)?),
+        };
         let mut pos = if match d.joint {
             1 => self.apply != 0,
             4 | 6 => true,
@@ -202,7 +208,7 @@ impl Playback {
             }
         } else if self.interpolate() {
             let t = self.time - f32::from(self.frame);
-            if rotate != 0 && bone.blend != 0 {
+            if borrowed.is_none() && rotate != 0 && bone.blend != 0 {
                 // The last rotation wraps. The position sample never does.
                 let next = if self.next_inside() {
                     r + 8
@@ -347,6 +353,7 @@ fn evaluate(
     state: &mut Playback,
     bones: &mut [Bone],
     clip: Option<&Clip>,
+    imported: Option<&styles::PlayerMotion>,
 ) -> Result<()> {
     let skeleton = ram.read::<u32>(mesh + 0x938)?;
     for i in 0..bones.len() {
@@ -357,7 +364,7 @@ fn evaluate(
             state.previous_bank = clip.bank;
             state.previous_clip = state.clip;
             state.previous_frame = state.frame;
-            state.banked(ram, clip, &d, bone)?
+            state.banked(ram, clip, &d, bone, imported)?
         } else {
             state.external_pose(ram, &d)?
         };
@@ -388,6 +395,7 @@ pub(super) fn play(
     ram: &mut Memory<'_>,
     mesh: u32,
     [device, scratch, split, active]: [u32; 4],
+    imported: Option<&styles::PlayerMotion>,
 ) -> Result<()> {
     let bank = ram.read::<u32>(mesh + 0x930)?;
     let mut state: Playback = ram.read(mesh + 0x1890)?;
@@ -401,7 +409,7 @@ pub(super) fn play(
     if state.external != 0 {
         state.external_motion = bank;
         // External interpolation sees the previous length until after evaluation.
-        evaluate(ram, mesh, &mut state, bones, None)?;
+        evaluate(ram, mesh, &mut state, bones, None, None)?;
         if bank != 0 && !state.finish_blend() {
             state.length = ram.read(bank + 6)?;
             state.advance_time();
@@ -420,7 +428,9 @@ pub(super) fn play(
             outside = visibility::outside(camera, low.map(|x| x - 200.), high.map(|x| x + 200.));
         }
         if (!outside || active != 0) && state.new_motion == 0 {
-            evaluate(ram, mesh, &mut state, bones, Some(&clip))?;
+            let imported = imported
+                .filter(|m| m.rotations.len() == usize::from(clip.frames as u16).div_ceil(2));
+            evaluate(ram, mesh, &mut state, bones, Some(&clip), imported)?;
         }
         state.new_motion = 0;
         ram.write(mesh + 0x6c, bytes_of(&bounds(bones, world)))?;
@@ -591,7 +601,7 @@ mod tests {
             adjustment: [0, 0, 0, 30000],
             ..Bone::zeroed()
         };
-        let (point, q) = playback.banked(&ram, &clip, &Description::zeroed(), &mut bone)?;
+        let (point, q) = playback.banked(&ram, &clip, &Description::zeroed(), &mut bone, None)?;
         assert_eq!(point, [3., 0., 0.]);
         assert_eq!(q[2], q[3]);
         assert!((q[3] - std::f32::consts::FRAC_1_SQRT_2).abs() < 0.000001);

@@ -127,6 +127,7 @@ pub struct Settings {
     pub subtitle_language: Option<tenchu_assets::script::Language>,
     pub rfd_bodies: [String; 2],
     pub rfd_movesets: [usize; 2],
+    pub rfd_styles: [String; 2],
     pub rfd_weapons: [usize; 2],
     pub rfd_voices: [usize; 2],
     pub rfd_subtitles: tenchu_assets::darkness::events::Subtitles,
@@ -235,6 +236,7 @@ impl Default for Settings {
             subtitle_language: None,
             rfd_bodies: Default::default(),
             rfd_movesets: [0; 2],
+            rfd_styles: Default::default(),
             rfd_weapons: [0; 2],
             rfd_voices: [0; 2],
             rfd_subtitles: Default::default(),
@@ -402,6 +404,14 @@ impl Settings {
             self.cutscene_speed = 1;
         }
         self.graphics.validate();
+    }
+
+    pub(crate) fn rfd_style(&self, slot: usize) -> &str {
+        if self.rfd_styles[slot].is_empty() {
+            RFD_MOVESETS[self.rfd_movesets[slot]]
+        } else {
+            &self.rfd_styles[slot]
+        }
     }
 
     pub fn rendering(&self) -> std::borrow::Cow<'_, Self> {

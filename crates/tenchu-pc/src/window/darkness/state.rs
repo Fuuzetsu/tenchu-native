@@ -76,6 +76,7 @@ fn restore_settings(current: &mut Settings, saved: Settings) {
     current.rfd_stealth_heads = saved.rfd_stealth_heads;
     current.rfd_bodies = saved.rfd_bodies;
     current.rfd_movesets = saved.rfd_movesets;
+    current.rfd_styles = saved.rfd_styles;
     current.rfd_weapons = saved.rfd_weapons;
     current.rfd_voices = saved.rfd_voices;
     current.rfd_subtitles = saved.rfd_subtitles;

@@ -31,7 +31,7 @@ impl Library {
                 }) {
                     return None;
                 }
-            } else if !self.melee_clips.contains(&id)
+            } else if !self.melee_clips.contains_key(&id)
                 || hitboxes.iter().all(Option::is_none)
                 || matches!(
                     weapon,

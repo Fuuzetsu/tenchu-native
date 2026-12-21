@@ -56,7 +56,7 @@ pub struct Library {
     pub bodies: Vec<Body>,
     pub extra_movesets: Vec<Body>,
     melee_hitboxes: BTreeMap<i16, [Option<usize>; 2]>,
-    melee_clips: std::collections::BTreeSet<i16>,
+    pub(crate) melee_clips: BTreeMap<i16, tenchu_assets::weapon::Attack>,
     pub(crate) moveset_contacts: Vec<tenchu_assets::weapon::Hitbox>,
     pub death_clips: Vec<(crate::visuals::death::Source, Clip)>,
     aliases: BTreeMap<String, usize>,
@@ -95,7 +95,7 @@ impl Library {
         self.get(id).filter(|body| body.has_moveset())
     }
 
-    pub fn load(assets: &GameAssets<impl ReadAt>) -> Result<Self> {
+    pub(crate) fn load_gaisen(assets: &GameAssets<impl ReadAt>) -> Result<Self> {
         let definitions = Executable::new(&assets.executable)?.characters()?;
         let mut found = BTreeMap::new();
         let mut thinking = BTreeMap::new();
@@ -235,6 +235,7 @@ impl Library {
                 native: None,
             });
         }
+        share_bear_textures(&mut library.bodies);
         let mut extra_clips = BTreeMap::new();
         for path in assets
             .archive
@@ -292,6 +293,13 @@ impl Library {
                 }
             }
         }
+        Ok(library)
+    }
+
+    pub fn load(assets: &GameAssets<impl ReadAt>) -> Result<Self> {
+        let library = Self::load_gaisen(assets)?;
+        #[cfg(not(target_arch = "wasm32"))]
+        let mut library = library;
         #[cfg(not(target_arch = "wasm32"))]
         for (_, path) in crate::tenchu2::menu::known_discs()
             .into_iter()
@@ -327,6 +335,48 @@ fn idle(
         .chain(common)
         .filter(|r| r.action == tenchu_core::ids::MOT_NORMAL)
         .find_map(|r| clips.iter().position(|c| c.id == r.clip))
+}
+
+// KOGUMA has KUMA's topology at a different size. Its texture page is
+// empty in the bear's mission VRAM. Use the matching UVs and palettes.
+fn share_bear_textures(bodies: &mut [Body]) {
+    let [Some(cub), Some(bear)] = ["HUMAN/KOGUMA.MAD", "HUMAN/KUMA.MAD"]
+        .map(|path| bodies.iter().position(|b| b.resource == path))
+    else {
+        return;
+    };
+    let Ok([cub, bear]) = bodies.get_disjoint_mut([cub, bear]) else {
+        return;
+    };
+    let mut parts = cub.parts.clone();
+    let mut adult = bear
+        .parts
+        .iter()
+        .flat_map(|p| &p.geometry)
+        .flat_map(|g| &g.faces);
+    for face in parts
+        .iter_mut()
+        .flat_map(|p| &mut p.geometry)
+        .flat_map(|g| &mut g.faces)
+    {
+        let Some(source) = adult.next() else { return };
+        if !face
+            .corners
+            .iter()
+            .map(|c| c.vertex)
+            .eq(source.corners.iter().map(|c| c.vertex))
+        {
+            return;
+        }
+        face.texture = source.texture;
+        for (corner, original) in face.corners.iter_mut().zip(&source.corners) {
+            corner.uv = original.uv;
+        }
+    }
+    if adult.next().is_none() {
+        cub.parts = parts;
+        cub.vram = bear.vram.clone();
+    }
 }
 
 fn coverage(parts: &[Part], vram: &Vram) -> usize {

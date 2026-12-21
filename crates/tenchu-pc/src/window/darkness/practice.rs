@@ -54,7 +54,7 @@ impl Practice {
         Some(items)
     }
 
-    fn configure(&self, game: &mut Game, settings: &Settings, debug: &mut Debug) {
+    pub(super) fn configure(&self, game: &mut Game, settings: &Settings, debug: &mut Debug) {
         debug.armor = self.armor.unwrap_or(game.state().players[0].armor != 0);
         game.set_tweaks(Tweaks {
             movesets: settings.rfd_movesets.map(|i| {
@@ -180,6 +180,7 @@ impl Practice {
     ) {
         settings.keep_enemies_active = preset.active;
         settings.rfd_movesets = [0; 2];
+        settings.rfd_styles = Default::default();
         settings.rfd_executions = Default::default();
         settings.rfd_execution_animations = 0;
         settings.rfd_dismemberment = Default::default();
@@ -475,15 +476,6 @@ impl Practice {
                 } else {
                     settings.rfd_circle_action.cycle(step)
                 }
-            }
-            RfdMoveset(i @ 0..2) => {
-                let value = &mut settings.rfd_movesets[i];
-                *value = if reset {
-                    0
-                } else {
-                    (*value as i32 + step).rem_euclid(crate::settings::RFD_MOVESETS.len() as i32)
-                        as usize
-                };
             }
             GuardDraw => settings.rfd_guard_draw = !reset && !settings.rfd_guard_draw,
             UnarmedGuard => settings.rfd_unarmed_guard = reset || !settings.rfd_unarmed_guard,
@@ -1019,62 +1011,6 @@ mod tests {
         assert!(debug.armor && !debug.god_mode && !debug.click_teleport);
         assert_eq!(debug.speed, 100);
         assert_eq!(*game.state(), state);
-        Ok(())
-    }
-
-    #[test]
-    #[ignore = "requires a user-supplied Xbox disc"]
-    fn movesets_survive_retro_and_change_at_stage_load() -> Result<()> {
-        use crate::settings::menu::{Page, rows_for};
-        use tenchu_rfd::campaign::{Hero, Mission};
-        let path = std::path::PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
-        let mut game = Game::open(
-            crate::source::open_disc(&path)?,
-            None,
-            Box::new(fixtures::EndMovies),
-        )?;
-        let mut settings = Settings {
-            retro: true,
-            ..Default::default()
-        };
-        let mut debug = Debug::default();
-        let mut tools = Practice::default();
-        tools.reset(&mut game, &settings, &mut debug);
-        for (slot, step, name) in [(0, -1, "Tesshu"), (1, 1, "Rikimaru")] {
-            let item = Item::RfdMoveset(slot);
-            assert!(Runtime::Darkness.unavailable(item).is_none());
-            assert!(Runtime::Gaisen.unavailable(item).is_some());
-            assert!(tools.change(&mut game, &mut settings, &mut debug, item, Some(step))?);
-            assert!(
-                rows_for(
-                    Runtime::Darkness,
-                    Page::PlayerModel,
-                    &settings,
-                    &debug,
-                    true
-                )
-                .iter()
-                .any(|row| row.item == item && row.value == name)
-            );
-        }
-        let saved: Settings =
-            serde_json::from_slice(&serde_json::to_vec(&settings).unwrap()).unwrap();
-        assert_eq!(saved.rendering().rfd_movesets, [3, 1]);
-        assert!(gameplay::current_for(Runtime::Darkness, &settings, &debug).is_none());
-        fixtures::enter_mission(
-            &mut game,
-            Mission {
-                hero: Hero::Ayame,
-                stage: 0,
-                ..Default::default()
-            },
-        )?;
-        assert_eq!(game.state().players[0].model, 9);
-        assert!(game.allows_extra(0, 26));
-        tools.apply(&mut game, &mut settings, &mut debug, &gameplay::PRESETS[0]);
-        assert_eq!(settings.rfd_movesets, [0; 2]);
-        game.tick([Some(Pad::default()), None, None, None])?;
-        assert_eq!(game.state().players[0].model, 9);
         Ok(())
     }
 

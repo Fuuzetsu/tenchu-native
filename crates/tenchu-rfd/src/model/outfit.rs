@@ -3,6 +3,7 @@
 use super::*;
 use crate::{Game, graphics::Graphics, random::Random};
 use tenchu_assets::{ReadAt, darkness::characters};
+mod playstation;
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Outfit {

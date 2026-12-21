@@ -1313,6 +1313,7 @@ impl<S: ReadAt> Host<S> {
                         .stealth
                         .threshold(b, self.tools.tweaks.stealth_heads),
                     guard,
+                    self.files.rig.player_motion(ram, a)?.and_then(|m| m.power),
                     args,
                 );
             }

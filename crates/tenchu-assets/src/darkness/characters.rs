@@ -3,6 +3,28 @@ use crate::{ReadAt, Result, disc::Disc, i16_le, slice, text, u16_le, u32_le};
 
 mod ps2;
 
+/// PlayStation body part to S4 joint, in the order used by the shared
+/// fifteen-part rig. The two engines use different units and arm rests.
+pub const PSX_JOINTS: [usize; 15] = [20, 8, 11, 13, 14, 17, 18, 22, 23, 24, 27, 28, 29, 15, 19];
+pub const PSX_SCALE: f32 = 10.0;
+pub fn psx_rest_angle(joint: usize) -> f32 {
+    match joint {
+        3 | 4 | 13 => -std::f32::consts::FRAC_PI_2,
+        5 | 6 | 14 => std::f32::consts::FRAC_PI_2,
+        _ => 0.,
+    }
+}
+
+/// Index into the three playable heroes' motion archives, including costumes.
+pub fn fighter(id: &str) -> Option<usize> {
+    match id {
+        "pl00" | "pl10" | "pl20" => Some(0),
+        "pl01" | "pl11" => Some(1),
+        "pl02" | "pl12" => Some(2),
+        _ => None,
+    }
+}
+
 // WEP number and first matching entry of equipmentFiles. Repeated
 // entries share their mesh and do not need additional menu choices.
 const EQUIPMENT: &[(u8, u32)] = &[
@@ -163,7 +185,13 @@ fn parts(data: &[u8]) -> Result<(Vec<Part<'_>>, usize)> {
 }
 
 pub(super) fn rig(data: &[u8]) -> Result<Rig> {
-    skeleton(data, &mut parts(data)?.1)
+    Ok(player_skeleton(data)?.0)
+}
+
+pub fn player_skeleton(data: &[u8]) -> Result<(Rig, &[u8])> {
+    let start = parts(data)?.1;
+    let mut end = start;
+    Ok((skeleton(data, &mut end)?, &data[start..end]))
 }
 
 fn skeleton(data: &[u8], at: &mut usize) -> Result<Rig> {
@@ -235,6 +263,13 @@ fn vertex(data: &[u8], id: usize) -> Result<Vertex> {
     })
 }
 
+/// Decode only the default costume from a standalone S4 file.
+pub fn preview(id: &str, data: &[u8]) -> Result<Character> {
+    let mut bodies = Vec::new();
+    parse(id, data, &mut bodies)?;
+    bodies.pop().ok_or_else(|| "Missing RFD body".into())
+}
+
 fn parse(id: &str, data: &[u8], out: &mut Vec<Character>) -> Result<()> {
     let (parts, mut at) = parts(data)?;
     let rig = skeleton(data, &mut at)?;
@@ -285,18 +320,24 @@ fn parse(id: &str, data: &[u8], out: &mut Vec<Character>) -> Result<()> {
                 .position(|v| v == &key)
                 .ok_or_else(|| format!("Missing S4 texture {key}"))?;
             let first = u16_le(row, 0)? as usize;
-            let count = u16_le(row, 2)? as usize + 2;
-            let strip = slice(part.indices, first * 2, count * 2)?;
-            for j in 0..count - 2 {
+            let count = u16_le(row, 2)? as usize;
+            let (step, len) = match row[22] {
+                0 => (6, count * 3),
+                1 => (2, count + 2),
+                _ => return Err("Invalid S4 model primitive".into()),
+            };
+            let indices = slice(part.indices, first * 2, len * 2)?;
+            for j in 0..count {
+                let base = j * step;
                 let mut ids = [
-                    u16_le(strip, j * 2)?,
-                    u16_le(strip, j * 2 + 2)?,
-                    u16_le(strip, j * 2 + 4)?,
+                    u16_le(indices, base)?,
+                    u16_le(indices, base + 2)?,
+                    u16_le(indices, base + 4)?,
                 ];
                 if ids[0] == ids[1] || ids[1] == ids[2] || ids[0] == ids[2] {
                     continue;
                 }
-                if j % 2 == 1 {
+                if step == 2 && j % 2 == 1 {
                     ids.swap(0, 1);
                 }
                 let [a, b, c] = ids.map(|v| vertex(part.vertices, v as usize));

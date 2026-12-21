@@ -259,11 +259,14 @@ impl<S: ReadAt> Loader<'_, '_, S> {
         let l = &mut self.load;
         if l.phase == 0 {
             let active = &mut self.host.loading;
-            active.movesets = [None; 2];
-            if matches!(self.src.stage, 0..=9 | 17 | 29 | 30) {
-                active.movesets[0] =
-                    Swap::new(self.src.models.layout, self.host.tools.tweaks.movesets[0]);
-            }
+            let selection =
+                if self.src.models.layout < 3 && matches!(self.src.stage, 0..=9 | 17 | 29 | 30) {
+                    self.host.tools.tweaks.movesets[0]
+                } else {
+                    None
+                };
+            active.movesets = [Swap::new(self.src.models.layout, selection), None];
+            self.host.files.rig.styles[0].prepare(selection);
             let settings = &self.host.tools.tweaks.sheathing;
             active.execution = self
                 .host

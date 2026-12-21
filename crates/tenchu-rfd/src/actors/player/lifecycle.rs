@@ -62,6 +62,7 @@ impl<S: ReadAt> Host<S> {
         let animations = ram.read::<u32>(profile + 28)?;
         let blends = ram.read::<u32>(profile + 16)?;
         ram.write(actor + 1172, bytes_of(&[animations, blends]))?;
+        self.files.rig.styles[player as usize].start(actor);
         Ok(actor)
     }
 
@@ -111,6 +112,7 @@ impl<S: ReadAt> Host<S> {
                 ram.write(a, bytes_of(&[b, b]))?;
                 ram.write(a + PHASE, &[0; 2])?;
                 let player = u32::from(ram.read::<u8>(a + PLAYER)?);
+                self.files.rig.styles[player as usize].stop();
                 if actions::attach(ram, a, false)? == 1 {
                     self.bodies.set_player(player, 0);
                     ram.write(c + 4 * player, &[0; 4])?;

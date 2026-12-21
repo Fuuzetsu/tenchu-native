@@ -86,9 +86,23 @@ uses practice mode.
 - Try Modern High or Ultra in Bamboo Forest to see snow tracks. **F8** switches
   to the original 640×480 presentation. Graphics comparisons leave gameplay
   settings alone. **F9** captures a screenshot and **F10** toggles the HUD.
-- **Player model** lets each player choose a body, weapon, voice and moveset.
-  A moveset change takes effect on the next mission load. Use **Movement**
-  for sheathing, unarmed attacks and walking thresholds.
+- **Player model** has separate choices for both local players. Pick the
+  player, open a game tab and search for a character. Point at a row to
+  preview the model without changing the game. **Body** changes the
+  appearance on the next game tick. **Moves** changes the fighting style
+  on the next mission load. **Both** sets the two together. You can mix
+  them across games, choose a different weapon model or voice, or restore
+  the original body and moves independently. F8 hides cosmetic swaps
+  while retaining the chosen moves.
+- The Xbox tab uses your RFD disc. To add the PlayStation tabs, open
+  Shinobi Gaisen or connect a Tenchu 2 disc in the launcher. The Japanese
+  and European T2 discs work independently. Only characters with a
+  compatible melee attack offer moves. Matching movement and attack
+  poses and melee power come from the selected game. RFD supplies the
+  weapon, movement distances, hit windows, combo rules and any actions
+  without a match. Online matches use standard RFD fighters.
+  For the other direction, see [using RFD characters in T1 and T2](darkness-assets.md#choose-a-body-and-moves).
+- Use **Movement** for sheathing, unarmed attacks and walking thresholds.
 - **Experiment** changes supplies and protection. Use **Enemy behavior** for
   optional guard changes. **F2** opens the free camera. Try the collision,
   enemy sight, event and sound overlays with the actor inspector.

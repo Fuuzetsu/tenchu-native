@@ -5,7 +5,7 @@ use crate::{collision::Stage, host::op, terrain::Terrain};
 
 const BLENDING: u32 = 4;
 const ENDED: u32 = 8;
-const SHARED: u32 = 0x08000000;
+pub(super) const SHARED: u32 = 0x08000000;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct AnimationClock {

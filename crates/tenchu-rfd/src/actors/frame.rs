@@ -210,6 +210,7 @@ pub(crate) fn play(
     sounds: &Impacts,
     threshold: Option<u32>,
     execution: Option<u16>,
+    power: Option<u16>,
     [actor, events, out, poem]: [u32; 4],
 ) -> Result<u32> {
     let model = actor + 160;
@@ -274,7 +275,10 @@ pub(crate) fn play(
             }
             VISIBILITY => strikes::visibility(ram, model, value != 0, param != 0)?,
             DAMAGE => {
-                ram.write(actor + 76, bytes_of(&(value as f32)))?;
+                ram.write(
+                    actor + 76,
+                    bytes_of(&(power.map_or(value, u32::from) as f32)),
+                )?;
                 ram.write(actor + 90, bytes_of(&(param as i16)))?;
             }
             END_ATTACK => strikes::end(ram, actor)?,
@@ -397,6 +401,7 @@ mod tests {
             ram,
             rng,
             &Impacts::default(),
+            None,
             None,
             None,
             [ACTOR, TABLE, OUT, 0],

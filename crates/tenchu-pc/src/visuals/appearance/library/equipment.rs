@@ -61,7 +61,7 @@ impl Library {
             .attacks
             .iter()
             .filter(|attack| attack.start > 0)
-            .map(|attack| attack.clip)
+            .map(|attack| (attack.clip, attack.clone()))
             .collect();
         for _ in 0..30 {
             game.step(0)?;

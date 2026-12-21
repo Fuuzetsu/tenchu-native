@@ -62,7 +62,10 @@ mod trapdoors;
 mod weather;
 mod wind;
 mod wounds;
-pub use model::motion::AnimationClock;
+pub use model::motion::{
+    AnimationClock,
+    styles::{FightingStyle, PlayerMotion},
+};
 pub use movie::Xmv;
 pub use tenchu_assets::darkness::layout::ACTOR_SLOTS;
 pub use tools::{

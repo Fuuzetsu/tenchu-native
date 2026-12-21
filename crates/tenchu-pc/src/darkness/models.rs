@@ -15,7 +15,7 @@ use tenchu_assets::{
     disc::Disc,
 };
 
-pub(super) const SCALE: f32 = 10.0;
+pub(super) use characters::{PSX_JOINTS as ANCHORS, PSX_SCALE as SCALE};
 pub(super) const PARENTS: [Option<usize>; 15] = [
     None,
     Some(0),
@@ -33,7 +33,6 @@ pub(super) const PARENTS: [Option<usize>; 15] = [
     Some(4),
     Some(6),
 ];
-pub(super) const ANCHORS: [usize; 15] = [20, 8, 11, 13, 14, 17, 18, 22, 23, 24, 27, 28, 29, 15, 19];
 const JOINTS: [u8; 33] = [
     0, 0, 9, 12, 13, 13, 14, 14, 1, 1, 2, 2, 1, 3, 4, 13, 1, 5, 6, 14, 0, 0, 7, 8, 9, 9, 0, 10, 11,
     12, 12, 2, 2,
@@ -48,11 +47,7 @@ pub fn load(disc: &Disc<impl ReadAt>) -> Result<Pack> {
 }
 
 pub(super) fn rest_rotation(joint: usize) -> Mat3 {
-    match joint {
-        3 | 4 | 13 => Mat3::from_rotation_z(-std::f32::consts::FRAC_PI_2),
-        5 | 6 | 14 => Mat3::from_rotation_z(std::f32::consts::FRAC_PI_2),
-        _ => Mat3::IDENTITY,
-    }
+    Mat3::from_rotation_z(characters::psx_rest_angle(joint))
 }
 
 fn include(pack: &mut Pack, character: Character, edition: super::Edition) -> Result<()> {

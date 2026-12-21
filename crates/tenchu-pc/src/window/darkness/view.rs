@@ -2459,6 +2459,98 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires Gaisen, registered T2 JP and Xbox discs and a GPU"]
+    fn playstation_outfits_use_the_xbox_pose_and_leave_combat_alone() -> Result<()> {
+        use tenchu_rfd::{Pad, Tweaks, campaign::Hero};
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let open = || {
+            Game::open(
+                crate::source::open_disc(&path)?,
+                None,
+                Box::new(fixtures::EndMovies),
+            )
+        };
+        let mut original = open()?;
+        let mut game = open()?;
+        let mut cast = cast::Cast::default();
+        cast.load(&mut Menu::default(), true);
+        let mut gpu = drawing()?;
+        let image = gpu.texture([640, 480]);
+        let env = weather::Environment::default();
+        let draw = |gpu: &mut Drawing, game: &Game, retro: bool, name: &str| -> Result<Vec<u8>> {
+            let settings = Settings {
+                retro,
+                ..Default::default()
+            };
+            gpu.draw(game, &image, &env, &settings, &Debug::default(), None)?;
+            if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                let file = PathBuf::from(dir).join(format!("{name}.png"));
+                crate::capture::read_image(&gpu.device, &gpu.queue, &image, &file)?;
+            }
+            crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+        };
+        let ids = ["disc:0", "tenchu2-jp:tatumaru"];
+        fixtures::split_screen(&mut original, true)?;
+        fixtures::split_screen(&mut game, true)?;
+        for (slot, id) in ids.into_iter().enumerate() {
+            cast.dress(&mut game, slot, id)?;
+        }
+        for _ in 0..64 {
+            let pad = Pad {
+                left: [0, 28000],
+                ..Default::default()
+            };
+            for current in [&mut game, &mut original] {
+                current.tick([Some(pad), Some(pad), None, None])?;
+            }
+            assert_eq!(game.state(), original.state());
+            assert_eq!(game.actors(), original.actors());
+        }
+        let before = draw(&mut gpu, &original, false, "original")?;
+        gpu.reset();
+        let after = draw(&mut gpu, &game, false, "imported")?;
+        assert!(before == draw(&mut gpu, &game, true, "retro")?);
+        assert!(after == draw(&mut gpu, &game, false, "resume")?);
+        for x in [0, 320] {
+            let changed = before
+                .chunks_exact(4)
+                .zip(after.chunks_exact(4))
+                .enumerate()
+                .filter(|(i, (a, b))| (x..x + 320).contains(&(i % 640)) && a != b)
+                .count();
+            assert!(changed > 100, "view {x}: {changed} changed pixels");
+        }
+        drop(original);
+        drop(game);
+        let mut game = open()?;
+        for (slot, id) in ids.into_iter().enumerate() {
+            cast.dress(&mut game, slot, id)?;
+            cast.select_style(&mut game, &path, slot, id)?;
+        }
+        game.set_tweaks(Tweaks {
+            movesets: [Some(Hero::Rikimaru), Some(Hero::Tesshu)],
+            ..Default::default()
+        });
+        fixtures::split_screen(&mut game, true)?;
+        gpu.reset();
+        let mut attack = false;
+        for tick in 0..75 {
+            let pad = Pad {
+                buttons: if tick == 50 { Pad::X } else { 0 },
+                ..Default::default()
+            };
+            game.tick([Some(pad), Some(pad), None, None])?;
+            let players = game.state().players;
+            attack |= players.iter().all(|p| p.animation == 0x74);
+            if matches!(tick, 48 | 58 | 65) {
+                draw(&mut gpu, &game, false, &format!("combination-{tick}"))?;
+            }
+        }
+        assert!(attack);
+        Ok(())
+    }
+
+    #[test]
     #[ignore = "requires a user-supplied Xbox disc and a GPU"]
     fn both_players_can_change_bodies_and_retro_restores_the_same_tick() -> Result<()> {
         use crate::settings::{

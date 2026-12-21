@@ -11,7 +11,7 @@ pub(super) enum Destination {
 }
 
 impl Destination {
-    fn disc(self) -> Result<Option<PathBuf>> {
+    pub(super) fn connected(self) -> Result<Option<PathBuf>> {
         let xbox = self == Self::Darkness;
         #[cfg(target_os = "android")]
         {
@@ -45,6 +45,14 @@ impl Destination {
         {
             return Ok(Some(path));
         }
+        Ok(None)
+    }
+
+    fn disc(self) -> Result<Option<PathBuf>> {
+        if let Some(path) = self.connected()? {
+            return Ok(Some(path));
+        }
+        let xbox = self == Self::Darkness;
         #[cfg(not(target_os = "android"))]
         return Ok(rfd::FileDialog::new()
             .set_title(if xbox {

@@ -27,6 +27,7 @@ use winit::{
 mod artwork;
 mod benchmark;
 mod blood;
+mod cast;
 mod cinematic;
 mod diagnostics;
 mod impacts;
@@ -117,6 +118,7 @@ struct Session {
     practice: practice::Practice,
     inspection: inspection::Inspection,
     panel: Menu,
+    cast: cast::Cast,
     multiplayer: super::multiplayer::Multiplayer,
     offline: Option<Box<network::Offline>>,
     presets: Manager,
@@ -164,9 +166,6 @@ impl Session {
             eprintln!("Settings unavailable, using defaults. {e}");
             Settings::default()
         });
-        let mut practice = practice::Practice::default();
-        let mut debug = Debug::default();
-        practice.reset(&mut game, &settings, &mut debug);
         let audio = Pcm::new()
             .inspect_err(|e| eprintln!("Audio unavailable. {e}"))
             .ok();
@@ -205,10 +204,11 @@ impl Session {
             touch: crate::touch::Overlay::xbox(),
             audio,
             presets,
-            debug,
-            practice,
+            debug: Default::default(),
+            practice: Default::default(),
             inspection: Default::default(),
             panel: Menu::default(),
+            cast: Default::default(),
             multiplayer: Default::default(),
             offline: None,
             performance: Default::default(),
@@ -216,7 +216,14 @@ impl Session {
             quit: false,
         };
         session.panel.player_models = menu::bodies(&session.game)?;
+        session.panel.moveset_models = settings::RFD_MOVESETS
+            .iter()
+            .map(|&n| (n.to_owned(), n.to_owned()))
+            .collect();
         session.apply_players();
+        session
+            .practice
+            .reset(&mut session.game, &session.settings, &mut session.debug);
         session.reload_artwork();
         Ok(session)
     }
@@ -913,6 +920,12 @@ impl Application {
         session.toggle();
         for page in settings::menu::Page::ALL {
             session.panel.select_page(page);
+            if page == settings::menu::Page::PlayerModel {
+                session.cast.load(&mut session.panel, true);
+                view.draw(session, time).unwrap();
+                session.screenshot = std::env::var_os("TENCHU_SETTINGS_REVIEW").is_some()
+                    && std::env::var_os("TENCHU_SCREENSHOTS").is_some();
+            }
             view.draw(session, time).unwrap();
         }
         assert_eq!(session.game.state().total, tick);

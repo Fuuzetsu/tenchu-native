@@ -162,7 +162,10 @@ impl<S: ReadAt> Loader<'_, '_, S> {
                     let data = &self.host.files.resources;
                     let players = [self.src.models.layout, self.src.other];
                     self.host.loading.movesets = std::array::from_fn(|i| {
-                        Swap::new(players[i], self.host.tools.tweaks.movesets[i])
+                        let selection =
+                            self.host.tools.tweaks.movesets[i].filter(|_| players[i] < 3);
+                        self.host.files.rig.styles[i].prepare(selection);
+                        Swap::new(players[i], selection)
                     });
                     let [first, second] = std::array::from_fn(|i| {
                         self.host.loading.movesets[i].map_or(players[i], |m| u32::from(m.fighter))

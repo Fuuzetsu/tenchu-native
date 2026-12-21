@@ -148,6 +148,7 @@ fn prepare(
     terrain: &crate::terrain::Terrain,
     model: u32,
     scene: &Scene,
+    rig: &Rig,
 ) -> Result<(u32, u32)> {
     let Scene {
         mode,
@@ -181,7 +182,13 @@ fn prepare(
         0
     };
     ram.write(model + 88, bytes_of(&(f32::from(length) - 1.)))?;
-    motion::play(ram, mesh, [device, scratch, flags & 0x04000000, active])?;
+    let imported = rig.player_motion(ram, model.wrapping_sub(160))?;
+    motion::play(
+        ram,
+        mesh,
+        [device, scratch, flags & 0x04000000, active],
+        imported,
+    )?;
     Ok((mesh, motion))
 }
 
@@ -253,7 +260,7 @@ fn update(
     scene: &Scene,
     rig: &Rig,
 ) -> Result<u32> {
-    let (mesh, mut motion) = prepare(ram, stage, terrain, model, scene)?;
+    let (mesh, mut motion) = prepare(ram, stage, terrain, model, scene, rig)?;
     if motion & NO_MOTION == 0 {
         let world = placement(ram.read(model + 112)?, ram.read(model + 128)?, true);
         ram.write(mesh + 16, bytes_of(&world))?;

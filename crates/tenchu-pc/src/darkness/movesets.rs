@@ -1,3 +1,5 @@
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod playstation;
 use super::models::{ANCHORS, PARENTS, SCALE, rest_rotation};
 use crate::visuals::appearance::library::{Body, Library};
 use glam::{EulerRot, Mat3, Mat4, Quat, Vec3};
@@ -32,12 +34,7 @@ pub fn for_body(id: &str) -> Option<&'static str> {
             .position(|hero| name.split(" · ").next() == Some(hero))
             .map(|i| WOH_IDS[i]);
     }
-    match id.strip_prefix("pack:rfd/")? {
-        "pl00" | "pl10" | "pl20" => Some(IDS[0]),
-        "pl01" | "pl11" => Some(IDS[1]),
-        "pl02" | "pl12" => Some(IDS[2]),
-        _ => None,
-    }
+    tenchu_assets::darkness::characters::fighter(id.strip_prefix("pack:rfd/")?).map(|i| IDS[i])
 }
 
 pub fn load(disc: &Disc<impl ReadAt>) -> Result<Vec<Style>> {
@@ -320,7 +317,7 @@ fn continuous(value: Vec3, previous: Vec3) -> Vec3 {
     }
 }
 
-fn world_transforms(rig: &Rig, frame: &motions::Frame) -> [Mat4; 31] {
+pub(crate) fn world_transforms(rig: &Rig, frame: &motions::Frame) -> [Mat4; 31] {
     fn visit(i: usize, rig: &Rig, frame: &motions::Frame, out: &mut [Option<Mat4>; 31]) -> Mat4 {
         if let Some(matrix) = out[i] {
             return matrix;

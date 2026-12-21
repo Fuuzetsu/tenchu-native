@@ -423,6 +423,7 @@ pub struct Menu {
     pub campaigns: crate::campaign_saves::Manager,
     pub touch_controls: bool,
     pub model_picker: bool,
+    pub(crate) cast: super::overlay::cast::Cast,
     pub(crate) mix_editor: Option<super::mix::Editor>,
     pub open: bool,
     pub row: usize,
@@ -1879,15 +1880,15 @@ pub fn rows_for(
             ),
         ],
         Page::PlayerModel if xbox => {
-            let body = "Choose a body from your RFD disc. The change appears on the next game tick. Moves, weapons and hit detection stay with the player. Retro shows the original body.";
-            let moveset = "Use another hero’s moves, weapon and body from the next mission load. The story, start point and save stay with the selected character. Cosmetic overrides still apply. F8 keeps these moves.";
+            let body = "Choose a body from a connected disc. The change appears on the next game tick. Moves, weapons and hit detection stay with the player. Retro shows the original body.";
+            let moveset = "Apply on the next mission load. Imported styles use the source poses and melee power with RFD movement, hit windows and combos. Other actions and equipment follow the RFD fighter. F8 keeps the moveset.";
             let weapon = "Choose a weapon model from your disc or hide the weapon. Both hands use the selected model. Reach, damage, timing and effects follow the original weapon. Retro shows the original equipment.";
             let voice = "Play another character’s voice cues in the current voice language. Missing cues keep the original sound. Individual sound replacements take priority. Narration and cutscenes are unchanged.";
             vec![
                 (
                     Item::RfdMoveset(0),
                     "Player 1 moveset",
-                    super::RFD_MOVESETS[s.rfd_movesets[0]].into(),
+                    s.rfd_style(0).into(),
                     moveset,
                 ),
                 (
@@ -1911,7 +1912,7 @@ pub fn rows_for(
                 (
                     Item::RfdMoveset(1),
                     "Player 2 moveset",
-                    super::RFD_MOVESETS[s.rfd_movesets[1]].into(),
+                    s.rfd_style(1).into(),
                     moveset,
                 ),
                 (

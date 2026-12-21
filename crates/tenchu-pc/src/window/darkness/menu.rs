@@ -20,23 +20,46 @@ pub(super) fn bodies(game: &Game) -> Result<Vec<(String, String)>> {
             (id, name)
         })
         .collect();
-    choices.sort_by(|a, b| a.1.cmp(&b.1));
+    choices.sort_by(|(a, name_a), (b, name_b)| {
+        let order = |id: &str| {
+            let hero = tenchu_assets::darkness::characters::fighter(id);
+            (!id.starts_with("pl0"), hero.unwrap_or(3))
+        };
+        order(a).cmp(&order(b)).then(name_a.cmp(name_b))
+    });
     choices.insert(0, (String::new(), "Original".into()));
     Ok(choices)
 }
 
 impl Session {
     pub(super) fn apply_players(&mut self) {
+        if self
+            .settings
+            .rfd_bodies
+            .iter()
+            .chain(&self.settings.rfd_styles)
+            .any(|id| id.contains(':'))
+        {
+            self.cast.load(&mut self.panel, true);
+        }
         for i in 0..2 {
-            if !self
-                .panel
-                .player_models
-                .iter()
-                .any(|(id, _)| *id == self.settings.rfd_bodies[i])
-            {
-                self.settings.rfd_bodies[i].clear();
+            let id = &self.settings.rfd_styles[i];
+            if !id.is_empty() {
+                match self.cast.select_style(&mut self.game, &self.path, i, id) {
+                    Ok(index) => self.settings.rfd_movesets[i] = index,
+                    Err(e) => {
+                        self.settings.rfd_movesets[i] = 0;
+                        self.notice(e);
+                    }
+                }
+            } else if let Err(e) = self.game.select_fighting_style(i, None) {
+                self.notice(e);
             }
-            if let Err(e) = self.game.set_player_body(i, &self.settings.rfd_bodies[i]) {
+            if let Err(e) = self
+                .cast
+                .dress(&mut self.game, i, &self.settings.rfd_bodies[i])
+            {
+                let _ = self.game.set_player_body(i, "");
                 self.notice(e);
             }
             if let Err(e) = self.game.set_player_weapon(i, self.settings.rfd_weapons[i]) {
@@ -60,9 +83,29 @@ impl Session {
                     .position(|(id, _)| *id == self.settings.rfd_bodies[i])
                     .unwrap_or(0);
                 let id = &choices[step(index, choices.len())].0;
-                self.game.set_player_body(i, id)?;
+                self.cast.dress(&mut self.game, i, id)?;
                 self.settings.rfd_bodies[i].clone_from(id);
                 self.environment.poses = Default::default();
+            }
+            Item::RfdMoveset(i) => {
+                let choices = &self.panel.moveset_models;
+                let current = choices
+                    .iter()
+                    .position(|(id, _)| id == self.settings.rfd_style(i))
+                    .unwrap_or(0);
+                let index = step(current, choices.len());
+                if index < settings::RFD_MOVESETS.len() {
+                    self.game.select_fighting_style(i, None)?;
+                    self.settings.rfd_styles[i].clear();
+                    self.settings.rfd_movesets[i] = index;
+                } else {
+                    let id = &choices[index].0;
+                    self.settings.rfd_movesets[i] =
+                        self.cast.select_style(&mut self.game, &self.path, i, id)?;
+                    self.settings.rfd_styles[i].clone_from(id);
+                }
+                self.practice
+                    .configure(&mut self.game, &self.settings, &mut self.debug);
             }
             Item::RfdWeapon(i) => {
                 let id = step(self.settings.rfd_weapons[i], tenchu_rfd::WEAPON_CHOICES);
@@ -169,7 +212,10 @@ impl Session {
             };
             if matches!(
                 item,
-                Item::RfdBody(0..2) | Item::RfdWeapon(0..2) | Item::RfdVoice(0..2)
+                Item::RfdBody(0..2)
+                    | Item::RfdMoveset(0..2)
+                    | Item::RfdWeapon(0..2)
+                    | Item::RfdVoice(0..2)
             ) {
                 return match self.edit_player(item, delta) {
                     Ok(()) => self.save_settings(),
@@ -537,6 +583,16 @@ impl Session {
             if was_open && !audio_open && !self.panel.touch_controls {
                 self.navigation(ctx);
             }
+            if self.panel.page == settings::menu::Page::PlayerModel {
+                self.cast.load(&mut self.panel, false);
+                if let Some(id) = self.panel.cast.requested.take() {
+                    let portrait = self
+                        .cast
+                        .preview(&self.game, &self.path, &id)
+                        .map(|image| ctx.load_texture(&id, image, egui::TextureOptions::LINEAR));
+                    self.panel.cast.portraits.insert(id, portrait);
+                }
+            }
             let edits = overlay::show(
                 ctx,
                 &mut self.panel,
@@ -652,6 +708,134 @@ impl Session {
 mod tests {
     use super::*;
     use crate::campaign_saves::{Catalog, Game as SavedGame};
+
+    #[test]
+    #[ignore = "requires registered T2 JP and TENCHU_RFD_DISC"]
+    fn combine_t2_and_xbox_on_both_players_and_restore_their_selections() -> Result<()> {
+        use tenchu_rfd::fixtures;
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut s = Session::new(path.clone(), crate::source::open_disc(&path)?, false, false)?;
+        s.settings = Settings::default();
+        s.replace_game(
+            Game::open(
+                crate::source::open_disc(&path)?,
+                None,
+                Box::new(fixtures::EndMovies),
+            )?,
+            false,
+        );
+        s.cast.load(&mut s.panel, true);
+        let t2 = "tenchu2-jp:tatumaru";
+        for (item, id) in [
+            (Item::RfdBody(0), "bs02"),
+            (Item::RfdMoveset(0), t2),
+            (Item::RfdBody(1), t2),
+            (Item::RfdMoveset(1), "Rikimaru"),
+        ] {
+            let choices = if matches!(item, Item::RfdBody(_)) {
+                &s.panel.player_models
+            } else {
+                &s.panel.moveset_models
+            };
+            let index = choices
+                .iter()
+                .position(|(key, _)| key == id)
+                .ok_or_else(|| format!("Missing {id} · {}", s.panel.cast.status))?;
+            s.edit_player(item, Some(index as i32))?;
+        }
+        let saved = serde_json::to_vec(&s.settings).unwrap();
+        s.settings = serde_json::from_slice(&saved).unwrap();
+        s.reset_game(false);
+        fixtures::split_screen(&mut s.game, true)?;
+        let tick = |game: &mut Game| {
+            game.tick([
+                Some(tenchu_rfd::Pad::default()),
+                Some(tenchu_rfd::Pad::default()),
+                None,
+                None,
+            ])
+        };
+        tick(&mut s.game)?;
+        let checkpoint = s.checkpoint(&mut crate::rewind::Recorder::default())?;
+        for slot in 0..2 {
+            s.edit_player(Item::RfdBody(slot), None)?;
+            s.edit_player(Item::RfdMoveset(slot), None)?;
+        }
+        tick(&mut s.game)?;
+        assert!(s.game.player_body(1).is_none());
+        assert_eq!(s.settings.rfd_style(0), "Original");
+        s.restore_state(checkpoint.decode()?, None)?;
+        assert_eq!(s.game.player_body(0), Some("bs02"));
+        assert_eq!(s.game.player_body(1), Some(t2));
+        assert_eq!(s.settings.rfd_style(0), t2);
+        assert_eq!(s.settings.rfd_style(1), "Rikimaru");
+        assert_eq!(s.settings.rfd_movesets, [3, 1]);
+        assert_eq!(s.game.state().players[0].model, 9);
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc"]
+    fn movesets_survive_retro_and_change_at_stage_load() -> Result<()> {
+        use crate::settings::{
+            gameplay,
+            menu::{Page, rows_for},
+        };
+        use tenchu_rfd::campaign::{Hero, Mission};
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut session =
+            Session::new(path.clone(), crate::source::open_disc(&path)?, false, false)?;
+        session.settings = Settings {
+            retro: true,
+            ..Default::default()
+        };
+        session.reset_game(false);
+        for (slot, step, name) in [(0, 3, "Tesshu"), (1, 1, "Rikimaru")] {
+            let item = Item::RfdMoveset(slot);
+            assert!(Runtime::Darkness.unavailable(item).is_none());
+            assert!(Runtime::Gaisen.unavailable(item).is_some());
+            session.edit_player(item, Some(step))?;
+            assert!(
+                rows_for(
+                    Runtime::Darkness,
+                    Page::PlayerModel,
+                    &session.settings,
+                    &session.debug,
+                    true
+                )
+                .iter()
+                .any(|row| row.item == item && row.value == name)
+            );
+        }
+        let saved: Settings =
+            serde_json::from_slice(&serde_json::to_vec(&session.settings).unwrap()).unwrap();
+        assert_eq!(saved.rendering().rfd_movesets, [3, 1]);
+        assert!(
+            gameplay::current_for(Runtime::Darkness, &session.settings, &session.debug).is_none()
+        );
+        tenchu_rfd::fixtures::enter_mission(
+            &mut session.game,
+            Mission {
+                hero: Hero::Ayame,
+                stage: 0,
+                ..Default::default()
+            },
+        )?;
+        assert_eq!(session.game.state().players[0].model, 9);
+        assert!(session.game.allows_extra(0, 26));
+        session.practice.preset(
+            &mut session.game,
+            &mut session.settings,
+            &mut session.debug,
+            0,
+        )?;
+        assert_eq!(session.settings.rfd_movesets, [0; 2]);
+        session
+            .game
+            .tick([Some(tenchu_rfd::Pad::default()), None, None, None])?;
+        assert_eq!(session.game.state().players[0].model, 9);
+        Ok(())
+    }
 
     #[test]
     #[ignore = "requires a user-supplied Xbox disc"]

@@ -88,7 +88,7 @@ impl Choice {
             bones: bytemuck::cast_slice(bones).to_vec(),
             palette: ram.bytes(mesh + 0x330, 24 * 64)?.into_owned(),
         };
-        evaluate(ram, mesh, &mut state, bones, Some(&clip))?;
+        evaluate(ram, mesh, &mut state, bones, Some(&clip), None)?;
         Ok(Some(saved))
     }
 }

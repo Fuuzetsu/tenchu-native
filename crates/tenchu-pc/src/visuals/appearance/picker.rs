@@ -35,7 +35,7 @@ pub struct Picker {
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
-enum Source {
+pub(crate) enum Source {
     #[default]
     Gaisen,
     Demo,
@@ -47,7 +47,7 @@ enum Source {
 }
 
 impl Source {
-    fn of(id: &str) -> Self {
+    pub(crate) fn of(id: &str) -> Self {
         if id.starts_with("demo:") {
             Self::Demo
         } else if id.starts_with("tenchu2:") {
@@ -65,7 +65,7 @@ impl Source {
         }
     }
 
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Gaisen => "Shinobi Gaisen",
             Self::Demo => "T1 demo",

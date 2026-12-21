@@ -343,6 +343,7 @@ impl<S: ReadAt> Files<S> {
 pub(crate) struct Resources {
     joints: [u8; 31],
     mapped: bool,
+    styles: [crate::model::motion::styles::PlayerStyle; 2],
     stealth: Option<u32>,
     queue: queue::Queue,
     archives: HashMap<Container, media::Archive>,
@@ -355,7 +356,11 @@ impl<S> Files<S> {
         &self,
         out: &mut C,
     ) -> std::result::Result<(), C::Error> {
-        out.value(&(self.rig.joints, self.rig.mapped, self.stealth.base))?;
+        out.value(&(self.rig.joints, self.rig.mapped))?;
+        for style in &self.rig.styles {
+            style.capture(out)?;
+        }
+        out.value(&self.stealth.base)?;
         out.value(&self.queue)?;
         out.value(&self.archives.len())?;
         for (kind, archive) in &self.archives {
@@ -375,6 +380,7 @@ impl<S> Files<S> {
     pub(crate) fn resume(&mut self, state: Resources) {
         self.rig.joints = state.joints;
         self.rig.mapped = state.mapped;
+        self.rig.styles = state.styles;
         self.stealth.base = state.stealth;
         self.queue = state.queue;
         self.archives = state.archives;

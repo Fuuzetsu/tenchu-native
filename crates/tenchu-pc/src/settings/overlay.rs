@@ -1,4 +1,5 @@
 mod actors;
+pub(crate) mod cast;
 mod rewind;
 pub(crate) mod weather;
 use super::{
@@ -317,6 +318,9 @@ fn show_on_screen(
                         crate::online::ui::artwork(ui, runtime);
                         ui.separator();
                     }
+                    if runtime == Runtime::Darkness && menu.page == Page::PlayerModel {
+                        cast::show(ui, menu, settings, &mut edits);
+                    }
                     if runtime!=Runtime::Darkness && menu.page == Page::PlayerModel {
                         available_ui(ui, runtime, Item::PlayerModel, |ui| {
                             if let Some(library) = models.as_ref().and_then(|m| m.library)
@@ -549,11 +553,24 @@ fn widget(
             | Item::WeaponModel
             | Item::VoiceModel
             | Item::RfdBody(_)
+            | Item::RfdMoveset(_)
     ) {
-        let styles = super::styles::choices(&menu.moveset_models);
+        let styles;
         let (choices, search, fallback) = match item {
-            Item::RfdBody(_) => (&menu.player_models, &mut menu.moveset_search, "Original"),
-            Item::CombatStyle(_) => (&styles, &mut menu.moveset_search, "Unavailable style"),
+            Item::RfdBody(_) => (
+                &menu.player_models,
+                &mut menu.cast.body_search,
+                "Unavailable body",
+            ),
+            Item::RfdMoveset(_) => (
+                &menu.moveset_models,
+                &mut menu.moveset_search,
+                "Unavailable moveset",
+            ),
+            Item::CombatStyle(_) => {
+                styles = super::styles::choices(&menu.moveset_models);
+                (&styles, &mut menu.moveset_search, "Unavailable style")
+            }
             Item::WeaponModel => (
                 &menu.weapon_models,
                 &mut menu.weapon_search,
@@ -593,7 +610,7 @@ fn widget(
                         && ui.selectable_label(id == &row.value, name).clicked()
                     {
                         edits.push(match item {
-                            Item::RfdBody(_) => {
+                            Item::RfdBody(_) | Item::RfdMoveset(_) => {
                                 let current = choices
                                     .iter()
                                     .position(|(id, _)| *id == row.value)
@@ -794,7 +811,6 @@ fn widget(
         return response;
     }
     let choices: Vec<String> = match item {
-        Item::RfdMoveset(_) => super::RFD_MOVESETS.map(String::from).into(),
         Item::RfdWeapon(_) => (0..tenchu_assets::darkness::characters::WEAPON_CHOICES)
             .map(tenchu_assets::darkness::characters::weapon_label)
             .collect(),

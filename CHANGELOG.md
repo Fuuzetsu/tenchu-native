@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.65.0 — 2026-12-21
+
 - **Gaisen** can show the original illustrated mission titles and hints
   after equipment selection, including retries and Training. Turn on
   **F1 → General → Pre-mission hints** to wait at a color-cycling

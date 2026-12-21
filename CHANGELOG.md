@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.62.3 — 2026-12-21
+
 - Fixed an intermittent crash when closing Return from Darkness on Wayland.
   The standalone Tenchu 2 preview now uses the same shutdown order.
 

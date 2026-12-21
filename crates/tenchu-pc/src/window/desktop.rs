@@ -52,10 +52,9 @@ impl Destination {
         if let Some(path) = self.connected()? {
             return Ok(Some(path));
         }
-        let xbox = self == Self::Darkness;
         #[cfg(not(target_os = "android"))]
         return Ok(rfd::FileDialog::new()
-            .set_title(if xbox {
+            .set_title(if self == Self::Darkness {
                 "Select Return from Darkness · Xbox game partition"
             } else {
                 "Select Shinobi Gaisen · SLPS-019.01"

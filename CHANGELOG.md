@@ -5,14 +5,17 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
-## 0.63.0 — 2026-12-21
-
 - **Return from Darkness → F1 → Player model** now has searchable tabs for
   the Xbox cast, Shinobi Gaisen and both editions of Tenchu 2. Preview
   the models from your own discs before applying them. Each local
   player can choose a body, a compatible moveset or both. Imported attacks
   use the source poses and melee power with RFD timing and combo rules.
 - Fixed the blank Shinobi Gaisen bear cub in the player model library.
+
+## 0.63.0 — 2026-12-21
+
+- The Android build failed before publication. The player model changes
+  ship in the next release. The v0.63.0 tag is unchanged.
 
 ## 0.62.3 — 2026-12-21
 

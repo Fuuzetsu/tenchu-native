@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Native Tenchu 2** now shows the campaign hero’s original Game Over art
+  and plays the failure music. Turn off **Tenchu 2 game over screen** in
+  General for the previous plain retry prompt.
 - **Native Tenchu 2** can draw a stowed weapon with two quick taps of Guard,
   including with unarmed attacks enabled. Turn on **Draw / sheathe weapons**
   and **Double guard draws / sheathes** under Movement. Stowing keeps T2’s

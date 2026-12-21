@@ -206,7 +206,7 @@ fn native_spawn_menu_render_and_retry() {
         images[0].rgba == images[2].rgba,
         "removing the new actor did not restore the scene"
     );
-    playback.content = Content::Failed;
+    playback.content = Content::Failed(None);
     assert!(
         !drawing
             .refresh_models(&playback.content, &graphics, &mut renderer)

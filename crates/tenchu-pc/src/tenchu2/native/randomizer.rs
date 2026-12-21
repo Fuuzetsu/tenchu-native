@@ -487,7 +487,7 @@ impl<S: ReadAt> Playback<S> {
                 .exit
                 .filter(|(_, remaining)| *remaining <= 1)
                 .map(|(a, _)| a);
-        } else if matches!(self.content, Content::Failed | Content::Complete) {
+        } else if matches!(self.content, Content::Failed(_) | Content::Complete) {
             let pressed = buttons & !self.previous_buttons;
             if action.is_none() {
                 action = if pressed & (0x2000 | 8) != 0 {

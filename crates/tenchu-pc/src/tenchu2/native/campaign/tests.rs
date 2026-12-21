@@ -553,7 +553,7 @@ fn native_playback_follows_boss_success_and_failure_branches() {
     next(&mut playback);
     assert_eq!(playback.run.sequence, 14);
     next(&mut playback);
-    assert!(matches!(playback.content, Content::Failed));
+    assert!(matches!(playback.content, Content::Failed(_)));
     playback.action = Some(Action::Retry);
     playback.step(0).unwrap();
     assert_eq!(playback.run.sequence, 9);

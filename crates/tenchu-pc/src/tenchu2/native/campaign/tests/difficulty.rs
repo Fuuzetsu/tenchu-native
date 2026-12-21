@@ -118,7 +118,7 @@ fn native_difficulty_changes_update_pending_death_retry() {
     playback.restore_state(&saved).unwrap();
     playback.confirm();
     playback.step(0).unwrap();
-    assert!(matches!(playback.content, Content::Failed));
+    assert!(matches!(playback.content, Content::Failed(_)));
     assert_eq!(playback.run.difficulty, 1);
     playback.action = Some(Action::Retry);
     playback.step(0).unwrap();

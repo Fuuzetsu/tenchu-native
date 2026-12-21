@@ -218,6 +218,7 @@ pub enum Item {
     MenuPause,
     MusicWhilePaused,
     MenuButtons,
+    T2GameOver,
     WaitAfterDeath,
     LiveDeathScene,
     ShopLighting,
@@ -2336,6 +2337,12 @@ pub fn rows_for(
                 "Music while paused",
                 on(s.music_while_paused),
                 "Keep in-mission music playing during F3/F4, settings-menu and defocus pauses. Gameplay sounds stay paused; movies and narration still pause normally.",
+            ),
+            (
+                Item::T2GameOver,
+                "Tenchu 2 game over screen",
+                on(s.t2_game_over),
+                "Show the campaign hero’s failure artwork and play the original music on the next defeat. Turn off for a plain retry prompt.",
             ),
             (
                 Item::WaitAfterDeath,

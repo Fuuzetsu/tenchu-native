@@ -10701,3 +10701,11 @@ triangles and 48 collar/pad triangles while retaining the original rig, skin,
 animation and gameplay data. Custom replacement meshes keep their own geometry.
 Both native and converted rigs and all four costume combinations were checked;
 comparison images remain outside Git under `private/dec17-feedback/costumes`.
+
+### Tenchu 2 mission failure
+
+The Japanese disc and the sibling tenchu-2-decomp files
+`src/game.exe/{mission_failure,campaign_paths,mission_pack_prefixes}.c`
+identify the three GOVER TIMs, hero order R/A/T, XA cue 4 and 4/256 fade
+steps. The port keeps its existing immediate retry, selection and back
+actions. No image, text or audio from these resources is distributed.

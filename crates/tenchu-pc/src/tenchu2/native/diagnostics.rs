@@ -171,7 +171,7 @@ pub fn report(
         Content::Introduction(_) => "introduction",
         Content::Movie(_) => "movie",
         Content::Results(_) => "results",
-        Content::Failed => "failed",
+        Content::Failed(_) => "failed",
         Content::Complete => "complete",
     };
     report["runtime"] = json!({"screen": screen, "tick": playback.content.tick(),

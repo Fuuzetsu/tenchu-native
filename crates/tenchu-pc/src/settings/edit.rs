@@ -276,6 +276,7 @@ impl Item {
             Self::Focus => &mut settings.pause_on_defocus,
             Self::MenuPause => &mut settings.pause_in_menu,
             Self::MusicWhilePaused => &mut settings.music_while_paused,
+            Self::T2GameOver => &mut settings.t2_game_over,
             Self::WaitAfterDeath => &mut settings.wait_after_death,
             Self::LiveDeathScene => &mut settings.live_death_scene,
             Self::RfdFastLoading => &mut settings.rfd_fast_loading,

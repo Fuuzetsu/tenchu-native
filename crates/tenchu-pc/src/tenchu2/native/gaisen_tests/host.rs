@@ -131,11 +131,11 @@ fn imported_host_failure_retry_restores_original_script_and_native_equipment() {
         player.motion.loops = 1;
         for _ in 0..500 {
             playback.step(0).unwrap();
-            if matches!(playback.content, Content::Failed) {
+            if matches!(playback.content, Content::Failed(_)) {
                 break;
             }
         }
-        assert!(matches!(playback.content, Content::Failed));
+        assert!(matches!(playback.content, Content::Failed(_)));
         playback.action = Some(campaign::Action::Retry);
         playback.step(0).unwrap();
         assert!(matches!(playback.content, Content::Equipment(_)));

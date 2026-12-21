@@ -688,7 +688,7 @@ fn native_background_music_follows_content_and_restored_time() {
         Some(Command::BackgroundMusic(true, _))
     ));
     assert_eq!(playback.capture_state().unwrap(), saved);
-    for content in [start(10).content, Content::Failed, Content::Complete] {
+    for content in [start(10).content, Content::Failed(None), Content::Complete] {
         content.start_audio(&output);
         assert!(matches!(
             receiver.try_iter().last(),

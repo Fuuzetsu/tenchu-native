@@ -154,7 +154,9 @@ fn native_gameplay_presets_reject_unavailable_scenes_before_editing() {
         assert_eq!(settings, original);
         assert_eq!(menu.tools.debug.speed, 200);
         assert!(!menu.tools.debug.click_teleport);
-        menu.tools.apply(&mut Content::Failed, [800, 600]).unwrap();
+        menu.tools
+            .apply(&mut Content::Failed(None), [800, 600])
+            .unwrap();
     }
 }
 

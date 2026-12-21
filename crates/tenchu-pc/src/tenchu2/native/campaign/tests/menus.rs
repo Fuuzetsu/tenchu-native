@@ -180,7 +180,7 @@ fn native_menu_convention_applies_at_the_input_boundary() {
                     playback.content = if complete {
                         Content::Complete
                     } else {
-                        Content::Failed
+                        Content::Failed(None)
                     };
                     let pad = buttons(
                         &mut playback.content,

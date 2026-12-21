@@ -140,7 +140,7 @@ fn native_death_hold_preserves_the_end_pose_effects_and_retry_state() {
         if let Some(sequence) = failure {
             assert_eq!(held.run.sequence, sequence);
         } else {
-            assert!(matches!(held.content, Content::Failed));
+            assert!(matches!(held.content, Content::Failed(_)));
         }
         assert_eq!(held.run.random, retry_seed);
         assert_eq!(held.run.carry.inventory, inventory);
@@ -192,7 +192,7 @@ fn native_death_options_handle_late_changes_and_do_not_hold_success_or_detection
     settings.wait_after_death = false;
     held.death.configure(&settings);
     held.step(0).unwrap();
-    assert!(matches!(held.content, Content::Failed));
+    assert!(matches!(held.content, Content::Failed(_)));
 
     for (outcome, confirm) in [
         (Outcome::Dead, true),
@@ -226,10 +226,62 @@ fn native_death_options_handle_late_changes_and_do_not_hold_success_or_detection
                 assert!(!playback.controller_pause(tenchu_core::input::START, true.into()));
             }
             playback.step(0).unwrap();
-            assert!(matches!(playback.content, Content::Failed));
+            assert!(matches!(playback.content, Content::Failed(_)));
         } else {
             assert!(!playback.death.waiting());
             next(&mut playback);
         }
+    }
+}
+
+#[test]
+#[ignore = "requires Japanese TENCHU2_DISC"]
+fn native_game_over_loads_three_portraits_and_failure_music() {
+    let mut portraits = std::collections::BTreeSet::new();
+    for (hero, sequence) in [9, 119, 191].into_iter().enumerate() {
+        let mut playback = start(sequence);
+        assert_eq!(playback.run.hero, hero);
+        playback.arrive(Destination::Failed).unwrap();
+        for _ in 0..65 {
+            playback.step(0).unwrap();
+        }
+        let Content::Failed(Some(screen)) = &playback.content else {
+            panic!()
+        };
+        assert_eq!(screen.ticks, 64);
+        assert!(screen.music.frames.iter().any(|p| *p != [0; 2]));
+        assert!(portraits.insert(screen.image.pixels.clone()));
+        let mut canvas = crate::frontend::raster::Canvas::with_size(screen.image.size);
+        canvas.sprite(crate::frontend::raster::Sprite::new(&screen.image, 0., 0.));
+        assert!(
+            canvas
+                .pixels
+                .chunks_exact(4)
+                .filter(|pixel| pixel[0] > 32)
+                .count()
+                > 1000
+        );
+        if let Some(dir) = std::env::var_os("TENCHU_MODEL_REVIEW") {
+            let file = std::fs::File::create(
+                std::path::Path::new(&dir).join(format!("gameover-{hero}.png")),
+            )
+            .unwrap();
+            let [w, h] = screen.image.size;
+            let mut encoder = png::Encoder::new(file, w as u32, h as u32);
+            encoder.set_color(png::ColorType::Rgba);
+            encoder
+                .write_header()
+                .unwrap()
+                .write_image_data(&canvas.pixels)
+                .unwrap();
+        }
+        playback
+            .configure(&Settings {
+                t2_game_over: false,
+                ..Default::default()
+            })
+            .unwrap();
+        playback.arrive(Destination::Failed).unwrap();
+        assert!(matches!(playback.content, Content::Failed(None)));
     }
 }

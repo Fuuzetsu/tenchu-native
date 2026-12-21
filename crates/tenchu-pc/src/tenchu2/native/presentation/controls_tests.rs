@@ -36,7 +36,7 @@ fn native_completion_controls_keep_existing_actions() {
             for single_stage in [false, true] {
                 for failed in [false, true] {
                     let content = if failed {
-                        Content::Failed
+                        Content::Failed(None)
                     } else {
                         Content::Complete
                     };
@@ -123,7 +123,7 @@ fn native_completion_controls_capture() {
         ("imported-complete", Content::Complete, true, true),
         ("standalone-complete", Content::Complete, false, true),
         ("jp-complete", Content::Complete, true, false),
-        ("jp-failed", Content::Failed, true, false),
+        ("jp-failed", Content::Failed(None), true, false),
     ] {
         let mut drawing = ContentDrawing::new(&content, &graphics, &mut renderer).unwrap();
         for convention in MenuButtons::ALL {

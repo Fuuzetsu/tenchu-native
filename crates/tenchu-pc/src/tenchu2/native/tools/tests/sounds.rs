@@ -90,7 +90,7 @@ fn sound_marker_previews_do_not_activate_game_triggers() {
         tools.preview_audio(&disc, &content, Some(&output)).unwrap();
         assert!(matches!(commands.try_recv(), Ok(Command::Preview(None))));
         tools.preview = Some(Cue::Narration(7));
-        tools.sync(&Content::Failed, 1);
+        tools.sync(&Content::Failed(None), 1);
         assert_eq!(tools.preview, None, "scene changes discard pending clicks");
     }
     assert!(effects > 0, "scenery sound previews were not exercised");

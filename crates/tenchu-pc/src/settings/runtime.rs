@@ -847,6 +847,9 @@ impl Runtime {
         if matches!(item, RfdFastLoading | RfdDeathChance | RfdStealthHead(_)) {
             return Some("Available during Return from Darkness play.");
         }
+        if self == Self::Gaisen && item == T2GameOver {
+            return Some("Available in native Tenchu 2.");
+        }
         if self == Self::Gaisen && item == SoundTriggers {
             return Some(
                 "Sound-trigger inspection is available during native Tenchu 2 Japan play.",
@@ -939,20 +942,20 @@ impl Runtime {
             Fullscreen if cfg!(target_os = "android") => {
                 Some("Android manages the game window; fullscreen is a desktop setting.")
             }
-            Fps | Performance | Focus | MenuPause | MusicWhilePaused | WaitAfterDeath
-            | LiveDeathScene | Volume | Fullscreen | Vsync | Hud | SharpText | SubtitleLanguage
-            | HideCinematicBars | Preset | Retro | Fog | FogDistance | Textures | Shading
-            | Exposure | Filtering | Interpolation | Magnification | SurfaceDetail
-            | SurfaceStrength | Antialiasing | AssetPack | Upscale | Post | Filmic | Bloom
-            | BloomThreshold | Occlusion | OcclusionRadius | Contrast | Saturation
-            | Temperature | Gamma | Vignette | Sharpen | FogTint | Haze | CutsceneSpeed | Pause
-            | Step | Speed | FreeCamera | FlightSpeed | Fov | FocusPlayer | FocusActor | Actor
-            | Overhead | SaveCamera | RestoreCamera | PhotoMode | Hitboxes | Labels
-            | InspectActor | Xray | Trail | Sight | SightStance | Patrols | Events
-            | SoundTriggers | Collision | CollisionOnly | Target(_) | PlayerPosition
-            | CameraPosition | SnapFloor | Teleport | PickTeleport | ClickTeleport | KillActor
-            | ClickKill | Screenshot | ActorPosition | PickActorPosition | MoveActor
-            | RemoveActor | SpawnActor => None,
+            Fps | Performance | Focus | MenuPause | MusicWhilePaused | T2GameOver
+            | WaitAfterDeath | LiveDeathScene | Volume | Fullscreen | Vsync | Hud | SharpText
+            | SubtitleLanguage | HideCinematicBars | Preset | Retro | Fog | FogDistance
+            | Textures | Shading | Exposure | Filtering | Interpolation | Magnification
+            | SurfaceDetail | SurfaceStrength | Antialiasing | AssetPack | Upscale | Post
+            | Filmic | Bloom | BloomThreshold | Occlusion | OcclusionRadius | Contrast
+            | Saturation | Temperature | Gamma | Vignette | Sharpen | FogTint | Haze
+            | CutsceneSpeed | Pause | Step | Speed | FreeCamera | FlightSpeed | Fov
+            | FocusPlayer | FocusActor | Actor | Overhead | SaveCamera | RestoreCamera
+            | PhotoMode | Hitboxes | Labels | InspectActor | Xray | Trail | Sight | SightStance
+            | Patrols | Events | SoundTriggers | Collision | CollisionOnly | Target(_)
+            | PlayerPosition | CameraPosition | SnapFloor | Teleport | PickTeleport
+            | ClickTeleport | KillActor | ClickKill | Screenshot | ActorPosition
+            | PickActorPosition | MoveActor | RemoveActor | SpawnActor => None,
             MenuButtons | CircleAction | CameraRelative | AlignAim | FollowActor
             | FollowDistance | RecenterOrbit | MouseSensitivity | StickSensitivity
             | StickDeadzone | InvertCameraY | AnalogWalking | WalkThreshold | BackSpecial

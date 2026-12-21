@@ -126,7 +126,7 @@ impl Content {
                 | Self::MissionSelection(_)
                 | Self::Equipment(_)
                 | Self::Results(_)
-                | Self::Failed
+                | Self::Failed(_)
                 | Self::Complete
         )
     }
@@ -177,6 +177,9 @@ impl Content {
                 session.music.resume(session.world.tick, output);
             }
             Self::Equipment(selection) => output.send(Command::Bank(selection.bank.clone())),
+            Self::Failed(Some(screen)) => {
+                output.send(Command::Music(Some(screen.music.clone()), false))
+            }
             Self::Results(results) => output.send(Command::Bank(results.bank.clone())),
             Self::Story { story, audio } if story.state.ending.is_none() => {
                 output.send(Command::Music(audio.clone(), false));
@@ -250,8 +253,8 @@ impl Content {
                         });
                     });
                 });
-        } else if matches!(self, Self::Failed | Self::Complete) {
-            let title = match (single_stage, matches!(self, Self::Failed)) {
+        } else if matches!(self, Self::Failed(_) | Self::Complete) {
+            let title = match (single_stage, matches!(self, Self::Failed(_))) {
                 (true, true) => "Stage failed",
                 (true, false) => "Stage complete",
                 (false, true) => "Mission failed",
@@ -267,21 +270,32 @@ impl Content {
                 (true, false) => "Close preview",
                 (false, _) => "Mission selection",
             };
+            let artwork = matches!(self, Self::Failed(Some(_)));
+            let anchor = if artwork {
+                egui::Align2::CENTER_BOTTOM
+            } else {
+                egui::Align2::CENTER_CENTER
+            };
             egui::Window::new(title)
-                .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+                .title_bar(!artwork)
+                .anchor(anchor, [0.0, 0.0])
                 .collapsible(false)
                 .resizable(false)
                 .show(ctx, |ui| {
-                    if ui.button(format!("{retry} · Enter / {confirm}")).clicked() {
-                        action = Some(Action::Retry);
+                    ui.horizontal_wrapped(|ui| {
+                        if ui.button(format!("{retry} · Enter / {confirm}")).clicked() {
+                            action = Some(Action::Retry);
+                        }
+                        if ui.button(selection).clicked() {
+                            action = Some(Action::SelectMission);
+                        }
+                        if ui.button(format!("Back · {back}")).clicked() {
+                            action = Some(Action::Quit);
+                        }
+                    });
+                    if !artwork {
+                        ui.label("Esc: leave preview");
                     }
-                    if ui.button(selection).clicked() {
-                        action = Some(Action::SelectMission);
-                    }
-                    if ui.button(format!("Back · {back}")).clicked() {
-                        action = Some(Action::Quit);
-                    }
-                    ui.label("Esc: leave preview");
                 });
         }
         action
@@ -398,6 +412,7 @@ pub(crate) enum ContentDrawing {
         texture: Option<egui::TextureHandle>,
         frame: Option<Arc<tenchu_assets::movie::Frame>>,
     },
+    Failure(Arc<crate::frontend::draw::Frame>),
     Results(results::Drawing),
     Empty,
 }
@@ -512,6 +527,17 @@ impl ContentDrawing {
                 texture: None,
                 frame: None,
             }),
+            Content::Failed(Some(screen)) => {
+                use crate::frontend::{
+                    draw::Frame,
+                    raster::{Canvas, Sprite},
+                };
+                let artwork = Arc::new(artwork::load([&screen.image], graphics)?);
+                let mut canvas = Canvas::with_size(screen.image.size);
+                canvas.frame = Some(Frame::new(canvas.size, artwork));
+                canvas.sprite(Sprite::new(&screen.image, 0.0, 0.0));
+                Ok(Self::Failure(Arc::new(canvas.frame.unwrap())))
+            }
             Content::Results(results) => Ok(Self::Results(results::Drawing::new(
                 results, None, graphics,
             )?)),
@@ -609,7 +635,8 @@ impl ContentDrawing {
                 drawing.update(results, settings.sharp_text, settings.menu_buttons());
                 Ok(())
             }
-            (Self::Empty, Content::Failed | Content::Complete) => Ok(()),
+            (Self::Failure(_), Content::Failed(Some(_)))
+            | (Self::Empty, Content::Failed(None) | Content::Complete) => Ok(()),
             _ => Err("Mismatched native JP scene renderer".into()),
         }
     }
@@ -628,7 +655,8 @@ impl ContentDrawing {
             | (Self::MissionSelection(_), Content::MissionSelection(_))
             | (Self::Prologue(_), Content::Prologue(_))
             | (Self::Equipment(_), Content::Equipment(_))
-            | (Self::Empty, Content::Failed | Content::Complete)
+            | (Self::Failure(_), Content::Failed(Some(_)))
+            | (Self::Empty, Content::Failed(None) | Content::Complete)
             | (Self::Introduction(_), Content::Introduction(_))
             | (Self::Movie { .. }, Content::Movie(_) | Content::TitleMovie { .. }) => {
                 let mut encoder = renderer.device.create_command_encoder(&Default::default());
@@ -688,6 +716,16 @@ impl ContentDrawing {
             (Self::Story(drawing), _) => {
                 crate::fonts::paint(ctx, ctx.screen_rect(), &drawing.texts);
                 crate::debug::overlay::paint_labels(ctx, &drawing.labels);
+            }
+            (Self::Failure(frame), Content::Failed(Some(screen))) => {
+                let painter = ctx.layer_painter(egui::LayerId::background());
+                let rect = film::rect(ctx);
+                painter.add(egui_wgpu::Callback::new_paint_callback(
+                    rect,
+                    crate::frontend::gpu::Paint::Frontend(frame.clone()),
+                ));
+                let opacity = 255 - (u16::from(screen.ticks) * 255 / 64) as u8;
+                painter.rect_filled(rect, 0., egui::Color32::from_black_alpha(opacity));
             }
             (Self::Results(drawing), _) => {
                 ctx.layer_painter(egui::LayerId::background()).add(

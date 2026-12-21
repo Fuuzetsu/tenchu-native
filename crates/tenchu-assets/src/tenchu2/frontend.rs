@@ -12,6 +12,13 @@ pub struct Introduction {
     pub narration: Option<Narration>,
 }
 
+pub fn failure(disc: &Disc<impl ReadAt>, hero: usize) -> Result<Image> {
+    let suffix = ["r", "a", "t"].get(hero).ok_or("Invalid Tenchu 2 hero")?;
+    let data =
+        Volume::open(disc)?.read(r"o:\cdimage\game\image", &format!("gover_{suffix}.tim"))?;
+    Image::parse(&data)
+}
+
 pub struct Results {
     pub panel: Image,
     pub numbers: Image,

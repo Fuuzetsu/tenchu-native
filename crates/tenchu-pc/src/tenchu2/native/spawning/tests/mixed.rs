@@ -244,7 +244,7 @@ fn cross_game_spawn_bodies_render_and_survive_player_swaps() {
     }
     session.world.remove_actor(id, &session.assets).unwrap();
     assert_eq!(session.world.mission.targets, original.mission.targets);
-    playback.content = Content::Failed;
+    playback.content = Content::Failed(None);
     playback.action = Some(Action::Retry);
     playback.step(0).unwrap();
     let Content::Gameplay(session) = &playback.content else {

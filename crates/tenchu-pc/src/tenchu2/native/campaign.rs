@@ -35,7 +35,7 @@ pub enum Content {
         audio: Option<Arc<Clip>>,
     },
     Results(Box<super::results::Results>),
-    Failed,
+    Failed(Option<Box<super::results::Failure>>),
     Complete,
 }
 
@@ -88,6 +88,7 @@ pub struct Playback<S> {
     pub(super) experiment: Option<crate::settings::Experiment>,
     circle_action: tenchu_core::input::CircleAction,
     bleeding: tenchu_core::game::bleeding::Settings,
+    game_over: bool,
     execution_scene: bool,
     english_cinematics: bool,
     pub(super) gaisen: Option<super::gaisen::Source>,
@@ -142,6 +143,7 @@ impl<S: ReadAt> Playback<S> {
                 }
             }
         }
+        self.game_over = settings.t2_game_over;
         let execution_changed = self.execution_scene != settings.dismemberment.execution_scene;
         self.execution_scene = settings.dismemberment.execution_scene;
         if execution_changed
@@ -367,6 +369,7 @@ impl<S: ReadAt> Playback<S> {
             experiment: Default::default(),
             circle_action: Default::default(),
             bleeding: Default::default(),
+            game_over: true,
             execution_scene: false,
             english_cinematics: crate::tenchu2::discs::english_cinematics(),
             gaisen: None,
@@ -532,7 +535,11 @@ impl<S: ReadAt> Playback<S> {
             Destination::Failed | Destination::Complete => {
                 self.death.clear();
                 self.content = if destination == Destination::Failed {
-                    Content::Failed
+                    let screen = self
+                        .game_over
+                        .then(|| super::results::Failure::load(&self.disc, self.run.hero))
+                        .transpose()?;
+                    Content::Failed(screen)
                 } else {
                     Content::Complete
                 };
@@ -545,6 +552,9 @@ impl<S: ReadAt> Playback<S> {
     pub fn step(&mut self, buttons: u16) -> Result<Update> {
         if let Some(update) = self.randomizer_step(buttons)? {
             return Ok(update);
+        }
+        if let Content::Failed(Some(screen)) = &mut self.content {
+            screen.ticks = (screen.ticks + 1).min(64);
         }
         let previous = self.previous_buttons;
         let pressed = buttons & !previous;
@@ -875,14 +885,14 @@ impl<S: ReadAt> Playback<S> {
                     None
                 }
             }
-            Content::Failed | Content::Complete
+            Content::Failed(_) | Content::Complete
                 if matches!(action, Some(Action::Quit)) || pressed & 0x4000 != 0 =>
             {
                 choose_mission = self.origin != Origin::Quick;
                 update.quit = !choose_mission;
                 None
             }
-            Content::Failed | Content::Complete
+            Content::Failed(_) | Content::Complete
                 if matches!(action, Some(Action::Retry)) || pressed & (0x2000 | 8) != 0 =>
             {
                 Some(self.run.retry(&self.campaign)?)

@@ -287,7 +287,7 @@ fn native_campaign_failures_return_to_the_correct_retry_area() {
                     assert!(failure_scenes < 10);
                 }
                 assert!(
-                    matches!(playback.content, Content::Failed),
+                    matches!(playback.content, Content::Failed(_)),
                     "sequence {sequence}, {outcome:?}"
                 );
                 assert_eq!(

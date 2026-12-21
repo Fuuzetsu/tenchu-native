@@ -103,6 +103,7 @@ impl<S: ReadAt> Playback<S> {
             gaisen_water_depth,
             randomizer,
             experiment: _,
+            game_over: _,
         } = self;
         let content = match content {
             Content::Gameplay(session) => Scene::Gameplay(Box::new(session.snapshot())),

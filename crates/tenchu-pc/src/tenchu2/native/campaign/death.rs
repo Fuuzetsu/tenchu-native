@@ -107,7 +107,7 @@ impl<S: ReadAt> Playback<S> {
                 | Content::Prologue(_)
                 | Content::Equipment(_)
                 | Content::Results(_) => Some(Action::Continue),
-                Content::Failed | Content::Complete => Some(Action::Retry),
+                Content::Failed(_) | Content::Complete => Some(Action::Retry),
                 _ => None,
             }
         };

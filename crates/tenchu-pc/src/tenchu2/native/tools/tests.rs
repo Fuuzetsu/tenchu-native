@@ -147,7 +147,7 @@ fn actor_edits_move_remove_and_pick_without_advancing_play() {
     tools.sync(&content, 0);
     tools.edit_actor(Item::PickActorPosition, &mut yaw).unwrap();
     tools.edit_actor(Item::RemoveActor, &mut yaw).unwrap();
-    tools.sync(&Content::Failed, 1);
+    tools.sync(&Content::Failed(None), 1);
     assert!(
         tools.actor_edit.is_none() && !tools.debug.pick_actor_position && !tools.open_actor_editor
     );
@@ -268,7 +268,7 @@ fn kill_tools_complete_native_deaths_and_cancel_pending_clicks() {
     tools.change(Item::KillActor, 1).unwrap();
     tools.change(Item::ClickKill, 1).unwrap();
     tools.click = Some((400.0, 300.0));
-    tools.sync(&Content::Failed, 1);
+    tools.sync(&Content::Failed(None), 1);
     assert!(tools.kill.is_none() && tools.click.is_none());
     assert!(!tools.debug.click_kill && !tools.debug.actors_edited);
 }
@@ -402,7 +402,7 @@ fn relative_controls_share_orbit_tools_and_do_not_leak_input_through_menus() {
     if let Content::Gameplay(session) = &content {
         assert!(session.navigation.is_none());
     }
-    tools.sync(&Content::Failed, 1);
+    tools.sync(&Content::Failed(None), 1);
     assert!(tools.orbit_actor().is_none());
 }
 
@@ -506,7 +506,7 @@ fn sight_controls_preserve_native_ranges_and_default_continuation() {
         session.step(0).unwrap();
         reference.step(0).unwrap();
     }
-    tools.sync(&Content::Failed, 1);
+    tools.sync(&Content::Failed(None), 1);
     assert_eq!(tools.debug.sight_percent, 100);
     assert!(!tools.debug.stealth);
     assert!(tools.change(Item::SightDistance, -1).is_err());
@@ -673,7 +673,7 @@ fn inspection_is_independent_of_native_gameplay_and_scene_transitions() {
     session.step(0).unwrap();
     tools.sync(&content, 0);
     tools.change(Item::FreeCamera, 1).unwrap();
-    tools.sync(&Content::Failed, 1);
+    tools.sync(&Content::Failed(None), 1);
     assert!(tools.debug.camera.is_none() && tools.debug.bookmark.is_none());
     assert!(tools.change(Item::FreeCamera, 1).is_err());
 }
@@ -728,7 +728,7 @@ fn shared_follow_camera_tracks_native_guards_and_survives_player_death() {
     tools.change(Item::FreeCamera, 1).unwrap();
     assert!(tools.debug.camera_actor.is_none() && tools.debug.camera.is_none());
     tools.change(Item::FollowActor, 1).unwrap();
-    tools.sync(&Content::Failed, 1);
+    tools.sync(&Content::Failed(None), 1);
     assert!(tools.debug.camera_actor.is_none());
     assert!(tools.change(Item::FollowActor, 1).is_err());
 }
@@ -849,7 +849,7 @@ fn lighting_tools_preserve_native_world_and_clear_between_scenes() {
     tools.change(Item::DebugLight, 1).unwrap();
     tools.sync(&content, 1);
     assert!(tools.debug.light.is_none() && !tools.debug.light_follow);
-    let mut menu = Content::Failed;
+    let mut menu = Content::Failed(None);
     tools.sync(&menu, 2);
     assert!(tools.change(Item::PlayerLight, 1).is_err());
     assert!(tools.change(Item::FocusLight, 1).is_err());

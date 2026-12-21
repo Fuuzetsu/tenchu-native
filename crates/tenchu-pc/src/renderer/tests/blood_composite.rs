@@ -125,6 +125,7 @@ fn blood_composition_keeps_receiver_boundaries_and_fallbacks() {
             options.weather.mode = mode;
             renderer.configure(&options);
             renderer.weather = crate::visuals::weather::SurfaceWeather {
+                conditions: Default::default(),
                 snow: if mode.snow() { 0.8 } else { 0.0 },
                 wet: if mode.rain() { 0.7 } else { 0.0 },
                 puddles: 0.0,

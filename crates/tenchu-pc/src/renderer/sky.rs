@@ -54,12 +54,13 @@ impl super::darkness::Scene<'_> {
             || Vec3::from_array(self.graphics.post.fog_color()),
             |sun| sun.horizon,
         );
+        let weather = self.graphics.weather.resolved(self.weather.conditions);
         let sky = Sky {
             star_animation: settings.star_animation(self.time()),
             weather: [
-                self.graphics.weather.haze_strength(),
+                weather.haze_strength(),
                 self.weather.flash,
-                f32::from(self.graphics.weather.mode == crate::settings::WeatherMode::Blizzard),
+                f32::from(weather.mode == crate::settings::WeatherMode::Blizzard),
                 0.,
             ],
             rays: [rays(camera), rays(self.second.unwrap_or(camera))],

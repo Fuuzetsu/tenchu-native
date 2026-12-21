@@ -20,7 +20,10 @@ impl Weather {
         surfaces: &Surfaces,
         settings: &Settings,
     ) {
-        *self = Self::default();
+        *self = Self {
+            climate: self.climate,
+            ..Self::default()
+        };
         if settings.mode == WeatherMode::Original {
             return;
         }
@@ -31,6 +34,8 @@ impl Weather {
             if step >= ticks.saturating_sub(30) {
                 self.tick(step, center, surfaces, settings);
             } else {
+                let settings = &*settings.resolved(settings.conditions(step, self.climate));
+                self.mode = settings.mode;
                 self.accumulate(settings);
                 self.storm.tick(settings, center);
                 self.tick = Some(step);

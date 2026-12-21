@@ -848,7 +848,8 @@ impl Renderer {
         camera.push(self.visual_time);
         let water = &self.graphics.water;
         camera.extend(water.parameters());
-        let cache_rain = !self.gl && self.graphics.weather.haze_strength() > 0.0;
+        let weather = self.graphics.weather.resolved(self.weather.conditions);
+        let cache_rain = !self.gl && weather.haze_strength() > 0.0;
         let rays = (self.wet_lighting.is_some() || cache_rain)
             .then(|| wet_lighting::camera_rays(matrix))
             .flatten();
@@ -873,7 +874,9 @@ impl Renderer {
             panorama as f32,
             0.0,
         ]);
-        camera.extend(backdrop.star_animation(self.visual_time));
+        let mut animation = backdrop.star_animation(self.visual_time);
+        animation[3] = f32::from(weather.mode == crate::settings::WeatherMode::Blizzard);
+        camera.extend(animation);
         camera.extend(crate::settings::blood_palette::uniform(
             &self.graphics.blood,
             self.original_blood,

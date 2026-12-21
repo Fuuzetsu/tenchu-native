@@ -388,7 +388,7 @@ fn sky_color(direction: vec3<f32>) -> vec4<f32> {
     var color = sky_radiance(ray, camera.detail.w, camera.fog_color.rgb, camera.viewport.z != 0.0,
                              camera.sky_options, camera.backdrop, camera.star_animation, lighting.sun_direction, lighting.sun_color.rgb);
     if WEATHER_ENABLED {
-        color = sky_weather(color, ray, camera.detail.w, lighting.rain.y, lighting.source.z, BLIZZARD_ENABLED);
+        color = sky_weather(color, ray, camera.detail.w, lighting.rain.y, lighting.source.z, blizzard_enabled());
     }
     color *= camera.options.x;
     if camera.viewport.z == 0.0 { color = pow(max(color, vec3(0.0)), vec3(1.0 / 2.2)); }
@@ -398,7 +398,7 @@ fn sky_color(direction: vec3<f32>) -> vec4<f32> {
 
 fn weather_eye() -> vec3f { return camera.eye.xyz; }
 fn weather_day() -> f32 { return camera.detail.w; }
-fn blizzard_enabled() -> bool { return BLIZZARD_ENABLED; }
+fn blizzard_enabled() -> bool { return BLIZZARD_ENABLED && camera.star_animation.w != 0.0; }
 fn cached_rain_haze(position: vec3f) -> f32 {
     var haze = -1.0;
     if CACHED_RAIN && camera.motion.z != 0.0 {

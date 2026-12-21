@@ -313,6 +313,10 @@ impl Environment {
         let start = self
             .tick
             .map_or(tick, |old| (old + 1).max(tick.saturating_sub(29)));
+        if graphics.weather.mode == WeatherMode::Random {
+            self.weather.climate =
+                crate::settings::Climate::native(frame.level, world.map_or(0, |(w, _)| w.sequence));
+        }
         for step in start..=tick {
             self.weather
                 .tick(step, center, &self.surfaces, &graphics.weather);

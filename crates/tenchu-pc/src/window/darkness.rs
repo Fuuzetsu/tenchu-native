@@ -319,7 +319,7 @@ impl Session {
                 c.strength *= volume;
                 c
             });
-            audio.weather(bed, audible && settings.mode.storm(), cue);
+            audio.weather(bed, audible && settings.mode.may_thunder(), cue);
         }
     }
 

@@ -128,6 +128,7 @@ impl Frame {
         settings: &crate::settings::Weather,
     ) -> Self {
         if settings.mode != crate::settings::WeatherMode::Original {
+            let settings = &*settings.resolved(weather.conditions);
             self.weather = weather;
             let amount = if settings.mode.rain() {
                 f32::from(settings.amount) / 100.0

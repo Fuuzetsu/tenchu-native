@@ -78,6 +78,20 @@ fn blizzard_mist_respects_shelter_and_portable_rendering() {
                     > 1000,
                 "open view is visibly veiled"
             );
+            let mut random = graphics.clone();
+            random.weather.mode = WeatherMode::Random;
+            renderer.configure(&random);
+            renderer.weather.conditions = crate::settings::Conditions {
+                mode,
+                strength: 1.0,
+            };
+            assert_eq!(capture(&mut renderer, &roof), mist);
+            renderer.weather.conditions = crate::settings::Conditions {
+                mode: WeatherMode::Clear,
+                strength: 0.0,
+            };
+            assert_eq!(capture(&mut renderer, &roof), bare);
+            renderer.configure(&graphics);
         } else {
             assert_eq!(mist, bare, "existing {mode:?} mist behavior");
         }

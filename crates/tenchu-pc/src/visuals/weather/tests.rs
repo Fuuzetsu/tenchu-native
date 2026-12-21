@@ -514,3 +514,52 @@ fn blizzard_trails_follow_projected_wind_without_advancing_weather() {
     settings.mode = WeatherMode::Original;
     assert!(weather.geometry(camera, 0.5, &settings).vertices.is_empty());
 }
+
+#[test]
+fn random_weather_seek_preserves_accumulation_and_ambience() {
+    let surfaces = Surfaces::default();
+    let mut settings = Settings {
+        mode: WeatherMode::Random,
+        rain_volume: 100,
+        amount: 100,
+        quality: 0,
+        ..Default::default()
+    };
+    settings.forecast.interval = 5;
+    settings.forecast.chance = 100;
+    settings.forecast.severe = 100;
+    settings.forecast.minimum = 30;
+    settings.forecast.maximum = 30;
+    settings.forecast.fade = 4;
+    for snow in [false, true] {
+        let climate = Climate { stage: 1, snow };
+        let mut played = Weather {
+            climate,
+            ..Default::default()
+        };
+        for t in 0..30 * 20 {
+            played.tick(t, Vec3::ZERO, &surfaces, &settings);
+        }
+        let mut preview = Weather {
+            climate,
+            ..Default::default()
+        };
+        preview.seek(20, 9, Vec3::ZERO, &surfaces, &settings);
+        assert_eq!(
+            preview.mode,
+            if snow {
+                WeatherMode::Blizzard
+            } else {
+                WeatherMode::Rainstorm
+            }
+        );
+        assert!(!preview.particles.is_empty());
+        assert_eq!((played.snow, played.wet), (preview.snow, preview.wet));
+        let mix = preview.ambience(&surfaces, &settings);
+        assert!(if snow { mix.wind > 0. } else { mix.rain > 0. });
+        preview.seek(36, 9, Vec3::ZERO, &surfaces, &settings);
+        assert!(preview.particles.is_empty());
+        let mix = preview.ambience(&surfaces, &settings);
+        assert_eq!((mix.wind, mix.rain), (0., 0.));
+    }
+}

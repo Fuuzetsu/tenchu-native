@@ -112,7 +112,7 @@ impl Application {
             &self.settings.vibration,
         );
         let weather_settings = &self.settings.rendering().graphics.weather;
-        let storm = weather_settings.mode.storm() && self.simulating();
+        let storm = weather_settings.mode.may_thunder() && self.simulating();
         let ambience = if self.simulating() {
             self.view
                 .as_ref()

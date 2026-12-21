@@ -21,7 +21,7 @@ impl Options {
     pub(super) fn new(graphics: &crate::settings::Graphics, samples: u32) -> Self {
         let forward_weather = samples > 1
             && graphics.post.enabled
-            && graphics.weather.mode.rain()
+            && graphics.weather.mode.may_rain()
             && (graphics.lighting.enabled || graphics.sky.enabled);
         #[cfg(test)]
         let forward_weather = forward_weather && graphics.rendering.shared_forward_lighting;
@@ -36,8 +36,11 @@ impl Options {
             relief: graphics.surface_detail,
             hdr: graphics.post.enabled,
             weather: graphics.weather.mode != crate::settings::WeatherMode::Original,
-            rain: graphics.weather.mode.rain(),
-            blizzard: graphics.weather.mode == crate::settings::WeatherMode::Blizzard,
+            rain: graphics.weather.mode.may_rain(),
+            blizzard: matches!(
+                graphics.weather.mode,
+                crate::settings::WeatherMode::Blizzard | crate::settings::WeatherMode::Random
+            ),
             water: graphics.water.enabled,
             coarse_shadows: super::wet_lighting::configured(graphics, samples, false),
             forward_weather,

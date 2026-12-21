@@ -1,3 +1,6 @@
+mod forecast;
+pub use forecast::{Climate, Conditions, Forecast};
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -10,10 +13,11 @@ pub enum WeatherMode {
     Rainstorm,
     Snowstorm,
     Blizzard,
+    Random,
 }
 
 impl WeatherMode {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Original,
         Self::Clear,
         Self::Rain,
@@ -21,6 +25,7 @@ impl WeatherMode {
         Self::Rainstorm,
         Self::Snowstorm,
         Self::Blizzard,
+        Self::Random,
     ];
 
     pub fn name(self) -> &'static str {
@@ -32,11 +37,20 @@ impl WeatherMode {
             Self::Rainstorm => "Rainstorm",
             Self::Snowstorm => "Snowstorm",
             Self::Blizzard => "Blizzard",
+            Self::Random => "Random",
         }
     }
 
     pub fn precipitates(self) -> bool {
         self.rain() || self.snow()
+    }
+
+    pub fn may_rain(self) -> bool {
+        self.rain() || self == Self::Random
+    }
+
+    pub fn may_thunder(self) -> bool {
+        self.storm() || self == Self::Random
     }
 
     pub fn rain(self) -> bool {
@@ -56,6 +70,7 @@ impl WeatherMode {
 #[serde(default)]
 pub struct Weather {
     pub mode: WeatherMode,
+    pub forecast: Forecast,
     pub amount: u16,
     pub wind: u16,
     pub heading: u16,
@@ -87,6 +102,7 @@ impl Default for Weather {
     fn default() -> Self {
         Self {
             mode: WeatherMode::Original,
+            forecast: Forecast::default(),
             amount: 70,
             wind: 25,
             heading: 45,
@@ -118,6 +134,7 @@ impl Default for Weather {
 
 impl Weather {
     pub fn validate(&mut self) {
+        self.forecast.validate();
         self.amount = self.amount.min(100);
         self.wind = self.wind.min(100);
         self.heading %= 360;

@@ -127,6 +127,7 @@ fn scenery_shader_preserves_materials_and_surface_flags() {
             graphics.post.enabled = hdr;
             renderer.configure(&graphics);
             renderer.weather = crate::visuals::weather::SurfaceWeather {
+                conditions: Default::default(),
                 snow: 0.8,
                 wet: 0.7,
                 puddles: 0.5,

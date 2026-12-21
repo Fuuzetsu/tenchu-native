@@ -249,6 +249,9 @@ impl View {
             }
             if weather {
                 let center = debug.eye(game);
+                if settings.graphics.weather.mode == settings::WeatherMode::Random {
+                    self.weather.climate = settings::Climate::gaisen(game);
+                }
                 self.weather
                     .tick(game.tick, center, surfaces, &settings.graphics.weather);
             }

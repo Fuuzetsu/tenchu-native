@@ -131,7 +131,7 @@ impl Renderer {
 
     pub(super) fn snow_bounds(&self) -> bool {
         self.graphics.weather.snow_drift > 0
-            && !self.graphics.weather.mode.rain()
+            && !self.graphics.weather.mode.may_rain()
             && self.weather.snow > 0.0
             && self.weather.wet + self.weather.puddles == 0.0
     }

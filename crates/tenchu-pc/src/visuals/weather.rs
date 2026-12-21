@@ -2,7 +2,7 @@ use super::surfaces::{Hit, Surfaces};
 use crate::{
     render_effects::{Batch, Geometry},
     render_mesh::{self, Vertex},
-    settings::{Weather as Settings, WeatherMode},
+    settings::{Climate, Conditions, Weather as Settings, WeatherMode},
 };
 use bytemuck::Zeroable;
 use glam::{Mat4, Vec3};
@@ -35,6 +35,8 @@ struct Splash {
 
 #[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Weather {
+    #[serde(skip)]
+    pub climate: Climate,
     mode: WeatherMode,
     tick: Option<u64>,
     #[serde(default)]
@@ -54,6 +56,7 @@ pub struct Weather {
 
 #[derive(Clone, Copy, Default, PartialEq)]
 pub struct SurfaceWeather {
+    pub conditions: Conditions,
     pub wet: f32,
     pub puddles: f32,
     pub snow: f32,
@@ -94,11 +97,18 @@ impl Weather {
         self.reset_particles(self.mode);
     }
 
+    fn conditions(&self, settings: &Settings) -> Conditions {
+        settings.conditions(self.elapsed.or(self.tick).unwrap_or(0), self.climate)
+    }
+
     pub fn sample(&self, settings: &Settings, alpha: f32) -> SurfaceWeather {
         if settings.mode == WeatherMode::Original {
             return SurfaceWeather::default();
         }
+        let conditions = self.conditions(settings);
+        let settings = &*settings.resolved(conditions);
         SurfaceWeather {
+            conditions,
             wet: self.wet * f32::from(settings.wetness) / 100.0,
             puddles: self.puddles * f32::from(settings.puddles) / 100.0,
             snow: self.snow * f32::from(settings.snow) / 100.0,
@@ -118,12 +128,16 @@ impl Weather {
             return;
         }
         if self.tick.is_some_and(|old| old + 1 != tick) {
-            *self = Self::default();
+            *self = Self {
+                climate: self.climate,
+                ..Self::default()
+            };
         }
         self.tick = Some(tick);
         if let Some(elapsed) = &mut self.elapsed {
             *elapsed += 1;
         }
+        let settings = &*settings.resolved(self.conditions(settings));
         self.storm.tick(settings, center);
         if self.mode != settings.mode
             || self
@@ -247,6 +261,7 @@ impl Weather {
     }
 
     pub fn ambience(&self, surfaces: &Surfaces, settings: &Settings) -> tenchu_audio::Ambience {
+        let settings = &*settings.resolved(self.conditions(settings));
         let rain = if settings.mode.rain() {
             f32::from(settings.rain_volume) * f32::from(settings.amount) / 10000.0
         } else {
@@ -280,6 +295,7 @@ impl Weather {
 
     pub fn geometry(&self, camera: Mat4, alpha: f32, settings: &Settings) -> Geometry {
         let mut vertices = Vec::new();
+        let settings = &*settings.resolved(self.conditions(settings));
         if settings.mode != self.mode || !self.mode.precipitates() {
             return Geometry {
                 vertices,

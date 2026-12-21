@@ -195,6 +195,7 @@ fn projected_blood_shader_preserves_surface_flags_and_blending() {
                 graphics.post.enabled = hdr;
                 renderer.configure(&graphics);
                 renderer.weather = crate::visuals::weather::SurfaceWeather {
+                    conditions: Default::default(),
                     snow: 0.8,
                     wet,
                     puddles: if wet > 0.0 { 0.5 } else { 0.0 },

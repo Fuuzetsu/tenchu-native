@@ -4,6 +4,7 @@ pub enum Preference {
     Blood(super::Blood),
     BloodLimit { memory: bool, value: u32 },
     Sky(super::Sky),
+    Forecast(super::weather::Forecast),
     CheckForUpdates(bool),
     Touch(crate::touch::Settings),
     PlayerModel(String),
@@ -29,6 +30,7 @@ impl Preference {
             }
             Self::CheckForUpdates(enabled) => settings.check_for_updates = enabled,
             Self::Touch(value) => settings.touch = value,
+            Self::Forecast(value) => settings.graphics.weather.forecast = value,
             Self::Sky(value) => settings.graphics.sky = value,
             Self::PlayerModel(id) => settings.player_model = id,
             Self::KagamiCostume { cape, shoulders } => {
@@ -52,6 +54,7 @@ impl Preference {
             Self::CheckForUpdates(_)
             | Self::Touch(_)
             | Self::Sky(_)
+            | Self::Forecast(_)
             | Self::Blood(_)
             | Self::BloodLimit { .. } => None,
             Self::PlayerModel(_)

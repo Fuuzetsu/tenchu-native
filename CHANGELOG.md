@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Weather → Random** starts clear and checks once per minute for a 15%
+  chance of rain or snow. Each spell lasts three to five minutes with short
+  fades and a 5% chance of becoming a rainstorm or blizzard. Change the
+  odds, timing, precipitation type and repeatable seed on the Weather page.
 - **Sky lighting** can use separate sun and moon colors and blend distance
   fog through midnight, dawn, noon and dusk. **Time of day** adds optional
   star twinkling and shooting stars, including over imported panoramas.

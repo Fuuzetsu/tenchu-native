@@ -1282,7 +1282,7 @@ pub fn rows_for(
                     Item::Weather,
                     "Weather",
                     weather.mode.name().into(),
-                    "Original retains the mission weather. Other choices replace presentation only. Rainstorm and Snowstorm add lightning and delayed thunder. Blizzard adds dense, strongly wind-driven snow trails, cold mist and howling wind without lightning; gameplay is unchanged.",
+                    "Original retains mission weather. Random checks for rain or snow while clear. Rainstorms and snowstorms add lightning and thunder. Blizzards add blowing snow, mist and wind. Enemy sight changes require a separate Simulation setting.",
                 ),
                 (
                     Item::ClearWeather,

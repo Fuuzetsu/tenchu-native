@@ -180,6 +180,10 @@ impl Atmosphere {
         }
         for (cloud, player) in self.clouds.iter_mut().zip(&state.players[..players]) {
             let center = Vec3::from_array(player.position) * UNITS - Vec3::Y * 1000.;
+            cloud.climate = crate::settings::Climate {
+                stage: state.stage as usize,
+                snow: state.stage == 1,
+            };
             if let Some(seconds) = seek {
                 cloud.seek(seconds, tick, center, &self.ground.surfaces, settings);
             } else {

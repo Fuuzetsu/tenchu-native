@@ -14,7 +14,7 @@ mod sky;
 pub use sky::Sky;
 pub(crate) use sky::backdrop;
 mod weather;
-pub use weather::{Weather, WeatherMode};
+pub use weather::{Climate, Conditions, Weather, WeatherMode};
 mod water;
 pub use water::Water;
 mod models;
@@ -571,7 +571,8 @@ impl Graphics {
     pub fn animated_presentation(&self) -> bool {
         self.interpolation
             || self.sky.enabled && self.sky.speed != 0
-            || self.weather.mode.precipitates() && self.weather.amount != 0
+            || (self.weather.mode.precipitates() || self.weather.mode == WeatherMode::Random)
+                && self.weather.amount != 0
             || self.water.enabled && self.water.flow != 0
             || self.motion.actors()
             || self.motion.wind != 0

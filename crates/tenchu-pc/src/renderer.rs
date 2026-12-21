@@ -338,7 +338,7 @@ impl Renderer {
         });
         let camera = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Camera"),
-            contents: bytemuck::cast_slice(&[0.0f32; 76]),
+            contents: bytemuck::cast_slice(&[0.0f32; 80]),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
         let texture = device.create_texture(&wgpu::TextureDescriptor {
@@ -873,6 +873,7 @@ impl Renderer {
             panorama as f32,
             0.0,
         ]);
+        camera.extend(backdrop.star_animation(self.visual_time));
         camera.extend(crate::settings::blood_palette::uniform(
             &self.graphics.blood,
             self.original_blood,

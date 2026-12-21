@@ -31,7 +31,7 @@ fn original_hd_blood(flags: u32) -> bool {
     return (flags & (STAIN | SOFT | FOLIAGE | BLOOD_HD)) == (STAIN | BLOOD_HD);
 }
 
-struct Camera { matrix: mat4x4<f32>, viewport: vec4<f32>, fog: vec4<f32>, options: vec4<f32>, fog_color: vec4<f32>, detail: vec4<f32>, eye: vec4<f32>, water: vec4<f32>, motion: vec4<f32>, rays: mat4x4<f32>, sky_options: vec4<f32>, backdrop: vec4<f32>, blood: vec4<f32> }
+struct Camera { matrix: mat4x4<f32>, viewport: vec4<f32>, fog: vec4<f32>, options: vec4<f32>, fog_color: vec4<f32>, detail: vec4<f32>, eye: vec4<f32>, water: vec4<f32>, motion: vec4<f32>, rays: mat4x4<f32>, sky_options: vec4<f32>, backdrop: vec4<f32>, star_animation: vec4<f32>, blood: vec4<f32> }
 
 fn distance_fog(depth: f32) -> f32 {
     if camera.fog.w > 0.0 {
@@ -386,7 +386,7 @@ fn panorama_texel(slot: u32, uv: vec2f) -> vec4f {
 fn sky_color(direction: vec3<f32>) -> vec4<f32> {
     let ray = normalize(direction);
     var color = sky_radiance(ray, camera.detail.w, camera.fog_color.rgb, camera.viewport.z != 0.0,
-                             camera.sky_options, camera.backdrop, lighting.sun_direction, lighting.sun_color.rgb);
+                             camera.sky_options, camera.backdrop, camera.star_animation, lighting.sun_direction, lighting.sun_color.rgb);
     if WEATHER_ENABLED {
         color = sky_weather(color, ray, camera.detail.w, lighting.rain.y, lighting.source.z, BLIZZARD_ENABLED);
     }

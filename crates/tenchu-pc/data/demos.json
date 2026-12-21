@@ -564,7 +564,7 @@
   {
     "id": "night-sky",
     "title": "Stars beyond the rooftops",
-    "description": "Optional stars, mountains, forest hills and coastal islands. All presets leave them off; import your own panorama in Time of day.",
+    "description": "Twinkling stars and shooting stars over mountains, forests and islands. Import a panorama in Time of day.",
     "seconds": 20,
     "mission": 1,
     "character": 0,

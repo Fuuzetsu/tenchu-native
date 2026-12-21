@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Sky lighting** can use separate sun and moon colors and blend distance
+  fog through midnight, dawn, noon and dusk. **Time of day** adds optional
+  star twinkling and shooting stars, including over imported panoramas.
+  Try the **Stars beyond the rooftops** demo.
 - In Gaisen, ordinary guards disengage and put their weapons away after
   a boss defeat scene instead of continuing to pursue the dead player.
 - **Player Model** lists all 50 RNK demo appearances when the PAPX-90029

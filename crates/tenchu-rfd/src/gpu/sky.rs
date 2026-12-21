@@ -14,6 +14,7 @@ pub struct Sky {
     pub sun: [f32; 4],
     pub color: [f32; 4],
     pub weather: [f32; 4],
+    pub star_animation: [f32; 4],
 }
 
 pub struct Panorama<'a> {

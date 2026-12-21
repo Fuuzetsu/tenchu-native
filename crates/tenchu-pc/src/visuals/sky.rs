@@ -32,12 +32,37 @@ impl Daylight {
         let sunset = (1.0 - smooth(0.0, 0.5, -solar.y)) * day;
         let sun = solar.y <= 0.0;
         let direction = if sun { solar } else { -solar };
-        let horizon = Vec3::new(0.0007, 0.0014, 0.004)
-            .lerp(Vec3::new(0.14, 0.28, 0.45), day)
-            .lerp(Vec3::new(0.5, 0.15, 0.045), sunset * 0.7);
+        let linear = |rgb: [u8; 3]| {
+            Vec3::from_array(rgb.map(|v| {
+                let x = f32::from(v) / 255.;
+                if x <= 0.04045 {
+                    x / 12.92
+                } else {
+                    ((x + 0.055) / 1.055).powf(2.4)
+                }
+            }))
+        };
+        let horizon = if settings.custom_fog {
+            let phase = (minutes.rem_euclid(1440.) / 360.) as f32;
+            let i = phase as usize % 4;
+            linear(settings.fog_rgb[i]).lerp(
+                linear(settings.fog_rgb[(i + 1) % 4]),
+                smooth(0., 1., phase.fract()),
+            )
+        } else {
+            Vec3::new(0.0007, 0.0014, 0.004)
+                .lerp(Vec3::new(0.14, 0.28, 0.45), day)
+                .lerp(Vec3::new(0.5, 0.15, 0.045), sunset * 0.7)
+        };
         Self {
             direction,
-            color: if sun {
+            color: if settings.custom_lights {
+                linear(if sun {
+                    settings.sun_rgb
+                } else {
+                    settings.moon_rgb
+                })
+            } else if sun {
                 Vec3::new(1.0, 0.42, 0.18)
                     .lerp(Vec3::new(1.0, 0.96, 0.86), smooth(0.0, 0.6, -solar.y))
             } else {
@@ -109,6 +134,29 @@ impl Clock {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cycle_colors_wrap_and_interpolate_in_linear_light() {
+        let sky = Sky {
+            custom_lights: true,
+            custom_fog: true,
+            sun_rgb: [255, 0, 0],
+            moon_rgb: [0, 0, 255],
+            fog_rgb: [[0, 0, 0], [255, 0, 0], [0, 255, 0], [0, 0, 255]],
+            ..Default::default()
+        };
+        assert_eq!(Daylight::at(720., &sky).color, Vec3::X);
+        assert_eq!(Daylight::at(0., &sky).color, Vec3::Z);
+        for (minutes, expected) in [
+            (360., Vec3::X),
+            (540., (Vec3::X + Vec3::Y) * 0.5),
+            (1080., Vec3::Z),
+            (-180., Vec3::Z * 0.5),
+            (1440., Vec3::ZERO),
+        ] {
+            assert_eq!(Daylight::at(minutes, &sky).horizon, expected);
+        }
+    }
 
     #[test]
     fn solar_cycle_is_continuous_and_daylight_dominates_moonlight() {

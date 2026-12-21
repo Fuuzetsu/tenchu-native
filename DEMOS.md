@@ -383,7 +383,7 @@ not imply that High/Ultra sustain 60 fps on every renderer, especially WebGL2.
 | Lighting | `lanterns`, `fires`, `light-range`, `light-budget`, `shadows`, `shadow-quality`, `movable-light`: emitters, markers, intensity, ambient, range, light/shadow budgets, resolution, softness, original blobs and a moving world-space light. |
 | Visual assets | `artwork`, `reconstruction`, `models`: pack fallback, reconstruction, normals and contours. |
 | Sky lighting | `moon`, `sky-direction`, `sky-quality`: strength, direction, color, sky tint, coverage and resolution. |
-| Time of day | `day-cycle`: sunrise, daylight, sunset and moonlight with continuous shadow movement and local lanterns after dark. |
+| Time of day | `night-sky` for twinkle and shooting stars, `day-cycle` for sunrise, daylight, sunset and moonlight with continuous shadow movement and local lanterns after dark. |
 | Weather | `rain`, `snow`, `rain-reflections`, `rain-puddles`, `rain-haze`, `roof-drips`, `rain-wind`, `snow-wind`, `snow-footprints`: coatings, wet highlights, pooling/ripples, visibility, eave streams, directional shelter and fresh-snow track burial. |
 | Water | `water` and `waterfalls`: matching views of pond ripples/sky sheen and curved falls with restrained spray. |
 | Model refinement | `vegetation` and `character-refinement`: fuller cutout clusters, refined trunks and character surfaces with original joints/UVs. |

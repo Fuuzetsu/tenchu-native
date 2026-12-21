@@ -283,6 +283,16 @@ fn optional_backdrops_restore_original_and_import_panorama() {
             .count()
             > 1000
     );
+    graphics.sky.twinkle = 100;
+    graphics.sky.meteor_interval = 10;
+    renderer.configure(&graphics);
+    let animated = capture(&mut renderer);
+    assert_ne!(animated, panorama);
+    assert_eq!(animated, capture(&mut renderer));
+    renderer.visual_time = 1.47;
+    assert_ne!(animated, capture(&mut renderer));
+    renderer.visual_time = 0.0;
+    assert_eq!(animated, capture(&mut renderer));
     graphics.set_preset(0);
     assert!(graphics.sky.image.is_some());
     assert_eq!(graphics.preset(), 0);

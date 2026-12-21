@@ -57,6 +57,37 @@ fn import() -> Result<()> {
     Ok(())
 }
 
+pub(crate) fn colors(ui: &mut egui::Ui, sky: &super::Sky, edits: &mut Vec<Edit>) {
+    let mut value = sky.clone();
+    ui.label("Sun / moon cycle");
+    ui.checkbox(&mut value.custom_lights, "Custom sun and moon colors");
+    if value.custom_lights {
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Sun");
+            ui.color_edit_button_srgb(&mut value.sun_rgb);
+            ui.label("Moon");
+            ui.color_edit_button_srgb(&mut value.moon_rgb);
+        });
+    }
+    ui.checkbox(&mut value.custom_fog, "Cycle distance fog colors");
+    if value.custom_fog {
+        ui.horizontal_wrapped(|ui| {
+            for (label, color) in ["Midnight", "Dawn", "Noon", "Dusk"]
+                .into_iter()
+                .zip(&mut value.fog_rgb)
+            {
+                ui.label(label);
+                ui.color_edit_button_srgb(color);
+            }
+        });
+        ui.small("The horizon and distance fog blend between these four colors over 24 hours.");
+    }
+    if value != *sky {
+        edits.push(Edit::Preference(Preference::Sky(value)));
+    }
+    ui.separator();
+}
+
 pub(crate) fn show(
     ui: &mut egui::Ui,
     sky: &super::Sky,
@@ -68,6 +99,9 @@ pub(crate) fn show(
         ui.small("Optional scenery behind the stage. No collision or gameplay changes. Stars follow the night cycle when enabled; otherwise they use a fixed night sky.");
         ui.add(egui::Slider::new(&mut value.stars, 0..=100).text("Star brightness"));
         ui.add(egui::Slider::new(&mut value.star_density, 1..=100).text("Star density"));
+        ui.add(egui::Slider::new(&mut value.twinkle, 0..=100).text("Twinkle strength"));
+        ui.add(egui::Slider::new(&mut value.meteor_interval, 0..=600).text("Shooting stars").custom_formatter(|v,_| if v<1. {"Off".into()} else {format!("~{v:.0} s")}));
+        ui.small("Set star brightness above zero. Shooting stars cross a random part of the night sky. Try 90 seconds for rare sightings.");
         egui::ComboBox::from_id_salt("sky-backdrop").selected_text(NAMES[usize::from(value.backdrop.min(4))]).show_ui(ui, |ui| {
             for (index, name) in NAMES.iter().enumerate() { ui.selectable_value(&mut value.backdrop, index as u16, *name); }
         });

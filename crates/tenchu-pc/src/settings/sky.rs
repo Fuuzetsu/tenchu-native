@@ -6,6 +6,13 @@ use serde::{Deserialize, Serialize};
 pub struct Sky {
     pub enabled: bool,
     pub stars: u16,
+    pub twinkle: u16,
+    pub meteor_interval: u16,
+    pub custom_lights: bool,
+    pub sun_rgb: [u8; 3],
+    pub moon_rgb: [u8; 3],
+    pub custom_fog: bool,
+    pub fog_rgb: [[u8; 3]; 4],
     pub star_density: u16,
     pub backdrop: u16,
     pub backdrop_heading: u16,
@@ -26,6 +33,18 @@ impl Default for Sky {
         Self {
             enabled: false,
             stars: 0,
+            twinkle: 0,
+            meteor_interval: 0,
+            custom_lights: false,
+            sun_rgb: [255, 250, 239],
+            moon_rgb: [199, 219, 255],
+            custom_fog: false,
+            fog_rgb: [
+                [8, 13, 28],
+                [219, 152, 115],
+                [104, 143, 177],
+                [212, 109, 66],
+            ],
             star_density: 35,
             backdrop: 0,
             backdrop_heading: 0,
@@ -44,11 +63,22 @@ impl Default for Sky {
 }
 
 impl Sky {
+    pub(crate) fn star_animation(&self, seconds: f32) -> [f32; 4] {
+        [
+            seconds,
+            f32::from(self.twinkle) / 100.,
+            f32::from(self.meteor_interval),
+            0.,
+        ]
+    }
+
     pub fn scenery(&self) -> bool {
         self.stars != 0 || (self.backdrop != 0 && (self.backdrop != 4 || self.image.is_some()))
     }
 
     pub fn validate(&mut self) {
+        self.twinkle = self.twinkle.min(100);
+        self.meteor_interval = self.meteor_interval.min(600);
         self.stars = self.stars.min(100);
         self.star_density = self.star_density.clamp(1, 100);
         self.backdrop = self.backdrop.min(4);

@@ -2161,7 +2161,7 @@ pub fn rows_for(
                 ),
                 (
                     Item::DirectionalColor,
-                    "Sun / moon color",
+                    "Manual sun / moon color",
                     ["Neutral", "Cool moon", "Warm sun"][sun.color as usize].into(),
                     "Tint of the directional light.",
                 ),
@@ -2197,7 +2197,7 @@ pub fn rows_for(
                 ),
                 (
                     Item::FogTint,
-                    "Distance fog color",
+                    "Manual distance fog color",
                     ["Original black", "Night blue", "Warm dusk", "Gray mist"]
                         [s.graphics.post.fog_tint as usize]
                         .into(),

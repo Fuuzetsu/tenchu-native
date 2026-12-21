@@ -55,6 +55,7 @@ impl super::darkness::Scene<'_> {
             |sun| sun.horizon,
         );
         let sky = Sky {
+            star_animation: settings.star_animation(self.time()),
             weather: [
                 self.graphics.weather.haze_strength(),
                 self.weather.flash,

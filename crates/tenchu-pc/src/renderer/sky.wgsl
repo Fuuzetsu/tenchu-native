@@ -1,12 +1,13 @@
 // Shared by the PS1 scene and the RFD background pass. Y points down.
 fn sky_radiance(ray: vec3f, day: f32, horizon: vec3f, linear: bool, options: vec4f,
-                backdrop: vec4f, sun_direction: vec4f, sun_color: vec3f) -> vec3f {
+                backdrop: vec4f, animation: vec4f, sun_direction: vec4f, sun_color: vec3f) -> vec3f {
     var color = sky_gradient(ray, day, horizon);
     if options.w == 0.0 {
         color = horizon;
         if !linear { color = pow(max(color, vec3(0.0)), vec3(2.2)); }
     }
     let angle = atan2(ray.x, ray.z) + backdrop.x;
+    var overlay_stars = vec3f(0.0);
     if options.x > 0.0 {
         let coordinate = vec2(atan2(ray.x, ray.z) / 6.2831853 + 0.5, asin(clamp(-ray.y, -1.0, 1.0)) / 3.14159265 + 0.5) * vec2(720.0, 360.0);
         let cell = floor(coordinate);
@@ -18,7 +19,37 @@ fn sky_radiance(ray: vec3f, day: f32, horizon: vec3f, linear: bool, options: vec
         let star = 1.0 - smoothstep(max(radius - aa, 0.0), radius + aa, distance);
         let night = 1.0 - day;
         let density = options.y * 0.22 * sqrt(max(0.0, 1.0 - ray.y * ray.y));
-        color += vec3(0.65, 0.75, 1.0) * star * select(0.0, 1.0, hash < density) * options.x * night * smoothstep(0.02, 0.15, -ray.y);
+        let visibility = options.x * night * smoothstep(0.02, 0.15, -ray.y);
+        let seed = fract(hash * 907.3);
+        var sparkle = 1.0;
+        if animation.y > 0.0 && seed < 0.34 {
+            let wave = sin(animation.x * (2.0 + 3.0 * fract(hash * 81.0)) + seed * 97.0);
+            sparkle += animation.y * (0.65 * wave + 0.35 * wave * wave);
+        }
+        var stars = vec3(0.65, 0.75, 1.0) * star * select(0.0, 1.0, hash < density) * visibility * sparkle;
+        // One jittered opportunity per interval. The trail follows a great circle
+        // so it keeps the same angular speed across the panorama seam.
+        if animation.z > 0.0 {
+            let slot = floor(animation.x / animation.z);
+            let noise = fract(sin((slot + 1.0) * vec3(12.3, 51.7, 19.9)) * 4375.83);
+            let age = animation.x - slot * animation.z - (animation.z - 0.9) * noise.x;
+            if age >= 0.0 && age < 0.9 {
+                let az = noise.y * 6.2831853;
+                let el = 0.47 + 0.65 * noise.z;
+                let origin = vec3(sin(az)*cos(el), -sin(el), cos(az)*cos(el));
+                let travel = normalize(vec3(cos(az), 0.0, -sin(az)) + 0.5 * cross(origin, vec3(cos(az), 0.0, -sin(az))));
+                let lead = atan2(dot(ray, travel), dot(ray, origin));
+                let behind = age * 0.78 - lead;
+                let width = abs(dot(ray, cross(origin, travel)));
+                let trail = exp(-width * 480.0 - abs(behind) * select(14.0, 520.0, behind < 0.0));
+                stars += vec3(1.1, 1.25, 1.5) * trail * visibility * sin(age * 3.49066);
+            }
+        }
+        if options.z == 4.0 && (animation.y > 0.0 || animation.z > 0.0) {
+            overlay_stars = stars;
+        } else {
+            color += stars;
+        }
     }
     let kind = u32(options.z);
     if kind > 0u && kind < 4u {
@@ -39,6 +70,7 @@ fn sky_radiance(ray: vec3f, day: f32, horizon: vec3f, linear: bool, options: vec
         let texel = panorama_texel(u32(backdrop.z), uv);
         color = mix(color, pow(max(texel.rgb, vec3(0.0)), vec3(2.2)), texel.a);
     }
+    color += overlay_stars;
     let alignment = max(0.0, dot(ray, sun_direction.xyz));
     let disc = smoothstep(cos(0.007), cos(0.0045), alignment);
     let halo = pow(alignment, 500.0) * 0.12;

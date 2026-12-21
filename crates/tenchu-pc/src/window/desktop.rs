@@ -208,6 +208,7 @@ mod tests {
     struct Titles {
         current: Current,
         proxy: winit::event_loop::EventLoopProxy<()>,
+        window: std::sync::Weak<winit::window::Window>,
         done: bool,
     }
     impl ApplicationHandler for Titles {
@@ -244,16 +245,22 @@ mod tests {
                             assert!(app.launch_darkness);
                         }
                     }
-                    Current::Darkness(app) => app.check_title(),
+                    Current::Darkness(app) => self.window = app.check_title(),
                 }
             }
-            self.current.handler().exiting(events);
-            self.done = true;
             events.exit();
+        }
+        fn exiting(&mut self, events: &ActiveEventLoop) {
+            self.current.handler().exiting(events);
+            assert!(
+                self.window.upgrade().is_none(),
+                "RFD view outlived the event loop"
+            );
+            self.done = true;
         }
     }
     #[test]
-    #[ignore = "requires an X display, three discs and isolated data and configuration directories"]
+    #[ignore = "requires Wayland or X11, three discs and isolated data and configuration directories"]
     fn switch_and_draw_title_menus() -> Result<()> {
         for key in [
             "TENCHU_LAST_DISC",
@@ -285,13 +292,13 @@ mod tests {
             true,
         )?;
         let events = EventLoop::builder()
-            .with_x11()
             .with_any_thread(true)
             .build()
             .map_err(|e| e.to_string())?;
         let mut titles = Titles {
             current: Current::Darkness(Box::new(app)),
             proxy: events.create_proxy(),
+            window: Default::default(),
             done: false,
         };
         events.run_app(&mut titles).map_err(|e| e.to_string())?;

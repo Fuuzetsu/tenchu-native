@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fixed an intermittent crash when closing Return from Darkness on Wayland.
+  The standalone Tenchu 2 preview now uses the same shutdown order.
+
 ## 0.62.2 — 2026-12-21
 
 - Return from Darkness reuses shadow maps as combat lights appear and fade,

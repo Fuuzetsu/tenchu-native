@@ -1182,6 +1182,8 @@ impl ApplicationHandler for Application {
 
     fn exiting(&mut self, _: &ActiveEventLoop) {
         self.controls.stop_rumble();
+        // Join egui's clipboard worker while winit still owns the Wayland display.
+        self.view = None;
     }
 
     fn about_to_wait(&mut self, _: &ActiveEventLoop) {

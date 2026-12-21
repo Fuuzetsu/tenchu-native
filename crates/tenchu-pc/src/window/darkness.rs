@@ -889,6 +889,8 @@ impl ApplicationHandler for Application {
     }
     fn exiting(&mut self, _: &ActiveEventLoop) {
         self.session.reset_input();
+        // Join egui's clipboard worker while winit still owns the Wayland display.
+        self.view = None;
     }
 }
 
@@ -901,7 +903,7 @@ impl Application {
         })
     }
     #[cfg(all(test, target_os = "linux"))]
-    pub(super) fn check_title(&mut self) {
+    pub(super) fn check_title(&mut self) -> std::sync::Weak<winit::window::Window> {
         assert!(self.session.title());
         let view = self.view.as_mut().unwrap();
         let session = &mut self.session;
@@ -936,6 +938,7 @@ impl Application {
         assert!(!session.quick.practicing);
         assert!(session.title());
         view.draw(session, time).unwrap();
+        std::sync::Arc::downgrade(&view.window)
     }
 
     pub(super) fn switch_error(&mut self, message: String) {

@@ -126,6 +126,52 @@ impl Capture {
 }
 
 #[test]
+#[ignore = "requires TENCHU_DISC and a GPU; compare the hint screen across both renderers"]
+fn mission_hint_color_cycle_is_confined_to_the_prompt() {
+    use crate::{campaign::Campaign, frontend::Frontend, settings::MenuButtons};
+    let disc = std::env::var_os("TENCHU_DISC").unwrap();
+    let assets =
+        tenchu_assets::game::GameAssets::open(crate::source::open_disc(disc.as_ref()).unwrap())
+            .unwrap();
+    let campaign = Campaign::new(&assets, Default::default(), None).unwrap();
+    let mut frontend =
+        Frontend::new(&assets, disc.as_ref(), &campaign, Default::default()).unwrap();
+    frontend.enter_mission_hint(&campaign, &assets).unwrap();
+    let mut capture = Capture::new([320, 240]);
+    let mut render = |ticks, buttons| {
+        frontend.ticks = ticks;
+        frontend.menu_buttons = buttons;
+        frontend.paint(&campaign);
+        frontend.canvas.frame = Some(Frame::new(frontend.canvas.size, Arc::default()));
+        frontend.paint(&campaign);
+        let gpu = capture.draw(frontend.canvas.frame.take().unwrap());
+        capture.save(&format!("hint-{buttons:?}-{ticks}"));
+        let error: usize = gpu
+            .iter()
+            .zip(&frontend.canvas.pixels)
+            .map(|(a, b)| usize::from(a.abs_diff(*b)))
+            .sum();
+        assert!(
+            error < gpu.len(),
+            "CPU and GPU differ by {error} levels in total"
+        );
+        gpu
+    };
+    let first = render(32, MenuButtons::CrossCircle);
+    let later = render(48, MenuButtons::CrossCircle);
+    assert_eq!(first, render(64, MenuButtons::CrossCircle));
+    let circle = render(48, MenuButtons::CircleCross);
+    let top = 217 * 320 * 4;
+    assert!(first[..top] == later[..top] && later[..top] == circle[..top]);
+    assert!(first[top..] != later[top..] && later[top..] != circle[top..]);
+    assert!(
+        first[top..]
+            .chunks_exact(4)
+            .any(|p| p[0].abs_diff(p[2]) > 80)
+    );
+}
+
+#[test]
 #[ignore = "requires TENCHU_DISC and a GPU; painted shop sky, moving window shadows and untouched UI/retail fallback"]
 fn shop_window_tracks_sky_without_changing_ui_or_gameplay() {
     use crate::{

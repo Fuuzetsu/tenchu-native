@@ -43,6 +43,13 @@ pub fn export(assets: &GameAssets<DiscSource>, directory: &Path) -> Result<()> {
         Language::Italian,
     ] {
         let screens = Screens::load(&assets.executable, language)?;
+        for stage in assets.stages()? {
+            sources.push(screens.title_path(&stage));
+            if stage.order > 0 {
+                let briefing = Briefing::load(&assets.executable, language, stage.id, 0)?;
+                sources.extend([briefing.background, briefing.text]);
+            }
+        }
         sources.extend([
             screens.shop,
             screens.help,
@@ -51,10 +58,6 @@ pub fn export(assets: &GameAssets<DiscSource>, directory: &Path) -> Result<()> {
             screens.training,
             screens.training_ranks,
         ]);
-        for stage in assets.stages()?.into_iter().filter(|stage| stage.order > 0) {
-            let briefing = Briefing::load(&assets.executable, language, stage.id, 0)?;
-            sources.extend([briefing.background, briefing.text]);
-        }
     }
     for source in &mut sources {
         *source = source.replace('\\', "/").to_ascii_uppercase();

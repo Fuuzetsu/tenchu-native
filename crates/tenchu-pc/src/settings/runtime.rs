@@ -898,6 +898,7 @@ impl Runtime {
             TrialTimer => Some(
                 "This controls the timer in T1's Mission editor challenges and custom maps. Native T2 does not use that timer.",
             ),
+            MissionHints => Some("The illustrated mission hint screens are specific to Gaisen."),
             ShopLighting => Some(
                 "This relights the room in T1's equipment-screen artwork. Native T2 uses a different equipment screen without that room.",
             ),

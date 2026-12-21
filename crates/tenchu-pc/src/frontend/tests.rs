@@ -3,6 +3,73 @@ use super::*;
 mod english_options;
 
 #[test]
+fn mission_hints_are_opt_in_and_independent_of_graphics() {
+    use crate::settings::{Settings, menu::Item, presets, runtime::Runtime};
+    let item = Item::MissionHints;
+    let mut settings: Settings = serde_json::from_str("{}").unwrap();
+    assert!(!settings.mission_hints);
+    assert!(Runtime::Gaisen.unavailable(item).is_none());
+    assert!(Runtime::Tenchu2.unavailable(item).is_some());
+    assert!(Runtime::Darkness.unavailable(item).is_some());
+    assert!(item.change_setting(&mut settings, 1));
+    let mut saved: Settings =
+        serde_json::from_slice(&serde_json::to_vec(&settings).unwrap()).unwrap();
+    for index in [presets::MODERN_HIGH, presets::MODERN_ULTRA, 0] {
+        saved.graphics.set_preset(index);
+        assert!(saved.mission_hints);
+    }
+    assert!(item.reset_setting(&mut saved));
+    assert!(!saved.mission_hints);
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC; verify the localized title and tips for each mission and Training"]
+fn mission_hints_follow_the_selected_stage_and_language() {
+    let path = std::env::var_os("TENCHU_DISC").unwrap();
+    let assets = GameAssets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut campaign = Campaign::new(&assets, Default::default(), None).unwrap();
+    let mut frontend =
+        Frontend::new(&assets, path.as_ref(), &campaign, Default::default()).unwrap();
+    for language in [
+        Language::English,
+        Language::French,
+        Language::Italian,
+        Language::Japanese,
+    ] {
+        campaign.options.language = Some(language);
+        frontend.language(&assets, language).unwrap();
+        for stage in &campaign.stages {
+            campaign.options.mission = stage.order as usize;
+            frontend.enter_mission_hint(&campaign, &assets).unwrap();
+            frontend.ticks = 36;
+            frontend.paint(&campaign);
+            let source = format!(
+                "STAGE/{}/TITLE_{}.TIM",
+                stage.directory,
+                language_suffix(language)
+            );
+            let image = Image::parse(&assets.asset(&source).unwrap()).unwrap();
+            assert_eq!(image.size, [320, 240]);
+            let mut reference = Canvas::new(320);
+            reference.clear();
+            reference.sprite(raster::Sprite::new(&image, 0.0, 0.0));
+            let top = 187 * 320 * 4;
+            assert!(
+                frontend.canvas.pixels[..top] == reference.pixels[..top],
+                "{source}"
+            );
+            if let Some(directory) = std::env::var_os("TENCHU_FRONTEND_CAPTURE") {
+                capture(
+                    &frontend.canvas,
+                    Path::new(&directory),
+                    &format!("hint-{language:?}-{:02}", stage.order),
+                );
+            }
+        }
+    }
+}
+
+#[test]
 #[ignore = "requires TENCHU_DISC and the HD pack; profiles steady shop frame preparation"]
 fn shop_frame_preparation_profile() {
     let path = std::env::var_os("TENCHU_DISC").expect("Set TENCHU_DISC");

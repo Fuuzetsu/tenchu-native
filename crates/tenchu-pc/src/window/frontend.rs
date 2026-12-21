@@ -200,6 +200,25 @@ impl Application {
         }
     }
 
+    pub(super) fn start_mission(&mut self) {
+        if !matches!(self.campaign.screen, Screen::Inventory(_)) {
+            return;
+        }
+        if self.settings.mission_hints
+            && let Some(frontend) = &mut self.frontend
+            && frontend.page == Page::Shop
+        {
+            match frontend.enter_mission_hint(&self.campaign, &self.assets) {
+                Ok(()) => {
+                    self.controls.clear();
+                    return;
+                }
+                Err(error) => eprintln!("Skipping unavailable mission hints: {error}"),
+            }
+        }
+        self.action(Action::Confirm);
+    }
+
     pub(super) fn frontend_events(&mut self, events: &ActiveEventLoop) {
         if self.multiplayer.client.is_some() {
             if let Some(frontend) = &mut self.frontend {
@@ -261,7 +280,7 @@ impl Application {
                     self.sync_pause();
                     self.update_view();
                 }
-                Event::StartMission => self.action(Action::Confirm),
+                Event::StartMission => self.start_mission(),
                 Event::CancelPreparation => self.action(Action::Back),
                 Event::Results => {
                     if let Screen::Ending(results) =

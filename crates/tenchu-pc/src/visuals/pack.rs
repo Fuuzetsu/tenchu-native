@@ -96,6 +96,12 @@ pub(crate) struct Inputs {
     player_models: bool,
 }
 
+impl Inputs {
+    pub(crate) fn has_texture(&self, id: &str) -> bool {
+        self.textures.contains(id)
+    }
+}
+
 struct Selection {
     max_pixels: usize,
     originals: BTreeMap<String, Image>,

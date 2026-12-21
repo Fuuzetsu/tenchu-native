@@ -157,7 +157,13 @@ impl Frontend {
             Color32::WHITE,
         );
         let (confirm, back) = crate::controls::menu_labels(settings.menu_buttons());
-        let help = if self.page == Page::GameOver {
+        let help = if self.page == Page::MissionHint {
+            if cfg!(target_os = "android") {
+                "Tap to continue".into()
+            } else {
+                format!("Enter / {confirm} or click to continue")
+            }
+        } else if self.page == Page::GameOver {
             if campaign.randomized.is_some() {
                 "Retry repeats this exact roll.".into()
             } else if campaign.options.mission == 0 {
@@ -510,6 +516,7 @@ impl Frontend {
                 "{} — Enter / Start: skip briefing",
                 labels::mission(self.language, campaign.options.mission)
             ),
+            Page::MissionHint => "Mission hints".into(),
             Page::Shop => format!(
                 "{} — {}",
                 labels::mission(self.language, campaign.options.mission),
@@ -571,6 +578,7 @@ impl Frontend {
             Page::GameOver => self.paint_game_over(campaign),
             Page::Briefing => self.paint_briefing(),
             Page::Shop => self.paint_shop(campaign),
+            Page::MissionHint => self.paint_mission_hint(),
             _ => self.paint_options(campaign),
         }
         if self.page != Page::Title

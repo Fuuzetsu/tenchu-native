@@ -218,6 +218,7 @@ pub enum Item {
     MenuPause,
     MusicWhilePaused,
     MenuButtons,
+    MissionHints,
     T2GameOver,
     WaitAfterDeath,
     LiveDeathScene,
@@ -2337,6 +2338,12 @@ pub fn rows_for(
                 "Music while paused",
                 on(s.music_while_paused),
                 "Keep in-mission music playing during F3/F4, settings-menu and defocus pauses. Gameplay sounds stay paused; movies and narration still pause normally.",
+            ),
+            (
+                Item::MissionHints,
+                "Pre-mission hints",
+                on(s.mission_hints),
+                "Show Gaisen’s original mission title and tips after equipment selection, including retries and Training. Press the menu confirm button, Enter or tap to continue.",
             ),
             (
                 Item::T2GameOver,

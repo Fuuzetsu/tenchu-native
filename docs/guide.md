@@ -246,7 +246,7 @@ height maps and replacement model textures). A campaign pack can contain more:
 the loader selects current mission textures and model dependencies before
 reading images, and refreshes that selection on mission/outfit changes.
 The localized frontend has a separate 32-million-pixel budget for menu, shop,
-results and briefing images.
+results, briefing and mission hint images.
 Unrelated files consume no decoded-image memory. Alpha 0 is transparent,
 1–191 selects semi-transparency and 192–255 is opaque; these are game blend
 classes rather than continuous opacity. Higher resolutions retain the original
@@ -1070,6 +1070,15 @@ Space/Start or the **Begin mission** button to launch. Esc/East cancels without
 spending stock. The original carry/type limits and localized item-help images
 apply. F6/`--quick` and retries skip the briefing; training starts with its fixed
 loadout. No game assets are bundled; narration and artwork come from the disc.
+
+**F1 → General → Pre-mission hints** restores Gaisen’s illustrated title and
+tips after you choose equipment. It also works on retries and in Training.
+Each screen uses the game language. The prompt in the lower right cycles
+through the original loading colors while you read. Press **X** (Cross),
+press **Enter**, click or tap to begin. If you use Circle to confirm menus,
+the prompt shows **O** instead. There’s no time limit. This option starts
+off and graphics presets leave it alone. Preview it with
+`demo --clips mission-hints`.
 
 **F1 → General → Shop window and lighting** adapts the window to the game's sky
 and fog colors, using **Sky lighting** / **Time of day** for light direction,

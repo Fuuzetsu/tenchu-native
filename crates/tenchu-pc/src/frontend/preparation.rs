@@ -11,6 +11,7 @@ pub(super) struct Artwork {
     pub training: Image,
     pub ranks: Vec<Image>,
     pub icons: Vec<Image>,
+    pub logo: Image,
     pub cursor: Image,
     pub numbers: Image,
 }
@@ -36,6 +37,7 @@ impl Artwork {
             training: Image::parse(&assets.asset(&paths.training)?)?,
             ranks,
             icons: (20..40).map(image).collect(),
+            logo: image(45),
             cursor: image(50),
             numbers: image(51),
         })
@@ -56,6 +58,7 @@ impl Artwork {
             &self.shop,
             &self.results,
             &self.training,
+            &self.logo,
             &self.cursor,
             &self.numbers,
         ]

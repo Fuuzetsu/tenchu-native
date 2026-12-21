@@ -5,6 +5,7 @@ pub(crate) mod draw;
 mod game_over;
 pub(crate) mod gpu;
 mod labels;
+mod mission_hint;
 #[cfg_attr(target_arch = "wasm32", path = "web/movie.rs")]
 mod movie;
 mod paint;
@@ -78,6 +79,7 @@ pub enum Page {
     GameOver,
     Briefing,
     Shop,
+    MissionHint,
 }
 
 pub enum Event {
@@ -125,6 +127,7 @@ pub struct Frontend {
     result_ranks: Vec<Image>,
     mission_art: preparation::Artwork,
     briefing: Option<preparation::Briefing>,
+    mission_hint: Option<mission_hint::MissionHint>,
     shop_help: Option<usize>,
     shop_clicked: Option<usize>,
     shop_lighting: Option<room::Lighting>,
@@ -134,6 +137,7 @@ pub struct Frontend {
     pub canvas: Canvas,
     texture: Option<egui::TextureHandle>,
     artwork: Arc<draw::Artwork>,
+    available_artwork: crate::visuals::pack::Inputs,
     frame: Option<Arc<draw::Frame>>,
     high_definition: bool,
     artwork_enabled: bool,
@@ -218,6 +222,7 @@ impl Frontend {
             result_ranks: archive(&format!("DEMO/RANKS_{suffix}.ARC"))?,
             mission_art: preparation::Artwork::load(assets, campaign, language)?,
             briefing: None,
+            mission_hint: None,
             shop_help: None,
             shop_clicked: None,
             shop_lighting: None,
@@ -226,6 +231,7 @@ impl Frontend {
             canvas: Canvas::new(320),
             texture: None,
             artwork: Arc::default(),
+            available_artwork: Default::default(),
             frame: None,
             high_definition: false,
             artwork_enabled: false,
@@ -320,6 +326,7 @@ impl Frontend {
             .chain([&self.result_background, &self.result_numbers])
             .chain(self.game_over.images())
             .chain(self.mission_art.images())
+            .chain(self.mission_hint.iter().map(|hint| &hint.background))
             .chain(
                 self.briefing
                     .iter()
@@ -337,6 +344,7 @@ impl Frontend {
     pub fn reload_artwork(&mut self) -> Result<usize> {
         let pack = crate::visuals::pack::Pack::interface_from_env(self.artwork_images())?;
         let count = pack.textures.len();
+        self.available_artwork = pack.available.unwrap_or_default();
         self.artwork = Arc::new(pack.textures);
         self.dirty = true;
         Ok(count)
@@ -360,6 +368,9 @@ impl Frontend {
 
     fn set_page(&mut self, page: Page) {
         self.notice.clear();
+        if page != Page::MissionHint {
+            self.mission_hint = None;
+        }
         self.page = page;
         self.ticks = 0;
         self.elapsed = 0.0;
@@ -542,7 +553,9 @@ impl Frontend {
         if !self.ready() {
             return Ok(());
         }
-        let action = if matches!(action, Action::Start) && self.page != Page::Shop {
+        let action = if matches!(action, Action::Start)
+            && !matches!(self.page, Page::Shop | Page::MissionHint)
+        {
             Action::Confirm
         } else {
             action
@@ -562,6 +575,9 @@ impl Frontend {
                 }
             }
             Page::Shop => self.shop_action(action, campaign),
+            Page::MissionHint if matches!(action, Action::Confirm) => {
+                self.events.push(Event::StartMission);
+            }
             Page::Title => match action {
                 Action::Up | Action::Down => {
                     if self.title.navigate(delta) {

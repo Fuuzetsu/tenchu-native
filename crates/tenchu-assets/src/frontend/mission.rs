@@ -12,6 +12,7 @@ pub struct Briefing {
 }
 
 pub struct Screens {
+    stage_title: String,
     pub shop: String,
     pub help: String,
     pub results: String,
@@ -30,6 +31,10 @@ fn language_index(language: Language) -> u32 {
 }
 
 impl Screens {
+    pub fn title_path(&self, stage: &crate::game::Stage) -> String {
+        format!("STAGE/{}/{}", stage.directory, self.stage_title)
+    }
+
     pub fn load(bytes: &[u8], language: Language) -> Result<Self> {
         let exe = Executable::new(bytes)?;
         let path = |table| {
@@ -39,6 +44,7 @@ impl Screens {
             )?)
         };
         Ok(Self {
+            stage_title: path(0x80012090)?,
             shop: path(0x8008ef28)?,
             help: path(0x800138f8)?,
             results: path(0x8008ef38)?,

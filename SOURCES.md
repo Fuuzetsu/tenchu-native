@@ -1,5 +1,18 @@
 # Source provenance
 
+## Gaisen mission hints (2026-12-22)
+
+In `../tenchu-decomp` at `78c1d9725eb5bd7da87b974ab87a3395f36619d8`,
+`src/main.exe/WORLD.C` (`CreateStage`) reads the stage title immediately
+after equipment selection. The port follows `TITLE_SPRITES_PTRS` at
+`0x80012090` in SLPS-019.01 MAIN.EXE for each language. The 320×240
+TIM includes the title and hints. Image 45 supplies the logo at the
+center-relative position (52, 67). The prompt uses the disc font and
+the four corner colors of `FILEIO.C` (`cbAccess`), advancing by eight per
+frontend tick. Its right edge follows the original 72-pixel access image
+at (214, 217). Waiting for confirmation and adapting the button label to
+the menu settings are new to the port.
+
 ## Return from Darkness disc identification (2026-12-20)
 
 The reference ISO and `tenchu-3-decomp` f01592ee `tools/xbe.py` agree

@@ -90,6 +90,105 @@ pub(super) fn application(options: Options) -> Application {
 }
 
 #[test]
+#[ignore = "requires TENCHU_DISC; compare immediate and confirmed starts after a retry and in Training"]
+fn mission_hints_wait_without_spending_items_or_advancing_the_campaign() {
+    use crate::frontend::{Event, Frontend, Page};
+
+    fn advance(app: &mut Application) {
+        app.frontend
+            .as_mut()
+            .unwrap()
+            .advance(
+                Duration::from_millis(250),
+                false,
+                &mut app.campaign,
+                &app.assets,
+            )
+            .unwrap();
+    }
+
+    fn launch(app: &mut Application) {
+        let events = std::mem::take(&mut app.frontend.as_mut().unwrap().events);
+        assert_eq!(
+            events
+                .iter()
+                .filter(|e| matches!(e, Event::StartMission))
+                .count(),
+            1
+        );
+        app.start_mission();
+    }
+
+    for mission in [4, 0] {
+        let mut starts = Vec::new();
+        for enabled in [false, true] {
+            let mut app = application(Options {
+                mission,
+                ..Default::default()
+            });
+            app.settings.frontend.auto_save = false;
+            app.campaign.progress.stock[0][1] = 20;
+            app.frontend = Some(
+                Frontend::new(
+                    &app.assets,
+                    &app.disc,
+                    &app.campaign,
+                    app.settings.frontend.clone(),
+                )
+                .unwrap(),
+            );
+            app.action(Action::Replay);
+            if enabled {
+                app.apply_item(Item::MissionHints, 1).unwrap();
+            }
+            if mission != 0 {
+                advance(&mut app);
+                advance(&mut app);
+                app.campaign.cursor = app
+                    .campaign
+                    .shop
+                    .order
+                    .iter()
+                    .position(|&i| i == 1)
+                    .unwrap();
+                app.frontend_action(Action::Confirm);
+                app.frontend_action(Action::Start);
+            }
+            let before = crate::session::tests::state(&app.campaign.game);
+            let seed = app.campaign.seed;
+            launch(&mut app);
+            if enabled {
+                assert_eq!(app.frontend.as_ref().unwrap().page, Page::MissionHint);
+                app.frontend_action(Action::Confirm);
+                for _ in 0..240 {
+                    advance(&mut app);
+                }
+                for action in [Action::Start, Action::Back, Action::Replay] {
+                    app.frontend_action(action);
+                }
+                assert!(app.frontend.as_ref().unwrap().events.is_empty());
+                assert_eq!(before, crate::session::tests::state(&app.campaign.game));
+                assert_eq!(app.campaign.seed, seed);
+                assert_eq!(app.campaign.progress.stock[0][1], 20);
+                assert!(matches!(app.campaign.screen, Screen::Inventory(_)));
+                app.frontend_action(Action::Confirm);
+                launch(&mut app);
+            }
+            assert!(app.campaign.playing());
+            assert_eq!(
+                app.campaign.game.player().inventory[1],
+                if mission == 0 { 5 } else { 1 }
+            );
+            starts.push((
+                app.campaign.progress,
+                crate::session::tests::state(&app.campaign.game),
+            ));
+        }
+        assert_eq!(starts[0], starts[1]);
+    }
+}
+
+#[test]
 #[ignore = "requires TENCHU_DISC; a real quick-launch action must not retrigger a held touch stick"]
 fn quick_launcher_touch_drag_moves_one_row_until_recentered() {
     use winit::event::TouchPhase;

@@ -12,6 +12,7 @@ pub enum Menu {
     Language,
     Shop,
     Briefing,
+    MissionHint,
     GameOver,
 }
 
@@ -87,7 +88,7 @@ impl Frontend {
         self.mission = campaign.options.mission;
         self.layout = 0;
         self.cursor = self.tables.cursor_targets[self.mission - 1].map(f32::from);
-        self.set_page(match scene.page {
+        let page = match scene.page {
             Menu::Title => Page::Title,
             Menu::Character => Page::Character,
             Menu::Missions => Page::Missions,
@@ -97,8 +98,14 @@ impl Frontend {
             Menu::Language => Page::Choice(9),
             Menu::Shop => Page::Shop,
             Menu::Briefing => Page::Briefing,
+            Menu::MissionHint => Page::MissionHint,
             Menu::GameOver => Page::GameOver,
-        });
+        };
+        if page == Page::MissionHint {
+            self.enter_mission_hint(campaign, assets)?;
+        } else {
+            self.set_page(page);
+        }
         self.ticks = 120;
         self.events.clear();
         campaign.screen = if matches!(scene.page, Menu::Shop) {

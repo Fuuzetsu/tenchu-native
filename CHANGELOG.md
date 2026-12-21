@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Gaisen** can show the original illustrated mission titles and hints
+  after equipment selection, including retries and Training. Turn on
+  **F1 → General → Pre-mission hints** to wait at a color-cycling
+  **PRESS X TO CONTINUE** prompt. The setting is off by default.
+
 ## 0.64.1 — 2026-12-21
 
 - **Player model → Moveset source** now keeps **Onikage · alternate

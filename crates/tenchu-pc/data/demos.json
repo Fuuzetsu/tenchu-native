@@ -1133,6 +1133,18 @@
     }
   },
   {
+    "id": "mission-hints",
+    "title": "Pre-mission hints",
+    "description": "The disc’s illustrated title and tips for Cross the Checkpoint. Enable Pre-mission hints in General to wait for confirmation after choosing equipment.",
+    "seconds": 8,
+    "mission": 4,
+    "character": 0,
+    "preset": 11,
+    "feature": "artwork",
+    "shot": "wide",
+    "frontend": {"page": "mission-hint", "language": "en"}
+  },
+  {
     "id": "shop-lighting",
     "title": "Sky and weather through the shop window",
     "description": "The window follows the configured sky, time of day and wind-driven rain or snow. Window bars shelter the painted room; moving shadows leave item icons and quantities readable.",

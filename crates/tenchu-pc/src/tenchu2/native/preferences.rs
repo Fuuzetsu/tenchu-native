@@ -882,6 +882,11 @@ impl Menu {
                             state.settings.back_special = Settings::default().back_special;
                             Ok(())
                         }
+                        Item::DoubleGuard => {
+                            state.settings.sheathing.double_guard =
+                                Settings::default().sheathing.double_guard;
+                            Ok(())
+                        }
                         Item::UnarmedAttacks => {
                             state.settings.sheathing.unarmed =
                                 Settings::default().sheathing.unarmed;
@@ -996,6 +1001,11 @@ impl Menu {
                                 .unwrap();
                             state.settings.dismemberment.head_rest = choices
                                 [(at as i32 + delta).rem_euclid(choices.len() as i32) as usize];
+                            Ok(())
+                        }
+                        Item::DoubleGuard => {
+                            state.settings.sheathing.double_guard =
+                                !state.settings.sheathing.double_guard;
                             Ok(())
                         }
                         Item::Sheathing => {
@@ -1320,6 +1330,7 @@ mod tests {
         let mut action = Action::default();
         for (item, delta) in [
             (Item::Sheathing, 1),
+            (Item::DoubleGuard, 1),
             (Item::UnarmedAttacks, 1),
             (Item::UnarmedGuard, 1),
             (Item::UnarmedStyle, 1),
@@ -1344,7 +1355,7 @@ mod tests {
             .sheathing
             .unwrap()
             .settings;
-        assert!(actual.enabled && actual.one_hit && actual.unarmed);
+        assert!(actual.enabled && actual.one_hit && actual.unarmed && actual.double_guard);
         assert!(session.world.controls.unarmed_guard);
         assert_eq!(
             actual.unarmed_style,
@@ -1376,6 +1387,7 @@ mod tests {
         let original = session.world.clone();
         for item in [
             Item::Sheathing,
+            Item::DoubleGuard,
             Item::UnarmedAttacks,
             Item::UnarmedGuard,
             Item::UnarmedStyle,

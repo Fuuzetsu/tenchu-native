@@ -767,7 +767,7 @@ pub fn rows_for(
                 Item::DoubleGuard,
                 "Double guard draws / sheathes",
                 on(sheath.double_guard),
-                "GAMEPLAY EDIT: in Gaisen, tap guard twice quickly with no other buttons to draw or stow weapons. Requires Draw / sheathe weapons and Circle Block / dodge or R1 guard controls. Uses the original six-tick input window from a free standing, moving or guarding stance. Held guard and directional dodges remain unchanged; crouching or unsafe presses are discarded. Off by default. Native T2 keeps its original stow-only shortcut and character restrictions.",
+                "GAMEPLAY EDIT: in Gaisen, tap guard twice quickly with no other buttons to draw or stow weapons. Requires Draw / sheathe weapons and Circle Block / dodge or R1 guard controls. Uses the original six-tick input window from a free standing, moving or guarding stance. Held guard and directional dodges remain unchanged; crouching or unsafe presses are discarded. Off by default.",
             ),
             (
                 Item::UnarmedAttacks,

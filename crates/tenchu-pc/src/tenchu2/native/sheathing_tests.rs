@@ -456,3 +456,41 @@ fn native_sheathing_movement_modifiers() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires Japanese TENCHU2_DISC"]
+fn native_sheathing_double_guard_draws_only_on_clean_pair() {
+    for sequence in [9, 119, 191] {
+        for (enabled, buttons, draw) in [
+            (false, vec![GUARD, 0, GUARD], false),
+            (true, vec![GUARD; 10], false),
+            (true, vec![GUARD, 0, GUARD | LEFT], false),
+            (true, vec![GUARD, 0, GUARD], true),
+        ] {
+            let mut session = ready(sequence);
+            weapon(&mut session, false);
+            configure(
+                &mut session,
+                Sheathing {
+                    enabled: true,
+                    double_guard: enabled,
+                    unarmed: true,
+                    ..Default::default()
+                },
+            );
+            let id = session.world.player;
+            for held in buttons {
+                session.step(held).unwrap();
+            }
+            assert_eq!(
+                session.world.actors[id].actor.motion.action == 0x700,
+                draw,
+                "sequence {sequence}"
+            );
+            for _ in 0..30 {
+                session.step(0).unwrap();
+            }
+            assert_eq!(session.world.actors[id].actor.weapon_drawn(), draw);
+        }
+    }
+}

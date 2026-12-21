@@ -1929,8 +1929,9 @@ moving or guarding stance. Holding guard does not repeat it; directions still
 dodge, and presses during crouches, attacks, injuries, jumps or scripted scenes
 are discarded. Off by default and independent
 of graphics presets. Try `double-guard-rikimaru` and `double-guard-ayame` in the
-demo library. Native T2 retains its original stow-only command and restrictions;
-this option does not change that host. **Guard stance draws weapon** still takes
+demo library. In native T2, enable **Draw / sheathe weapons** and **Double guard
+draws / sheathes** to draw with two quick taps of Guard alone, even with
+unarmed attacks enabled. T2 keeps its normal timing and restrictions on stowing. **Guard stance draws weapon** still takes
 priority on the first R1 press when enabled; turn it off to use R1 for both
 stowing and drawing without that automatic draw.
 

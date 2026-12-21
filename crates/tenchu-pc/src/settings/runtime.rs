@@ -528,6 +528,8 @@ impl Runtime {
             "GAMEPLAY EDIT: lightly tilt the movement stick or hold the rebindable Walk modifier to use T2's original ninja/kunoichi walking cycle. Full tilt runs. Classic controls walk forward; camera-relative controls walk in any direction. Weapons, attacks, crouching, swimming and collision keep their native rules. Off restores the selected moveset's running clips."
         } else if self == Self::Tenchu2 && item == Item::WalkThreshold {
             "Stick travel after the circular deadzone. Below this walks, above it runs, with a small margin to prevent jitter. The Walk modifier always walks. Original T2 ninja/kunoichi speeds are 38/31 units per tick. No extra sight or damage bonus."
+        } else if self == Self::Tenchu2 && item == Item::DoubleGuard {
+            "With Draw / sheathe weapons enabled, tap Guard twice alone to draw while standing, including with an unarmed style. Uses the current Guard binding. T2's original double tap to stow keeps its character and story restrictions."
         } else if self == Self::Tenchu2 && item == Item::Sheathing {
             "GAMEPLAY EDIT: press Draw / sheathe (H by default; rebind under General > Controls) to play the active moveset's native draw/stow transition and weapon sounds. Available in grounded free stances; cannot cancel attacks, injuries, jumps or scripts. Enables the sheathed speed, detection and damage options. Off removes these edits and leaves T2's current weapon state and original controls intact."
         } else if self == Self::Tenchu2
@@ -917,9 +919,7 @@ impl Runtime {
             StaySheathed => Some(
                 "Native T2 already preserves the current weapon state after injury and knockdown. This option changes T1's automatic draw after recovery; it is not needed here.",
             ),
-            DoubleGuard => Some(
-                "This optional draw/stow toggle is for Gaisen. Native T2 retains its original double-guard stow command, including its character and story restrictions.",
-            ),
+            DoubleGuard => None,
             GuardControls => Some(
                 "Native T2 already has its original guard/dodge stance. Use Shift / Circle action to choose Circle or R1; this extra T1 R1 controller does not apply.",
             ),

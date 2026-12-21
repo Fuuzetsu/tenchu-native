@@ -1,6 +1,7 @@
 use super::{
     actor::{Actor, Resources, Velocity},
     control::Request,
+    input::GUARD,
     physics::{FALLING, HIT},
     world::{Assets, World},
 };
@@ -97,9 +98,17 @@ impl Actor {
     }
 
     pub(crate) fn take_sheathing_request(&mut self) -> bool {
-        self.sheathing
-            .as_mut()
-            .is_some_and(|state| std::mem::take(&mut state.requested))
+        let Some(state) = &mut self.sheathing else {
+            return false;
+        };
+        let explicit = std::mem::take(&mut state.requested);
+        // Let T2 handle stowing, including its original story restrictions.
+        explicit
+            || (state.settings.double_guard
+                && !self.weapon_drawn()
+                && matches!(self.motion.action, 0..=4 | 0x100..=0x104 | 0x110)
+                && self.pad.pressed(GUARD)
+                && self.pad.history[..2] == [GUARD, GUARD])
     }
 
     pub(crate) fn request_sheathing(&self, request: &mut Request, resources: &Resources) {

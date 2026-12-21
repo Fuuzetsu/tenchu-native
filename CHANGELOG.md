@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Native Tenchu 2** can draw a stowed weapon with two quick taps of Guard,
+  including with unarmed attacks enabled. Turn on **Draw / sheathe weapons**
+  and **Double guard draws / sheathes** under Movement. Stowing keeps T2’s
+  original character and story restrictions.
+
 ## 0.63.2 — 2026-12-21
 
 - **Return from Darkness** now opens full Xbox ISOs directly, even when

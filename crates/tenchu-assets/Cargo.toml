@@ -10,5 +10,7 @@ serde.workspace = true
 serde-big-array.workspace = true
 sha2.workspace = true
 encoding_rs.workspace = true
-oxideav-core = "0.1"
 oxideav-wma = "=0.0.5"
+
+[dev-dependencies]
+oxideav-core = "0.1"

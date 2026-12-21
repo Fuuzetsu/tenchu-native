@@ -5,8 +5,13 @@ use crate::{
     disc::Disc,
     slice, u16_le, u32_le,
 };
-use oxideav_core::{CodecId, CodecParameters, Decoder, Error, Frame, Packet, TimeBase};
-use oxideav_wma::registration::WmaDecoder;
+use oxideav_wma::{
+    Version, WmaHeader,
+    packet::{AssembledStream, PacketAssembler},
+    stream_config::StreamConfig,
+    vendor_decode::BlockSynth,
+    vendor_frame::FrameParser,
+};
 
 pub const TRACK_COUNT: u16 = 66;
 
@@ -150,13 +155,29 @@ pub fn label(index: usize, track: &Track) -> String {
     )
 }
 
+fn stream_config(rate: u32, extra: &[u8]) -> Result<StreamConfig> {
+    let wma = WmaHeader::parse(Version::V2, 48000, 2, rate * 8, 8192, extra)
+        .map_err(|e| e.to_string())?;
+    StreamConfig::derive(
+        wma.version,
+        wma.sample_rate,
+        wma.channels,
+        rate,
+        wma.block_align,
+        wma.flags2,
+    )
+    .map_err(|e| e.to_string())
+}
+
 pub struct Music {
     data: Vec<u8>,
     next: usize,
     end: usize,
     skip: usize,
     remaining: usize,
-    decoder: WmaDecoder,
+    config: StreamConfig,
+    synth: BlockSynth,
+    packet: Option<Packet>,
 }
 
 impl Music {
@@ -167,12 +188,7 @@ impl Music {
 
     pub fn from_wma(data: Vec<u8>) -> Result<Self> {
         let (count, duration) = header(&data, data.len())?;
-        let mut params = CodecParameters::audio(CodecId::new("wma2"));
-        params.sample_rate = Some(48000);
-        params.channels = Some(2);
-        params.bit_rate = Some(u64::from(u32_le(&data, 2305)?) * 8);
-        params.extradata = data[2315..2325].to_vec();
-        let decoder = WmaDecoder::from_params(&params).map_err(|e| e.to_string())?;
+        let config = stream_config(u32_le(&data, 2305)?, &data[2315..2325])?;
         Ok(Self {
             data,
             next: HEADER,
@@ -181,59 +197,162 @@ impl Music {
             // loop by the ASF playback duration to omit final packet padding.
             skip: 4096,
             remaining: duration as usize * 48,
-            decoder,
+            synth: BlockSynth::new(&config),
+            config,
+            packet: None,
         })
     }
 
     pub fn next_clip(&mut self) -> Result<Option<Clip>> {
         while self.remaining > 0 {
-            match self.decoder.receive_frame() {
-                Ok(Frame::Audio(audio)) => {
-                    let data = audio.data.first().ok_or("Missing RFD sample data")?;
-                    let skip = self.skip.min(data.len() / 8);
-                    self.skip -= skip;
-                    let length = (data.len() / 8 - skip).min(self.remaining);
-                    if length == 0 {
-                        continue;
-                    }
-                    self.remaining -= length;
-                    let frames = data[skip * 8..(skip + length) * 8]
-                        .chunks_exact(8)
-                        .map(|frame| {
-                            let sample = |i| {
-                                (f32::from_le_bytes(frame[i..i + 4].try_into().unwrap()) * 32768.)
-                                    .round() as i16
-                            };
-                            [sample(0), sample(4)]
-                        })
-                        .collect();
+            if let Some(packet) = &mut self.packet
+                && packet.left > 0
+            {
+                let mut frames = packet.frame(&mut self.synth, self.config.frame_length);
+                let skip = self.skip.min(frames.len());
+                self.skip -= skip;
+                frames.drain(..skip);
+                frames.truncate(self.remaining);
+                if !frames.is_empty() {
+                    self.remaining -= frames.len();
                     return Ok(Some(Clip {
                         rate: 48000,
                         frames,
                     }));
                 }
-                Ok(_) => return Err("Expected an RFD audio frame".into()),
-                Err(Error::Eof) => return Err("Truncated RFD audio".into()),
-                Err(Error::NeedMore) => {}
-                Err(e) => return Err(e.to_string()),
+                continue;
+            }
+            if self.packet.as_ref().is_some_and(|packet| !packet.aligned()) {
+                self.synth.reset();
             }
             if self.next == self.end {
-                self.decoder.flush().map_err(|e| e.to_string())?;
-            } else {
-                let data = slice(&self.data, self.next, PACKET)?;
-                if data[..6] != [0x82, 0, 0, 8, 0x5d, 4]
-                    || data[18] != 8
-                    || u32_le(data, 19)? != 8192
-                {
-                    return Err("Invalid RFD soundtrack packet".into());
-                }
-                let packet = Packet::new(0, TimeBase::new(1, 48000), data[27..27 + 8192].to_vec());
-                self.decoder
-                    .send_packet(&packet)
-                    .map_err(|e| e.to_string())?;
-                self.next += PACKET;
+                return Err("Truncated RFD audio".into());
             }
+            self.packet = Some(Packet::read(&self.config, &self.data[self.next..self.end])?);
+            self.next += PACKET;
         }
         Ok(None)
     }
+}
+
+// A frame may end in the following packet. Keep just those two bodies so
+// oxideav-wma's reader_at never scans the whole song. Synthesis overlaps
+// packets, but each packet starts its own block-size sequence.
+struct Packet {
+    stream: AssembledStream,
+    parser: FrameParser,
+    bit: u64,
+    left: u8,
+}
+
+impl Packet {
+    fn read(config: &StreamConfig, data: &[u8]) -> Result<Self> {
+        let mut packets = PacketAssembler::new(config);
+        for data in data.chunks_exact(PACKET).take(2) {
+            if data[..6] != [0x82, 0, 0, 8, 0x5d, 4] || data[18] != 8 || u32_le(data, 19)? != 8192 {
+                return Err("Invalid RFD soundtrack packet".into());
+            }
+            packets
+                .push_packet(&data[27..27 + 8192])
+                .map_err(|e| e.to_string())?;
+        }
+        let first = packets.packets()[0];
+        Ok(Self {
+            stream: packets.finish(),
+            parser: FrameParser::new(config, &[u64::from(first.body_bits)]),
+            bit: first.frames_start_bit(),
+            left: first.header.frame_count,
+        })
+    }
+
+    // Keep the overlap across clean padding and exact carries, following
+    // oxideav-wma 0.0.5 WmaDecoder::decode_packet.
+    fn aligned(&self) -> bool {
+        self.stream.packets.get(1).is_none_or(|next| {
+            self.bit == next.frames_start_bit()
+                || (next.header.carry_bits == 0 && self.bit <= next.body_start_bit)
+        })
+    }
+
+    fn frame(&mut self, synth: &mut BlockSynth, length: u16) -> Vec<[i16; 2]> {
+        let mut bits = self.stream.reader_at(self.bit);
+        let Ok(frame) = self.parser.parse_frame(&mut bits) else {
+            // Keep the declared playback duration on a damaged packet.
+            synth.reset();
+            let missing = std::mem::take(&mut self.left);
+            return vec![[0; 2]; usize::from(length) * usize::from(missing)];
+        };
+        self.bit = bits.position() as u64;
+        self.left -= 1;
+        let mut samples = Vec::with_capacity(usize::from(length));
+        for block in &frame.blocks {
+            let channels = synth.block(block);
+            let sample = |v: f64| (v as f32 * 32768.).round() as i16;
+            samples.extend(
+                channels[0]
+                    .iter()
+                    .zip(&channels[1])
+                    .map(|(&l, &r)| [sample(l), sample(r)]),
+            );
+        }
+        samples
+    }
+}
+
+#[test]
+fn packet_boundaries_match_the_stream_decoder() {
+    use oxideav_core::{CodecId, CodecParameters, Decoder, Frame, TimeBase};
+    use oxideav_wma::{registration::WmaDecoder, vendor_analysis::VendorEncoder};
+
+    let mut params = CodecParameters::audio(CodecId::new("wma2"));
+    params.sample_rate = Some(48000);
+    params.channels = Some(2);
+    params.bit_rate = Some(192000);
+    params.extradata = vec![0, 0x88, 0, 0, 15, 0, 0, 0x80, 0, 0];
+    let mut reference = WmaDecoder::from_params(&params).unwrap();
+    let config = stream_config(24000, &params.extradata).unwrap();
+    let mut encoder = VendorEncoder::new(&config).unwrap();
+    let tone = |f: f64| (0..65536).map(|i| (f * f64::from(i)).sin() * 0.4).collect();
+    encoder.push(&[tone(0.05), tone(0.09)]).unwrap();
+    let mut data = Vec::new();
+    for payload in encoder.finish().unwrap() {
+        let mut packet = [0; PACKET];
+        packet[..6].copy_from_slice(&[0x82, 0, 0, 8, 0x5d, 4]);
+        packet[18] = 8;
+        packet[19..23].copy_from_slice(&8192_u32.to_le_bytes());
+        packet[27..27 + 8192].copy_from_slice(&payload);
+        data.extend_from_slice(&packet);
+        reference
+            .send_packet(&oxideav_core::Packet::new(
+                0,
+                TimeBase::new(1, 48000),
+                payload,
+            ))
+            .unwrap();
+    }
+    reference.flush().unwrap();
+    let mut expected = Vec::new();
+    while let Ok(Frame::Audio(audio)) = reference.receive_frame() {
+        expected.extend(
+            audio.data[0]
+                .chunks_exact(4)
+                .map(|b| (f32::from_le_bytes(b.try_into().unwrap()) * 32768.).round() as i16),
+        );
+    }
+    assert!(data.len() >= PACKET * 3 && expected.iter().any(|&v| v != 0));
+    let mut music = Music {
+        end: data.len(),
+        data,
+        next: 0,
+        skip: 4096,
+        remaining: 48000,
+        synth: BlockSynth::new(&config),
+        config,
+        packet: None,
+    };
+    let mut pcm = Vec::new();
+    while let Some(clip) = music.next_clip().unwrap() {
+        pcm.extend(clip.frames.into_iter().flatten());
+    }
+    assert!(pcm == expected[4096 * 2..(4096 + 48000) * 2]);
 }

@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Return from Darkness now decodes mission music one audio frame at a time.
+  This fixes periodic **Sim + Audio** spikes that grew larger as a song
+  played, including during fights in Retro mode.
+
 ## 0.62.0 — 2026-12-20
 
 - [Return from Darkness HD v3](https://github.com/Fuuzetsu/tenchu-native/releases/tag/rfd-artwork-v3)

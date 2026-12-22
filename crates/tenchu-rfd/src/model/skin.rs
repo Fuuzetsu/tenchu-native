@@ -205,27 +205,73 @@ impl Skin<'_> {
             return None;
         }
         let deformation = motion.and_then(|m| m.get(&self.key())).map(Box::as_ref);
+        self.points(
+            [a, b, c],
+            &self.draw.streams,
+            deformation,
+            &self.draw.device.constants,
+            &self.palette.world,
+        )
+    }
+
+    #[cfg(feature = "gpu")]
+    pub(crate) fn display_points(
+        &self,
+        indices: [u16; 3],
+        streams: &[Vec<u8>; 3],
+        motion: Option<&Deformations>,
+        constants: &[[f32; 4]; 256],
+    ) -> Option<[Vec4; 3]> {
+        let deformation = motion.and_then(|m| m.get(&self.key())).map(Box::as_ref);
+        let points = self.points(indices, streams, deformation, constants, &math::IDENTITY)?;
+        Some(points.map(|p| {
+            let local = Vec4::new(p.x, -p.y, p.z, 1.);
+            Vec4::from_array(std::array::from_fn(|i| {
+                local.dot(Vec4::from_array(constants[i]))
+            }))
+        }))
+    }
+
+    fn points(
+        &self,
+        [a, b, c]: [u16; 3],
+        streams: &[Vec<u8>; 3],
+        motion: Option<&dyn Deformation>,
+        constants: &[[f32; 4]; 256],
+        world: &Matrix,
+    ) -> Option<[Vec3; 3]> {
         Some([
-            self.point(a, deformation)?,
-            self.point(b, deformation)?,
-            self.point(c, deformation)?,
+            self.point(a, streams, motion, constants, world)?,
+            self.point(b, streams, motion, constants, world)?,
+            self.point(c, streams, motion, constants, world)?,
         ])
     }
 
     // Match the position half of actor, distant, pose, key_blend and camouflage.
-    fn point(&self, index: u16, motion: Option<&dyn Deformation>) -> Option<Vec3> {
+    fn point(
+        &self,
+        index: u16,
+        streams: &[Vec<u8>; 3],
+        motion: Option<&dyn Deformation>,
+        c: &[[f32; 4]; 256],
+        world: &Matrix,
+    ) -> Option<Vec3> {
         let d = self.draw;
-        let c = &d.device.constants;
         let data = |stream: usize, bytes: usize| {
             let start = usize::from(index) * d.strides[stream] as usize;
-            d.streams[stream].get(start..start + bytes)
+            streams[stream].get(start..start + bytes)
         };
         let joints = data(1, 20)?;
         let position = |stream| -> Option<Vec4> {
             let p = Vec3::from_array(bytemuck::pod_read_unaligned(data(stream, 12)?));
+            let normal = if motion.is_some() && d.strides[stream] >= 24 {
+                Vec3::from_array(bytemuck::pod_read_unaligned(&data(stream, 24)?[12..24]))
+            } else {
+                Vec3::ZERO
+            };
             Some(
                 motion
-                    .map_or(p, |m| m.vertex(p, Vec3::ZERO, JointWeights::read(joints)).0)
+                    .map_or(p, |m| m.vertex(p, normal, JointWeights::read(joints)).0)
                     .extend(1.),
             )
         };
@@ -253,7 +299,7 @@ impl Skin<'_> {
             let row = Vec4::from_array(first[i]) * a + Vec4::from_array(second[i]) * b;
             p.dot(row)
         });
-        let [x, y, z, _] = math::transform(&self.palette.world, [xyz[0], xyz[1], xyz[2], 1.]);
+        let [x, y, z, _] = math::transform(world, [xyz[0], xyz[1], xyz[2], 1.]);
         Some(Vec3::new(x, -y, z))
     }
 }
@@ -314,12 +360,18 @@ fn pose_interval_and_keyframe_blend_use_different_joints() {
         ])
     );
     draw.device.shader = 0x1004;
-    assert_eq!(draw.skin().unwrap().point(0, None), Some(Vec3::X * 26.));
+    assert_eq!(
+        draw.skin().unwrap().triangle(32).map(|v| v[0]),
+        Some(Vec3::X * 26.)
+    );
     draw.device.constants[16][0] = 28.;
-    assert_eq!(draw.skin().unwrap().point(0, None), Some(Vec3::X * 4.));
+    assert_eq!(
+        draw.skin().unwrap().triangle(32).map(|v| v[0]),
+        Some(Vec3::X * 4.)
+    );
     draw.device.shader = 0x1003;
     assert_eq!(
-        draw.skin().unwrap().point(0, None),
+        draw.skin().unwrap().triangle(32).map(|v| v[0]),
         Some(Vec3::new(2., 0., 3.))
     );
 }

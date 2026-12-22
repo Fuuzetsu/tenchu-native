@@ -8,8 +8,10 @@ pub use interpolation::{DisplayPose, Poses};
 mod display;
 mod lighting;
 pub use lighting::{Lighting, ShadowFace};
+mod attachments;
 mod mips;
 mod models;
+pub use attachments::SurfaceTriangle;
 mod rope;
 pub use models::ModelOptions;
 mod options;
@@ -139,6 +141,7 @@ pub struct Renderer {
     original_bodies: bool,
     pose: Option<DisplayPose>,
     batch: Batch,
+    models_ready: bool,
     vegetation: Vegetation,
     breeze: [f32; 4],
     buffers: Option<Buffers>,
@@ -215,6 +218,7 @@ impl Renderer {
             pipelines: HashMap::new(),
             images: HashMap::from([(0, back), (WHITE, white)]),
             batch: Batch::default(),
+            models_ready: false,
             vegetation: Vegetation::new(),
             breeze: [0.; 4],
             buffers: None,
@@ -360,9 +364,11 @@ impl Renderer {
         }
         self.batch.clear();
         self.doors = doors::Doors::for_frame(&game.frame().commands, self.options.distant_doors);
-        self.batch
-            .models
-            .begin(self.options.models, game.characters());
+        if !std::mem::take(&mut self.models_ready) {
+            self.batch
+                .models
+                .begin(self.options.models, game.characters());
+        }
         let alignment = device.limits().min_uniform_buffer_offset_alignment as usize;
         for (index, cmd) in game.frame().commands.iter().enumerate() {
             let Command::Draw(draw) = cmd else { continue };
@@ -467,6 +473,11 @@ impl Renderer {
                 scale[i * 2..i * 2 + 2].copy_from_slice(&game.host.graphics.texel(id, image.scale));
             }
             let [(color, filter), (overlay, _)] = bindings;
+            // Captured scene color already includes scene exposure. Applying it
+            // again feeds brightness back through every overlapping heat card.
+            if resources.get(&color).is_some_and(|t| t.format == 0x12) {
+                options.exposure = 1.;
+            }
             if options.surface_detail != 0
                 && options.surface_strength != 0
                 && options.textures

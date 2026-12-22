@@ -389,8 +389,8 @@ impl Stains {
         &self,
         game: &Game,
         s: &settings::Blood,
-        view: Mat4,
-        half: usize,
+        (view, half): (Mat4, usize),
+        renderer: Option<&mut gpu::Renderer>,
         out: &mut Vec<Particle>,
     ) {
         if !self.active(s) {
@@ -398,10 +398,13 @@ impl Stains {
         }
         let projection = Scene::projection(view);
         let gpu = options(s);
-        let mut append = |vertices: &[Vertex]| {
-            particles(game, gpu, Some(projection), vertices, out);
-        };
-        append(&self.blood.pool_geometry().vertices);
+        particles(
+            game,
+            gpu,
+            Some(projection),
+            &self.blood.pool_geometry().vertices,
+            out,
+        );
         if s.water() {
             let mut water = self
                 .blood
@@ -411,19 +414,28 @@ impl Stains {
                     v.color = gpu.pigment;
                 }
             }
-            append(&water.vertices);
+            particles(game, gpu, Some(projection), &water.vertices, out);
         }
         let mut vertices = Vec::new();
-        self.bodies.append(&self.blood, half, &mut vertices);
-        if s.weapons {
-            self.weapons.append(&self.blood, half, &mut vertices);
+        if let Some(renderer) = renderer {
+            self.bodies
+                .append_display(game, &self.blood, half, renderer, gpu, out);
+            if s.weapons {
+                self.weapons
+                    .append_display(game, &self.blood, half, renderer, &mut vertices);
+            }
+        } else {
+            self.bodies.append(&self.blood, half, &mut vertices);
+            if s.weapons {
+                self.weapons.append(&self.blood, half, &mut vertices);
+            }
         }
         let basis = Scene::billboard(projection);
         if self.blood.has_drops() {
             self.blood
                 .append_facing_drops(basis, 1., tile(0), &mut vertices);
         }
-        append(&vertices);
+        particles(game, gpu, Some(projection), &vertices, out);
         self.bursts.append(s, projection, basis, out);
     }
 }

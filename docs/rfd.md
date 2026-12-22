@@ -50,8 +50,11 @@ replace the Xbox image. On Android, return to the launcher and choose
 **Import Xbox game or connect another disc…**.
 
 Use the game's **Options** to choose the Xbox button layout. **F1 → Controls**
-shows the bindings shared with the other games. Enter also sends A and Escape
-sends B. To play local co-op or versus with a keyboard and one gamepad, reserve
+shows the bindings shared with the other games. WASD / arrows move using the
+left stick. **[ / ]** select the previous / next item; numeric keypad **8 / 2 /
+4 / 6** sends the D-pad directions. These D-pad keys can be rebound separately
+from movement. Gamepads retain separate sticks and D-pads. Enter also sends A
+and Escape sends B. To play local co-op or versus with a keyboard and one gamepad, reserve
 port one for the keyboard and press a button on the pad. With two gamepads,
 press a button on each in player order. The touch controls under **F1 → General**
 include both sticks, stick clicks, triggers and the Black and White buttons.
@@ -109,6 +112,10 @@ uses practice mode.
   weapon, movement distances, hit windows, combo rules and any actions
   without a match. Online matches use standard RFD fighters.
   For the other direction, see [using RFD characters in T1 and T2](darkness-assets.md#choose-a-body-and-moves).
+- **Lighting → Flame heat shimmer** softens the original heat cards and keeps
+  their background samples aligned near the camera. Modern High/Ultra enable it.
+  **Persistent effects** offers blade and body blood coatings; these follow
+  smooth model motion and model refinement.
 - Use **Movement** for sheathing, unarmed attacks and walking thresholds.
 - **Experiment** changes supplies and protection. Use **Enemy behavior** for
   optional guard changes. **F2** opens the free camera. Try the collision,

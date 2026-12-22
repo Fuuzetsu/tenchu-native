@@ -48,6 +48,7 @@ impl Blood {
         position: Vec3,
         approach: Option<Vec3>,
         settings: &settings::Blood,
+        curved: bool,
     ) -> Option<(Part, Vec3)> {
         let contact = approach.and_then(|direction| {
             parts
@@ -88,16 +89,17 @@ impl Blood {
             return None;
         }
         self.random();
+        let radius = 120.0 + f32::from(settings.amount.min(200)) * 0.8;
         let stamp = Stamp {
             center,
             normal,
-            radius: 120.0 + f32::from(settings.amount.min(200)) * 0.8,
-            depth: 32.0,
+            radius,
+            depth: if curved { radius } else { 32.0 },
             seed: self.seed,
             shape: None,
         };
         if settings.model_stains {
-            self.stain_body(parts, stamp, settings.mark_limit());
+            self.stain_body(parts, stamp, settings.mark_limit(), curved);
         }
         let BodyPart { key, pose, .. } = &parts[index];
         let r = pose.rotation;
@@ -119,7 +121,13 @@ impl Blood {
         Some((*key, position))
     }
 
-    fn stain_body(&mut self, parts: &[BodyPart<impl AsRef<[Vertex]>>], stamp: Stamp, limit: usize) {
+    fn stain_body(
+        &mut self,
+        parts: &[BodyPart<impl AsRef<[Vertex]>>],
+        stamp: Stamp,
+        limit: usize,
+        curved: bool,
+    ) {
         let projection = stamp.prepare();
         let mut patches = Vec::new();
         for &BodyPart {
@@ -136,7 +144,12 @@ impl Blood {
             let offset = pose.translation;
             let mut projected = Vec::new();
             for triangle in vertices.as_ref().chunks_exact(3) {
-                projection.project(&[triangle[0], triangle[1], triangle[2]], &mut projected);
+                let face = &[triangle[0], triangle[1], triangle[2]];
+                if curved {
+                    projection.project_body(face, &mut projected);
+                } else {
+                    projection.project(face, &mut projected);
+                }
             }
             for v in &mut projected {
                 v.position = (inverse * (Vec3::from(v.position) - offset)).to_array();
@@ -160,6 +173,16 @@ impl Blood {
             .attached
             .iter()
             .flat_map(|(_, mark)| mark.0.iter().filter_map(|p| p.part))
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn attached_geometry(&self) -> impl Iterator<Item = (Part, &[Vertex], f32)> + '_ {
+        self.marks.attached.iter().flat_map(|(_, mark)| {
+            let opacity = mark.1.opacity(self.tick.unwrap_or_default());
+            mark.0
+                .iter()
+                .filter_map(move |patch| Some((patch.part?, patch.vertices.as_slice(), opacity)))
+        })
     }
 
     #[cfg(not(target_arch = "wasm32"))]

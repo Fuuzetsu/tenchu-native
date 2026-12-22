@@ -31,10 +31,14 @@ pub enum Target {
     Sheathe,
     Bandage,
     NextStyle,
+    DpadUp,
+    DpadDown,
+    DpadLeft,
+    DpadRight,
 }
 
 impl Target {
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 22] = [
         Self::Up,
         Self::Down,
         Self::Left,
@@ -53,7 +57,18 @@ impl Target {
         Self::Sheathe,
         Self::Bandage,
         Self::NextStyle,
+        Self::DpadUp,
+        Self::DpadDown,
+        Self::DpadLeft,
+        Self::DpadRight,
     ];
+
+    pub fn xbox_only(self) -> bool {
+        matches!(
+            self,
+            Self::DpadUp | Self::DpadDown | Self::DpadLeft | Self::DpadRight
+        )
+    }
 
     pub fn description(self) -> (&'static str, u32) {
         match self {
@@ -78,6 +93,10 @@ impl Target {
             Self::Sheathe => ("Draw / sheathe (optional)", u32::from(SHEATHE)),
             Self::Bandage => ("Use bandage (optional)", BANDAGE),
             Self::NextStyle => ("Next combat style (optional)", NEXT_STYLE),
+            Self::DpadUp => ("D-pad up", 1 << 18),
+            Self::DpadDown => ("D-pad down", 1 << 19),
+            Self::DpadLeft => ("D-pad left / previous item", 1 << 20),
+            Self::DpadRight => ("D-pad right / next item", 1 << 21),
         }
     }
 
@@ -122,6 +141,17 @@ impl Target {
                 };
             }
             Self::NextStyle => return Binding::default(),
+            Self::DpadUp | Self::DpadDown | Self::DpadLeft | Self::DpadRight => {
+                return Binding {
+                    keys: match self {
+                        Self::DpadUp => [Some(Numpad8), None],
+                        Self::DpadDown => [Some(Numpad2), None],
+                        Self::DpadLeft => [Some(BracketLeft), Some(Numpad4)],
+                        _ => [Some(BracketRight), Some(Numpad6)],
+                    },
+                    controller: [None; 2],
+                };
+            }
         };
         Binding {
             keys,

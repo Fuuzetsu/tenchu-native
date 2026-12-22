@@ -13,6 +13,7 @@ pub(super) fn color(value: u32) -> [f32; 4] {
 pub(super) struct Uniforms {
     constants: [[f32; 4]; 256],
     projection: [[f32; 4]; 4],
+    capture_projection: [[f32; 4]; 4],
     world_from_clip: [[f32; 4]; 4],
     transform: [[f32; 4]; 4],
     viewport: [f32; 4],
@@ -32,6 +33,46 @@ pub(super) struct Uniforms {
 pub(super) struct Sampling<'a> {
     pub texel: [f32; 4],
     pub detail: Option<&'a resources::Detail>,
+}
+
+pub(super) fn geometry(
+    draw: &Draw,
+    options: Options,
+    pose: Option<&DisplayPose>,
+) -> ([[f32; 4]; 256], Mat4, Option<Mat4>) {
+    let state = &draw.device;
+    let matrix = |i: usize| Mat4::from_cols_array_2d(&state.transforms[i]);
+    let mut constants = state.constants;
+    let mut projection = matrix(1) * matrix(0) * matrix(6);
+    let camera = match state.viewport[0] {
+        0 => options.camera,
+        320 => pose.and_then(|p| p.camera(1)),
+        _ => None,
+    };
+    let world = state.target == 0 && matrix(1).z_axis.w == 1.;
+    if world && let Some(model) = pose.and_then(|p| p.apply(draw, &mut constants)) {
+        let moved = camera.unwrap_or_else(|| matrix(1) * matrix(0)) * model;
+        constants[..4].copy_from_slice(&moved.transpose().to_cols_array_2d());
+    } else if world && let Some(camera) = camera {
+        projection = camera * matrix(6);
+        if state.shader >= 0x1000 {
+            // model/passes.cpp and legacy_draw.cpp upload transposed WVP
+            // rows at c0..3. For the centered Xbox perspective, clip W
+            // is view Z. Reconstruct the affine view-space rows directly
+            // to avoid losing depth when inverting its long frustum.
+            let old = matrix(1);
+            let local = Mat4::from_cols(
+                glam::Vec4::from_array(constants[0]) / old.x_axis.x,
+                glam::Vec4::from_array(constants[1]) / old.y_axis.y,
+                glam::Vec4::from_array(constants[3]),
+                glam::Vec4::W,
+            )
+            .transpose();
+            let moved = camera * matrix(0).inverse() * local;
+            constants[..4].copy_from_slice(&moved.transpose().to_cols_array_2d());
+        }
+    }
+    (constants, projection, camera)
 }
 
 impl Uniforms {
@@ -89,35 +130,10 @@ impl Uniforms {
         } else {
             0
         };
-        let mut constants = state.constants;
-        let mut projection = matrix(1) * matrix(0) * matrix(6);
-        let camera = match state.viewport[0] {
-            0 => options.camera,
-            320 => pose.and_then(|p| p.camera(1)),
-            _ => None,
-        };
-        let world = state.target == 0 && matrix(1).z_axis.w == 1.;
-        if world && let Some(model) = pose.and_then(|p| p.apply(draw, &mut constants)) {
-            let moved = camera.unwrap_or_else(|| matrix(1) * matrix(0)) * model;
-            constants[..4].copy_from_slice(&moved.transpose().to_cols_array_2d());
-        } else if world && let Some(camera) = camera {
-            projection = camera * matrix(6);
-            if state.shader >= 0x1000 {
-                // model/passes.cpp and legacy_draw.cpp upload transposed WVP
-                // rows at c0..3. For the centered Xbox perspective, clip W
-                // is view Z. Reconstruct the affine view-space rows directly
-                // to avoid losing depth when inverting its long frustum.
-                let old = matrix(1);
-                let local = Mat4::from_cols(
-                    glam::Vec4::from_array(constants[0]) / old.x_axis.x,
-                    glam::Vec4::from_array(constants[1]) / old.y_axis.y,
-                    glam::Vec4::from_array(constants[3]),
-                    glam::Vec4::W,
-                )
-                .transpose();
-                let moved = camera * matrix(0).inverse() * local;
-                constants[..4].copy_from_slice(&moved.transpose().to_cols_array_2d());
-            }
+        let capture_projection = matrix(1) * matrix(0) * matrix(6);
+        let (constants, mut projection, camera) = geometry(draw, options, pose);
+        if options.soft_heat && draw.layer == crate::EffectLayer::HeatHaze {
+            overrides |= 256;
         }
         // In a centered perspective W is view Z. Reconstruct positions from
         // XYW before perspective division so the depth range loses no precision.
@@ -166,6 +182,7 @@ impl Uniforms {
             constants,
             world_from_clip: world_from_clip.to_cols_array_2d(),
             projection: projection.to_cols_array_2d(),
+            capture_projection: capture_projection.to_cols_array_2d(),
             transform: if s[21] != 0 {
                 state.transforms[2]
             } else {

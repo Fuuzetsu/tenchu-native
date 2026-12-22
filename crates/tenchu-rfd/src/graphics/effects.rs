@@ -141,6 +141,21 @@ impl Pass {
             )?;
             if tag == TRAIL {
                 draw.layer = EffectLayer::Rope;
+            } else if tag == CAPTURE_QUAD && stride == 24 {
+                // Screen heat uses a diamond; square captures include the
+                // orb's deliberately mirrored reflections.
+                let points = ram.read::<[crate::effects::Point; 4]>(vertices)?;
+                let size = -points[0].position[0];
+                if points.map(|p| p.position)
+                    == [
+                        [-size, 0., 0.],
+                        [0., -size, 0.],
+                        [0., size, 0.],
+                        [size, 0., 0.],
+                    ]
+                {
+                    draw.layer = EffectLayer::HeatHaze;
+                }
             }
             graphics.frame.commands.push(Command::Draw(draw));
         }

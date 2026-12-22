@@ -242,7 +242,7 @@ impl Wounds {
                         .total_cmp(&b.distance_squared(position))
                 })
                 .map(|p| (p - position).normalize_or_zero());
-            blood.wound_body(parts, position, approach, settings);
+            blood.wound_body(parts, position, approach, settings, false);
         }
         blood.advance_weapons(u64::from(world.tick), &weapons.live, &transforms);
         let math = &session.assets.resources.math;

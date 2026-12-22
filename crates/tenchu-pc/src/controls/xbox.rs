@@ -22,13 +22,19 @@ fn buttons(bits: u32) -> u16 {
         (super::SHEATHE, Xbox::RIGHT_THUMB),
     ]
     .into_iter()
-    .fold(0, |pad, (from, to)| {
-        if bits & u32::from(from) != 0 {
-            pad | to
-        } else {
-            pad
-        }
-    })
+    .map(|(from, to)| (u32::from(from), to))
+    .chain([
+        (Target::DpadUp.description().1, Xbox::UP),
+        (Target::DpadDown.description().1, Xbox::DOWN),
+        (Target::DpadLeft.description().1, Xbox::LEFT),
+        (Target::DpadRight.description().1, Xbox::RIGHT),
+    ])
+    .fold(
+        0,
+        |pad, (from, to)| {
+            if bits & from != 0 { pad | to } else { pad }
+        },
+    )
 }
 
 #[derive(Default)]
@@ -182,7 +188,7 @@ impl Controls {
                 }
             }
         });
-        ui.weak("Bindings are shared with Gaisen and Tenchu 2. Enter and Escape also send A and B. The game’s own Options menu controls the Xbox button layout.");
+        ui.weak("Movement keys control the left stick. [ and ] select items; the numeric keypad also controls the D-pad. These D-pad bindings are separate from movement. Enter and Escape also send A and B. The game’s own Options menu controls the Xbox button layout.");
     }
 
     pub fn xbox_bandages(&self) -> [bool; 4] {
@@ -200,18 +206,21 @@ impl Controls {
             .fold(mem::take(&mut self.pending_keys), |bits, key| {
                 bits | self.bindings.key(*key)
             });
-        let mut keyboard = buttons(keys);
+        let directions = u32::from(input::UP | input::DOWN | input::LEFT | input::RIGHT);
+        let mut keyboard = buttons(keys & !directions);
         if self.held(KeyCode::Enter) {
             keyboard |= Xbox::A;
         }
         if self.held(KeyCode::Escape) {
             keyboard |= Xbox::B;
         }
-        let direction =
-            |a, b| f32::from(u8::from(keyboard & a != 0)) - f32::from(u8::from(keyboard & b != 0));
+        let direction = |a, b| {
+            f32::from(u8::from(keys & u32::from(a) != 0))
+                - f32::from(u8::from(keys & u32::from(b) != 0))
+        };
         let movement = axes(
-            direction(Xbox::RIGHT, Xbox::LEFT),
-            direction(Xbox::UP, Xbox::DOWN),
+            direction(input::RIGHT, input::LEFT),
+            direction(input::UP, input::DOWN),
         );
         let touch = buttons(
             (self.touch.sample.buttons & !self.touch.blocked) | mem::take(&mut self.touch.pending),
@@ -255,10 +264,11 @@ impl Controls {
 pub(super) fn label(target: Target) -> Option<&'static str> {
     use Target::*;
     Some(match target {
-        Up => "Up",
-        Down => "Down",
-        Left => "Left",
-        Right => "Right",
+        Up => "Move up / stick forward",
+        Down => "Move down / stick backward",
+        Left => "Move left",
+        Right => "Move right",
+        DpadUp | DpadDown | DpadLeft | DpadRight => target.description().0,
         Cross => "A",
         Circle => "B",
         Square => "X",
@@ -280,6 +290,53 @@ pub(super) fn label(target: Target) -> Option<&'static str> {
 mod tests {
     use super::backend::Reading;
     use super::*;
+    #[test]
+    fn keyboard_movement_and_item_selection_are_independent() {
+        let mut controls = Controls {
+            xbox: Some(Ports::default()),
+            ..Default::default()
+        };
+        for key in [KeyCode::KeyA, KeyCode::ArrowLeft] {
+            controls.key(key, true);
+            let pad = controls.xbox_pads()[0].unwrap();
+            assert_eq!(pad.left, [-32768, 0]);
+            assert_eq!(pad.buttons, 0);
+            controls.key(KeyCode::BracketRight, true);
+            let pad = controls.xbox_pads()[0].unwrap();
+            assert_eq!(pad.left, [-32768, 0]);
+            assert_eq!(pad.buttons, Xbox::RIGHT);
+            controls.key(key, false);
+            assert_eq!(controls.xbox_pads()[0].unwrap().left, [0; 2]);
+            controls.key(KeyCode::BracketRight, false);
+        }
+        controls
+            .bindings
+            .bind_key(Target::DpadLeft, 0, KeyCode::KeyV)
+            .unwrap();
+        controls.key(KeyCode::KeyV, true);
+        controls.key(KeyCode::KeyV, false);
+        assert_eq!(controls.xbox_pads()[0].unwrap().buttons, Xbox::LEFT);
+        assert_eq!(controls.xbox_pads()[0], Some(Xbox::default()));
+    }
+
+    #[test]
+    fn existing_bindings_gain_item_keys_without_overwriting_custom_keys() {
+        let mut old = Bindings::default();
+        old.0.retain(|target, _| !target.xbox_only());
+        old.bind_key(Target::Square, 0, KeyCode::BracketLeft)
+            .unwrap();
+        let loaded = Bindings::decode(&serde_json::to_vec(&old).unwrap()).unwrap();
+        assert_eq!(loaded.key(KeyCode::BracketLeft), u32::from(input::SQUARE));
+        assert_eq!(
+            loaded.key(KeyCode::Numpad4),
+            Target::DpadLeft.description().1
+        );
+        assert_eq!(
+            loaded.key(KeyCode::BracketRight),
+            Target::DpadRight.description().1
+        );
+    }
+
     #[test]
     fn xbox_touch_preserves_taps_and_leaves_the_second_pad_alone() {
         let mut ports = Ports::default();

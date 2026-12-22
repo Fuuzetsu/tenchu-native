@@ -93,6 +93,7 @@ pub enum EffectLayer {
     Gunfire,
     DistantDoor(u8),
     Glyph,
+    HeatHaze,
 }
 
 pub(crate) type Effects = Vec<(std::ops::Range<u32>, EffectLayer)>;

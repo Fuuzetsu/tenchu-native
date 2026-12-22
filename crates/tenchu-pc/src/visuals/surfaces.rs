@@ -496,13 +496,24 @@ impl Stamp {
 
 impl StampProjection<'_> {
     pub fn project(&self, triangle: &[Vertex; 3], out: &mut Vec<Vertex>) {
+        self.project_surface(triangle, out, false);
+    }
+
+    pub(crate) fn project_body(&self, triangle: &[Vertex; 3], out: &mut Vec<Vertex>) {
+        self.project_surface(triangle, out, true);
+    }
+
+    fn project_surface(&self, triangle: &[Vertex; 3], out: &mut Vec<Vertex>, body: bool) {
         let stamp = self.stamp;
         if triangle[0].flags & crate::render_mesh::WATER != 0 {
             return;
         }
         let [a, b, c] = triangle.map(|v| Vec3::from(v.position));
         let face_normal = (b - a).cross(c - a).normalize_or_zero();
-        if face_normal.dot(stamp.normal).abs() < 0.3 || stamp.radius <= 0.0 {
+        let facing = face_normal.dot(stamp.normal);
+        // A body stain wraps across seams and folds, including faces nearly
+        // perpendicular to the nearest face at the impact.
+        if !body && facing.abs() < 0.3 || stamp.radius <= 0.0 {
             return;
         }
         let mut polygon = triangle.to_vec();
@@ -550,7 +561,9 @@ impl StampProjection<'_> {
                 v.opacity =
                     (margin / (stamp.radius * 0.3)).clamp(0.0, 1.0) * depth.clamp(0.0, 1.0) * 0.92;
             }
-            v.position = (Vec3::from(v.position) + stamp.normal * DECAL_LIFT).to_array();
+            if !body {
+                v.position = (Vec3::from(v.position) + stamp.normal * DECAL_LIFT).to_array();
+            }
             v.flags = (v.flags & !crate::render_mesh::EMITTER)
                 | crate::render_mesh::ALPHA
                 | crate::render_mesh::STAIN;
@@ -560,7 +573,13 @@ impl StampProjection<'_> {
             stamp_triangle(
                 [center, polygon[i], polygon[(i + 1) % polygon.len()]],
                 0,
-                if stamp.shape.is_some() { 1 } else { 0 },
+                if body {
+                    2
+                } else if stamp.shape.is_some() {
+                    1
+                } else {
+                    0
+                },
                 &finish,
                 out,
             );
@@ -613,10 +632,11 @@ fn interpolate(a: Vertex, b: Vertex, t: f32) -> Vertex {
     out.color = std::array::from_fn(|i| a.color[i] + (b.color[i] - a.color[i]) * t);
     out.uv = std::array::from_fn(|i| a.uv[i] + (b.uv[i] - a.uv[i]) * t);
     out.normal = std::array::from_fn(|i| a.normal[i] + (b.normal[i] - a.normal[i]) * t);
+    out.opacity = a.opacity + (b.opacity - a.opacity) * t;
     out
 }
 
-fn clip(polygon: &mut Vec<Vertex>, normal: Vec3, limit: f32) {
+pub(crate) fn clip(polygon: &mut Vec<Vertex>, normal: Vec3, limit: f32) {
     let Some(&last) = polygon.last() else {
         return;
     };
@@ -652,6 +672,42 @@ fn clip(polygon: &mut Vec<Vertex>, normal: Vec3, limit: f32) {
 mod tests {
     use super::*;
     use bytemuck::Zeroable;
+
+    #[test]
+    fn body_stain_wraps_perpendicular_faces_without_lifting_off_the_surface() {
+        let triangle = [Vec3::ZERO, Vec3::Y * 20., Vec3::Z * 20.].map(|p| Vertex {
+            position: p.to_array(),
+            ..Vertex::zeroed()
+        });
+        let stamp = Stamp {
+            center: Vec3::ZERO,
+            normal: Vec3::Y,
+            radius: 50.,
+            depth: 50.,
+            seed: 1,
+            shape: None,
+        };
+        let projection = stamp.prepare();
+        let mut vertices = Vec::new();
+        projection.project(&triangle, &mut vertices);
+        assert!(vertices.is_empty());
+        projection.project_body(&triangle, &mut vertices);
+        assert!(vertices.iter().any(|v| v.opacity > 0.));
+        assert!(
+            vertices
+                .iter()
+                .all(|v| v.position[0] == 0. && v.position[1] + v.position[2] <= 20.)
+        );
+        let mut polygon = triangle.to_vec();
+        polygon[1].opacity = 1.;
+        clip(&mut polygon, Vec3::Y, 10.);
+        assert!(
+            polygon
+                .iter()
+                .filter(|v| v.position[1] == 10.)
+                .all(|v| v.opacity == 0.5)
+        );
+    }
 
     fn plane(y: f32) -> Vec<Vertex> {
         let points = [

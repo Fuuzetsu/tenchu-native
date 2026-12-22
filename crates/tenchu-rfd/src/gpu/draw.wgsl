@@ -1,6 +1,7 @@
 struct Draw {
     c: array<vec4f, 256>,
     projection: mat4x4f,
+    capture_projection: mat4x4f,
     world_from_clip: mat4x4f,
     transform: mat4x4f,
     viewport: vec4f,
@@ -74,6 +75,16 @@ fn screen(p: vec4f) -> vec4f {
 @vertex fn vs_world_texture(@builtin(vertex_index) index: u32, @location(0) p: vec4f, @location(1) color: vec4f, @location(2) uv: vec2f) -> Fragment {
     let st = draw.transform * vec4f(uv, 1.0, 0.0);
     var out = vertex(draw.projection * p, color.bgra, vec4f(0.0), st.xy, uv);
+    if (out.flags & 256u) != 0u {
+        let source = draw.capture_projection * p;
+        let screen = source.xy / select(1., source.w, source.w != 0.) * vec2f(.5, -.5) + .5;
+        let original = (screen * draw.viewport.zw + draw.viewport.xy) / vec2f(640., 480.);
+        // Keep the authored jitter, without stretching a clamped corner over
+        // the whole screen when a fire crosses the edge of the camera.
+        out.uv = clamp(out.uv - clamp(original, vec2f(0.), vec2f(1.)), vec2f(-.02), vec2f(.02));
+        out.uv1 = vec2f(f32(index & 1u), f32((index >> 1u) & 1u)) * 2. - 1.;
+        out.world = out.position.xyw;
+    }
     if (out.flags & 64u) != 0u {
         out.uv1 = vec2f(f32(index & 1u), f32((index >> 1u) & 1u)) * 2.0 - 1.0;
     }
@@ -108,6 +119,13 @@ fn combine(op: u32, tex: vec4f, color: vec4f) -> vec4f {
 }
 
 @fragment fn pixel(f: Fragment) -> @location(0) vec4f {
+    if (f.flags & 256u) != 0u {
+        let screen = f.world.xy / f.world.z * vec2f(.5, -.5) + .5;
+        let uv = (screen * draw.viewport.zw + draw.viewport.xy) / vec2f(640., 480.);
+        let edge = 1. - smoothstep(.25, 1., dot(f.uv1, f.uv1));
+        let color = textureSampleLevel(image, image_sampler, uv + f.uv * edge, 0.);
+        return vec4f(color.rgb * f.diffuse.rgb, f.diffuse.a * edge);
+    }
     let du = dpdx(f.uv);
     let dv = dpdy(f.uv);
     let depth = relief(f, du, dv);

@@ -5,6 +5,16 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Return from Darkness** separates keyboard movement from item selection.
+  WASD / arrows control the stick; **[ / ]** select items, and numeric keypad
+  **8 / 2 / 4 / 6** controls the D-pad. Rebind these separately in F1 → Controls.
+- **Return from Darkness** fixes repeated exposure on captured fire heat,
+  including the character-select screen. **Flame heat shimmer** softens its
+  edges and keeps the distortion aligned when the camera clips a heat card.
+  Modern High/Ultra enable this; Original retains the Xbox card edges.
+- **Return from Darkness** attaches optional blade and body blood to the
+  displayed animation pose and refined mesh. Body stains wrap across folds
+  instead of forming a clipped band, and coatings stay on the surface.
 - **Return from Darkness** avoids an extra Wayland compositor wait while the
   game window is focused, fixing Modern graphics dropping from 60 to 30 FPS
   despite sufficient rendering headroom. VSync off also renders unlocked.

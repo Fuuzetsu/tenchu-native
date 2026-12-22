@@ -104,7 +104,7 @@ impl Weapons {
                         Matrix::default(),
                         Some(models),
                     );
-                    vertices
+                    (vertices, 1.2)
                 });
             }
         }
@@ -117,10 +117,10 @@ impl Weapons {
         matrix: impl Into<PartPose>,
         tick: u64,
         settings: &settings::Blood,
-        geometry: impl FnOnce() -> Vec<Vertex>,
+        geometry: impl FnOnce() -> (Vec<Vertex>, f32),
     ) {
         if let std::collections::btree_map::Entry::Vacant(entry) = self.coatings.entry(key) {
-            let vertices = geometry();
+            let (vertices, lift) = geometry();
             let has_metal = vertices
                 .iter()
                 .any(|v| v.flags & render_mesh::WEAPON_METAL != 0);
@@ -177,7 +177,7 @@ impl Weapons {
             vertices.extend(backs);
             for v in &mut vertices {
                 let p = Vec3::from(v.position);
-                v.position = (p + Vec3::from(v.normal).normalize_or_zero() * 1.2).to_array();
+                v.position = (p + Vec3::from(v.normal).normalize_or_zero() * lift).to_array();
                 v.color = [p.x * 0.008 + p.z * 0.003, p.y * 0.006 + p.z * 0.007, 0.0];
                 v.flags = (v.flags & (render_mesh::WEAPON_METAL | render_mesh::TEXTURED))
                     | render_mesh::WEAPON_COAT
@@ -330,7 +330,7 @@ impl Blood {
         geometry: impl FnOnce() -> Vec<Vertex>,
     ) {
         self.weapons
-            .contact(key, matrix, tick, &self.settings, geometry);
+            .contact(key, matrix, tick, &self.settings, || (geometry(), 0.));
     }
 
     pub(crate) fn advance_weapons(

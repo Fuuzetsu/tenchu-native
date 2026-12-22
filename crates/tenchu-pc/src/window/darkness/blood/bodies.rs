@@ -147,7 +147,7 @@ impl Bodies {
         }
         for (root, (_, parts)) in bodies {
             for &position in &wounds[&root] {
-                if let Some((key, local)) = blood.wound_body(&parts, position, None, s)
+                if let Some((key, local)) = blood.wound_body(&parts, position, None, s, true)
                     && self.dead.contains(&root)
                     && self.armed.remove(&root)
                 {
@@ -181,5 +181,87 @@ impl Bodies {
             },
             vertices,
         );
+    }
+
+    pub fn append_display(
+        &self,
+        game: &Game,
+        blood: &Blood,
+        half: usize,
+        renderer: &mut gpu::Renderer,
+        options: gpu::BloodOptions,
+        particles: &mut Vec<Particle>,
+    ) {
+        let mut requested = BTreeMap::<usize, BTreeSet<usize>>::new();
+        for (key, _, _) in blood.attached_geometry() {
+            if let Part::Actor { root, model, .. } = key {
+                requested.entry(root).or_default().insert(model);
+            }
+        }
+        let mut surfaces = BTreeMap::<Part, Vec<gpu::SurfaceTriangle>>::new();
+        for command in &game.frame().commands {
+            let Command::Draw(draw) = command else {
+                continue;
+            };
+            if usize::from(draw.device.viewport[0] != 0) != half {
+                continue;
+            }
+            let Some(skin) = draw.skin() else { continue };
+            let Some(faces) = requested.get_mut(&skin.model) else {
+                continue;
+            };
+            if faces.is_empty() {
+                continue;
+            }
+            for triangle in renderer.body_surfaces(draw, faces) {
+                faces.remove(&triangle.face);
+                surfaces
+                    .entry(part(skin.model, triangle.face))
+                    .or_default()
+                    .push(triangle);
+            }
+        }
+        for (key, patch, opacity) in blood.attached_geometry() {
+            let Some(surface) = surfaces.get(&key) else {
+                continue;
+            };
+            for triangle in surface {
+                let coordinates = triangle.coordinates.map(|[x, y]| Vec3::new(x, y, 0.));
+                let Some(source) = pose(coordinates) else {
+                    continue;
+                };
+                let inverse = source.rotation.inverse();
+                for face in patch.chunks_exact(3) {
+                    let mut polygon = face.to_vec();
+                    for i in 0..3 {
+                        let a = coordinates[i];
+                        let edge = coordinates[(i + 1) % 3] - a;
+                        let normal = Vec3::new(edge.y, -edge.x, 0.);
+                        crate::visuals::surfaces::clip(&mut polygon, normal, normal.dot(a));
+                    }
+                    // Use the model's clip coordinates directly. A world-space
+                    // round trip loses depth precision in the Xbox frustum.
+                    let polygon: Vec<_> = polygon
+                        .iter()
+                        .map(|vertex| {
+                            let [x, y, _] = vertex.position;
+                            let local = inverse * (Vec3::new(x, y, 0.) - source.translation);
+                            let [a, b, c] = triangle.clips;
+                            let clip = a + (b - a) * local.x + (c - a) * local.y;
+                            let [r, g, b] = options.pigment;
+                            Particle {
+                                clip: clip.to_array(),
+                                color: [r, g, b, vertex.opacity * opacity * options.amount],
+                                uv: [vertex.color[0], vertex.color[1]],
+                                material: Particle::STAIN,
+                            }
+                        })
+                        .collect();
+                    for i in 1..polygon.len().saturating_sub(1) {
+                        particles.extend([polygon[0], polygon[i], polygon[i + 1]]);
+                    }
+                }
+            }
+        }
     }
 }

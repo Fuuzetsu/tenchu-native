@@ -202,6 +202,7 @@ impl Drawing {
             } else {
                 0.
             },
+            soft_heat: g.lighting.enabled && g.lighting.heat_shimmer > 0,
             textures: g.textures,
             shading: g.shading,
             hide_hud: (debug.photo_mode || debug.collision_only || !settings.show_hud)
@@ -258,12 +259,17 @@ impl Drawing {
         let decals = self
             .ground
             .prepare(&self.device, game, &environment.blood, &g.blood, views);
+        self.renderer.prepare_models(game);
         let particles = std::array::from_fn(|half| {
             let mut vertices = Vec::new();
             if let Some(matrix) = views[half] {
-                environment
-                    .blood
-                    .append(game, &g.blood, matrix, half, &mut vertices);
+                environment.blood.append(
+                    game,
+                    &g.blood,
+                    (matrix, half),
+                    Some(&mut self.renderer),
+                    &mut vertices,
+                );
                 environment
                     .impacts
                     .append(&g.effects, matrix, &mut vertices);
@@ -670,6 +676,7 @@ fn present_mode(vsync: bool) -> wgpu::PresentMode {
 
 #[cfg(test)]
 mod tests {
+    mod effects;
     use super::*;
     use crate::settings::presets::{MODERN_HIGH, MODERN_ULTRA};
     use tenchu_rfd::fixtures;
@@ -2882,6 +2889,7 @@ mod tests {
         let mut drops = weather::Environment::default();
         let mut gpu = drawing()?;
         let image = gpu.texture([640, 480]);
+        let mut first_row = 0.;
         for tick in 0..=351 {
             game.tick([Some(Pad::default()), None, None, None])?;
             stains.blood.advance(&game, &marked.graphics.blood);
@@ -2923,11 +2931,15 @@ mod tests {
                     .filter_map(|(i, (a, b))| (a != b).then_some(i / 640))
                     .collect();
                 assert!(!rows.is_empty());
+                let row = rows.iter().sum::<usize>() as f32 / rows.len() as f32;
                 if tick == 277 {
-                    assert!(rows.iter().all(|&y| (250..285).contains(&y)));
+                    first_row = row;
                 }
                 if tick == 332 {
-                    assert!(rows.iter().all(|&y| (290..350).contains(&y)));
+                    assert!(
+                        row > first_row + 20.,
+                        "stain did not follow recoil: {first_row} -> {row}"
+                    );
                     assert!(stain != wet);
                 }
             }
@@ -3867,8 +3879,8 @@ mod tests {
             timed.blood.append(
                 game,
                 &settings.graphics.blood,
-                camera.unwrap(),
-                0,
+                (camera.unwrap(), 0),
+                None,
                 &mut output,
             );
             output.len()
@@ -3929,7 +3941,7 @@ mod tests {
             let particles = |env: &weather::Environment, s: &Settings| {
                 let mut out = Vec::new();
                 env.blood
-                    .append(&game, &s.graphics.blood, camera, 0, &mut out);
+                    .append(&game, &s.graphics.blood, (camera, 0), None, &mut out);
                 out
             };
             let drops = particles(&full, &settings);

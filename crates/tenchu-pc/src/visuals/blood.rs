@@ -659,7 +659,7 @@ impl Blood {
                     .total_cmp(&b.distance_squared(position))
             })
             .map(|point| (point - position).normalize_or_zero());
-        self.wound_body(&parts, position, approach, settings);
+        self.wound_body(&parts, position, approach, settings, false);
     }
 
     fn track_blood<'a, 'b>(

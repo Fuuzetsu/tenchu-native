@@ -34,6 +34,7 @@ impl Style {
 pub(super) struct Mesh {
     pub indices: Vec<u16>,
     pub streams: [Vec<u8>; 3],
+    pub origins: Vec<(usize, [[f32; 2]; 3])>,
 }
 
 struct Cached {
@@ -106,6 +107,7 @@ impl Cache {
             input: Mesh {
                 indices: d.indices.clone(),
                 streams: d.streams.clone(),
+                origins: Vec::new(),
             },
             output: refine(d, style),
             used: true,
@@ -184,6 +186,16 @@ fn refine(draw: &Draw, style: Style) -> Option<Mesh> {
         });
     }
     let mut faces: Vec<_> = draw.triangle_indices().collect();
+    let step = if draw.primitive == 6 { 1 } else { 3 };
+    let first_face = draw.skin.map_or(0, |(_, first)| first as usize);
+    let mut origins: Vec<_> = draw
+        .indices
+        .windows(3)
+        .step_by(step)
+        .enumerate()
+        .filter(|(_, t)| t[0] != t[1] && t[1] != t[2] && t[2] != t[0])
+        .map(|(i, _)| (first_face + i * step * 2, [[0., 0.], [1., 0.], [0., 1.]]))
+        .collect();
     if faces.is_empty() || faces.iter().flatten().any(|&i| i as usize >= points.len()) {
         return None;
     }
@@ -245,7 +257,8 @@ fn refine(draw: &Draw, style: Style) -> Option<Mesh> {
         }
         let mut midpoints = HashMap::new();
         let mut next = Vec::with_capacity(faces.len() * 4);
-        for tri in faces {
+        let mut next_origins = Vec::with_capacity(origins.len() * 4);
+        for (tri, (origin, coordinates)) in faces.into_iter().zip(origins) {
             let mut mid = [None; 3];
             for i in 0..3 {
                 let mut pair = [tri[i], tri[(i + 1) % 3]];
@@ -282,9 +295,24 @@ fn refine(draw: &Draw, style: Style) -> Option<Mesh> {
                     mid[i] = Some(index);
                 }
             }
+            let start = next.len();
             split(&mut next, tri, mid);
+            for face in &next[start..] {
+                let uv = face.map(|index| {
+                    if let Some(i) = tri.iter().position(|&v| v == index) {
+                        coordinates[i]
+                    } else {
+                        let i = mid.iter().position(|&v| v == Some(index)).unwrap();
+                        std::array::from_fn(|k| {
+                            (coordinates[i][k] + coordinates[(i + 1) % 3][k]) * 0.5
+                        })
+                    }
+                });
+                next_origins.push((origin, uv));
+            }
         }
         faces = next;
+        origins = next_origins;
     }
     let mut streams: [Vec<u8>; 3] = Default::default();
     for p in points {
@@ -299,6 +327,7 @@ fn refine(draw: &Draw, style: Style) -> Option<Mesh> {
     Some(Mesh {
         indices: faces.into_flattened(),
         streams,
+        origins,
     })
 }
 
@@ -455,6 +484,20 @@ mod tests {
         };
         let result = refine(&draw, style).unwrap();
         assert_eq!(result.indices.len(), 12);
+        for source in [0, 6] {
+            let area: f32 = result
+                .origins
+                .iter()
+                .filter(|(id, _)| *id == source)
+                .map(|(_, uv)| {
+                    let [a, b, c] = uv.map(glam::Vec2::from_array);
+                    let area = (b - a).perp_dot(c - a);
+                    assert!(area > 0.);
+                    area
+                })
+                .sum();
+            assert_eq!(area, 1.);
+        }
         for stream in [0, 2] {
             let vertices: Vec<Vertex> = result.streams[stream]
                 .chunks_exact(32)
@@ -469,5 +512,13 @@ mod tests {
         draw.streams[1][60] = 27;
         let result = refine(&draw, style).unwrap();
         assert_eq!(result.indices, draw.indices);
+        // Degenerate strip connectors keep the original face addresses.
+        draw.primitive = 6;
+        draw.indices = vec![0, 1, 2, 2, 3, 3, 4, 5];
+        let result = refine(&draw, style).unwrap();
+        assert_eq!(
+            result.origins.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
+            [0, 10]
+        );
     }
 }

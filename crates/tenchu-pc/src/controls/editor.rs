@@ -145,6 +145,7 @@ impl Controls {
                 egui::Grid::new("binding-rows").striped(true).spacing([8.0, 5.0]).show(ui, |ui| {
                     ui.strong("Action"); ui.strong("Primary"); ui.strong("Alternate"); ui.end_row();
                     for target in Target::ALL {
+                        if target.xbox_only() && !xbox { continue; }
                         #[cfg(not(target_arch = "wasm32"))]
                         let name = if xbox {
                             let Some(label) = super::xbox::label(target) else { continue };

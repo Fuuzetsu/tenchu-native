@@ -185,11 +185,23 @@ impl Poses {
 }
 
 impl DisplayPose {
+    /// Attachment transform in the game's Y-down coordinates.
+    pub fn weapon(&self, transform: Mat4) -> Mat4 {
+        let world = Mat4::from_cols_array_2d(&crate::model::flip_y(transform.to_cols_array_2d()));
+        self.weapons
+            .iter()
+            .find_map(|&(now, display)| {
+                (now == world).then(|| {
+                    Mat4::from_cols_array_2d(&crate::model::flip_y(display.to_cols_array_2d()))
+                })
+            })
+            .unwrap_or(transform)
+    }
     pub fn camera(&self, player: usize) -> Option<Mat4> {
         self.views.get(player).copied().flatten()
     }
 
-    pub(super) fn apply(&self, draw: &Draw, constants: &mut [[f32; 4]; 256]) -> Option<Mat4> {
+    pub(crate) fn apply(&self, draw: &Draw, constants: &mut [[f32; 4]; 256]) -> Option<Mat4> {
         if let Some((key, _)) = Rig::read(draw) {
             let pose = self.rigs.get(&key)?;
             for (i, m) in pose.joints.iter().enumerate() {

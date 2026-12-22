@@ -634,7 +634,12 @@ impl View {
         }
         time.overlay += ms(start);
         let start = Instant::now();
-        win.pre_present_notify();
+        // The swapchain paces the active window. A Wayland frame callback
+        // adds another wait and can halve the rate even below the GPU budget.
+        // Keep callbacks for inactive windows so hidden surfaces can sleep.
+        if !win.has_focus() {
+            win.pre_present_notify();
+        }
         frame.present();
         #[cfg(target_os = "android")]
         crate::android::first_frame();

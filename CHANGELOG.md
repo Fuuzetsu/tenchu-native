@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Return from Darkness** avoids an extra Wayland compositor wait while the
+  game window is focused, fixing Modern graphics dropping from 60 to 30 FPS
+  despite sufficient rendering headroom. VSync off also renders unlocked.
+
 ## 0.66.4 — 2026-12-22
 
 - **Tenchu 2** keeps your **Weapon equipment** choice when Rikimaru, Ayame

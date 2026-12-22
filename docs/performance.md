@@ -21,6 +21,48 @@ For individual controls, see the [graphics setting cost breakdown](graphics-perf
 4K measurements with one option changed at a time, plus the cost model for the
 remaining sliders and event-driven effects.
 
+## Return from Darkness Wayland pacing (2026-12-22)
+
+The focused RFD window now lets the swapchain pace presentation. Previously it
+also requested a Wayland frame callback, which prevented the next redraw until
+the compositor replied. This additional wait could turn Modern rendering into
+30 FPS on a 60 Hz display even when the renderer had enough throughput for 60.
+Inactive windows retain callbacks so hidden surfaces can sleep. VSync still
+selects the synchronized or unlocked swapchain, and game logic remains 60 Hz.
+The [Wayland protocol](https://wayland.freedesktop.org/docs/html/apa.html#protocol-spec-wl_surface-request-frame)
+defines callbacks as a throttling hint. Using one is valid; this change avoids
+its additional redraw gate in this host. The existing swapchain queue limit
+(wgpu's default desired maximum frame latency of two) is unchanged. Allowing
+more overlap can affect buffering latency; input-to-display latency was not
+measured. The comparison does not isolate a compositor or driver defect.
+
+A live Hyprland/Wayland comparison on GTX 1080 Ti, driver 580.126.09, used
+3840×2160 on a 59.997 Hz output, Ayame idle at the first mission's starting
+position, the saved Modern graphics, HD v3, 1× MSAA, eight 2048px shadow maps,
+and 30 seconds of rewind. The same optimized v0.66.4-based executable alternated
+the old and new callback behavior; the table covers the final 300 frames of each
+480-frame phase, after warm-up.
+
+| Setting | Before | After |
+| --- | ---: | ---: |
+| Modern, VSync on | 30.00 FPS | 59.99 FPS |
+| Modern, VSync off | 52.53 FPS | 110.89 FPS |
+| Retro, VSync on | 60.02 FPS | 60.00 FPS |
+| Modern VSync on: event loop + other | 19.739 ms | 0.024 ms |
+| Modern VSync on: frame interval p95 | 33.819 ms | 17.154 ms |
+
+VSync waiting moves into **Acquire + present wait** (7.319 ms in the corrected
+Modern sample), where it permits CPU/GPU overlap. **Event loop + other** is the
+unmeasured remainder of the frame interval, including compositor scheduling;
+it does not by itself identify CPU work. The measured game counter advanced at
+59.97–60.02 ticks per second across all six phases.
+
+This is an isolated idle presentation measurement, not an ordinary-play retail
+comparison or a guarantee for every scene and GPU. The probe reuses the desktop
+event loop, mission fixture and diagnostic report; it sends no gameplay input.
+Reports, settings, the probe and screenshots remain outside Git under
+`private/rfd-pacing-20261222`.
+
 ## Native T2 model changes (2026-12-02)
 
 Combat-style changes, player appearance changes and added actors now refresh only

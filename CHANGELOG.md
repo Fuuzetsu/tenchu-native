@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.67.0 — 2026-12-22
+
 - **RFD → F1 → Graphics → Recover hurt eye expression** reopens a living
   player's eyes once the hurt expression ends.
   Modern presets enable this. Existing custom settings can enable it in F1;

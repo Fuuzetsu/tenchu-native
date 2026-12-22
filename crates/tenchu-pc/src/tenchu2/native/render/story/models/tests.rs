@@ -346,3 +346,34 @@ fn native_story_model_override_preserves_cast_and_playback() {
         );
     }
 }
+
+#[test]
+#[ignore = "requires Japanese Tenchu 2 disc; hand-held and loose sword geometry"]
+fn story_weapon_tracks_fill_only_the_missing_grip() {
+    use tenchu_assets::tenchu2::weapons::model;
+    let disc =
+        crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
+    for name in ["ninA", "ayaA", "izaA"] {
+        let held = model(&disc, name).unwrap().remove(0);
+        let loose = model(&disc, &format!("{name}_2")).unwrap().remove(0);
+        assert!(complete_grip(&loose).is_none());
+        let filled = complete_grip(&held).unwrap();
+        assert_eq!(points_backwards(&filled), points_backwards(&loose));
+        // The original loose model and the replacement have continuous
+        // handle faces through the position of the missing hand.
+        for part in [&loose, &filled] {
+            assert!(
+                part.geometry
+                    .iter()
+                    .any(|geometry| geometry.faces.iter().any(|face| {
+                        let mut z = face
+                            .corners
+                            .iter()
+                            .map(|c| geometry.vertices[usize::from(c.vertex)][2]);
+                        z.clone().any(|v| v < 0) && z.any(|v| v > 0)
+                    })),
+                "{name}"
+            );
+        }
+    }
+}

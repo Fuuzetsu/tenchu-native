@@ -31,6 +31,7 @@ struct Track {
 #[derive(PartialEq, Eq)]
 enum Kind {
     Blade,
+    Released,
     Grip,
     Sheath,
 }
@@ -49,6 +50,9 @@ fn tracks(resources: &Resources, hero: usize) -> impl Iterator<Item = Track> + '
             let (bones, kind): (&[usize], _) = match (hero, name) {
                 (0, "nina") | (2, "izaa" | "izaf_2") => (&[5], Kind::Blade),
                 (1, "ayaa" | "ayaa2") => (&[5, 11], Kind::Blade),
+                // The _2 actors also appear already at rest. Ayame picks up
+                // Tatsumaru's thrown sword as izaE in the following shot.
+                (0, "nina_2") | (1, "ayaa_2") | (2, "izaa_2" | "izae") => (&[], Kind::Released),
                 (0, "ninb") => (&[1], Kind::Grip),
                 (0, "ninc") => (&[1], Kind::Sheath),
                 (1, "ayab") | (2, "izab") => (&[0, 1], Kind::Grip),
@@ -62,11 +66,12 @@ fn tracks(resources: &Resources, hero: usize) -> impl Iterator<Item = Track> + '
         })
 }
 
-// Store one complete drawn set under the first blade track. Both hands share
-// this set even when the selected weapon and the original have different counts.
+// Keep the original key for saved scenes with a held blade. Scenes that
+// start after the throw need the drawn set too.
 pub(super) fn blade_slot(resources: &Resources, hero: usize) -> Option<usize> {
     tracks(resources, hero)
-        .find(|track| track.kind == Kind::Blade)
+        .filter(|track| matches!(track.kind, Kind::Blade | Kind::Released))
+        .min_by_key(|track| track.kind == Kind::Released)
         .map(|track| track.slot)
 }
 
@@ -74,9 +79,44 @@ pub(super) fn blade_slot(resources: &Resources, hero: usize) -> Option<usize> {
 pub(in crate::tenchu2::native) struct WeaponFrame {
     pub hidden: BTreeSet<usize>,
     pub equipment: BTreeMap<usize, usize>,
+    pub released: BTreeMap<usize, (usize, usize)>,
+    disarmed: BTreeSet<usize>,
+}
+
+fn hand(bone: usize) -> bool {
+    matches!(bone, 5 | 11)
+}
+
+impl WeaponFrame {
+    pub fn wears(&self, slot: usize, bone: usize) -> bool {
+        !hand(bone) || !self.disarmed.contains(&slot)
+    }
+
+    fn release(&mut self, slot: usize, set: usize, parts: &[Attachment], index: usize) {
+        if let Some((part, _)) = parts
+            .iter()
+            .enumerate()
+            .filter(|(_, a)| hand(a.bone))
+            .nth(index)
+        {
+            self.released.insert(slot, (set, part));
+        } else {
+            self.hidden.insert(slot);
+        }
+    }
 }
 
 impl Override {
+    pub(in crate::tenchu2::native) fn released_set(&self, resources: &Resources) -> Option<usize> {
+        if !self.equipment.is_empty()
+            && tracks(resources, self.hero).any(|track| track.kind == Kind::Released)
+        {
+            blade_slot(resources, self.hero)
+        } else {
+            None
+        }
+    }
+
     pub(super) fn valid_equipment(&self, resources: &Resources) -> bool {
         if self.equipment.is_empty() {
             return true;
@@ -134,7 +174,21 @@ impl Override {
         // drawn, PAL sword swings can lag the hand by almost a full arm.
         tracks.sort_by_key(|track| track.kind == Kind::Blade);
         let mut stowed = BTreeSet::new();
+        let thrown = tracks.iter().any(|track| track.kind == Kind::Released);
+        let drawn = blade.filter(|slot| self.equipment.contains_key(slot));
+        let mut index = 0;
         for track in tracks {
+            if track.kind == Kind::Released {
+                if let Some(set) = drawn {
+                    frame.release(track.slot, set, &self.equipment[&set], index);
+                    // Only Ayame has two separate drops. Consecutive actors
+                    // for the same sword must keep the same selected blade.
+                    if self.hero == 1 {
+                        index += 1;
+                    }
+                }
+                continue;
+            }
             let root = story.state.actors[track.slot].position;
             let Some((distance, owner)) = owners
                 .iter()
@@ -144,11 +198,16 @@ impl Override {
                 continue;
             };
             if track.kind == Kind::Blade {
-                let Some(slot) = blade.filter(|slot| self.equipment.contains_key(slot)) else {
+                let Some(slot) = drawn else {
                     continue;
                 };
                 let reach = if stowed.contains(&owner) { 256 } else { 800 };
                 if distance > reach * reach {
+                    // Tatsumaru's blade leaves his hand before the script
+                    // switches to the dedicated flying model.
+                    if thrown && !stowed.contains(&owner) {
+                        frame.release(track.slot, slot, &self.equipment[&slot], 0);
+                    }
                     continue;
                 }
                 frame.equipment.insert(owner, slot);
@@ -158,6 +217,23 @@ impl Override {
                 stowed.insert(owner);
             }
             frame.hidden.insert(track.slot);
+        }
+        if thrown && let Some(set) = drawn {
+            for (&owner, key) in &mut frame.equipment {
+                // A sheath alone stays empty after the throw. Other copies
+                // of the hero may still have a fixed blade or hilt.
+                if *key == owner
+                    && !stowed.contains(&owner)
+                    && !story
+                        .resources
+                        .attachments
+                        .iter()
+                        .any(|a| a.actor == owner && a.slot != 2)
+                {
+                    *key = set;
+                    frame.disarmed.insert(owner);
+                }
+            }
         }
         Ok(frame)
     }

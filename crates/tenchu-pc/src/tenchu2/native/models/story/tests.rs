@@ -219,7 +219,8 @@ fn story_weapon_tracks_follow_the_active_hero() {
             3,
             &[(320, false, &[4, 5]), (323, true, &[5, 6, 7])],
         ),
-        (2, 246, 141, 4, &[(1502, true, &[0]), (1539, false, &[])]),
+        (2, 246, 141, 4, &[(1502, true, &[0])]),
+        (0, 23, 11, 6, &[(1000, true, &[5])]),
         // The extra sword in this scene is a detached prop.
         (0, 10, 4, 2, &[(360, true, &[])]),
     ] {
@@ -277,6 +278,86 @@ fn story_weapon_tracks_follow_the_active_hero() {
             )
             .unwrap();
         let reset = story.models.weapon_frame(&story).unwrap();
-        assert!(reset.hidden.is_empty() && reset.equipment.is_empty());
+        assert!(reset.hidden.is_empty() && reset.equipment.is_empty() && reset.released.is_empty());
+    }
+}
+
+#[test]
+#[ignore = "requires Gaisen and Japanese Tenchu 2 discs; thrown weapons, paired drops and pickup"]
+fn story_weapon_tracks_keep_the_selected_drop() {
+    use crate::tenchu2::native::story::Story;
+    let disc =
+        crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
+    let gaisen = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
+    let mut library = Library::load(&gaisen).unwrap();
+    library.load_tenchu2(&disc).unwrap();
+    let bodies = Arc::default();
+    let dual = Settings {
+        weapon_model: "disc:1".into(),
+        ..Default::default()
+    };
+    for (hero, sequence, event, player, frames) in [
+        // The sword stays on the floor after the last key of its motion.
+        (0, 23, 11, 6, &[(1001, 2), (1350, 2)][..]),
+        (0, 67, 41, 7, &[(2005, 2)]),
+        (1, 115, 62, 0, &[(129, 2)]),
+        (2, 246, 141, 4, &[(1539, 0), (1555, 2)]),
+        (2, 247, 142, 0, &[(85, 4), (103, 3)]),
+    ] {
+        let mut story = Story::load(&disc, sequence, event, 17).unwrap();
+        story
+            .models
+            .sync(&story.resources, hero, &library, &bodies, &dual)
+            .unwrap();
+        if event == 62 {
+            // A checkpoint from before floor models used the selected set.
+            story.models.equipment.remove(&2).unwrap();
+            story.models.validate_state(&story.resources).unwrap();
+            assert!(!story.models.current(&story.resources, hero, &dual));
+            story
+                .models
+                .sync(&story.resources, hero, &library, &bodies, &dual)
+                .unwrap();
+        }
+        story.models.validate_state(&story.resources).unwrap();
+        for &(tick, drop) in frames {
+            while story.state.frame < tick {
+                story.step(true).unwrap();
+            }
+            let frame = story.models.weapon_frame(&story).unwrap();
+            let (set, part) = frame.released[&drop];
+            assert_eq!(
+                story.models.equipment[&set][part].model.source_id,
+                "weapons/0004"
+            );
+            let worn = &story.models.equipment[&frame.equipment[&player]];
+            assert!(
+                !worn.iter().any(|a| frame.wears(player, a.bone)),
+                "event {event} frame {tick}"
+            );
+            if event == 41 {
+                assert!(frame.wears(6, 5));
+                assert!(!frame.released.contains_key(&4));
+            }
+            if event == 141 {
+                assert!(!frame.released.contains_key(&3));
+            }
+            if event == 62 {
+                assert_ne!(frame.released[&2], frame.released[&3]);
+                for (weapon, count) in [("tenchu2-jp:kagami", 1), ("tenchu2-jp:tatumaru", 0)] {
+                    let settings = Settings {
+                        weapon_model: weapon.into(),
+                        ..Default::default()
+                    };
+                    story
+                        .models
+                        .sync(&story.resources, hero, &library, &bodies, &settings)
+                        .unwrap();
+                    let frame = story.models.weapon_frame(&story).unwrap();
+                    assert_eq!(frame.released.len(), count, "{weapon}");
+                    assert_eq!(frame.hidden.len(), 2 - count);
+                }
+            }
+        }
     }
 }

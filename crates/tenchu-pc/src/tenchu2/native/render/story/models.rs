@@ -12,7 +12,7 @@ use crate::{
     },
 };
 use std::{collections::BTreeMap, sync::Arc};
-use tenchu_assets::Result;
+use tenchu_assets::{Result, model::Part};
 use tenchu_core::math::Matrix;
 use tenchu_core::tenchu2::{
     effects::shadow::{IMAGE, Shadow},
@@ -37,9 +37,71 @@ pub(super) struct Models {
 
 struct Equipment {
     bone: usize,
-    part: tenchu_assets::model::Part,
+    part: Part,
+    released: Option<Part>,
     meshes: Meshes,
     style: ModelStyle,
+}
+
+// Weapon models share a grip origin, but the blade can extend along
+// either direction of local Z, even between the two hands of one set.
+fn points_backwards(part: &Part) -> bool {
+    part.geometry
+        .iter()
+        .flat_map(|geometry| &geometry.vertices)
+        .map(|vertex| vertex[2])
+        .max_by_key(|z| z.unsigned_abs())
+        .is_some_and(|z| z < 0)
+}
+
+// Held swords often omit the span inside the fist. Like ninA_2 and
+// izaA_2, continue the handle up to the guard on the loose copy only.
+fn complete_grip(part: &Part) -> Option<Part> {
+    let mut negative = i16::MIN;
+    let mut positive = i16::MAX;
+    for geometry in &part.geometry {
+        for face in &geometry.faces {
+            let mut low = i16::MAX;
+            let mut high = i16::MIN;
+            for corner in &face.corners {
+                let z = geometry.vertices.get(usize::from(corner.vertex))?[2];
+                low = low.min(z);
+                high = high.max(z);
+            }
+            if high < 0 {
+                negative = negative.max(high);
+            } else if low > 0 {
+                positive = positive.min(low);
+            } else {
+                return None;
+            }
+        }
+    }
+    if negative == i16::MIN || positive == i16::MAX {
+        return None;
+    }
+    let (end, guard) = if points_backwards(part) {
+        (positive, negative)
+    } else {
+        (negative, positive)
+    };
+    let mut released = part.clone();
+    for vertex in released.geometry.iter_mut().flat_map(|g| &mut g.vertices) {
+        // The corners of a grip ring can differ by one model unit.
+        if vertex[2].abs_diff(end) <= 1 {
+            vertex[2] = guard;
+        }
+    }
+    Some(released)
+}
+
+impl Equipment {
+    fn placed(&self, parent: Matrix) -> Matrix {
+        parent.compose(&Matrix {
+            translation: self.part.position.map(i32::from).into(),
+            ..Default::default()
+        })
+    }
 }
 
 struct AnimatedTextures {
@@ -223,30 +285,37 @@ impl Models {
             overrides.insert(id, player);
         }
         let mut equipment = BTreeMap::new();
+        let released_set = story.models.released_set(resources);
         for (&slot, attachments) in &story.models.equipment {
             let mut parts = Vec::new();
             for attachment in attachments {
-                let part = tenchu_assets::model::Part {
+                let part = Part {
                     parent: -1,
                     child: 0,
                     position: attachment.position,
                     geometry: attachment.model.geometry.clone(),
                 };
-                let mut meshes = build(
-                    &attachment.model.vram,
-                    vec![crate::visuals::catalog::ModelSource {
+                let released = if Some(slot) == released_set && matches!(attachment.bone, 5 | 11) {
+                    complete_grip(&part)
+                } else {
+                    None
+                };
+                let sources = std::iter::once(&part)
+                    .chain(&released)
+                    .map(|model| crate::visuals::catalog::ModelSource {
                         id: attachment.model.source_id.clone(),
                         role: Role::Other,
                         hero_part: None,
                         label: String::new(),
-                        geometry: &part.geometry,
-                    }],
-                    graphics,
-                )?;
+                        geometry: &model.geometry,
+                    })
+                    .collect();
+                let mut meshes = build(&attachment.model.vram, sources, graphics)?;
                 renderer.bind_meshes(&mut meshes);
                 parts.push(Equipment {
                     bone: attachment.bone,
                     part,
+                    released,
                     meshes,
                     style: if attachment.model.source_id.starts_with("tenchu2/") {
                         ModelStyle::Actor
@@ -343,6 +412,19 @@ impl Models {
             let Some(actor) = self.actor(story, slot, pose)? else {
                 continue;
             };
+            if let Some(&(set, part)) = weapons.released.get(&slot) {
+                let gear = &self.equipment[&set][part];
+                let mut grip = actor.matrices[0];
+                if points_backwards(&gear.part) != points_backwards(&actor.parts[0]) {
+                    grip = grip.compose(&Matrix {
+                        rotation: math.rotate_yxz([0, 2048, 0]),
+                        ..Default::default()
+                    });
+                }
+                let blade = gear.released.as_ref().unwrap_or(&gear.part);
+                output.model(&gear.meshes, blade, gear.placed(grip), gear.style);
+                continue;
+            }
             actor.meshes.pose_skin(&actor.matrices, actor.attached);
             for (joint, (part, &matrix)) in actor.parts.iter().zip(&actor.matrices).enumerate() {
                 let deformation = motion.and_then(|frame| {
@@ -376,14 +458,14 @@ impl Models {
                 .get(&slot)
                 .and_then(|key| self.equipment.get(key))
             {
-                for gear in equipment {
+                for gear in equipment
+                    .iter()
+                    .filter(|gear| weapons.wears(slot, gear.bone))
+                {
                     output.model(
                         &gear.meshes,
                         &gear.part,
-                        actor.attachment(gear.bone).compose(&Matrix {
-                            translation: gear.part.position.map(i32::from).into(),
-                            ..Default::default()
-                        }),
+                        gear.placed(actor.attachment(gear.bone)),
                         gear.style,
                     );
                 }

@@ -166,6 +166,13 @@ impl Actor {
         }
         self.unarmed_death = false;
         let hit = self.hit.ok_or("Hit actor has no collision slot")?;
+        let finishing_power = world
+            .combat
+            .finishing_hits
+            .iter()
+            .find_map(|&(model, power)| {
+                (ctx.collision.slots[hit].model == Some(model)).then_some(power)
+            });
         if self.id == world.player {
             ctx.camera.normal(self, ctx.math)?;
         }
@@ -179,8 +186,9 @@ impl Actor {
                 } else {
                     world.roster.get(id)
                 };
-                let damage =
-                    ctx.mission.weapons.attacks[enemy.attack_id(ctx, enemy.motion.action)].power;
+                let damage = finishing_power.unwrap_or_else(|| {
+                    ctx.mission.weapons.attacks[enemy.attack_id(ctx, enemy.motion.action)].power
+                });
                 let previous = self.health;
                 if !self.invulnerable {
                     self.health = self
@@ -256,7 +264,9 @@ impl Actor {
         let enemy_kind = enemy.kind;
         let unarmed = enemy.unarmed_attack();
         let protection = enemy.active_item == 12;
-        let power = ctx.mission.weapons.attacks[enemy.attack_id(ctx, enemy.motion.action)].power;
+        let power = finishing_power.unwrap_or_else(|| {
+            ctx.mission.weapons.attacks[enemy.attack_id(ctx, enemy.motion.action)].power
+        });
         let delta =
             std::array::from_fn::<_, 3, _>(|i| enemy_position[i].wrapping_sub(self.position[i]));
         let mut step = delta.map(|v| v as i16);

@@ -661,6 +661,9 @@ impl Game {
             }
             index += 1;
         }
+        for (model, _) in self.combat.finishing_hits.drain(..) {
+            self.collision.remove(&mut self.scene, model);
+        }
         self.select_coop_player(0)?;
         Ok(())
     }

@@ -23,6 +23,8 @@ pub struct Combat {
     pub mix_stealth_kills: bool,
     #[serde(skip)]
     pub stealth_choice: crate::game::executions::StealthChoice,
+    #[serde(skip)]
+    pub(crate) finishing_hits: Vec<(ModelId, i16)>,
 }
 
 impl Combat {
@@ -145,6 +147,30 @@ impl Actor {
             self.weapon_hitbox
         };
         indices.map(|i| i.and_then(|i| ctx.mission.weapons.hitboxes.get(i)))
+    }
+
+    fn finish_swing(
+        &mut self,
+        ctx: &mut Context,
+        combat: &mut Combat,
+        mode: u8,
+        power: i16,
+    ) -> Result<()> {
+        // T2 keeps computed contacts until every actor has consumed the pose.
+        // A combo can already be on its next motion when a guard takes damage.
+        if !self.unarmed_attack()
+            && self
+                .imported_attack(ctx)
+                .is_some_and(|a| !a.defer_contact_end)
+        {
+            for hand in self.hands(ctx)?.into_iter().flatten() {
+                if ctx.scene.models[hand].conflict.is_some() {
+                    combat.finishing_hits.push((hand, power));
+                }
+            }
+            return self.clear_attack(ctx, mode & !1);
+        }
+        self.clear_attack(ctx, mode)
     }
 
     pub(crate) fn clear_attack(&mut self, ctx: &mut Context, mode: u8) -> Result<()> {
@@ -687,7 +713,7 @@ impl Actor {
             && combo_window.contains(&i32::from(self.motion.count))
         {
             self.pad.time = 0;
-            self.clear_attack(ctx, 3)?;
+            self.finish_swing(ctx, world.combat, 3, battle.power)?;
             let imported_turn = self.imported_attack(ctx).map(|a| a.turn_on_exit);
             if self.enter_unless_scripted(ctx, next, true) {
                 self.snap_attack(ctx);
@@ -696,6 +722,7 @@ impl Actor {
                     if turn {
                         self.rotation[1] = self.rotation[1]
                             .wrapping_add(self.motion.pose.rotation[0][1].wrapping_sub(base));
+                        self.motion_velocity(ctx);
                     }
                     self.motion.pose.rotation[0][1] = base;
                 }
@@ -777,7 +804,7 @@ impl Actor {
             world.voice(self, ctx, self.id, 2);
             ctx.effects.rumble(self.id, RumbleAction::Attack, 255, 5, 0);
         } else if self.motion.count == contact_end {
-            self.clear_attack(ctx, 1)?;
+            self.finish_swing(ctx, world.combat, 1, battle.power)?;
         }
         if self.motion.count < contact_end && self.kind & 0xf0 != 0xa0 {
             for model in hands.into_iter().flatten() {

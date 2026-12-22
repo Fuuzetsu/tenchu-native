@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Gaisen** guards can now take damage from the final active pose of a
+  sword swing imported from Tenchu 2, including when a combo continues
+  immediately. Side follow-ups move in the direction of the turn.
+
 ## 0.66.0 — 2026-12-22
 
 - **F6 → Layout** adds regional patrol practice on Gaisen story maps.

@@ -108,6 +108,7 @@ pub enum Item {
     KagamiCape,
     KagamiShoulders,
     HideCinematicBars,
+    RecoverEyes,
     StealthCamera,
     WallOverlap,
     HudArt,
@@ -2453,6 +2454,12 @@ pub fn rows_for(
             ),
         ],
         Page::Graphics => vec![
+            (
+                Item::RecoverEyes,
+                "Recover hurt eye expression",
+                on(s.graphics.recover_eyes),
+                "In Return from Darkness, reopen a living player's eyes after the hurt expression ends. Modern presets enable this. Original and Retro retain the Xbox expression; cutscenes and defeated players are unchanged.",
+            ),
             (
                 Item::HudArt,
                 "T1 HUD artwork",

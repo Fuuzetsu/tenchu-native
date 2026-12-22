@@ -98,7 +98,7 @@ pub enum EffectLayer {
 
 pub(crate) type Effects = Vec<(std::ops::Range<u32>, EffectLayer)>;
 
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Draw {
     #[serde(with = "crate::checkpoint::device")]
     pub device: Device,
@@ -112,6 +112,7 @@ pub struct Draw {
     pub background: bool,
     pub layer: EffectLayer,
     pub(crate) skin: Option<(Palette, u32)>,
+    pub(crate) resting_eyes: Vec<u8>,
 }
 
 impl Draw {
@@ -187,6 +188,18 @@ impl Draw {
                 .into_owned();
         }
         let mut draw = Box::new(Self {
+            resting_eyes: if active == 3 && palette.neutral_eyes != 0 {
+                let start = s
+                    .base
+                    .checked_add(first.into())
+                    .and_then(|i| i.checked_mul(32))
+                    .and_then(|i| palette.neutral_eyes.checked_add(24)?.checked_add(i))
+                    .ok_or("Invalid RFD neutral eye stream")?;
+                ram.bytes(start, (usize::from(last - first) + 1) * 32)?
+                    .into_owned()
+            } else {
+                Vec::new()
+            },
             skin: (active > 1
                 && device.target == 0
                 && matches!(s.primitive, 5 | 6)
@@ -242,6 +255,8 @@ pub struct Frame {
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Graphics {
+    #[serde(skip)]
+    pub(crate) resting_eyes: bool,
     heap: buffers::Heap,
     serial: u32,
     #[serde(skip)]
@@ -320,6 +335,7 @@ impl Frame {
             background: matches!(layer, Layer::Sky),
             layer: effect,
             skin: None,
+            resting_eyes: Vec::new(),
         })));
     }
 }

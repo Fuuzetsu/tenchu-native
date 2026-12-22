@@ -219,3 +219,105 @@ fn mission_heat_at_close_and_clipped_camera_angles() -> Result<()> {
     assert_eq!(*game.state(), state);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc and a GPU"]
+fn held_hurt_eyes_recover_visually_and_retro_restores() -> Result<()> {
+    use glam::{Mat4, Vec3};
+    let mut game = guard_scene(220.)?;
+    for _ in 0..278 {
+        game.tick([Some(tenchu_rfd::Pad::default()), None, None, None])?;
+    }
+    let guard = game.actors().iter().find(|a| a.id == 23).unwrap().slot;
+    game.kill_actor(guard)?;
+    for _ in 0..120 {
+        game.tick([Some(tenchu_rfd::Pad::default()), None, None, None])?;
+    }
+    fixtures::held_hurt_expression(&mut game)?;
+    let player = game.state().players[0];
+    assert!(player.health > 0. && player.action == 0);
+    let model = game.characters().find(|c| c.player).unwrap().model;
+    let mut points = Vec::new();
+    for command in &game.frame().commands {
+        let tenchu_rfd::Command::Draw(draw) = command else {
+            continue;
+        };
+        let Some(skin) = draw.skin() else { continue };
+        if skin.model == model && skin.material() == "Eyes" {
+            for face in skin.faces() {
+                if let Some(triangle) = skin.triangle(face) {
+                    points.extend(triangle);
+                }
+            }
+        }
+    }
+    assert!(!points.is_empty());
+    let center =
+        points.iter().copied().sum::<Vec3>() / points.len() as f32 * Vec3::new(1., -1., 1.);
+    let forward = Vec3::new(player.heading.sin(), 0., player.heading.cos());
+    let projection = game.frame().primary_view().unwrap().projection;
+    let camera = projection * Mat4::look_at_lh(center - forward * 45., center, Vec3::Y);
+    let mut gpu = drawing()?;
+    let image = gpu.texture([640, 480]);
+    let original = Settings::default();
+    let mut recovery = original.clone();
+    recovery.graphics.recover_eyes = true;
+    let mut retro = recovery.clone();
+    retro.retro = true;
+    let env = weather::Environment::default();
+    let state = *game.state();
+    let mut draw = |name: &str, settings: &Settings, game: &Game| -> Result<Vec<u8>> {
+        gpu.draw(
+            game,
+            &image,
+            &env,
+            settings,
+            &Debug::default(),
+            Some(camera),
+        )?;
+        if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+            crate::capture::read_image(
+                &gpu.device,
+                &gpu.queue,
+                &image,
+                &PathBuf::from(dir).join(format!("eyes-{name}.png")),
+            )?;
+        }
+        crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+    };
+    let before = draw("original", &original, &game)?;
+    let after = draw("recovered", &recovery, &game)?;
+    let changed = before
+        .chunks_exact(4)
+        .zip(after.chunks_exact(4))
+        .filter(|(a, b)| a != b)
+        .count();
+    assert!(
+        changed > 20 && changed < 640 * 480 / 10,
+        "eye recovery changed {changed} pixels"
+    );
+    assert_eq!(before, draw("retro", &retro, &game)?);
+    assert_eq!(after, draw("restored", &recovery, &game)?);
+    assert_eq!(*game.state(), state);
+    game.tick([
+        Some(tenchu_rfd::Pad {
+            buttons: tenchu_rfd::Pad::X,
+            ..Default::default()
+        }),
+        None,
+        None,
+        None,
+    ])?;
+    assert_ne!(game.state().players[0].action, 0);
+    assert_ne!(
+        draw("attacking-original", &original, &game)?,
+        draw("attacking-recovery", &recovery, &game)?
+    );
+    game.defeat_player()?;
+    game.tick([Some(tenchu_rfd::Pad::default()), None, None, None])?;
+    assert_eq!(
+        draw("defeated-original", &original, &game)?,
+        draw("defeated-recovery", &recovery, &game)?
+    );
+    Ok(())
+}

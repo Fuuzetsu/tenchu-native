@@ -9,6 +9,7 @@ mod display;
 mod lighting;
 pub use lighting::{Lighting, ShadowFace};
 mod attachments;
+mod expressions;
 mod mips;
 mod models;
 pub use attachments::SurfaceTriangle;
@@ -381,6 +382,8 @@ impl Renderer {
                 None
             };
             let draw = rope.as_deref().unwrap_or(draw);
+            let resting = draw.resting_eyes(self.options.recover_eyes);
+            let draw = resting.as_ref().unwrap_or(draw);
             let samples = if draw.device.target == 0 && index < world_end {
                 self.options.samples
             } else {

@@ -33,6 +33,18 @@ struct Channel {
 
 const NAMES: [&[u8]; 4] = [b"Eyes", b"Mouth", b"RHand", b"LHand"];
 
+pub(crate) fn held_hurt_eyes(ram: &Memory<'_>, address: u32) -> Result<bool> {
+    if address == 0 {
+        return Ok(false);
+    }
+    let channel = ram.read::<Channel>(address)?;
+    Ok(channel.index == 0
+        && channel.sequence == 3
+        && channel.to == 3
+        && channel.flags & ENDED != 0
+        && channel.weight >= 1.)
+}
+
 pub(super) fn detect(ram: &Memory<'_>, instance: u32) -> Result<u32> {
     let mut flags = 0;
     for (index, name) in NAMES.into_iter().enumerate() {

@@ -272,9 +272,15 @@ pub(in crate::model) fn actor<S>(
             original.restore(ram, model.instance)?;
         }
         let first = host.graphics.frame.commands.len();
-        scene
-            .draw
-            .submit(host, ram, device, model.instance, passes)?;
+        // Keep the retail channel untouched; the renderer can select a neutral
+        // eye key once a living player's hurt sequence has finished.
+        host.graphics.resting_eyes = player.is_some()
+            && scene.draw.mode == 3
+            && ram.read::<f32>(address - 88)? > 0.
+            && channels::held_hurt_eyes(ram, model.channels[0])?;
+        let submitted = scene.draw.submit(host, ram, device, model.instance, passes);
+        host.graphics.resting_eyes = false;
+        submitted?;
         if first > start {
             host.graphics
                 .frame

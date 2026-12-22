@@ -96,6 +96,10 @@ uses practice mode.
 - Try Modern High or Ultra in Bamboo Forest to see snow tracks. **F8** switches
   to the original 640×480 presentation. Graphics comparisons leave gameplay
   settings alone. **F9** captures a screenshot and **F10** toggles the HUD.
+- **Graphics → Recover hurt eye expression** reopens a living player's eyes
+  after the hurt expression ends. The retail game
+  can hold that pose indefinitely. Modern presets enable recovery; enable it in
+  F1 for existing custom settings. Original/F8 retain the retail expression.
 - **Player model** has separate choices for both local players. Pick the
   player, open a game tab and search for a character. Point at a row to
   preview the model without changing the game. **Body** changes the

@@ -24,6 +24,8 @@ impl Renderer {
     }
 
     pub fn body_surfaces(&mut self, draw: &Draw, faces: &BTreeSet<usize>) -> Vec<SurfaceTriangle> {
+        let resting = draw.resting_eyes(self.options.recover_eyes);
+        let draw = resting.as_ref().unwrap_or(draw);
         let Some(skin) = draw.skin() else {
             return Vec::new();
         };

@@ -454,6 +454,7 @@ mod tests {
             background: false,
             layer: Default::default(),
             skin: None,
+            resting_eyes: Vec::new(),
         };
         for (i, [x, y, z]) in [
             [0., 0., 0.],

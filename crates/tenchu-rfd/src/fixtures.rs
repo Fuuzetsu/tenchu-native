@@ -13,6 +13,41 @@ impl Movies for EndMovies {
     fn close(&mut self) {}
 }
 
+/// Interrupt a closed blink with the retail hurt sequence, then let it end.
+/// Ayame has no key 3, so the original material retains the closed blink.
+pub fn held_hurt_expression<S: ReadAt>(game: &mut Game<S>) -> Result<()> {
+    use crate::{host::op, model::channels};
+    if game.state().players[0].action != 0 {
+        return Err("Expression fixture needs an idle player".into());
+    }
+    let actor: u32 = game.runtime.memory().read(game.host.layout.players)?;
+    if actor == 0 {
+        return Err("No player for expression fixture".into());
+    }
+    channels::request(
+        &mut game.runtime.memory(),
+        op::PlayChannel,
+        [actor + 160, 0, 0, 0],
+    )?;
+    for _ in 0..6 {
+        game.tick([Some(Pad::default()), None, None, None])?;
+    }
+    channels::request(
+        &mut game.runtime.memory(),
+        op::PlayChannel,
+        [actor + 160, 0, 3, 1],
+    )?;
+    for _ in 0..65 {
+        game.tick([Some(Pad::default()), None, None, None])?;
+    }
+    let ram = game.runtime.memory();
+    let channel = ram.read::<u32>(actor + 336)?;
+    if !channels::held_hurt_eyes(&ram, channel)? {
+        return Err("Hurt sequence did not retain its final eye key".into());
+    }
+    Ok(())
+}
+
 pub fn story<S: ReadAt>(
     game: &mut Game<S>,
     ayame: bool,

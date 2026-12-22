@@ -721,6 +721,7 @@ impl Runtime {
                 | StealthCamera
                 | Interpolation
                 | HideCinematicBars
+                | RecoverEyes
                 | FogTint
                 | Haze
                 | Post
@@ -882,11 +883,14 @@ impl Runtime {
                 "Available during native Tenchu 2 Japan play. Use F6 to select an imported JP mission first.",
             );
         }
+        if item == RecoverEyes {
+            return Some("Available during Return from Darkness play.");
+        }
         if self == Self::Gaisen {
             return None;
         }
         match item {
-            HudArt | StealthCamera | WallOverlap => {
+            HudArt | StealthCamera | WallOverlap | RecoverEyes => {
                 Some("This presentation option is available during T1 gameplay.")
             }
             ModelStealthKills | MixStealthKills => Some(

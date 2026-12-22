@@ -17,6 +17,7 @@ pub(crate) struct Palette {
     pub(crate) joints: [u8; 2],
     pub(super) material: [u8; 16],
     pub(super) texture: [u8; 32],
+    pub(crate) neutral_eyes: u32,
 }
 
 pub(super) fn transpose(matrix: Matrix) -> Matrix {
@@ -339,6 +340,7 @@ fn pose_interval_and_keyframe_blend_use_different_joints() {
         letterbox: false,
         background: false,
         layer: Default::default(),
+        resting_eyes: Vec::new(),
         skin: Some((
             Palette {
                 model: 7,
@@ -395,6 +397,7 @@ fn elbow_cut_keeps_each_side_of_a_triangle_strip_and_drops_only_the_span() {
         background: false,
         layer: Default::default(),
         skin: None,
+        resting_eyes: Vec::new(),
     };
     draw.cut_arm(14);
     assert_eq!(draw.indices, [0, 1, 2, 4, 3, 5]);

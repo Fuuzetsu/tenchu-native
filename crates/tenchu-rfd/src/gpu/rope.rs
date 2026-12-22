@@ -118,6 +118,7 @@ pub(super) fn detailed(draw: &Draw) -> Option<Box<Draw>> {
         background: false,
         layer: draw.layer,
         skin: None,
+        resting_eyes: Vec::new(),
     }))
 }
 

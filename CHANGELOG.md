@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD → F1 → Graphics → Recover hurt eye expression** reopens a living
+  player's eyes once the hurt expression ends.
+  Modern presets enable this. Existing custom settings can enable it in F1;
+  Original/F8 retain the retail pose. Cutscenes and defeated players keep theirs.
 - **Return from Darkness** separates keyboard movement from item selection.
   WASD / arrows control the stick; **[ / ]** select items, and numeric keypad
   **8 / 2 / 4 / 6** controls the D-pad. Rebind these separately in F1 → Controls.

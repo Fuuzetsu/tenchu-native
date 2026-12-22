@@ -72,6 +72,11 @@ impl Group {
                     .ok_or("Invalid RFD model texture set")?;
                 state.textures[0] = Device::texture(ram, set[i])?;
             }
+            graphics.palette.neutral_eyes = if graphics.resting_eyes && m.matches(b"Eyes") {
+                self.keys[0]
+            } else {
+                0
+            };
             primitives(graphics, ram, state, m)?;
         }
         Ok(())

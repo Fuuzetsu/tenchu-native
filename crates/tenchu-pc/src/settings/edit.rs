@@ -277,6 +277,7 @@ impl Item {
             Self::StealthCamera => &mut settings.graphics.stealth_camera,
             Self::WallOverlap => &mut settings.graphics.wall_overlap,
             Self::HideCinematicBars => &mut settings.graphics.hide_cinematic_bars,
+            Self::RecoverEyes => &mut settings.graphics.recover_eyes,
             Self::Retro => &mut settings.retro,
             Self::Post => &mut settings.graphics.post.enabled,
             Self::Filmic => &mut settings.graphics.post.filmic,

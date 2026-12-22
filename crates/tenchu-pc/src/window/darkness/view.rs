@@ -203,6 +203,7 @@ impl Drawing {
                 0.
             },
             soft_heat: g.lighting.enabled && g.lighting.heat_shimmer > 0,
+            recover_eyes: g.recover_eyes,
             textures: g.textures,
             shading: g.shading,
             hide_hud: (debug.photo_mode || debug.collision_only || !settings.show_hud)

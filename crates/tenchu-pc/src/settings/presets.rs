@@ -192,6 +192,7 @@ fn modern(ultra: bool) -> Graphics {
         blob_shadows: false,
         interpolation: true,
         stealth_camera: true,
+        recover_eyes: true,
         smooth_models: true,
         model_detail: 1,
         magnification: 1,
@@ -313,6 +314,10 @@ mod tests {
             graphics.set_preset(index);
             assert_eq!(graphics.preset(), index);
             assert!(!graphics.asset_pack);
+            assert_eq!(
+                graphics.recover_eyes,
+                QUALITY.contains(&index) || index == SHOWCASE
+            );
             if QUALITY.contains(&index) || index == SHOWCASE {
                 assert!(
                     graphics.blood.active()

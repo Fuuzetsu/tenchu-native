@@ -2005,6 +2005,17 @@ include Tatsumaru's swing and impacts in a portable `.t2moves` export. Older
 impact-only imports keep those impacts and use Onikage's swing until reimported.
 Draw/sheath cues, block sounds and spoken voices retain their separate selections.
 
+**F1 → Movement → Stealth-kill animation** defaults to **By approach**.
+For example, choose **Front** to use a front execution when approaching
+from behind. This preference takes effect on the next eligible directional
+kill in solo Gaisen or native Tenchu 2. The paired motions use the original
+victim placement and collision rules. Gaisen shares one side pair for Left
+and Right. Imported T2 pairs distinguish both sides, including when mixing
+T1 and T2 kills. A missing or restricted pair falls back to the original
+choice. Drawing, crouching and falling executions in native T2 keep their
+own rules. Choosing a direction disables T1 input recording and TRIAL records.
+Reset the setting or apply a gameplay preset to restore **By approach**.
+
 **Default unarmed style** retains the shared choice. **Rikimaru unarmed style**,
 **Ayame unarmed style** and **Tatsumaru unarmed style** can override it separately;
 all start at **Follow default**. Choices follow the named campaign hero, shared

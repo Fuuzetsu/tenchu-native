@@ -2240,3 +2240,60 @@ fn native_death_pool_waits_for_completed_combat_death() {
     }
     assert!(seen, "combat death never produced a source pool");
 }
+
+#[test]
+#[ignore = "requires Japanese TENCHU2_DISC; select a directional pair from behind and preserve source eligibility"]
+fn native_stealth_choice_keeps_the_pair_and_kill_credit() {
+    use tenchu_core::game::executions::StealthChoice::*;
+    for (choice, offset) in [(Approach, 1), (Front, 0), (Back, 1), (Right, 2), (Left, 3)] {
+        let (mut world, mut assets, guard) = fixture();
+        let mut events = Recorded::default();
+        world.controls.stealth_choice = choice;
+        world.actors[0].actor.pad.update(ATTACK);
+        world.control_actor(0, &mut assets, &mut events).unwrap();
+        assert_eq!(world.actors[0].actor.motion.action, 0x920 + offset);
+        assert_eq!(world.actors[guard].actor.motion.action, 0xb10 + offset);
+        assert_eq!(world.statistics.stealth_kills, 1);
+        assert!(
+            world
+                .collision
+                .index(world.instances[guard].rig.joints[0])
+                .is_none()
+        );
+        world.controls.stealth_choice = Approach;
+        let clip = world.actors[0].actor.motion.clip.unwrap();
+        let duration = assets.resources.clips[&clip].duration;
+        for _ in 0..duration + 60 {
+            for i in [0, guard] {
+                world.move_actor(i, &assets, &mut events).unwrap();
+                world.actors[i].actor.pad.update(0);
+                world.control_actor(i, &mut assets, &mut events).unwrap();
+                world.animate_actor(i, &assets).unwrap();
+            }
+            world.update_items(&assets, &mut events).unwrap();
+            world.update_effects(&assets).unwrap();
+            world.finish_tick(&assets, 6).unwrap();
+        }
+        assert!(world.player_can_steer(), "{choice:?}");
+        assert_eq!(world.actors[guard].actor.motion.loops, i16::MIN);
+        assert!(
+            world
+                .collision
+                .index(world.instances[guard].rig.joints[0])
+                .is_some()
+        );
+        assert_eq!(world.statistics.stealth_kills, 1);
+    }
+
+    let (mut world, mut assets, guard) = fixture();
+    let kind = world.actors[0].actor.kind;
+    let clip = assets.resources.registry.clip(kind, 0xb10).unwrap();
+    assets.resources.clips.remove(&clip);
+    world.controls.stealth_choice = Front;
+    world.actors[0].actor.pad.update(ATTACK);
+    world
+        .control_actor(0, &mut assets, &mut Recorded::default())
+        .unwrap();
+    assert_eq!(world.actors[0].actor.motion.action, 0x921);
+    assert_eq!(world.actors[guard].actor.motion.action, 0xb11);
+}

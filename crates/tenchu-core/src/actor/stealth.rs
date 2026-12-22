@@ -1,8 +1,60 @@
 use super::*;
-use crate::game::moveset::stealth;
+use crate::game::{executions::StealthChoice, moveset::stealth};
 use tenchu_assets::tenchu2::registry::StealthEffect;
 
 impl Actor {
+    pub(super) fn stealth_pair(
+        &self,
+        ctx: &Context,
+        victim: &Actor,
+        approach: i16,
+        imported: bool,
+        choice: StealthChoice,
+    ) -> (i16, i16) {
+        let pair = |style| {
+            if imported {
+                (
+                    MOT_ATTACK_IMPORTED_FRONT + style,
+                    MOT_DEAD_IMPORTED_FRONT + style,
+                )
+            } else {
+                // Gaisen stores rear before front and shares a single side pair.
+                let variant = self.kind * 3
+                    + match style {
+                        0 => 1,
+                        1 => 0,
+                        _ => 2,
+                    };
+                (
+                    MOT_ATTACK_STEALTH_BACK + variant,
+                    MOT_DEAD_STEALTH_BACK + variant,
+                )
+            }
+        };
+        let style = match choice {
+            StealthChoice::Approach => return pair(approach),
+            StealthChoice::Front => 0,
+            StealthChoice::Back => 1,
+            StealthChoice::Right => 2,
+            StealthChoice::Left => 3,
+        };
+        let (attack, death) = pair(style);
+        let available = |actor: &Actor, action| {
+            crate::motion::Motion::clip_index(
+                action,
+                &ctx.mission.characters[actor.definition].motions,
+                &ctx.mission.common_motions,
+                &ctx.mission.clips,
+            )
+            .is_some()
+        };
+        if available(self, attack) && available(if imported { self } else { victim }, death) {
+            (attack, death)
+        } else {
+            pair(approach)
+        }
+    }
+
     pub(super) fn imported_stealth_attack(
         &mut self,
         ctx: &mut Context,

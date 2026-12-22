@@ -214,11 +214,7 @@ impl Actor {
                 }
                 style = StealthAttack::Drawing;
             } else {
-                if matches!(
-                    style,
-                    StealthAttack::Falling | StealthAttack::Front | StealthAttack::Back
-                ) && (0x56..0x5b).contains(&target.kind)
-                {
+                if style.restricted_for_tatsumaru(target.kind) {
                     return Ok(None);
                 }
                 if style == StealthAttack::Drawing {

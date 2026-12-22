@@ -30,6 +30,9 @@ impl Application {
             if item == Item::CircleAction {
                 self.set_circle_action(self.settings.circle_action);
             }
+            if item == Item::StealthChoice {
+                self.set_stealth_choice(self.settings.stealth_choice);
+            }
             return Ok(());
         }
         if self.debug.reset_tool(&self.campaign.game, item)? {

@@ -1,6 +1,16 @@
 use crate::ids::*;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum StealthChoice {
+    #[default]
+    Approach,
+    Front,
+    Back,
+    Right,
+    Left,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Animations {
     #[default]
     Tenchu1,

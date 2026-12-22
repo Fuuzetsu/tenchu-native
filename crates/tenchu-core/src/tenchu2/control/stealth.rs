@@ -35,6 +35,50 @@ pub enum StealthCue {
 }
 
 impl StealthAttack {
+    pub(super) fn restricted_for_tatsumaru(self, target: i16) -> bool {
+        matches!(self, Self::Falling | Self::Front | Self::Back) && (0x56..0x5b).contains(&target)
+    }
+
+    pub(crate) fn preferred(
+        self,
+        choice: crate::game::executions::StealthChoice,
+        actor: &Actor,
+        target: i16,
+        hero: usize,
+        resources: &Resources,
+    ) -> Self {
+        use crate::game::executions::StealthChoice;
+        if matches!(self, Self::Drawing | Self::Falling | Self::Crouching) {
+            return self;
+        }
+        let style = match choice {
+            StealthChoice::Approach => return self,
+            StealthChoice::Front => Self::Front,
+            StealthChoice::Back => Self::Back,
+            StealthChoice::Right => Self::Right,
+            StealthChoice::Left => Self::Left,
+        };
+        if actor.kind == 2 && style.restricted_for_tatsumaru(target) {
+            return self;
+        }
+        let (attack, death) = style.actions();
+        let registry = &resources.registry;
+        if registry.stealth_events(hero, style.index()).is_some()
+            && registry
+                .clip(actor.definition_kind(), attack)
+                .is_some_and(|id| resources.clips.contains_key(&id))
+            && registry.actor(actor.kind).is_some_and(|spec| {
+                spec.motions
+                    .iter()
+                    .any(|m| m.action == death && resources.clips.contains_key(&m.clip))
+            })
+        {
+            style
+        } else {
+            self
+        }
+    }
+
     pub fn index(self) -> usize {
         match self {
             Self::Drawing => 0,

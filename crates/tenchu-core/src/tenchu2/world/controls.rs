@@ -61,6 +61,8 @@ pub struct Controls {
     pub blade_heads: [u16; 5],
     #[serde(skip)]
     pub stealth_terrain: bool,
+    #[serde(skip)]
+    pub stealth_choice: crate::game::executions::StealthChoice,
 }
 
 impl Default for Controls {
@@ -91,6 +93,7 @@ impl Default for Controls {
             stealth_heads: [0; 4],
             blade_heads: [0; 5],
             stealth_terrain: false,
+            stealth_choice: Default::default(),
         }
     }
 }

@@ -960,7 +960,7 @@ impl Runtime {
             MenuButtons | CircleAction | CameraRelative | AlignAim | FollowActor
             | FollowDistance | RecenterOrbit | MouseSensitivity | StickSensitivity
             | StickDeadzone | InvertCameraY | AnalogWalking | WalkThreshold | BackSpecial
-            | NativeStealthTerrain => None,
+            | NativeStealthTerrain | StealthChoice => None,
             CorpseDragging => Some(
                 "This adds dragging to T1 gameplay. Native T2 already supports R1 + Circle corpse dragging with its authored carry animation.",
             ),

@@ -700,3 +700,55 @@ fn imported_paired_kills_capture_comparison() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires both discs; select a paired animation from a different approach on both hosts and both motion sets"]
+fn stealth_choice_uses_complete_pairs_and_preserves_eligibility() {
+    use tenchu_core::game::executions::StealthChoice::*;
+    let (assets, library) = load();
+    for hero in 0..2 {
+        for imported in [false, true] {
+            let settings = Settings {
+                model_moveset: imported,
+                model_stealth_kills: imported,
+                moveset_model: source_id(&library, if hero == 0 { "rikimaru" } else { "ayame" }),
+                ..Default::default()
+            };
+            for (choice, approach, t1, t2) in [
+                (Front, 1, 1, 0),
+                (Back, 0, 0, 1),
+                (Right, 1, 2, 2),
+                (Left, 1, 2, 3),
+            ] {
+                let (mut game, victim) = setup(&assets, hero, approach);
+                library.apply_player(&mut game, &settings).unwrap();
+                game.combat.stealth_choice = choice;
+                let count = game.statistics.criticals;
+                game.step(SQUARE).unwrap();
+                let (attack, death) = if imported {
+                    (MOT_ATTACK_IMPORTED_FRONT + t2, MOT_DEAD_IMPORTED_FRONT + t2)
+                } else {
+                    (
+                        MOT_ATTACK_STEALTH_BACK + hero * 3 + t1,
+                        MOT_DEAD_STEALTH_BACK + hero * 3 + t1,
+                    )
+                };
+                assert_eq!(game.player().motion.action, attack);
+                assert_eq!(game.roster.get(victim).motion.action, death);
+                assert_eq!(game.statistics.criticals, count + 1);
+                game.combat.stealth_choice = Approach;
+                for _ in 0..200 {
+                    game.step(0).unwrap();
+                }
+                assert!(game.roster.get(victim).motion.loops < 0);
+                assert_eq!(game.statistics.criticals, count + 1);
+            }
+        }
+        let (mut game, victim) = setup(&assets, hero, 1);
+        game.roster.get_mut(victim).attribute |= ATTR_WEAPON_DRAWN;
+        game.combat.stealth_choice = Front;
+        game.step(SQUARE).unwrap();
+        assert_eq!(game.statistics.criticals, 0);
+        assert!(game.roster.get(victim).health > 0);
+    }
+}

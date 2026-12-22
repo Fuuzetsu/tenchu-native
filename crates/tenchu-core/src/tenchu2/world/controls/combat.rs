@@ -89,6 +89,21 @@ impl<E: Events> Context<'_, E> {
         if let AttackStart::Stealth(style) = attack.start {
             let id = victim.ok_or("Missing Tenchu 2 stealth victim")?;
             let victim = &mut self.others.get_mut(id)?.actor;
+            let style = if self.index == self.player
+                && self.enabled
+                && self.input_allowed
+                && *self.script == 0
+            {
+                style.preferred(
+                    self.controls.stealth_choice,
+                    actor,
+                    victim.kind,
+                    self.hero,
+                    resources,
+                )
+            } else {
+                style
+            };
             if self.controls.stealth_terrain
                 && style != crate::tenchu2::control::StealthAttack::Falling
             {

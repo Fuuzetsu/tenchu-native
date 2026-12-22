@@ -125,6 +125,7 @@ fn original_ps1_rules(settings: &Settings, active: bool) -> bool {
         && !settings.multi_target_attacks
         && !settings.full_enemy_melee_damage
         && !settings.back_special
+        && settings.stealth_choice == Default::default()
         && !settings.corpse_dragging
         && settings.enemy_executions.chance == 0
         && !settings.native_stealth_terrain

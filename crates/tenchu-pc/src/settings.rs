@@ -112,6 +112,7 @@ pub struct Settings {
     pub multi_target_attacks: bool,
     pub full_enemy_melee_damage: bool,
     pub back_special: bool,
+    pub stealth_choice: tenchu_core::game::executions::StealthChoice,
     pub corpse_dragging: bool,
     pub enemy_executions: tenchu_core::game::executions::Settings,
     pub attack_assist: bool,
@@ -226,6 +227,7 @@ impl Default for Settings {
             multi_target_attacks: false,
             full_enemy_melee_damage: false,
             back_special: false,
+            stealth_choice: Default::default(),
             corpse_dragging: false,
             enemy_executions: Default::default(),
             attack_assist: false,
@@ -306,6 +308,7 @@ impl Settings {
         self.model_transitions = saved.model_transitions;
         self.model_stealth_kills = saved.model_stealth_kills;
         self.mix_stealth_kills = saved.mix_stealth_kills;
+        self.stealth_choice = saved.stealth_choice;
         self.moveset_model.clone_from(&saved.moveset_model);
         self.mixed_styles.clone_from(&saved.mixed_styles);
         self.combat_styles.clone_from(&saved.combat_styles);

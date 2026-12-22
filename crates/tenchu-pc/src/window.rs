@@ -549,6 +549,7 @@ impl Application {
             && !self.settings.multi_target_attacks
             && !self.settings.full_enemy_melee_damage
             && !self.settings.back_special
+            && self.settings.stealth_choice == Default::default()
             && !self.settings.corpse_dragging
             && self.settings.enemy_executions.chance == 0
             && !self.settings.model_moveset
@@ -613,6 +614,7 @@ impl Application {
                         || self.settings.multi_target_attacks
                         || self.settings.full_enemy_melee_damage
                         || self.settings.back_special
+                        || self.settings.stealth_choice != Default::default()
                         || self.settings.corpse_dragging
                         || self.settings.enemy_executions.chance > 0)
                 {
@@ -1941,6 +1943,7 @@ fn prepare(
     campaign.game.combat.multi_target = settings.multi_target_attacks;
     campaign.game.combat.full_enemy_melee_damage = settings.full_enemy_melee_damage;
     campaign.game.combat.back_special = settings.back_special;
+    campaign.game.combat.stealth_choice = settings.stealth_choice;
     crate::enemy_executions::restore(&mut campaign.game, &assets, settings.enemy_executions)?;
     settings.enemy_executions = campaign.game.combat.executions.settings;
     campaign

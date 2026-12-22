@@ -176,6 +176,17 @@ impl Application {
         self.campaign.game.combat.dragging.configure(enabled);
     }
 
+    pub(super) fn set_stealth_choice(
+        &mut self,
+        choice: tenchu_core::game::executions::StealthChoice,
+    ) {
+        if self.campaign.game.combat.stealth_choice != choice {
+            self.stop_edited_recording();
+        }
+        self.settings.stealth_choice = choice;
+        self.campaign.game.combat.stealth_choice = choice;
+    }
+
     pub(super) fn set_back_special(&mut self, enabled: bool) {
         if self.campaign.game.combat.back_special != enabled {
             self.stop_edited_recording();
@@ -460,6 +471,7 @@ impl Application {
             self.set_multi_target_attacks(previous.multi_target_attacks);
             self.set_full_enemy_melee_damage(previous.full_enemy_melee_damage);
             self.set_back_special(previous.back_special);
+            self.set_stealth_choice(previous.stealth_choice);
             self.set_corpse_dragging(previous.corpse_dragging);
             self.set_attack_assist(previous.attack_assist);
             self.set_behavior_profiles(previous.behavior_profiles);
@@ -567,6 +579,7 @@ impl Application {
         self.set_multi_target_attacks(false);
         self.set_full_enemy_melee_damage(false);
         self.set_back_special(false);
+        self.set_stealth_choice(Default::default());
         self.set_corpse_dragging(false);
         self.set_enemy_executions(Default::default())?;
         self.set_attack_assist(false);
@@ -621,6 +634,9 @@ impl Application {
             }
             if item == Item::CircleAction {
                 self.set_circle_action(self.settings.circle_action);
+            }
+            if item == Item::StealthChoice {
+                self.set_stealth_choice(self.settings.stealth_choice);
             }
             return Ok(());
         }
@@ -904,6 +920,7 @@ impl Application {
                 self.set_multi_target_attacks(false);
                 self.set_full_enemy_melee_damage(false);
                 self.set_back_special(false);
+                self.set_stealth_choice(Default::default());
                 self.set_corpse_dragging(false);
                 self.set_enemy_executions(Default::default())?;
                 self.set_attack_assist(false);
@@ -1154,6 +1171,7 @@ impl Application {
                 self.set_multi_target_attacks(false);
                 self.set_full_enemy_melee_damage(false);
                 self.set_back_special(false);
+                self.set_stealth_choice(Default::default());
                 self.set_corpse_dragging(false);
                 self.set_enemy_executions(Default::default())?;
                 self.set_attack_assist(false);

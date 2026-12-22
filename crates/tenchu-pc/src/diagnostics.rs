@@ -98,6 +98,7 @@ pub fn game(game: &Game) -> Value {
             "multi_target_attacks": game.combat.multi_target,
             "full_enemy_melee_damage": game.combat.full_enemy_melee_damage,
             "back_special": game.combat.back_special,
+            "stealth_choice": game.combat.stealth_choice,
             "corpse_dragging": game.combat.dragging.enabled,
             "dragged_corpse": game.combat.dragging.actor(),
             "attack_assist": game.combat.attack_assist,

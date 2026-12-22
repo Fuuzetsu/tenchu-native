@@ -189,6 +189,7 @@ impl<S: ReadAt> Playback<S> {
             session.world.controls.attack_assist = settings.attack_assist;
             session.world.controls.unarmed_guard = settings.unarmed_guard;
             session.world.controls.back_special = settings.back_special;
+            session.world.controls.stealth_choice = settings.stealth_choice;
             session.deaths.configure(&self.disc, settings)?;
             session.world.controls.dismemberment = settings.dismemberment;
             session.world.controls.stealth_heads = settings.native_stealth_heads;

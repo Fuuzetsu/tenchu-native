@@ -505,6 +505,14 @@ impl Item {
                         direction,
                     );
                 }
+                Item::StealthChoice => {
+                    use tenchu_core::game::executions::StealthChoice::*;
+                    settings.stealth_choice = cycle(
+                        settings.stealth_choice,
+                        &[Approach, Front, Back, Right, Left],
+                        direction,
+                    );
+                }
                 Item::CircleAction => {
                     settings.circle_action = settings.circle_action.cycle(direction)
                 }
@@ -666,6 +674,7 @@ impl Item {
                 Item::BloodPreset => settings.graphics.blood = Default::default(),
                 Item::MenuButtons => settings.set_menu_buttons(Default::default()),
                 Item::CircleAction => settings.circle_action = defaults.circle_action,
+                Item::StealthChoice => settings.stealth_choice = defaults.stealth_choice,
                 Item::SubtitleLanguage => settings.subtitle_language = defaults.subtitle_language,
                 Item::DirectionalColor => {
                     settings.graphics.lighting.directional.color =

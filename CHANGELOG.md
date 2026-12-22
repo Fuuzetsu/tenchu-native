@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **F1 → Movement → Stealth-kill animation** lets you choose a front, back,
+  right or left execution for eligible solo attacks in Gaisen and native
+  Tenchu 2. **By approach** keeps the original selection. Gaisen uses the
+  same animation on both sides unless a T2 pair is imported.
+
 ## 0.65.0 — 2026-12-21
 
 - **Gaisen** can show the original illustrated mission titles and hints

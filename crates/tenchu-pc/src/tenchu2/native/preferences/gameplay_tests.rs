@@ -72,7 +72,9 @@ fn unarmed_guard_menu_is_independent_persisted_and_resettable() {
 }
 
 #[test]
-fn native_back_special_menu_persists_and_ignores_visual_presets() {
+fn native_attack_preferences_persist_and_ignore_visual_presets() {
+    use tenchu_core::game::executions::StealthChoice::*;
+    assert!(Runtime::Darkness.unavailable(Item::StealthChoice).is_some());
     let mut settings: Settings = serde_json::from_str("{}").unwrap();
     assert!(!settings.back_special);
     assert!(Runtime::Tenchu2.unavailable(Item::BackSpecial).is_none());
@@ -95,6 +97,9 @@ fn native_back_special_menu_persists_and_ignores_visual_presets() {
         );
         assert!(menu.panel.notice.is_empty());
     };
+    assert_eq!(settings.stealth_choice, Approach);
+    edit(&mut settings, Edit::Change(Item::StealthChoice, -1));
+    assert_eq!(settings.stealth_choice, Left);
     edit(&mut settings, Edit::Change(Item::BackSpecial, 1));
     assert!(settings.back_special);
     settings = serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
@@ -105,13 +110,19 @@ fn native_back_special_menu_persists_and_ignores_visual_presets() {
     ] {
         settings.set_visual_preset(preset);
         assert!(settings.back_special);
+        assert_eq!(settings.stealth_choice, Left);
     }
     settings.retro = true;
     assert!(settings.rendering().back_special);
+    edit(&mut settings, Edit::Reset(Item::StealthChoice));
     edit(&mut settings, Edit::Reset(Item::BackSpecial));
     assert!(!settings.back_special);
+    assert_eq!(settings.stealth_choice, Approach);
+    edit(&mut settings, Edit::Change(Item::StealthChoice, -1));
+    assert_eq!(settings.stealth_choice, Left);
     edit(&mut settings, Edit::Change(Item::BackSpecial, 1));
     edit(&mut settings, Edit::Change(Item::ResetTweaks, 1));
+    assert_eq!(settings.stealth_choice, Approach);
     assert!(!settings.back_special);
 }
 

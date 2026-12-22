@@ -52,6 +52,7 @@ pub enum Item {
     CircleAction,
     GuardControls,
     BackSpecial,
+    StealthChoice,
     CorpseDragging,
     EnemyExecutions,
     ExecutionRange,
@@ -901,6 +902,19 @@ pub fn rows_for(
                     s.back_special
                 }),
                 "Hold Back and press attack with weapons drawn while standing or moving on the ground. Gaisen uses the selected moveset's original Up–Down–Square special; native T2 uses its backward-dodge backslash without requiring the dodge. Unsupported movesets retain their original attack. Native T2 requires Back without another direction, guard or crouch. Guard dodges, crouching, stealth kills and committed actions retain priority. Back is relative to the character after camera-relative mapping. Off preserves source controls; disables T1 input recording and TRIAL records.",
+            ),
+            (
+                Item::StealthChoice,
+                "Stealth-kill animation",
+                match s.stealth_choice {
+                    tenchu_core::game::executions::StealthChoice::Approach => "By approach",
+                    tenchu_core::game::executions::StealthChoice::Front => "Front",
+                    tenchu_core::game::executions::StealthChoice::Back => "Back",
+                    tenchu_core::game::executions::StealthChoice::Right => "Right",
+                    tenchu_core::game::executions::StealthChoice::Left => "Left",
+                }
+                .into(),
+                "Choose the paired animation for eligible directional stealth kills in solo play. T1 uses one side animation for both sides. T2 keeps its special draws, falling and crouch kills. By approach keeps the original choice. Overrides disable T1 input recording and TRIAL records.",
             ),
             (
                 Item::NativeStealthTerrain,

@@ -161,6 +161,7 @@ impl Application {
             || self.settings.multi_target_attacks
             || self.settings.full_enemy_melee_damage
             || self.settings.back_special
+            || self.settings.stealth_choice != Default::default()
             || self.settings.corpse_dragging
             || self.settings.sight_percent != 100
             || self.settings.environment_sight.enabled
@@ -243,6 +244,16 @@ mod tests {
         assert!(app.game_tick(0));
         assert!(!app.trial.eligible);
         app.set_back_special(false);
+        app.apply_item(Item::StealthChoice, 1).unwrap();
+        app.apply_trial(Event::Play { preview: false }).unwrap();
+        assert_eq!(
+            app.campaign.game.combat.stealth_choice,
+            tenchu_core::game::executions::StealthChoice::Front
+        );
+        assert!(app.game_tick(0));
+        assert!(!app.trial.eligible);
+        app.reset_item(Item::StealthChoice).unwrap();
+        assert_eq!(app.campaign.game.combat.stealth_choice, Default::default());
         app.set_attack_assist(true);
         app.apply_trial(Event::Play { preview: false }).unwrap();
         assert!(app.campaign.game.combat.attack_assist);

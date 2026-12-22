@@ -679,6 +679,7 @@ impl Menu {
         settings.multi_target_attacks = defaults.multi_target_attacks;
         settings.full_enemy_melee_damage = defaults.full_enemy_melee_damage;
         settings.back_special = defaults.back_special;
+        settings.stealth_choice = defaults.stealth_choice;
         settings.corpse_dragging = defaults.corpse_dragging;
         settings.attack_assist = defaults.attack_assist;
         settings.behavior_profiles = defaults.behavior_profiles;
@@ -1091,6 +1092,7 @@ impl Menu {
                                 state.settings.full_enemy_melee_damage =
                                     defaults.full_enemy_melee_damage;
                                 state.settings.back_special = defaults.back_special;
+                                state.settings.stealth_choice = defaults.stealth_choice;
                                 state.settings.corpse_dragging = defaults.corpse_dragging;
                                 state.settings.attack_assist = defaults.attack_assist;
                                 state.settings.damage_escalation = defaults.damage_escalation;

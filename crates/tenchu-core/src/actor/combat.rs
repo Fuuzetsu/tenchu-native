@@ -21,6 +21,8 @@ pub struct Combat {
     pub dragging: crate::game::dragging::Dragging,
     #[serde(default)]
     pub mix_stealth_kills: bool,
+    #[serde(skip)]
+    pub stealth_choice: crate::game::executions::StealthChoice,
 }
 
 impl Combat {
@@ -243,33 +245,30 @@ impl Actor {
                     && self.map.angle_low == 0
                     && self.map.angle_high == 0
                 {
-                    let variant = if i32::from(victim_angle).abs() > 1000
-                        && i32::from(attacker_angle).abs() < 1000
-                    {
-                        0
-                    } else if i32::from(victim_angle).abs() < 1000
+                    use crate::game::executions::StealthChoice;
+                    let style = if i32::from(victim_angle).abs() > 1000
                         && i32::from(attacker_angle).abs() < 1000
                     {
                         1
-                    } else {
+                    } else if i32::from(victim_angle).abs() < 1000
+                        && i32::from(attacker_angle).abs() < 1000
+                    {
+                        0
+                    } else if victim_angle > 0 {
                         2
-                    };
-                    let style = match variant {
-                        0 => 1,
-                        1 => 0,
-                        _ => {
-                            if victim_angle > 0 {
-                                2
-                            } else {
-                                3
-                            }
-                        }
+                    } else {
+                        3
                     };
                     let imported = self.id == world.player
                         && self.registered(ctx, MOT_ATTACK_IMPORTED_FRONT + style)
                         && self.registered(ctx, MOT_DEAD_IMPORTED_FRONT + style)
                         && (!world.combat.mix_stealth_kills || ctx.random.next15() & 1 != 0);
-                    let variant = variant + if self.kind == 1 { 3 } else { 0 };
+                    let choice = if self.id == world.player && !multiplayer && !self.scripted {
+                        world.combat.stealth_choice
+                    } else {
+                        StealthChoice::Approach
+                    };
+                    let (attack, death) = self.stealth_pair(ctx, victim, style, imported, choice);
                     victim.rotation[1] = self.rotation[1];
                     victim.position.x = self.position.x;
                     victim.position.z = self.position.z;
@@ -282,26 +281,13 @@ impl Actor {
                     if imported {
                         victim.clear_attack(ctx, 3)?;
                         victim.target = Some(self.root_model);
-                        victim.enter_definition(
-                            ctx,
-                            self.definition,
-                            MOT_DEAD_IMPORTED_FRONT + style,
-                            true,
-                            None,
-                        );
+                        victim.enter_definition(ctx, self.definition, death, true, None);
                     } else {
-                        victim.enter(ctx, MOT_DEAD_STEALTH_BACK + variant, true);
+                        victim.enter(ctx, death, true);
                     }
                     ctx.collision.remove(ctx.scene, victim.parts[0]);
                     world.statistics.criticals = world.statistics.criticals.wrapping_add(1);
-                    return Ok(Some((
-                        if imported {
-                            MOT_ATTACK_IMPORTED_FRONT + style
-                        } else {
-                            MOT_ATTACK_STEALTH_BACK + variant
-                        },
-                        true,
-                    )));
+                    return Ok(Some((attack, true)));
                 }
             }
         }

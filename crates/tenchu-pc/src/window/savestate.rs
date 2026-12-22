@@ -131,6 +131,7 @@ impl Application {
             audio.reuse_theme(&self.campaign);
         }
         state.validate()?;
+        state.game.combat.stealth_choice = state.preferences.stealth_choice;
         if let Some(audio) = &state.audio {
             audio.validate_session(&self.campaign)?;
         }

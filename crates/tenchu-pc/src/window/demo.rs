@@ -522,6 +522,7 @@ impl Application {
             game.combat.multi_target = self.settings.multi_target_attacks;
             game.combat.full_enemy_melee_damage = self.settings.full_enemy_melee_damage;
             game.combat.back_special = self.settings.back_special;
+            game.combat.stealth_choice = self.settings.stealth_choice;
             game.combat
                 .dragging
                 .configure(self.settings.corpse_dragging);
@@ -677,6 +678,7 @@ impl Application {
                 self.campaign.game.combat.full_enemy_melee_damage =
                     self.settings.full_enemy_melee_damage;
                 self.campaign.game.combat.back_special = self.settings.back_special;
+                self.campaign.game.combat.stealth_choice = self.settings.stealth_choice;
                 self.campaign
                     .game
                     .combat

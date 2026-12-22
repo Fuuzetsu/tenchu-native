@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.66.2 — 2026-12-22
+
 - **Gaisen** keeps characters, weapons and the original oval shadows visible
   where they overlap nearby walls, matching the PS1 draw order more closely.
   Turn off **F1 → Graphics → T1 wall overlap** to restore the previous rendering.

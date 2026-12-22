@@ -335,7 +335,11 @@ impl Models {
             );
         }
         let mut shadow_cursor = story.state.effects.cursor.clone();
+        let weapons = story.models.weapon_frame(story)?;
         for slot in 0..resources.script.actors.len() {
+            if weapons.hidden.contains(&slot) {
+                continue;
+            }
             let Some(actor) = self.actor(story, slot, pose)? else {
                 continue;
             };
@@ -367,7 +371,11 @@ impl Models {
             {
                 output.shadow(&shadow, story.sprites.effects[usize::from(IMAGE)]);
             }
-            if let Some(equipment) = self.equipment.get(&slot) {
+            if let Some(equipment) = weapons
+                .equipment
+                .get(&slot)
+                .and_then(|key| self.equipment.get(key))
+            {
                 for gear in equipment {
                     output.model(
                         &gear.meshes,

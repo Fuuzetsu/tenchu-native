@@ -110,7 +110,7 @@ fn native_story_equipment_follows_selection_and_authored_state() {
                             .sync(&resources, hero, &library, &bodies, &settings)
                             .unwrap()
                     );
-                    assert!(model.current(hero, &settings));
+                    assert!(model.current(&resources, hero, &settings));
                     assert!(
                         !model
                             .sync(&resources, hero, &library, &bodies, &settings)
@@ -166,4 +166,117 @@ fn native_story_equipment_follows_selection_and_authored_state() {
         "missing sheathed cases: {covered:?}"
     );
     assert!(covered.iter().any(|states| states[1]), "missing drawn case");
+}
+
+#[test]
+#[ignore = "requires Gaisen and Japanese Tenchu 2 discs; scripted draw, stow, dual blades and detached prop"]
+fn story_weapon_tracks_follow_the_active_hero() {
+    use crate::tenchu2::native::story::Story;
+    let disc =
+        crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
+    let gaisen = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
+    let mut library = Library::load(&gaisen).unwrap();
+    library.load_tenchu2(&disc).unwrap();
+    let bodies = Arc::default();
+    let settings = Settings {
+        weapon_model: "disc:1".into(),
+        ..Default::default()
+    };
+    for (hero, sequence, event, player, frames) in [
+        (
+            0,
+            65,
+            39,
+            8,
+            &[(625, false, &[6][..]), (626, true, &[5][..])][..],
+        ),
+        (
+            1,
+            151,
+            87,
+            16,
+            &[
+                (509, false, &[17]),
+                (510, true, &[12]),
+                (511, true, &[12, 13]),
+            ],
+        ),
+        (
+            2,
+            230,
+            129,
+            14,
+            &[
+                (1617, true, &[4]),
+                (1618, true, &[1, 4]),
+                (1619, false, &[1]),
+            ],
+        ),
+        (
+            1,
+            252,
+            84,
+            3,
+            &[(320, false, &[4, 5]), (323, true, &[5, 6, 7])],
+        ),
+        (2, 246, 141, 4, &[(1502, true, &[0]), (1539, false, &[])]),
+        // The extra sword in this scene is a detached prop.
+        (0, 10, 4, 2, &[(360, true, &[])]),
+    ] {
+        let mut story = Story::load(&disc, sequence, event, 17).unwrap();
+        story
+            .models
+            .sync(&story.resources, hero, &library, &bodies, &settings)
+            .unwrap();
+        story.models.validate_state(&story.resources).unwrap();
+        story.models =
+            postcard::from_bytes(&postcard::to_allocvec(&story.models).unwrap()).unwrap();
+        if event == 39 {
+            // A pre-fix save has only the character's equipment.
+            story.models.equipment.remove(&5).unwrap();
+            story.models.validate_state(&story.resources).unwrap();
+            assert!(!story.models.current(&story.resources, hero, &settings));
+            assert!(
+                story
+                    .models
+                    .sync(&story.resources, hero, &library, &bodies, &settings)
+                    .unwrap()
+            );
+        }
+        for &(tick, drawn, hidden) in frames {
+            while story.state.frame < tick {
+                story.step(true).unwrap();
+            }
+            let frame = story.models.weapon_frame(&story).unwrap();
+            assert_eq!(
+                frame.hidden,
+                hidden.iter().copied().collect(),
+                "event {event} frame {tick}"
+            );
+            assert_eq!(frame.equipment.len(), 1);
+            let gear = &story.models.equipment[&frame.equipment[&player]];
+            let source = if drawn {
+                "weapons/0004"
+            } else {
+                "weapons/0004/grip"
+            };
+            assert_eq!(gear.len(), 2);
+            assert!(
+                gear.iter().all(|a| a.model.source_id == source),
+                "event {event} frame {tick}"
+            );
+        }
+        story
+            .models
+            .sync(
+                &story.resources,
+                hero,
+                &library,
+                &bodies,
+                &Settings::default(),
+            )
+            .unwrap();
+        let reset = story.models.weapon_frame(&story).unwrap();
+        assert!(reset.hidden.is_empty() && reset.equipment.is_empty());
+    }
 }

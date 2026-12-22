@@ -8,6 +8,7 @@ use tenchu_assets::{Result, model::Part, tenchu2::story::Resources, texture::Vra
 
 #[cfg(test)]
 mod tests;
+mod weapons;
 
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct Override {
@@ -101,14 +102,19 @@ impl Override {
         Ok(())
     }
 
-    pub fn current(&self, hero: usize, settings: &Settings) -> bool {
+    pub fn current(&self, resources: &Resources, hero: usize, settings: &Settings) -> bool {
+        // Older checkpoints only embedded the character's fixed attachments.
         self.selected == settings.player_model
             && self.weapon_selected == equipment_id(settings)
             && (self.selected.is_empty() && self.weapon_selected.is_empty() || self.hero == hero)
+            && (self.equipment.is_empty()
+                || weapons::blade_slot(resources, hero)
+                    .is_none_or(|slot| self.equipment.contains_key(&slot)))
     }
 
     pub(crate) fn validate_state(&self, resources: &Resources) -> Result<()> {
         if self.hero >= 3
+            || !self.valid_equipment(resources)
             || self
                 .actors
                 .iter()
@@ -121,20 +127,6 @@ impl Override {
                     })
             })
             || self.skin.is_some() && self.custom.is_some()
-            || self.equipment.iter().any(|(&slot, parts)| {
-                resources
-                    .script
-                    .actors
-                    .get(slot)
-                    .and_then(|track| resources.models.get(&track.model))
-                    .is_none_or(|actor| {
-                        tenchu_assets::tenchu2::characters::hero(&actor.name) != Some(self.hero)
-                            || parts.iter().any(|p| {
-                                p.bone >= actor.parts.len()
-                                    || p.model.vram.words.len() != 1024 * 512
-                            })
-                    })
-            })
         {
             return Err("Invalid saved cutscene player override".into());
         }
@@ -155,9 +147,8 @@ impl Override {
         let selected = settings.player_model.as_str();
         let weapon_selected = equipment_id(settings);
         let custom = Custom::selected(selected, bodies)?;
-        if self.selected == selected
-            && self.weapon_selected == weapon_selected
-            && self.hero == hero
+        if self.hero == hero
+            && self.current(resources, hero, settings)
             && Custom::same(self.custom.as_ref(), custom.as_ref())
         {
             return Ok(false);
@@ -202,22 +193,12 @@ impl Override {
                     .attachments
                     .iter()
                     .any(|a| a.actor == slot && a.slot >= 3);
-                let mut slots = [0, 1, 2, 3, 4];
-                if drawn {
-                    gear.draw.swap(&mut slots);
-                }
-                equipment.insert(
-                    slot,
-                    gear.attachments
-                        .iter()
-                        .filter(|a| [slots[0], slots[1], slots[4]].contains(&a.slot))
-                        .map(|a| Attachment {
-                            bone: tenchu_assets::tenchu2::BONES[a.part],
-                            position: a.position,
-                            model: a.model.clone(),
-                        })
-                        .collect(),
-                );
+                equipment.insert(slot, weapons::visible(&gear, drawn));
+            }
+            if !equipment.is_empty()
+                && let Some(slot) = weapons::blade_slot(resources, hero)
+            {
+                equipment.insert(slot, weapons::visible(&gear, true));
             }
         }
         self.actors = resources

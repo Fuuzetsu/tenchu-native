@@ -241,7 +241,7 @@ impl Content {
     pub fn current_model(&self, hero: usize, settings: &Settings) -> bool {
         match self {
             Self::Gameplay(session) => session.models.current(settings),
-            Self::Story { story, .. } => story.models.current(hero, settings),
+            Self::Story { story, .. } => story.models.current(&story.resources, hero, settings),
             _ => true,
         }
     }

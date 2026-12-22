@@ -182,6 +182,7 @@ fn native_story_model_override_preserves_cast_and_playback() {
             },
             ..Default::default()
         };
+        let weapons = story.models.weapon_frame(&story).unwrap();
         let hero_slot = story
             .resources
             .script
@@ -189,7 +190,7 @@ fn native_story_model_override_preserves_cast_and_playback() {
             .iter()
             .enumerate()
             .find(|(slot, a)| {
-                story.models.actors.contains(&a.model) || story.models.equipment.contains_key(slot)
+                story.models.actors.contains(&a.model) || weapons.equipment.contains_key(slot)
             })
             .map(|(slot, _)| slot)
             .unwrap();

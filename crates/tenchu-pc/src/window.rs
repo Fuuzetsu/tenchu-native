@@ -1933,7 +1933,12 @@ fn prepare(
             notice = error;
         }
         let sheathing = settings.sheathing_for(hero);
-        crate::sheathing::configure(&mut campaign.game, &assets, sheathing)?;
+        crate::sheathing::configure_player(
+            &mut campaign.game,
+            &assets,
+            sheathing,
+            settings.prefer_t2_fists,
+        )?;
     }
     campaign.game.set_bleeding(settings.bleeding);
     campaign.game.combat.dismemberment = settings.dismemberment;

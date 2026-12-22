@@ -240,6 +240,7 @@ impl Item {
             Self::Vibration => &mut settings.frontend.rumble,
             Self::GrappleDetail => &mut settings.graphics.models.grapple,
             Self::HeroModels => &mut settings.graphics.models.heroes,
+            Self::PreferT2Fists => &mut settings.prefer_t2_fists,
             Self::RikimaruSheath => &mut settings.graphics.models.rikimaru_sheath,
             Self::StowUnarmedKills => &mut settings.graphics.models.stow_unarmed_kills,
             Self::KagamiCape => &mut settings.graphics.models.hide_kagami_cape,

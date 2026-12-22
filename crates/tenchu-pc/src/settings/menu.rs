@@ -68,6 +68,7 @@ pub enum Item {
     Sheathing,
     DoubleGuard,
     UnarmedAttacks,
+    PreferT2Fists,
     UnarmedStyle,
     HeroUnarmedStyle(usize),
     SheathedSpeed,
@@ -777,6 +778,12 @@ pub fn rows_for(
                 "Unarmed attacks while sheathed",
                 on(sheath.unarmed),
                 "GAMEPLAY EDIT: use the selected grounded unarmed moves while sheathed. Draw explicitly for blades; stealth kills and aerial attacks still draw. Existing armed movesets are retained. Off by default.",
+            ),
+            (
+                Item::PreferT2Fists,
+                "Tatsumaru fist sounds",
+                on(s.prefer_t2_fists),
+                "Use Tatsumaru’s swing and hit sounds from a connected Tenchu 2 disc for unarmed attacks in Gaisen. Off or without that disc, use the style’s own sounds with Onikage as fallback. Weapon and voice choices stay separate.",
             ),
             (
                 Item::UnarmedStyle,

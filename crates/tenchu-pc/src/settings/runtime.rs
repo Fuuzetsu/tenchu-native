@@ -841,7 +841,7 @@ impl Runtime {
                 _ => Some("This tool is unavailable during Return from Darkness play."),
             };
         }
-        if cfg!(target_arch = "wasm32") && item == RikimaruSheath {
+        if cfg!(target_arch = "wasm32") && matches!(item, RikimaruSheath | PreferT2Fists) {
             return Some("Importing Tenchu 2 discs is available on desktop and Android.");
         }
         if matches!(item, RfdFastLoading | RfdDeathChance | RfdStealthHead(_)) {
@@ -892,6 +892,7 @@ impl Runtime {
             ModelStealthKills | MixStealthKills => Some(
                 "This imports T2 hero executions into the T1 runtime. Native T2 retains its campaign's paired kills.",
             ),
+            PreferT2Fists => Some("Native Tenchu 2 already uses Tatsumaru's fist sounds."),
             RikimaruSheath => Some(
                 "This replaces the built-in sheath on T1 Rikimaru during Gaisen play. Native T2 already uses its own sheath.",
             ),

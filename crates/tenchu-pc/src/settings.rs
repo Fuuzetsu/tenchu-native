@@ -95,6 +95,7 @@ pub struct Settings {
     pub rfd_guard_draw: bool,
     pub rfd_unarmed_guard: bool,
     pub sheathing: tenchu_core::game::sheathing::Settings,
+    pub prefer_t2_fists: bool,
     pub hero_unarmed_styles: [Option<tenchu_core::game::sheathing::UnarmedStyle>; 3],
     pub bleeding: tenchu_core::game::bleeding::Settings,
     pub rfd_sheathing: tenchu_core::game::sheathing::Settings,
@@ -210,6 +211,7 @@ impl Default for Settings {
             rfd_guard_draw: false,
             rfd_unarmed_guard: true,
             sheathing: Default::default(),
+            prefer_t2_fists: true,
             hero_unarmed_styles: [None; 3],
             bleeding: Default::default(),
             rfd_sheathing: Default::default(),
@@ -297,6 +299,7 @@ impl Settings {
     }
 
     pub(crate) fn restore_playback_preferences(&mut self, saved: &Self) {
+        self.prefer_t2_fists = saved.prefer_t2_fists;
         self.hero_unarmed_styles = saved.hero_unarmed_styles;
         self.wait_after_death = saved.wait_after_death;
         self.live_death_scene = saved.live_death_scene;

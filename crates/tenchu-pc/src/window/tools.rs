@@ -257,7 +257,12 @@ impl Application {
             .as_ref()
             .map(|s| s.settings);
         let voices = self.campaign.game.mission.imported_voices.len();
-        crate::sheathing::configure(&mut self.campaign.game, &self.assets, effective)?;
+        crate::sheathing::configure_player(
+            &mut self.campaign.game,
+            &self.assets,
+            effective,
+            self.settings.prefer_t2_fists,
+        )?;
         if self.campaign.game.mission.imported_voices.len() != voices
             && let Some(audio) = &mut self.audio
         {
@@ -485,6 +490,12 @@ impl Application {
         }
         if let Some(frontend) = &mut self.frontend {
             frontend.set_rumble(self.settings.frontend.rumble);
+        }
+        if self.settings.prefer_t2_fists != previous.prefer_t2_fists {
+            crate::sheathing::sync_fist_sounds(
+                &mut self.campaign.game,
+                self.settings.prefer_t2_fists,
+            );
         }
         if !self.settings.wait_after_death
             && matches!(self.campaign.screen, Screen::DeathHold { .. })

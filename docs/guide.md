@@ -1999,10 +1999,12 @@ and `unarmed-rikimaru` for the Gaisen style.
 
 Unarmed swings and impacts use fist sounds independently of the equipped weapon or selected
 voice. Native T2 and newly imported/exported T2 moves use Tatsumaru's original
-attack sounds. T1's Onikage style and older imports without audio use the available
-fist pack, falling back to Onikage's sounds. Reimport moves from your T2 disc to
-include Tatsumaru's swing and impacts in a portable `.t2moves` export. Older
-impact-only imports keep those impacts and use Onikage's swing until reimported.
+attack sounds. In Gaisen, **F1 → Movement → Tatsumaru fist sounds** is on
+by default. A connected Japanese or European T2 disc supplies those sounds
+even for Onikage's kicks and older imports. If the disc is unavailable or the
+option is off, each style uses its own sounds. Onikage supplies missing cues,
+including the swing for older impact-only imports. Reimport moves from T2 to
+include the swing and impacts in a portable `.t2moves` export.
 Draw/sheath cues, block sounds and spoken voices retain their separate selections.
 
 **F1 → Movement → Stealth-kill animation** defaults to **By approach**.

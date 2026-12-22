@@ -172,6 +172,48 @@ pub(crate) fn restore_impacts(game: &mut Game, assets: &GameAssets<impl ReadAt>)
     Ok(())
 }
 
+pub(crate) fn configure_player(
+    game: &mut Game,
+    assets: &GameAssets<impl ReadAt>,
+    settings: Settings,
+    prefer_t2_fists: bool,
+) -> Result<()> {
+    configure(game, assets, settings)?;
+    sync_fist_sounds(game, prefer_t2_fists);
+    Ok(())
+}
+
+pub(crate) fn sync_fist_sounds(game: &mut Game, enabled: bool) {
+    use std::sync::Arc;
+    use tenchu_core::game::moveset::CONNECTED_FISTS;
+    let voices = &mut game.mission.moveset_voices;
+    if !enabled {
+        if voices.contains_key(&CONNECTED_FISTS) {
+            Arc::make_mut(voices).remove(&CONNECTED_FISTS);
+        }
+        return;
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    if !voices.contains_key(&CONNECTED_FISTS)
+        && game
+            .roster
+            .get(game.player_id)
+            .sheathing
+            .as_ref()
+            .is_some_and(|s| s.settings.enabled && s.settings.unarmed)
+        && let Some(fists) = crate::tenchu2::discs::known_discs()
+            .into_iter()
+            .rev()
+            .find_map(|(_, path)| {
+                let disc = crate::source::open_disc(&path).ok()?;
+                tenchu_assets::tenchu2::audio::fist_impacts(&disc).ok()
+            })
+    {
+        // Keep the style's own bank intact for portable imports and live switching.
+        Arc::make_mut(voices).insert(CONNECTED_FISTS, Arc::new(fists));
+    }
+}
+
 pub fn configure(
     game: &mut Game,
     assets: &GameAssets<impl ReadAt>,

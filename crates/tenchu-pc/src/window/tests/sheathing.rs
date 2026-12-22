@@ -731,3 +731,49 @@ fn per_hero_unarmed_styles_switch_save_and_reset() {
     assert_eq!(app.settings.hero_unarmed_styles, [None; 3]);
     assert!(app.campaign.game.player().sheathing.is_none());
 }
+
+#[test]
+#[ignore = "requires TENCHU_DISC and a connected T2 disc in TENCHU_T2_CONFIG"]
+fn connected_fist_sounds_follow_the_menu_without_changing_the_attack() {
+    use crate::sheathing::tests::audio::assert_impact;
+    use std::sync::Arc;
+    use tenchu_core::game::moveset::UNARMED_VOICE;
+    let path = crate::tenchu2::discs::disc_path().unwrap();
+    let disc = crate::source::open_disc(&path).unwrap();
+    let source = Arc::new(tenchu_assets::tenchu2::audio::sound_bank(&disc, 2, 0).unwrap());
+    for hero in 0..2 {
+        let mut app = ready(hero);
+        app.apply_item(Item::UnarmedAttacks, 1).unwrap();
+        press_sheathe(&mut app);
+        let game = &mut app.campaign.game;
+        game.step(input::SQUARE).unwrap();
+        assert_eq!(game.player().status, tenchu_core::actor::State::Attack);
+        assert_eq!(game.player().attribute & ATTR_WEAPON_DRAWN, 0);
+        let original = game.mission.moveset_voices[&UNARMED_VOICE].bank.clone();
+        let attack = postcard::to_allocvec(game.player()).unwrap();
+        let cues = [2, 4, 5].map(|cue| game.voice_event(game.player_id, cue));
+        for connected in [true, false, true] {
+            assert_eq!(app.settings.prefer_t2_fists, connected);
+            let game = &mut app.campaign.game;
+            assert_eq!(postcard::to_allocvec(game.player()).unwrap(), attack);
+            game.intelligence.voices = cues.into();
+            let sounds = game.audio_with_burning([], None).unwrap();
+            assert_eq!(sounds.len(), 3);
+            for (sound, cue) in sounds.iter().zip([2, 4, 5]) {
+                let bank = sound.bank.as_ref().unwrap();
+                if connected {
+                    assert_impact(bank, sound.sound.id, &source, 0x40 | cue);
+                } else {
+                    assert_impact(bank, sound.sound.id, &original, cue);
+                }
+            }
+            let previous = app.settings.clone();
+            if connected {
+                app.apply_item(Item::PreferT2Fists, 1).unwrap();
+            } else {
+                app.reset_item(Item::PreferT2Fists).unwrap();
+            }
+            app.apply_settings(&previous);
+        }
+    }
+}

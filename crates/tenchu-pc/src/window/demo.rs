@@ -515,7 +515,12 @@ impl Application {
             game.intelligence.circle_action = self.settings.circle_action;
             crate::walking::configure(&mut game, &self.assets, self.settings.walking.enabled)?;
             let sheathing = self.settings.sheathing_for(game.player().kind as usize);
-            crate::sheathing::configure(&mut game, &self.assets, sheathing)?;
+            crate::sheathing::configure_player(
+                &mut game,
+                &self.assets,
+                sheathing,
+                self.settings.prefer_t2_fists,
+            )?;
             game.set_bleeding(self.settings.bleeding);
             game.combat.dismemberment = self.settings.dismemberment;
             game.set_damage_escalation(self.settings.damage_escalation);

@@ -302,6 +302,14 @@ impl Game {
             };
             let voice = (id == self.player_id)
                 .then(|| {
+                    if unarmed
+                        && let Some(fists) = self
+                            .mission
+                            .moveset_voices
+                            .get(&crate::game::moveset::CONNECTED_FISTS)
+                    {
+                        return Some(fists);
+                    }
                     let key = if unarmed
                         && sound == 2
                         && self

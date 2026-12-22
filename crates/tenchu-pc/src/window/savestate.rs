@@ -157,6 +157,9 @@ impl Application {
             }
         }
         crate::sheathing::restore_impacts(&mut state.game, &self.assets)?;
+        if !rewind {
+            crate::sheathing::sync_fist_sounds(&mut state.game, state.preferences.prefer_t2_fists);
+        }
         let reuse = rewind
             && self.settings.player_model == state.preferences.player_model
             && state.game.same_scene(&self.campaign.game);

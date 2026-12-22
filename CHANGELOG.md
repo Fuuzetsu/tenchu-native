@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.66.3 — 2026-12-22
+
 - **Tenchu 2** keeps your **Weapon equipment** selection when Rikimaru,
   Ayame or Tatsumaru draws or sheathes a weapon in story scenes that animate
   the sword separately. Other characters and loose weapons keep their own models.

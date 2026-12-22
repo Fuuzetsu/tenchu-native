@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.68.0 — 2026-12-22
+
 - **F7 → Randomizer** adds independent T1, T2 and T3 choices for stages,
   enemies and items. Gaisen and native Japanese T2 can mix connected maps
   and guards. Item pools use matching actions in the game you are playing.

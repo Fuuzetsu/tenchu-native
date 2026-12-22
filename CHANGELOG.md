@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.66.0 — 2026-12-22
+
 - **F6 → Layout** adds regional patrol practice on Gaisen story maps.
   Connect a Stealth Assassins or Rittai disc to select from up to 52 more
   layouts. Scores stay separate and practice leaves campaign supplies and

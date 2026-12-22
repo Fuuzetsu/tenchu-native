@@ -252,3 +252,89 @@ fn darkness_models_on_native_heroes() {
         assert_eq!(serde_json::to_vec(&session.world).unwrap(), before);
     }
 }
+
+#[test]
+#[ignore = "requires Gaisen, JP T2, a T3 resource disc and GPU"]
+fn mixed_sources_guard_rendering() -> tenchu_assets::Result<()> {
+    use crate::randomizer::{Document, Origin::*, Run, Source};
+    let path = std::env::var_os("TENCHU_DISC").unwrap();
+    let t2 = std::env::var_os("TENCHU2_DISC").unwrap();
+    let mut playback = crate::tenchu2::native::campaign::Playback::load(
+        crate::source::open_disc(t2.as_ref())?,
+        9,
+        2,
+        17,
+        Some([0; 21]),
+        None,
+    )?;
+    playback.prepare_randomizer(Some(path.as_ref()))?;
+    let mut doc = Document::for_source(Source::Tenchu2);
+    doc.sources.enemies = Some([T3].into());
+    doc.sources.items = Some([T1].into());
+    doc.rules.mission = 1;
+    playback.start_randomizer(Run::new(doc))?;
+    let crate::tenchu2::native::campaign::Content::Gameplay(session) = &mut playback.content else {
+        panic!("Expected a mission");
+    };
+    let graphics = Graphics {
+        asset_pack: false,
+        ..Default::default()
+    };
+    let output = std::env::var_os("TENCHU_RFD_REVIEW")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
+    std::fs::create_dir_all(&output).map_err(|e| e.to_string())?;
+    let guards: Vec<_> = session
+        .assets
+        .model_sources
+        .iter()
+        .filter(|(_, ids)| {
+            ids.iter()
+                .any(|s| s.starts_with("player/rfd/") || s.starts_with("player/woh/"))
+        })
+        .map(|(name, _)| name.clone())
+        .collect();
+    assert!(!guards.is_empty());
+    let guard = session
+        .world
+        .actors
+        .iter()
+        .position(|agent| {
+            session
+                .assets
+                .resources
+                .registry
+                .actor(agent.actor.definition_kind())
+                .is_some_and(|a| guards.contains(&a.model))
+        })
+        .ok_or("Missing imported guard")?;
+    // Put the replacement at the visible spawn to isolate its geometry
+    // from level occlusion and the source actor's activation distance.
+    let player = session.world.player;
+    let point = session.world.actors[player].actor.position;
+    for (index, agent) in session.world.actors.iter_mut().enumerate() {
+        if index == guard {
+            agent.actor.position = point;
+            agent.actor.previous = point;
+            agent.actor.flags &= !8;
+            agent.actor.rotation.y = 2048;
+        } else {
+            agent.actor.flags |= 8;
+        }
+    }
+    session.world.publish(guard, &session.assets);
+    session.reset_interpolation()?;
+    capture_frame(
+        &session.assets.level.vram,
+        &graphics,
+        &output.join("mixed-guards.png"),
+        |renderer| {
+            let mut drawing = Drawing::new(session, &graphics, renderer)?;
+            for name in &guards {
+                assert!(drawing.models.bodies[name].has_skin());
+            }
+            drawing.update(session, renderer, None)?;
+            Ok((drawing.scene, session.world.camera.view, Vec::new()))
+        },
+    )
+}

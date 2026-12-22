@@ -111,15 +111,22 @@ pub fn connect(path: &Path) -> Result<usize> {
     Ok(count)
 }
 
-pub fn include_models(pack: &mut Pack) -> Result<()> {
-    let Some(path) = path() else { return Ok(()) };
+pub fn connected_models() -> Result<Arc<Pack>> {
+    let path = path().ok_or("Connect the T3 disc for this model")?;
     let mut cached = cache()
         .lock()
         .map_err(|_| "Resource model cache unavailable")?;
     if cached.as_ref().is_none_or(|c| c.path != path) {
         *cached = Some(load(path)?);
     }
-    let source = &cached.as_ref().unwrap().models;
+    Ok(cached.as_ref().unwrap().models.clone())
+}
+
+pub fn include_models(pack: &mut Pack) -> Result<()> {
+    if path().is_none() {
+        return Ok(());
+    }
+    let source = connected_models()?;
     pack.textures.extend(
         source
             .textures

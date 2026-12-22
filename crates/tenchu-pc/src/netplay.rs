@@ -35,6 +35,7 @@ pub struct Client {
     pub names: Vec<String>,
     pub history: std::collections::VecDeque<protocol::LogEntry>,
     failed_load: Option<u32>,
+    pub plan: Option<crate::randomizer::Plan>,
     pub assignment: Option<(u16, Configuration)>,
     pub waiting: (u16, u16),
     pub rollback: Option<rollback::Rollback>,
@@ -64,8 +65,8 @@ impl Client {
                 "maximum_save_ms": r.metrics.maximum_save_ms,
             })
         });
-        serde_json::json!({"slot": self.assignment.map(|(s, _)| s),
-            "players": self.assignment.map(|(_, c)| c.players), "joined": self.waiting.0,
+        serde_json::json!({"slot": self.assignment.as_ref().map(|(s, _)| s),
+            "players": self.assignment.as_ref().map(|(_, c)| c.players), "joined": self.waiting.0,
             "ready": self.waiting.1, "session": session,
             "id": self.id, "lobby": self.lobby, "names": self.names, "history": self.history})
     }
@@ -88,6 +89,7 @@ impl Client {
             names: Vec::new(),
             history: Default::default(),
             failed_load: None,
+            plan: None,
             assignment: None,
             waiting: (0, 0),
             rollback: None,
@@ -209,7 +211,7 @@ impl Client {
                             self.names[slot] = member.name.clone();
                         }
                     }
-                    self.lobby = Some(lobby);
+                    self.lobby = Some(*lobby);
                 }
                 ServerMessage::Start { epoch } => {
                     if self.lobby.as_ref().is_none_or(|l| l.epoch != epoch) {
@@ -241,13 +243,13 @@ impl Client {
             && self.assignment.is_none()
             && self.failed_load != Some(lobby.epoch)
         {
-            let configuration = lobby.configuration;
+            let configuration = lobby.configuration.clone();
             let slot = lobby
                 .roster
                 .iter()
                 .position(|id| Some(*id) == self.id)
                 .ok_or("Mission roster is missing this player")? as u16;
-            let Some(mission) = load(configuration, slot).transpose() else {
+            let Some(mission) = load(configuration.clone(), slot).transpose() else {
                 return Ok(None);
             };
             match mission {
@@ -291,12 +293,13 @@ impl Client {
         self.poll_room(|client, epoch| {
             let (slot, configuration) = client
                 .assignment
+                .clone()
                 .ok_or("Relay started an unloaded mission")?;
             if client.rollback.is_some() {
                 return Err("Relay started a session twice".into());
             }
             client.rollback = Some(rollback::Rollback::new(
-                configuration,
+                configuration.clone(),
                 slot,
                 transport::Socket(client.link.clone(), epoch),
                 game,
@@ -321,14 +324,38 @@ impl Client {
                 if !crate::web::mission_ready(configuration.options.language.unwrap_or_default())? {
                     return Ok(None);
                 }
-                let mut mission = configuration.load(assets)?;
+                let (mut mission, plan) = configuration.load_mission(assets)?;
                 let snapshot =
                     rollback::capture(&mut mission, &mut crate::rewind::Recorder::default())?;
-                let checksum = rollback::fingerprint(&snapshot)?;
+                let mut checksum = rollback::fingerprint(&snapshot)?;
+                if let Some(roll) = &plan {
+                    // Rollback snapshots omit static assets. Identical actor slots can
+                    // point at different imports when the connected discs differ.
+                    use sha2::{Digest, Sha256};
+                    let models: Vec<_> = mission
+                        .mission
+                        .imported_models
+                        .iter()
+                        .map(|(&kind, m)| (kind, m.source_kind, &m.source_id))
+                        .collect();
+                    checksum = Sha256::digest(
+                        postcard::to_allocvec(&(
+                            checksum,
+                            roll,
+                            &mission.mission.stage.directory,
+                            models,
+                        ))
+                        .map_err(|e| e.to_string())?,
+                    )
+                    .into();
+                }
                 mission.select_coop_player(usize::from(slot))?;
-                Ok(Some((mission, checksum)))
+                Ok(Some(((mission, plan), checksum)))
             })?
-            .map(|mission| std::mem::replace(game, mission));
+            .map(|(mission, plan)| {
+                self.plan = plan;
+                std::mem::replace(game, mission)
+            });
         if let Some(session) = &mut self.rollback {
             session.poll()?;
         }

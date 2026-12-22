@@ -33,6 +33,15 @@ pub(super) fn body(session: &Session, name: &str, graphics: &Graphics) -> Result
     let body = &session.assets.models[name];
     let parts = remap_parts(&body.parts)?;
     let ids = session.assets.model_sources.get(name);
+    if let Some(id) = ids
+        .and_then(|ids| ids.first())
+        .and_then(|s| s.strip_prefix("player/"))
+        .and_then(|s| s.strip_suffix("/0"))
+        .filter(|id| id.starts_with("rfd/") || id.starts_with("woh/"))
+    {
+        let pack = crate::darkness::connected_models()?;
+        return Appearance::custom(id, &pack, &body.vram, graphics);
+    }
     let sources = parts
         .iter()
         .zip(BONES)

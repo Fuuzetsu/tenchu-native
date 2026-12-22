@@ -135,6 +135,9 @@ impl Editor {
                 if catalog.is_some_and(|c|c.source.darkness()) {
                     ui.weak("Each RFD mission starts from a fresh copy of the game. Open F7 to retry, advance or resume your previous session.");
                 }
+                if active.is_some() && catalog.is_some_and(|c| !c.source.darkness()) {
+                    ui.weak("Host a room in F1 → General → Network multiplayer to play this roll together.");
+                }
                 if catalog.is_some_and(|c| c.source == Source::Tenchu2) {
                     ui.weak("Native JP missions keep their story hero and authored area order. Seeds choose the player body independently. Start a native seed before loading its savestate; End returns to your normal session.");
                 }
@@ -473,7 +476,7 @@ impl Editor {
         );
         ui.weak("Non-player bodies retain a protagonist's mission scripts and missing actions. Animal rigs and unusual movesets can look strange.");
         ui.separator();
-        pool(ui, &mut self.search, &mut r.player_pool, catalog, false);
+        pool(ui, &mut self.search, &mut r.player_pool, catalog, None);
     }
 
     fn enemies(&mut self, ui: &mut Ui, catalog: &Catalog) {
@@ -488,12 +491,35 @@ impl Editor {
                 (Enemies::Uniform, "One model per mission"),
             ],
         );
+        let sources = &mut self.setup.document.sources;
+        if !catalog.source.darkness() && r.enemies != Enemies::Original {
+            games(
+                ui,
+                "Enemy games",
+                &mut sources.enemies,
+                |g| catalog.source.default_enemies(g),
+                |g| {
+                    catalog
+                        .actors
+                        .iter()
+                        .filter(|a| a.enemy && a.game() == g)
+                        .count()
+                },
+            );
+            ui.weak("T3 supplies compatible humanoid guards. AI and weapons use the host’s guard types.");
+        }
         range(ui, "Enemy HP (%)", &mut r.enemy_health, 1, 400);
         ui.checkbox(&mut r.random_facing, "Randomize starting facing");
         if catalog.source.darkness() {
             ui.weak("Only ordinary patrols change. Each replacement uses a guard profile present in this layout and difficulty. Bosses, events, civilians, animals, routes and loot keep their original roles. If no allowed profile is present, guards keep their original bodies.");
             ui.separator();
-            pool(ui, &mut self.search, &mut r.enemy_pool, catalog, true);
+            pool(
+                ui,
+                &mut self.search,
+                &mut r.enemy_pool,
+                catalog,
+                Some(sources),
+            );
             return;
         }
         ui.checkbox(&mut r.replace_civilians, "Also replace ordinary civilians");
@@ -504,9 +530,15 @@ impl Editor {
         if !r.protect_story {
             ui.colored_label(Color32::YELLOW, "Story actors use the rolled bodies and combat moves. Cutscenes keep their original choreography; unusual rigs can look strange.");
         }
-        ui.weak("Original positions and patrol routes remain. Replacements bring their body, motions, weapons and AI from any mission; story roles stay attached to their original slots.");
+        ui.weak("Original positions and patrol routes remain. Story roles stay attached to their original slots.");
         ui.separator();
-        pool(ui, &mut self.search, &mut r.enemy_pool, catalog, true);
+        pool(
+            ui,
+            &mut self.search,
+            &mut r.enemy_pool,
+            catalog,
+            Some(sources),
+        );
     }
 
     fn stages(&mut self, ui: &mut Ui, catalog: &Catalog) {
@@ -521,10 +553,41 @@ impl Editor {
                 (Stages::Tour, "Shuffled tour (no repeats)"),
             ],
         );
+        let sources = &mut self.setup.document.sources;
+        if !catalog.source.darkness() {
+            if games(
+                ui,
+                "Stage games",
+                &mut sources.stages,
+                |game| catalog.source.default_stages(game),
+                |game| {
+                    catalog
+                        .stages
+                        .iter()
+                        .filter(|(id, _)| catalog.source.stage_game(*id) == game)
+                        .count()
+                },
+            ) && !sources.stage(catalog.source, r.mission)
+                && let Some((id, _)) = catalog.stages.iter().find(|(id, _)| {
+                    sources.stage(catalog.source, *id) && !r.blocked_stages.contains(id)
+                })
+            {
+                r.mission = *id;
+            }
+            ui.weak("Connect more discs in F6. Imported T2 and T3 maps are sandboxes. Use Next roll in F7 to move on.");
+        } else {
+            ui.weak("For mixed stages, enemies and network play, start the randomizer in T1 or native T2.");
+        }
+        let stages = || {
+            catalog
+                .stages
+                .iter()
+                .filter(|(id, _)| sources.stage(catalog.source, *id))
+        };
         egui::ComboBox::from_label("Chosen stage")
             .selected_text(stage_name(catalog, r.mission))
             .show_ui(ui, |ui| {
-                for (id, _) in &catalog.stages {
+                for (id, _) in stages() {
                     ui.selectable_value(&mut r.mission, *id, stage_name(catalog, *id));
                 }
             });
@@ -540,15 +603,15 @@ impl Editor {
                 r.blocked_stages.clear();
             }
             if ui.small_button("None").clicked() {
-                r.blocked_stages = catalog.stages.iter().map(|s| s.0).collect();
+                r.blocked_stages.extend(stages().map(|s| s.0));
             }
             if ui.small_button("Skip training").clicked() {
-                r.blocked_stages = catalog
-                    .stages
-                    .iter()
+                r.blocked_stages = stages()
                     .filter_map(|(id, _)| {
                         let training = if catalog.source.darkness() {
                             matches!(*id, 26 | 28)
+                        } else if *id >= sources::RFD {
+                            *id % 100 == 26
                         } else if catalog.source == Source::Gaisen {
                             *id == 0
                         } else if *id < 100 {
@@ -561,13 +624,28 @@ impl Editor {
                     .collect();
             }
         });
-        for (id, _) in &catalog.stages {
+        for (id, _) in stages() {
             allowed(ui, &mut r.blocked_stages, *id, stage_name(catalog, *id));
         }
     }
 
     fn items(&mut self, ui: &mut Ui, catalog: &Catalog) {
         let r = &mut self.setup.document.rules;
+        let sources = &mut self.setup.document.sources;
+        games(
+            ui,
+            "Item games",
+            &mut sources.items,
+            |g| g == catalog.source.game(),
+            |g| {
+                catalog
+                    .source
+                    .items()
+                    .filter(|(id, _)| catalog.source.item_from(*id, g))
+                    .count()
+            },
+        );
+        ui.weak("Includes items with a matching action in this game. Shared items appear once and use the host’s controls, visuals and effects.");
         ui.checkbox(&mut r.equipment, "Randomize starting loadout");
         let (types, quantity) = catalog.source.limits();
         range(ui, "Different item types", &mut r.item_types, 0, types);
@@ -612,7 +690,9 @@ impl Editor {
                 for (column, (id, name)) in catalog
                     .source
                     .items()
-                    .filter(|(i, _)| *i != 0 || !catalog.source.darkness())
+                    .filter(|(i, _)| {
+                        (*i != 0 || !catalog.source.darkness()) && sources.item(catalog.source, *i)
+                    })
                     .enumerate()
                 {
                     allowed(ui, &mut r.blocked_items, id, name);
@@ -710,6 +790,48 @@ impl Editor {
     }
 }
 
+fn games(
+    ui: &mut Ui,
+    label: &str,
+    selection: &mut sources::Selection,
+    default: impl Fn(Origin) -> bool,
+    count: impl Fn(Origin) -> usize,
+) -> bool {
+    let before = selection.clone();
+    let mut enabled = selection.clone().unwrap_or_else(|| {
+        Origin::ALL
+            .into_iter()
+            .filter(|&g| default(g) && count(g) > 0)
+            .collect()
+    });
+    ui.horizontal_wrapped(|ui| {
+        ui.strong(label);
+        for game in Origin::ALL {
+            let n = count(game);
+            let mut on = enabled.contains(&game);
+            let row = ui.add_enabled(
+                n > 0 || on,
+                egui::Checkbox::new(&mut on, format!("{} ({n})", game.label())),
+            );
+            if row.changed() {
+                if on {
+                    enabled.insert(game);
+                } else {
+                    enabled.remove(&game);
+                }
+                *selection = Some(enabled.clone());
+            }
+            if n == 0 {
+                row.on_hover_text("Connect this game in F6 to include its assets.");
+            }
+        }
+        if ui.small_button("Reset sources").clicked() {
+            *selection = None;
+        }
+    });
+    *selection != before
+}
+
 fn choice<T: Copy + PartialEq>(ui: &mut Ui, label: &str, value: &mut T, choices: &[(T, &str)]) {
     egui::ComboBox::from_label(label)
         .selected_text(
@@ -767,10 +889,21 @@ fn allowed<T: Ord + Clone>(
     }
 }
 
-fn pool(ui: &mut Ui, search: &mut String, pool: &mut Pool, catalog: &Catalog, enemy: bool) {
+fn pool(
+    ui: &mut Ui,
+    search: &mut String,
+    pool: &mut Pool,
+    catalog: &Catalog,
+    sources: Option<&Sources>,
+) {
+    let visible = |a: &Entry| sources.map_or(a.player, |s| a.enemy && s.enemy(catalog.source, a));
     ui.label(format!(
         "Eligible classes · {} allowed models across the full disc",
-        pool.choices_for(catalog, enemy).len()
+        catalog
+            .actors
+            .iter()
+            .filter(|a| visible(a) && pool.allows(a))
+            .count()
     ));
     ui.horizontal_wrapped(|ui| {
         for group in Group::ALL {
@@ -797,7 +930,13 @@ fn pool(ui: &mut Ui, search: &mut String, pool: &mut Pool, catalog: &Catalog, en
             *pool = Pool::all();
         }
         if ui.small_button("Block all").clicked() {
-            pool.blocked = catalog.actors.iter().map(|a| a.id.clone()).collect();
+            pool.blocked.extend(
+                catalog
+                    .actors
+                    .iter()
+                    .filter(|a| visible(a))
+                    .map(|a| a.id.clone()),
+            );
         }
     });
     ui.weak("Uncheck a model to blacklist it. Search only filters this list; it does not change the pool.");
@@ -805,7 +944,7 @@ fn pool(ui: &mut Ui, search: &mut String, pool: &mut Pool, catalog: &Catalog, en
     let mut entries: Vec<_> = catalog
         .actors
         .iter()
-        .filter(|a| if enemy { a.enemy } else { a.player })
+        .filter(|a| visible(a))
         .filter(|a| a.name.to_lowercase().contains(&query))
         .collect();
     entries.sort_by(|a, b| a.name.cmp(&b.name));
@@ -825,7 +964,7 @@ fn pool(ui: &mut Ui, search: &mut String, pool: &mut Pool, catalog: &Catalog, en
 }
 
 fn stage_name(catalog: &Catalog, id: usize) -> String {
-    if catalog.source != Source::Gaisen {
+    if catalog.source != Source::Gaisen || id >= sources::T2_JP {
         return catalog
             .stages
             .iter()
@@ -851,6 +990,12 @@ fn preview(ui: &mut Ui, run: &Run, catalog: &Catalog) {
     match run.plan(catalog) {
         Ok(plan) => {
             ui.heading(stage_name(catalog, plan.mission));
+            ui.label(format!(
+                "{} stage · {} rules · {} eligible items",
+                catalog.source.stage_game(plan.mission).label(),
+                catalog.source.game().label(),
+                run.document.items(catalog.source).count()
+            ));
             ui.label(format!(
                 "Roll {} · {} · {} difficulty",
                 u64::from(run.round) + 1,
@@ -899,11 +1044,7 @@ fn preview(ui: &mut Ui, run: &Run, catalog: &Catalog) {
             ui.separator();
             ui.label(format!(
                 "{} enemy models eligible · {}",
-                run.document
-                    .rules
-                    .enemy_pool
-                    .choices_for(catalog, true)
-                    .len(),
+                run.document.enemies(catalog).len(),
                 if run.document.rules.protect_story {
                     "Story objectives protected"
                 } else {

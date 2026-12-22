@@ -54,6 +54,24 @@ pub fn parents(parts: &[model::Part]) -> Vec<Option<usize>> {
 }
 
 impl Body {
+    pub(crate) fn rig(&self) -> Vec<model::Part> {
+        self.parts
+            .iter()
+            .enumerate()
+            .map(|(i, p)| model::Part {
+                parent: p.parent.map_or(-1, |v| v as i16),
+                child: i as i16,
+                position: p.position,
+                geometry: vec![model::Geometry {
+                    joints: Vec::new(),
+                    vertices: Vec::new(),
+                    normals: Vec::new(),
+                    faces: Vec::new(),
+                }],
+            })
+            .collect()
+    }
+
     pub fn validate(&self) -> Result<()> {
         if self.name.trim().is_empty() || self.name.len() > 100 || self.parts.len() != 15 {
             return Err("A player body needs a name and fifteen rig parts".into());
@@ -315,22 +333,7 @@ impl Appearance {
             .get(id)
             .ok_or("Selected body is missing from the model folder")?;
         body.validate()?;
-        let parts = body
-            .parts
-            .iter()
-            .enumerate()
-            .map(|(i, p)| model::Part {
-                parent: p.parent.map_or(-1, |v| v as i16),
-                child: i as i16,
-                position: p.position,
-                geometry: vec![model::Geometry {
-                    joints: Vec::new(),
-                    vertices: Vec::new(),
-                    normals: Vec::new(),
-                    faces: Vec::new(),
-                }],
-            })
-            .collect::<Vec<_>>();
+        let parts = body.rig();
         let sources = parts
             .iter()
             .enumerate()

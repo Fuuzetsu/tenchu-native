@@ -50,6 +50,10 @@ impl Application {
             .unwrap_or(&room.missions[0])
             .0;
         config.options.difficulty = native.playback.difficulty();
+        config.randomizer = native
+            .playback
+            .randomized()
+            .map(|(run, _)| run.clone().into());
         room.open = true;
         room.wake = self.multiplayer.wake.clone();
         native.menu.panel.open = false;
@@ -85,10 +89,9 @@ impl Application {
         let settings = &mut self.settings;
         let graphics = &native.graphics;
         let result = (|| -> Result<()> {
-            if let Some(game) = online
-                .room
-                .poll_pair(|config, slot| Match::load(&online.path, config, slot))?
-            {
+            if let Some(game) = online.room.poll_pair(|config, slot| {
+                Match::load(&online.path, Some(&self.disc), config, slot)
+            })? {
                 online.clock = GameClock::default();
                 online.drawing.replace(
                     &game.playback.content,

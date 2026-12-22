@@ -161,12 +161,16 @@ impl Resources {
                 .map(|s| (100 + s.order as usize, format!("T1 · {}", s.name))),
         );
         choices.sort_by_key(|s| s.0);
+        let mut catalog = Catalog {
+            source: Source::Tenchu2,
+            actors,
+            stages: choices,
+        };
+        if gaisen.is_some() {
+            catalog.add_imports(&library);
+        }
         Ok(Self {
-            catalog: Catalog {
-                source: Source::Tenchu2,
-                actors,
-                stages: choices,
-            },
+            catalog,
             library,
             donor,
             campaign,
@@ -182,6 +186,18 @@ impl Resources {
     ) -> Result<Option<gaisen::Source>> {
         if plan.mission < 100 {
             return Ok(None);
+        }
+        if Source::Tenchu2.stage_game(plan.mission) == crate::randomizer::Origin::T3 {
+            let path = self
+                .gaisen
+                .as_ref()
+                .ok_or("Connect Gaisen for imported T3 maps")?;
+            let assets = crate::startup::open(path)?;
+            let mission = crate::randomizer::imports::resource_stage(&assets, plan, language)?;
+            return Ok(Some(
+                gaisen::Source::open(path, 0, i16::from(plan.character == 1), 1, language)?
+                    .with_mission(mission),
+            ));
         }
         let stage = self
             .stages
@@ -212,7 +228,7 @@ impl Resources {
         let random = |domain: &str, index: usize| {
             document.random(round, &format!("area-{area}-{domain}"), index as u32)
         };
-        let pool = rules.enemy_pool.choices_for(&self.catalog, true);
+        let pool = document.enemies(&self.catalog);
         for index in 0..session.world.actors.len() {
             let agent = &session.world.actors[index];
             if index == session.world.player
@@ -264,10 +280,9 @@ impl Resources {
             session.world.publish(index, &session.assets);
         }
         if rules.pickups {
-            let items: Vec<_> = Source::Tenchu2
-                .items()
-                .map(|(id, _)| id)
-                .filter(|&i| Source::Tenchu2.consumable(i) && !rules.blocked_items.contains(&i))
+            let items: Vec<_> = document
+                .items(Source::Tenchu2)
+                .filter(|&i| Source::Tenchu2.consumable(i))
                 .collect();
             for (index, entry) in session.world.items.entries.iter_mut().enumerate() {
                 if let tenchu_core::tenchu2::items::State::Pickup(pickup) = &mut entry.state
@@ -305,6 +320,7 @@ impl Active {
         self.plan.mission == other.plan.mission
             && self.plan.character == other.plan.character
             && self.plan.layout == other.plan.layout
+            && self.plan.difficulty == other.plan.difficulty
             && self.run.document.rules.language == other.run.document.rules.language
     }
 

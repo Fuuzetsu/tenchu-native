@@ -225,6 +225,16 @@ impl Models {
                     }
                 })
                 .collect();
+            #[cfg(not(target_arch = "wasm32"))]
+            if let Some(meshes) =
+                Meshes::resource_actor(&source.vram, &sources, parts, graphics, false)?
+            {
+                for part in parts {
+                    imported_geometry.insert(part.geometry.as_ptr() as usize, imported.len());
+                }
+                imported.push(meshes);
+                continue;
+            }
             let pack = if graphics.asset_pack {
                 Pack::for_models(&source.vram, &sources)?
             } else {
@@ -392,6 +402,12 @@ impl Models {
         self.imported_geometry = actors.imported_geometry;
         self.pose_generation = Arc::default();
         self.motion.clear();
+    }
+
+    #[cfg(test)]
+    pub(crate) fn imported_skin(&self, geometry: &[Geometry]) -> bool {
+        let meshes = self.source(geometry);
+        meshes.has_skin() && meshes.meshes.values().any(|mesh| !mesh.vertices.is_empty())
     }
 
     #[cfg(test)]
@@ -764,6 +780,56 @@ impl Meshes {
                 }));
             }
         }
+    }
+
+    // Resource-disc actors use the gallery mesh even with HD replacements off.
+    // The imported T2 skeleton numbers the same fifteen joints differently.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn resource_actor(
+        vram: &tenchu_assets::texture::Vram,
+        sources: &[catalog::ModelSource<'_>],
+        parts: &[tenchu_assets::model::Part],
+        graphics: &Graphics,
+        native: bool,
+    ) -> Result<Option<Self>> {
+        let Some(id) = sources
+            .first()
+            .and_then(|s| s.id.strip_prefix("player/"))
+            .and_then(|name| name.strip_suffix("/0"))
+            .filter(|id| id.starts_with("rfd/") || id.starts_with("woh/"))
+        else {
+            return Ok(None);
+        };
+        let pack = crate::darkness::connected_models()?;
+        let body = pack
+            .player_models
+            .get(id)
+            .ok_or_else(|| format!("Connect the T3 disc for {id}"))?;
+        let mut options = graphics.clone();
+        options.asset_pack = true;
+        let mut meshes = Self::build(vram, &pack, &options, sources.to_vec(), true)?;
+        let mut bind = body
+            .inverse_bind
+            .clone()
+            .ok_or("Missing T3 joint transforms")?;
+        if native {
+            let bones = tenchu_assets::tenchu2::BONES;
+            let old = bind.clone();
+            for (index, bone) in bones.into_iter().enumerate() {
+                bind[bone] = old[index];
+            }
+            for mesh in meshes.meshes.values_mut() {
+                for influence in mesh.skin.iter_mut().flatten() {
+                    influence.joints = influence
+                        .joints
+                        .map(|joint| bones[usize::from(joint)] as u8);
+                }
+            }
+        }
+        meshes.skin(parts);
+        meshes.inverse_bind(Some(&bind));
+        meshes.detach_textures();
+        Ok(Some(meshes))
     }
 
     pub fn skin(&mut self, parts: &[tenchu_assets::model::Part]) {

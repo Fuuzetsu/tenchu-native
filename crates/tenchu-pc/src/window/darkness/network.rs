@@ -110,7 +110,7 @@ impl Session {
         if !client.running() {
             return Ok(());
         }
-        let slot = usize::from(client.assignment.unwrap().0);
+        let slot = usize::from(client.assignment.as_ref().unwrap().0);
         let blocked = self.multiplayer.open || !self.focused;
         if let Some(audio) = &mut self.audio {
             audio.configure(PcmMode::Game, self.settings.volume);

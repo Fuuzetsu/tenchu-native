@@ -79,11 +79,10 @@ impl Run {
                 .filter(|&kind| !rules.enemy_pool.blocked.contains(&profile(kind)))
                 .collect()
         };
-        let pool: Vec<_> = catalog
-            .source
-            .items()
-            .map(|(id, _)| id)
-            .filter(|&id| catalog.source.consumable(id) && !rules.blocked_items.contains(&id))
+        let pool: Vec<_> = self
+            .document
+            .items(catalog.source)
+            .filter(|&id| catalog.source.consumable(id))
             .collect();
         let replacements: Vec<_> = pool
             .iter()

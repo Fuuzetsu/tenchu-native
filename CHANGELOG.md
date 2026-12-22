@@ -5,6 +5,15 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **F7 → Randomizer** adds independent T1, T2 and T3 choices for stages,
+  enemies and items. Gaisen and native Japanese T2 can mix connected maps
+  and guards. Item pools use matching actions in the game you are playing.
+  Existing seeds keep their original pools.
+- **Network multiplayer** can share an active Gaisen or native T2 randomizer.
+  Host from the run, retry the same roll or choose **Next roll together**.
+  Everyone needs matching discs for the selected content. Update standalone
+  relays and clients together for protocol 7.
+
 ## 0.67.0 — 2026-12-22
 
 - **RFD → F1 → Graphics → Recover hurt eye expression** reopens a living

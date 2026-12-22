@@ -1,5 +1,5 @@
-//! Standalone network mission areas. The offline campaign never supplies a
-//! save, loadout, randomizer state or simulation settings to either peer.
+//! Network mission areas are rebuilt from the room configuration, independently
+//! of local campaign progress and any edits to the offline mission.
 use super::{
     campaign::{Content, Playback, Update},
     *,
@@ -43,7 +43,12 @@ fn digest(data: &impl serde::Serialize) -> Result<[u8; 32]> {
 }
 
 impl Match {
-    pub fn load(path: &Path, config: Configuration, local: u16) -> Result<(Self, [u8; 32])> {
+    pub fn load(
+        path: &Path,
+        gaisen: Option<&Path>,
+        config: Configuration,
+        local: u16,
+    ) -> Result<(Self, [u8; 32])> {
         let disc = crate::source::open_disc(path)?;
         let sequence = config.options.mission;
         if Layout::load(&disc, sequence)?.map == 0 {
@@ -60,11 +65,32 @@ impl Match {
         items[4] = 5;
         let mut playback =
             Playback::load(disc, sequence, difficulty, config.seed, Some(items), None)?;
+        if let Some(run) = config.randomizer {
+            playback.prepare_randomizer(gaisen)?;
+            playback.start_randomizer(std::sync::Arc::unwrap_or_clone(run))?;
+        }
         let Content::Gameplay(session) = &mut playback.content else {
             return Err("Select a Tenchu 2 mission area".into());
         };
         session.world.enable_coop(&session.assets)?;
-        let checksum = digest(&(&session.world, &session.world.partner, &playback.campaign))?;
+        if playback.randomizer.active.is_some() {
+            let world = &mut session.world;
+            let partner = world.partner.as_ref().unwrap().index;
+            let [lead, other] = world
+                .actors
+                .get_disjoint_mut([world.player, partner])
+                .map_err(|_| "Missing co-op partner")?;
+            other.actor.health = lead.actor.health;
+            other.actor.max_health = lead.actor.max_health;
+            world.publish(partner, &session.assets);
+        }
+        let checksum = digest(&(
+            &session.world,
+            &session.world.partner,
+            &playback.campaign,
+            &session.assets.model_sources,
+            &playback.randomizer.active,
+        ))?;
         if local == 1 {
             session.world.swap_hero();
         }
@@ -103,6 +129,14 @@ impl Match {
             session.world.swap_hero();
         }
         let sounds = session.step_pads(buttons, false)?;
+        if let Some(active) = &self.playback.randomizer.active
+            && active.run.document.rules.infinite_items
+        {
+            active.replenish(session);
+            session.world.swap_hero();
+            active.replenish(session);
+            session.world.swap_hero();
+        }
         if self.local == 1 {
             session.world.swap_hero();
         }
@@ -137,7 +171,7 @@ mod tests {
                 ..Default::default()
             };
             config.options.mission = *sequence;
-            let (mut game, _) = Match::load(path.as_ref(), config, 0)
+            let (mut game, _) = Match::load(path.as_ref(), None, config, 0)
                 .map_err(|e| format!("{label} failed to load. {e}"))?;
             heroes[game.playback.run.hero] = true;
             let mut inputs = 0;
@@ -202,7 +236,29 @@ mod tests {
     #[test]
     #[ignore = "requires Japanese TENCHU2_DISC"]
     fn two_devices_share_a_mission_and_keep_separate_cameras() -> Result<()> {
+        exercise(None)
+    }
+
+    #[test]
+    #[ignore = "requires Gaisen, Japanese T2 and Xbox resource discs"]
+    fn mixed_sources_two_devices_share_imported_map() -> Result<()> {
+        use crate::randomizer::{Document, Origin::*, Run, Source, Sources};
+        let mut doc = Document::for_source(Source::Tenchu2);
+        doc.sources = Sources {
+            stages: Some([T2, T3].into()),
+            enemies: Some([T1, T3].into()),
+            items: Some([T3].into()),
+        };
+        doc.rules.mission = 1000;
+        doc.rules.infinite_items = true;
+        exercise(Some(Run::new(doc)))
+    }
+
+    fn exercise(run: Option<crate::randomizer::Run>) -> Result<()> {
         use std::time::{Duration, Instant};
+        let gaisen = run
+            .as_ref()
+            .map(|_| std::path::PathBuf::from(std::env::var_os("TENCHU_DISC").unwrap()));
         let path = std::env::var_os("TENCHU2_DISC").unwrap();
         assert!(
             areas(path.as_ref())?
@@ -215,9 +271,10 @@ mod tests {
             ..Default::default()
         };
         config.options.mission = 9;
+        config.randomizer = run.map(Into::into);
         let (_relay, mut clients) = pair(
             Title::Tenchu2,
-            config,
+            config.clone(),
             crate::netplay::relay::Faults {
                 latency_ms: 100,
                 jitter_ms: 40,
@@ -239,9 +296,19 @@ mod tests {
         let mut trace = [Vec::new(), Vec::new()];
         while frames != [180; 2] {
             for (slot, client) in clients.iter_mut().enumerate() {
-                if let Some(game) =
-                    client.poll_pair(|config, slot| Match::load(path.as_ref(), config, slot))?
-                {
+                if let Some(game) = client.poll_pair(|config, slot| {
+                    Match::load(path.as_ref(), gaisen.as_deref(), config, slot)
+                })? {
+                    if let Some(run) = &config.randomizer {
+                        let (actual, plan) = game.playback.randomized().unwrap();
+                        assert_eq!(actual, run.as_ref());
+                        assert_eq!(plan.mission, 1000);
+                        let world = &game.session().world;
+                        assert_eq!(
+                            world.actors[world.player].actor.health as u16,
+                            plan.health.unwrap()
+                        );
+                    }
                     games[slot] = Some(game);
                 }
                 assert!(Instant::now() < deadline, "{:?} {:?}", frames, client.lobby);

@@ -42,8 +42,10 @@ impl Client {
         load: impl FnOnce(Configuration, u16) -> Result<(T, [u8; 32])>,
     ) -> Result<Option<T>> {
         self.poll_room(|client, epoch| {
-            let (slot, configuration) =
-                client.assignment.ok_or("Relay started an unloaded game")?;
+            let (slot, configuration) = client
+                .assignment
+                .clone()
+                .ok_or("Relay started an unloaded game")?;
             if client.pair.is_some() {
                 return Err("Relay started a session twice".into());
             }

@@ -201,23 +201,23 @@ impl Multiplayer {
                         );
                 }
                 if let Some(client) = &mut self.client {
-                    client.configure(self.configuration)?;
+                    client.configure(self.configuration.clone())?;
                 }
             }
             Event::Start | Event::Retry | Event::Next => {
                 if let Some(client) = &mut self.client {
                     let configuration = match event {
-                        Event::Start => Some(self.configuration),
+                        Event::Start => Some(self.configuration.clone()),
                         Event::Next => {
-                            let mut configuration = client
+                            let Some(configuration) = client
                                 .lobby
                                 .as_ref()
                                 .ok_or("Still connecting")?
-                                .configuration;
-                            if configuration.options.mission == 10 {
+                                .configuration
+                                .next_mission()?
+                            else {
                                 return client.return_to_lobby();
-                            }
-                            configuration.options.mission += 1;
+                            };
                             Some(configuration)
                         }
                         _ => None,
@@ -263,7 +263,7 @@ impl Multiplayer {
                     &url,
                     room,
                     self.name.clone(),
-                    create.then_some(self.configuration),
+                    create.then_some(self.configuration.clone()),
                     move || {
                         if let Some(proxy) = &proxy {
                             let _ = proxy.send_event(());
@@ -304,15 +304,18 @@ impl Multiplayer {
             );
         }
         let started = client.running();
-        let old = client.lobby.as_ref().map(|l| (l.epoch, l.configuration));
+        let old = client
+            .lobby
+            .as_ref()
+            .map(|l| (l.epoch, l.configuration.clone()));
         let game = client.poll_pair(load)?;
         if game.is_some() {
             self.summary.clear();
             self.open = true;
         }
         if let Some(lobby) = &client.lobby {
-            if old.is_none_or(|(_, c)| c != lobby.configuration) {
-                self.configuration = lobby.configuration;
+            if old.as_ref().is_none_or(|(_, c)| *c != lobby.configuration) {
+                self.configuration = lobby.configuration.clone();
             }
             if lobby.phase == Phase::Lobby && old.is_none_or(|(epoch, _)| epoch != lobby.epoch) {
                 self.summary.clear();
@@ -379,6 +382,13 @@ impl Application {
                     self.campaign.options = previous.options;
                     self.campaign.screen = previous.screen;
                     self.paused = previous.paused;
+                    if let Some(view) = &mut self.view {
+                        view.randomizer_player = self
+                            .campaign
+                            .randomized
+                            .as_ref()
+                            .map(|r| r.plan.player_model.clone().unwrap_or_default());
+                    }
                     self.refresh_multiplayer_view()?;
                 }
                 self.multiplayer.open = true;
@@ -396,7 +406,16 @@ impl Application {
                     return Err("Exit the demo, Studio or benchmark before joining a room".into());
                 }
                 if !matches!(connection, Connection::RelayJoin | Connection::Invite) {
-                    self.multiplayer.configuration.options = self.campaign.options;
+                    let config = &mut self.multiplayer.configuration;
+                    config.options = self.campaign.options;
+                    config.randomizer = self
+                        .campaign
+                        .randomized
+                        .as_ref()
+                        .map(|r| r.run.clone().into());
+                    if config.randomizer.is_some() {
+                        config.arena = Default::default();
+                    }
                     self.multiplayer.configuration.simulation =
                         crate::netplay::simulation::Simulation::from_settings(
                             &self.settings,
@@ -473,7 +492,17 @@ impl Application {
                 self.multiplayer.spectating = None;
                 self.multiplayer.match_info = None;
                 self.campaign.screen = Screen::Playing;
-                self.campaign.options = client.assignment.unwrap().1.options;
+                let config = &client.assignment.as_ref().unwrap().1;
+                self.campaign.options = match (&config.randomizer, &client.plan) {
+                    (Some(run), Some(plan)) => plan.options(run.document.rules.language.game()),
+                    _ => config.options,
+                };
+                if let Some(view) = &mut self.view {
+                    view.randomizer_player = client
+                        .plan
+                        .as_ref()
+                        .map(|p| p.player_model.clone().unwrap_or_default());
+                }
                 self.paused = false;
                 self.faulted = false;
                 self.fault = None;
@@ -487,7 +516,7 @@ impl Application {
                     .as_ref()
                     .is_none_or(|old| old.configuration != lobby.configuration)
                 {
-                    self.multiplayer.configuration = lobby.configuration;
+                    self.multiplayer.configuration = lobby.configuration.clone();
                 }
                 if old_lobby
                     .as_ref()
@@ -551,7 +580,7 @@ impl Application {
                     .max();
                 format!(
                     "{} · {name}{}",
-                    client.assignment.unwrap().1.arena.mode.name(),
+                    client.assignment.as_ref().unwrap().1.arena.mode.name(),
                     ping.map_or_else(String::new, |ms| format!(" · {ms} ms"))
                 )
             } else {
@@ -567,8 +596,9 @@ impl Application {
                         break;
                     }
                     self.campaign.game.select_coop_player(session.local)?;
-                    let mut input =
-                        self.multiplayer_input(client.assignment.unwrap().1.simulation.walking);
+                    let mut input = self.multiplayer_input(
+                        client.assignment.as_ref().unwrap().1.simulation.walking,
+                    );
                     input.restart = self.multiplayer.restart;
                     input.reset_flags = self.multiplayer.reset_flags;
                     if session.advance(&mut self.campaign.game, input)? {

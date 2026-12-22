@@ -445,3 +445,141 @@ fn existing_t1_seed_plans_and_fingerprints_are_stable() {
         "fbf73dd3edacfbd3f4c0acaca1b9bd8e65098c49a838414af6c7f9f05cca2030"
     );
 }
+
+#[test]
+fn mixed_sources_filter_each_pool_and_preserve_legacy_runs() {
+    use Origin::*;
+    let mut catalog = catalog();
+    catalog
+        .stages
+        .extend([(209, "T2".into()), (1000, "T3".into())]);
+    catalog.actors.push(Entry {
+        id: "tenchu2-jp:test".into(),
+        name: "guard".into(),
+        group: Group::Guards,
+        enemy: true,
+        player: false,
+    });
+    let mut run = Run::new(Document::default());
+    let old = postcard::to_allocvec(&(
+        (
+            &run.document.format,
+            1u8,
+            &run.document.seed,
+            &run.document.rules,
+        ),
+        0u32,
+    ))
+    .unwrap();
+    assert_eq!(postcard::from_bytes::<Run>(&old).unwrap(), run);
+    assert_eq!(postcard::to_allocvec(&run).unwrap(), old);
+    run.document.rules.stages = Stages::Tour;
+    run.document.sources = Sources {
+        stages: Some([T2, T3].into()),
+        enemies: Some([T2].into()),
+        items: Some([T3].into()),
+    };
+    let stages = BTreeSet::from([
+        run.plan(&catalog).unwrap().mission,
+        run.next().unwrap().plan(&catalog).unwrap().mission,
+    ]);
+    assert_eq!(stages, [209, 1000].into());
+    assert_eq!(run.document.enemies(&catalog).len(), 1);
+    assert_eq!(run.document.enemies(&catalog)[0].game(), T2);
+    let items: Vec<_> = run.document.items(catalog.source).collect();
+    assert!(items.contains(&16) && !items.contains(&9));
+    assert_eq!(Run::import(&run.export()).unwrap(), run);
+    assert_eq!(
+        postcard::from_bytes::<Run>(&postcard::to_allocvec(&run).unwrap()).unwrap(),
+        run
+    );
+    catalog.stages.pop();
+    assert!(run.plan(&catalog).unwrap_err().contains("T3"));
+    run.document.sources.stages = Some([T2].into());
+    run.document.rules.blocked_stages.insert(209);
+    assert!(run.plan(&catalog).is_err());
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+#[ignore = "requires Gaisen, JP T2 and Xbox resource discs"]
+fn mixed_sources_import_real_maps_and_guards() {
+    use Origin::*;
+    let disc = std::env::var_os("TENCHU_DISC").unwrap();
+    let assets =
+        tenchu_assets::game::GameAssets::open(crate::source::open_disc(disc.as_ref()).unwrap())
+            .unwrap();
+    let library = Library::load(&assets).unwrap();
+    let mut run = Run::new(Document::default());
+    run.document.sources = Sources {
+        stages: Some([T1, T2, T3].into()),
+        enemies: Some([T3].into()),
+        items: Some([T2].into()),
+    };
+    for stage in [1, 209, 1000] {
+        run.document.rules.mission = stage;
+        let (mut game, plan) = run.load(&assets, &library).unwrap();
+        assert_eq!(plan.mission, stage);
+        let models = crate::visuals::models::Models::build(
+            &game.mission,
+            &Default::default(),
+            &Default::default(),
+        )
+        .unwrap();
+        assert_eq!(plan.inventory[16], 0);
+        let mut guards = 0;
+        for (&kind, model) in game.mission.imported_models.iter() {
+            if model
+                .source_id
+                .as_deref()
+                .is_some_and(|id| id.starts_with("player/rfd/"))
+            {
+                assert!(
+                    models.imported_skin(&game.mission.models[&kind][0].geometry),
+                    "missing skin {:?}",
+                    model.source_id
+                );
+                guards += 1;
+            }
+        }
+        assert!(guards > 0);
+        for _ in 0..20 {
+            game.step(0).unwrap();
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+#[ignore = "requires Gaisen and connected resource discs"]
+fn imported_stage_tour_loads_every_selected_layout() -> tenchu_assets::Result<()> {
+    use Origin::*;
+    let disc = std::env::var_os("TENCHU_DISC").unwrap();
+    let assets = crate::startup::open(disc.as_ref())?;
+    let library = Library::load(&assets)?;
+    let catalog = Catalog::new(&library, &assets.stages()?);
+    let mut run = Run::new(Document::default());
+    run.document.sources = Sources {
+        stages: Some([T2, T3].into()),
+        enemies: Some([T1, T2, T3].into()),
+        items: Some([T2, T3].into()),
+    };
+    run.document.rules.stages = Stages::Tour;
+    let mut remaining: BTreeSet<_> = catalog
+        .stages
+        .iter()
+        .map(|s| s.0)
+        .filter(|&id| catalog.source.stage_game(id) != T1)
+        .collect();
+    assert!(!remaining.is_empty());
+    while !remaining.is_empty() {
+        let plan = run.plan(&catalog)?;
+        assert!(remaining.remove(&plan.mission));
+        let (mut game, _) = run
+            .load(&assets, &library)
+            .map_err(|e| format!("stage {}: {e}", plan.mission))?;
+        game.step(0)?;
+        run = run.next()?;
+    }
+    Ok(())
+}

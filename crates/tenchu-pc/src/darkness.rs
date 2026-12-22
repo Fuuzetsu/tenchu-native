@@ -159,7 +159,8 @@ mod source;
 pub mod stages;
 #[cfg(not(target_arch = "wasm32"))]
 pub use source::{
-    active, clear_cache, connect, include_models, include_movesets, known_discs, path,
+    active, clear_cache, connect, connected_models, include_models, include_movesets, known_discs,
+    path,
 };
 
 #[cfg(test)]

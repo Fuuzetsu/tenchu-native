@@ -2,7 +2,7 @@ use crate::session::Options;
 use serde::{Deserialize, Serialize};
 use tenchu_assets::Result;
 
-pub const VERSION: u16 = 6;
+pub const VERSION: u16 = 7;
 pub const CHAT_LIMIT: usize = 1024;
 
 pub const PACKET_LIMIT: usize = 64 * 1024;
@@ -29,6 +29,13 @@ impl Title {
         if self == Self::Gaisen {
             return configuration.validate();
         }
+        if let Some(run) = &configuration.randomizer {
+            run.document.validate_format()?;
+            if self != Self::Tenchu2 || run.document.source()? != crate::randomizer::Source::Tenchu2
+            {
+                return Err("The randomizer must match the room's game".into());
+            }
+        }
         if configuration.players != 2 || configuration.delay > 12 {
             return Err("This game requires two players and 0–12 ticks of input delay".into());
         }
@@ -36,8 +43,10 @@ impl Title {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Configuration {
+    #[serde(default)]
+    pub randomizer: Option<std::sync::Arc<crate::randomizer::Run>>,
     pub options: Options,
     pub players: u16,
     pub seed: u32,
@@ -52,6 +61,7 @@ pub struct Configuration {
 impl Default for Configuration {
     fn default() -> Self {
         Self {
+            randomizer: None,
             options: Options::default(),
             players: 4,
             seed: 1,
@@ -68,24 +78,84 @@ impl Default for Configuration {
 }
 
 impl Configuration {
+    pub fn mission_label(&self) -> String {
+        self.randomizer.as_ref().map_or_else(
+            || format!("Mission {}", self.options.mission),
+            |run| {
+                format!(
+                    "Randomizer · roll {} · {}",
+                    u64::from(run.round) + 1,
+                    run.document.fingerprint()
+                )
+            },
+        )
+    }
+
+    pub fn next_mission(&self) -> Result<Option<Self>> {
+        let mut next = self.clone();
+        if let Some(run) = &self.randomizer {
+            next.randomizer = Some(run.next()?.into());
+        } else if self.options.mission < 10 {
+            next.options.mission += 1;
+        } else {
+            return Ok(None);
+        }
+        Ok(Some(next))
+    }
+
+    #[cfg(any(test, not(target_arch = "wasm32")))]
     pub fn load(
         &self,
         assets: &tenchu_assets::game::GameAssets<crate::source::DiscSource>,
     ) -> Result<tenchu_core::game::Game> {
+        self.load_mission(assets).map(|(game, _)| game)
+    }
+
+    pub(super) fn load_mission(
+        &self,
+        assets: &tenchu_assets::game::GameAssets<crate::source::DiscSource>,
+    ) -> Result<(tenchu_core::game::Game, Option<crate::randomizer::Plan>)> {
         self.validate()?;
-        let mut game = self
-            .options
-            .load_equipped(assets, self.seed, self.inventory)?;
-        self.simulation.apply(&mut game, assets)?;
+        let mut simulation = self.simulation;
+        let (mut game, plan) = if let Some(run) = &self.randomizer {
+            let library = crate::visuals::appearance::library::Library::load(assets)?;
+            let (game, plan) = run.load(assets, &library)?;
+            simulation.keep_enemies_active = run.document.rules.keep_active;
+            simulation.sight_percent = plan.sight;
+            (game, Some(plan))
+        } else {
+            (
+                self.options
+                    .load_equipped(assets, self.seed, self.inventory)?,
+                None,
+            )
+        };
+        simulation.apply(&mut game, assets)?;
         game.enable_coop(usize::from(self.players))?;
+        if let Some(health) = plan.as_ref().and_then(|p| p.health) {
+            for slot in 1..game.player_count() {
+                let id = game.player_actor(slot).ok_or("Missing co-op player")?;
+                let actor = game.roster.get_mut(id);
+                actor.max_health = health as i16;
+                actor.health = health as i16;
+            }
+        }
         game.roster.coop_rules = Some(self.coop);
         game.configure_arena(self.arena)?;
-        Ok(game)
+        Ok((game, plan))
     }
 
     pub fn validate(&self) -> Result<()> {
+        if let Some(run) = &self.randomizer {
+            run.document.validate_format()?;
+            if run.document.source()? != crate::randomizer::Source::Gaisen
+                || self.arena.mode != tenchu_core::game::arena::Mode::Coop
+            {
+                return Err("Use a Gaisen randomizer with co-op missions".into());
+            }
+        }
         if !(1..=PLAYER_LIMIT).contains(&self.players)
-            || self.options.mission > 10
+            || self.randomizer.is_none() && self.options.mission > 10
             || !(0..=1).contains(&self.options.character)
             || self.options.layout > 3
             || self.delay > 6
@@ -189,7 +259,7 @@ pub enum ServerMessage {
         history: Vec<LogEntry>,
     },
     Log(LogEntry),
-    Lobby(Lobby),
+    Lobby(Box<Lobby>),
     Start {
         epoch: u32,
     },

@@ -11,6 +11,8 @@ pub struct Document {
     pub version: u8,
     pub seed: String,
     pub rules: Rules,
+    #[serde(default, skip_serializing_if = "super::Sources::original")]
+    pub sources: super::Sources,
 }
 
 impl Default for Document {
@@ -20,6 +22,7 @@ impl Default for Document {
             version: 1,
             seed: "morning-ninja".into(),
             rules: Rules::default(),
+            sources: Default::default(),
         }
     }
 }
@@ -295,6 +298,28 @@ impl Document {
             return Err("This seed is for the other game. Open its randomizer to use it.".into());
         }
         let r = &self.rules;
+        for &game in self.sources.stages.iter().flatten() {
+            if !catalog
+                .stages
+                .iter()
+                .any(|s| source.stage_game(s.0) == game)
+            {
+                return Err(format!(
+                    "{} stages unavailable. Check connected discs and the host game.",
+                    game.label()
+                ));
+            }
+        }
+        if r.enemies != Enemies::Original {
+            for &game in self.sources.enemies.iter().flatten() {
+                if !catalog.actors.iter().any(|a| a.enemy && a.game() == game) {
+                    return Err(format!(
+                        "{} enemies unavailable. Check connected discs and the host game.",
+                        game.label()
+                    ));
+                }
+            }
+        }
         if !catalog.stages.iter().any(|stage| stage.0 == r.mission)
             || r.layout > 3
             || r.character < 0
@@ -312,9 +337,11 @@ impl Document {
         {
             return Err("The blacklist contains an unknown stage or item".into());
         }
-        if r.blocked_stages.len() == catalog.stages.len()
-            || r.stages == Stages::Chosen && r.blocked_stages.contains(&r.mission)
-        {
+        if !catalog.stages.iter().any(|&(id, _)| {
+            self.sources.stage(source, id)
+                && !r.blocked_stages.contains(&id)
+                && (r.stages != Stages::Chosen || id == r.mission)
+        }) {
             return Err("Allow at least one stage, including the chosen stage".into());
         }
         if source.darkness() {
@@ -333,6 +360,7 @@ impl Document {
             }
             if !catalog.stages.iter().any(|(stage, _)| {
                 (r.stages != Stages::Chosen || *stage == r.mission)
+                    && self.sources.stage(source, *stage)
                     && r.allows_stage(source, *stage)
             }) {
                 return Err("Allow a mission played by one of the selected protagonists.".into());
@@ -349,7 +377,13 @@ impl Document {
             {
                 return Err(format!("The {name} blacklist contains an unknown model ID"));
             }
-            if needed && pool.choices_for(catalog, enemy).is_empty() {
+            if needed
+                && (if enemy {
+                    self.enemies(catalog).is_empty()
+                } else {
+                    pool.choices(catalog).is_empty()
+                })
+            {
                 return Err(format!("Allow at least one {name} model"));
             }
         }
@@ -377,6 +411,9 @@ impl Document {
         let (types, quantity) = source.limits();
         r.item_types.validate("Item types", 0, types)?;
         r.item_count.validate("Item quantity", 1, quantity)?;
+        if self.sources.items.as_ref().is_some_and(|s| s.is_empty()) {
+            return Err("Select at least one game for items".into());
+        }
         if r.keep_grapple && r.blocked_items.contains(&0) {
             return Err("Allow the grappling hook or turn off Guaranteed grapple".into());
         }
@@ -384,6 +421,7 @@ impl Document {
             if source.darkness()
                 && !catalog.stages.iter().any(|&(stage, _)| {
                     (r.stages != Stages::Chosen || stage == r.mission)
+                        && self.sources.stage(source, stage)
                         && r.allows_stage(source, stage)
                         && (r.player != Player::Chosen || hero == r.character)
                         && r.heroes(source, stage).any(|h| h == hero)
@@ -391,10 +429,9 @@ impl Document {
             {
                 continue;
             }
-            let allowed = source
-                .items()
-                .map(|(id, _)| id)
-                .filter(|&id| !r.blocked_items.contains(&id) && source.allows_extra(hero, id))
+            let allowed = self
+                .items(source)
+                .filter(|&id| source.allows_extra(hero, id))
                 .collect::<Vec<_>>();
             if r.equipment
                 && usize::from(r.item_types.min)

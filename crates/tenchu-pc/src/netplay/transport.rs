@@ -36,8 +36,8 @@ impl Link {
         if !protocol::valid_name(&name) {
             return Err("Use a player name of 1–24 characters".into());
         }
-        if let Some(config) = create {
-            title.validate(&config)?;
+        if let Some(config) = &create {
+            title.validate(config)?;
         }
         if !(url.starts_with("ws://") || url.starts_with("wss://")) {
             return Err("Relay address must start with ws:// or wss://".into());

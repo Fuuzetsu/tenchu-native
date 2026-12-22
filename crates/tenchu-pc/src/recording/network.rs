@@ -123,7 +123,7 @@ impl Capture {
         }
         let data = Recording {
             format: 1,
-            configuration: self.recording.configuration,
+            configuration: self.recording.configuration.clone(),
             names: self.recording.names.clone(),
             frames: self.recording.frames[..end].to_vec(),
             checksums: self

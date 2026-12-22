@@ -22,6 +22,36 @@ blacklists. Uncheck entries to exclude them. Stages and items have their own
 blacklists. Searching only filters the list; it never changes eligibility.
 Empty pools and contradictory rules produce an explanation before launch.
 
+## Choose games for each pool
+
+Open **F6** and connect the discs on each device. Start in Gaisen (T1) or
+Japanese Tenchu 2 (T2). This game runs the simulation. Open **F7** and choose
+games separately on **Stages**, **Enemies** and **Items**. A number beside
+each game shows how many entries it supplies before exclusions.
+
+For example, to play a tour of T2 and T3 maps with guards from all three
+games and T1 equipment, choose **Shuffled tour (no repeats)**, check **T2**
+and **T3** on Stages and clear **T1**. On Enemies, select independent rolls,
+check all three games and leave Guards enabled. On Items, leave only **T1**
+checked. Check the preview, then start. **Reset sources** restores just the
+current tab's original game choices. Existing seed documents keep their
+original pools. Exclusions still apply within each selected pool.
+
+| Pool | What changes |
+| --- | --- |
+| Stages | T1 can import T2 Japanese or European areas. Native T2 can import T1 missions. Both can use maps from the active T3 disc, Return from Darkness or Wrath of Heaven. T2 areas in T1 and T3 maps in either game are free-play sandboxes. Use **Next roll** to leave them. |
+| Enemies | Select which games supply replacement bodies. T1 and T2 use the existing actor importers. T3 humanoid guards use disc models with compatible guard behavior and animations in the host game. Original enemies and protected story slots keep their existing rules. |
+| Items | Each game contributes the actions its inventory shares with the host. For example, T2 items in T1 allow sleeping gas and exclude the ninja dog. Shared items appear once. The host supplies the visuals, effects, controls and limits. Items unique to one game require that host. The same filter covers randomized ordinary pickups. |
+
+Native T2 uses Gaisen as the bridge for T3 imports. Connect both discs for
+those combinations. Browser play has no secondary disc imports. The dedicated
+RFD campaign uses its own missions and guard profiles and can filter its
+items by game. For mixed maps or guards, open F7 in T1 or native T2.
+
+To play a roll with friends, [host a co-op room from an active run](network-multiplayer.md#randomized-co-op).
+
+## Sharing and retrying
+
 **Share seed → Export setup / copy** produces a JSON document containing the seed,
 all rules and exclusions, the algorithm version and the zero-based roll index.
 Paste it into the same tab and click **Import**, or use the native file buttons.

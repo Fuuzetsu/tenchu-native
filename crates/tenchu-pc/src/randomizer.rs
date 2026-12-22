@@ -2,8 +2,12 @@ mod config;
 #[cfg(not(target_arch = "wasm32"))]
 mod darkness;
 mod generate;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod imports;
 mod menu;
 mod random;
+mod sources;
+pub use sources::{Game as Origin, Sources};
 #[cfg(test)]
 mod tests;
 
@@ -221,11 +225,18 @@ impl Catalog {
             .map(|s| (s.order as usize, s.name.clone()))
             .collect();
         stages.sort_by_key(|s| s.0);
-        Self {
+        let catalog = Self {
             source: Source::Gaisen,
             actors,
             stages,
-        }
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        let catalog = {
+            let mut catalog = catalog;
+            catalog.add_imports(library);
+            catalog
+        };
+        catalog
     }
 
     pub fn name(&self, id: &str) -> &str {

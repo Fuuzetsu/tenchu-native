@@ -55,6 +55,8 @@ pub struct Native {
 
 #[derive(Default)]
 pub struct Library {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) imports: std::sync::OnceLock<crate::randomizer::imports::Imports>,
     pub bodies: Vec<Body>,
     pub extra_movesets: Vec<Body>,
     gaisen_variants: Vec<Body>,
@@ -79,6 +81,10 @@ impl Library {
     }
 
     pub fn get(&self, id: &str) -> Option<&Body> {
+        #[cfg(not(target_arch = "wasm32"))]
+        if id.starts_with("rfd/") || id.starts_with("woh/") {
+            return self.imports.get()?.guards.iter().find(|body| body.id == id);
+        }
         self.aliases
             .get(id)
             .map(|&index| &self.bodies[index])
@@ -498,7 +504,11 @@ impl Body {
                 let id = self
                     .character
                     .as_ref()
-                    .filter(|_| !self.is_tenchu2() && !self.resource.starts_with("demo/"))
+                    .filter(|_| {
+                        !self.is_tenchu2()
+                            && !self.resource.starts_with("demo/")
+                            && !self.resource.starts_with("player/")
+                    })
                     .map_or_else(
                         || format!("{}/{i}", self.resource),
                         |c| format!("actors/{:04x}/{i}", c.kind),

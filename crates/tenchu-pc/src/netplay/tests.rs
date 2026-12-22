@@ -83,12 +83,33 @@ fn departure_during_initial_sync_does_not_rollback_an_unsimulated_frame() {
 }
 
 fn exercise(players: u16, faults: relay::Faults) {
+    exercise_room(players, faults, None);
+}
+
+#[test]
+#[ignore = "requires Gaisen, Japanese T2 and Xbox resource discs"]
+fn mixed_sources_rollback_matches_local_replay() {
+    use crate::randomizer::{Document, Origin::*, Run, Sources};
+    let mut doc = Document {
+        sources: Sources {
+            stages: Some([T2, T3].into()),
+            enemies: Some([T3].into()),
+            items: Some([T1, T2].into()),
+        },
+        ..Default::default()
+    };
+    doc.rules.mission = 209;
+    exercise_room(2, relay::Faults::default(), Some(Run::new(doc)));
+}
+
+fn exercise_room(players: u16, faults: relay::Faults, run: Option<crate::randomizer::Run>) {
     let source = std::env::var_os("TENCHU_DISC").expect("Set TENCHU_DISC");
     let assets = GameAssets::open(crate::source::open_disc(source.as_ref()).unwrap()).unwrap();
     let relay = relay::Relay::start("127.0.0.1:0", faults).unwrap();
     let url = format!("ws://{}", relay.address);
     let configuration = Configuration {
         players,
+        randomizer: run.map(Into::into),
         ..Configuration::default()
     };
     let mut host = Client::connect_for(
@@ -96,7 +117,7 @@ fn exercise(players: u16, faults: relay::Faults) {
         &url,
         "fixture".into(),
         "Host".into(),
-        Some(configuration),
+        Some(configuration.clone()),
         || {},
     )
     .unwrap();
@@ -147,12 +168,20 @@ fn exercise(players: u16, faults: relay::Faults) {
         assert!(Instant::now() < deadline, "network fixture timed out");
         thread::sleep(Duration::from_millis(1));
     }
-    let mut reference = configuration.options.load(&assets).unwrap();
-    configuration
-        .simulation
-        .apply(&mut reference, &assets)
-        .unwrap();
-    reference.enable_coop(usize::from(players)).unwrap();
+    let mut reference = configuration.load(&assets).unwrap();
+    if let Some(run) = &configuration.randomizer {
+        for (client, _) in &clients {
+            let plan = client.plan.as_ref().unwrap();
+            assert_eq!(plan.mission, run.document.rules.mission);
+            assert_eq!(
+                reference
+                    .roster
+                    .get(reference.player_actor(1).unwrap())
+                    .health as u16,
+                plan.health.unwrap()
+            );
+        }
+    }
     for frame in 0..240 {
         let commands = (0..players)
             .map(|slot| {
@@ -292,4 +321,40 @@ fn paired_clients_detect_different_states_during_play() -> Result<()> {
         assert!(Instant::now() < deadline, "{frames:?}");
         thread::sleep(Duration::from_millis(1));
     }
+}
+
+#[test]
+fn mixed_sources_room_preserves_rules_and_advances_only_the_roll() -> Result<()> {
+    use crate::randomizer::{Document, Origin::*, Run, Source, Sources, Stages};
+    for (title, source) in [
+        (protocol::Title::Gaisen, Source::Gaisen),
+        (protocol::Title::Tenchu2, Source::Tenchu2),
+    ] {
+        let mut doc = Document::for_source(source);
+        doc.sources = Sources {
+            stages: Some([T2, T3].into()),
+            enemies: Some([T1, T2, T3].into()),
+            items: Some([T1].into()),
+        };
+        doc.rules.stages = Stages::Tour;
+        let run = Run::new(doc);
+        let host = Configuration {
+            players: 2,
+            randomizer: Some(run.clone().into()),
+            ..Default::default()
+        };
+        title.validate(&host)?;
+        assert!(protocol::Title::Darkness.validate(&host).is_err());
+        assert_eq!(
+            protocol::Title::Tenchu2.validate(&host).is_ok(),
+            title == protocol::Title::Tenchu2
+        );
+        let guest: Configuration = protocol::decode(&protocol::encode(&host)?)?;
+        assert_eq!(guest, host);
+        let next = guest.next_mission()?.unwrap();
+        assert_eq!(next.randomizer.as_deref(), Some(&run.next()?));
+        assert_eq!(guest.randomizer.as_deref(), Some(&run));
+        assert_eq!(next.options, host.options);
+    }
+    Ok(())
 }

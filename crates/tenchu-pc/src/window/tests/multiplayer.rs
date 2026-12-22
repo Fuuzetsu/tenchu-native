@@ -183,6 +183,7 @@ fn departure_lifecycle(mode: tenchu_core::game::arena::Mode) {
                         .as_ref()
                         .unwrap()
                         .assignment
+                        .as_ref()
                         .unwrap()
                         .0
                 })
@@ -653,7 +654,7 @@ fn arena_modes_share_teams_chat_scores_and_direct_mission_switches() {
         }
         for app in &apps {
             let client = app.multiplayer.client.as_ref().unwrap();
-            assert_eq!(client.assignment.unwrap().1.arena.mode, mode);
+            assert_eq!(client.assignment.as_ref().unwrap().1.arena.mode, mode);
             if mode != Mode::Coop {
                 let state = &app.campaign.game.roster.arena.as_ref().unwrap().summary;
                 for (slot, name) in client.names.iter().enumerate() {
@@ -720,4 +721,89 @@ fn direct_invite_carries_the_group_between_missions_and_closes_with_the_host() {
     for (app, original) in apps.iter().zip(offline) {
         assert_eq!(postcard::to_allocvec(&app.campaign.game).unwrap(), original);
     }
+}
+
+#[test]
+#[ignore = "requires Gaisen, Japanese T2 and Xbox resource discs"]
+fn mixed_sources_lobby_retries_advances_and_restores_offline_games() -> tenchu_assets::Result<()> {
+    use super::super::multiplayer::Event;
+    use crate::randomizer::{Catalog, Document, Origin::*, Run, Sources, Stages};
+    let relay = Relay::start("127.0.0.1:0", Faults::default())?;
+    let mut apps = [
+        application(Options::default()),
+        application(Options::default()),
+    ];
+    let host = &mut apps[0];
+    let library = crate::visuals::appearance::library::Library::load(&host.assets)?;
+    let catalog = Catalog::new(&library, &host.assets.stages()?);
+    let mut run = Run::new(Document::default());
+    run.document.sources = Sources {
+        stages: Some([T2, T3].into()),
+        enemies: Some([T3].into()),
+        items: Some([T1, T2].into()),
+    };
+    run.document.rules.stages = Stages::Tour;
+    run.document.rules.blocked_stages = catalog
+        .stages
+        .iter()
+        .map(|s| s.0)
+        .filter(|&id| !matches!(id, 209 | 1000))
+        .collect();
+    host.campaign
+        .start_randomizer(run.clone(), &host.assets, &library)?;
+    let original = apps
+        .each_ref()
+        .map(|app| postcard::to_allocvec(&app.campaign.game).unwrap());
+    let join = |host: bool| Launch {
+        relay: format!("ws://{}", relay.address),
+        room: "mixed".into(),
+        name: Some(if host { "Host" } else { "Guest" }.into()),
+        auto_start: false,
+        create: host.then(|| Configuration {
+            players: 2,
+            ..Default::default()
+        }),
+    };
+    apps[0].start_multiplayer(join(true));
+    pump_until(&mut apps[..1], "create randomized room", |a| in_lobby(a, 1));
+    apps[1].start_multiplayer(join(false));
+    pump_until(&mut apps, "join randomized room", |a| in_lobby(a, 2));
+    let mut epoch = 0;
+    for (event, expected) in [
+        (Event::Start, &run),
+        (Event::Retry, &run),
+        (Event::Next, &run.next()?),
+    ] {
+        apps[0].multiplayer_action(event);
+        pump_until(&mut apps, "roll transition", |a| {
+            running(a, 8)
+                && a.iter().all(|app| {
+                    app.multiplayer
+                        .client
+                        .as_ref()
+                        .unwrap()
+                        .lobby
+                        .as_ref()
+                        .unwrap()
+                        .epoch
+                        > epoch
+                })
+        });
+        let plan = expected.plan(&catalog)?;
+        for app in &apps {
+            let client = app.multiplayer.client.as_ref().unwrap();
+            assert_eq!(client.plan.as_ref(), Some(&plan));
+            assert_eq!(app.campaign.options.mission, plan.mission);
+            assert_eq!(
+                client.assignment.as_ref().unwrap().1.randomizer.as_deref(),
+                Some(expected)
+            );
+            epoch = client.lobby.as_ref().unwrap().epoch;
+        }
+    }
+    for (app, original) in apps.iter_mut().zip(original) {
+        app.multiplayer_action(Event::Leave);
+        assert!(postcard::to_allocvec(&app.campaign.game).unwrap() == original);
+    }
+    Ok(())
 }

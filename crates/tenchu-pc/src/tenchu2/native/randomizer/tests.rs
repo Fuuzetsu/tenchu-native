@@ -248,6 +248,9 @@ fn native_randomizer_catalog_starts_and_cross_stage_states() {
     for &mission in &missions {
         let mut run = Run::new(Document::for_source(Source::Tenchu2));
         run.document.rules.mission = mission;
+        if Source::Tenchu2.stage_game(mission) == crate::randomizer::Origin::T3 {
+            run.document.sources.stages = Some([crate::randomizer::Origin::T3].into());
+        }
         run.document.rules.blocked_stages.clear();
         run.document.rules.protect_story = false;
         run.document.rules.replace_civilians = true;
@@ -298,7 +301,7 @@ fn native_randomizer_catalog_starts_and_cross_stage_states() {
             playback.capture_state().unwrap() == continued,
             "mission {mission} continuation"
         );
-        if matches!(mission, 1 | 12 | 101 | 104) {
+        if matches!(mission, 1 | 12 | 101 | 104 | 1000 | 1100) {
             saved.push((mission, checkpoint));
         }
     }

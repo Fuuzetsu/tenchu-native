@@ -79,7 +79,7 @@ impl Room {
             epoch: self.epoch,
             phase: self.phase,
             capacity: self.peers.len() as u16,
-            configuration: self.configuration,
+            configuration: self.configuration.clone(),
             members: self
                 .peers
                 .iter()
@@ -100,7 +100,7 @@ impl Room {
     }
 
     fn publish(&self) {
-        self.broadcast(|| ServerMessage::Lobby(self.snapshot()));
+        self.broadcast(|| ServerMessage::Lobby(Box::new(self.snapshot())));
     }
 
     fn lobby(&mut self, notice: Option<String>) {
@@ -166,7 +166,7 @@ impl Hub {
                 room.clone(),
                 Room {
                     title,
-                    configuration,
+                    configuration: configuration.clone(),
                     build: build.clone(),
                     peers: (0..configuration.players).map(|_| None).collect(),
                     phase: protocol::Phase::Lobby,
@@ -311,10 +311,12 @@ impl Hub {
                                 ) << dense)
                             });
                     format!(
-                        "{name} started {} · mission {}",
+                        "{name} started {} · {}",
                         state.configuration.arena.mode.name(),
-                        state.configuration.options.mission
+                        state.configuration.mission_label()
                     )
+                } else if state.configuration.randomizer.is_some() {
+                    format!("{name} started {}", state.configuration.mission_label())
                 } else {
                     format!("{name} started {}", state.title.name())
                 };

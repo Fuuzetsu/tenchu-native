@@ -1072,8 +1072,15 @@ impl Models {
                     source.hero_part = crate::visuals::heroes::part(id);
                 }
             }
-            let mut meshes = build(&model.vram, model_sources, graphics)?;
-            meshes.skin(&model.parts);
+            let mut meshes = if let Some(meshes) =
+                Meshes::resource_actor(&model.vram, &model_sources, &model.parts, graphics, true)?
+            {
+                meshes
+            } else {
+                let mut meshes = build(&model.vram, model_sources, graphics)?;
+                meshes.skin(&model.parts);
+                meshes
+            };
             renderer.bind_meshes(&mut meshes);
             bodies.insert(name.clone(), meshes);
         }

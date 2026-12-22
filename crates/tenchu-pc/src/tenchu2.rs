@@ -182,6 +182,15 @@ impl Sandbox {
     }
 
     pub fn load(&self, assets: &GameAssets<DiscSource>, options: Options) -> Result<Game> {
+        self.load_seeded(assets, options, 1)
+    }
+
+    pub(crate) fn load_seeded(
+        &self,
+        assets: &GameAssets<DiscSource>,
+        options: Options,
+        seed: u32,
+    ) -> Result<Game> {
         let executable = Executable::new(&assets.executable)?;
         let math = Math {
             tables: executable.math_tables()?,
@@ -249,7 +258,7 @@ impl Sandbox {
             mission.stage.start = spawn(&mission, &math)?;
             mission.stage.facing = 0;
         }
-        let mut game = Game::new(mission, &executable, options.character, 1)?;
+        let mut game = Game::new(mission, &executable, options.character, seed)?;
         if self.source_models {
             let actors: Vec<_> = game
                 .roster

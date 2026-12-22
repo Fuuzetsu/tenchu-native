@@ -94,7 +94,7 @@ impl Multiplayer {
                             }
                         } else { match lobby.phase {
                             Phase::Lobby => {
-                                let before = self.configuration;
+                                let before = self.configuration.clone();
                                 mission(ui, &mut self.configuration);
                                 if before != self.configuration { event = Some(Event::Configure); }
                                 ui.horizontal(|ui| {
@@ -104,7 +104,7 @@ impl Multiplayer {
                                 ui.weak("Any player can choose a mission or start. Everyone loads and verifies the same rules before play.");
                             }
                             Phase::Loading => {
-                                ui.label(format!("Loading mission {} · {} / {} ready", lobby.configuration.options.mission, client.waiting.1, client.waiting.0));
+                                ui.label(format!("Loading {} · {} / {} ready", lobby.configuration.mission_label(), client.waiting.1, client.waiting.0));
                                 ui.weak("Waiting for every device to load and verify mission content.");
                                 if ui.button("Cancel loading for everyone").clicked() { event = Some(Event::Lobby); }
                             }
@@ -113,7 +113,7 @@ impl Multiplayer {
                                     match r.outcome() {
                                         tenchu_core::game::events::Outcome::Complete => { ui.heading(self.match_info.as_ref().and_then(|s| s.winner).map_or_else(|| "Mission complete".into(), |winner| winner_label(winner,&client.names))); }
                                         tenchu_core::game::events::Outcome::GameOver => { ui.heading("The team has fallen"); }
-                                        _ => { ui.label(format!("Mission {} · the mission continues with this panel open", lobby.configuration.options.mission)); }
+                                        _ => { ui.label(format!("{} · the mission continues with this panel open", lobby.configuration.mission_label())); }
                                     }
                                     ui.label(format!("{} rollbacks · {} prediction stalls · {} tick prediction window", r.metrics.rollbacks, r.metrics.prediction_stalls, lobby.configuration.prediction));
                                 }
@@ -136,7 +136,7 @@ impl Multiplayer {
                                 }
                                 ui.horizontal_wrapped(|ui| {
                                     if ui.button("Retry mission together").clicked() { event = Some(Event::Retry); }
-                                    if ui.add_enabled(lobby.configuration.options.mission < 10, egui::Button::new("Next stage together")).clicked() { event = Some(Event::Next); }
+                                    if ui.add_enabled(lobby.configuration.randomizer.is_some() || lobby.configuration.options.mission < 10, egui::Button::new(if lobby.configuration.randomizer.is_some() {"Next roll together"} else {"Next stage together"})).clicked() { event = Some(Event::Next); }
                                     if ui.button("Return everyone to lobby").clicked() { event = Some(Event::Lobby); }
                                 });
                                 ui.collapsing("Switch mission / mode now", |ui| {
@@ -144,7 +144,7 @@ impl Multiplayer {
                                     if ui.button("Switch everyone now").clicked() { event = Some(Event::Start); }
                                     ui.weak("Starts a fresh mission with the current group. Scores and equipment reset.");
                                 });
-                                ui.collapsing("Shared mission rules", |ui| { ui.add_enabled_ui(false, |ui| { let mut c = lobby.configuration; mission(ui, &mut c); }); });
+                                ui.collapsing("Shared mission rules", |ui| { ui.add_enabled_ui(false, |ui| { let mut c = lobby.configuration.clone(); mission(ui, &mut c); }); });
                             }
                         }
                         }
@@ -175,6 +175,9 @@ impl Multiplayer {
                         if ui.button("Leave room").clicked() { event = Some(Event::Leave); }
                     });
                 } else {
+                    if self.title!=Title::Darkness {
+                        ui.weak("Hosting from an active F7 run shares its seed and roll. End the run first for a standard room.");
+                    }
                     if let Some(connect) = self.connect_panel(ui, &mut clipboard) {
                         event = Some(connect);
                     }
@@ -201,10 +204,13 @@ fn two_player(
     } else {
         ui.label("Co-op · two ninjas share one mission. Each player controls a hero with a separate camera.");
     }
+    if let Some(run) = &configuration.randomizer {
+        randomizer_summary(ui, run);
+    }
     match lobby.phase {
         Phase::Lobby => {
-            let before = *configuration;
-            if title == Title::Tenchu2 {
+            let before = configuration.clone();
+            if title == Title::Tenchu2 && configuration.randomizer.is_none() {
                 use tenchu_core::ai::Difficulty;
                 let current = &mut configuration.options.mission;
                 egui::ComboBox::from_id_salt("t2-mission")
@@ -257,6 +263,9 @@ fn two_player(
             if ui.button("Restart together").clicked() {
                 event = Some(Event::Retry);
             }
+            if configuration.randomizer.is_some() && ui.button("Next roll together").clicked() {
+                event = Some(Event::Next);
+            }
             if ui.button("Return everyone to lobby").clicked() {
                 event = Some(Event::Lobby);
             }
@@ -265,8 +274,29 @@ fn two_player(
     event
 }
 
+fn randomizer_summary(ui: &mut egui::Ui, run: &crate::randomizer::Run) {
+    ui.strong(format!(
+        "Shared randomizer · {} · Roll {} · {}",
+        run.document.seed,
+        u64::from(run.round) + 1,
+        run.document.fingerprint()
+    ));
+    ui.weak("Each player needs the same source discs. Retry keeps the roll.");
+    ui.collapsing("Seed and sources", |ui| {
+        ui.monospace(run.export());
+    });
+}
+
 fn mission(ui: &mut egui::Ui, configuration: &mut Configuration) {
     let c = configuration;
+    if let Some(run) = &c.randomizer {
+        randomizer_summary(ui, run);
+    } else {
+        mission_options(ui, c);
+    }
+    shared_rules(ui, c);
+}
+fn mission_options(ui: &mut egui::Ui, c: &mut Configuration) {
     let old = c.arena.mode;
     egui::ComboBox::from_id_salt("network-mode")
         .selected_text(c.arena.mode.name())
@@ -376,6 +406,8 @@ fn mission(ui: &mut egui::Ui, configuration: &mut Configuration) {
         ui.label("Layout (0 = random)");
         ui.add(egui::DragValue::new(&mut c.options.layout).range(0..=3));
     });
+}
+fn shared_rules(ui: &mut egui::Ui, c: &mut Configuration) {
     ui.collapsing("Friendly fire and collision", |ui| {
         ui.checkbox(&mut c.coop.melee, "Teammate melee damage and weapon contact");
         ui.checkbox(&mut c.coop.projectiles, "Teammate projectile damage (shuriken, darts)");
@@ -390,8 +422,10 @@ fn mission(ui: &mut egui::Ui, configuration: &mut Configuration) {
     });
     ui.collapsing("Gameplay rules (shared)", |ui| {
         let s = &mut c.simulation;
+        if c.randomizer.is_none(){
         ui.checkbox(&mut s.keep_enemies_active, "Keep all enemies active");
         ui.horizontal(|ui| { ui.label("Enemy sight %"); ui.add(egui::DragValue::new(&mut s.sight_percent).range(0..=400)); });
+        }
         ui.checkbox(&mut s.independent_attacks, "Independent enemy attacks");
         ui.checkbox(&mut s.quick_shuriken_dodge, "Quick shuriken dodge");
         ui.checkbox(&mut s.strict_corpse_sight, "Strict corpse sight");
@@ -410,49 +444,53 @@ fn mission(ui: &mut egui::Ui, configuration: &mut Configuration) {
         ui.weak("Use my gameplay settings also copies bleeding, dismemberment, sheathing, execution, escalation and reinforcement tuning. Character/weapon replacements, imported movesets, debug edits and campaign saves are unavailable in rooms. Graphics, audio and camera preferences stay local.");
         ui.collapsing("Complete rule values", |ui| { if let Ok(text) = serde_json::to_string_pretty(s) { ui.monospace(text); } });
     });
-    ui.collapsing("Starting equipment (each player)", |ui| {
-        egui::Grid::new("network-equipment")
-            .num_columns(4)
-            .show(ui, |ui| {
-                for (id, name) in [
-                    "Grapple",
-                    "Shuriken",
-                    "Caltrops",
-                    "Medicine",
-                    "Grenade",
-                    "Smoke bomb",
-                    "Mine",
-                    "Poisoned food",
-                    "Colored rice",
-                    "Sleeping gas",
-                    "Resurrection",
-                    "Disguise",
-                    "Protection charm",
-                    "Speed scroll",
-                    "Decoy",
-                    "Darts",
-                    "Dog",
-                    "Fire breath",
-                    "Flute",
-                    "Armor",
-                ]
-                .iter()
-                .enumerate()
-                {
-                    ui.label(*name);
-                    ui.add(egui::DragValue::new(&mut c.inventory[id]).range(0..=255));
-                    if id % 2 == 1 {
-                        ui.end_row();
+    if c.randomizer.is_none() {
+        ui.collapsing("Starting equipment (each player)", |ui| {
+            egui::Grid::new("network-equipment")
+                .num_columns(4)
+                .show(ui, |ui| {
+                    for (id, name) in [
+                        "Grapple",
+                        "Shuriken",
+                        "Caltrops",
+                        "Medicine",
+                        "Grenade",
+                        "Smoke bomb",
+                        "Mine",
+                        "Poisoned food",
+                        "Colored rice",
+                        "Sleeping gas",
+                        "Resurrection",
+                        "Disguise",
+                        "Protection charm",
+                        "Speed scroll",
+                        "Decoy",
+                        "Darts",
+                        "Dog",
+                        "Fire breath",
+                        "Flute",
+                        "Armor",
+                    ]
+                    .iter()
+                    .enumerate()
+                    {
+                        ui.label(*name);
+                        ui.add(egui::DragValue::new(&mut c.inventory[id]).range(0..=255));
+                        if id % 2 == 1 {
+                            ui.end_row();
+                        }
                     }
-                }
-            });
-        ui.weak("255 = unlimited. Equipment is replenished at each stage or retry.");
-    });
-    ui.collapsing("Session timing", |ui| {
-        ui.horizontal(|ui| {
-            ui.label("Seed");
-            ui.add(egui::DragValue::new(&mut c.seed));
+                });
+            ui.weak("255 = unlimited. Equipment is replenished at each stage or retry.");
         });
+    }
+    ui.collapsing("Session timing", |ui| {
+        if c.randomizer.is_none() {
+            ui.horizontal(|ui| {
+                ui.label("Seed");
+                ui.add(egui::DragValue::new(&mut c.seed));
+            });
+        }
         ui.horizontal(|ui| {
             ui.label("Input delay (ticks)");
             ui.add(egui::DragValue::new(&mut c.delay).range(0..=6));

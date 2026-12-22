@@ -37,7 +37,10 @@ pub fn import_actor(
         &behavior.clips,
         body.vram.clone(),
     )?;
-    if body.is_tenchu2() || body.resource.starts_with("demo/") {
+    if body.is_tenchu2()
+        || body.resource.starts_with("demo/")
+        || body.resource.starts_with("player/")
+    {
         Arc::make_mut(&mut mission.imported_models)
             .get_mut(&actor.model)
             .unwrap()

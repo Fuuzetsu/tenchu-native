@@ -14,6 +14,7 @@ use tenchu_core::{ai::Difficulty, game::Game};
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Run {
+    #[serde(with = "super::sources::wire")]
     pub document: Document,
     pub round: u32,
 }
@@ -71,7 +72,7 @@ impl Run {
         let mut stages: Vec<_> = catalog
             .stages
             .iter()
-            .filter(|s| rules.allows_stage(source, s.0))
+            .filter(|s| document.sources.stage(source, s.0) && rules.allows_stage(source, s.0))
             .map(|s| s.0)
             .collect();
         let mission = match rules.stages {
@@ -104,10 +105,9 @@ impl Run {
         };
         let mut inventory = vec![0; source.item_names().len()];
         if rules.equipment {
-            let mut choices: Vec<_> = source
-                .items()
-                .map(|(id, _)| id)
-                .filter(|i| !rules.blocked_items.contains(i) && (*i != 0 || !rules.keep_grapple))
+            let mut choices: Vec<_> = document
+                .items(source)
+                .filter(|i| *i != 0 || !rules.keep_grapple)
                 .collect();
             random("item-choice").shuffle(&mut choices);
             // Keep the seed's ordering for every compatible item.
@@ -142,8 +142,10 @@ impl Run {
             } else {
                 inventory[..4].copy_from_slice(&[0, 10, 5, 2]);
             }
-            for &item in &rules.blocked_items {
-                inventory[item] = 0;
+            for (id, amount) in inventory.iter_mut().enumerate() {
+                if rules.blocked_items.contains(&id) || !document.sources.item(source, id) {
+                    *amount = 0;
+                }
             }
         }
         if rules.keep_grapple {
@@ -176,39 +178,22 @@ impl Run {
         let language = self.document.rules.language.game();
         let catalog = Catalog::new(library, &assets.stages()?);
         let plan = self.plan(&catalog)?;
-        let stage = assets
-            .stages()?
-            .into_iter()
-            .find(|s| s.order == plan.mission as i32)
-            .ok_or("Unknown mission")?;
-        let mut mission = MissionAssets::load_equipped(
-            assets,
-            stage.id,
-            plan.character,
-            plan.layout,
-            language,
-            plan.inventory[19],
-        )?;
         let rules = &self.document.rules;
-        if rules.pickups {
-            let pool: Vec<_> = (1..19)
-                .filter(|i| !rules.blocked_items.contains(i))
-                .collect();
-            for (i, item) in mission.pickups.iter_mut().enumerate() {
-                if item.kind < 19 {
-                    item.kind = pool[self
-                        .document
-                        .random(self.round, "pickup", i as u32)
-                        .index(pool.len())];
-                }
+        let mut game = if plan.mission < super::sources::T2_JP {
+            self.gaisen_mission(assets, &plan, language)?
+        } else {
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                super::imports::imported_game(
+                    assets,
+                    &plan,
+                    language,
+                    rules.enemies == Enemies::Original,
+                )?
             }
-        }
-        let mut game = Game::new(
-            mission,
-            &Executable::new(&assets.executable)?,
-            plan.character,
-            plan.seed,
-        )?;
+            #[cfg(target_arch = "wasm32")]
+            return Err("Imported maps require the native game".into());
+        };
         game.intelligence.difficulty = plan.options(language).difficulty;
         game.intelligence.sight_percent = plan.sight;
         game.roster.keep_all_active = rules.keep_active;
@@ -236,9 +221,52 @@ impl Run {
         Ok((game, plan))
     }
 
+    fn gaisen_mission(
+        &self,
+        assets: &GameAssets<DiscSource>,
+        plan: &Plan,
+        language: Language,
+    ) -> Result<Game> {
+        let rules = &self.document.rules;
+        let stage = assets
+            .stages()?
+            .into_iter()
+            .find(|s| s.order == plan.mission as i32)
+            .ok_or("Unknown mission")?;
+        let mut mission = MissionAssets::load_equipped(
+            assets,
+            stage.id,
+            plan.character,
+            plan.layout,
+            language,
+            plan.inventory[19],
+        )?;
+        if rules.pickups {
+            let pool: Vec<_> = self
+                .document
+                .items(Source::Gaisen)
+                .filter(|&id| Source::Gaisen.consumable(id))
+                .collect();
+            for (i, item) in mission.pickups.iter_mut().enumerate() {
+                if item.kind < 19 {
+                    item.kind = pool[self
+                        .document
+                        .random(self.round, "pickup", i as u32)
+                        .index(pool.len())];
+                }
+            }
+        }
+        Game::new(
+            mission,
+            &Executable::new(&assets.executable)?,
+            plan.character,
+            plan.seed,
+        )
+    }
+
     fn enemies(&self, game: &mut Game, library: &Library, catalog: &Catalog) -> Result<()> {
         let rules = &self.document.rules;
-        let pool = rules.enemy_pool.choices_for(catalog, true);
+        let pool = self.document.enemies(catalog);
         let protected: BTreeSet<_> = game
             .mission
             .story

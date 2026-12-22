@@ -12,7 +12,7 @@ checks. Each device runs the game locally.
 | [Return from Darkness](rfd.md) | Two-player Co-op or Versus with the original split screen on both devices | Desktop and Android |
 
 Use one player per device or game process. Rooms reject players who open a
-different game or build. Version 0.59.0 uses protocol 6. Upgrade a standalone
+different game or build. Version 0.68.0 uses protocol 7. Upgrade a standalone
 relay along with the clients, including for Gaisen rooms.
 
 ## Play with friends
@@ -73,6 +73,25 @@ In **Network multiplayer → Use a separate relay**, enter the same address
 **Create lobby** or **Join lobby**. For an HTTPS browser build, expose the
 relay through a TLS reverse proxy and use its `wss://` address. Each client
 connects outward to the relay. Use a private room code and trusted players.
+
+## Randomized co-op
+
+1. On each machine, connect the same game discs in F6, including the same
+   editions for imported maps and guards. Open Gaisen or native Japanese T2
+   on every machine.
+2. The host starts a [randomizer run](randomizer.md#choose-games-for-each-pool)
+   in F7 and creates a room through **F1 → General → Network multiplayer**.
+   Guests join normally. The room shows the seed, roll number and fingerprint.
+3. Start together. Each device rebuilds the roll locally and checks the
+   starting state with the other players. The room shares rules, seed and
+   exclusions. Disc data and offline saves stay on each device.
+4. Use **Retry mission together** (T1) or **Restart together** (T2) to replay
+   the same start. **Next roll together** advances the shared roll, including
+   on imported maps with no mission ending. Leaving restores the offline game.
+
+Gaisen uses co-op mission rules. T2 shares one area at a time. For a regular
+room, end the offline randomizer before hosting. RFD's own split-screen
+multiplayer still follows its original menu.
 
 ## Tenchu 2 and Return from Darkness
 

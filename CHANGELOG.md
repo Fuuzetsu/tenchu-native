@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.66.4 — 2026-12-22
+
 - **Tenchu 2** keeps your **Weapon equipment** choice when Rikimaru, Ayame
   or Tatsumaru drops a weapon in a story scene. The selected blade follows
   the throw and stays on the ground without a spare hilt appearing on the hero.

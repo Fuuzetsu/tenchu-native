@@ -2590,6 +2590,28 @@ cue position, looping short files as needed. An expired cue stays stopped until
 the game requests it again. **Restore disc sound** returns that slot to its
 original music; these preferences do not add data to gameplay saves or replays.
 
+**Regional patrol practice** is available through **F6 → Connect another disc…**.
+Connect Rittai Ninja Katsugeki (Japan) or Stealth Assassins (USA or Europe).
+Select Shinobi Gaisen and Gaisen rules, choose a mission, then use the **Layout**
+list, L2 / R2 or D-pad left and right to cycle through editions and numbered patrols.
+Gaisen remains the default. **Random** draws from that edition's three layouts.
+A retry keeps the chosen layout.
+
+- Stealth Assassins adds three layouts to each of the ten story missions.
+  USA and Europe share the same patrols and scores.
+- Rittai adds three layouts to Missions 1–3 and 7–10. It lacks Missions 4
+  and 5. Only layout 2 is available in Mission 6 because two other layouts
+  place an actor over a gap in Gaisen's terrain.
+- The earlier disc supplies actor placements, facing, behavior and patrol
+  routes. Gaisen provides the map, items, scripts and objectives. Differences
+  in terrain can affect patrols. Enemy replacements and input recording stay
+  off during regional practice.
+- Practice borrows your available inventory. Campaign supplies, unlocks and
+  Continue stay unchanged. F6 and Results show your best by hero, mission,
+  edition and layout. With autosave enabled, scores are kept alongside the current
+  campaign save in `.sa-scores` and `.rittai-scores` files. Confirm at results
+  returns to F6. Replay repeats the same practice mission.
+
 The quick launcher lets you choose character, difficulty, mission and layout. Results
 show the original score/rank, award items and update each character's records.
 Enter advances (or retries training), R replays, and Escape returns to the menu.

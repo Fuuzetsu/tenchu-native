@@ -442,6 +442,23 @@ impl Application {
         {
             return;
         }
+        if let Some(patrols) = &mut self.campaign.patrols {
+            if patrols.pending && self.settings.frontend.auto_save {
+                let save = tenchu_core::progress::save::Save {
+                    progress: patrols.progress.clone(),
+                    ..Default::default()
+                };
+                patrols.pending = false;
+                if let Err(error) = self
+                    .storage
+                    .patrol_scores(patrols.edition)
+                    .and_then(|s| s.write(&save))
+                {
+                    self.pause_error(error);
+                }
+            }
+            return;
+        }
         if let Some(save) = self.campaign.save_request.take() {
             if !self.settings.frontend.auto_save {
                 return;
@@ -525,10 +542,29 @@ impl Application {
         {
             return;
         }
+        if matches!(self.campaign.screen, Screen::Launcher)
+            && matches!(action, Action::Confirm)
+            && self.campaign.cursor == 1
+        {
+            let source = self.tenchu2.patrol_choice(self.campaign.options);
+            self.campaign.patrols = match source
+                .map(|edition| self.storage.load_patrols(edition))
+                .transpose()
+            {
+                Ok(patrols) => patrols,
+                Err(error) => {
+                    self.tenchu2.notice = error;
+                    self.update_view();
+                    return;
+                }
+            };
+            self.campaign.save_request = None;
+        }
         let briefing = matches!(self.campaign.screen, Screen::Results(_))
             && matches!(action, Action::Confirm)
             && !self.campaign.quick_launcher;
         let start = if self.recording_directory.is_some()
+            && self.campaign.patrols.is_none()
             && !self.settings.experiment.persistent()
             && self.debug.sight_percent == 100
             && !self.settings.environment_sight.enabled
@@ -594,7 +630,8 @@ impl Application {
                 } else if reload
                     && self.campaign.playing()
                     && self.recording_directory.is_some()
-                    && (self.settings.experiment.persistent()
+                    && (self.campaign.patrols.is_some()
+                        || self.settings.experiment.persistent()
                         || self.debug.sight_percent != 100
                         || self.settings.environment_sight.enabled
                         || self.settings.keep_enemies_active
@@ -645,6 +682,20 @@ impl Application {
                 self.fault = None;
                 self.controls.clear();
                 self.save();
+                self.update_view();
+            }
+            Err(error)
+                if self.campaign.patrols.is_some()
+                    && matches!(self.campaign.screen, Screen::Inventory(_)) =>
+            {
+                self.campaign.screen = Screen::Launcher;
+                self.campaign.cursor = 1;
+                self.campaign.patrols = None;
+                self.tenchu2.notice = format!("Could not load regional patrols. {error}");
+                self.tenchu2.refresh_discs();
+                if let Some(audio) = &mut self.audio {
+                    audio.screen(&self.campaign.screen);
+                }
                 self.update_view();
             }
             Err(error) => self.pause_error(error),
@@ -1598,6 +1649,15 @@ impl ApplicationHandler for Application {
                     ) {
                         self.settings_action(action);
                     }
+                } else if self.focused
+                    && !self.randomizer.open
+                    && !self.multiplayer.open
+                    && !self.studio.open
+                    && self
+                        .tenchu2
+                        .patrol_trigger(update.menu_pressed, &mut self.campaign)
+                {
+                    self.update_view();
                 } else if self.focused
                     && let Some(command) = controls::gamepad_command(
                         if self.debug.camera.is_some() {

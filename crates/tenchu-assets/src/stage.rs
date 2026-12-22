@@ -192,6 +192,18 @@ impl MissionAssets {
         language: crate::script::Language,
         armour: u8,
     ) -> Result<Self> {
+        Self::load_with_patrols(game, id, character, layout, language, armour, None)
+    }
+
+    pub fn load_with_patrols<S: ReadAt>(
+        game: &GameAssets<S>,
+        id: usize,
+        character: i16,
+        layout: usize,
+        language: crate::script::Language,
+        armour: u8,
+        source: Option<&crate::tenchu1::Resources<'_, S>>,
+    ) -> Result<Self> {
         if !(0..=1).contains(&character) || layout > 3 {
             return Err("Invalid character or layout".into());
         }
@@ -309,12 +321,32 @@ impl MissionAssets {
                 kind => kind,
             };
         }
+        let read_layout = |index: usize| {
+            let name = format!("IE_{index}");
+            let mut data = asset(&name)?;
+            if let Some(source) = source {
+                if !source
+                    .edition
+                    .supports_patrols(stage.order as usize, layout)
+                {
+                    return Err(
+                        "This patrol layout is unavailable on the selected Gaisen map".into(),
+                    );
+                }
+                let patrols = source.asset(&format!("STAGE/{}/{name}", stage.directory))?;
+                // Each IE file starts with 30 actor records. Retain Gaisen's item table.
+                const ACTORS: usize = 30 * 136;
+                if data.len() != 7000 || patrols.len() != 7000 {
+                    return Err("Invalid regional patrol file size".into());
+                }
+                data[..ACTORS].copy_from_slice(&patrols[..ACTORS]);
+            }
+            Layout::parse(index - 1, data)
+        };
         let layouts = if layout == 0 {
-            (1..=3)
-                .map(|index| Layout::parse(index - 1, asset(&format!("IE_{index}"))?))
-                .collect::<Result<Vec<_>>>()?
+            (1..=3).map(read_layout).collect::<Result<Vec<_>>>()?
         } else {
-            vec![Layout::parse(layout - 1, asset(&format!("IE_{layout}"))?)?]
+            vec![read_layout(layout)?]
         };
         let initial_layout = layouts[0].clone();
         let mut models = BTreeMap::new();

@@ -166,3 +166,59 @@ fn random_layouts_and_armour_load_from_disc() {
     }
     assert_eq!(selections.len(), 3);
 }
+
+#[test]
+#[ignore = "requires TENCHU_DISC, connected Rittai and Stealth Assassins US or Europe"]
+fn regional_patrols_keep_gaisen_items_and_script_targets_for_both_heroes() {
+    use tenchu_assets::tenchu1::{Edition::*, Resources};
+    let assets = assets();
+    let sa = [StealthAssassinsUs, StealthAssassinsEurope]
+        .into_iter()
+        .find(|&edition| crate::tenchu1::discs::path(edition).is_some())
+        .unwrap();
+    for (edition, expected) in [(sa, 30), (Rittai, 22)] {
+        let disc = crate::tenchu1::discs::patrol_disc(edition).unwrap();
+        let source = Resources::open(&disc).unwrap();
+        let mut count = 0;
+        for stage in assets.stages().unwrap() {
+            let mission = stage.order as usize;
+            for layout in 1..=3 {
+                if !edition.supports_patrols(mission, layout) {
+                    continue;
+                }
+                count += 1;
+                let path = format!("STAGE/{}/IE_{layout}", stage.directory);
+                let local = assets.asset(&path).unwrap();
+                let imported = source.asset(&path).unwrap();
+                assert_ne!(local[..4080], imported[..4080]);
+                for character in 0..2 {
+                    let options = Options {
+                        mission,
+                        layout,
+                        character,
+                        ..Default::default()
+                    };
+                    let mut game = options
+                        .load_with_patrols(&assets, 1, [0; 20], Some(edition))
+                        .unwrap();
+                    assert_eq!(game.mission.layout_index, layout - 1);
+                    assert_eq!(game.mission.layout[..4080], imported[..4080]);
+                    assert_eq!(game.mission.layout[4080..], local[4080..]);
+                    for event in &game.mission.scripts.events {
+                        if event.target != 255 {
+                            assert!(
+                                game.roster.find(i16::from(event.target)).is_some(),
+                                "{edition:?} M{mission} layout {layout} target {}",
+                                event.target
+                            );
+                        }
+                    }
+                    for _ in 0..120 {
+                        game.step(0).unwrap();
+                    }
+                }
+            }
+        }
+        assert_eq!(count, expected);
+    }
+}

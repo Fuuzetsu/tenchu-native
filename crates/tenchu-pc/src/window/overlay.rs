@@ -538,6 +538,8 @@ impl super::Application {
         if self.view.as_ref().is_some_and(super::View::preparing) {
             return;
         }
+        self.tenchu2
+            .prepare_patrol_scores(&self.campaign, &self.storage);
         let was_open = self.menu.open;
         let multiplayer_open = self.multiplayer.open;
         let campaigns_were_open = self.menu.campaigns.open;
@@ -609,6 +611,7 @@ impl super::Application {
             .find(|s| s.id == self.campaign.game.mission.stage.id)
             .map_or(self.campaign.options.mission, |s| s.order as usize);
         self.menu.enemy_replacements.allowed = self.campaign.playing()
+            && self.campaign.patrols.is_none()
             && self.campaign.game.trial.is_none()
             && self.campaign.sandbox.is_none()
             && self.campaign.randomized.is_none()

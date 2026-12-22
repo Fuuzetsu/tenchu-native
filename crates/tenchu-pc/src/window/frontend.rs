@@ -99,6 +99,7 @@ impl Application {
         let frontend = self.frontend.as_mut().unwrap();
         self.campaign.frontend = true;
         self.campaign.screen = Screen::Frontend;
+        self.campaign.patrols = None;
         self.campaign.quick_launcher = false;
         if let Err(error) = frontend
             .language(

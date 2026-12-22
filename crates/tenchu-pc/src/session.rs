@@ -95,7 +95,17 @@ impl Options {
         self,
         assets: &GameAssets<DiscSource>,
         seed: u32,
+        inventory: [u8; 20],
+    ) -> Result<Game> {
+        self.load_with_patrols(assets, seed, inventory, None)
+    }
+
+    pub fn load_with_patrols(
+        self,
+        assets: &GameAssets<DiscSource>,
+        seed: u32,
         mut inventory: [u8; 20],
+        edition: Option<tenchu_assets::tenchu1::Edition>,
     ) -> Result<Game> {
         let id = assets
             .stages()?
@@ -103,13 +113,28 @@ impl Options {
             .find(|stage| stage.order == self.mission as i32)
             .ok_or("Unknown campaign mission")?
             .id;
-        let mission = MissionAssets::load_equipped(
+        #[cfg(not(target_arch = "wasm32"))]
+        let disc = edition
+            .map(crate::tenchu1::discs::patrol_disc)
+            .transpose()?;
+        #[cfg(not(target_arch = "wasm32"))]
+        let source = disc
+            .as_ref()
+            .map(tenchu_assets::tenchu1::Resources::open)
+            .transpose()?;
+        #[cfg(target_arch = "wasm32")]
+        let source: Option<tenchu_assets::tenchu1::Resources<'_, DiscSource>> = None;
+        if source.as_ref().map(|resources| resources.edition) != edition {
+            return Err("Reconnect the selected patrol disc before starting the mission".into());
+        }
+        let mission = MissionAssets::load_with_patrols(
             assets,
             id,
             self.character,
             self.layout,
             self.language.unwrap_or_default(),
             inventory[19],
+            source.as_ref(),
         )?;
         let mut game = Game::new(
             mission,

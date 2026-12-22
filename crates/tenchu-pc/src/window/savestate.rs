@@ -3,6 +3,14 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 #[derive(Serialize, Deserialize)]
+struct Preferences {
+    #[serde(flatten)]
+    settings: Settings,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    patrol_source: Option<tenchu_assets::tenchu1::Edition>,
+}
+
+#[derive(Serialize, Deserialize)]
 struct State<G> {
     game: G,
     options: Options,
@@ -13,7 +21,7 @@ struct State<G> {
     frontend: bool,
     quick_launcher: bool,
     #[serde(with = "crate::savestate::json")]
-    preferences: Settings,
+    preferences: Preferences,
     orbit: crate::navigation::Orbit,
     imports: BTreeMap<String, crate::visuals::appearance::library::Imported>,
     actors_edited: bool,
@@ -52,7 +60,10 @@ impl Application {
             },
             frontend: self.campaign.frontend,
             quick_launcher: self.campaign.quick_launcher,
-            preferences: self.settings.clone(),
+            preferences: Preferences {
+                settings: self.settings.clone(),
+                patrol_source: self.campaign.patrols.as_ref().map(|p| p.edition),
+            },
             orbit: self.orbit.clone(),
             imports: self.debug.actor_imports.clone(),
             actors_edited: self.debug.actors_edited,
@@ -131,7 +142,16 @@ impl Application {
             audio.reuse_theme(&self.campaign);
         }
         state.validate()?;
-        state.game.combat.stealth_choice = state.preferences.stealth_choice;
+        let patrol_source = state.preferences.patrol_source;
+        let change_patrols = patrol_source != self.campaign.patrols.as_ref().map(|p| p.edition);
+        let patrols = if change_patrols {
+            patrol_source
+                .map(|edition| self.storage.load_patrols(edition))
+                .transpose()?
+        } else {
+            None
+        };
+        state.game.combat.stealth_choice = state.preferences.settings.stealth_choice;
         if let Some(audio) = &state.audio {
             audio.validate_session(&self.campaign)?;
         }
@@ -143,11 +163,11 @@ impl Application {
         }
         let recorded_graphics = rewind && self.reverse.recorded_visuals == Some(true);
         if recorded_graphics {
-            state.preferences.validate();
+            state.preferences.settings.validate();
         }
         let graphics_changed = recorded_graphics
-            && (self.settings.graphics != state.preferences.graphics
-                || self.settings.retro != state.preferences.retro);
+            && (self.settings.graphics != state.preferences.settings.graphics
+                || self.settings.retro != state.preferences.settings.retro);
         #[cfg(target_arch = "wasm32")]
         {
             let language = state.game.mission.scripts.language;
@@ -158,10 +178,13 @@ impl Application {
         }
         crate::sheathing::restore_impacts(&mut state.game, &self.assets)?;
         if !rewind {
-            crate::sheathing::sync_fist_sounds(&mut state.game, state.preferences.prefer_t2_fists);
+            crate::sheathing::sync_fist_sounds(
+                &mut state.game,
+                state.preferences.settings.prefer_t2_fists,
+            );
         }
         let reuse = rewind
-            && self.settings.player_model == state.preferences.player_model
+            && self.settings.player_model == state.preferences.settings.player_model
             && state.game.same_scene(&self.campaign.game);
         let sound = if reuse {
             None
@@ -181,7 +204,7 @@ impl Application {
             .randomized
             .as_ref()
             .and_then(|r| r.plan.player_model.as_ref())
-            .unwrap_or(&state.preferences.player_model);
+            .unwrap_or(&state.preferences.settings.player_model);
         let library = if self
             .view
             .as_ref()
@@ -223,6 +246,9 @@ impl Application {
         }
         self.campaign.options = state.options;
         self.campaign.progress = state.progress;
+        if change_patrols {
+            self.campaign.patrols = patrols;
+        }
         self.campaign.seed = state.seed;
         self.campaign.randomized = state.randomized;
         if self.campaign.game.mission.world_vram.is_none() {
@@ -244,10 +270,10 @@ impl Application {
         self.campaign.save_request = None;
         self.campaign.cursor = 0;
         self.settings
-            .restore_gameplay(&state.preferences, &self.campaign.game);
+            .restore_gameplay(&state.preferences.settings, &self.campaign.game);
         if recorded_graphics {
-            self.settings.graphics = state.preferences.graphics;
-            self.settings.retro = state.preferences.retro;
+            self.settings.graphics = state.preferences.settings.graphics;
+            self.settings.retro = state.preferences.settings.retro;
         }
         if let Some(mut debug) = debug {
             debug.state_slot = self.debug.state_slot;
@@ -385,6 +411,12 @@ impl State<Game> {
         if self.options.mission > 10
             || !(0..=1).contains(&self.options.character)
             || self.options.layout > 3
+            || self.preferences.patrol_source.is_some_and(|edition| {
+                !edition.supports_patrols(self.options.mission, self.options.layout)
+                    || self.options.layout != self.game.mission.layout_index + 1
+                    || self.randomized.is_some()
+                    || self.game.mission.world_vram.is_some()
+            })
         {
             return Err("Invalid mission or player in savestate".into());
         }

@@ -10,6 +10,14 @@ pub fn path(edition: Edition) -> Option<PathBuf> {
     serde_json::from_slice(&bytes).ok()
 }
 
+pub fn patrol_disc(
+    edition: Edition,
+) -> Result<tenchu_assets::disc::Disc<crate::source::DiscSource>> {
+    path(edition)
+        .ok_or_else(|| format!("Connect {} to play these patrols", edition.name()))
+        .and_then(|path| crate::source::open_disc(&path))
+}
+
 pub fn connect(path: &Path) -> Result<Edition> {
     let path = path.canonicalize().map_err(|e| e.to_string())?;
     let disc = crate::source::open_disc(&path)?;

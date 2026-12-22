@@ -77,6 +77,7 @@ impl Application {
     pub(super) fn load_enemy_replacements(&mut self) -> Result<()> {
         let game = &self.campaign.game;
         if game.tick != 0
+            || self.campaign.patrols.is_some()
             || game.trial.is_some()
             || game.mission.world_vram.is_some()
             || self.campaign.randomized.is_some()

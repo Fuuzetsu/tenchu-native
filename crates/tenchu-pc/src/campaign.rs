@@ -51,6 +51,12 @@ pub enum Action {
     Replay,
 }
 
+pub struct Patrols {
+    pub edition: tenchu_assets::tenchu1::Edition,
+    pub progress: Progress,
+    pub pending: bool,
+}
+
 pub struct Campaign {
     pub game: Game,
     pub options: Options,
@@ -64,6 +70,7 @@ pub struct Campaign {
     pub seed: u32,
     pub frontend: bool,
     pub quick_launcher: bool,
+    pub patrols: Option<Patrols>,
     pub randomized: Option<Randomized>,
     pub sandbox: Option<crate::sandbox::Sandbox>,
 }
@@ -98,6 +105,7 @@ impl Campaign {
             seed: 1,
             frontend: false,
             quick_launcher: true,
+            patrols: None,
             randomized: None,
             sandbox: None,
         })
@@ -125,6 +133,7 @@ impl Campaign {
         self.game = game;
         self.screen = Screen::Playing;
         self.randomized = None;
+        self.patrols = None;
         self.sandbox = Some(sandbox);
         self.save_request = None;
         Ok(())
@@ -151,6 +160,7 @@ impl Campaign {
 
     pub fn checkpoint(&mut self, options: Options) {
         if self.randomized.is_some()
+            || self.patrols.is_some()
             || self.game.trial.is_some()
             || self.game.mission.world_vram.is_some()
         {
@@ -200,7 +210,7 @@ impl Campaign {
         match self.game.events.outcome {
             Outcome::Running => {}
             Outcome::GameOver => {
-                if self.randomized.is_none() {
+                if self.randomized.is_none() && self.patrols.is_none() {
                     self.seed = self.game.random.seed;
                     self.checkpoint(self.options);
                 }
@@ -217,18 +227,24 @@ impl Campaign {
                 };
                 let results = if self.randomized.is_some() {
                     Progress::default().complete(completion, &mut self.game.random)
+                } else if let Some(patrols) = &mut self.patrols {
+                    patrols.pending = true;
+                    patrols.progress.complete(completion, &mut self.game.random)
                 } else {
                     let results = self.progress.complete(completion, &mut self.game.random);
                     self.seed = self.game.random.seed;
                     self.checkpoint(self.next_options());
                     results
                 };
-                self.screen =
-                    if self.frontend && self.options.mission == 10 && self.randomized.is_none() {
-                        Screen::Ending(results)
-                    } else {
-                        Screen::Results(results)
-                    };
+                self.screen = if self.frontend
+                    && self.options.mission == 10
+                    && self.randomized.is_none()
+                    && self.patrols.is_none()
+                {
+                    Screen::Ending(results)
+                } else {
+                    Screen::Results(results)
+                };
             }
         }
         Ok(())
@@ -251,6 +267,7 @@ impl Campaign {
         self.options = plan.options(language);
         self.game = game;
         self.sandbox = None;
+        self.patrols = None;
         self.randomized = Some(Randomized {
             run,
             plan,
@@ -341,6 +358,7 @@ impl Campaign {
                 }
                 Action::Confirm if self.cursor == 0 => {
                     if let Some(save) = self.saved.clone() {
+                        self.patrols = None;
                         self.options = Options {
                             character: i16::from(save.selection.character),
                             mission: self.stages[save.selection.stage as usize].order as usize,
@@ -374,15 +392,17 @@ impl Campaign {
                     self.cursor = 1;
                 }
                 Action::Confirm => {
-                    let Screen::Inventory(loadout) =
-                        std::mem::replace(&mut self.screen, Screen::Launcher)
-                    else {
-                        unreachable!()
-                    };
-                    let (stock, selected) = loadout.finish();
-                    let game = self.options.load_equipped(assets, self.seed, selected)?;
+                    let (stock, selected) = loadout.clone().finish();
+                    let game = self.options.load_with_patrols(
+                        assets,
+                        self.seed,
+                        selected,
+                        self.patrols.as_ref().map(|p| p.edition),
+                    )?;
                     self.options.layout = game.mission.layout_index + 1;
-                    self.progress.stock[self.options.character as usize] = stock;
+                    if self.patrols.is_none() {
+                        self.progress.stock[self.options.character as usize] = stock;
+                    }
                     self.game = game;
                     self.screen = Screen::Playing;
                     return Ok(true);
@@ -391,7 +411,9 @@ impl Campaign {
             },
             Screen::Playing => {
                 if matches!(action, Action::Back | Action::Replay) {
-                    self.seed = self.game.random.seed;
+                    if self.patrols.is_none() {
+                        self.seed = self.game.random.seed;
+                    }
                     if self.options.mission == 0 && matches!(action, Action::Back) {
                         self.screen = Screen::Launcher;
                         self.cursor = 0;
@@ -401,6 +423,10 @@ impl Campaign {
                 }
             }
             Screen::Results(_) => match action {
+                Action::Confirm | Action::Back if self.patrols.is_some() => {
+                    self.screen = Screen::Launcher;
+                    self.cursor = 1;
+                }
                 Action::Confirm if self.options.mission == 10 => self.screen = Screen::Complete,
                 Action::Confirm => {
                     self.options = self.next_options();

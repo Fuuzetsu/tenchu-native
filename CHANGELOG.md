@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **F6 → Layout** adds regional patrol practice on Gaisen story maps.
+  Connect a Stealth Assassins or Rittai disc to select from up to 52 more
+  layouts. Scores stay separate and practice leaves campaign supplies and
+  progress untouched.
 - **Gaisen** uses Tatsumaru's swing and hit sounds from a connected Tenchu 2
   disc for unarmed attacks, including Onikage's kicks. Turn off **F1 →
   Movement → Tatsumaru fist sounds** to keep the original style sounds.

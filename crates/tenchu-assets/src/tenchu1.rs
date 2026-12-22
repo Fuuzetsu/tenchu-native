@@ -46,6 +46,22 @@ impl Edition {
         }
     }
 
+    pub fn supports_patrols(self, mission: usize, layout: usize) -> bool {
+        if !(1..=10).contains(&mission) || layout > 3 {
+            return false;
+        }
+        match self {
+            Self::Demo => false,
+            Self::StealthAssassinsUs | Self::StealthAssassinsEurope => true,
+            Self::Rittai => match mission {
+                4 | 5 => false,
+                // Temple layouts 1 and 3 each spawn an actor above a gap in Gaisen.
+                6 => layout == 2,
+                _ => true,
+            },
+        }
+    }
+
     pub fn original_japanese(self) -> bool {
         matches!(self, Self::Demo | Self::Rittai)
     }

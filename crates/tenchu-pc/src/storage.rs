@@ -335,6 +335,28 @@ impl Storage {
         Self { path }
     }
 
+    pub(crate) fn patrol_scores(&self, edition: tenchu_assets::tenchu1::Edition) -> Result<Self> {
+        use tenchu_assets::tenchu1::Edition;
+        let suffix = match edition {
+            Edition::StealthAssassinsUs | Edition::StealthAssassinsEurope => "sa-scores",
+            Edition::Rittai => "rittai-scores",
+            Edition::Demo => return Err("The demo has no campaign patrols".into()),
+        };
+        Ok(Self::at(self.path.with_added_extension(suffix)))
+    }
+
+    pub(crate) fn load_patrols(
+        &self,
+        edition: tenchu_assets::tenchu1::Edition,
+    ) -> Result<crate::campaign::Patrols> {
+        let save = self.patrol_scores(edition)?.load()?.unwrap_or_default();
+        Ok(crate::campaign::Patrols {
+            edition,
+            progress: save.progress,
+            pending: false,
+        })
+    }
+
     pub fn load(&self) -> Result<Option<Save>> {
         match read(&self.path) {
             Ok(bytes) => Save::decode(&bytes)

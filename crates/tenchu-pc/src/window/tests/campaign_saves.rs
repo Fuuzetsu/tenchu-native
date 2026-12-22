@@ -71,3 +71,111 @@ fn campaign_selection_restores_independent_progress_and_titles() {
     assert_eq!(Catalog::active(path.clone()).unwrap(), 0);
     assert_eq!(Storage::at(path).load().unwrap().unwrap(), original);
 }
+
+#[test]
+#[ignore = "requires TENCHU_DISC, connected Rittai and Stealth Assassins US or Europe"]
+fn regional_patrols_cycle_retry_restore_and_score_independently() {
+    use tenchu_assets::tenchu1::Edition::*;
+    use tenchu_core::{game::events::Outcome, progress::save::Save};
+    let mut app = application(Options {
+        layout: 3,
+        ..Default::default()
+    });
+    app.settings.frontend.auto_save = true;
+    let original = Save::default();
+    app.storage.write(&original).unwrap();
+    app.campaign.saved = Some(original.clone());
+    app.campaign.screen = Screen::Launcher;
+    assert!(
+        app.tenchu2
+            .patrol_trigger(tenchu_core::input::R2, &mut app.campaign)
+    );
+    assert_eq!(app.campaign.cursor, 1);
+    let sa = app.tenchu2.patrol_choice(app.campaign.options).unwrap();
+    assert!(matches!(sa, StealthAssassinsUs | StealthAssassinsEurope));
+    assert_eq!(app.campaign.options.layout, 0);
+    app.campaign.cursor = 1;
+    app.action(Action::Confirm);
+    app.action(Action::Right);
+    app.action(Action::Confirm);
+    assert!(app.campaign.playing());
+    assert!(
+        !app.tenchu2
+            .patrol_trigger(tenchu_core::input::L2, &mut app.campaign)
+    );
+    let stage = app.campaign.game.mission.stage.id;
+    let layout = app.campaign.game.mission.layout_index;
+    let data = app.campaign.game.mission.layout.clone();
+    let initial = app.capture_state().unwrap();
+    let checkpoint = app.capture_rewind().unwrap();
+    app.campaign.patrols = None;
+    app.restore_rewind(&checkpoint).unwrap();
+    assert_eq!(app.campaign.patrols.as_ref().unwrap().edition, sa);
+    app.campaign.patrols = None;
+    app.restore_state(&initial).unwrap();
+    assert_eq!(app.campaign.patrols.as_ref().unwrap().edition, sa);
+    app.campaign.game.events.outcome = Outcome::GameOver;
+    app.campaign.tick(0).unwrap();
+    app.action(Action::Confirm);
+    app.action(Action::Confirm);
+    assert_eq!(app.campaign.game.mission.layout, data);
+    assert_eq!(app.campaign.options.layout, layout + 1);
+    app.campaign.game.clock = 3210;
+    app.campaign.game.statistics.criticals = 10;
+    app.campaign.game.events.outcome = Outcome::Complete;
+    app.campaign.tick(0).unwrap();
+    app.save();
+    let Screen::Results(results) = &app.campaign.screen else {
+        panic!("missing scores")
+    };
+    let record = results.record;
+    assert!(results.new_best);
+    let scores = app.storage.load_patrols(sa).unwrap().progress.records;
+    assert_eq!(scores[0][stage][layout], record);
+    assert_ne!(scores[1][stage][layout], record);
+    assert_ne!(scores[0][stage][(layout + 1) % 3], record);
+    assert!(
+        app.storage
+            .patrol_scores(Rittai)
+            .unwrap()
+            .load()
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(app.storage.load().unwrap().unwrap(), original);
+    assert_eq!(app.campaign.progress, original.progress);
+    assert!(app.campaign.save_request.is_none());
+    app.action(Action::Confirm);
+    assert!(matches!(app.campaign.screen, Screen::Launcher));
+    app.campaign.patrols = None;
+    app.tenchu2
+        .prepare_patrol_scores(&app.campaign, &app.storage);
+    let bests = app
+        .tenchu2
+        .patrol_bests(&app.campaign, app.campaign.options)
+        .unwrap();
+    assert!(bests.contains(&format!(
+        "Layout {} · {}",
+        layout + 1,
+        record.score(stage).total
+    )));
+    assert_eq!(bests.matches("—").count(), 2);
+    app.campaign.options.mission = 6;
+    app.campaign.cursor = 5;
+    for _ in layout + 1..3 {
+        app.action(Action::Right);
+    }
+    app.action(Action::Right);
+    assert_eq!(
+        app.tenchu2.patrol_choice(app.campaign.options),
+        Some(Rittai)
+    );
+    assert_eq!(app.campaign.options.layout, 2);
+    app.action(Action::Right);
+    assert_eq!(app.tenchu2.patrol_choice(app.campaign.options), None);
+    assert_eq!(app.campaign.options.layout, 0);
+    app.campaign.cursor = 0;
+    app.action(Action::Confirm);
+    assert!(app.campaign.patrols.is_none());
+    assert!(matches!(app.campaign.screen, Screen::Inventory(_)));
+}

@@ -1,12 +1,35 @@
 use super::{Edition, Event, Game, Menu};
 use crate::campaign::{Action, Campaign};
+use crate::session::Options;
+use tenchu_assets::tenchu1::Edition as PatrolSource;
 use tenchu_assets::{script::Language, tenchu2::music::THEMES};
 use tenchu_core::ai::Difficulty;
 
+type PatrolChoice = (Option<PatrolSource>, usize);
+
+fn patrol_label((source, layout): PatrolChoice) -> String {
+    let name = layout_name(layout);
+    match source {
+        Some(edition) => format!("{} · {name}", edition.name()),
+        None => format!("Shinobi Gaisen · {name}"),
+    }
+}
+
 impl Menu {
     pub fn refresh_discs(&mut self) {
+        self.patrol_preview = None;
         #[cfg(not(target_arch = "wasm32"))]
         {
+            use PatrolSource::*;
+            let connected = |edition: &PatrolSource| {
+                crate::tenchu1::discs::path(*edition).is_some_and(|p| p.exists())
+            };
+            self.patrol_sources = [StealthAssassinsUs, StealthAssassinsEurope]
+                .into_iter()
+                .find(connected)
+                .into_iter()
+                .chain(Some(Rittai).filter(connected))
+                .collect();
             self.discs = super::known_discs()
                 .into_iter()
                 .map(|(edition, path)| (Game::Tenchu2(edition), path))
@@ -22,6 +45,114 @@ impl Menu {
             self.load_theme();
         }
         self.initialized = true;
+    }
+
+    pub(crate) fn patrol_choice(&self, options: Options) -> Option<PatrolSource> {
+        self.patrol_source.filter(|source| {
+            self.selected == Game::Gaisen
+                && !self.imported()
+                && self.patrol_sources.contains(source)
+                && source.supports_patrols(options.mission, options.layout)
+        })
+    }
+
+    pub(crate) fn prepare_patrol_scores(
+        &mut self,
+        campaign: &Campaign,
+        storage: &crate::storage::Storage,
+    ) {
+        let Some(edition) = self
+            .patrol_choice(campaign.options)
+            .filter(|_| matches!(campaign.screen, crate::campaign::Screen::Launcher))
+        else {
+            self.patrol_preview = None;
+            return;
+        };
+        if self
+            .patrol_preview
+            .as_ref()
+            .is_some_and(|(id, _)| *id == edition)
+        {
+            return;
+        }
+        let scores = match &campaign.patrols {
+            Some(patrols) if patrols.edition == edition => Ok(patrols.progress.clone()),
+            _ => storage.load_patrols(edition).map(|p| p.progress),
+        };
+        self.patrol_preview = Some((edition, scores));
+    }
+
+    pub(crate) fn patrol_bests(&self, campaign: &Campaign, options: Options) -> Option<String> {
+        let (edition, scores) = self.patrol_preview.as_ref()?;
+        if Some(*edition) != self.patrol_choice(options) {
+            return None;
+        }
+        let Ok(scores) = scores else {
+            return Some("Could not read patrol scores".into());
+        };
+        let stage = campaign
+            .stages
+            .iter()
+            .find(|s| s.order == options.mission as i32)?
+            .id;
+        let records = &scores.records[options.character as usize][stage];
+        let bests = records
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| edition.supports_patrols(options.mission, i + 1))
+            .map(|(i, record)| {
+                let points = if record.played() {
+                    record.score(stage).total.to_string()
+                } else {
+                    "—".to_owned()
+                };
+                format!("Layout {} · {points}", i + 1)
+            })
+            .collect::<Vec<_>>();
+        Some(format!("Best scores    {}", bests.join("     ")))
+    }
+
+    fn patrol_choices(&self, mission: usize) -> Vec<PatrolChoice> {
+        let mut layouts = (usize::from(self.imported())..=3)
+            .map(|i| (None, i))
+            .collect::<Vec<_>>();
+        if self.selected == Game::Gaisen && !self.imported() {
+            for &edition in &self.patrol_sources {
+                layouts.extend(
+                    (0..=3)
+                        .filter(|&i| edition.supports_patrols(mission, i))
+                        .map(|i| (Some(edition), i)),
+                );
+            }
+        }
+        layouts
+    }
+
+    fn cycle_patrol(&mut self, options: &mut Options, delta: i32) {
+        let choices = self.patrol_choices(options.mission);
+        let current = (self.patrol_choice(*options), options.layout);
+        (self.patrol_source, options.layout) = cycle(&choices, &current, delta);
+    }
+
+    pub(crate) fn patrol_trigger(&mut self, pressed: u16, campaign: &mut Campaign) -> bool {
+        use tenchu_core::input::{L2, R2};
+        if !matches!(campaign.screen, crate::campaign::Screen::Launcher)
+            || self.open
+            || self.selected != Game::Gaisen
+            || self.imported()
+        {
+            return false;
+        }
+        let delta = match pressed {
+            L2 => -1,
+            R2 => 1,
+            _ => return false,
+        };
+        if !self.initialized {
+            self.refresh_discs();
+        }
+        self.cycle_patrol(&mut campaign.options, delta);
+        true
     }
 
     fn games(&self) -> impl Iterator<Item = Game> + '_ {
@@ -184,8 +315,8 @@ impl Menu {
                     2 if self.imported() => {
                         self.gaisen_hero = cycle(&[0, 1, 2], &self.gaisen_hero, delta)
                     }
-                    5 if self.imported() => {
-                        campaign.options.layout = cycle(&[1, 2, 3], &campaign.options.layout, delta)
+                    5 if self.selected == Game::Gaisen => {
+                        self.cycle_patrol(&mut campaign.options, delta);
                     }
                     1 if self.imported() && matches!(action, Action::Confirm | Action::Start) => {
                         return (true, Some(Event::GaisenTenchu2));
@@ -358,12 +489,22 @@ impl Menu {
                                 for mission in 0..=10 { ui.selectable_value(&mut options.mission, mission, mission_name(campaign, mission)); }
                             });
                         });
+                        let mut choice = (self.patrol_choice(options), options.layout);
                         ui.horizontal_wrapped(|ui| {
-                            ui.label(selected(5, "Layout"));
-                            egui::ComboBox::from_id_salt("quick-layout").selected_text(layout_name(options.layout)).show_ui(ui, |ui| {
-                                for layout in usize::from(self.imported())..=3 { ui.selectable_value(&mut options.layout, layout, layout_name(layout)); }
+                            ui.label(selected(5, if self.imported() { "Layout" } else { "Layout · L2 / R2" }));
+                            egui::ComboBox::from_id_salt("quick-layout").selected_text(patrol_label(choice)).show_ui(ui, |ui| {
+                                for layout in self.patrol_choices(options.mission) {
+                                    ui.selectable_value(&mut choice, layout, patrol_label(layout));
+                                }
                             });
                         });
+                        (self.patrol_source, options.layout) = choice;
+                        if self.patrol_source.is_some() {
+                            if let Some(bests) = self.patrol_bests(campaign, options) {
+                                ui.label(bests);
+                            }
+                            ui.small("Practice with regional patrols and Gaisen items. Campaign progress stays unchanged.");
+                        }
                     }
                     if self.imported() { ui.horizontal_wrapped(|ui| {
                         ui.label(selected(2, "Character"));

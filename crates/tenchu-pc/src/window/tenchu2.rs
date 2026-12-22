@@ -251,8 +251,13 @@ impl Application {
                         }
                         self.menu.player_models.clear();
                         self.menu.moveset_models.clear();
+                        let hint = if edition == tenchu_assets::tenchu1::Edition::Demo {
+                            "Choose demo characters in F1 → Player model → T1 demo."
+                        } else {
+                            "Choose its patrols under Layout in the Gaisen quick launcher."
+                        };
                         self.tenchu2.notice = format!(
-                            "{} connected for resources. Choose T1 HUD artwork in F1 → Graphics; demo characters appear under F1 → Player model → T1 demo. These discs do not start a separate campaign.",
+                            "{} connected. {hint} Choose T1 HUD artwork in F1 → Graphics.",
                             edition.name()
                         );
                         return Ok(());

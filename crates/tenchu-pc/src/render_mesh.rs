@@ -10,6 +10,7 @@ use tenchu_assets::{
 use tenchu_core::math::{Math, Matrix};
 
 mod bounds;
+pub(crate) mod walls;
 pub(crate) use bounds::Bounds;
 
 #[cfg(test)]
@@ -549,7 +550,11 @@ pub fn update_characters(
         models,
         frame,
         |key, geometry, matrix| {
-            append_character(vertices, geometry, matrix, models, key, false, false)
+            let base = vertices.len();
+            append_character(vertices, geometry, matrix, models, key, false, false);
+            if let Some(root) = walls::owner(key) {
+                walls::tag(game, root, &mut vertices[base..]);
+            }
         },
     );
 }
@@ -589,10 +594,10 @@ pub fn update_indexed_characters(
             if start == end {
                 return;
             }
-            let root = match key {
-                Part::Actor { root, .. } | Part::Equipment { root, .. } => Some(root),
-                _ => None,
-            };
+            let root = walls::owner(key);
+            if let Some(root) = root {
+                walls::tag(game, root, &mut mesh.vertices[base..]);
+            }
             if root.is_some() && root == previous_root {
                 let group = mesh.groups.last_mut().unwrap();
                 group.vertices.end = mesh.vertices.len();

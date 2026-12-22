@@ -748,9 +748,8 @@ impl SceneDrawing {
             target,
             camera,
             crate::renderer::SceneMeshes {
-                terrain: &[&self.terrain, &self.props],
-                actors: &[&self.actors],
                 backgrounds: &self.backgrounds,
+                ..crate::renderer::SceneMeshes::new(&[&self.terrain, &self.props], &[&self.actors])
             },
             Some(&self.effects),
             &lights,

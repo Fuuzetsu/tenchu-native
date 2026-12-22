@@ -31,7 +31,7 @@ struct Fragment {
     let position = foliage_position(v.position, v.flags, face.options.y, face.options.z);
     out.position = face.matrix * vec4(position, 1.0);
     out.uv = v.uv;
-    out.page = v.page;
+    out.page = v.page & 65535u;
     out.palette = v.palette;
     out.flags = v.flags;
     out.material = v.material;

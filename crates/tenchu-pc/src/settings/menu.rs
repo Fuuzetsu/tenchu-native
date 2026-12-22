@@ -109,6 +109,7 @@ pub enum Item {
     KagamiShoulders,
     HideCinematicBars,
     StealthCamera,
+    WallOverlap,
     HudArt,
     FoliageDetail,
     GrappleDetail,
@@ -2457,6 +2458,12 @@ pub fn rows_for(
                 "T1 HUD artwork",
                 s.graphics.hud_art.label().into(),
                 "Choose Gaisen, Stealth Assassins Ki symbols or original Japanese RNK health bars and Ki symbols. Connect the matching retail disc in F6 → Connect another disc. Missing resources fall back to Gaisen. Uses the current game’s Ki detection and animation.",
+            ),
+            (
+                Item::WallOverlap,
+                "T1 wall overlap",
+                on(s.graphics.wall_overlap),
+                "Keep characters, weapons and original blob shadows visible where they meet a nearby wall, as on PS1. Off uses per-pixel depth alone. Collision and dynamic shadows are unchanged.",
             ),
             (
                 Item::StealthCamera,

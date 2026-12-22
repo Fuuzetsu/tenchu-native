@@ -63,9 +63,8 @@ fn background_layers_preserve_order_at_different_depths() {
                         &view,
                         camera,
                         SceneMeshes {
-                            terrain: &[&foreground],
-                            actors: &[],
                             backgrounds: layers,
+                            ..SceneMeshes::new(&[&foreground], &[])
                         },
                         None,
                         &[],

@@ -195,3 +195,56 @@ fn visibility_pass_preserves_ordered_surfaces_and_effects() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires a GPU; checks the ordering of actors and nearby walls in both visibility paths"]
+fn wall_overlap_keeps_foreground_occlusion_and_clears_between_frames() {
+    let (mut renderer, target) = fixture(&Vram::default());
+    let view = target.create_view(&Default::default());
+    let camera = game_camera(Matrix::default(), 1.0);
+    let wall = renderer.upload(&rectangle(3500, 40, None, false, false, false));
+    let foreground = renderer.upload(&rectangle(3300, 70, None, false, false, false));
+    let mut actor = |depth| {
+        let mut vertices = rectangle(depth, 190, None, false, false, false);
+        for vertex in &mut vertices {
+            vertex.page |= 1 << 16;
+        }
+        renderer.upload(&vertices)
+    };
+    let head = actor(3900);
+    let distant = actor(4500);
+    let plane = glam::vec4(0., 0., -1., 3500.);
+    let mut graphics = crate::settings::Graphics::default();
+    graphics.lighting.ambient = 100;
+    for samples in renderer.sample_counts.clone() {
+        graphics.samples = samples;
+        for enabled in [false, true] {
+            graphics.lighting.enabled = enabled;
+            graphics.post.enabled = enabled;
+            renderer.configure(&graphics);
+            for skip in [false, true] {
+                renderer.skip_prepass = skip;
+                let mut pixel = |terrain: &Mesh, actor: &Mesh, contact: glam::Vec4| {
+                    let actors = [actor];
+                    let scenery = [terrain];
+                    let mut scene = SceneMeshes::new(&scenery, &actors);
+                    scene.walls[0] = contact;
+                    renderer
+                        .draw_lit(&view, camera, scene, None, &[], &[])
+                        .unwrap();
+                    read_pixels(&renderer, &target)[(32 * 64 + 32) * 4]
+                };
+                let hidden = pixel(&wall, &head, glam::Vec4::ZERO);
+                let visible = pixel(&wall, &head, plane);
+                assert!(
+                    visible > hidden + 20,
+                    "samples {samples}, HDR {enabled}, skip {skip}"
+                );
+                assert!(pixel(&foreground, &head, plane) < visible);
+                assert_eq!(pixel(&wall, &distant, plane), hidden);
+                assert_eq!(pixel(&wall, &head, -plane), hidden);
+                assert_eq!(pixel(&wall, &head, glam::Vec4::ZERO), hidden);
+            }
+        }
+    }
+}

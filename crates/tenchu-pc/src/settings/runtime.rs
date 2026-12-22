@@ -886,7 +886,7 @@ impl Runtime {
             return None;
         }
         match item {
-            HudArt | StealthCamera => {
+            HudArt | StealthCamera | WallOverlap => {
                 Some("This presentation option is available during T1 gameplay.")
             }
             ModelStealthKills | MixStealthKills => Some(

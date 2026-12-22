@@ -376,7 +376,20 @@ impl Surfaces {
 }
 
 pub fn intersect(triangle: &[Vertex; 3], start: Vec3, end: Vec3) -> Option<Hit> {
-    let [a, b, c] = triangle.map(|v| Vec3::from(v.position));
+    intersect_points(
+        triangle.map(|v| Vec3::from(v.position)),
+        start,
+        end,
+        triangle[0].flags,
+    )
+}
+
+pub(crate) fn intersect_points(
+    [a, b, c]: [Vec3; 3],
+    start: Vec3,
+    end: Vec3,
+    flags: u32,
+) -> Option<Hit> {
     let direction = end - start;
     let ab = b - a;
     let ac = c - a;
@@ -402,7 +415,7 @@ pub fn intersect(triangle: &[Vertex; 3], start: Vec3, end: Vec3) -> Option<Hit> 
         position: start + direction * fraction,
         normal,
         fraction,
-        flags: triangle[0].flags,
+        flags,
     })
 }
 

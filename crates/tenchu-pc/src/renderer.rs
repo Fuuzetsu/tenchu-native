@@ -147,6 +147,7 @@ pub struct SceneMeshes<'a> {
     pub terrain: &'a [&'a Mesh],
     pub actors: &'a [&'a Mesh],
     pub backgrounds: &'a [EffectMesh],
+    pub(crate) walls: crate::render_mesh::walls::Walls,
 }
 
 impl<'a> SceneMeshes<'a> {
@@ -155,7 +156,32 @@ impl<'a> SceneMeshes<'a> {
             terrain,
             actors,
             backgrounds: &[],
+            walls: crate::render_mesh::walls::EMPTY,
         }
+    }
+
+    pub(crate) fn with_walls(
+        mut self,
+        game: &tenchu_core::game::Game,
+        matrix: Mat4,
+        enabled: bool,
+    ) -> Self {
+        if enabled {
+            self.walls = crate::render_mesh::walls::contacts(game, camera_eye(matrix));
+        }
+        self
+    }
+}
+
+const CAMERA_FLOATS: usize = 80 + 4 * crate::render_mesh::walls::SLOTS;
+
+fn camera_eye(matrix: Mat4) -> glam::Vec3 {
+    let inverse = matrix.inverse();
+    let origin = inverse * glam::Vec4::new(0.0, 0.0, 1.0, 0.0);
+    if origin.w.abs() > 0.000001 {
+        origin.truncate() / origin.w
+    } else {
+        inverse.project_point3(glam::Vec3::ZERO)
     }
 }
 
@@ -338,7 +364,7 @@ impl Renderer {
         });
         let camera = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Camera"),
-            contents: bytemuck::cast_slice(&[0.0f32; 80]),
+            contents: bytemuck::cast_slice(&[0.0f32; CAMERA_FLOATS]),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
         let texture = device.create_texture(&wgpu::TextureDescriptor {
@@ -777,7 +803,8 @@ impl Renderer {
         {
             self.shadows.invalidate();
         }
-        let mut camera = matrix.to_cols_array().to_vec();
+        let mut camera = Vec::with_capacity(CAMERA_FLOATS);
+        camera.extend(matrix.to_cols_array());
         camera.extend([
             self.size[0] as f32 / self.size[1] as f32,
             f32::from(self.graphics.anisotropy),
@@ -837,13 +864,7 @@ impl Renderer {
             daylight.map_or(0.0, |sky| sky.relighting),
             daylight.map_or(0.0, |sky| sky.day),
         ]);
-        let inverse = matrix.inverse();
-        let origin = inverse * glam::Vec4::new(0.0, 0.0, 1.0, 0.0);
-        let eye = if origin.w.abs() > 0.000001 {
-            origin.truncate() / origin.w
-        } else {
-            inverse.project_point3(glam::Vec3::ZERO)
-        };
+        let eye = camera_eye(matrix);
         camera.extend(eye.to_array());
         camera.push(self.visual_time);
         let water = &self.graphics.water;
@@ -881,6 +902,8 @@ impl Renderer {
             &self.graphics.blood,
             self.original_blood,
         ));
+        camera.extend(meshes.walls.iter().flat_map(|wall| wall.to_array()));
+        debug_assert_eq!(camera.len(), CAMERA_FLOATS);
         self.queue
             .write_buffer(&self.camera, 0, bytemuck::cast_slice(&camera));
         if let Some(cache) = &mut self.blood_cache {

@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Gaisen** keeps characters, weapons and the original oval shadows visible
+  where they overlap nearby walls, matching the PS1 draw order more closely.
+  Turn off **F1 → Graphics → T1 wall overlap** to restore the previous rendering.
+
 ## 0.66.1 — 2026-12-22
 
 - **Gaisen** guards can now take damage from the final active pose of a

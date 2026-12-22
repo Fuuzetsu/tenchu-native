@@ -261,6 +261,36 @@ mod tests {
     use super::*;
 
     #[test]
+    fn wall_overlap_is_a_resettable_gaisen_graphics_setting() {
+        use crate::settings::{
+            Settings,
+            menu::{self, Item, Page},
+            runtime::Runtime,
+        };
+        let item = Item::WallOverlap;
+        for index in [0, MODERN_HIGH, MODERN_ULTRA, SHOWCASE] {
+            assert!(preset(index).wall_overlap);
+        }
+        assert!(Runtime::Gaisen.unavailable(item).is_none());
+        assert!(Runtime::Tenchu2.unavailable(item).is_some());
+        assert!(Runtime::Darkness.unavailable(item).is_some());
+        let mut settings: Settings = serde_json::from_str(r#"{"graphics":{"fog":false}}"#).unwrap();
+        assert!(settings.graphics.wall_overlap);
+        assert!(item.change_setting(&mut settings, 1));
+        let mut settings: Settings =
+            serde_json::from_value(serde_json::to_value(settings).unwrap()).unwrap();
+        assert!(!settings.graphics.wall_overlap);
+        let rows = menu::rows(Page::Graphics, &settings, &Default::default(), false);
+        assert_eq!(
+            rows.iter().find(|row| row.item == item).unwrap().value,
+            "Off"
+        );
+        assert!(item.reset_setting(&mut settings));
+        assert!(settings.graphics.wall_overlap);
+        assert!(!settings.graphics.fog);
+    }
+
+    #[test]
     fn modern_presets_keep_the_weather_choice() {
         let mut graphics = Graphics::default();
         graphics.weather.mode = crate::settings::WeatherMode::Snow;

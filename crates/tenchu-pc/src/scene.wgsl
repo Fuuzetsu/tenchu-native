@@ -31,7 +31,8 @@ fn original_hd_blood(flags: u32) -> bool {
     return (flags & (STAIN | SOFT | FOLIAGE | BLOOD_HD)) == (STAIN | BLOOD_HD);
 }
 
-struct Camera { matrix: mat4x4<f32>, viewport: vec4<f32>, fog: vec4<f32>, options: vec4<f32>, fog_color: vec4<f32>, detail: vec4<f32>, eye: vec4<f32>, water: vec4<f32>, motion: vec4<f32>, rays: mat4x4<f32>, sky_options: vec4<f32>, backdrop: vec4<f32>, star_animation: vec4<f32>, blood: vec4<f32> }
+const WALL_SLOTS: u32 = 40u;
+struct Camera { matrix: mat4x4<f32>, viewport: vec4<f32>, fog: vec4<f32>, options: vec4<f32>, fog_color: vec4<f32>, detail: vec4<f32>, eye: vec4<f32>, water: vec4<f32>, motion: vec4<f32>, rays: mat4x4<f32>, sky_options: vec4<f32>, backdrop: vec4<f32>, star_animation: vec4<f32>, blood: vec4<f32>, walls: array<vec4<f32>, WALL_SLOTS> }
 
 fn distance_fog(depth: f32) -> f32 {
     if camera.fog.w > 0.0 {
@@ -82,6 +83,21 @@ struct Fragment {
     @location(11) @interpolate(flat) source: u32,
 }
 
+// A near construction wall sorts 55 slots behind models on PS1. Compress the
+// last slot in front and the next 55 behind it into one slot. Only clip Z
+// changes. World coordinates and camera distance still drive lights and fog.
+fn wall_depth(position: vec3<f32>, clip: vec4<f32>, wall: vec4<f32>) -> f32 {
+    let eye = vec4(camera.eye.xyz, 1.0);
+    let distance = dot(wall, eye);
+    let side = dot(wall, vec4(position, 1.0));
+    if distance <= 0.0 || side >= distance || clip.w <= 0.0 { return clip.z; }
+    // The ray meets the plane at W * distance / (distance - side).
+    let behind = -clip.w * side / (distance - side);
+    let shift = clamp((behind + 16.0) * (55.0 / 56.0), 0.0, 55.0 * 16.0);
+    // For projected depth A + B/W, B is the clip Z of the eye.
+    return clip.z + (camera.matrix * eye).z * shift / max(clip.w - shift, 1.0);
+}
+
 fn project_vertex(v: Vertex) -> Fragment {
     var out: Fragment;
     let position = foliage_position(v.position, v.flags, camera.eye.w, camera.motion.x);
@@ -92,13 +108,17 @@ fn project_vertex(v: Vertex) -> Fragment {
     } else {
         out.position = camera.matrix * vec4(position, 1.0);
         out.depth = out.position.w;
+        let slot = v.page >> 16u;
+        if slot > 0u && slot <= WALL_SLOTS {
+            out.position.z = wall_depth(position, out.position, camera.walls[slot - 1u]);
+        }
         if (v.flags & XRAY) != 0u { out.position.z = 0.0; }
         if (v.flags & SKY) != 0u { out.position.z = out.position.w * 0.99999994; }
     }
     out.world = position;
     out.color = v.color;
     out.uv = v.uv;
-    out.page = v.page;
+    out.page = v.page & 65535u;
     out.palette = v.palette;
     out.flags = v.flags;
     out.material = v.material;

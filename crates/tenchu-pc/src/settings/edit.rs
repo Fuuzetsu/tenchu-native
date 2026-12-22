@@ -275,6 +275,7 @@ impl Item {
             Self::BloodPlayerDeath => &mut settings.graphics.blood.player_death,
             Self::Interpolation => &mut settings.graphics.interpolation,
             Self::StealthCamera => &mut settings.graphics.stealth_camera,
+            Self::WallOverlap => &mut settings.graphics.wall_overlap,
             Self::HideCinematicBars => &mut settings.graphics.hide_cinematic_bars,
             Self::Retro => &mut settings.retro,
             Self::Post => &mut settings.graphics.post.enabled,

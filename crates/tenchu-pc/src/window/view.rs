@@ -1500,12 +1500,18 @@ impl View {
             &self.actor,
         ];
         if !self.overlay.opaque {
+            let matrix = self.camera_matrix(game, debug);
             self.renderer.draw_lit(
                 target,
-                self.camera_matrix(game, debug),
+                matrix,
                 crate::renderer::SceneMeshes::new(
                     if debug.collision_only { &[] } else { &terrain },
                     if debug.collision_only { &[] } else { &actors },
+                )
+                .with_walls(
+                    game,
+                    matrix,
+                    self.renderer.graphics().wall_overlap && !debug.collision_only,
                 ),
                 Some(&self.effects),
                 &self.lights,

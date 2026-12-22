@@ -491,6 +491,15 @@ pub(crate) fn build_presented_with_stage(
         |key, meshes, matrix| {
             let start = surfaces.len();
             mesh_surfaces(&mut surfaces, meshes, matrix, view, true, true, models);
+            if surfaces.len() > start
+                && let Some(root) = render_mesh::walls::owner(key)
+            {
+                render_mesh::walls::tag(
+                    game,
+                    root,
+                    surfaces[start..].iter_mut().flat_map(|s| &mut s.vertices),
+                );
+            }
             if let Some(deformation) = models.and_then(|models| models.deformation(key, matrix)) {
                 for surface in &mut surfaces[start..] {
                     for vertex in &mut surface.vertices {
@@ -543,7 +552,13 @@ pub(crate) fn build_presented_with_stage(
                 false,
                 if index == 31 { None } else { models },
             );
-            if index == 31 {
+            if index == 25 {
+                render_mesh::walls::tag(
+                    game,
+                    instance.owner,
+                    surfaces[start..].iter_mut().flat_map(|s| &mut s.vertices),
+                );
+            } else {
                 for vertex in surfaces[start..].iter_mut().flat_map(|s| &mut s.vertices) {
                     vertex.flags |= render_mesh::STAIN;
                     if style.blood.death == crate::settings::BloodStyle::OriginalHd {

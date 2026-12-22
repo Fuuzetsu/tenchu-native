@@ -182,10 +182,15 @@ pub(crate) fn frame_with_settings(
             ..render_effects::Style::from(settings)
         },
     ));
+    let matrix = renderer::game_camera(game.rendered_view, width as f32 / height as f32);
     renderer.draw_lit(
         &texture.create_view(&Default::default()),
-        renderer::game_camera(game.rendered_view, width as f32 / height as f32),
-        crate::renderer::SceneMeshes::new(&[&mesh], &[]),
+        matrix,
+        crate::renderer::SceneMeshes::new(&[&mesh], &[]).with_walls(
+            game,
+            matrix,
+            settings.graphics.wall_overlap,
+        ),
         Some(&effects),
         &lights,
         &casters.iter().collect::<Vec<_>>(),

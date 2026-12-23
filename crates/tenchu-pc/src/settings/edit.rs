@@ -291,6 +291,7 @@ impl Item {
             Self::LampLights => &mut settings.graphics.lighting.lamps,
             Self::LightMarkers => &mut settings.graphics.lighting.markers,
             Self::BlobShadows => &mut settings.graphics.blob_shadows,
+            Self::RfdStencilShadows => &mut settings.graphics.rfd_stencil_shadows,
             Self::Performance => &mut settings.show_performance,
             Self::Fps => &mut settings.show_fps,
             Self::Focus => &mut settings.pause_on_defocus,

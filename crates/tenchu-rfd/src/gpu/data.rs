@@ -127,7 +127,7 @@ impl Uniforms {
         }
         fog_color[3] = lights.map_or(0., |l| l.relighting);
         let mut overrides = u32::from(!options.textures) | (u32::from(!options.shading) << 1);
-        if super::pipeline::scenery(state.shader) {
+        if draw.layer.stage_surface() && super::pipeline::scenery(state.shader) {
             overrides |= 32;
         }
         let units = lights.map_or(1., |l| l.units);
@@ -244,6 +244,7 @@ impl Uniforms {
 pub(super) struct Record {
     pub pipeline: Key,
     pub caster: bool,
+    pub shelter: bool,
     pub bindings: [(u32, u8); 2],
     pub streams: [Range<u64>; 3],
     pub indices: Range<u32>,
@@ -389,6 +390,7 @@ impl Batch {
             caster: pipeline.lit
                 && scenery.water.is_none()
                 && draw.layer != crate::EffectLayer::OriginalPatrolBody,
+            shelter: draw.layer.stage_surface() && super::pipeline::scenery(draw.device.shader),
             bindings,
             streams,
             indices: start..indices.len() as u32,

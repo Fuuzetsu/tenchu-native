@@ -323,7 +323,10 @@ impl Session {
                 if let Err(e) = self.debug.change_tool(&self.game, Item::PlayerLight, 1) {
                     return self.notice(e);
                 }
+                let blobs = self.settings.graphics.blob_shadows;
                 self.settings.shadow_preview();
+                self.settings.graphics.blob_shadows = blobs;
+                self.settings.graphics.rfd_stencil_shadows = false;
                 self.notice("Close F1 to see the shadow as you move.".into());
             }
             Edit::Change(Item::FocusLight, _) => {

@@ -385,7 +385,10 @@ pub(crate) fn sparks(
     }
     if mode & 2 != 0 {
         let source: Alert = ram.read(effect.source + 32)?;
-        effect.draw(queue, source.center(f32::from_bits(scale)), level, japanese)?;
+        let layer = std::mem::replace(&mut queue.layer, crate::EffectLayer::AlertHud);
+        let result = effect.draw(queue, source.center(f32::from_bits(scale)), level, japanese);
+        queue.layer = layer;
+        result?;
     }
     Ok(())
 }

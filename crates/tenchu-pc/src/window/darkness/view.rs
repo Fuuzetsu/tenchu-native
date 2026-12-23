@@ -217,7 +217,7 @@ impl Drawing {
                 grapple: g.models.grapple,
             },
             collision,
-            stencil_shadows: g.blob_shadows,
+            stencil_shadows: g.rfd_stencil_shadows,
             camera,
             samples: supported_samples(&self.samples, g.samples),
             filtering: g.filtering(),

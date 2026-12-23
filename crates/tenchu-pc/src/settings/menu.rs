@@ -339,6 +339,7 @@ pub enum Item {
     FollowLight,
     LightAxis(usize),
     BlobShadows,
+    RfdStencilShadows,
     ShadowPreview,
     AssetPack,
     SharpText,
@@ -3020,10 +3021,26 @@ pub fn rows_for(
                     "Lit player, dark ambient, blob shadows off.",
                 ),
                 (
-                    Item::BlobShadows,
-                    "Original blob shadows",
-                    on(s.graphics.blob_shadows),
-                    "Original ground decals; separate from models.",
+                    if xbox {
+                        Item::RfdStencilShadows
+                    } else {
+                        Item::BlobShadows
+                    },
+                    if xbox {
+                        "Xbox stencil shadows"
+                    } else {
+                        "Original blob shadows"
+                    },
+                    on(if xbox {
+                        s.graphics.rfd_stencil_shadows
+                    } else {
+                        s.graphics.blob_shadows
+                    }),
+                    if xbox {
+                        "Original actor shadows, directed downward and away from nearby lights. Independent of modern cast shadows."
+                    } else {
+                        "Original ground decals; separate from models."
+                    },
                 ),
                 (
                     Item::FireLights,

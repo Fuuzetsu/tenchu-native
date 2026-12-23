@@ -506,6 +506,7 @@ pub struct Graphics {
     pub samples: u32,
     pub lighting: Lighting,
     pub blob_shadows: bool,
+    pub rfd_stencil_shadows: bool,
     pub post: Post,
 }
 
@@ -548,6 +549,7 @@ impl Default for Graphics {
             samples: 1,
             lighting: Lighting::default(),
             blob_shadows: true,
+            rfd_stencil_shadows: true,
             post: Post::default(),
         }
     }

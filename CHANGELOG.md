@@ -5,6 +5,17 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD HD artwork v4** adds a redrawn health HUD with a detailed moon
+  medallion and bronze dragon frame. Update it from **F1 → Visual assets**.
+
+- **RFD hidden HUD** also hides the awareness flames, including photo mode
+  and multiplayer captures, without changing their gameplay updates.
+- **RFD weather** no longer coats weapons in snow or treats blades as roofs
+  that shelter the ground from rain and snow.
+- **RFD original actor shadows** have their own **F1 → Lighting → Xbox stencil
+  shadows** setting, enabled by default in Modern presets as well as Original.
+  T1/T2 blob-shadow preferences remain independent.
+
 ## 0.69.1 — 2026-12-23
 
 - **RFD cross-game randomizers** load replacement meshes only for patrols in

@@ -292,6 +292,40 @@ mod tests {
     }
 
     #[test]
+    fn rfd_stencil_preference_is_independent_of_ps1_blob_shadows() {
+        use crate::settings::{
+            Settings,
+            menu::{self, Item, Page},
+            runtime::Runtime,
+        };
+        let mut settings: Settings =
+            serde_json::from_str(r#"{"graphics":{"blob_shadows":false}}"#).unwrap();
+        assert!(settings.graphics.rfd_stencil_shadows);
+        for preset in [0, MODERN_HIGH, MODERN_ULTRA] {
+            settings.graphics.set_preset(preset);
+            assert!(settings.graphics.rfd_stencil_shadows);
+        }
+        assert!(!settings.graphics.blob_shadows);
+        let rows = menu::rows_for(
+            Runtime::Darkness,
+            Page::Lighting,
+            &settings,
+            &Default::default(),
+            false,
+        );
+        assert!(
+            rows.iter()
+                .any(|r| r.item == Item::RfdStencilShadows && r.value == "On")
+        );
+        assert!(!rows.iter().any(|r| r.item == Item::BlobShadows));
+        assert!(Item::RfdStencilShadows.change_setting(&mut settings, 1));
+        let restored: Settings =
+            serde_json::from_value(serde_json::to_value(settings).unwrap()).unwrap();
+        assert!(!restored.graphics.rfd_stencil_shadows);
+        assert!(!restored.graphics.blob_shadows);
+    }
+
+    #[test]
     fn modern_presets_keep_the_weather_choice() {
         let mut graphics = Graphics::default();
         graphics.weather.mode = crate::settings::WeatherMode::Snow;

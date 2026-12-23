@@ -201,7 +201,7 @@ impl Renderer {
             pass.set_bind_group(3, &programs.layers[i].bindings, &[]);
             let mut previous: Option<&data::Record> = None;
             for &record in &draws {
-                if face.shelter && !pipeline::scenery(record.pipeline.shader) {
+                if face.shelter && !record.shelter {
                     continue;
                 }
                 if previous.is_none_or(|p| p.pipeline.shader != record.pipeline.shader) {

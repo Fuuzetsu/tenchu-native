@@ -4212,7 +4212,6 @@
     "8d5a026546611770c03a5d201acf6860": "ink",
     "8d88188197e150f012d9e219b544ea8a": "ink",
     "8d9b091d3977e35964aa3558f6446d04": "smooth",
-    "8dc09ce86bfdd42bf88f79745e3f56fc": "ink",
     "8dd9d0004060a579338c79f66b674000": "ink",
     "8eb4bef1b84490e35e274a3e094a0cdd": "ink",
     "8ebd36e6898ced652e364fc08afe31f8": "ink",
@@ -4473,5 +4472,8 @@
     "fddaaa3e577bcea74eb2647f0f73c42c": "ink",
     "ff467e229ddf0a656918ad25d6318d5e": "smooth"
   },
-  "version": 1
+  "version": 1,
+  "textures": {
+    "8dc09ce86bfdd42bf88f79745e3f56fc": "hud/health.png"
+  }
 }

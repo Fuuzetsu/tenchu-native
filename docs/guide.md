@@ -2928,3 +2928,12 @@ Randomizer missions expose their original and currently loaded models in the
 same table. **Use current lineup** copies those models into a draft; apply it
 when back in the matching regular campaign mission. New randomizer runs remain
 controlled by their seed document.
+
+### RFD actor shadows
+
+**F1 → Lighting → Xbox stencil shadows** keeps the original actor silhouettes
+on by default, including Modern High and Ultra. RFD directs these volumes
+downward and away from nearby lights; they also appear indoors. Modern
+**Model / weapon shadows** independently trace the selected lights and scenery,
+so you can turn either kind off when comparing. T1/T2's original blob-shadow
+setting is separate.

@@ -21,7 +21,7 @@ fn imported_bodies_and_styles_pose_review() -> Result<()> {
         ..Default::default()
     };
     settings.graphics.post.enabled = false;
-    settings.graphics.blob_shadows = false;
+    settings.graphics.rfd_stencil_shadows = false;
     settings.graphics.shading = false;
     settings.graphics.bilinear = true;
     settings.graphics.exposure = 100;

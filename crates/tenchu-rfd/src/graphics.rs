@@ -98,9 +98,15 @@ pub enum EffectLayer {
     OriginalPatrolBody,
     SplitDivider,
     SplitStatus,
+    AlertHud,
 }
 
 impl EffectLayer {
+    #[cfg(feature = "gpu")]
+    pub(crate) fn stage_surface(self) -> bool {
+        matches!(self, Self::OpaqueStage | Self::DistantDoor(_))
+    }
+
     pub(crate) fn original_body(self) -> bool {
         matches!(self, Self::OriginalBody | Self::OriginalPatrolBody)
     }

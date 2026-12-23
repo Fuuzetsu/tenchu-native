@@ -687,6 +687,8 @@ impl Renderer {
                         && d.layer == crate::EffectLayer::SplitDivider)
                     || (self.options.hide_hud && d.layer == crate::EffectLayer::SplitStatus)
                     || ((self.options.hide_hud || self.options.single_view.is_some())
+                        && d.layer == crate::EffectLayer::AlertHud)
+                    || ((self.options.hide_hud || self.options.single_view.is_some())
                         && matches!(d.queue_slot, Some(1 | 3 | 8 | 25..=27)))
                 {
                     continue;

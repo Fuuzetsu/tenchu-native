@@ -253,8 +253,8 @@ impl Runtime {
                 Item::LightRadius => {
                     "Each step is 100 Xbox stage units for the movable light. Lamps scale with the setting. Flame and effect ranges come from the game."
                 }
-                Item::BlobShadows => {
-                    "Show the Xbox game's original stencil shadows. This setting is independent of dynamic lighting."
+                Item::RfdStencilShadows => {
+                    "Show the Xbox game's original actor shadows, directed downward and away from nearby lights. They also work indoors. Modern presets keep them enabled; independent of modern cast shadows."
                 }
                 Item::Shadows => {
                     "Cast shadows from the stage, characters and weapons submitted by the game. Scenery outside both cameras can be missing."
@@ -272,7 +272,7 @@ impl Runtime {
                     "Move the first camera next to the nearest room light in view and show source labels. If none are in view, use the nearest loaded light. The game still culls scenery from its own camera."
                 }
                 Item::ShadowPreview => {
-                    "Place a movable light above player one and turn down ambient brightness. Turns off the original stencil shadows."
+                    "Light the player with a movable light and low ambient. Turns off Xbox stencil shadows to isolate modern cast shadows."
                 }
                 Item::FlameMotion => {
                     "Control extra flicker and shadow motion on flame and candle lights. The original flame animation still runs at zero."
@@ -816,6 +816,7 @@ impl Runtime {
                 | FlameMotion
                 | HeatShimmer
                 | BlobShadows
+                | RfdStencilShadows
                 | PlaceLight
                 | PlayerLight
                 | LightAxis(0..=2)

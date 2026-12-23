@@ -4,9 +4,10 @@ On desktop and Android, open **F1 → Visual assets → Return from Darkness
 HD artwork** and choose **Download and install**. Turn on **Replacement
 artwork**. You still need a supported Xbox disc image.
 
-Use game **v0.62.0 or later** with
-[rfd-artwork-v3](https://github.com/Fuuzetsu/tenchu-native/releases/tag/rfd-artwork-v3).
-The same download button updates v1 and v2. For offline installation, put
+Use game **v0.69.2 or later** to download
+[rfd-artwork-v4](https://github.com/Fuuzetsu/tenchu-native/releases/tag/rfd-artwork-v4).
+The same download button updates v1, v2 and v3. Manual import also works in
+v0.62.0 or later. For offline installation, put
 `tenchu-rfd-hd.tar.zst` beside the executable or Linux launcher, or use
 **Import Return from Darkness HD artwork** on Android. For v0.61.x use
 [v2](https://github.com/Fuuzetsu/tenchu-native/releases/tag/rfd-artwork-v2)
@@ -26,7 +27,9 @@ unique static texture IDs in the reference disc export.
 - 828 individual paintings cover all 237 embedded model textures and add
   detail to scenery, skies, portraits, results screens and mission artwork.
 - 2,455 textures use shared materials such as wood, plaster and stone.
-- The game reconstructs 619 textures from your disc at double resolution
+- A redrawn health HUD atlas adds a detailed moon medallion and bronze dragon
+  frame. Other HUD symbols and item icons retain disc reconstruction.
+- The game reconstructs 618 textures from your disc at double resolution
   on each axis. One filter keeps lettering and symbols sharp. Another
   smooths gradients in lighting, shadows and effects. Blank areas stay blank.
 

@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.69.1 — 2026-12-23
+
 - **RFD cross-game randomizers** load replacement meshes only for patrols in
   the selected mission. Large connected T2 enemy pools no longer exhaust the
   graphics heap while loading unused placement slots.

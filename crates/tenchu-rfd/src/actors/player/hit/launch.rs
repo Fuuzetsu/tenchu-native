@@ -203,7 +203,7 @@ impl Player<'_, '_> {
         if phase < 3 {
             return self.launch_contact(phase, spin);
         }
-        let player = self.read::<u8>(915)? < 2;
+        let player = crate::arena::is_player(self.read::<u8>(915)?);
         if phase == last {
             return self.knockdown(player, resume);
         }

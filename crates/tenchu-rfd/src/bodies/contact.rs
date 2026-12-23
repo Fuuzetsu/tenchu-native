@@ -14,10 +14,8 @@ const MOVE: u32 = 632;
 
 fn priority(ram: &Memory<'_>, actor: Id) -> Result<u8> {
     let kind = ram.read::<u32>(actor + 816)?;
-    Ok(
-        2 * u8::from(ram.read::<i16>(kind + 92)? == 2)
-            + u8::from(ram.read::<u8>(actor + 915)? <= 1),
-    )
+    Ok(2 * u8::from(ram.read::<i16>(kind + 92)? == 2)
+        + u8::from(crate::arena::is_player(ram.read::<u8>(actor + 915)?)))
 }
 
 fn push(ram: &mut Memory<'_>, a: Id, b: Id) -> Result<()> {

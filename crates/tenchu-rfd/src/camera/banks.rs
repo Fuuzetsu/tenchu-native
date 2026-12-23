@@ -8,8 +8,8 @@ use crate::pool::Pool;
 pub(crate) struct Banks {
     pub(crate) view: Option<PlayerView>,
     event: u32,
-    players: [u32; 3],
-    pub(super) shots: [Shots; 3],
+    players: [u32; crate::arena::SLOTS],
+    pub(super) shots: [Shots; crate::arena::SLOTS],
 }
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
@@ -127,12 +127,7 @@ impl Banks {
         Ok((base + 4, count, base + ((4 + count * 4 + 15) & !15)))
     }
     pub(super) fn release(&mut self, pool: &mut Pool) {
-        for buffer in [
-            self.event,
-            self.players[0],
-            self.players[1],
-            self.players[2],
-        ] {
+        for buffer in std::iter::once(self.event).chain(self.players) {
             if buffer != 0 {
                 pool.release(buffer);
             }
@@ -166,6 +161,22 @@ pub(crate) fn load(
         3..=5 => (&mut banks.players[2], data.shots[3], 0x3000),
         6..=8 => (&mut banks.players[0], data.shots[hero(first)], 0x2000),
         9..=11 => (&mut banks.players[1], data.shots[hero(second)], 0x2000),
+        12..=32 if host.tools.arena.is_some() => {
+            let slot = 2 + usize::from((current - 12) / 3);
+            let Some(&fighter) = host
+                .tools
+                .arena
+                .as_ref()
+                .and_then(|a| a.config.fighters.get(slot))
+            else {
+                return Ok(0);
+            };
+            (
+                &mut banks.players[crate::arena::id(slot)],
+                data.shots[hero(u32::from(fighter))],
+                0x2000,
+            )
+        }
         _ => return Ok(0),
     };
     if current % 3 == 0 {
@@ -187,7 +198,12 @@ pub(crate) fn load(
     if ram.read::<u8>(ready)? == 0 {
         return Ok(0);
     }
-    if current == 11 {
+    let last = host
+        .tools
+        .arena
+        .as_ref()
+        .map_or(11, |a| 11 + (a.config.fighters.len() as u8 - 2) * 3);
+    if current == last {
         for (i, &base) in banks.players.iter().enumerate() {
             if base != 0 {
                 banks.shots[i] = Shots::read(ram, base, if i == 2 { 0x3000 } else { 0x2000 })?;

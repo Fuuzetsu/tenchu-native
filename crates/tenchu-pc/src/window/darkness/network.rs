@@ -18,10 +18,16 @@ fn checksum(game: &Game) -> [u8; 32] {
     let mut hash = Sha256::new();
     hash.update(bytemuck::bytes_of(game.state()));
     hash.update(bytemuck::cast_slice(game.actors()));
+    if let Some(players) = game.arena_players() {
+        hash.update(bytemuck::cast_slice(players));
+    }
     hash.finalize().into()
 }
 
-fn load(path: &Path) -> Result<(Game, [u8; 32])> {
+fn load(
+    path: &Path,
+    configuration: &crate::netplay::protocol::Configuration,
+) -> Result<(Game, [u8; 32])> {
     let disc = crate::source::open_disc(path)?;
     let mut hash = Sha256::new();
     for entry in disc.entries(&disc.find("/")?)? {
@@ -29,7 +35,11 @@ fn load(path: &Path) -> Result<(Game, [u8; 32])> {
         hash.update(entry.size.to_le_bytes());
     }
     let mut game = Game::open(disc, None, Box::<tenchu_rfd::Xmv>::default())?;
-    game.advance_to_multiplayer()?;
+    if let Some(arena) = &configuration.rfd_arena {
+        game.start_arena(arena.clone())?;
+    } else {
+        game.advance_to_multiplayer()?;
+    }
     hash.update(checksum(&game));
     Ok((game, hash.finalize().into()))
 }
@@ -53,7 +63,13 @@ impl Session {
         if self.multiplayer.open || !self.settings.show_hud || self.debug.photo_mode {
             return;
         }
-        let player = self.game.state().players[slot];
+        let players = self
+            .game
+            .arena_players()
+            .unwrap_or(&self.game.state().players);
+        let Some(player) = players.get(slot) else {
+            return;
+        };
         let rect = ctx.screen_rect();
         let [x, y, ..] = view::viewport([rect.width() as u32, rect.height() as u32]);
         egui::Area::new(egui::Id::new("rfd-network-hud"))
@@ -145,7 +161,10 @@ impl Session {
 
     fn network_tick(&mut self, elapsed: Duration, pad: Pad) -> Result<()> {
         let was_open = self.multiplayer.open;
-        if let Some(game) = self.multiplayer.poll_pair(|_, _| load(&self.path))? {
+        if let Some(game) = self
+            .multiplayer
+            .poll_pair(|config, _| load(&self.path, &config))?
+        {
             self.restore_offline();
             self.offline = Some(Box::new(Offline {
                 game: std::mem::replace(&mut self.game, game),
@@ -188,16 +207,32 @@ impl Session {
             .is_some()
         {
             let pad = if blocked { Pad::default() } else { pad };
-            let Some([one, two]) = client
+            let Some(pads) = client
                 .pair
                 .as_mut()
                 .unwrap()
-                .advance(pad, || Ok(checksum(&self.game)))?
+                .advance_players(pad, || Ok(checksum(&self.game)))?
             else {
                 self.clock.discard_host_backlog();
                 break;
             };
-            self.game.tick([Some(one), Some(two), None, None])?;
+            if self.game.arena_players().is_some() {
+                self.game.tick_arena(&pads)?;
+                if self.multiplayer.summary.is_empty() {
+                    self.multiplayer.summary = match self.game.arena_outcome() {
+                        Some(tenchu_rfd::arena::Outcome::Winner(slot)) => {
+                            format!("Player {} wins", slot + 1)
+                        }
+                        Some(tenchu_rfd::arena::Outcome::Draw) => "Draw".into(),
+                        _ => String::new(),
+                    };
+                    if !self.multiplayer.summary.is_empty() {
+                        self.multiplayer.open = true;
+                    }
+                }
+            } else {
+                self.game.tick([Some(pads[0]), Some(pads[1]), None, None])?;
+            }
             self.environment
                 .advance(&self.game, &self.settings, &self.artwork);
             if let Some(audio) = &self.audio {
@@ -215,8 +250,12 @@ impl Session {
         let mut motors = [[0; 2]; 4];
         let mut gains = [0.; 4];
         if !blocked && self.settings.frontend.rumble {
-            motors[0] = self.game.motors()[slot];
-            gains[0] = self.settings.vibration.xbox_gain(self.game.pulses()[slot]);
+            motors[0] = self.game.motors().get(slot).copied().unwrap_or_default();
+            gains[0] = self
+                .game
+                .pulses()
+                .get(slot)
+                .map_or(0., |&pulse| self.settings.vibration.xbox_gain(pulse));
         }
         self.controls.xbox_feedback(motors, gains);
         Ok(())
@@ -311,5 +350,117 @@ fn two_devices_share_both_split_screen_modes_and_restore_solo_games() -> Result<
         }
         assert_eq!(sessions.each_ref().map(|s| checksum(&s.game)), solo);
     }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires an Xbox disc; nine real relay clients with independent RFD games"]
+fn nine_clients_share_arena_inputs_restart_and_restore_offline_games() -> Result<()> {
+    use crate::netplay::{protocol::Configuration, tests::group};
+    let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+    let mut sessions: Vec<_> = (0..9)
+        .map(|_| Session::new(path.clone(), crate::source::open_disc(&path)?, false, true))
+        .collect::<Result<_>>()?;
+    let solo: Vec<_> = sessions.iter().map(|s| checksum(&s.game)).collect();
+    let (_relay, clients) = group(
+        Title::Darkness,
+        Configuration {
+            players: 9,
+            delay: 4,
+            rfd_arena: Some(Default::default()),
+            ..Default::default()
+        },
+        crate::netplay::relay::Faults {
+            latency_ms: 5,
+            jitter_ms: 2,
+            loss_percent: 1,
+        },
+    )?;
+    for (session, client) in sessions.iter_mut().zip(clients) {
+        session.open_room();
+        session.multiplayer.client = Some(client);
+    }
+    for round in 0..2 {
+        sessions[0]
+            .multiplayer
+            .client
+            .as_mut()
+            .unwrap()
+            .launch(None)?;
+        let deadline = Instant::now() + Duration::from_secs(120);
+        let mut frames = [0; 9];
+        while frames.iter().any(|&frame| frame < 240) {
+            assert!(Instant::now() < deadline, "round {round}: {frames:?}");
+            for (slot, session) in sessions.iter_mut().enumerate() {
+                let elapsed = if frames[slot] >= 240 {
+                    Duration::ZERO
+                } else {
+                    Duration::from_nanos(16_666_667)
+                };
+                let pad = Pad {
+                    left: [8000 + slot as i16 * 1000, 24000],
+                    right: [slot as i16 * 1000, 0],
+                    ..Default::default()
+                };
+                session.network_tick(elapsed, pad)?;
+                if let Some(pair) = &session.multiplayer.client.as_ref().unwrap().pair {
+                    frames[slot] = pair.frame();
+                }
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        let reference = checksum(&sessions[0].game);
+        for (slot, session) in sessions.iter().enumerate() {
+            assert_eq!(session.network_view(), Some(slot));
+            assert_eq!(checksum(&session.game), reference, "client {slot}");
+            let players = session.game.arena_players().unwrap();
+            assert_eq!(players.len(), 9);
+            assert!(players.iter().all(|p| p.stick_speed > 0));
+        }
+        sessions[4].room_action(Event::Lobby);
+        while sessions.iter().any(|s| s.offline.is_some()) {
+            assert!(Instant::now() < deadline);
+            for session in &mut sessions {
+                session.network_tick(Duration::ZERO, Pad::default())?;
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        for (session, expected) in sessions.iter().zip(&solo) {
+            assert_eq!(&checksum(&session.game), expected);
+        }
+    }
+    sessions[0]
+        .multiplayer
+        .client
+        .as_mut()
+        .unwrap()
+        .launch(None)?;
+    let deadline = Instant::now() + Duration::from_secs(90);
+    while sessions.iter().any(|s| {
+        s.multiplayer
+            .client
+            .as_ref()
+            .and_then(|c| c.pair.as_ref())
+            .is_none_or(|p| p.frame() < 60)
+    }) {
+        assert!(Instant::now() < deadline);
+        for session in &mut sessions {
+            session.network_tick(Duration::from_nanos(16_666_667), Pad::default())?;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    sessions[8].room_action(Event::Leave);
+    assert!(sessions[8].multiplayer.client.is_none());
+    while sessions.iter().any(|s| s.offline.is_some()) {
+        assert!(Instant::now() < deadline);
+        for session in &mut sessions {
+            session.update_room(Duration::ZERO);
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    for (session, expected) in sessions.iter().zip(&solo) {
+        assert_eq!(&checksum(&session.game), expected);
+    }
+
     Ok(())
 }

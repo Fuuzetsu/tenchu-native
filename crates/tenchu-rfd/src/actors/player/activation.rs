@@ -295,11 +295,12 @@ impl<S: ReadAt> Host<S> {
             self.loading.movesets[player as usize].map_or(character, |swap| swap.original);
         match resume {
             ANCHOR => {
-                let at =
-                    self.files
-                        .objectives
-                        .starts
-                        .lookup(s.stage, original, s.split(), player)?;
+                let at = self.files.objectives.starts.lookup(
+                    s.stage,
+                    original,
+                    s.split(),
+                    player.min(1),
+                )?;
                 set_start(ram, a, at)?;
                 self.finish_body(ram, a, world, &s, 4)?;
                 Ok(0)
@@ -333,6 +334,10 @@ impl<S: ReadAt> Host<S> {
                     world + offset_of!(Scene, camera_type) as u32,
                     bytes_of(&camera),
                 )?;
+                if player > 2 {
+                    // The caller creates the controller when this step returns.
+                    set_start(ram, a, crate::arena::start(self, s.stage, player)?)?;
+                }
                 Ok(CONTROLLER)
             }
             CONTROLLER => {
@@ -357,7 +362,11 @@ impl<S: ReadAt> Host<S> {
                 self.tools.wounds[player as usize]
                     .start(self.tools.tweaks.bleeding, self.rng.0 ^ player);
                 ram.write(a + 1160, bytes_of(&[a, a]))?;
-                let slot = s.views[player as usize];
+                let slot = if player < 2 {
+                    s.views[player as usize]
+                } else {
+                    crate::runtime::arena_view_pointer(player)
+                };
                 ram.write(a + 936, bytes_of(&slot))?;
                 let view = ram.read::<u32>(slot)?;
                 let angle = ram.read::<f32>(view + 20)?;

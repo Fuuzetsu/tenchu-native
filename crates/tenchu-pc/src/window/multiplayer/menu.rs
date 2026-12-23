@@ -200,7 +200,11 @@ fn two_player(
 ) -> Option<Event> {
     let mut event = None;
     if title == Title::Darkness {
-        ui.label("Player 1 selects Versus or Co-op. Each device controls one player with its own full-screen camera.");
+        ui.label(if configuration.rfd_arena.is_some() {
+            "Free-for-all · last survivor wins. Each device has its own full-screen camera."
+        } else {
+            "Player 1 selects Versus or Co-op. Each device controls one player with its own full-screen camera."
+        });
     } else {
         ui.label("Co-op · two ninjas share one mission. Each player controls a hero with a separate camera.");
     }
@@ -210,6 +214,9 @@ fn two_player(
     match lobby.phase {
         Phase::Lobby => {
             let before = configuration.clone();
+            if title == Title::Darkness && configuration.rfd_arena.is_some() {
+                rfd_arena(ui, configuration, false);
+            }
             if title == Title::Tenchu2 && configuration.randomizer.is_none() {
                 use tenchu_core::ai::Difficulty;
                 let current = &mut configuration.options.mission;
@@ -241,17 +248,20 @@ fn two_player(
             }
             if ui
                 .add_enabled(
-                    lobby.members.len() == 2,
+                    lobby.members.len() == usize::from(configuration.players),
                     egui::Button::new("Start together"),
                 )
                 .clicked()
             {
                 event = Some(Event::Start);
             }
-            ui.weak("Both devices need matching builds and their own disc. Your offline game and saves are kept separate.");
+            ui.weak("All devices need matching builds and their own disc. Your offline game and saves are kept separate.");
         }
         Phase::Loading => {
-            ui.label(format!("Verifying game · {} / 2 ready", client.waiting.1));
+            ui.label(format!(
+                "Verifying game · {} / {} ready",
+                client.waiting.1, configuration.players
+            ));
             if ui.button("Cancel loading").clicked() {
                 event = Some(Event::Lobby);
             }
@@ -553,4 +563,50 @@ fn score(ui: &mut egui::Ui, state: &Summary, names: &[String]) {
                 ui.end_row();
             }
         });
+}
+
+fn rfd_arena(ui: &mut egui::Ui, configuration: &mut Configuration, creating: bool) {
+    if creating {
+        let mut arena = configuration.rfd_arena.is_some();
+        ui.horizontal_wrapped(|ui| {
+            ui.selectable_value(&mut arena, false, "Original two-player modes");
+            ui.selectable_value(&mut arena, true, "Arena · 2–9 players");
+        });
+        if arena != configuration.rfd_arena.is_some() {
+            configuration.rfd_arena = arena.then(tenchu_assets::darkness::arena::Arena::default);
+            configuration.players = if arena { 9 } else { 2 };
+        }
+    }
+    let Some(arena) = &mut configuration.rfd_arena else {
+        return;
+    };
+    if creating {
+        ui.add(egui::Slider::new(&mut configuration.players, 2..=9).text("Room capacity"));
+        let defaults = tenchu_assets::darkness::arena::Arena::default();
+        let count = usize::from(configuration.players);
+        while arena.fighters.len() < count {
+            arena.fighters.push(defaults.fighters[arena.fighters.len()]);
+        }
+        arena.fighters.truncate(count);
+    }
+    ui.label("Village versus arena");
+    ui.collapsing("Fighters", |ui| {
+        for (slot, fighter) in arena.fighters.iter_mut().enumerate() {
+            egui::ComboBox::from_id_salt(("rfd-arena-fighter", slot))
+                .selected_text(format!(
+                    "Player {} · {}",
+                    slot + 1,
+                    tenchu_assets::darkness::arena::FIGHTERS
+                        .iter()
+                        .find(|(id, _)| id == fighter)
+                        .map_or("Unknown", |(_, name)| name)
+                ))
+                .show_ui(ui, |ui| {
+                    for &(id, name) in tenchu_assets::darkness::arena::FIGHTERS {
+                        ui.selectable_value(fighter, id, name);
+                    }
+                });
+        }
+    });
+    ui.weak("Elimination round in the RFD village arena. Everyone must join before starting. Restart together after the last survivor wins.");
 }

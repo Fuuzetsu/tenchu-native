@@ -12,10 +12,10 @@ fn held(ram: &Memory<'_>, actor: u32) -> Result<bool> {
 
 fn acquire(ram: &Memory<'_>, actor: u32, targets: &Targets<'_>, alert: u32) -> Result<u32> {
     let mut selected = ram.read::<u32>(actor + TARGET)?;
-    if alert == 8 {
+    if alert == 8 || targets.rivals.iter().any(|&p| p != 0) {
         let facing = ram.read::<f32>(actor + 52)?;
         let mut best = [(LIMIT, 0); 3];
-        for &candidate in targets.roster {
+        for &candidate in targets.rivals.iter().chain(targets.roster) {
             let Some(d) = nearby(ram, actor, candidate, LIMIT)? else {
                 continue;
             };
@@ -53,13 +53,11 @@ fn update(
     match ram.read::<u8>(actor + PHASE)? {
         0 if ram.read::<u32>(actor + 800)? & 0x200 != 0 => ram.write(actor + TARGET, &[0; 4])?,
         0 if held(ram, actor)? => {
-            let (players, roster) = bodies.roster();
-            let opponent = if (10..=15).contains(&stage) {
-                players[usize::from(ram.read::<u8>(actor + 915)? == 0)]
-            } else {
-                0
-            };
-            let targets = Targets { roster, opponent };
+            let mut targets = Targets::new(ram, bodies, actor, stage)?;
+            if !targets.rivals.iter().any(|&p| p != 0) && (10..=15).contains(&stage) {
+                targets.opponent =
+                    bodies.roster().0[usize::from(ram.read::<u8>(actor + 915)? == 0)];
+            }
             let selected = acquire(ram, actor, &targets, alert)?;
             ram.write(actor + TARGET, bytes_of(&selected))?;
             if selected != 0 {

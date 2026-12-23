@@ -65,7 +65,7 @@ pub(crate) fn behavior(ram: &mut Memory<'_>, actor: u32, index: u32) -> Result<(
 }
 
 pub(super) fn try_revival(ram: &mut Memory<'_>, actor: u32) -> Result<bool> {
-    if ram.read::<u8>(actor + 915)? > 1
+    if !crate::arena::is_player(ram.read::<u8>(actor + 915)?)
         || ram.read::<u32>(actor + 1228)? & 0x10000000 != 0
         || !crate::items::take_item(ram, actor + 1840, 22)?
     {
@@ -121,7 +121,7 @@ pub(crate) fn attach(ram: &mut Memory<'_>, actor: u32, attached: bool) -> Result
     }
     ram.write(actor + 136, &[if attached { 2 } else { 0 }, 0])?;
     ram.write(actor + FLAGS, bytes_of(&(old ^ DETACHED)))?;
-    Ok(if ram.read::<u8>(actor + 915)? < 2 {
+    Ok(if crate::arena::is_player(ram.read::<u8>(actor + 915)?) {
         1
     } else {
         2

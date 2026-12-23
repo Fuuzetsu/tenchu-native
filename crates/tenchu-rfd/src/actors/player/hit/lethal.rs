@@ -70,7 +70,7 @@ impl Player<'_, '_> {
         }
         self.change(MOTION, 0, 1)?;
         if !self.has(STATE, 0x8080)? {
-            if self.read::<u8>(915)? > 1 {
+            if !crate::arena::is_player(self.read::<u8>(915)?) {
                 pit::count_defeat(self.ram, self.scene.args[1])?;
                 if self.read::<u16>(MODEL + 216)? == 44 {
                     self.write(84, 0f32)?;
@@ -97,8 +97,10 @@ impl Player<'_, '_> {
         self.write(STATE, 0x80u32)?;
         self.mark_fallen()?;
         let last = self.read::<u32>(1168)?;
-        if self.read::<u8>(915)? > 1
-            || (self.scene.online != 0 && last != 0 && self.ram.read::<u8>(last + 915)? < 2)
+        if !crate::arena::is_player(self.read::<u8>(915)?)
+            || (self.scene.online != 0
+                && last != 0
+                && crate::arena::is_player(self.ram.read::<u8>(last + 915)?))
         {
             return Ok(HEALTH);
         }

@@ -230,7 +230,7 @@ simulation! {
     pub motors: [[u16; 2]; 4],
     pub(crate) movie_keys: u16,
     pub tools: crate::tools::Tools,
-    pub(crate) outfits: [crate::model::outfit::Outfit; 2],
+    pub(crate) outfits: [crate::model::outfit::Outfit; crate::arena::SLOTS],
     pub(crate) patrol_outfits: std::collections::BTreeMap<String, crate::model::outfit::Outfit>,
     pub(crate) camera_banks: crate::camera::Banks,
     pub(crate) navigation: crate::camera::Navigation,
@@ -1374,7 +1374,7 @@ impl<S: ReadAt> Host<S> {
                     ram,
                     op,
                     args,
-                    self.actors.swings.as_mut(),
+                    self.actors.swings.as_mut().map(|s| &mut s[..]),
                 );
             }
             op::BeginCollision => {

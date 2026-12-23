@@ -165,7 +165,7 @@ impl Action<'_, '_> {
         }
         if (1..=3).contains(&phase)
             && (self.ram.read::<u32>(a + FLAGS)? & ENDED != 0
-                || (self.ram.read::<u8>(a + 915)? >= 2
+                || (!crate::arena::is_player(self.ram.read::<u8>(a + 915)?)
                     && self.ram.read::<u32>(a + BUTTONS)? & 0x200 != 0))
         {
             flags(self.ram, a + FLAGS, 32, 0)?;

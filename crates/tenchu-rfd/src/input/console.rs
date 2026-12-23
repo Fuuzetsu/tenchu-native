@@ -165,25 +165,13 @@ impl<S: ReadAt> Tick<'_, '_, S> {
                 self.ram.write(io.right + offset, bytes_of(&power))?;
                 self.ram.write(io.left + offset, bytes_of(&power))?;
             }
-            let f = self.host.input.players[i].frame;
-            for (ptr, value) in [
-                (io.held, f.held),
-                (io.pressed, f.pressed),
-                (io.released, f.released),
-                (io.recent, f.recent),
-                (io.repeat, f.repeat),
-                (io.menu, f.menu),
-                (io.directions, f.directions),
-                (io.edge, f.direction_pressed),
-                (io.history, f.direction_recent),
-            ] {
-                self.ram.write(ptr + offset, bytes_of(&value))?;
-            }
-            self.ram.write(io.axes + offset, &f.axes)?;
-            self.ram.write(io.heading + offset, bytes_of(&f.heading))?;
-            self.ram.write(io.speed + offset / 2, bytes_of(&f.speed))?;
-            self.ram
-                .write(io.moved + offset / 2, bytes_of(&f.right_moved))?;
+            io.store_player(self.ram, i, self.host.input.players[i].frame)?;
+        }
+        for slot in 2..self.host.input.arena.len() {
+            let i = crate::arena::id(slot);
+            let pad = self.host.input.arena[slot];
+            self.host.input.players[i].poll(Some(pad));
+            io.store_player(self.ram, i, self.host.input.players[i].frame)?;
         }
         self.ram.write(io.clock.flags, bytes_of(&flags))?;
         Ok(warning)
@@ -326,5 +314,29 @@ pub(crate) fn step<S: ReadAt>(
             Ok(0)
         }
         _ => unreachable!(),
+    }
+}
+
+impl Io {
+    fn store_player(&self, ram: &mut Memory<'_>, player: usize, f: super::Frame) -> Result<()> {
+        let offset = player as u32 * 4;
+        for (ptr, value) in [
+            (self.held, f.held),
+            (self.pressed, f.pressed),
+            (self.released, f.released),
+            (self.recent, f.recent),
+            (self.repeat, f.repeat),
+            (self.menu, f.menu),
+            (self.directions, f.directions),
+            (self.edge, f.direction_pressed),
+            (self.history, f.direction_recent),
+        ] {
+            ram.write(ptr + offset, bytes_of(&value))?;
+        }
+        ram.write(self.axes + offset, &f.axes)?;
+        ram.write(self.heading + offset, bytes_of(&f.heading))?;
+        ram.write(self.speed + offset / 2, bytes_of(&f.speed))?;
+        ram.write(self.moved + offset / 2, bytes_of(&f.right_moved))?;
+        Ok(())
     }
 }

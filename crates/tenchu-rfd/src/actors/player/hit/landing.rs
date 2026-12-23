@@ -170,7 +170,7 @@ impl Player<'_, '_> {
                 self.hit_contact(service, resume)
             };
         }
-        let player = self.read::<u8>(915)? < 2;
+        let player = crate::arena::is_player(self.read::<u8>(915)?);
         if phase == drop {
             if matches!(service, op::LandHeavy | op::LandFront) {
                 if resume == 0 {

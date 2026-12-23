@@ -10825,3 +10825,38 @@ views; tagged source clocks/counters move to the top and follow HUD visibility.
 Local multiplayer retains the original split-screen rendering.
 No source or asset imports. This is a room presentation choice, independent of
 Original/Modern presets; the network menu and guide explain it.
+
+
+## RFD expanded network arena (2026-12-23)
+
+The optional arena extends the owned scalar `PLAY` tasks and versus resource
+loader. Player IDs are 0, 1, 3–9; actor+915 == 2 remains the original NPC marker.
+The twenty fighter IDs are the actor profiles in
+`~/programming/tenchu-3-decomp/src/title/multiplayer_art.cpp`, not the adjacent
+portrait texture indices. Their resource groups, animations, collisions,
+weapons, damage and camera tracking use the existing port. The source's
+`stage/actor_types.cpp` and `stage/player_starts.cpp` define the profiles and
+native starts. Additional spawns search near those starts using the existing
+floor and camera collision probes, with room for each body and initial view.
+Placement finishes before camera construction. Two-player and story starts
+retain their source placement.
+No reference repository was modified and no game assets were imported into Git.
+
+Per-player globals have separate storage for ten internal IDs. Camera shot
+banks load through the existing resource queue, and each extra camera reuses
+the presentation view construction and source camera controls. The arena submits
+all actor meshes consistently on every peer; only the local view selection
+changes presentation. Weather, tracks and body effects include the extra players.
+The source's two-player result manager is replaced only in this optional mode
+by last-survivor elimination. Its legacy two-player demo-record packets remain
+unchanged; extra players use the network's confirmed input stream and owned
+checkpoints. Protocol 8 validates room capacity and fighter count, exchanges all
+players' inputs at 60 Hz and compares state every 30 ticks. This is an added
+mode, not a claim of native Xbox support for nine players or ordinary-play parity.
+
+The initial expanded arena is restricted to stage 13 (village). The other five
+versus stages are not exposed in this mode: visual review found occluded
+extra-player cameras and missing scenery outside the two original views.
+Original two-player stage selection is unchanged. The shared roster/configuration
+lives with the portable disc metadata, so browser network code can read the
+protocol without linking the native RFD game.

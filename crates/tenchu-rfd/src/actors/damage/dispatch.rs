@@ -62,7 +62,7 @@ struct Scene {
 fn apply_weapon(
     ram: &mut Memory<'_>,
     body: u32,
-    swings: Option<&mut [crate::bodies::Swing; 2]>,
+    swings: Option<&mut [crate::bodies::Swing]>,
 ) -> Result<()> {
     if ram.read::<u32>(body + 148)? & 0xf0000 != 0 {
         return Ok(());
@@ -229,7 +229,11 @@ impl<S> Collision<'_, '_, S> {
     }
 
     fn strike(&mut self) -> Result<u32> {
-        apply_weapon(self.ram, self.body, self.host.actors.swings.as_mut())?;
+        apply_weapon(
+            self.ram,
+            self.body,
+            self.host.actors.swings.as_mut().map(|s| &mut s[..]),
+        )?;
         match self.scene.guard.test(self.ram, self.actor, self.body)? {
             Some(guard::DECIDE) => Ok(DECIDE),
             Some(check) => self.guarded(check),

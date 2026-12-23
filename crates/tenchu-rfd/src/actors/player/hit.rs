@@ -55,7 +55,7 @@ const SHAKE: u32 = 31;
 const LAND: u32 = 32;
 
 fn recover(ram: &mut Memory<'_>, a: u32, mode: u32) -> Result<()> {
-    if ram.read::<u8>(a + 915)? > 1
+    if !crate::arena::is_player(ram.read::<u8>(a + 915)?)
         && ram.read::<f32>(a + 72)? >= 1.
         && ram.read::<u16>(a + 1224)? & 4 != 0
         && matches!(mode, 0 | 3)
@@ -278,7 +278,7 @@ impl Player<'_, '_> {
 
     pub(super) fn land_hook(&mut self, resume: u32) -> Result<u32> {
         let phase = self.read::<i32>(LANDING_PHASE)?;
-        let player = self.read::<u8>(915)? < 2;
+        let player = crate::arena::is_player(self.read::<u8>(915)?);
         match phase {
             0 | 1 => {
                 if phase == 0 {

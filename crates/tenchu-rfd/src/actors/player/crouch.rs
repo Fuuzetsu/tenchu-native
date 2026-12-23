@@ -110,7 +110,7 @@ impl Player<'_, '_> {
     }
 
     fn crouch_facing(&mut self) -> Result<()> {
-        if self.read::<u8>(915)? < 2 && self.face(0.41887903)? == 0 {
+        if crate::arena::is_player(self.read::<u8>(915)?) && self.face(0.41887903)? == 0 {
             let turning = self.scene.camera == 0 && self.manual_turn()?.is_some();
             let clip = if turning { 137 } else { 135 };
             if self.read::<u32>(ANIMATION)? != clip {

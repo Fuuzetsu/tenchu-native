@@ -58,7 +58,7 @@ pub(super) struct Stains {
     patches: Vec<BloodPatch>,
     seen: BTreeMap<u32, u16>,
     cleared: u32,
-    players: [Option<u64>; 2],
+    players: [Option<u64>; tenchu_rfd::arena::MAX_PLAYERS],
 }
 
 // Use the shared decal path with a local UV square. The page identifies
@@ -150,7 +150,7 @@ impl Stains {
         let tick = u64::from(self.time) / 2;
         self.bodies.track(game, &mut self.blood, s);
         game.blood_patches(&mut self.patches);
-        let count = weather::players(game);
+        let players = weather::players(game);
         if self.seen.is_empty()
             && self.patches.is_empty()
             && self.contacts.empty()
@@ -162,7 +162,7 @@ impl Stains {
             && (!s.severed_bleeding() || game.separations().is_empty())
             && !self.blood.has_drops()
             && !(weapons && game.weapons().iter().any(|w| w.bleeding))
-            && state.players[..count].iter().all(|p| p.health > 0.)
+            && players.iter().all(|p| p.health > 0.)
         {
             self.settings = *s;
             return;
@@ -352,13 +352,7 @@ impl Stains {
     // The regular defeat task waits until the drop is finished. For the
     // optional player pool, follow the grounded half of the fall animation.
     fn players(&mut self, game: &Game, tick: u64, changed: bool) {
-        for (index, player) in game
-            .state()
-            .players
-            .iter()
-            .take(weather::players(game))
-            .enumerate()
-        {
+        for (index, player) in weather::players(game).iter().enumerate() {
             let start = &mut self.players[index];
             let id = usize::MAX - index;
             if !self.settings.custom_death(true)

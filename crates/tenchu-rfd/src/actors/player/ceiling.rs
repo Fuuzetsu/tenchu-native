@@ -170,7 +170,7 @@ impl Player<'_, '_> {
             _ => {}
         }
         if self.has(HELD, X)? {
-            if self.read::<u8>(915)? < 2 {
+            if crate::arena::is_player(self.read::<u8>(915)?) {
                 return Ok(STEALTH);
             }
             self.action(54)?;
@@ -190,7 +190,7 @@ impl Player<'_, '_> {
                 self.play(84, 0)?;
                 self.write(LANDING, 68u8)?;
                 self.change(STATE, 0, 0x800000)?;
-                if self.read::<u8>(915)? < 2 {
+                if crate::arena::is_player(self.read::<u8>(915)?) {
                     self.ceiling_pulse(input, Pulse::HardLanding, 100, 30)?;
                     if self.ram.read::<i32>(self.scene.args[2] + 4)? > 1 {
                         return Ok(LAND_NOISE);

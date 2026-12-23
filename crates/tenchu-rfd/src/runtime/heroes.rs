@@ -104,8 +104,10 @@ impl<S: ReadAt> Session<'_, S> {
                         this.create_timed_aura(actor + 160, actor + 1370)?;
                     }
                     7 => {
-                        this.create_clear_event()?;
-                        this.create_death_manager()?;
+                        if this.host.tools.arena.is_none() {
+                            this.create_clear_event()?;
+                            this.create_death_manager()?;
+                        }
                     }
                     8 => {
                         this.create_negative(slot)?;

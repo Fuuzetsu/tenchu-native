@@ -122,19 +122,20 @@ impl<S: ReadAt> Session<'_, S> {
                     this.ram.read::<u32>(data::GAME_FLAGS)? & 0x8000000,
                     this.ram.read::<u32>(data::DISPLAY_FLAGS)?,
                     data::ACTIVE_SKILLS,
-                    if id < 2 {
+                    if crate::arena::is_player(id as u8) {
                         this.ram.read::<u32>(data::PLAYER_CAMERAS + id * 4)?
                     } else {
                         0
                     },
                 ],
             )?;
-            let value1 =
-                if (id < 2) && (this.ram.read::<u32>(data::CAMERA_CONTROLLERS + id * 4)? != 0) {
-                    this.camera_state(id as i32)?
-                } else {
-                    0
-                };
+            let value1 = if (crate::arena::is_player(id as u8))
+                && (this.ram.read::<u32>(data::CAMERA_CONTROLLERS + id * 4)? != 0)
+            {
+                this.camera_state(id as i32)?
+            } else {
+                0
+            };
             this.put(world + 44, value1)?;
             this.zero_memory(world + 48, 316)?;
             this.put(world + 364, [0, data::PROJECTION])?;
@@ -1074,7 +1075,7 @@ impl<S: ReadAt> Session<'_, S> {
                 actions + 60,
                 [
                     value1,
-                    if id < 2 {
+                    if crate::arena::is_player(id as u8) {
                         this.ram.read::<u32>(data::CAMERA_CONTROLLERS + id * 4)?
                     } else {
                         0

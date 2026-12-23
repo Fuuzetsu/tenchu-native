@@ -45,6 +45,9 @@ fn record(
     let [players, stage, player_changes, changes, playback, leader] =
         ram.read::<[u32; 6]>(report)?;
     let player = u32::from(ram.read::<u8>(actor + 915)?);
+    if player > 2 && crate::arena::is_player(player as u8) {
+        return Ok(());
+    }
     let target = if player < 2 {
         player_changes + 6 * player
     } else {

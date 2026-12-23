@@ -212,7 +212,7 @@ fn react(ram: &mut Memory<'_>, actor: u32) -> Result<()> {
 pub(crate) fn set_funds(ram: &mut Memory<'_>, actor: u32, stats: u32, funds: i32) -> Result<()> {
     ram.write(actor + FUNDS, bytes_of(&funds))?;
     let player = u32::from(ram.read::<u8>(actor + PLAYER)?);
-    if player < 2 {
+    if crate::arena::is_player(player as u8) {
         let address = stats + player * size_of::<Stats>() as u32;
         ram.write(
             address + std::mem::offset_of!(Stats, funds) as u32,
@@ -255,16 +255,16 @@ pub(crate) fn collect(
         let mut bag = read_bag(ram, actor + BAG)?;
         // The caller checks for -1, while addItem returns zero for a full bag.
         bag.add(id, amount);
-        if player < 2 && object == 10050 {
+        if crate::arena::is_player(player as u8) && object == 10050 {
             bag.notice(true);
         }
         ram.write(actor + BAG, bytes_of(&bag))?;
-        if player >= 2 {
+        if !crate::arena::is_player(player as u8) {
             react(ram, actor)?;
         }
         id
     };
-    if player < 2 {
+    if crate::arena::is_player(player as u8) {
         let address = extras + player * size_of::<Extra>() as u32;
         let mut list: Extra = ram.read(address)?;
         list.set(icon);

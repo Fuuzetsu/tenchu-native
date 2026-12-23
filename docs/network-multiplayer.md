@@ -102,7 +102,17 @@ enemies and objectives. Either can reach an exit. If either dies, both lose.
 A win ends the area. Return to the lobby to choose another of the 54 areas.
 Training and single-player campaign progression stay offline.
 
-**RFD** starts in the game's multiplayer menu. Player 1 picks Co-op or Versus.
+**RFD** offers two room types before hosting:
+
+- **Original two-player modes** starts in the game's multiplayer menu. Player 1
+  picks Co-op or Versus.
+- **Arena · 2–9 players** starts an elimination round on the RFD village
+  versus stage. Choose room capacity before hosting, then select each player's
+  fighter in the lobby. All slots must be occupied to start.
+  Twenty native versus fighters are available; duplicates are allowed. The last
+  survivor wins, with a draw if everyone falls on the same tick. Use **Restart
+  together** for a new round. There are no respawns or campaign objectives.
+
 Each device uses its first controller or keyboard for the assigned player.
 Each device presents its player's camera across the whole game view, with a
 wider lens and a compact health/item display. Local multiplayer retains the
@@ -111,19 +121,22 @@ no Xbox Live account is involved.
 
 - Press **F1** during play for room chat, **Restart together**, **Return
   everyone to lobby** and **Leave room**. While the panel is open or the game
-  loses focus, your character receives neutral input. The other player can
+  loses focus, your character receives neutral input. Other players can
   continue. Leave the room and close the panel to resume the original game.
   Network matches use fresh state and keep campaign saves separate.
-- Each tick waits for both players' confirmed inputs. The default input delay
+- Each tick waits for every player's confirmed input. The default input delay
   is two ticks in T2 at 30 Hz and four in RFD at 60 Hz. Increase it in the
   lobby if play keeps stopping while waiting for inputs. A higher value adds
   control latency. The allowed range is 0–12 ticks.
 - Both games check the starting state and compare game state every 30 ticks.
-  If a check fails, verify the build and disc versions on both devices.
-  Losing a player ends the match. A surviving room can accept a new partner.
+  If a check fails, verify the build and disc versions on all devices.
+  Losing a player ends the match. A surviving room can accept replacements before another round.
 - Linux loopback tests cover both RFD modes, independent T2 controls and
   cameras, a T2 host and guest on Vulkan, and returning to separate offline
-  sessions. With 200 ms simulated round-trip latency, 40 ms of jitter and
+  sessions. Nine RFD clients also cover independent controls, matching state,
+  restarts, lobby returns and active-match disconnects with simulated latency,
+  jitter and packet loss. These arena checks use staged optional-mode fixtures.
+  With 200 ms simulated round-trip latency, 40 ms of jitter and
   2% packet loss, both T2 clients agreed on button inputs and game state
   for 180 ticks. The 54 T2 areas have disc-backed partner and objective checks.
   These checks do not cover full playthroughs, public internet matches or

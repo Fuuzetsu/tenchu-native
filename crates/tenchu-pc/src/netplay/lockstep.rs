@@ -1,4 +1,4 @@
-//! Two-player games exchange confirmed controller inputs during loading, menus
+//! Source-task games exchange confirmed controller inputs during loading, menus
 //! and gameplay. Unlike the Gaisen mission runner, these can cross boundaries
 //! where a full rewind snapshot is unavailable.
 use super::{
@@ -64,7 +64,7 @@ impl Client {
                 .events()
                 .any(|event| matches!(event, GgrsEvent::Disconnected { .. }))
             {
-                return Err("Lost connection to the other player".into());
+                return Err("Lost connection to another player".into());
             }
         }
         self.prepare(|config, slot| load(config, slot).map(Some))
@@ -79,7 +79,7 @@ impl Pair {
             Title::Gaisen => return Err("Gaisen uses rollback sessions".into()),
         };
         let mut builder = SessionBuilder::<Config>::new()
-            .with_num_players(2)
+            .with_num_players(usize::from(configuration.players))
             .map_err(|e| e.to_string())?
             .with_fps(rate)
             .map_err(|e| e.to_string())?
@@ -87,7 +87,7 @@ impl Pair {
             .with_max_prediction_window(0)
             .with_disconnect_notify_delay(Duration::from_secs(2))
             .with_disconnect_timeout(Duration::from_secs(15));
-        for player in 0..2 {
+        for player in 0..configuration.players {
             let kind = if player == slot {
                 PlayerType::Local
             } else {
@@ -117,9 +117,22 @@ impl Pair {
 
     pub fn advance(
         &mut self,
-        mut pad: tenchu_rfd::Pad,
+        pad: tenchu_rfd::Pad,
         check: impl FnOnce() -> Result<[u8; 32]>,
     ) -> Result<Option<[tenchu_rfd::Pad; 2]>> {
+        self.advance_players(pad, check)?
+            .map(|pads| {
+                pads.try_into()
+                    .map_err(|_| "Expected a two-player room".into())
+            })
+            .transpose()
+    }
+
+    pub fn advance_players(
+        &mut self,
+        mut pad: tenchu_rfd::Pad,
+        check: impl FnOnce() -> Result<[u8; 32]>,
+    ) -> Result<Option<Vec<tenchu_rfd::Pad>>> {
         if !self.running() {
             return Ok(None);
         }
@@ -147,16 +160,21 @@ impl Pair {
         let [GgrsRequest::AdvanceFrame { inputs }] = requests.as_slice() else {
             return Err("Unexpected rewind request during lockstep play".into());
         };
-        let [(one, InputStatus::Confirmed), (two, InputStatus::Confirmed)] = inputs.as_slice()
-        else {
-            return Err("The other player disconnected".into());
-        };
-        if one.check != two.check {
+        if inputs
+            .iter()
+            .any(|(_, status)| *status != InputStatus::Confirmed)
+        {
+            return Err("A player disconnected".into());
+        }
+        if inputs
+            .iter()
+            .any(|(input, _)| input.check != inputs[0].0.check)
+        {
             return Err(format!(
-                "Game states differ at network frame {frame}. Return to the lobby and check that both discs match."
+                "Game states differ at network frame {frame}. Return to the lobby and check that all discs match."
             ));
         }
         self.queued = None;
-        Ok(Some([one.pad, two.pad]))
+        Ok(Some(inputs.iter().map(|(input, _)| input.pad).collect()))
     }
 }

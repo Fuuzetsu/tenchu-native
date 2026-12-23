@@ -490,7 +490,7 @@ fn advance(
 
 impl Control {
     fn locked(&self, f: &Frame<'_, '_>) -> bool {
-        f.t.locks & (32 | (1 << self.player)) != 0
+        f.t.locks & 32 != 0 || crate::arena::locked(f.t.locks, self.player)
     }
     fn turn_towards(&mut self, rate: f32) {
         let angle = math::wrap(self.heading - self.current);

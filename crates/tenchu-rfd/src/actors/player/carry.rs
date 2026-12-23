@@ -273,7 +273,7 @@ impl Player<'_, '_> {
     pub(super) fn carried(&mut self, resume: u32, actors: &mut Actors) -> Result<u32> {
         let holder = self.read::<u32>(PARTNER)?;
         let phase = self.read::<i16>(PHASE)?;
-        let player = self.read::<u8>(915)? < 2;
+        let player = crate::arena::is_player(self.read::<u8>(915)?);
         let [context, _, queue] = self.scene.args;
         match phase {
             0 => {

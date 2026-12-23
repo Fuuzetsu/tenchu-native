@@ -73,7 +73,7 @@ impl<S: ReadAt> Host<S> {
         [actor, room, zones, effects]: [u32; 4],
     ) -> Result<u32> {
         let position = ram.read::<[f32; 3]>(actor + 32)?;
-        let player = ram.read::<u8>(actor + 915)? <= 1;
+        let player = crate::arena::is_player(ram.read::<u8>(actor + 915)?);
         let regions = &self.files.regions;
         let area = self.terrain.castle_area(regions, position);
         if (80..=87).contains(&area) {

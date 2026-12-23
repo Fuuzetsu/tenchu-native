@@ -168,7 +168,7 @@ impl Player<'_, '_> {
             }
             2 if resume == 0 => return self.events(self.scene.scripts[36]),
             2 if landed(self.ram, self.actor, &self.scene)? => self.wrath_recovery(true)?,
-            3 => return self.knockdown(self.read::<u8>(915)? < 2, resume),
+            3 => return self.knockdown(crate::arena::is_player(self.read::<u8>(915)?), resume),
             _ => {}
         }
         Ok(0)
@@ -205,7 +205,7 @@ impl Player<'_, '_> {
                 return self.events(self.scene.scripts[68]);
             }
             5 => self.wrath_recovery(false)?,
-            6 => return self.knockdown(self.read::<u8>(915)? < 2, resume),
+            6 => return self.knockdown(crate::arena::is_player(self.read::<u8>(915)?), resume),
             _ => {}
         }
         Ok(0)

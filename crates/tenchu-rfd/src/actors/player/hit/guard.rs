@@ -128,9 +128,9 @@ impl Player<'_, '_> {
 
     fn show_block_health(&mut self, source: u32) -> Result<()> {
         let display = if self.scene.online != 0 {
-            source != 0 && self.ram.read::<u8>(source + 915)? < 2
+            source != 0 && crate::arena::is_player(self.ram.read::<u8>(source + 915)?)
         } else {
-            self.read::<u8>(915)? > 1
+            !crate::arena::is_player(self.read::<u8>(915)?)
         };
         if display {
             credit::remember_health(self.ram, self.actor)?;
@@ -166,7 +166,7 @@ impl Player<'_, '_> {
                 if self.has(FLAGS, ENDED)? {
                     self.change(STATE, BLOCKING, 0)?;
                     self.channel(1, 2, 1)?;
-                    if self.read::<u8>(915)? < 2 && self.has(HELD, B)? {
+                    if crate::arena::is_player(self.read::<u8>(915)?) && self.has(HELD, B)? {
                         self.action(1)?;
                     } else {
                         self.finish(20)?;

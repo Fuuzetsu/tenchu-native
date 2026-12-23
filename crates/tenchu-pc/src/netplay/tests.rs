@@ -263,28 +263,42 @@ pub(crate) fn pair(
     config: Configuration,
     faults: relay::Faults,
 ) -> Result<(relay::Relay, [Client; 2])> {
+    let (relay, clients) = group(title, config, faults)?;
+    let clients = clients.try_into().map_err(|_| "Expected two clients")?;
+    Ok((relay, clients))
+}
+
+pub(crate) fn group(
+    title: protocol::Title,
+    config: Configuration,
+    faults: relay::Faults,
+) -> Result<(relay::Relay, Vec<Client>)> {
+    let count = usize::from(config.players);
     let relay = relay::Relay::start("127.0.0.1:0", faults)?;
     let url = format!("ws://{}", relay.address);
-    let connect = |name: &str, create| {
-        Client::connect_for(title, &url, "pair".into(), name.into(), create, || {})
+    let connect = |name: String, create| {
+        Client::connect_for(title, &url, "source-tasks".into(), name, create, || {})
     };
-    let mut host = connect("Host", Some(config))?;
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut host = connect("Host".into(), Some(config))?;
+    let deadline = Instant::now() + Duration::from_secs(15);
     while host.lobby.is_none() {
         host.poll_pair::<()>(|_, _| unreachable!())?;
         assert!(Instant::now() < deadline);
         thread::sleep(Duration::from_millis(1));
     }
-    let mut guest = connect("Guest", None)?;
-    while host.waiting.0 != 2 || guest.waiting.0 != 2 {
-        for client in [&mut host, &mut guest] {
-            client.poll_pair::<()>(|_, _| unreachable!())?;
+    let mut clients = vec![host];
+    for slot in 1..count {
+        clients.push(connect(format!("Guest {slot}"), None)?);
+        while clients.iter().any(|c| usize::from(c.waiting.0) != slot + 1) {
+            for client in &mut clients {
+                client.poll_pair::<()>(|_, _| unreachable!())?;
+            }
+            assert!(Instant::now() < deadline);
+            thread::sleep(Duration::from_millis(1));
         }
-        assert!(Instant::now() < deadline);
-        thread::sleep(Duration::from_millis(1));
     }
-    guest.chat("Ready".into())?;
-    Ok((relay, [host, guest]))
+    clients[1].chat("Ready".into())?;
+    Ok((relay, clients))
 }
 
 #[test]

@@ -20,7 +20,7 @@ impl Player<'_, '_> {
         self.write(HOLD, 0i16)?;
         if matches!(kind, EM23 | BS19) {
             let [_, negative, positive] = self.scene.args;
-            if kind == BS19 && self.read::<u8>(915)? > 1 {
+            if kind == BS19 && !crate::arena::is_player(self.read::<u8>(915)?) {
                 let enemy = self.read::<u32>(1268)?;
                 let [x, _, z] = self.read::<[f32; 3]>(32)?;
                 let [tx, _, tz] = self.ram.read::<[f32; 3]>(enemy + 32)?;

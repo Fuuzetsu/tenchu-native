@@ -256,7 +256,7 @@ impl Movement<'_, '_> {
                 }
             } else if state & 0x08000000 != 0 {
                 data.footing(ram, stage, terrain, actor, true)?
-            } else if action == 12 && ram.read::<u8>(actor + 915)? < 2 {
+            } else if action == 12 && crate::arena::is_player(ram.read::<u8>(actor + 915)?) {
                 data.footing(ram, stage, terrain, actor, false)?
             } else if action == 26 && ram.read::<u32>(actor + FLAGS)? & 0x80000 != 0 {
                 data.slide(ram, stage, actor, number)? | data.terrain_walls(ram, actor, terrain)?

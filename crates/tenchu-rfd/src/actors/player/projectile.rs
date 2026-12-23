@@ -165,7 +165,7 @@ impl Player<'_, '_> {
             (3, SOUND) if self.scene.args[0] == 53 => {
                 self.play(104, 0)?;
                 self.remember_heading()?;
-                if self.read::<u8>(915)? < 2 {
+                if crate::arena::is_player(self.read::<u8>(915)?) {
                     view::lock(self.ram, self.scene.binding, action.controller, true)?;
                     let angle = self.throw_heading()?;
                     target::start_aim(self.ram, self.actor, angle, action.turns)?;
@@ -271,7 +271,7 @@ impl Player<'_, '_> {
                 self.play(shot.release, 0)?;
                 self.change(MOTION, 1, 0)?;
                 self.phase(4)?;
-                if self.read::<u8>(915)? < 2 {
+                if crate::arena::is_player(self.read::<u8>(915)?) {
                     self.remember_heading()?;
                     if self.read::<i32>(CAMERA)? == 37 {
                         view::lock(self.ram, self.scene.binding, action.controller, true)?;

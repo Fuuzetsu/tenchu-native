@@ -55,7 +55,8 @@ impl Pulse {
 pub(crate) struct Input {
     pub pulses: [Pulse; 4],
     pub pads: [Option<Pad>; 4],
-    players: [Reader; 2],
+    players: [Reader; crate::arena::SLOTS],
+    pub(crate) arena: Vec<Pad>,
     shared: Reader,
     codes: codes::Codes,
     console: console::Console,

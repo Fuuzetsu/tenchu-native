@@ -162,10 +162,21 @@ impl Drawing {
             && g.distant_doors
             && (!g.fog || g.fog_distance > 100 || camera.is_some());
         let pose = environment.poses.sample(game, settings);
-        let selected = self
-            .player_view
-            .filter(|&player| player < 2 && game.frame().world_view(320).is_some());
-        let camera = if let Some(player) = selected {
+        let selected = self.player_view.filter(|&player| {
+            player < game.arena_players().map_or(2, <[_]>::len)
+                && game.frame().world_view(320).is_some()
+        });
+        let camera = if let Some(player) = selected.filter(|&p| p >= 2) {
+            game.arena_camera(player)
+                .zip(game.arena_camera(0))
+                .zip(view)
+                .map(|((camera, first), view)| {
+                    let ratio = camera.focal / first.focal;
+                    glam::Mat4::from_scale(glam::Vec3::new(0.5 * ratio, ratio, 1.))
+                        * view.projection
+                        * glam::Mat4::from_cols_array_2d(&camera.view)
+                })
+        } else if let Some(player) = selected {
             game.frame().world_view(player as u32 * 320).map(|view| {
                 let matrix = pose
                     .as_ref()
@@ -190,7 +201,7 @@ impl Drawing {
             && g.weather.baked_snow
             && g.weather.footprints;
         let options = tenchu_rfd::gpu::Options {
-            single_view: selected.map(|player| player as u8),
+            single_view: selected.map(|player| if player == 1 { 1 } else { 0 }),
             blood: environment.blood.options(&g.blood),
             replace_weather,
             replace_tracks: replace_weather || baked,
@@ -314,11 +325,12 @@ impl Drawing {
                         .world_view(half as u32 * 320)
                         .map(|view| [view.projection.z_axis.z, view.projection.w_axis.z])
                         .unwrap_or_default();
-                    vertices.extend(
-                        environment
-                            .weather
-                            .vertices(&g.weather, matrix, half, depth),
-                    );
+                    vertices.extend(environment.weather.vertices(
+                        &g.weather,
+                        matrix,
+                        selected.unwrap_or(half),
+                        depth,
+                    ));
                 }
             }
             vertices

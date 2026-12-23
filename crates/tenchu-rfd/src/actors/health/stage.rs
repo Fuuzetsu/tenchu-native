@@ -84,6 +84,13 @@ impl Owner {
     ) -> Result<()> {
         let player = self.player;
         let split = scene.split != 0;
+        if player > 2 {
+            if scene.character != 100 {
+                self.bag = scene.body + 1840;
+                items::controls::create(ram, pool, tasks, player, task, split, scene.inventory)?;
+            }
+            return Ok(());
+        }
         let offset = if split && player != 0 { 320 } else { 0 };
         let mut frame = Funds::new(task);
         frame.sprite.bounds(1744 + offset, 2117, 174, 32);

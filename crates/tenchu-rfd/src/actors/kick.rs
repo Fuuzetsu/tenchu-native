@@ -64,7 +64,7 @@ pub(crate) fn prepare(
     [actor, skills, stage, idle]: [u32; 4],
 ) -> Result<u32> {
     let player = u32::from(ram.read::<u8>(actor + 915)?);
-    if player >= 2
+    if !crate::arena::is_player(player as u8)
         || ram.read::<u16>(skills + 2 * player)? & 4 == 0
         || ram.read::<u16>(actor + 1408)? & 2 != 0
         || ram.read::<u32>(actor + 828)? & 0x400 == 0

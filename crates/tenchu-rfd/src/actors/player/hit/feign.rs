@@ -141,7 +141,7 @@ impl Player<'_, '_> {
             4 => self.feign_prone()?,
             5 if resume == 0 => return self.events(self.read(EVENTS)?),
             5 => self.feign_strike()?,
-            6 => return self.knockdown(self.read::<u8>(915)? < 2, resume),
+            6 => return self.knockdown(crate::arena::is_player(self.read::<u8>(915)?), resume),
             _ => {}
         }
         Ok(0)

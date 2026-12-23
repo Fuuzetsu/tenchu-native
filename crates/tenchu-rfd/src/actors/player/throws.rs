@@ -205,7 +205,7 @@ impl Player<'_, '_> {
 
     pub(super) fn thrown(&mut self, resume: u32, boss: bool) -> Result<u32> {
         let holder = self.read::<u32>(PARTNER)?;
-        let player = self.read::<u8>(915)? < 2;
+        let player = crate::arena::is_player(self.read::<u8>(915)?);
         let phase = self.read::<i16>(PHASE)?;
         match phase {
             0 => self.thrown_start(holder, boss)?,

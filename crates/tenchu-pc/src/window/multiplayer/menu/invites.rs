@@ -50,7 +50,13 @@ impl Multiplayer {
         ui.separator();
         #[cfg(not(target_arch = "wasm32"))]
         ui.heading("Host a game");
+        if self.title == Title::Darkness {
+            rfd_arena(ui, &mut self.configuration, true);
+        }
         ui.horizontal_wrapped(|ui| {
+            if self.title == Title::Darkness {
+                return;
+            }
             if self.title != Title::Gaisen {
                 ui.label("Two-player room");
                 return;

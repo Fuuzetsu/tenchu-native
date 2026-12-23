@@ -71,16 +71,19 @@ impl Player<'_, '_> {
                 }
                 self.play(hit.clip, hit.blend)?;
                 self.write(MODEL + 96, 0i32)?;
-                if self.read::<u8>(915)? > 1 {
+                if !crate::arena::is_player(self.read::<u8>(915)?) {
                     return Ok(HEALTH);
                 }
                 let last = self.read::<u32>(1168)?;
-                if self.scene.online != 0 && last != 0 && self.ram.read::<u8>(last + 915)? < 2 {
+                if self.scene.online != 0
+                    && last != 0
+                    && crate::arena::is_player(self.ram.read::<u8>(last + 915)?)
+                {
                     return Ok(HEALTH);
                 }
                 return Ok(NOISE);
             }
-            HEALTH if self.read::<u8>(915)? < 2 => return Ok(NOISE),
+            HEALTH if crate::arena::is_player(self.read::<u8>(915)?) => return Ok(NOISE),
             HEALTH | NOISE => return Ok(IMPACT),
             IMPACT => {
                 self.channel(0, 3, 1)?;

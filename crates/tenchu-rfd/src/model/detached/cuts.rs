@@ -118,7 +118,7 @@ pub(crate) fn combat(
     if !crate::blood::impacts::allows_cut(id) || id == 35 {
         return Ok(());
     }
-    let player = ram.read::<u8>(actor + 915)? < 2;
+    let player = crate::arena::is_player(ram.read::<u8>(actor + 915)?);
     if !player && !matches!(ram.read::<i16>(actor + 132)?, 1000..=2999) {
         return Ok(());
     }

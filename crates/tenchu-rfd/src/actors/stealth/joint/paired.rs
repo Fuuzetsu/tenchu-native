@@ -62,7 +62,7 @@ impl Sequence {
     pub(super) fn enemy_body(&self, ram: &mut Memory<'_>, actor: u32, original: u32) -> Result<()> {
         ram.write(actor + 796, &[0; 4])?;
         ram.write(actor + 760, &[0; 6])?;
-        if ram.read::<u8>(actor + 915)? > 1 {
+        if !crate::arena::is_player(ram.read::<u8>(actor + 915)?) {
             ram.write(actor + 915, &[0])?;
         }
         let owner = ram.read::<u32>(original + 1268)?;

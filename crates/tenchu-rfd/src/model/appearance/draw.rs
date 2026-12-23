@@ -119,7 +119,10 @@ impl Model {
             );
             ram.write(mesh + 0x92, &[outside as u8])?;
         }
-        if scene.stage != 26 && visibility::outside(camera, [x0, -y1, z0], [x1, -y0 + 20., z1]) {
+        if host.tools.arena.is_none()
+            && scene.stage != 26
+            && visibility::outside(camera, [x0, -y1, z0], [x1, -y0 + 20., z1])
+        {
             return Ok(false);
         }
         if ram.read::<i8>(mesh + 0x94)? != 0 {

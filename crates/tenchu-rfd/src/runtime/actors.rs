@@ -74,7 +74,7 @@ impl<S: ReadAt> Session<'_, S> {
             )?;
             this.put(
                 t + 26,
-                (if player < 2 {
+                (if crate::arena::is_player(player as u8) {
                     (this
                         .ram
                         .read::<u16>(data::PLAYER_STATUS + (player as u32) * 2)?)
@@ -95,7 +95,7 @@ impl<S: ReadAt> Session<'_, S> {
                 op::ActorTimers,
                 [t, this.ram.read::<u32>(data::GAME_FLAGS)? & 0x8000000, 0, 0],
             )?;
-            if player < 2 {
+            if crate::arena::is_player(player as u8) {
                 this.put(
                     data::PLAYER_STATUS + (player as u32) * 2,
                     this.ram.read::<u16>(t + 26)?,

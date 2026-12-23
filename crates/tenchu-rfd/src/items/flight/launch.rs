@@ -22,7 +22,7 @@ impl Flight<'_, '_> {
         let player = self.ram.read::<u8>(owner + 915)?;
         let position = self.read::<[f32; 4]>(POSITION)?;
         let origin = Vec3::from_slice(&position);
-        let enemy = if player > 1 {
+        let enemy = if !crate::arena::is_player(player) {
             self.ram.read::<u32>(owner + 1268)?
         } else {
             0

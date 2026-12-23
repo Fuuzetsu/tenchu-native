@@ -113,7 +113,7 @@ impl Swing {
         self.player == player && self.serial == serial
     }
     // Equipment modifies the source's shared attack power in place.
-    pub(crate) fn apply_modifier(swings: &mut [Self; 2], player: Id, serial: u16) -> bool {
+    pub(crate) fn apply_modifier(swings: &mut [Self], player: Id, serial: u16) -> bool {
         if let Some(swing) = swings.iter_mut().find(|s| s.matches(player, serial)) {
             return !std::mem::replace(&mut swing.modified, true);
         }
@@ -123,7 +123,7 @@ impl Swing {
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Contacts {
-    players: [Id; 2],
+    players: [Id; crate::arena::SLOTS],
     actors: Vec<Id>,
     secondary: Vec<Id>,
     handles: [u32; 2],
@@ -137,7 +137,7 @@ pub(crate) struct Contacts {
 }
 
 impl Contacts {
-    pub(crate) fn roster(&self) -> ([u32; 2], &[u32]) {
+    pub(crate) fn roster(&self) -> ([u32; crate::arena::SLOTS], &[u32]) {
         (self.players, &self.actors)
     }
     pub(crate) fn ranges(&mut self, players: f32, actors: f32) {

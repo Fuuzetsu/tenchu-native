@@ -343,7 +343,7 @@ impl<S: ReadAt> Files<S> {
 pub(crate) struct Resources {
     joints: [u8; 31],
     mapped: bool,
-    styles: [crate::model::motion::styles::PlayerStyle; 2],
+    styles: [crate::model::motion::styles::PlayerStyle; crate::arena::SLOTS],
     stealth: Option<u32>,
     queue: queue::Queue,
     archives: HashMap<Container, media::Archive>,

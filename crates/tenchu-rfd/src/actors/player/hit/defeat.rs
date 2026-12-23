@@ -32,7 +32,7 @@ impl Player<'_, '_> {
                 self.write(1224, 0u16)?;
                 self.write(FRAMES, 0i16)?;
                 actions::start(self.ram, self.actor)?;
-                if self.read::<u8>(915)? > 1 {
+                if !crate::arena::is_player(self.read::<u8>(915)?) {
                     if self.read::<u16>(1408)? & 4 == 0 {
                         pit::count_defeat(self.ram, self.scene.args[0])?;
                     }
@@ -93,7 +93,10 @@ impl Player<'_, '_> {
         }
         self.write(POST, self.scene.idle)?;
         self.mark_fallen()?;
-        if self.read::<u8>(915)? > 1 && category < 9000 && !(3000..=3400).contains(&category) {
+        if !crate::arena::is_player(self.read::<u8>(915)?)
+            && category < 9000
+            && !(3000..=3400).contains(&category)
+        {
             fallen.register(self.actor);
         }
         self.write(DELAY, if pal { 50i16 } else { 60 })?;
@@ -112,7 +115,7 @@ impl Player<'_, '_> {
         if !items::loss::defeated(self.ram, self.rng, actors, &factory, self.actor)? {
             return Ok(Some(self.fade_defeat()?));
         }
-        if self.read::<u8>(915)? < 2 {
+        if crate::arena::is_player(self.read::<u8>(915)?) {
             return Ok(None);
         }
         let attachment = self.read::<u32>(876)?;

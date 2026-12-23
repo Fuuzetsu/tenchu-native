@@ -53,7 +53,8 @@ impl Player<'_, '_> {
         } else {
             return Ok(false);
         };
-        if stance == Standing && self.read::<u8>(915)? <= 1 && buttons & B != 0 {
+        if stance == Standing && crate::arena::is_player(self.read::<u8>(915)?) && buttons & B != 0
+        {
             self.action(side)?;
         } else {
             self.write(DELAY, if stance == Patrol { 4i16 } else { 0 })?;
@@ -66,7 +67,7 @@ impl Player<'_, '_> {
         if !matches!(resume, 0 | RIPPLE_24 | RIPPLE_29 | PLAY) {
             return self.standing_input(Standing, resume, success);
         }
-        let player = self.read::<u8>(915)? <= 1;
+        let player = crate::arena::is_player(self.read::<u8>(915)?);
         match self.read::<i16>(PHASE)? {
             0 => {
                 self.write(STATE, 0u32)?;

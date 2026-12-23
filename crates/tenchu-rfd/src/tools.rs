@@ -223,17 +223,18 @@ struct Sample {
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Tools {
     pub(crate) challenge: Option<Box<crate::challenge::Active>>,
+    pub(crate) arena: Option<crate::arena::Active>,
     pub(crate) tweaks: Tweaks,
     pub(crate) actors: Vec<Actor>,
     pub(crate) arrivals: std::collections::BTreeMap<u16, [f32; 3]>,
     feet: Vec<Foot>,
     separations: Vec<crate::Separation>,
     samples: Vec<Option<Sample>>,
-    heroes: [crate::campaign::Hero; 2],
+    heroes: [crate::campaign::Hero; crate::arena::SLOTS],
     weapons: Vec<Weapon>,
-    pub death_poses: [crate::model::motion::death::Choice; 2],
-    pub stances: [stow::Stance; 2],
-    pub wounds: [crate::wounds::Wound; 2],
+    pub death_poses: [crate::model::motion::death::Choice; crate::arena::SLOTS],
+    pub stances: [stow::Stance; crate::arena::SLOTS],
+    pub wounds: [crate::wounds::Wound; crate::arena::SLOTS],
     pub guards: crate::enemy::encounters::Guards,
     pub sightings: Vec<Option<crate::Sighting>>,
     pub event: crate::EventState,
@@ -271,11 +272,17 @@ impl<S: ReadAt> Game<S> {
     pub fn characters(&self) -> impl Iterator<Item = Character> + '_ {
         let players = self.state().players.iter().map(|p| (true, p.health));
         let enemies = self.actors().iter().map(|a| (false, a.health));
+        let extra = self
+            .arena_players()
+            .unwrap_or_default()
+            .iter()
+            .skip(2)
+            .map(|p| (true, p.health));
         self.host
             .tools
             .samples
             .iter()
-            .zip(players.chain(enemies))
+            .zip(players.chain(enemies).chain(extra))
             .filter_map(|(sample, (player, health))| {
                 let sample = sample.as_ref()?;
                 let model = sample.model;

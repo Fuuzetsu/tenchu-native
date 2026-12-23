@@ -34,7 +34,7 @@ impl Player<'_, '_> {
 
     fn feign(&mut self) -> Result<bool> {
         let id = u32::from(self.read::<u8>(915)?);
-        if id < 2
+        if crate::arena::is_player(id as u8)
             && self.ram.read::<u16>(self.scene.skills + id * 2)? & 2 != 0
             && self.has(RECENT, LEFT)?
             && self.has(1196, 0x30000)?

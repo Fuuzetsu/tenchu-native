@@ -208,7 +208,7 @@ impl Scene {
         mut amount: f32,
     ) -> Result<bool> {
         let index = u32::from(ram.read::<u8>(actor + PLAYER)?);
-        let player = index < 2;
+        let player = crate::arena::is_player(index as u8);
         match (self.difficulty, player) {
             (0, true) | (2, false) => amount *= 0.8,
             (2, true) | (0, false) => amount *= 1.3,

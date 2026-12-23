@@ -176,7 +176,10 @@ impl Player<'_, '_> {
             if input != 0 {
                 return Ok(input);
             }
-            if self.read::<u8>(915)? < 2 && self.has(HELD, B)? && self.has(HELD, 12)? {
+            if crate::arena::is_player(self.read::<u8>(915)?)
+                && self.has(HELD, B)?
+                && self.has(HELD, 12)?
+            {
                 self.action(if self.has(HELD, 4)? { 6 } else { 7 })?;
                 return Ok(0);
             }

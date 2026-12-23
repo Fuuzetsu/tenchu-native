@@ -17,7 +17,7 @@ const RESUME_STATE: u32 = WORK + 92;
 impl Player<'_, '_> {
     fn face_camera(&mut self, action: &Throw) -> Result<()> {
         self.remember_heading()?;
-        if self.read::<u8>(915)? < 2 {
+        if crate::arena::is_player(self.read::<u8>(915)?) {
             if view::state(self.ram, action.controller)? == 1 {
                 view::lock(self.ram, self.scene.binding, action.controller, true)?;
             }

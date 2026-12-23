@@ -61,7 +61,7 @@ pub(super) struct Atmosphere {
     stage: Option<i32>,
     #[serde(skip)]
     ground: Contacts,
-    clouds: [Weather; 2],
+    clouds: [Weather; tenchu_rfd::arena::MAX_PLAYERS],
     prints: Footprints,
     tick: Option<u64>,
 }
@@ -86,24 +86,17 @@ impl Contacts {
         if self.rendered.contains(render_mesh::FOG)
             && revision == self.revision
             && self.water == water
-            && self.centers.len() == players
-            && self
-                .centers
-                .iter()
-                .zip(game.state().players.iter())
-                .all(|(p, player)| {
-                    let delta = (*p - Vec3::from_array(player.position)).abs();
-                    delta.y < 300. && delta.max_element() < 900.
-                })
+            && self.centers.len() == players.len()
+            && self.centers.iter().zip(players.iter()).all(|(p, player)| {
+                let delta = (*p - Vec3::from_array(player.position)).abs();
+                delta.y < 300. && delta.max_element() < 900.
+            })
         {
             return false;
         }
         self.centers.clear();
-        self.centers.extend(
-            game.state().players[..players]
-                .iter()
-                .map(|p| Vec3::from_array(p.position)),
-        );
+        self.centers
+            .extend(players.iter().map(|p| Vec3::from_array(p.position)));
         let changed = self.revision != revision;
         self.revision = revision;
         self.water = water;
@@ -190,12 +183,14 @@ fn rendered_ground(game: &Game, centers: &[Vec3], contacts: &Surfaces) -> Surfac
     Surfaces::new(&vertices)
 }
 
-pub(super) fn players(game: &Game) -> usize {
-    if game.state().flags & (1 << 26) != 0 {
-        2
-    } else {
-        1
-    }
+pub(super) fn players(game: &Game) -> &[tenchu_rfd::Player] {
+    game.arena_players().unwrap_or_else(|| {
+        &game.state().players[..if game.state().flags & (1 << 26) != 0 {
+            2
+        } else {
+            1
+        }]
+    })
 }
 
 pub(super) fn foot_contact(foot: &tenchu_rfd::Foot) -> (Part, Vec3, Vec3) {
@@ -235,7 +230,7 @@ impl Atmosphere {
                 cloud.invalidate_surfaces();
             }
         }
-        for (cloud, player) in self.clouds.iter_mut().zip(&state.players[..players]) {
+        for (cloud, player) in self.clouds.iter_mut().zip(players) {
             let center = Vec3::from_array(player.position) * UNITS - Vec3::Y * 1000.;
             cloud.climate = crate::settings::Climate {
                 stage: state.stage as usize,

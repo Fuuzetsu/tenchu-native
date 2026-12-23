@@ -219,7 +219,7 @@ impl Display {
 
 pub(crate) fn control(
     ram: &mut Memory<'_>,
-    wounds: &mut [crate::wounds::Wound; 2],
+    wounds: &mut [crate::wounds::Wound],
     [task, actor, repeat, options]: [u32; 4],
 ) -> Result<u32> {
     if options & 0x10000 != 0 || ram.read::<u32>(actor + 800)? & 0xf0 != 0 {

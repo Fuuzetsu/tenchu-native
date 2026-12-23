@@ -1,7 +1,7 @@
 use super::*;
 
 fn center(player: u8, flags: u32) -> [f32; 2] {
-    let x = if flags & 0x0400_0000 == 0 {
+    let x = if flags & 0x0400_0000 == 0 || player > 2 {
         2048.
     } else if player == 0 {
         1888.

@@ -6,7 +6,7 @@ pub(crate) fn clear(ram: &mut Memory<'_>, actor: u32, status: u32) -> Result<()>
     let player = u32::from(ram.read::<u8>(actor + 915)?);
     let mut timers = Timers {
         effects: ram.read(actor + 1366)?,
-        player_status: if player < 2 {
+        player_status: if crate::arena::is_player(player as u8) {
             ram.read(status + 2 * player)?
         } else {
             0
@@ -17,7 +17,7 @@ pub(crate) fn clear(ram: &mut Memory<'_>, actor: u32, status: u32) -> Result<()>
     ram.write(actor + 1366, &[timers.effects])?;
     ram.write(actor + 920, &[0; 4])?;
     ram.write(actor + 900, bytes_of(&timers.effect))?;
-    if player < 2 {
+    if crate::arena::is_player(player as u8) {
         ram.write(status + 2 * player, bytes_of(&timers.player_status))?;
     }
     Ok(())

@@ -135,7 +135,10 @@ impl Scene {
         let yaw = ram.read::<f32>(actor + YAW)?;
         for i in 0..count {
             let body = ram.read::<u32>(list + 4 * i as u32)?;
-            if body == 0 || !actor_damage_category(ram.read(body + CATEGORY)?) {
+            if body == 0
+                || (host.tools.arena.is_some() && body == actor)
+                || !actor_damage_category(ram.read(body + CATEGORY)?)
+            {
                 continue;
             }
             let id = ram.read::<u16>(body + MODEL_ID)?;
@@ -167,8 +170,11 @@ impl Scene {
             }
             let reverse = if player(ram, actor)? {
                 // An ordinary enemy consumes the draw even if it can't reverse the grab.
-                !ram.read::<[u32; 2]>(self.players)?.contains(&body)
-                    && host.rng.below(100) >= 70
+                (if host.tools.arena.is_some() {
+                    !player(ram, body)?
+                } else {
+                    !ram.read::<[u32; 2]>(self.players)?.contains(&body)
+                }) && host.rng.below(100) >= 70
                     && reversible
             } else {
                 let current = ram.read::<f32>(actor + HEALTH)?;
@@ -208,7 +214,10 @@ impl Scene {
         for i in 0..count {
             let offset = 4 * i as u32;
             let body = ram.read::<u32>(self.fallen + offset)?;
-            if body == 0 || !actor_damage_category(ram.read(body + CATEGORY)?) {
+            if body == 0
+                || (host.tools.arena.is_some() && body == actor)
+                || !actor_damage_category(ram.read(body + CATEGORY)?)
+            {
                 continue;
             }
             last = body;
@@ -264,7 +273,7 @@ pub(crate) fn attempt<S>(
     }
     let index = ram.read::<u8>(actor + PLAYER)?;
     let split = scene.split != 0;
-    if index > 1 {
+    if !crate::arena::is_player(index) {
         return Ok(u32::from(scene.standing(
             host,
             ram,
@@ -277,6 +286,15 @@ pub(crate) fn attempt<S>(
         && scene.standing(host, ram, actor, scene.bodies, scene.count)?
     {
         return Ok(1);
+    }
+    if host.tools.arena.is_some() {
+        return Ok(u32::from(scene.standing(
+            host,
+            ram,
+            actor,
+            scene.player,
+            crate::arena::SLOTS as i32,
+        )?));
     }
     let other = scene.player + if index == 0 { 4 } else { 0 };
     Ok(u32::from(

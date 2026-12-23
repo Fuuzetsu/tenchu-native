@@ -9,7 +9,7 @@ const PRONE_IMPACT: u32 = 49;
 impl Player<'_, '_> {
     pub(in crate::actors::player) fn hit_prone(&mut self, resume: u32) -> Result<u32> {
         let source = self.read::<u32>(SOURCE)?;
-        let player = self.read::<u8>(915)? < 2;
+        let player = crate::arena::is_player(self.read::<u8>(915)?);
         match (self.read::<i16>(PHASE)?, resume) {
             (_, PRONE_IMPACT) => return Ok(VIBRATE),
             (_, VIBRATE) => {

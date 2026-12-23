@@ -14,7 +14,7 @@ impl<S: ReadAt> Session<'_, S> {
     }
 
     pub(super) fn lock_view(&mut self, player: u32, lock: bool) -> Result<()> {
-        if player < 2 {
+        if crate::arena::is_player(player as u8) {
             self.request(
                 op::PlayerViewLock,
                 [
@@ -420,14 +420,19 @@ impl<S: ReadAt> Session<'_, S> {
         self.with_frame(80, |this, frame_base| {
             let view: u32 = data::CAMERAS + ((player + 2) as u32) * 432;
             this.put(
-                if player != 0 {
-                    data::SECONDARY_CAMERA
-                } else {
-                    data::PRIMARY_CAMERA
+                match player {
+                    0 => data::PRIMARY_CAMERA,
+                    1 => data::SECONDARY_CAMERA,
+                    _ => super::arena_view_pointer(player as u32),
                 },
                 view,
             )?;
-            let viewport: i32 = if player != 0 {
+            if player > 2 {
+                this.copy(view, data::CAMERAS + 2 * 432, 432)?;
+            }
+            let viewport: i32 = if player > 2 {
+                0
+            } else if player != 0 {
                 2
             } else {
                 if (this.ram.read::<u32>(data::GAME_FLAGS)? & 0x4000000) != 0 {
@@ -435,6 +440,13 @@ impl<S: ReadAt> Session<'_, S> {
                 } else {
                     0
                 }
+            };
+            let viewport = if player > 2 {
+                let address = super::arena_viewport(player as u32);
+                this.copy(address, data::VIEWPORTS, 164)?;
+                address
+            } else {
+                data::VIEWPORTS + viewport as u32 * 164
             };
             let track = frame_base;
             this.put(track, [0, 0, position])?;
@@ -467,12 +479,7 @@ impl<S: ReadAt> Session<'_, S> {
             this.put(track + 36, character)?;
             let value1 = this.request(
                 op::NewController,
-                [
-                    track,
-                    call::UPDATE_CAMERA_SEQUENCE,
-                    view,
-                    data::VIEWPORTS + (viewport as u32) * 164,
-                ],
+                [track, call::UPDATE_CAMERA_SEQUENCE, view, viewport],
             )?;
             this.put(data::CAMERA_CONTROLLERS + (player as u32) * 4, value1)?;
             Ok(())
@@ -480,6 +487,10 @@ impl<S: ReadAt> Session<'_, S> {
     }
 
     pub(super) fn clear_camera_controllers(&mut self) -> Result<()> {
+        if self.host.tools.arena.is_some() {
+            self.zero_memory(data::CAMERA_CONTROLLERS, crate::arena::SLOTS as u32 * 4)?;
+            return Ok(());
+        }
         self.put(data::CAMERA_CONTROLLERS + 4, 0u32)?;
         self.put(
             data::CAMERA_CONTROLLERS,
@@ -489,7 +500,11 @@ impl<S: ReadAt> Session<'_, S> {
     }
 
     pub(super) fn release_camera_controllers(&mut self) -> Result<()> {
-        for entry in 0..2 {
+        for entry in 0..if self.host.tools.arena.is_some() {
+            crate::arena::SLOTS as u32
+        } else {
+            2
+        } {
             let c = self.ram.read::<u32>(data::CAMERA_CONTROLLERS + entry * 4)?;
             if c != 0 {
                 self.destroy_task(c)?;

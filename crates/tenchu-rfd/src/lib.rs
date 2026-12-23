@@ -5,6 +5,7 @@ mod actors;
 mod animals;
 mod application;
 mod areas;
+pub mod arena;
 mod audio;
 mod blood;
 pub use blood::{BloodPatch, CutDroplet, Separation, SeveredSpray, Wound};
@@ -109,7 +110,7 @@ impl Pad {
 }
 
 #[repr(C)]
-#[derive(Debug, Clone, Copy, Pod, Zeroable, PartialEq, serde::Serialize)]
+#[derive(Debug, Clone, Copy, Pod, Zeroable, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Player {
     pub position: [f32; 3],
     pub heading: f32,

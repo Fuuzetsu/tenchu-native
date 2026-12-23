@@ -265,7 +265,8 @@ impl<S: ReadAt> Loader<'_, '_, S> {
                 } else {
                     None
                 };
-            active.movesets = [Swap::new(self.src.models.layout, selection), None];
+            active.movesets = Default::default();
+            active.movesets[0] = Swap::new(self.src.models.layout, selection);
             self.host.files.rig.styles[0].prepare(selection);
             let settings = &self.host.tools.tweaks.sheathing;
             active.execution = self
@@ -405,7 +406,7 @@ impl<S: ReadAt> Loader<'_, '_, S> {
                 .models(s.stage, s.models.layout)?
                 .clone()
         };
-        self.host.loading.movesets = [None; 2];
+        self.host.loading.movesets = Default::default();
         self.host.loading.unarmed = false;
         self.host.loading.execution = None;
         self.drop_list(list)?;

@@ -93,7 +93,7 @@ impl Player<'_, '_> {
         &mut self,
         item: u32,
         resume: u32,
-        wounds: &mut [crate::wounds::Wound; 2],
+        wounds: &mut [crate::wounds::Wound],
     ) -> Result<u32> {
         let held = self.read::<u32>(HELD_ITEM)? != 0;
         let queue: Queue = self.ram.read(self.scene.args[0])?;
@@ -139,7 +139,7 @@ impl Player<'_, '_> {
     pub(in crate::actors::player) fn recovery(
         &mut self,
         resume: u32,
-        wounds: &mut [crate::wounds::Wound; 2],
+        wounds: &mut [crate::wounds::Wound],
     ) -> Result<u32> {
         let item = self.scene.args[1];
         if matches!(item, 46 | 48) {

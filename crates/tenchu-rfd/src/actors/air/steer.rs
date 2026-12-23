@@ -58,7 +58,7 @@ pub(crate) fn dual(ram: &mut Memory<'_>, a: u32, skills: u32) -> Result<bool> {
     let action = match hero {
         0..=2 => {
             let player = u32::from(ram.read::<u8>(a + 915)?);
-            if player >= 2 {
+            if !crate::arena::is_player(player as u8) {
                 return Ok(false);
             }
             let active = ram.read::<u16>(skills + player * 2)?;
@@ -124,7 +124,7 @@ pub(in crate::actors) fn jump_input(ram: &mut Memory<'_>, a: u32, skills: u32) -
 impl Air<'_, '_> {
     pub(super) fn landing_input(&mut self, scene: &Scene, a: u32) -> Result<bool> {
         let buttons = self.ram.read::<u32>(a + 824)?;
-        let action = if self.ram.read::<u8>(a + 915)? < 2 {
+        let action = if crate::arena::is_player(self.ram.read::<u8>(a + 915)?) {
             if buttons & 0x4000 != 0 {
                 self.play(scene, a, 135, 4)?;
                 16

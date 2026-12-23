@@ -121,7 +121,7 @@ impl Player<'_, '_> {
                     && (3000..5100).contains(&self.read::<i16>(132)?);
                 return self.flinch_clip(simple, FIRST);
             }
-            (1, _) if self.read::<u8>(915)? > 1 => {
+            (1, _) if !crate::arena::is_player(self.read::<u8>(915)?) => {
                 self.wait_reaction()?;
             }
             (phase @ (1 | 2), _) => {

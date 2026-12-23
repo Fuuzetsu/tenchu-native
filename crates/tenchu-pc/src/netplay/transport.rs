@@ -105,14 +105,23 @@ impl Link {
                         }
                         ServerMessage::Lobby(lobby) => {
                             self.title.validate(&lobby.configuration)?;
-                            if self.title != protocol::Title::Gaisen
-                                && (lobby.capacity != 2
-                                    || lobby.members.len() > 2
+                            if self.title != protocol::Title::Gaisen {
+                                let count = usize::from(lobby.configuration.players);
+                                let unique: std::collections::BTreeSet<_> =
+                                    lobby.roster.iter().copied().collect();
+                                if usize::from(lobby.capacity) != count
+                                    || lobby.members.len() > count
+                                    || lobby
+                                        .members
+                                        .iter()
+                                        .any(|member| member.id >= lobby.capacity)
                                     || (lobby.phase != protocol::Phase::Lobby
-                                        && (lobby.roster.len() != 2
-                                            || lobby.roster[0] == lobby.roster[1])))
-                            {
-                                return Err("Invalid two-player roster".into());
+                                        && (lobby.roster.len() != count
+                                            || unique.len() != count
+                                            || unique.iter().any(|&id| id >= lobby.capacity)))
+                                {
+                                    return Err("Invalid multiplayer roster".into());
+                                }
                             }
                             if self.epoch != lobby.epoch {
                                 self.epoch = lobby.epoch;

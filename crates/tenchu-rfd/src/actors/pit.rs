@@ -131,7 +131,7 @@ impl Scene {
             a + 800,
             bytes_of(&(if falling { 0x8200u32 } else { 0x8000 })),
         )?;
-        if falling && player > 1 {
+        if falling && !crate::arena::is_player(player) {
             if ram.read::<u16>(a + 1408)? & 4 == 0 {
                 count_defeat(ram, self.counts)?;
             }

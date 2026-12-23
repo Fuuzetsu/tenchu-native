@@ -240,6 +240,18 @@ mod wind;
 mod world_items;
 mod wrath;
 
+pub(crate) fn arena_view_pointer(player: u32) -> u32 {
+    data::EXTRA_VIEW_POINTERS + player * 4
+}
+
+pub(crate) fn arena_viewport(player: u32) -> u32 {
+    if player < 2 {
+        data::VIEWPORTS + (player + 1) * 164
+    } else {
+        data::ARENA_STORAGE + 16000 + player * 164
+    }
+}
+
 #[cfg(test)]
 mod page_tests {
     use super::*;

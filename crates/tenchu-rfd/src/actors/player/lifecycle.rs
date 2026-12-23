@@ -130,6 +130,7 @@ impl<S: ReadAt> Host<S> {
                 let actor = match a {
                     0 | 1 => ram.read(b + 4 * a)?,
                     2 => self.actors.death_manager,
+                    3..=9 if self.tools.arena.is_some() => ram.read(b + 4 * a)?,
                     _ => 0,
                 };
                 restore(ram, actor, c, d)?;

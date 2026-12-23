@@ -147,7 +147,11 @@ impl Player<'_, '_> {
         self.write(DRIFT, 0f32)?;
         actions::release(self.ram, self.actor, true)?;
         self.play(self.read(DOWN)?, 0)?;
-        let frames = if self.read::<u8>(915)? < 2 { 30 } else { 60 };
+        let frames = if crate::arena::is_player(self.read::<u8>(915)?) {
+            30
+        } else {
+            60
+        };
         knockdown_time(self.ram, self.actor, frames, self.scene.pal != 0)?;
         self.phase(4)
     }
@@ -223,7 +227,7 @@ impl Player<'_, '_> {
             if phase == 4 {
                 self.phase(5)?;
             }
-            return self.knockdown(self.read::<u8>(915)? < 2, resume);
+            return self.knockdown(crate::arena::is_player(self.read::<u8>(915)?), resume);
         }
         match phase {
             0 => return self.launch_at_wall(),

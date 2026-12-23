@@ -144,7 +144,7 @@ fn engage(
                     } else {
                         800.
                     };
-                    if ram.read::<u8>(target + 915)? < 2
+                    if crate::arena::is_player(ram.read::<u8>(target + 915)?)
                         || ram.read::<f32>(actor + DISTANCE)? >= range
                     {
                         return Ok(0);

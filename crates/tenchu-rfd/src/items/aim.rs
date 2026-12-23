@@ -23,7 +23,7 @@ pub(crate) fn camera(ram: &Memory<'_>, owner: u32) -> Result<([f32; 4], [f32; 4]
 pub(super) fn thrown(ram: &Memory<'_>, item: u32, yaw: f32) -> Result<Vec3> {
     let owner = ram.read::<u32>(item + OWNER)?;
     if owner == 0
-        || ram.read::<u8>(owner + 915)? > 1
+        || !crate::arena::is_player(ram.read::<u8>(owner + 915)?)
         || ram.read::<u32>(owner + 824)? & 0x2000 == 0
         || ram.read::<i8>(item + MODE)? != 0
     {
@@ -82,7 +82,7 @@ fn trace(
 }
 
 pub(super) fn locked(ram: &Memory<'_>, player: u8, bindings: u32) -> Result<bool> {
-    if player > 1 {
+    if !crate::arena::is_player(player) {
         return Ok(false);
     }
     let view = ram.read::<u32>(bindings + u32::from(player) * 4)?;

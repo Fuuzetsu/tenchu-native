@@ -161,17 +161,24 @@ impl<S: ReadAt> Loader<'_, '_, S> {
                 if self.load.phase == 4 {
                     let data = &self.host.files.resources;
                     let players = [self.src.models.layout, self.src.other];
-                    self.host.loading.movesets = std::array::from_fn(|i| {
-                        let selection =
-                            self.host.tools.tweaks.movesets[i].filter(|_| players[i] < 3);
+                    self.host.loading.movesets = Default::default();
+                    for (i, &player) in players.iter().enumerate() {
+                        let selection = self.host.tools.tweaks.movesets[i].filter(|_| player < 3);
                         self.host.files.rig.styles[i].prepare(selection);
-                        Swap::new(players[i], selection)
-                    });
+                        self.host.loading.movesets[i] = Swap::new(player, selection);
+                    }
                     let [first, second] = std::array::from_fn(|i| {
                         self.host.loading.movesets[i].map_or(players[i], |m| u32::from(m.fighter))
                     });
                     let players = merge(data.fighter(first), data.fighter(second));
                     self.host.loading.merged = merge(data.multiplayer(stage)?, &players);
+                    if let Some(arena) = &self.host.tools.arena {
+                        for &fighter in &arena.config.fighters[2..] {
+                            self.host
+                                .loading
+                                .add_fighter(data.fighter(u32::from(fighter)));
+                        }
+                    }
                     let settings = &self.host.tools.tweaks.sheathing;
                     self.host.loading.execution = self.host.tools.tweaks.execution_animations;
                     if let Some(hero) = self.host.loading.execution {
@@ -226,7 +233,7 @@ impl<S: ReadAt> Loader<'_, '_, S> {
             self.host.release_group(self.ram, "multi_moji_E.con")?;
         }
         // Cooperative release deliberately retains the joint stealth texture.
-        self.host.loading.movesets = [None; 2];
+        self.host.loading.movesets = Default::default();
         self.host.loading.unarmed = false;
         self.host.loading.execution = None;
         let merged = std::mem::take(&mut self.host.loading.merged);

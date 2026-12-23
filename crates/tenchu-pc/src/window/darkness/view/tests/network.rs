@@ -1,4 +1,5 @@
 use super::*;
+use tenchu_rfd::Pad;
 
 #[test]
 #[ignore = "requires an Xbox disc and GPU; optional TENCHU_RFD_FRAMES captures"]
@@ -100,5 +101,98 @@ fn individual_network_cameras_reveal_more_world_and_restore_local_split_screen()
             );
         }
     }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires an Xbox disc and GPU; nine native cameras and a checkpoint replay"]
+fn arena_cameras_render_distinct_fighters_and_restore_the_same_future() -> Result<()> {
+    let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+    let mut game = Game::open(
+        crate::source::open_disc(&path)?,
+        None,
+        Box::new(fixtures::EndMovies),
+    )?;
+    let stage = std::env::var("TENCHU_ARENA_STAGE")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(13);
+    game.start_arena(tenchu_rfd::arena::Arena {
+        stage,
+        ..Default::default()
+    })?;
+    let mut pads = vec![Pad::default(); 9];
+    for _ in 0..180 {
+        game.tick_arena(&pads)?;
+    }
+    for slot in 0..2 {
+        let native = game.frame().world_view(slot as u32 * 320).unwrap();
+        let arena = glam::Mat4::from_cols_array_2d(&game.arena_camera(slot).unwrap().view);
+        assert!(
+            native.view.abs_diff_eq(arena, 0.0001),
+            "camera {slot}: {:?} {:?}",
+            native.view,
+            arena
+        );
+    }
+    let models: std::collections::BTreeSet<_> = game
+        .arena_players()
+        .unwrap()
+        .iter()
+        .map(|p| p.model)
+        .collect();
+    assert_eq!(models.len(), 9);
+    let mut gpu = drawing_on(wgpu::Backends::VULKAN)?;
+    let image = gpu.texture([1280, 960]);
+    let mut settings = Settings {
+        show_hud: false,
+        ..Default::default()
+    };
+    settings.graphics.set_preset(MODERN_ULTRA);
+    settings.graphics.post.enabled = false;
+    let mut pictures = Vec::new();
+    for slot in 0..9 {
+        gpu.player_view = Some(slot);
+        gpu.draw(
+            &game,
+            &image,
+            &Default::default(),
+            &settings,
+            &Debug::default(),
+            None,
+        )?;
+        if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+            crate::capture::read_image(
+                &gpu.device,
+                &gpu.queue,
+                &image,
+                &PathBuf::from(dir).join(format!("arena-player-{}.png", slot + 1)),
+            )?;
+        }
+        let pixels = crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)?;
+        assert!(
+            !pictures.contains(&pixels),
+            "camera {slot} duplicated another player"
+        );
+        pictures.push(pixels);
+    }
+    let mut out = crate::rewind::Recorder::default();
+    out.begin();
+    game.capture(&mut out)?;
+    let saved = out.finish()?;
+    let before = game.arena_players().unwrap().to_vec();
+    for (slot, pad) in pads.iter_mut().enumerate() {
+        pad.left = [slot as i16 * 2000, 24000];
+    }
+    for _ in 0..30 {
+        game.tick_arena(&pads)?;
+    }
+    let future = game.arena_players().unwrap().to_vec();
+    game.restore(saved.decode()?)?;
+    assert_eq!(game.arena_players().unwrap(), before);
+    for _ in 0..30 {
+        game.tick_arena(&pads)?;
+    }
+    assert_eq!(game.arena_players().unwrap(), future);
     Ok(())
 }

@@ -207,6 +207,17 @@ impl<S: ReadAt> Session<'_, S> {
                         .create_player(0, self.ram.read::<u16>(data::MISSION_STATS + 16)? as i16)?;
                 }
                 18 => {
+                    if let Some(arena) = &self.host.tools.arena {
+                        let fighters = arena.config.fighters.clone();
+                        for (slot, &fighter) in fighters.iter().enumerate().skip(2) {
+                            let id = crate::arena::id(slot) as u32;
+                            self.copy(data::MISSION_STATS + id * 28, data::MISSION_STATS, 28)?;
+                            self.put(data::MISSION_STATS + id * 28 + 16, u16::from(fighter))?;
+                            self.put(data::PLAYER_PORT + id * 4, 0i32)?;
+                            let actor = self.create_player(id as u8, i16::from(fighter))?;
+                            self.put(data::PLAYER_ACTORS + id * 4, actor)?;
+                        }
+                    }
                     result = self
                         .create_player(1, self.ram.read::<u16>(data::MISSION_STATS + 44)? as i16)?;
                 }
@@ -221,9 +232,27 @@ impl<S: ReadAt> Session<'_, S> {
                 }
                 21 => {
                     result = (self.activate_actor(self.ram.read::<u32>(m + 60)?)?) as u32;
+                    if let Some(arena) = &self.host.tools.arena {
+                        let count = arena.config.fighters.len();
+                        for slot in 2..count {
+                            let actor = self.ram.read::<u32>(
+                                data::PLAYER_ACTORS + crate::arena::id(slot) as u32 * 4,
+                            )?;
+                            result &= self.activate_actor(actor)? as u32;
+                        }
+                    }
                 }
                 22 => {
                     self.activate_actor(self.ram.read::<u32>(m + 64)?)?;
+                    if let Some(arena) = &self.host.tools.arena {
+                        let count = arena.config.fighters.len();
+                        for slot in 2..count {
+                            let actor = self.ram.read::<u32>(
+                                data::PLAYER_ACTORS + crate::arena::id(slot) as u32 * 4,
+                            )?;
+                            self.activate_actor(actor)?;
+                        }
+                    }
                 }
                 23 => {
                     self.set_capture_size(960., 360.)?;

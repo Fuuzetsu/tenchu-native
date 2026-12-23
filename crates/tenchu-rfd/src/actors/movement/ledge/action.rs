@@ -116,7 +116,7 @@ impl Movement<'_, '_> {
         flags(self.ram, a + FLAGS, 0x562000, HANGING)?;
         ledge.aligned = 0;
         ledge.release_delay = 22;
-        ledge.can_release = i32::from(self.ram.read::<u8>(a + 915)? > 1);
+        ledge.can_release = i32::from(!crate::arena::is_player(self.ram.read::<u8>(a + 915)?));
         self.ram.write(a + EVENTS, bytes_of(&hooks.grab))
     }
 

@@ -231,7 +231,7 @@ impl Air<'_, '_> {
             self.touchdown(scene, a, bounce)?;
             return Ok(0);
         }
-        let player = self.ram.read::<u8>(a + 915)? < 2;
+        let player = crate::arena::is_player(self.ram.read::<u8>(a + 915)?);
         let frame = self.ram.read::<i32>(a + MODEL + 96)?;
         let can_kick = if bounce {
             state & DOWN != 0

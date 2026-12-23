@@ -72,7 +72,7 @@ pub(in crate::actors::player) fn hurt<S>(
         [actor, source, 5f32.to_bits(), scene],
     )? != 0;
     let player = ram.read::<u8>(actor + 915)?;
-    if player < 2 {
+    if crate::arena::is_player(player) {
         let at = status + u32::from(player) * 2;
         let value = ram.read::<u16>(at)?;
         ram.write(at, bytes_of(&((value & !16) | 32)))?;

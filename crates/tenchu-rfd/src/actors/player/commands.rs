@@ -203,7 +203,7 @@ impl Player<'_, '_> {
 
     pub(super) fn directions(&mut self, commands: &Commands) -> Result<u32> {
         let [heading, locks, ..] = self.scene.args;
-        if locks & 1u32.wrapping_shl(u32::from(self.read::<u8>(915)?)) != 0 {
+        if crate::arena::locked(locks, self.read::<u8>(915)?) {
             self.write(QUEUED, 0u32)?;
             return Ok(0);
         }

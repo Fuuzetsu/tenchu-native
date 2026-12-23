@@ -41,7 +41,7 @@ pub(crate) struct Loading {
     item: u32,
     equipment: u32,
     merged: Vec<[u16; 2]>,
-    pub(crate) movesets: [Option<Swap>; 2],
+    pub(crate) movesets: [Option<Swap>; crate::arena::SLOTS],
     pub(crate) unarmed: bool,
     pub(crate) execution: Option<crate::campaign::Hero>,
     props_ready: bool,

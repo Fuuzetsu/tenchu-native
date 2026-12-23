@@ -159,7 +159,7 @@ impl Player<'_, '_> {
             return self.sight_target(Some(origin), 1000.);
         }
         let target = self.read::<u32>(1268)?;
-        if self.read::<u8>(915)? > 1 && target != 0 {
+        if !crate::arena::is_player(self.read::<u8>(915)?) && target != 0 {
             return model::joint_point(self.ram, target + MODEL, 20);
         }
         let basis = math::multiply(
@@ -273,7 +273,9 @@ impl Player<'_, '_> {
     }
 
     pub(super) fn aim_at_camera(&mut self, action: &Throw) -> Result<()> {
-        if self.read::<u8>(915)? < 2 && view::state(self.ram, action.controller)? == 2 {
+        if crate::arena::is_player(self.read::<u8>(915)?)
+            && view::state(self.ram, action.controller)? == 2
+        {
             let angle = self.throw_heading()?;
             target::start_aim(self.ram, self.actor, angle, action.turns)?;
         }
@@ -306,7 +308,7 @@ impl Player<'_, '_> {
                 self.change(MOTION, 1, 0)?;
                 self.phase(4)?;
                 self.remember_heading()?;
-                if self.read::<u8>(915)? < 2 {
+                if crate::arena::is_player(self.read::<u8>(915)?) {
                     if self.read::<i32>(CAMERA)? == mode {
                         view::lock(self.ram, self.scene.binding, action.controller, true)?;
                     }

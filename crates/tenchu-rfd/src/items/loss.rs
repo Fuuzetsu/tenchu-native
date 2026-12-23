@@ -115,7 +115,7 @@ pub(crate) fn select(
     pool: &mut Pool,
     [actor, callback, alternate, _]: [u32; 4],
 ) -> Result<u32> {
-    if ram.read::<u8>(actor + 915)? > 1
+    if !crate::arena::is_player(ram.read::<u8>(actor + 915)?)
         || ram.read::<u8>(ram.read(actor + 816)?)? == 100
         || rng.below(320) > 10
     {
@@ -192,7 +192,7 @@ impl Drops {
         actor: u32,
     ) -> Result<bool> {
         if self.phase == 0 {
-            if ram.read::<u8>(actor + 915)? < 2 {
+            if crate::arena::is_player(ram.read::<u8>(actor + 915)?) {
                 return Ok(true);
             }
             self.code = BASE + 2;

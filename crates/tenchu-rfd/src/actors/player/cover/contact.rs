@@ -262,7 +262,9 @@ pub(super) fn movement(
     check: bool,
 ) -> Result<u32> {
     if enter
-        && (ram.read::<u8>(actor + 915)? > 1 || world.alert == 8 || align(ram, actor, world)? == 2)
+        && (!crate::arena::is_player(ram.read::<u8>(actor + 915)?)
+            || world.alert == 8
+            || align(ram, actor, world)? == 2)
     {
         return Ok(0);
     }

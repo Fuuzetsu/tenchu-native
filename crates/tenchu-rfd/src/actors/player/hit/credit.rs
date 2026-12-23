@@ -66,9 +66,9 @@ pub(crate) fn record(
     }
     let attacker = owner(ram, source)?;
     ram.write(actor + 1160, bytes_of(&[actor, source, attacker]))?;
-    if ram.read::<u8>(actor + 915)? < 2
+    if crate::arena::is_player(ram.read::<u8>(actor + 915)?)
         && attacker != 0
-        && (queue.online != 0 || ram.read::<u8>(attacker + 915)? > 1)
+        && (queue.online != 0 || !crate::arena::is_player(ram.read::<u8>(attacker + 915)?))
     {
         remember_health(ram, attacker)?;
         let effect = u32::from(ram.read::<u8>(actor + 1366)? & 3 != 0);

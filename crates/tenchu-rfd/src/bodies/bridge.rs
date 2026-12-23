@@ -207,7 +207,7 @@ impl Contacts {
         stage: &mut Stage,
         ram: &mut Memory<'_>,
         [list, workspace, demo, locks]: [u32; 4],
-        swings: Option<&mut [super::Swing; 2]>,
+        swings: Option<&mut [super::Swing]>,
     ) -> Result<()> {
         if demo & 1 != 0 {
             return Ok(());
@@ -238,7 +238,7 @@ impl Contacts {
         if locks & 8 == 0 {
             let mut probe = None;
             let mut index = None;
-            let mut active = [None, None];
+            let mut active = std::array::from_fn::<_, { crate::arena::SLOTS }, _>(|_| None);
             if let Some(swings) = swings {
                 for ((swing, slot), id) in swings.iter_mut().zip(&mut active).zip(self.players) {
                     if id != 0
@@ -379,7 +379,7 @@ impl Contacts {
         ram: &mut Memory<'_>,
         op: u32,
         args: [u32; 4],
-        swings: Option<&mut [super::Swing; 2]>,
+        swings: Option<&mut [super::Swing]>,
     ) -> Result<u32> {
         let [a, b, c, d] = args;
         match op {

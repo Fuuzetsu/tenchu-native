@@ -29,7 +29,9 @@ impl Players {
         actor: u32,
         mut amount: f32,
     ) -> Result<()> {
-        if actor == 0 || !self.actors.contains(&actor) {
+        if actor == 0
+            || !self.actors.contains(&actor) && !matches!(ram.read::<u8>(actor + 915)?, 3..=9)
+        {
             return Ok(());
         }
         match equipment(ram, actor)? {

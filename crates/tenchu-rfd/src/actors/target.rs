@@ -53,7 +53,7 @@ pub(crate) fn character(ram: &Memory<'_>, actor: u32) -> Result<u8> {
 }
 
 pub(crate) fn player(ram: &Memory<'_>, actor: u32) -> Result<bool> {
-    Ok(ram.read::<u8>(actor + 915)? < 2)
+    Ok(crate::arena::is_player(ram.read::<u8>(actor + 915)?))
 }
 
 fn nearby(ram: &Memory<'_>, actor: u32, target: u32, limit: f32) -> Result<Option<f32>> {
@@ -74,6 +74,7 @@ fn nearby(ram: &Memory<'_>, actor: u32, target: u32, limit: f32) -> Result<Optio
 pub(super) struct Targets<'a> {
     roster: &'a [u32],
     opponent: u32,
+    rivals: [u32; crate::arena::SLOTS],
 }
 
 impl<'a> Targets<'a> {
@@ -84,16 +85,29 @@ impl<'a> Targets<'a> {
         stage: u32,
     ) -> Result<Self> {
         let (players, roster) = bodies.roster();
-        let opponent = if (10..=15).contains(&stage) {
+        let expanded = players[3..].iter().any(|&p| p != 0);
+        let opponent = if (10..=15).contains(&stage) && !expanded {
             players[usize::from(ram.read::<u8>(actor + 915)? != 1)]
         } else {
             0
         };
-        Ok(Self { roster, opponent })
+        let rivals = if expanded && (10..=15).contains(&stage) {
+            players.map(|p| if p == actor { 0 } else { p })
+        } else {
+            [0; crate::arena::SLOTS]
+        };
+        Ok(Self {
+            roster,
+            opponent,
+            rivals,
+        })
     }
 
     pub(super) fn wall(&self, ram: &Memory<'_>, actor: u32, normal: f32) -> Result<u32> {
-        for target in std::iter::once(self.opponent).chain(self.roster.iter().copied()) {
+        for target in std::iter::once(self.opponent)
+            .chain(self.rivals)
+            .chain(self.roster.iter().copied())
+        {
             if nearby(ram, actor, target, LIMIT)?.is_some()
                 && wrap(bearing(ram, actor + 32, target + 32)? - normal).abs() > 1.9198623
             {
@@ -109,7 +123,7 @@ impl<'a> Targets<'a> {
         }
         let mut found = 0;
         let mut best = LIMIT;
-        for &target in self.roster {
+        for &target in self.rivals.iter().chain(self.roster) {
             if let Some(distance) = nearby(ram, actor, target, LIMIT)? {
                 // A farther eligible body clears the match but keeps the best distance.
                 found = if distance < best {
@@ -312,6 +326,7 @@ mod tests {
         body(&mut ram, b, 300.)?;
         body(&mut ram, c, 150.)?;
         let mut targets = Targets {
+            rivals: [0; crate::arena::SLOTS],
             roster: &[a, b, c],
             opponent: 0,
         };
@@ -329,6 +344,7 @@ mod tests {
         body(&mut ram, 2048, 600.)?;
         ram.write(2048 + 36, bytes_of(&-300f32))?;
         let targets = Targets {
+            rivals: [0; crate::arena::SLOTS],
             roster: &[2048],
             opponent: 0,
         };
@@ -344,10 +360,10 @@ mod tests {
         let mut ram = Memory(&mut [0; 6144]);
         body(&mut ram, 2048, 50.)?;
         body(&mut ram, 4096, -50.)?;
-        assert!(!melee::prone(&ram, 64, &[2048, 4096])?);
-        assert!(melee::prone(&ram, 64, &[4096, 2048])?);
+        assert!(!melee::prone(&ram, 64, &[2048, 4096], false)?);
+        assert!(melee::prone(&ram, 64, &[4096, 2048], false)?);
         body(&mut ram, 2048, 66.)?;
-        assert!(melee::prone(&ram, 64, &[2048, 4096])?);
+        assert!(melee::prone(&ram, 64, &[2048, 4096], false)?);
         Ok(())
     }
 }

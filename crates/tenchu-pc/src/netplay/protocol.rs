@@ -2,7 +2,7 @@ use crate::session::Options;
 use serde::{Deserialize, Serialize};
 use tenchu_assets::Result;
 
-pub const VERSION: u16 = 7;
+pub const VERSION: u16 = 8;
 pub const CHAT_LIMIT: usize = 1024;
 
 pub const PACKET_LIMIT: usize = 64 * 1024;
@@ -36,6 +36,21 @@ impl Title {
                 return Err("The randomizer must match the room's game".into());
             }
         }
+        if let Some(arena) = &configuration.rfd_arena {
+            if self != Self::Darkness {
+                return Err("RFD arenas require an RFD room".into());
+            }
+            arena.validate()?;
+            if usize::from(configuration.players) != arena.fighters.len()
+                || configuration.delay > 12
+            {
+                return Err(
+                    "RFD arena capacity must match its fighters, with 0–12 ticks of input delay"
+                        .into(),
+                );
+            }
+            return Ok(());
+        }
         if configuration.players != 2 || configuration.delay > 12 {
             return Err("This game requires two players and 0–12 ticks of input delay".into());
         }
@@ -47,6 +62,8 @@ impl Title {
 pub struct Configuration {
     #[serde(default)]
     pub randomizer: Option<std::sync::Arc<crate::randomizer::Run>>,
+    #[serde(default)]
+    pub rfd_arena: Option<tenchu_assets::darkness::arena::Arena>,
     pub options: Options,
     pub players: u16,
     pub seed: u32,
@@ -62,6 +79,7 @@ impl Default for Configuration {
     fn default() -> Self {
         Self {
             randomizer: None,
+            rfd_arena: None,
             options: Options::default(),
             players: 4,
             seed: 1,
@@ -79,6 +97,13 @@ impl Default for Configuration {
 
 impl Configuration {
     pub fn mission_label(&self) -> String {
+        if let Some(arena) = &self.rfd_arena {
+            return format!(
+                "RFD arena {} · {} fighters",
+                arena.stage - 9,
+                arena.fighters.len()
+            );
+        }
         self.randomizer.as_ref().map_or_else(
             || format!("Mission {}", self.options.mission),
             |run| {
@@ -146,6 +171,9 @@ impl Configuration {
     }
 
     pub fn validate(&self) -> Result<()> {
+        if self.rfd_arena.is_some() {
+            return Err("RFD arenas require an RFD room".into());
+        }
         if let Some(run) = &self.randomizer {
             run.document.validate_format()?;
             if run.document.source()? != crate::randomizer::Source::Gaisen
@@ -335,5 +363,31 @@ impl LogEntry {
             .as_ref()
             .map_or(String::new(), |name| format!("{name}: "));
         format!("[{}] {author}{}", self.local_time(), self.text)
+    }
+}
+
+#[cfg(test)]
+mod arena_tests {
+    use super::*;
+    #[test]
+    fn arena_capacity_and_content_must_match_the_room_title() {
+        let mut config = Configuration {
+            players: 9,
+            rfd_arena: Some(Default::default()),
+            ..Default::default()
+        };
+        assert!(Title::Darkness.validate(&config).is_ok());
+        assert!(Title::Gaisen.validate(&config).is_err());
+        assert!(Title::Tenchu2.validate(&config).is_err());
+        config.players = 2;
+        assert!(Title::Darkness.validate(&config).is_err());
+        config.rfd_arena.as_mut().unwrap().fighters.truncate(2);
+        assert!(Title::Darkness.validate(&config).is_ok());
+        config.rfd_arena.as_mut().unwrap().fighters[1] = 255;
+        assert!(Title::Darkness.validate(&config).is_err());
+        config.rfd_arena = None;
+        assert!(Title::Darkness.validate(&config).is_ok());
+        config.players = 9;
+        assert!(Title::Darkness.validate(&config).is_err());
     }
 }

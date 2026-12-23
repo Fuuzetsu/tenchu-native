@@ -52,7 +52,7 @@ impl PadState {
         orbit: Option<f32>,
     ) -> Result<bool> {
         let id = ram.read::<u8>(actor + 915)?;
-        if self.locks & (1u32 << id) != 0 {
+        if crate::arena::locked(self.locks, id) {
             self.reset();
             if !crawl && self.joint != 0 {
                 self.buttons[1] = ram.read(actor + BUTTONS + 4)?;

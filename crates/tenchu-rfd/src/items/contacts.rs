@@ -207,14 +207,15 @@ fn start_shot(ram: &mut Memory<'_>, actors: &mut Actors, item: u32, cameras: u32
     activate(ram, actors, item, collision)?;
     let owner = ram.read::<u32>(item + OWNER)?;
     let player = ram.read::<u8>(owner + 915)?;
-    let direction =
-        if player < 2 && view::state(ram, ram.read(cameras + 4 * u32::from(player))?)? == 2 {
-            let (eye, target) = aim::camera(ram, owner)?;
-            Vec3::from_slice(&target) - Vec3::from_slice(&eye)
-        } else {
-            let yaw = ram.read::<f32>(owner + 292)?;
-            Vec3::new(-yaw.sin(), 0., -yaw.cos())
-        };
+    let direction = if crate::arena::is_player(player)
+        && view::state(ram, ram.read(cameras + 4 * u32::from(player))?)? == 2
+    {
+        let (eye, target) = aim::camera(ram, owner)?;
+        Vec3::from_slice(&target) - Vec3::from_slice(&eye)
+    } else {
+        let yaw = ram.read::<f32>(owner + 292)?;
+        Vec3::new(-yaw.sin(), 0., -yaw.cos())
+    };
     ram.write(
         item + DIRECTION,
         bytes_of(&normalize(direction).extend(0.).to_array()),

@@ -142,7 +142,7 @@ impl List {
 impl Queue {
     pub(super) fn change(&self, ram: &mut Memory<'_>, actor: u32) -> Result<()> {
         let player = u32::from(ram.read::<u8>(actor + 915)?);
-        if player < 2 {
+        if crate::arena::is_player(player as u8) {
             ram.write(
                 self.after + player * 4,
                 bytes_of(&ram.read::<f32>(actor + 72)?),
@@ -164,9 +164,9 @@ impl Queue {
         }
         ram.write(actor + 72, bytes_of(&total))?;
         let mut player = i32::from(ram.read::<u8>(actor + 915)?);
-        if player < 2 {
+        if crate::arena::is_player(player as u8) {
             self.change(ram, actor)?;
-            if self.online == 0 {
+            if self.online == 0 || player > 2 {
                 return Ok(());
             }
             player = 1 - player;
@@ -241,6 +241,9 @@ impl Queue {
     }
 
     fn record(&self, ram: &mut Memory<'_>, damage: Damage) -> Result<()> {
+        if matches!(ram.read::<u8>(damage.actor + 915)?, 3..=9) {
+            return Ok(());
+        }
         let mut frame: Frame = ram.read(self.record)?;
         let n = frame.count as usize;
         if n >= frame.actors.len() {
@@ -319,7 +322,7 @@ pub(crate) fn show_nonplayer(
     holder: u32,
     queue: u32,
 ) -> Result<()> {
-    if ram.read::<u8>(actor + 915)? > 1 {
+    if !crate::arena::is_player(ram.read::<u8>(actor + 915)?) {
         let health: Queue = ram.read(queue)?;
         let effect = ram.read::<u8>(actor + 1366)? & 3 != 0;
         health.display(ram, actor, holder, true, u32::from(effect))?;

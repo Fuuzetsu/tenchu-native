@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD network arenas** support 2–9 players on the village versus stage, with
+  individual cameras and a choice of the disc's twenty versus fighters. Last
+  survivor wins; restart together or return to the lobby. Original two-player
+  Co-op/Versus and local split screen remain available. Update clients and
+  standalone relays together for protocol 8.
 - **RFD network multiplayer** gives each device its own full-screen camera
   and health/item display. Local multiplayer keeps the original split screen.
 - **RFD Randomizer → Enemy games** can mix connected T1/T2 humanoid bodies

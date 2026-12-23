@@ -43,15 +43,18 @@ fn steps(game: &Game) -> impl Iterator<Item = StepActor> + Clone + '_ {
         active: health > 0.,
         airborne: state & 0x200 != 0,
     };
-    game.state().players[..players(game)]
+    players(game)
         .iter()
         .enumerate()
         .map(move |(id, p)| step(id, p.position, p.health, p.state))
-        .chain(
-            game.actors()
-                .iter()
-                .map(move |a| step(2 + a.slot as usize, a.position, a.health, a.state)),
-        )
+        .chain(game.actors().iter().map(move |a| {
+            step(
+                players(game).len().max(2) + a.slot as usize,
+                a.position,
+                a.health,
+                a.state,
+            )
+        }))
 }
 
 impl Impacts {
@@ -121,8 +124,11 @@ impl Impacts {
         let tick = u64::from(self.time) / 2;
         if self.particles.last_tick() != Some(tick) {
             self.ground.update(game, true, settings.splashes);
-            let eyes = state.players.map(|p| Vec3::from_array(p.position) * UNITS);
-            let eyes = &eyes[..players(game)];
+            let eyes: Vec<_> = players(game)
+                .iter()
+                .map(|p| Vec3::from_array(p.position) * UNITS)
+                .collect();
+            let eyes = eyes.as_slice();
             self.particles
                 .begin_views(tick, &self.ground.surfaces, graphics, eyes);
             if scatter {

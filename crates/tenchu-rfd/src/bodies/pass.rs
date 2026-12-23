@@ -68,12 +68,11 @@ impl Contacts {
     pub(super) fn detect(
         &self,
         bodies: &mut Bodies,
-        swings: [Option<&mut super::Swing>; 2],
+        swings: [Option<&mut super::Swing>; crate::arena::SLOTS],
         mut stage: impl FnMut(Id, Vec3, Vec3) -> bool,
     ) {
-        let [one, two] = self.players;
-        if one != 0 && two != 0 {
-            for (p, q) in [(one, two), (two, one)] {
+        for p in self.players.into_iter().filter(|&p| p != 0) {
+            for q in self.players.into_iter().filter(|&q| q != 0 && q != p) {
                 if bodies[&p].contact == 0 && bodies[&p].shape != 0 {
                     player_segment(bodies, p, q);
                 }
@@ -249,7 +248,7 @@ mod tests {
     #[test]
     fn melee_respects_terrain_props_and_each_attack_window() {
         let mut group = Contacts {
-            players: [1, 0],
+            players: std::array::from_fn(|i| u32::from(i == 0)),
             actors: vec![2, 3, 4, 5, 6],
             player_range: 300.,
             stage: 9,
@@ -283,7 +282,9 @@ mod tests {
         swing.start(1, 7);
         let mut scan = |b: &mut Bodies, s: &mut Swing, wall| {
             group.reset(b);
-            group.detect(b, [Some(s), None], |_, _, _| wall);
+            let mut swings = std::array::from_fn(|_| None);
+            swings[0] = Some(s);
+            group.detect(b, swings, |_, _, _| wall);
             [1, 2, 3, 4, 5, 6].map(|i| if i == 1 { b[&i].contact } else { b[&i].source })
         };
         assert_eq!(scan(&mut bodies, &mut swing, true), [9, 0, 0, 0, 0, 0]);

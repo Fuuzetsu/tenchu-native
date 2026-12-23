@@ -295,7 +295,7 @@ pub(crate) fn play(
                     ORIGINAL_VIBRATE => ram.read(actor + 1268)?,
                     _ => actor,
                 };
-                if call.target != 0 && ram.read::<u8>(call.target + 915)? < 2 {
+                if call.target != 0 && crate::arena::is_player(ram.read::<u8>(call.target + 915)?) {
                     callback = VIBRATE;
                 }
             }

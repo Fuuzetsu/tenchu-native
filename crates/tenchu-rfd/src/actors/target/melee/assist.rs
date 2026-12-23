@@ -100,8 +100,18 @@ impl Assist<'_> {
         let retained = ram.read::<u32>(actor + TARGET)?;
         let mut next = self.select(ram, actor, roster, retained, opening)?;
         if next.is_none() && self.versus {
-            let other = players[usize::from(ram.read::<u8>(actor + 915)? == 0)];
-            next = self.select(ram, actor, &[other], retained, opening)?;
+            if players[3..].iter().any(|&p| p != 0) {
+                next = self.select(
+                    ram,
+                    actor,
+                    &players.map(|p| if p == actor { 0 } else { p }),
+                    retained,
+                    opening,
+                )?;
+            } else {
+                let other = players[usize::from(ram.read::<u8>(actor + 915)? == 0)];
+                next = self.select(ram, actor, &[other], retained, opening)?;
+            }
         }
         let Some(target) = next else {
             return ram.write(actor + TARGET, &[0; 8]);

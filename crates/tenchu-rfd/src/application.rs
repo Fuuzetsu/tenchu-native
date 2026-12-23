@@ -317,3 +317,33 @@ pub(crate) fn request<S: ReadAt>(
     }
     Ok(0)
 }
+
+// Reuse the presentation camera's handedness, eye rounding and shake offset.
+pub(crate) fn arena_camera(ram: &Memory<'_>, actor: u32) -> Result<Option<crate::arena::Camera>> {
+    let pointer = ram.read::<u32>(actor + 936)?;
+    if pointer == 0 {
+        return Ok(None);
+    }
+    let camera = ram.read::<u32>(pointer)?;
+    if camera == 0 {
+        return Ok(None);
+    }
+    let player = u32::from(ram.read::<u8>(actor + 915)?);
+    let viewport = crate::runtime::arena_viewport(player);
+    let center = if player == 0 {
+        1888.
+    } else if player == 1 {
+        2208.
+    } else {
+        2048.
+    };
+    let [x, y] = ram.read::<[f32; 2]>(viewport + 12)?;
+    let position = |offset| -> Result<Vec3> {
+        let [px, py, pz] = ram.read::<[f32; 3]>(camera + offset)?;
+        Ok(Vec3::new(px + (x - center), -py + (y - 2048.), pz))
+    };
+    Ok(Some(crate::arena::Camera {
+        view: look(position(0)?, position(64)?),
+        focal: ram.read(camera + 80)?,
+    }))
+}

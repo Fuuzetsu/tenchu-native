@@ -889,7 +889,8 @@ impl Player<'_, '_> {
 
     fn skill(&self, flag: u16) -> Result<bool> {
         let id = u32::from(self.read::<u8>(915)?);
-        Ok(id < 2 && self.ram.read::<u16>(self.scene.skills + 2 * id)? & flag != 0)
+        Ok(crate::arena::is_player(id as u8)
+            && self.ram.read::<u16>(self.scene.skills + 2 * id)? & flag != 0)
     }
 
     fn animal_call(&self) -> Result<bool> {

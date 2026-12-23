@@ -8,7 +8,7 @@ const HEADING: u32 = 292;
 impl Movement<'_, '_> {
     pub(in crate::actors::movement) fn can_climb(&mut self) -> Result<bool> {
         let a = self.actor;
-        if self.ram.read::<u8>(a + 915)? > 1 {
+        if !crate::arena::is_player(self.ram.read::<u8>(a + 915)?) {
             return Ok(true);
         }
         let mut point = Vec3::from_array(self.ram.read(a + POSITION)?);

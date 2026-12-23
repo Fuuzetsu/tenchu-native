@@ -14,7 +14,7 @@ pub(crate) struct Layout {
     pub(crate) mission_flags: u32,
     pub(super) mission: u32,
     pub(crate) actors: u32,
-    pub(super) ports: u32,
+    pub(crate) ports: u32,
     movie: u32,
     movie_frame: u32,
     hero: u32,
@@ -207,6 +207,18 @@ impl Tools {
             }
         }
 
+        if let Some(arena) = &self.arena {
+            for slot in 2..arena.config.fighters.len() {
+                let id = crate::arena::id(slot);
+                let actor = ram.read::<u32>(players + id as u32 * 4)?;
+                if actor != 0 {
+                    self.heroes[id] = crate::campaign::Hero::ALL[crate::actors::hero(ram, actor)?];
+                }
+                sample(actor)?;
+                Foot::collect(&mut self.feet, ram, actor, render)?;
+                Weapon::collect(&mut self.weapons, ram, actor, Some(slot))?;
+            }
+        }
         Ok(())
     }
 }
@@ -278,6 +290,20 @@ impl<S> Host<S> {
             }
         } else {
             self.tools.event = EventState::default();
+        }
+        if let Some(arena) = &mut self.tools.arena {
+            let mut ready = loaded && state.mode == 3;
+            for (slot, player) in arena.players.iter_mut().enumerate() {
+                let actor = ram.read::<u32>(l.players + crate::arena::id(slot) as u32 * 4)?;
+                if actor != 0 {
+                    *player = Player::read(ram, actor)?;
+                    arena.cameras[slot] = crate::application::arena_camera(ram, actor)?;
+                    ready &= ram.read::<u32>(actor + 796)? & 2 != 0 && player.maximum > 0.;
+                } else {
+                    ready = false;
+                }
+            }
+            arena.ready = ready;
         }
         for id in self.tasks.ids() {
             if l.titles.contains(&ram.read::<u32>(id)?) {

@@ -7,7 +7,7 @@ pub(crate) struct Rig {
     pub tables: tenchu_assets::darkness::motions::Proportions,
     pub(crate) joints: [u8; 31],
     pub(crate) mapped: bool,
-    pub(crate) styles: [styles::PlayerStyle; 2],
+    pub(crate) styles: [styles::PlayerStyle; crate::arena::SLOTS],
 }
 
 fn digits(a: u8, b: u8) -> Option<u8> {

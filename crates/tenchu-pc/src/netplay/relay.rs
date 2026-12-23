@@ -265,6 +265,11 @@ impl Hub {
                     return Ok(());
                 }
                 state.title.validate(&configuration)?;
+                if state.title != protocol::Title::Gaisen
+                    && usize::from(configuration.players) != state.peers.len()
+                {
+                    return Err("Create a new room to change its capacity".into());
+                }
                 state.configuration = configuration;
                 state.notice = None;
                 state.publish();
@@ -278,12 +283,17 @@ impl Hub {
                 }
                 if state.title != protocol::Title::Gaisen && state.peers.iter().any(Option::is_none)
                 {
-                    state.notice = Some("Waiting for the other player to join".into());
+                    state.notice = Some("Waiting for every player to join".into());
                     state.publish();
                     return Ok(());
                 }
                 if let Some(configuration) = configuration {
                     state.title.validate(&configuration)?;
+                    if state.title != protocol::Title::Gaisen
+                        && usize::from(configuration.players) != state.peers.len()
+                    {
+                        return Err("Create a new room to change its capacity".into());
+                    }
                     state.configuration = configuration;
                 }
                 for peer in state.peers.iter_mut().flatten() {

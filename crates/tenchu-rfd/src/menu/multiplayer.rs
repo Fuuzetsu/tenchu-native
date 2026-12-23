@@ -136,6 +136,20 @@ impl Menu {
             t.ram.write(t.input.both, bytes_of(&1i32))?;
             self.screen = Screen::Music;
         }
+        if let Some(arena) = t.host.tools.arena.as_ref() {
+            let config = arena.config.clone();
+            t.ram.write(t.host.layout.ports, bytes_of(&[0i32, 1]))?;
+            for (address, &character) in t.input.characters.iter().zip(&config.fighters) {
+                t.ram.write(*address, bytes_of(&u16::from(character)))?;
+            }
+            t.ram
+                .write(t.input.stage, bytes_of(&i16::from(config.stage)))?;
+            t.ram.write(t.input.time, bytes_of(&3i16))?;
+            bits(t.ram, t.input.flags, 0, 0x4000000)?;
+            t.ram.write(t.input.both, bytes_of(&0i32))?;
+            t.action |= CLEAR_REPEAT;
+            return self.close(t, 1);
+        }
         match self.screen {
             Screen::Music => {
                 if t.host.request(t.ram, op::PlaySong, [0; 4])? != 0 {

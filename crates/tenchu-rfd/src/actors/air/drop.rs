@@ -57,7 +57,7 @@ impl Air<'_, '_> {
         let ram = &mut *self.ram;
         flags(ram, a + 1228, 64, 0)?;
         ram.write(a + PHASE, bytes_of(&1i16))?;
-        if ram.read::<u8>(a + 915)? < 2 {
+        if crate::arena::is_player(ram.read::<u8>(a + 915)?) {
             let ground = self.stage.probe(ram, self.terrain, a, 300.)?;
             let mode = if ground.is_some() { 11u32 } else { 12 };
             ram.write(a + 768, bytes_of(&mode))?;
@@ -86,7 +86,7 @@ impl Air<'_, '_> {
             self.play(scene, a, 84, 0)?;
             self.ram.write(a + 913, &[68])?;
             flags(self.ram, a + STATE, 0, 0x800000)?;
-            if self.ram.read::<u8>(a + 915)? < 2 {
+            if crate::arena::is_player(self.ram.read::<u8>(a + 915)?) {
                 return Ok(if scene.difficulty > 1 { NOISE } else { VIBRATE });
             }
         } else {
@@ -150,7 +150,7 @@ impl Air<'_, '_> {
             return self.land(scene, a);
         }
         if self.ram.read::<i16>(a + DELAY)? < 0 && self.ram.read::<u32>(a + 824)? & 0x400 != 0 {
-            if self.ram.read::<u8>(a + 915)? < 2 {
+            if crate::arena::is_player(self.ram.read::<u8>(a + 915)?) {
                 return Ok(AIR_ATTACK);
             }
             actions::set(self.ram, a, 54)?;

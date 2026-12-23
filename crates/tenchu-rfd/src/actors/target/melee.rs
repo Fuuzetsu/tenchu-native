@@ -79,11 +79,12 @@ fn scan(ram: &mut Memory<'_>, actor: u32, roster: &[u32]) -> Result<u32> {
     Ok(found)
 }
 
-pub(super) fn prone(ram: &Memory<'_>, actor: u32, roster: &[u32]) -> Result<bool> {
+pub(super) fn prone(ram: &Memory<'_>, actor: u32, roster: &[u32], players: bool) -> Result<bool> {
     let reach = ram.read::<f32>(actor + 64)? + 35.;
     for &target in roster {
         if target == 0
-            || !(1000..10000).contains(&ram.read::<i16>(target + 132)?)
+            || !((players && matches!(ram.read::<i16>(target + 132)?, 1..=4))
+                || (1000..10000).contains(&ram.read::<i16>(target + 132)?))
             || ram.read::<u32>(target + 800)? & 0x400 == 0
             || ram.read::<f32>(target + 72)? < 1.
             || ram.read::<u32>(target + 1228)? & 0x4000 != 0
@@ -140,8 +141,12 @@ pub(super) fn request(
             let (players, roster) = bodies.roster();
             let mut found = scan(ram, actor, roster)?;
             if found == 0 && (10..=15).contains(&b) {
-                let other = players[usize::from(ram.read::<u8>(actor + 915)? == 0)];
-                found = scan(ram, actor, &[other])?;
+                if players[3..].iter().any(|&p| p != 0) {
+                    found = scan(ram, actor, &players.map(|p| if p == actor { 0 } else { p }))?;
+                } else {
+                    let other = players[usize::from(ram.read::<u8>(actor + 915)? == 0)];
+                    found = scan(ram, actor, &[other])?;
+                }
             }
             if c != 0 && found != 0 {
                 let callback = if ram.read::<f32>(actor + TURN)? < 0. {
@@ -154,7 +159,15 @@ pub(super) fn request(
             return Ok(found);
         }
         op::ProneAttack => {
-            let ahead = prone(ram, actor, bodies.roster().1)?;
+            let (players, roster) = bodies.roster();
+            let ahead = prone(ram, actor, roster, false)?
+                || players[3..].iter().any(|&p| p != 0)
+                    && prone(
+                        ram,
+                        actor,
+                        &players.map(|p| if p == actor { 0 } else { p }),
+                        true,
+                    )?;
             if ahead && b != 0 {
                 actions::set(ram, actor, 61)?;
             }

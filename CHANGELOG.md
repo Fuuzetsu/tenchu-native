@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.70.0 — 2026-12-23
+
 - RFD network rooms can now play regular story missions with two to nine players,
   independent full-screen cameras and native guards. Choose the campaign hero,
   stage, layout and difficulty; Player 1 leads events and objectives. Offline

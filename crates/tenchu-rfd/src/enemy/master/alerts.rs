@@ -127,7 +127,18 @@ impl<S> Host<S> {
                 continue;
             }
             let target = ram.read::<u32>(actor + 1268)?;
-            let side = ram.read::<u8>(target + 915)?.min(2);
+            let player = ram.read::<u8>(target + 915)?;
+            let side = if self
+                .tools
+                .arena
+                .as_ref()
+                .is_some_and(|a| a.config.mission.is_some())
+                && crate::arena::is_player(player)
+            {
+                0
+            } else {
+                player.min(2)
+            };
             spread(&mut level, alert, side.into(), s.stage == 24, split);
         }
         ram.write(s.actors + 0x29a, bytes_of(&(level[0].max(level[1]) as u16)))?;

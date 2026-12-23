@@ -1,4 +1,4 @@
-//! Optional free-for-all on the disc's versus stages, using source PLAY tasks.
+//! Optional versus and story rooms using source PLAY tasks.
 use crate::{Game, Pad, Player};
 use tenchu_assets::{ReadAt, Result};
 
@@ -35,6 +35,8 @@ pub enum Outcome {
     Playing,
     Winner(usize),
     Draw,
+    Complete,
+    Failed,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -68,7 +70,12 @@ impl<S: ReadAt> Game<S> {
 
     pub fn start_arena(&mut self, config: Arena) -> Result<()> {
         config.validate()?;
-        self.advance_to_multiplayer()?;
+        let mission = config.mission;
+        if mission.is_some() {
+            self.advance_to_title()?;
+        } else {
+            self.advance_to_multiplayer()?;
+        }
         self.host.input.arena = vec![Pad::default(); config.fighters.len()];
         self.host.tools.arena = Some(Active {
             players: vec![Player::default(); config.fighters.len()],
@@ -77,9 +84,13 @@ impl<S: ReadAt> Game<S> {
             ready: false,
             outcome: Outcome::Playing,
         });
-        for tick in 0..3000 {
+        if let Some(mission) = mission {
+            self.start_mission(mission)?;
+        }
+        for tick in 0..6000 {
             let buttons = match (tick % 20, self.state.mode) {
                 (0, 1) => Pad::A,
+                (0, 5) if mission.is_some() && self.state.mission_flags & 0x20 != 0 => Pad::A,
                 (0, 2 | 5 | 8 | 10) => Pad::START,
                 _ => 0,
             };
@@ -92,7 +103,28 @@ impl<S: ReadAt> Game<S> {
                 None,
                 None,
             ])?;
-            if self.host.tools.arena.as_ref().is_some_and(|a| a.ready) {
+            if self.host.tools.arena.as_ref().is_some_and(|a| a.ready)
+                && (mission.is_none() || self.state.mission_time >= 90)
+            {
+                if let Some(mission) = mission {
+                    // Opening events can place every PLAY task at the hero's
+                    // mark. Join the partners after the native introduction.
+                    let anchor = self.state.players[0].position;
+                    let count = self.host.input.arena.len();
+                    for slot in 1..count {
+                        let player = id(slot) as u32;
+                        let [x, y, z, yaw] =
+                            start(&mut self.host, mission.stage.into(), player, Some(anchor))?;
+                        let mut ram = self.runtime.memory();
+                        let actor = ram.read::<u32>(self.host.layout.players + player * 4)?;
+                        crate::actors::position::place(&mut ram, actor, [x, y, z])?;
+                        ram.write(actor + 292, bytemuck::bytes_of(&yaw))?;
+                        ram.write(actor + 1188, bytemuck::bytes_of(&yaw))?;
+                    }
+                    for _ in 0..60 {
+                        self.tick([Some(Pad::default()), Some(Pad::default()), None, None])?;
+                    }
+                }
                 return Ok(());
             }
         }
@@ -123,8 +155,27 @@ impl<S: ReadAt> Game<S> {
             None,
             None,
         ])?;
+        let leader_request = {
+            let ram = self.runtime.memory();
+            let actor = ram.read::<u32>(self.host.layout.players)?;
+            if actor == 0 {
+                0
+            } else {
+                ram.read::<u16>(actor + 760)?
+            }
+        };
         let active = self.host.tools.arena.as_mut().unwrap();
-        if active.ready && active.outcome == Outcome::Playing {
+        if active.config.mission.is_some() {
+            if active.outcome == Outcome::Playing {
+                active.outcome = if leader_request & 2 != 0 {
+                    Outcome::Complete
+                } else if leader_request & 1 != 0 {
+                    Outcome::Failed
+                } else {
+                    Outcome::Playing
+                };
+            }
+        } else if active.ready && active.outcome == Outcome::Playing {
             let mut alive = active
                 .players
                 .iter()
@@ -159,33 +210,54 @@ pub(crate) fn start<S>(
     host: &mut crate::host::Host<S>,
     stage: u32,
     player: u32,
+    anchor: Option<[f32; 3]>,
 ) -> Result<[f32; 4]> {
     use bytemuck::Zeroable;
     use glam::Vec3;
-    let first = host.files.objectives.starts.lookup(stage, 0, true, 0)?;
-    let second = host.files.objectives.starts.lookup(stage, 0, true, 1)?;
-    let anchors = [first, second].map(|a| Vec3::new(a[0], a[1], a[2]));
-    let mut occupied = anchors.to_vec();
-    let center = (anchors[0] + anchors[1]) * 0.5;
+    let mission = host.tools.arena.as_ref().and_then(|a| a.config.mission);
+    let hero = mission.map_or(0, |m| m.hero as u8);
+    let first = host
+        .files
+        .objectives
+        .starts
+        .lookup(stage, hero, mission.is_none(), 0)?;
+    let anchors = if mission.is_some() {
+        vec![anchor.map_or_else(|| Vec3::new(first[0], first[1], first[2]), Vec3::from_array)]
+    } else {
+        let second = host.files.objectives.starts.lookup(stage, 0, true, 1)?;
+        vec![
+            Vec3::new(first[0], first[1], first[2]),
+            Vec3::new(second[0], second[1], second[2]),
+        ]
+    };
+    let mut occupied = anchors.clone();
+    let center = anchors.iter().copied().sum::<Vec3>() / anchors.len() as f32;
+    let slot = if player < 2 {
+        player as usize
+    } else {
+        player as usize - 1
+    };
     let mut probe = crate::collision::Probe::zeroed();
     probe.stage = stage;
     // Extra starts must have room for a body and an unobstructed initial camera.
     // Use the source floor and camera probes; ordinary movement is unchanged.
-    for ring in 1i32..=5 {
+    let spacing = if mission.is_some() { 160. } else { 260. };
+    let separation = if mission.is_some() { 130. } else { 220. };
+    for ring in 1i32..=if mission.is_some() { 10 } else { 5 } {
         for z in -ring..=ring {
             for x in -ring..=ring {
                 if x.abs().max(z.abs()) != ring {
                     continue;
                 }
-                for anchor in anchors {
-                    let origin = anchor + Vec3::new(x as f32 * 260., -1000., z as f32 * 260.);
+                for &anchor in &anchors {
+                    let origin = anchor + Vec3::new(x as f32 * spacing, -1000., z as f32 * spacing);
                     let Some(point) = floor(host, origin) else {
                         continue;
                     };
                     if (point.y - anchor.y).abs() > 220.
                         || occupied.iter().any(|p| {
                             let d = *p - point;
-                            d.x * d.x + d.z * d.z < 220. * 220.
+                            d.x * d.x + d.z * d.z < separation * separation
                         })
                     {
                         continue;
@@ -215,7 +287,7 @@ pub(crate) fn start<S>(
                     else {
                         continue;
                     };
-                    if occupied.len() == player as usize - 1 {
+                    if occupied.len() == slot {
                         return Ok([point.x, point.y - 2., point.z, yaw]);
                     }
                     occupied.push(point);

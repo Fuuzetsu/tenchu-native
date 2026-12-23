@@ -319,7 +319,11 @@ pub(crate) fn request<S: ReadAt>(
 }
 
 // Reuse the presentation camera's handedness, eye rounding and shake offset.
-pub(crate) fn arena_camera(ram: &Memory<'_>, actor: u32) -> Result<Option<crate::arena::Camera>> {
+pub(crate) fn arena_camera(
+    ram: &Memory<'_>,
+    actor: u32,
+    split: bool,
+) -> Result<Option<crate::arena::Camera>> {
     let pointer = ram.read::<u32>(actor + 936)?;
     if pointer == 0 {
         return Ok(None);
@@ -329,8 +333,14 @@ pub(crate) fn arena_camera(ram: &Memory<'_>, actor: u32) -> Result<Option<crate:
         return Ok(None);
     }
     let player = u32::from(ram.read::<u8>(actor + 915)?);
-    let viewport = crate::runtime::arena_viewport(player);
-    let center = if player == 0 {
+    let viewport = if !split && player == 0 {
+        crate::runtime::arena_full_viewport()
+    } else {
+        crate::runtime::arena_viewport(player)
+    };
+    let center = if !split {
+        2048.
+    } else if player == 0 {
         1888.
     } else if player == 1 {
         2208.
@@ -343,7 +353,11 @@ pub(crate) fn arena_camera(ram: &Memory<'_>, actor: u32) -> Result<Option<crate:
         Ok(Vec3::new(px + (x - center), -py + (y - 2048.), pz))
     };
     Ok(Some(crate::arena::Camera {
-        view: look(position(0)?, position(64)?),
+        view: if player == 0 || player == 1 && split {
+            ram.read(crate::runtime::arena_presented_view(player))?
+        } else {
+            look(position(0)?, position(64)?)
+        },
         focal: ram.read(camera + 80)?,
     }))
 }

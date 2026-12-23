@@ -297,7 +297,11 @@ impl<S: ReadAt> Host<S> {
             ANCHOR => {
                 let at = self.files.objectives.starts.lookup(
                     s.stage,
-                    original,
+                    self.tools
+                        .arena
+                        .as_ref()
+                        .and_then(|a| a.config.mission)
+                        .map_or(original, |m| m.hero as u8),
                     s.split(),
                     player.min(1),
                 )?;
@@ -334,9 +338,16 @@ impl<S: ReadAt> Host<S> {
                     world + offset_of!(Scene, camera_type) as u32,
                     bytes_of(&camera),
                 )?;
-                if player > 2 {
+                if player > 2
+                    || player == 1
+                        && self
+                            .tools
+                            .arena
+                            .as_ref()
+                            .is_some_and(|a| a.config.mission.is_some())
+                {
                     // The caller creates the controller when this step returns.
-                    set_start(ram, a, crate::arena::start(self, s.stage, player)?)?;
+                    set_start(ram, a, crate::arena::start(self, s.stage, player, None)?)?;
                 }
                 Ok(CONTROLLER)
             }

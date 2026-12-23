@@ -14,6 +14,7 @@ pub mod arena;
 pub mod artwork;
 pub mod blood;
 pub mod camera;
+pub mod campaign;
 pub mod characters;
 pub mod collision;
 pub mod events;

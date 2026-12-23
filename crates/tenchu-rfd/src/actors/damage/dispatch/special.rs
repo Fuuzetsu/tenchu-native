@@ -118,7 +118,7 @@ impl<S> Collision<'_, '_, S> {
         }
         self.resisted_damage(amount)?;
         let launch = code == 10054
-            || self.read::<u8>(PLAYER)? < 2
+            || crate::arena::is_player(self.read::<u8>(PLAYER)?)
             || self.read::<f32>(HEALTH)? < 1.
             || state & AIRBORNE != 0
             || amount > 20.;
@@ -156,7 +156,7 @@ impl<S> Collision<'_, '_, S> {
             return self.react(89);
         }
         actions::set(self.ram, self.actor, 23)?;
-        if self.read::<u8>(PLAYER)? < 2 {
+        if crate::arena::is_player(self.read::<u8>(PLAYER)?) {
             self.write(136, 0u8)?;
         }
         Ok(Reacted)

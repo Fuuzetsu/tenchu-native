@@ -114,7 +114,7 @@ impl Scene {
         ram.write(a + 84, bytes_of(&health))?;
         ram.write(a + 72, &[0; 4])?;
         let player = ram.read::<u8>(a + 915)?;
-        if player <= 1 {
+        if crate::arena::is_player(player) {
             let offset = 4 * u32::from(player);
             let shown = ram.read::<f32>(self.after + offset)?;
             ram.write(self.before + offset, bytes_of(&shown))?;

@@ -107,6 +107,16 @@ fn individual_network_cameras_reveal_more_world_and_restore_local_split_screen()
 #[test]
 #[ignore = "requires an Xbox disc and GPU; nine native cameras and a checkpoint replay"]
 fn arena_cameras_render_distinct_fighters_and_restore_the_same_future() -> Result<()> {
+    room_cameras_and_restore(None)
+}
+
+#[test]
+#[ignore = "requires an Xbox disc and GPU; independent story cameras and replay"]
+fn story_room_cameras_render_distinct_fighters_and_restore_the_same_future() -> Result<()> {
+    room_cameras_and_restore(Some(Default::default()))
+}
+
+fn room_cameras_and_restore(mission: Option<tenchu_rfd::campaign::Mission>) -> Result<()> {
     let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
     let mut game = Game::open(
         crate::source::open_disc(&path)?,
@@ -119,13 +129,23 @@ fn arena_cameras_render_distinct_fighters_and_restore_the_same_future() -> Resul
         .unwrap_or(13);
     game.start_arena(tenchu_rfd::arena::Arena {
         stage,
+        mission,
         ..Default::default()
     })?;
     let mut pads = vec![Pad::default(); 9];
     for _ in 0..180 {
         game.tick_arena(&pads)?;
     }
-    for slot in 0..2 {
+    if mission.is_some() {
+        for (slot, pad) in pads.iter_mut().enumerate() {
+            pad.right = [6000 + slot as i16 * 2000, 0];
+        }
+        for _ in 0..60 {
+            game.tick_arena(&pads)?;
+        }
+        pads.fill(Pad::default());
+    }
+    for slot in 0..if mission.is_some() { 1 } else { 2 } {
         let native = game.frame().world_view(slot as u32 * 320).unwrap();
         let arena = glam::Mat4::from_cols_array_2d(&game.arena_camera(slot).unwrap().view);
         assert!(
@@ -166,7 +186,11 @@ fn arena_cameras_render_distinct_fighters_and_restore_the_same_future() -> Resul
                 &gpu.device,
                 &gpu.queue,
                 &image,
-                &PathBuf::from(dir).join(format!("arena-player-{}.png", slot + 1)),
+                &PathBuf::from(dir).join(format!(
+                    "{}-player-{}.png",
+                    if mission.is_some() { "story" } else { "arena" },
+                    slot + 1
+                )),
             )?;
         }
         let pixels = crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)?;

@@ -206,7 +206,11 @@ impl<S: ReadAt> Loader<'_, '_, S> {
         let data = &self.host.files.resources;
         let models = data.models(self.src.stage, self.src.models.layout)?;
         let active = &mut self.host.loading;
-        let list = if active.movesets[0].is_some() || active.unarmed || active.execution.is_some() {
+        let list = if active.movesets[0].is_some()
+            || active.unarmed
+            || active.execution.is_some()
+            || self.host.tools.arena.is_some()
+        {
             &active.merged
         } else {
             models
@@ -278,7 +282,11 @@ impl<S: ReadAt> Loader<'_, '_, S> {
             active.unarmed = settings.enabled
                 && settings.unarmed
                 && matches!(self.src.stage,0..=9|17|26|28..=30);
-            if active.movesets[0].is_some() || active.unarmed || active.execution.is_some() {
+            if active.movesets[0].is_some()
+                || active.unarmed
+                || active.execution.is_some()
+                || self.host.tools.arena.is_some()
+            {
                 // A story scene may already request just the guest mesh for a
                 // cutscene. Preserve its slot order and request its motion too.
                 let data = &self.host.files.resources;
@@ -293,6 +301,11 @@ impl<S: ReadAt> Loader<'_, '_, S> {
                 }
                 if active.unarmed {
                     active.add_fists();
+                }
+                if let Some(arena) = &self.host.tools.arena {
+                    for &fighter in &arena.config.fighters[1..] {
+                        active.add_fighter(data.fighter(u32::from(fighter)));
+                    }
                 }
             }
 
@@ -397,6 +410,7 @@ impl<S: ReadAt> Loader<'_, '_, S> {
         let list = if self.host.loading.movesets[0].is_some()
             || self.host.loading.unarmed
             || self.host.loading.execution.is_some()
+            || self.host.tools.arena.is_some()
         {
             std::mem::take(&mut self.host.loading.merged)
         } else {

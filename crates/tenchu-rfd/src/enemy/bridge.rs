@@ -12,6 +12,63 @@ use glam::Vec3;
 use tenchu_assets::{ReadAt, Result};
 
 impl<S: ReadAt> Host<S> {
+    pub(crate) fn story_target(
+        &mut self,
+        ram: &mut Memory<'_>,
+        actor: u32,
+        frame: u32,
+    ) -> Result<bool> {
+        if self
+            .tools
+            .arena
+            .as_ref()
+            .is_none_or(|a| a.config.mission.is_none())
+            || ram.read::<u16>(actor + 376)? == 71
+            || ram.read::<u8>(actor + 156)? != 0
+        {
+            return Ok(false);
+        }
+        let visible = ram.read::<u32>(actor + 1228)? & target::VISIBLE != 0;
+        let (players, _) = self.bodies.roster();
+        let mut alive = Vec::new();
+        for player in players.into_iter().filter(|&p| p != 0) {
+            if ram.read::<f32>(player + 72)? >= 1. {
+                alive.push(player);
+            }
+        }
+        if alive.is_empty() {
+            return Ok(true);
+        }
+        if visible
+            && ram.read::<u16>(actor + 1224)? != 8
+            && alive.contains(&ram.read::<u32>(actor + 1268)?)
+        {
+            return Ok(true);
+        }
+        let chosen = if visible {
+            let origin = Vec3::from(ram.read::<[f32; 3]>(actor + 32)?);
+            let mut selected = ram.read::<u32>(actor + 1268)?;
+            let mut best = if alive.contains(&selected) {
+                origin.distance(Vec3::from(ram.read::<[f32; 3]>(selected + 32)?))
+            } else {
+                f32::INFINITY
+            };
+            for &player in &alive {
+                let distance = origin.distance(Vec3::from(ram.read::<[f32; 3]>(player + 32)?));
+                if distance < best {
+                    selected = player;
+                    best = distance;
+                }
+            }
+            selected
+        } else {
+            let phase = frame.wrapping_add(u32::from(ram.read::<u16>(actor + 1220)?));
+            alive[(phase as usize >> 5) % alive.len()]
+        };
+        ram.write(actor + 1268, bytes_of(&chosen))?;
+        Ok(true)
+    }
+
     pub(super) fn forward_path(
         &mut self,
         ram: &mut Memory<'_>,

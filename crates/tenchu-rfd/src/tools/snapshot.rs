@@ -283,8 +283,15 @@ impl<S> Host<S> {
                 ram.read(l.render)?,
                 self.files.rig.tables.axes,
             )?;
-            for (i, actor) in ram.read::<[u32; 2]>(mission + 60)?.into_iter().enumerate() {
-                if actor != 0 && (i == 0 || state.flags & 0x4000000 != 0) {
+            let players = if self.tools.arena.is_some() {
+                l.players
+            } else {
+                mission + 60
+            };
+            for (i, actor) in ram.read::<[u32; 2]>(players)?.into_iter().enumerate() {
+                if actor != 0
+                    && (i == 0 || state.flags & 0x4000000 != 0 || self.tools.arena.is_some())
+                {
                     state.players[i] = Player::read(ram, actor)?;
                 }
             }
@@ -297,7 +304,8 @@ impl<S> Host<S> {
                 let actor = ram.read::<u32>(l.players + crate::arena::id(slot) as u32 * 4)?;
                 if actor != 0 {
                     *player = Player::read(ram, actor)?;
-                    arena.cameras[slot] = crate::application::arena_camera(ram, actor)?;
+                    arena.cameras[slot] =
+                        crate::application::arena_camera(ram, actor, state.flags & 0x4000000 != 0)?;
                     ready &= ram.read::<u32>(actor + 796)? & 2 != 0 && player.maximum > 0.;
                 } else {
                     ready = false;

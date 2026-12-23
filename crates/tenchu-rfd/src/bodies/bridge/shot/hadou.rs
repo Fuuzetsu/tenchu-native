@@ -33,7 +33,7 @@ pub(super) fn create<S>(
         BS19 => Attack::sphere(10., 30., 0., 0x800000),
         _ => unreachable!(),
     });
-    if kind != EM10 && ram.read::<u8>(actor + PLAYER)? < 2 {
+    if kind != EM10 && crate::arena::is_player(ram.read::<u8>(actor + PLAYER)?) {
         body.modes[0] = 0;
     }
     let pulse = Pulse {

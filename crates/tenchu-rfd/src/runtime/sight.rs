@@ -102,6 +102,10 @@ impl<S: ReadAt> Session<'_, S> {
     }
 
     pub(super) fn select_enemy_target(&mut self, a: u32) -> Result<()> {
+        let frame = self.ram.read::<u32>(data::RENDER_FRAME)?;
+        if self.host.story_target(&mut self.ram, a, frame)? {
+            return Ok(());
+        }
         self.with_frame(2656, |this, frame_base| {
             let selection = frame_base;
             this.point(selection, a + 32)?;

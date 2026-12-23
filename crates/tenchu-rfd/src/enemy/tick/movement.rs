@@ -10,7 +10,18 @@ impl<S> Tick<'_, '_, S> {
             }
             Ok(position.distance(glam::Vec3::from_array(self.ram.read(actor + POSITION)?)))
         };
-        let first = distance(self.scene.players[0])?;
+        let mut first = distance(self.scene.players[0])?;
+        if self
+            .host
+            .tools
+            .arena
+            .as_ref()
+            .is_some_and(|a| a.config.mission.is_some())
+        {
+            for player in self.host.bodies.roster().0.into_iter().filter(|&p| p != 0) {
+                first = first.min(distance(player)?);
+            }
+        }
         let second = if self.scene.split != 0 {
             distance(self.scene.players[1])?
         } else {

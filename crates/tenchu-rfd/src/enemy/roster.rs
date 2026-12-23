@@ -52,6 +52,11 @@ impl<S> Host<S> {
     fn init_roster(&mut self, ram: &mut Memory<'_>, setup: Setup) -> Result<()> {
         let actors = setup.actors;
         ram.write(actors, &[0; 732])?;
+        if self.tools.arena.is_some() {
+            for player in 3..crate::arena::SLOTS as u32 {
+                ram.write(crate::runtime::arena_attackers(player), &[0; 12])?;
+            }
+        }
         ram.write(actors + 0x2d5, &[1; 3])?;
         ram.write(actors + 0x2a0, &[255; 8])?;
         let control = self.tasks.schedule(
@@ -168,9 +173,19 @@ impl<S> Host<S> {
         }
         ram.write(actor, bytes_of(&[s.release, 0]))?;
         let index = ram.read::<u16>(actor + INDEX)?;
-        for side in 0..2 {
+        let players = if self.tools.arena.is_some() {
+            crate::arena::SLOTS as u32
+        } else {
+            2
+        };
+        for side in (0..players).filter(|&s| s != 2) {
+            let row = if side < 2 {
+                s.actors + 0x200 + 12 * side
+            } else {
+                crate::runtime::arena_attackers(side)
+            };
             for i in 0..3 {
-                let slot = s.actors + 0x200 + 4 * (3 * side + i);
+                let slot = row + 4 * i;
                 let other = ram.read::<u32>(slot)?;
                 if other != 0 && index == ram.read::<u16>(other + INDEX)? {
                     ram.write(slot, &[0; 4])?;

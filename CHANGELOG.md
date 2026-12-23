@@ -5,6 +5,16 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- RFD network rooms can now play regular story missions with two to nine players,
+  independent full-screen cameras and native guards. Choose the campaign hero,
+  stage, layout and difficulty; Player 1 leads events and objectives. Offline
+  campaign saves stay separate. Existing two-player and versus rooms remain available.
+- RFD expanded-room fighters consistently use player hit reactions, guarding,
+  item pickup and projectile controls beyond the first two slots.
+- RFD artwork v5 corrects the health HUD's invented moon and dragon imagery,
+  retaining the original abstract spinning emblem and frame shapes at higher resolution.
+- Network protocol updated for story-room configuration; all clients need matching builds.
+
 ## 0.69.2 — 2026-12-23
 
 - **RFD HD artwork v4** adds a redrawn health HUD with a detailed moon

@@ -164,16 +164,20 @@ impl Drawing {
         let pose = environment.poses.sample(game, settings);
         let selected = self.player_view.filter(|&player| {
             player < game.arena_players().map_or(2, <[_]>::len)
-                && game.frame().world_view(320).is_some()
+                && (game.arena_players().is_some() || game.frame().world_view(320).is_some())
         });
-        let camera = if let Some(player) = selected.filter(|&p| p >= 2) {
+        let split = game.frame().world_view(320).is_some();
+        let camera = if let Some(player) = selected.filter(|&p| p >= 2 || !split) {
             game.arena_camera(player)
                 .zip(game.arena_camera(0))
                 .zip(view)
                 .map(|((camera, first), view)| {
                     let ratio = camera.focal / first.focal;
-                    glam::Mat4::from_scale(glam::Vec3::new(0.5 * ratio, ratio, 1.))
-                        * view.projection
+                    glam::Mat4::from_scale(glam::Vec3::new(
+                        if split { 0.5 * ratio } else { ratio },
+                        ratio,
+                        1.,
+                    )) * view.projection
                         * glam::Mat4::from_cols_array_2d(&camera.view)
                 })
         } else if let Some(player) = selected {
@@ -201,7 +205,7 @@ impl Drawing {
             && g.weather.baked_snow
             && g.weather.footprints;
         let options = tenchu_rfd::gpu::Options {
-            single_view: selected.map(|player| if player == 1 { 1 } else { 0 }),
+            single_view: selected.map(|player| if split && player == 1 { 1 } else { 0 }),
             blood: environment.blood.options(&g.blood),
             replace_weather,
             replace_tracks: replace_weather || baked,
@@ -1695,6 +1699,83 @@ mod tests {
         let status = pack.reload(Some(&path))?;
         eprintln!("{status} in {:?}", start.elapsed());
         Ok(pack)
+    }
+
+    #[test]
+    #[ignore = "requires an Xbox disc, the RFD HD pack and a GPU"]
+    fn rfd_hd_health_atlas_preserves_hidden_hud_and_restores_disc() -> Result<()> {
+        let pack = hd_pack()?;
+        let mut settings = Settings::default();
+        settings.graphics.asset_pack = true;
+        let original = pack.active(&settings).unwrap();
+        let id = "8dc09ce86bfdd42bf88f79745e3f56fc";
+        let texture = original
+            .textures
+            .get(id)
+            .ok_or("Missing replacement health atlas")?;
+        let hud = std::sync::Arc::new(tenchu_rfd::gpu::Artwork {
+            textures: [(id.to_owned(), texture.clone())].into(),
+            paintings: Default::default(),
+            reconstruction: Default::default(),
+            layers: Default::default(),
+        });
+        let mut game = artwork_mission(Default::default())?;
+        for tick in 0..1000 {
+            if game.state().mode == 3
+                && game.state().mission_time > 120
+                && game.state().flags & (1 << 31) == 0
+            {
+                break;
+            }
+            game.tick([
+                Some(tenchu_rfd::Pad {
+                    buttons: if tick % 20 == 0 {
+                        tenchu_rfd::Pad::START
+                    } else {
+                        0
+                    },
+                    ..Default::default()
+                }),
+                None,
+                None,
+                None,
+            ])?;
+        }
+        assert_eq!(game.state().mode, 3);
+        assert_eq!(game.state().flags & (1 << 31), 0);
+        let mut gpu = drawing_on(wgpu::Backends::VULKAN)?;
+        let image = gpu.texture([2560, 1920]);
+        let mut draw = |active: bool, visible: bool, label: &str| -> Result<Vec<u8>> {
+            settings.show_hud = visible;
+            gpu.renderer.set_artwork(active.then_some(&hud));
+            gpu.draw(
+                &game,
+                &image,
+                &Default::default(),
+                &settings,
+                &Debug::default(),
+                None,
+            )?;
+            if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                crate::capture::read_image(
+                    &gpu.device,
+                    &gpu.queue,
+                    &image,
+                    &PathBuf::from(dir).join(format!("hud-{label}.png")),
+                )?;
+            }
+            crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+        };
+        let disc = draw(false, true, "disc")?;
+        let replacement = draw(true, true, "pack")?;
+        assert!(disc != replacement);
+        assert!(draw(false, true, "restored")? == disc);
+        let hidden_disc = draw(false, false, "hidden-disc")?;
+        let hidden_pack = draw(true, false, "hidden-pack")?;
+        // This atlas also supplies world sparks; the hidden HUD region must
+        // remain clear while those world effects retain their replacement.
+        assert!(hidden_disc[2560 * 1200 * 4..] == hidden_pack[2560 * 1200 * 4..]);
+        Ok(())
     }
 
     fn artwork_game() -> Result<Game> {

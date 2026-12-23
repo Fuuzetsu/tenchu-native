@@ -136,7 +136,7 @@ fn direction(
             ram.write(projection, bytes_of(&matrix))?;
             Vec3::from_slice(&math::transform(&matrix, [0., 0., -1., 0.]))
         }
-    } else if kind == BS04 && ram.read::<u8>(actor + PLAYER)? < 2 {
+    } else if kind == BS04 && crate::arena::is_player(ram.read::<u8>(actor + PLAYER)?) {
         normalize(heading(yaw))
     } else {
         let target = ram.read::<u32>(actor + TARGET)?;
@@ -155,7 +155,7 @@ fn direction(
 fn discharge<S>(host: &mut Host<S>, ram: &Memory<'_>, actor: u32) -> Result<(Vector, Vector)> {
     let muzzle = model::joint_point(ram, actor + MODEL, 12)?;
     let target = ram.read::<u32>(actor + TARGET)?;
-    let axis = if ram.read::<u8>(actor + PLAYER)? > 1 && target != 0 {
+    let axis = if !crate::arena::is_player(ram.read::<u8>(actor + PLAYER)?) && target != 0 {
         let joint = host.rng.below(29) as u32 + 1;
         let point = model::joint(ram, target + MODEL, joint)?;
         normalize(point - Vec3::from_slice(&muzzle))

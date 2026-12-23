@@ -54,7 +54,7 @@ fn ungrabbable(id: u16) -> bool {
 }
 
 fn player(ram: &Memory<'_>, actor: u32) -> Result<bool> {
-    Ok(ram.read::<u8>(actor + PLAYER)? <= 1)
+    Ok(crate::arena::is_player(ram.read::<u8>(actor + PLAYER)?))
 }
 
 fn cannot_grab(ram: &Memory<'_>, body: u32, phase: i32) -> Result<bool> {

@@ -68,7 +68,7 @@ pub(super) fn protected<S>(
     source: u32,
 ) -> Result<f32> {
     let mut armored = ram.read::<u8>(actor + 914)? & 1 != 0;
-    if ram.read::<u8>(actor + PLAYER)? < 2
+    if crate::arena::is_player(ram.read::<u8>(actor + PLAYER)?)
         && let Some(setting) = host.tools.tweaks.armor
     {
         armored = setting;
@@ -150,7 +150,7 @@ pub(super) fn select<S>(
         host,
         ram,
     };
-    if contact.read::<u8>(PLAYER)? < 2 {
+    if crate::arena::is_player(contact.read::<u8>(PLAYER)?) {
         return contact.player();
     }
     match contact.model {

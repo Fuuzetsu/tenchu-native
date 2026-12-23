@@ -147,6 +147,11 @@ pub(crate) fn load(
     let banks = &mut host.camera_banks;
     let current = ram.read::<u8>(step)?;
     let [first, second, split]: [u32; 3] = ram.read(actors)?;
+    let second = host
+        .tools
+        .arena
+        .as_ref()
+        .map_or(second, |a| u32::from(a.config.fighters[1]));
     let hero = |i: u32| if i < 3 { i as usize } else { 0 };
     let data = &host.files.cameras;
     let (handle, offset, size) = match current {
@@ -211,7 +216,7 @@ pub(crate) fn load(
         }
         return Ok(1);
     }
-    let next = if current == 8 && split == 0 {
+    let next = if current == 8 && split == 0 && host.tools.arena.is_none() {
         11
     } else {
         current + 1

@@ -224,11 +224,20 @@ impl Session {
                             format!("Player {} wins", slot + 1)
                         }
                         Some(tenchu_rfd::arena::Outcome::Draw) => "Draw".into(),
+                        Some(tenchu_rfd::arena::Outcome::Complete) => "Mission complete".into(),
+                        Some(tenchu_rfd::arena::Outcome::Failed) => "Mission failed".into(),
                         _ => String::new(),
                     };
                     if !self.multiplayer.summary.is_empty() {
                         self.multiplayer.open = true;
                     }
+                }
+                if matches!(
+                    self.game.arena_outcome(),
+                    Some(tenchu_rfd::arena::Outcome::Complete | tenchu_rfd::arena::Outcome::Failed)
+                ) {
+                    client.return_to_lobby()?;
+                    break;
                 }
             } else {
                 self.game.tick([Some(pads[0]), Some(pads[1]), None, None])?;
@@ -356,6 +365,19 @@ fn two_devices_share_both_split_screen_modes_and_restore_solo_games() -> Result<
 #[test]
 #[ignore = "requires an Xbox disc; nine real relay clients with independent RFD games"]
 fn nine_clients_share_arena_inputs_restart_and_restore_offline_games() -> Result<()> {
+    room_clients_restart_and_restore_offline_games(None)
+}
+
+#[test]
+#[ignore = "requires an Xbox disc; real relay clients on a normal story stage"]
+fn story_room_clients_restart_and_restore_offline_games() -> Result<()> {
+    room_clients_restart_and_restore_offline_games(Some(Default::default()))
+}
+
+#[cfg(test)]
+fn room_clients_restart_and_restore_offline_games(
+    mission: Option<tenchu_rfd::campaign::Mission>,
+) -> Result<()> {
     use crate::netplay::{protocol::Configuration, tests::group};
     let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
     let mut sessions: Vec<_> = (0..9)
@@ -367,7 +389,10 @@ fn nine_clients_share_arena_inputs_restart_and_restore_offline_games() -> Result
         Configuration {
             players: 9,
             delay: 4,
-            rfd_arena: Some(Default::default()),
+            rfd_arena: Some(tenchu_rfd::arena::Arena {
+                mission,
+                ..Default::default()
+            }),
             ..Default::default()
         },
         crate::netplay::relay::Faults {

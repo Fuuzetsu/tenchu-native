@@ -300,7 +300,11 @@ impl<S> Tick<'_, '_, S> {
             && self.ram.read::<u8>(self.scene.stage + 0x2d9)? & 1 == 0
         {
             let victim = self.read::<u32>(TARGET)?;
-            if victim != 0 && self.scene.players.contains(&victim) {
+            if victim != 0
+                && (self.scene.players.contains(&victim)
+                    || self.host.tools.arena.is_some()
+                        && self.host.bodies.roster().0.contains(&victim))
+            {
                 crate::actors::stealth::attempt::execute(
                     self.host,
                     self.ram,

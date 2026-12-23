@@ -427,10 +427,18 @@ impl<S: ReadAt> Session<'_, S> {
                 },
                 view,
             )?;
-            if player > 2 {
+            let extra_view = player > 2
+                || player == 1
+                    && this
+                        .host
+                        .tools
+                        .arena
+                        .as_ref()
+                        .is_some_and(|a| a.config.mission.is_some());
+            if extra_view {
                 this.copy(view, data::CAMERAS + 2 * 432, 432)?;
             }
-            let viewport: i32 = if player > 2 {
+            let viewport: i32 = if extra_view {
                 0
             } else if player != 0 {
                 2
@@ -441,7 +449,7 @@ impl<S: ReadAt> Session<'_, S> {
                     0
                 }
             };
-            let viewport = if player > 2 {
+            let viewport = if extra_view {
                 let address = super::arena_viewport(player as u32);
                 this.copy(address, data::VIEWPORTS, 164)?;
                 address

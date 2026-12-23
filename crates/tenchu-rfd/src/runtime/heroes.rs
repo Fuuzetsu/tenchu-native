@@ -74,6 +74,13 @@ impl<S: ReadAt> Session<'_, S> {
             this.put(scene + 60, actor + 160)?;
             let mut step: u32 = 0;
             let slot: i32 = this.ram.read::<u8>(actor + 915)? as i32;
+            let world_effects = slot == 0
+                || this
+                    .host
+                    .tools
+                    .arena
+                    .as_ref()
+                    .is_none_or(|a| a.config.mission.is_none());
             loop {
                 step = this.request(op::LoadPlayer, [actor, scene, step, 0])?;
                 match step {
@@ -104,7 +111,13 @@ impl<S: ReadAt> Session<'_, S> {
                         this.create_timed_aura(actor + 160, actor + 1370)?;
                     }
                     7 => {
-                        if this.host.tools.arena.is_none() {
+                        if this
+                            .host
+                            .tools
+                            .arena
+                            .as_ref()
+                            .is_none_or(|a| a.config.mission.is_some() && slot == 0)
+                        {
                             this.create_clear_event()?;
                             this.create_death_manager()?;
                         }
@@ -125,32 +138,46 @@ impl<S: ReadAt> Session<'_, S> {
                     12 => {
                         this.create_breath(actor + 160, actor + 72)?;
                         this.create_ripple_source(actor + 160)?;
-                        this.start_hot_spring()?;
+                        if world_effects {
+                            this.start_hot_spring()?;
+                        }
                         this.start_player_snow(actor)?;
                     }
                     13 => {
                         this.create_thunder(actor + 160)?;
                     }
                     14 => {
-                        this.start_stage3_hazards()?;
+                        if world_effects {
+                            this.start_stage3_hazards()?;
+                        }
                     }
                     15 => {
-                        this.start_stage_hives()?;
+                        if world_effects {
+                            this.start_stage_hives()?;
+                        }
                     }
                     16 => {
                         this.request(op::StartDrips, [actor + 600, 0, 0, 0])?;
                     }
                     17 => {
-                        this.start_hand_trap()?;
+                        if world_effects {
+                            this.start_hand_trap()?;
+                        }
                     }
                     18 => {
-                        this.start_stage_traps()?;
+                        if world_effects {
+                            this.start_stage_traps()?;
+                        }
                     }
                     19 => {
-                        this.create_stage_mist()?;
+                        if world_effects {
+                            this.create_stage_mist()?;
+                        }
                     }
                     20 => {
-                        this.start_stage_haze()?;
+                        if world_effects {
+                            this.start_stage_haze()?;
+                        }
                     }
                     21 => {
                         this.create_ripple_source(actor + 160)?;

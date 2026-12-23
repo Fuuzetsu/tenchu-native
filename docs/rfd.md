@@ -67,7 +67,7 @@ The default Xbox pair is A and B.
 | --- | --- | --- |
 | Play the story | Start at the Xbox title and save at the game prompts. | The active RFD campaign keeps mission records, unlocks and inventory. Use F1 to duplicate or switch named campaigns. |
 | Try a mission | Press F6 and choose a hero, mission, layout and difficulty, then **Start practice**. | Practice ends the current run and leaves the campaign file alone. Rikimaru can also start the prologue, training and bonus mission. |
-| [Play online](network-multiplayer.md#tenchu-2-and-return-from-darkness) | Open **F1 → General → Network multiplayer**. Host an original two-player room or choose **Arena · 2–9 players**, then start once everyone joins. | Each client has an individual camera. Original rooms offer Co-op/Versus; arenas use last-survivor rounds. Leave to resume your offline game. |
+| [Play online](network-multiplayer.md#tenchu-2-and-return-from-darkness) | Open **F1 → General → Network multiplayer**. Host an original two-player, **Versus arena** or **Story co-op** room, then start once everyone joins. | Each client has an individual camera. Original rooms offer Co-op/Versus; arenas use last-survivor rounds; story rooms share regular campaign stages with native guards and objectives led by Player 1. Leave to resume your offline game. |
 | Play a seed | Press F7 or open **Randomizer** in F1. | Ending the randomized run resumes the previous session. |
 | Retry a moment | Choose a slot under **F1 → Simulation**. Press F11 to overwrite it and F12 to restore. | Each campaign has five slots. Loading pauses the game and keeps current graphics. Press F3 to resume. |
 

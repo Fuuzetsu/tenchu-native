@@ -126,7 +126,11 @@ impl Stage {
 }
 
 pub(crate) fn player_flags(material: u32, player: u32, state: u32, status: u32) -> u32 {
-    if !matches!(material, 10 | 13..=15) || player > 1 || state & 0x46 != 0 {
+    if !matches!(material, 10 | 13..=15)
+        || player >= crate::arena::SLOTS as u32
+        || !crate::arena::is_player(player as u8)
+        || state & 0x46 != 0
+    {
         0
     } else if status & 32 != 0 {
         1

@@ -72,13 +72,17 @@ pub(super) fn rank(
         return Ok(false);
     }
     let side = ram.read::<u8>(target + 915)?;
-    if side >= 2 {
+    if !crate::arena::is_player(side) {
         return Ok(false);
     }
     if independent {
         return Ok(true);
     }
-    let row = teams + u32::from(side) * 12;
+    let row = if side < 2 {
+        teams + u32::from(side) * 12
+    } else {
+        crate::runtime::arena_attackers(side.into())
+    };
     let mut slots = ram.read::<[u32; 3]>(row)?;
     let index = ram.read::<u16>(actor + 1220)?;
     for other in slots {

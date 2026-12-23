@@ -118,6 +118,27 @@ impl<S: ReadAt> Session<'_, S> {
         Ok(())
     }
 
+    fn create_room_partners(&mut self, first: usize) -> Result<()> {
+        let fighters = self
+            .host
+            .tools
+            .arena
+            .as_ref()
+            .unwrap()
+            .config
+            .fighters
+            .clone();
+        for (slot, &fighter) in fighters.iter().enumerate().skip(first) {
+            let id = crate::arena::id(slot) as u32;
+            self.copy(data::MISSION_STATS + id * 28, data::MISSION_STATS, 28)?;
+            self.put(data::MISSION_STATS + id * 28 + 16, u16::from(fighter))?;
+            self.put(data::PLAYER_PORT + id * 4, if id == 1 { 1i32 } else { 0 })?;
+            let actor = self.create_player(id as u8, i16::from(fighter))?;
+            self.put(data::PLAYER_ACTORS + id * 4, actor)?;
+        }
+        Ok(())
+    }
+
     pub(super) fn mission_command(&mut self, command: u32, task: u32) -> Result<u32> {
         let m: u32 = task;
         let mut result: u32 = 0;
@@ -205,18 +226,19 @@ impl<S: ReadAt> Session<'_, S> {
                 17 => {
                     result = self
                         .create_player(0, self.ram.read::<u16>(data::MISSION_STATS + 16)? as i16)?;
+                    if self
+                        .host
+                        .tools
+                        .arena
+                        .as_ref()
+                        .is_some_and(|a| a.config.mission.is_some())
+                    {
+                        self.create_room_partners(1)?;
+                    }
                 }
                 18 => {
-                    if let Some(arena) = &self.host.tools.arena {
-                        let fighters = arena.config.fighters.clone();
-                        for (slot, &fighter) in fighters.iter().enumerate().skip(2) {
-                            let id = crate::arena::id(slot) as u32;
-                            self.copy(data::MISSION_STATS + id * 28, data::MISSION_STATS, 28)?;
-                            self.put(data::MISSION_STATS + id * 28 + 16, u16::from(fighter))?;
-                            self.put(data::PLAYER_PORT + id * 4, 0i32)?;
-                            let actor = self.create_player(id as u8, i16::from(fighter))?;
-                            self.put(data::PLAYER_ACTORS + id * 4, actor)?;
-                        }
+                    if self.host.tools.arena.is_some() {
+                        self.create_room_partners(2)?;
                     }
                     result = self
                         .create_player(1, self.ram.read::<u16>(data::MISSION_STATS + 44)? as i16)?;
@@ -234,7 +256,8 @@ impl<S: ReadAt> Session<'_, S> {
                     result = (self.activate_actor(self.ram.read::<u32>(m + 60)?)?) as u32;
                     if let Some(arena) = &self.host.tools.arena {
                         let count = arena.config.fighters.len();
-                        for slot in 2..count {
+                        let first = if arena.config.mission.is_some() { 1 } else { 2 };
+                        for slot in first..count {
                             let actor = self.ram.read::<u32>(
                                 data::PLAYER_ACTORS + crate::arena::id(slot) as u32 * 4,
                             )?;
@@ -246,7 +269,8 @@ impl<S: ReadAt> Session<'_, S> {
                     self.activate_actor(self.ram.read::<u32>(m + 64)?)?;
                     if let Some(arena) = &self.host.tools.arena {
                         let count = arena.config.fighters.len();
-                        for slot in 2..count {
+                        let first = if arena.config.mission.is_some() { 1 } else { 2 };
+                        for slot in first..count {
                             let actor = self.ram.read::<u32>(
                                 data::PLAYER_ACTORS + crate::arena::id(slot) as u32 * 4,
                             )?;
@@ -315,6 +339,18 @@ impl<S: ReadAt> Session<'_, S> {
                     self.stop_footprints()?;
                 }
                 36 => {
+                    if let Some(arena) = &self.host.tools.arena {
+                        let first = if arena.config.mission.is_some() { 1 } else { 2 };
+                        let count = arena.config.fighters.len();
+                        for slot in first..count {
+                            let actor = self.ram.read::<u32>(
+                                data::PLAYER_ACTORS + crate::arena::id(slot) as u32 * 4,
+                            )?;
+                            if actor != 0 {
+                                self.remove_player(actor)?;
+                            }
+                        }
+                    }
                     self.remove_player(self.ram.read::<u32>(m + 60)?)?;
                 }
                 37 => {

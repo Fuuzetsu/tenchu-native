@@ -244,6 +244,22 @@ pub(crate) fn arena_view_pointer(player: u32) -> u32 {
     data::EXTRA_VIEW_POINTERS + player * 4
 }
 
+pub(crate) fn arena_attackers(player: u32) -> u32 {
+    data::ARENA_STORAGE + 60000 + player * 12
+}
+
+pub(crate) fn arena_presented_view(player: u32) -> u32 {
+    if player == 0 {
+        data::FIRST_VIEW_MATRIX
+    } else {
+        data::SECOND_VIEW_MATRIX
+    }
+}
+
+pub(crate) fn arena_full_viewport() -> u32 {
+    data::VIEWPORTS
+}
+
 pub(crate) fn arena_viewport(player: u32) -> u32 {
     if player < 2 {
         data::VIEWPORTS + (player + 1) * 164

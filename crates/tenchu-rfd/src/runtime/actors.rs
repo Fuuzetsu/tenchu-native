@@ -1,7 +1,9 @@
 use super::*;
 impl<S: ReadAt> Session<'_, S> {
     pub(super) fn is_player_actor(&mut self, actor: u32) -> Result<i32> {
-        Ok(i32::from((self.ram.read::<u8>(actor + 915)? as i32) <= 1))
+        Ok(i32::from(crate::arena::is_player(
+            self.ram.read::<u8>(actor + 915)?,
+        )))
     }
 
     pub(super) fn request_actor_action(&mut self, actor: u32, flags: i16) -> Result<()> {

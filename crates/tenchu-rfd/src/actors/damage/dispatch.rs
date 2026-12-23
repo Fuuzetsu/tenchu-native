@@ -196,7 +196,7 @@ impl<S> Collision<'_, '_, S> {
             Contact::Normal => return self.damage(),
             Contact::Reacted => {
                 self.record()?;
-                if self.read::<u8>(PLAYER)? < 2 {
+                if crate::arena::is_player(self.read::<u8>(PLAYER)?) {
                     let instance = self.read(MODEL + 384)?;
                     cloth::enable(
                         self.ram,
@@ -381,7 +381,7 @@ impl<S> Collision<'_, '_, S> {
             Defeat => {
                 // The low byte of the original 0x100 mask is always zero.
                 self.write(REACTION, 0u8)?;
-                if self.read::<u8>(PLAYER)? < 2 {
+                if crate::arena::is_player(self.read::<u8>(PLAYER)?) {
                     self.write(136, 0u8)?;
                 }
                 23

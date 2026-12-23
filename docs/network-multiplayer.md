@@ -102,16 +102,26 @@ enemies and objectives. Either can reach an exit. If either dies, both lose.
 A win ends the area. Return to the lobby to choose another of the 54 areas.
 Training and single-player campaign progression stay offline.
 
-**RFD** offers two room types before hosting:
+**RFD** offers three room types before hosting:
 
 - **Original two-player modes** starts in the game's multiplayer menu. Player 1
   picks Co-op or Versus.
-- **Arena · 2–9 players** starts an elimination round on the RFD village
+- **Versus arena** supports two to nine players and starts an elimination round on the RFD village
   versus stage. Choose room capacity before hosting, then select each player's
   fighter in the lobby. All slots must be occupied to start.
   Twenty native versus fighters are available; duplicates are allowed. The last
   survivor wins, with a draw if everyone falls on the same tick. Use **Restart
   together** for a new round. There are no respawns or campaign objectives.
+- **Story co-op** supports two to nine players and loads an ordinary story mission with its native
+  guards and events. Choose Rikimaru, Ayame or Tesshu's campaign, mission,
+  layout and difficulty. Player 1 uses that mission's hero; the other players
+  can choose any native versus fighter. Player 1 leads story events and
+  objectives and area transitions; stay together when entering a new area.
+  Their defeat ends the attempt. Defeated partners wait until the
+  next attempt. Victory returns everyone to the room, where the host can select
+  another mission. Offline campaign records and unlocks are kept separate.
+  Story co-op includes the regular campaign stages, not the prologue, training
+  or bonus mission. All clients need v0.70.0 or later with matching builds.
 
 Each device uses its first controller or keyboard for the assigned player.
 Each device presents its player's camera across the whole game view, with a
@@ -135,7 +145,9 @@ no Xbox Live account is involved.
   cameras, a T2 host and guest on Vulkan, and returning to separate offline
   sessions. Nine RFD clients also cover independent controls, matching state,
   restarts, lobby returns and active-match disconnects with simulated latency,
-  jitter and packet loss. These arena checks use staged optional-mode fixtures.
+  jitter and packet loss. Story-stage rooms also cover independent cameras, guards targeting extra
+  players, checkpoint replay and the same relay lifecycle. These checks use
+  staged optional-mode fixtures.
   With 200 ms simulated round-trip latency, 40 ms of jitter and
   2% packet loss, both T2 clients agreed on button inputs and game state
   for 180 ticks. The 54 T2 areas have disc-backed partner and objective checks.

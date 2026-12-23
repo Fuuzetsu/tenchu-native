@@ -118,7 +118,7 @@ fn contact(
         return Ok(0);
     }
     let [replace, toss, discard] = ram.read::<[u32; 3]>(callbacks)?;
-    let player = ram.read::<u8>(actor + PLAYER)? < 2;
+    let player = crate::arena::is_player(ram.read::<u8>(actor + PLAYER)?);
     let id = code - BASE as i16;
     let choice = match id {
         32 | 33 | 47 => {

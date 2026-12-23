@@ -1654,7 +1654,7 @@ impl<S: ReadAt> Session<'_, S> {
     }
 
     pub(super) fn stick_press(&mut self, a: u32) -> Result<u32> {
-        Ok(if (self.ram.read::<u8>(a + 915)? as i32) < 2 {
+        Ok(if crate::arena::is_player(self.ram.read::<u8>(a + 915)?) {
             self.ram
                 .read::<u32>(data::STICK_PRESSED + (self.ram.read::<u8>(a + 915)? as u32) * 4)?
         } else {

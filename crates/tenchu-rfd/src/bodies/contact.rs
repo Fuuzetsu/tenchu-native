@@ -69,6 +69,15 @@ fn mark_player(ram: &mut Memory<'_>, a: Id) -> Result<()> {
 }
 
 impl Contacts {
+    fn player_indices(&self, split: bool) -> std::ops::Range<usize> {
+        let expanded = self.players[3..].iter().any(|&p| p != 0) || !split && self.players[1] != 0;
+        0..if expanded {
+            self.players.len()
+        } else {
+            1 + usize::from(split)
+        }
+    }
+
     pub(super) fn player_contact(
         &self,
         ram: &Memory<'_>,
@@ -93,7 +102,7 @@ impl Contacts {
         players: u32,
         split: bool,
     ) -> Result<Id> {
-        for index in 0..=usize::from(split) {
+        for index in self.player_indices(split) {
             let player = ram.read::<u32>(players + index as u32 * 4)?;
             if player != 0
                 && ram.read::<u32>(player + 800)? & 0x200000 == 0
@@ -143,9 +152,10 @@ impl Contacts {
             if disabled {
                 return Ok(());
             }
-            let opposite = usize::from(ram.read::<u8>(a + 915)? == 0);
-            if split && self.touch_player(ram, a, opposite)? {
-                return Ok(());
+            for index in self.player_indices(split) {
+                if self.players[index] != a && self.touch_player(ram, a, index)? {
+                    return Ok(());
+                }
             }
         }
         if let Some((other, 100..=9999)) = self.find(a, !player, |id| read(ram, id))? {
@@ -164,9 +174,8 @@ impl Contacts {
             }
         }
         if !player {
-            self.touch_player(ram, a, 0)?;
-            if split {
-                self.touch_player(ram, a, 1)?;
+            for index in self.player_indices(split) {
+                self.touch_player(ram, a, index)?;
             }
         }
         Ok(())

@@ -82,7 +82,9 @@ impl Setup {
         if !facing(ram, actor, source)? {
             return Ok(Some(MISSED));
         }
-        if (!player || ram.read::<u8>(actor + PLAYER)? > 1) && self.codes & BOOST_DAMAGE == 0 {
+        if (!player || !crate::arena::is_player(ram.read::<u8>(actor + PLAYER)?))
+            && self.codes & BOOST_DAMAGE == 0
+        {
             return Ok(Some(DECIDE));
         }
         Ok(None)

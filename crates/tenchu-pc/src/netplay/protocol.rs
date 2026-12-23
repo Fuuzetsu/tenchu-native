@@ -2,7 +2,7 @@ use crate::session::Options;
 use serde::{Deserialize, Serialize};
 use tenchu_assets::Result;
 
-pub const VERSION: u16 = 8;
+pub const VERSION: u16 = 9;
 pub const CHAT_LIMIT: usize = 1024;
 
 pub const PACKET_LIMIT: usize = 64 * 1024;
@@ -98,6 +98,13 @@ impl Default for Configuration {
 impl Configuration {
     pub fn mission_label(&self) -> String {
         if let Some(arena) = &self.rfd_arena {
+            if let Some(mission) = arena.mission {
+                return format!(
+                    "RFD co-op · {} · {}",
+                    tenchu_assets::darkness::campaign::stage_name(mission.stage),
+                    mission.hero.name()
+                );
+            }
             return format!(
                 "RFD arena {} · {} fighters",
                 arena.stage - 9,
@@ -369,6 +376,59 @@ impl LogEntry {
 #[cfg(test)]
 mod arena_tests {
     use super::*;
+    #[test]
+    fn story_room_checks_hero_stage_layout_and_roster_before_loading() {
+        use tenchu_assets::darkness::{
+            arena::Arena,
+            campaign::{Hero, Mission},
+        };
+        let mut config = Configuration {
+            players: 9,
+            rfd_arena: Some(Arena {
+                mission: Some(Mission::default()),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        assert!(Title::Darkness.validate(&config).is_ok());
+        assert!(config.mission_label().contains("Echigoya"));
+        let encoded = serde_json::to_vec(&config).unwrap();
+        assert_eq!(
+            serde_json::from_slice::<Configuration>(&encoded).unwrap(),
+            config
+        );
+        for mission in [
+            Mission {
+                stage: 13,
+                ..Default::default()
+            },
+            Mission {
+                layout: 3,
+                ..Default::default()
+            },
+            Mission {
+                difficulty: 3,
+                ..Default::default()
+            },
+            Mission {
+                hero: Hero::Tesshu,
+                stage: 9,
+                ..Default::default()
+            },
+            Mission {
+                hero: Hero::Ayame,
+                ..Default::default()
+            },
+        ] {
+            config.rfd_arena.as_mut().unwrap().mission = Some(mission);
+            assert!(Title::Darkness.validate(&config).is_err());
+        }
+        config.rfd_arena.as_mut().unwrap().mission = Some(Mission::default());
+        config.rfd_arena.as_mut().unwrap().fighters.push(0);
+        config.players = 10;
+        assert!(Title::Darkness.validate(&config).is_err());
+    }
+
     #[test]
     fn arena_capacity_and_content_must_match_the_room_title() {
         let mut config = Configuration {

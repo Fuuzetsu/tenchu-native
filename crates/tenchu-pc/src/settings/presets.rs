@@ -323,6 +323,7 @@ mod tests {
                     graphics.blood.active()
                         && graphics.blood.hit == super::super::BloodStyle::Modern
                         && graphics.effects.gunfire
+                        && graphics.blood.weapon_metal_only
                 );
                 assert_eq!(graphics.blood.seconds, 3);
                 assert!(graphics.blood.marks == 0 || graphics.blood.marks >= 2048);

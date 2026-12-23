@@ -113,30 +113,25 @@ impl Weapons {
         blood.append_weapon_blood(vertices, &self.visible[half], 1.);
     }
 
-    pub fn append_display(
+    pub fn coatings(
         &self,
         game: &Game,
         blood: &Blood,
-        half: usize,
-        renderer: &gpu::Renderer,
-        vertices: &mut Vec<Vertex>,
-    ) {
-        let poses: BTreeMap<_, _> = game
-            .weapons()
+        metal_only: bool,
+        alpha: f32,
+    ) -> Vec<gpu::WeaponCoating> {
+        game.weapons()
             .iter()
             .filter_map(|weapon| {
-                let key = part(game, weapon);
-                self.visible[half].get(&key)?;
-                let displayed = renderer.weapon_transform(weapon.transform);
-                Some((
-                    key,
-                    PartPose {
-                        rotation: Mat3::from_mat4(displayed),
-                        translation: displayed.w_axis.truncate() * UNITS,
-                    },
-                ))
+                let (amount, wet, flow) = blood.weapon_coating(part(game, weapon), alpha)?;
+                Some(gpu::WeaponCoating {
+                    attachment: weapon.attachment,
+                    amount,
+                    wet,
+                    flow: flow.to_array(),
+                    metal_only,
+                })
             })
-            .collect();
-        blood.append_weapon_blood(vertices, &poses, 1.);
+            .collect()
     }
 }

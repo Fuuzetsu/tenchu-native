@@ -42,7 +42,8 @@ fn shade_surface(f: Fragment, rgb: vec3f, slope: vec3f) -> vec3f {
         let ray = reflect(-view, normal);
         let sky = sky_gradient(ray, weather_day(), draw.metal.rgb);
         let radiance = sky_weather(sky, ray, weather_day(), lighting.rain.y, lighting.source.z, blizzard_enabled());
-        shaded = metal_finish(f.world, shaded, normal, surface, view, radiance, draw.metal.w, false);
+        let strength = draw.metal.w * (1. - .85 * weapon_coverage(f));
+        shaded = metal_finish(f.world, shaded, normal, surface, view, radiance, strength, false);
     }
     if weather {
         let rain = lighting.rain.z > 0.0;

@@ -1,6 +1,6 @@
 //! Direct3D 8 draw queue presentation. No gameplay callbacks or clock.
 mod blood;
-pub use blood::{BloodOptions, BloodStyle};
+pub use blood::{BloodOptions, BloodStyle, WeaponCoating};
 mod data;
 mod doors;
 mod interpolation;
@@ -155,6 +155,7 @@ pub struct Renderer {
     lighting: Option<Lighting>,
     surfaces: Option<surfaces::Drawing>,
     particles: Option<surfaces::Drawing<Particle>>,
+    coatings: BTreeMap<usize, WeaponCoating>,
     submerged: Vec<usize>,
     doors: doors::Doors,
     sky: Option<sky::Drawing>,
@@ -213,6 +214,7 @@ impl Renderer {
             lighting: None,
             surfaces: None,
             particles: None,
+            coatings: BTreeMap::new(),
             submerged: Vec::new(),
             doors: Default::default(),
             sky: None,
@@ -223,6 +225,14 @@ impl Renderer {
             vegetation: Vegetation::new(),
             breeze: [0.; 4],
             buffers: None,
+        }
+    }
+
+    pub fn set_weapon_coatings(&mut self, coatings: Vec<WeaponCoating>) {
+        let coatings = coatings.into_iter().map(|c| (c.attachment, c)).collect();
+        if self.coatings != coatings {
+            self.coatings = coatings;
+            self.drawn = None;
         }
     }
 
@@ -504,6 +514,13 @@ impl Renderer {
             } else {
                 options.surface_detail = 0;
             }
+            let coating = game
+                .weapons()
+                .iter()
+                .find(|weapon| weapon.submitted(draw))
+                .and_then(|weapon| self.coatings.get(&weapon.attachment))
+                .copied()
+                .filter(|coat| !coat.metal_only || game.blade_material(draw));
             self.batch.add(
                 draw,
                 key,
@@ -522,7 +539,8 @@ impl Renderer {
                     water,
                     metal,
                     self.pose.as_ref(),
-                ),
+                )
+                .weapon_coating(coating, options.blood.amount),
                 alignment,
                 data::Scenery {
                     water,

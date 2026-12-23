@@ -260,6 +260,12 @@ impl Drawing {
         let decals = self
             .ground
             .prepare(&self.device, game, &environment.blood, &g.blood, views);
+        self.renderer
+            .set_weapon_coatings(environment.blood.weapon_coatings(
+                game,
+                &g.blood,
+                environment.poses.alpha,
+            ));
         self.renderer.prepare_models(game);
         let particles = std::array::from_fn(|half| {
             let mut vertices = Vec::new();
@@ -282,7 +288,7 @@ impl Drawing {
         });
         self.renderer.set_particles(
             &self.device,
-            include_str!("../../renderer/blood_mask.wgsl"),
+            tenchu_assets::BLOOD_SHADER,
             particles,
             environment.blood.submerged(game, &g.blood),
             decals,
@@ -678,6 +684,7 @@ fn present_mode(vsync: bool) -> wgpu::PresentMode {
 #[cfg(test)]
 mod tests {
     mod effects;
+    mod imports;
     use super::*;
     use crate::settings::presets::{MODERN_HIGH, MODERN_ULTRA};
     use tenchu_rfd::fixtures;

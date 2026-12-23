@@ -1,6 +1,9 @@
 /// The same displacement must be used by both scene and shadow passes.
 pub const FOLIAGE_SHADER: &str = include_str!("foliage.wgsl");
 
+/// Shared stain and weapon coating patterns for the game renderers.
+pub const BLOOD_SHADER: &str = include_str!("blood.wgsl");
+
 pub mod afs;
 pub mod audio;
 pub mod cache;

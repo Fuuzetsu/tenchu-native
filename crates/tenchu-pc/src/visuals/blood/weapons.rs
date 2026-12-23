@@ -16,6 +16,19 @@ struct Coating {
     hit: u64,
 }
 
+impl Coating {
+    fn sample(&self, settings: &settings::Blood, alpha: f32) -> (f32, f32, Vec3) {
+        let flow = self.previous_flow.lerp(self.flow, alpha.clamp(0., 1.));
+        let wet = if settings.weapon_flow == 0 {
+            0.
+        } else {
+            self.wet
+        };
+        let amount = (self.amount * f32::from(settings.weapon_coverage) / 100.).min(1.);
+        (amount, wet, flow)
+    }
+}
+
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Weapons {
     coatings: BTreeMap<Part, Coating>,
@@ -284,14 +297,7 @@ impl Weapons {
                 rotation: r,
                 translation: offset,
             } = matrix.into();
-            let flow = coating
-                .previous_flow
-                .lerp(coating.flow, alpha.clamp(0.0, 1.0));
-            let wet = if settings.weapon_flow == 0 {
-                0.0
-            } else {
-                coating.wet
-            };
+            let (amount, wet, flow) = coating.sample(settings, alpha);
             out.extend(coating.vertices.iter().map(|v| {
                 let normal = Vec3::from(v.normal).normalize_or_zero();
                 let tangent = flow - normal * flow.dot(normal);
@@ -302,8 +308,7 @@ impl Weapons {
                 Vertex {
                     position: (r * Vec3::from(v.position) + offset).to_array(),
                     normal: (r * normal).normalize_or_zero().to_array(),
-                    opacity: (coating.amount * f32::from(settings.weapon_coverage) / 100.0)
-                        .min(1.0),
+                    opacity: amount,
                     color: [v.color[0] - flow[0] * wet, v.color[1] - flow[1] * wet, wet],
                     ..*v
                 }
@@ -318,6 +323,13 @@ impl Weapons {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Blood {
+    pub(crate) fn weapon_coating(&self, key: Part, alpha: f32) -> Option<(f32, f32, Vec3)> {
+        self.weapons
+            .coatings
+            .get(&key)
+            .map(|c| c.sample(&self.settings, alpha))
+    }
+
     pub(crate) fn weapon_parts(&self) -> impl Iterator<Item = Part> + '_ {
         self.weapons.parts()
     }

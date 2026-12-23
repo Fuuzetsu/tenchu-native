@@ -111,28 +111,90 @@ fn sample_time(
     }
 }
 
-fn local_rotations(rig: &Rig, frame: &motions::Frame, pose: [Quat; 15]) -> [[i16; 4]; 15] {
+fn local_rotations(rig: &Rig, frame: &motions::Frame, pose: [Quat; 15]) -> [[i16; 4]; 31] {
     let native = world_transforms(rig, frame).map(|world| Quat::from_mat4(&world).normalize());
-    let globals: [Quat; 15] = std::array::from_fn(|i| {
-        let bind = Mat4::from_cols_array(&rig.inverse_bind[ANCHORS[i]]);
-        pose[i]
-            * Quat::from_mat3(&rest_rotation(i))
-            * Quat::from_mat4(&bind).normalize().conjugate()
-    });
-    std::array::from_fn(|i| {
-        // Keep the native spine, clavicles and other intermediate joints.
-        // Express the new world orientation relative to their animated pose.
-        let joint = ANCHORS[i];
-        let mut parent = rig.parents[joint].map_or(Quat::IDENTITY, |j| native[j]);
-        let mut link = rig.parents[joint];
+    let globals: [Quat; 31] = std::array::from_fn(|joint| {
+        // S4's pelvis and spine are siblings beneath the motion root. All
+        // intermediate joints must follow the same PS1 part as their parent;
+        // retaining an RFD spine/clavicle rotation mixes two different poses.
+        let mut link = Some(joint);
         while let Some(j) = link {
-            if let Some(index) = ANCHORS.iter().position(|&k| k == j) {
-                parent = globals[index] * native[j].conjugate() * parent;
-                break;
+            let owner = if j == 1 {
+                Some(0)
+            } else {
+                ANCHORS.iter().position(|&anchor| anchor == j)
+            };
+            if let Some(i) = owner {
+                let bind = Mat4::from_cols_array(&rig.inverse_bind[joint]);
+                return pose[i]
+                    * Quat::from_mat3(&rest_rotation(i))
+                    * Quat::from_mat4(&bind).normalize().conjugate();
             }
             link = rig.parents[j];
         }
-        let [x, y, z, w] = (parent.conjugate() * globals[i]).normalize().to_array();
+        native[joint]
+    });
+    std::array::from_fn(|joint| {
+        let parent = rig.parents[joint].map_or(Quat::IDENTITY, |j| globals[j]);
+        let [x, y, z, w] = (parent.conjugate() * globals[joint]).normalize().to_array();
         [-x, y, -z, w].map(|v| (v * 30000.).round() as i16)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "requires TENCHU_RFD_DISC; PS1 body rotations must survive the full retail S4 hierarchy"]
+    fn borrowed_pose_does_not_keep_the_host_spine_or_clavicle_twist() -> Result<()> {
+        let path = std::path::PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let heroes = motions::load(&crate::source::open_disc(&path)?)?;
+        let pose: [Quat; 15] = std::array::from_fn(|i| {
+            Quat::from_euler(EulerRot::YXZ, i as f32 * 0.07, 0.2 - i as f32 * 0.03, -0.1)
+        });
+        for hero in heroes {
+            for motion in &hero.motions {
+                for index in [0, motion.frames.len() / 2, motion.frames.len() - 1] {
+                    let frame = &motion.frames[index];
+                    let converted = local_rotations(&hero.rig, frame, pose);
+                    let mut sampled = motions::Frame {
+                        rotations: converted.map(|q| {
+                            let [x, y, z, w] = q.map(|v| f32::from(v) / 30000.);
+                            [-x, y, -z, w]
+                        }),
+                        translations: frame.translations,
+                    };
+                    sampled.rotations[0] = frame.rotations[0];
+                    let globals = world_transforms(&hero.rig, &sampled);
+                    for (joint, owner) in [
+                        (8, 1),
+                        (9, 1),
+                        (10, 1),
+                        (11, 2),
+                        (12, 1),
+                        (16, 1),
+                        (20, 0),
+                        (21, 0),
+                        (26, 0),
+                        (25, 9),
+                        (30, 12),
+                    ] {
+                        let skin =
+                            globals[joint] * Mat4::from_cols_array(&hero.rig.inverse_bind[joint]);
+                        let actual = Quat::from_mat4(&skin).normalize();
+                        let expected = pose[owner] * Quat::from_mat3(&rest_rotation(owner));
+                        assert!(
+                            actual.angle_between(expected) < 0.0015,
+                            "hero {} action {:x} frame {index} joint {joint}: extra host rotation {}",
+                            hero.index,
+                            motion.action,
+                            actual.angle_between(expected)
+                        );
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
 }

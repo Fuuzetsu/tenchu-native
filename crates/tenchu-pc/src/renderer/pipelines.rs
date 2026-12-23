@@ -268,15 +268,18 @@ impl Options {
             crate::visuals::relief::GRADIENT_RANGE,
             self.magnification,
             self.filtering,
-            concat!(
-                include_str!("blood_mask.wgsl"),
-                "\n",
-                include_str!("sky_gradient.wgsl"),
-                include_str!("sky.wgsl"),
-                include_str!("mist.wgsl"),
-                "\n",
-                include_str!("../scene.wgsl")
-            ),
+            [
+                tenchu_assets::BLOOD_SHADER,
+                concat!(
+                    "\n",
+                    include_str!("sky_gradient.wgsl"),
+                    include_str!("sky.wgsl"),
+                    include_str!("mist.wgsl"),
+                    "\n",
+                    include_str!("../scene.wgsl")
+                )
+            ]
+            .concat(),
             include_str!("palette.wgsl"),
             include_str!("lighting.wgsl"),
             concat!(

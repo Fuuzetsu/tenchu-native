@@ -28,6 +28,8 @@ pub(super) struct Uniforms {
     metal: [f32; 4],
     relief: [f32; 4],
     breeze: [f32; 4],
+    coating: [f32; 4],
+    coating_flow: [f32; 4],
 }
 
 pub(super) struct Sampling<'a> {
@@ -76,6 +78,14 @@ pub(super) fn geometry(
 }
 
 impl Uniforms {
+    pub(super) fn weapon_coating(mut self, coating: Option<WeaponCoating>, opacity: f32) -> Self {
+        if let Some(c) = coating {
+            self.coating = [c.amount, c.wet, opacity, 10.];
+            self.coating_flow = [c.flow[0], c.flow[1], c.flow[2], 0.];
+        }
+        self
+    }
+
     pub fn new(
         draw: &Draw,
         sampling: Sampling<'_>,
@@ -170,6 +180,8 @@ impl Uniforms {
         Self {
             metal,
             breeze: [0.; 4],
+            coating: [0.; 4],
+            coating_flow: [0.; 4],
             relief: [
                 f32::from(options.surface_detail),
                 f32::from(options.surface_strength.min(100)) * 0.01,

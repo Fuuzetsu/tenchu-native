@@ -7,6 +7,7 @@ fn coatings_follow_displayed_ayame_and_both_blades() -> Result<()> {
     let mut gpu = drawing()?;
     let image = gpu.texture([1280, 960]);
     for weapons in [false, true] {
+        gpu.reset();
         let mut game = guard_scene(if weapons { 100. } else { 220. })?;
         let mut marked = Settings::default();
         marked.graphics.interpolation = true;
@@ -319,5 +320,124 @@ fn held_hurt_eyes_recover_visually_and_retro_restores() -> Result<()> {
         draw("defeated-original", &original, &game)?,
         draw("defeated-recovery", &recovery, &game)?
     );
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires Xbox disc and GPU; real blade contact and close-up coating comparisons"]
+fn sword_blood_material_review() -> Result<()> {
+    use tenchu_rfd::{
+        Pad,
+        campaign::{Hero, Mission},
+    };
+    let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+    let mut gpu = drawing_on(wgpu::Backends::VULKAN)?;
+    let image = gpu.texture([1280, 960]);
+    for (name, hero, stage) in [("rikimaru", Hero::Rikimaru, 3), ("ayame", Hero::Ayame, 1)] {
+        gpu.reset();
+        let mut game = Game::open(
+            crate::source::open_disc(&path)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        fixtures::enter_mission(
+            &mut game,
+            Mission {
+                hero,
+                stage,
+                layout: 0,
+                difficulty: 1,
+            },
+        )?;
+        let guard = game
+            .actors()
+            .iter()
+            .find(|a| a.id == 23 && a.health > 0.)
+            .copied()
+            .ok_or("No sword guard")?;
+        let [x, y, z] = guard.position;
+        let yaw = game.state().players[0].heading;
+        game.move_player(0, [x + yaw.sin() * 150., y, z + yaw.cos() * 150.])?;
+        let mut marked = Settings {
+            show_hud: false,
+            ..Default::default()
+        };
+        marked.graphics.set_preset(MODERN_HIGH);
+        marked.graphics.post.enabled = false;
+        marked.graphics.exposure = 200;
+        marked.graphics.blood = Default::default();
+        marked.graphics.bilinear = true;
+        marked.graphics.blood.weapons = true;
+        marked.graphics.blood.weapon_coverage = 140;
+        marked.graphics.blood.weapon_metal_only = true;
+        marked.graphics.blood.weapon_flow = 100;
+        let mut clear = marked.clone();
+        clear.graphics.blood.weapons = false;
+        let mut env = weather::Environment::default();
+        let mut age = 0;
+        let mut captures = 0;
+        for tick in 0..240 {
+            game.tick([
+                Some(Pad {
+                    buttons: if age == 0 && tick % 20 == 4 {
+                        Pad::X
+                    } else {
+                        0
+                    },
+                    ..Default::default()
+                }),
+                None,
+                None,
+                None,
+            ])?;
+            env.poses.advance(&game, &marked);
+            env.blood.advance(&game, &marked.graphics.blood);
+            if env
+                .blood
+                .weapon_coatings(&game, &marked.graphics.blood, 1.)
+                .is_empty()
+            {
+                continue;
+            }
+            age += 1;
+            let mut camera = crate::debug::inspection::Scene::camera(&game).unwrap();
+            let target = glam::Vec3::from(game.state().players[0].position) - glam::Vec3::Y * 90.;
+            camera.yaw = game.state().players[0].heading + 1.5;
+            camera.pitch = -0.08;
+            camera.fov = 37.;
+            camera.position = target - camera.forward() * 310.;
+            let camera = inspection::projection(&game, camera);
+            if ![6, 35, 100].contains(&age) {
+                gpu.draw(&game, &image, &env, &clear, &Debug::default(), camera)?;
+                continue;
+            }
+            let before = *game.state();
+            let mut frames = Vec::new();
+            for (label, settings) in [("clear", &clear), ("coated", &marked)] {
+                gpu.draw(&game, &image, &env, settings, &Debug::default(), camera)?;
+                if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                    let file = PathBuf::from(dir).join(format!("sword-{name}-{age}-{label}.png"));
+                    crate::capture::read_image(&gpu.device, &gpu.queue, &image, &file)?;
+                }
+                frames.push(crate::capture::read_pixels(
+                    &gpu.device,
+                    &gpu.queue,
+                    &image,
+                )?);
+            }
+            let changed = frames[0]
+                .chunks_exact(4)
+                .zip(frames[1].chunks_exact(4))
+                .filter(|(a, b)| a != b)
+                .count();
+            assert!(
+                changed > 10 && changed < 1280 * 960 / 20,
+                "{name} age {age}: {changed} changed pixels"
+            );
+            assert_eq!(*game.state(), before);
+            captures += 1;
+        }
+        assert_eq!(captures, 3, "{name}: no retained blood from actual combat");
+    }
     Ok(())
 }

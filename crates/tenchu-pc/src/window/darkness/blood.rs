@@ -323,6 +323,19 @@ impl Stains {
             .collect()
     }
 
+    pub fn weapon_coatings(
+        &self,
+        game: &Game,
+        s: &settings::Blood,
+        alpha: f32,
+    ) -> Vec<gpu::WeaponCoating> {
+        if !s.weapons || !self.active(s) {
+            return Vec::new();
+        }
+        self.weapons
+            .coatings(game, &self.blood, s.weapon_metal_only, alpha)
+    }
+
     pub fn options(&self, s: &settings::Blood) -> gpu::BloodOptions {
         let mut options = options(s);
         if self.active(s) {
@@ -420,10 +433,6 @@ impl Stains {
         if let Some(renderer) = renderer {
             self.bodies
                 .append_display(game, &self.blood, half, renderer, gpu, out);
-            if s.weapons {
-                self.weapons
-                    .append_display(game, &self.blood, half, renderer, &mut vertices);
-            }
         } else {
             self.bodies.append(&self.blood, half, &mut vertices);
             if s.weapons {

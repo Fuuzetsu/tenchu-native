@@ -38,8 +38,9 @@ pub(super) fn shader(device: &wgpu::Device, extra: &str, gl: bool) -> wgpu::Shad
         label: Some("RFD"),
         source: wgpu::ShaderSource::Wgsl(
             format!(
-                "const GL_PALETTE = {gl};\n{}\n{SOURCE}\n{extra}",
-                tenchu_assets::FOLIAGE_SHADER
+                "const GL_PALETTE = {gl};\n{}\n{}\n{SOURCE}\n{extra}",
+                tenchu_assets::FOLIAGE_SHADER,
+                tenchu_assets::BLOOD_SHADER
             )
             .into(),
         ),

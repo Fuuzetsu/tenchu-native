@@ -5,6 +5,14 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Return from Darkness** fixes borrowed T1/T2 fighting styles adding the
+  Xbox spine and shoulder animation a second time. Imported bodies stay
+  aligned through stance and attack poses; the host action timing is retained.
+- **Return from Darkness** shades optional weapon blood with the blade's
+  lighting and shadows, with darker streaks and visible steel between them.
+  Modern presets now enable **Weapon blood → Metal only** to keep grips clean.
+  Existing custom settings can enable it in F1 → Graphics → Blood.
+
 ## 0.68.0 — 2026-12-22
 
 - **F7 → Randomizer** adds independent T1, T2 and T3 choices for stages,

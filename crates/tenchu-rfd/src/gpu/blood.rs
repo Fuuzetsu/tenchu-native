@@ -104,3 +104,13 @@ impl BloodOptions {
         [r, g, b, self.amount]
     }
 }
+
+/// A retained weapon mark, evaluated on its own mesh before scene lighting.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WeaponCoating {
+    pub attachment: usize,
+    pub amount: f32,
+    pub wet: f32,
+    pub flow: [f32; 3],
+    pub metal_only: bool,
+}

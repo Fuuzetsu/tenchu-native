@@ -141,6 +141,7 @@ impl Blood {
             player_death: true,
             model_stains: true,
             weapons: true,
+            weapon_metal_only: true,
             runoff: true,
             footprints: true,
             smears: true,

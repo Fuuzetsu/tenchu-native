@@ -92,12 +92,14 @@ fn model_lighting(v: MeshPoint, uv: vec2f, uv1: vec2f, third_light: bool) -> Fra
         color += model_light(v, eye, draw.c[12], draw.c[11].xyz, false).diffuse;
     }
     let ambient = draw.c[5];
-    return vertex(
+    var out = vertex(
         model_projection(vec4f(v.position, 1.0)),
         vec4f(ambient.xyz + color, ambient.w),
         vec4f(vec3f(a.specular + b.specular), ambient.w + ambient.w),
         uv, uv1,
     );
+    out.local = v.position;
+    return out;
 }
 
 @vertex fn vs_actor(v: ModelVertex) -> Fragment {
@@ -149,7 +151,9 @@ fn model_lighting(v: MeshPoint, uv: vec2f, uv1: vec2f, third_light: bool) -> Fra
 @vertex fn vs_vertex_color(
     @location(0) position: vec4f, @location(1) color: vec4f, @location(2) uv: vec4f
 ) -> Fragment {
-    return vertex(model_projection(vec4f(position.xyz, 1.0)), color.bgra * draw.c[17], vec4f(0.0), uv.xy, vec2f(0.0));
+    var out = vertex(model_projection(vec4f(position.xyz, 1.0)), color.bgra * draw.c[17], vec4f(0.0), uv.xy, vec2f(0.0));
+    out.local = position.xyz;
+    return out;
 }
 
 @vertex fn vs_distant(v: ModelVertex) -> Fragment {

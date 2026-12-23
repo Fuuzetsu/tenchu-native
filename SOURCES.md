@@ -10755,3 +10755,25 @@ and V2 bank 15. Actions 0074–0077 use event tables 0045ed10, 0045ed80,
 the two PS1 engines. It uses the host three-hit chain and puts the final
 strike in the lunge slot. Scripted grabs, victim actions and AI follow-ups
 stay outside this mapping. Original motion data is read at runtime.
+
+
+## RFD borrowed pose and weapon coating corrections (2026-12-23)
+
+Verified PS1 parent-first rotation composition against the read-only viewer's
+`src/motion.rs` and `tenchu-decomp/src/main.exe/GsMulCoord0.c`, and the scalar
+sampling reference in glitch research's `tools/tenchu-sim/src/pose.rs`.
+No source was imported. The RFD S4 bind hierarchy and existing parsed motion
+frames show that the lower spine and pelvis are siblings beneath the motion
+root, with extra spine and clavicle joints absent from the PS1 fifteen-part rig.
+Retarget all those intermediate rotations to their owning PS1 part instead of
+preserving a second native animation. Keep the host root path, action clock,
+contact timing and damage machinery. Disc-backed tests exercise the full bind
+hierarchy for every loaded hero motion and existing contact/rewind checks.
+
+Weapon coatings retain the existing shared contact, aging and flow state and
+procedural mask, now sampled in weapon-local coordinates inside the RFD material
+shader. This lets the coating receive the same lighting and shadows as the
+blade, without a separate unlit red surface. The disc's `weap01.dds` material
+identifies metal faces; Modern presets enable the existing metal-only option.
+Original remains unchanged. The demo catalog's blood scenes already cover that
+option; RFD close-ups are optional disc/GPU fixtures, not ordinary-play proof.

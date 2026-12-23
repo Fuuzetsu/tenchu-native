@@ -3,14 +3,14 @@
 use super::*;
 use crate::{Game, campaign::Hero};
 use std::sync::Arc;
-use tenchu_assets::{ReadAt, darkness::characters::PSX_JOINTS};
+use tenchu_assets::ReadAt;
 
 /// Joint rotations in V2 units at the host motion's sample times.
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct PlayerMotion {
     pub action: u16,
     pub power: Option<u16>,
-    pub rotations: Vec<[[i16; 4]; 15]>,
+    pub rotations: Vec<[[i16; 4]; 31]>,
 }
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
@@ -102,7 +102,10 @@ impl Rig {
 
 impl PlayerMotion {
     pub(super) fn rotation(&self, state: &Playback, joint: i8) -> Option<Quaternion> {
-        let part = PSX_JOINTS.iter().position(|&id| id == joint as usize)?;
+        // Joint zero owns the host's root path and stays source-controlled.
+        let part = usize::try_from(joint)
+            .ok()
+            .filter(|&j| (1..31).contains(&j))?;
         let index = usize::try_from(state.frame).ok()?;
         let current = unpack(self.rotations.get(index)?[part]);
         if state.blending == 0 && state.interpolate() {

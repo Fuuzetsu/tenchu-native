@@ -16,6 +16,8 @@ struct Draw {
     metal: vec4f,
     relief: vec4f,
     breeze: vec4f,
+    coating: vec4f,
+    coating_flow: vec4f,
 }
 @group(0) @binding(0) var<uniform> draw: Draw;
 @group(1) @binding(0) var image: texture_2d<f32>;
@@ -33,6 +35,7 @@ struct Fragment {
     @location(4) fog: f32,
     @location(5) world: vec3f,
     @location(6) @interpolate(flat) flags: u32,
+    @location(7) local: vec3f,
 }
 
 fn lit(v: vec4f) -> vec4f {
@@ -43,6 +46,7 @@ fn lit(v: vec4f) -> vec4f {
 fn vertex(p: vec4f, diffuse: vec4f, specular: vec4f, uv: vec2f, uv1: vec2f) -> Fragment {
     var out: Fragment;
     out.flags = draw.options.z;
+    out.local = vec3f(0.);
     out.world = (draw.world_from_clip * vec4f(p.xy, p.w, 1.0)).xyz;
     out.position = project(p, out.world);
     out.diffuse = saturate(diffuse);
@@ -105,6 +109,17 @@ fn screen(p: vec4f) -> vec4f {
 
 @vertex fn vs_world_normal(@location(0) p: vec4f, @location(1) normal: vec4f, @location(2) uv: vec2f) -> Fragment {
     return vertex(draw.projection * p, vec4f(1.0), vec4f(0.0), uv, uv);
+}
+
+fn weapon_coverage(f: Fragment) -> f32 {
+    if draw.coating.x <= 0. { return 0.; }
+    let p = f.local * vec3f(1., -1., 1.) * draw.coating.w;
+    let cross_normal = cross(dpdx(p), dpdy(p));
+    let n = cross_normal * inverseSqrt(max(dot(cross_normal, cross_normal), 1e-20));
+    let flow = draw.coating_flow.xyz;
+    let local = p - (flow - n * dot(flow, n)) * draw.coating.y;
+    let uv = vec2f(local.x * .008 + local.z * .003, local.y * .006 + local.z * .007);
+    return saturate(weapon_blood(uv, draw.coating.x * .78, draw.coating.y) * draw.coating.z);
 }
 
 fn combine(op: u32, tex: vec4f, color: vec4f) -> vec4f {
@@ -201,12 +216,15 @@ fn combine(op: u32, tex: vec4f, color: vec4f) -> vec4f {
         a = mix(a, edge * f.diffuse.a, 0.42);
     }
     if draw.blood.a > 0.0 { a = saturate(a * draw.blood.a); }
+    let coating = weapon_coverage(f);
+    let pigment = weapon_color(draw.coating.y) * (.65 + .35 * dot(t.rgb, vec3f(.2126, .7152, .0722)));
+    rgb = mix(rgb, pigment * diffuse.rgb, coating);
     rgb = shade_surface(f, rgb * depth.cavity, depth.slope);
     if f.flags == 16u {
         let fade = 1.0 - smoothstep(0.0, 1.0, dot(f.uv1, f.uv1));
         return vec4f(f.diffuse.rgb * draw.fog.w, f.diffuse.a * fade * (1.0 - f.fog));
     }
     if round(a * 255.0) < f32(draw.options.x) { discard; }
-    if draw.options.y != 0u && !unlit { rgb += f.specular.rgb; }
+    if draw.options.y != 0u && !unlit { rgb += f.specular.rgb * (1. - .85 * coating); }
     return vec4f(mix(saturate(rgb * draw.fog.w), draw.fog_color.rgb, f.fog), a);
 }

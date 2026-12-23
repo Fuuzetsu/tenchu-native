@@ -171,11 +171,11 @@ impl Cache {
         let mask = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Blood mask generation"),
             source: wgpu::ShaderSource::Wgsl(
-                concat!(
-                    include_str!("../blood_mask.wgsl"),
-                    "\n",
-                    include_str!("cache_coverage.wgsl")
-                )
+                [
+                    tenchu_assets::BLOOD_SHADER,
+                    include_str!("cache_coverage.wgsl"),
+                ]
+                .join("\n")
                 .into(),
             ),
         });

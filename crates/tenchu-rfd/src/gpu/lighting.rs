@@ -8,6 +8,7 @@ pub struct ShadowFace {
     pub shelter: bool,
     pub matrix: Mat4,
     pub emission: [f32; 4],
+    pub source_size: f32,
     pub depth: wgpu::TextureView,
     pub readable: Option<wgpu::TextureView>,
     pub size: u32,
@@ -149,9 +150,10 @@ impl Renderer {
             draws.push(record);
         }
         for (i, face) in lights.faces.iter().enumerate() {
-            let mut data = [0f32; 20];
+            let mut data = [0f32; 24];
             data[..16].copy_from_slice(&face.matrix.to_cols_array());
-            data[16..].copy_from_slice(&face.emission);
+            data[16..20].copy_from_slice(&face.emission);
+            data[20] = face.source_size;
             if i == programs.layers.len() {
                 let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                     label: Some("RFD depth projection"),

@@ -540,6 +540,13 @@ impl Renderer {
                     metal,
                     self.pose.as_ref(),
                 )
+                .emitter(
+                    key.shader == 0x142
+                        && resources
+                            .get(&color)
+                            .and_then(|t| t.name.as_deref())
+                            .is_some_and(|name| name.eq_ignore_ascii_case("choutin2.dds")),
+                )
                 .weapon_coating(coating, options.blood.amount),
                 alignment,
                 data::Scenery {
@@ -649,6 +656,7 @@ impl Renderer {
                 }
                 let record = records.next().unwrap();
                 if skip_shade
+                    || (d.culled && self.options.camera.is_none())
                     || (self.original_bodies && d.layer == crate::EffectLayer::Outfit)
                     || (!self.original_bodies && d.layer == crate::EffectLayer::OriginalBody)
                     || (d.background && self.sky.is_some() && sky_start.is_some() && id == 0)

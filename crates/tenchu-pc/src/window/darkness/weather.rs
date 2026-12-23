@@ -69,6 +69,7 @@ pub(super) struct Atmosphere {
 #[derive(Default)]
 pub(super) struct Contacts {
     pub surfaces: Surfaces,
+    pub rendered: Surfaces,
     revision: u32,
     centers: Vec<Vec3>,
     water: bool,
@@ -82,7 +83,8 @@ impl Contacts {
     pub fn update(&mut self, game: &Game, walls: bool, water: bool) -> bool {
         let players = players(game);
         let revision = game.surface_revision();
-        if revision == self.revision
+        if self.rendered.contains(render_mesh::FOG)
+            && revision == self.revision
             && self.water == water
             && self.centers.len() == players
             && self
@@ -123,6 +125,7 @@ impl Contacts {
             Vec::new()
         };
         self.surfaces = Surfaces::with_grid(&vertices, grid);
+        self.rendered = rendered_ground(game, &self.centers, &self.surfaces);
         for (range, speed) in currents {
             for face in vertices[range].chunks_exact(3) {
                 self.surfaces
@@ -131,6 +134,60 @@ impl Contacts {
         }
         changed
     }
+}
+
+// The collision height grid is deliberately coarse. Tracks must be clipped to
+// the actual snow/stone triangles; increasing a depth bias hides them through
+// steps and still leaves them intersecting sloped ground.
+fn rendered_ground(game: &Game, centers: &[Vec3], contacts: &Surfaces) -> Surfaces {
+    use crate::visuals::darkness::stage;
+    use tenchu_rfd::{Command, EffectLayer, gpu::StageVertex};
+    let mut vertices = Vec::new();
+    for command in &game.frame().commands {
+        let Command::Draw(draw) = command else {
+            continue;
+        };
+        if draw.layer != EffectLayer::OpaqueStage
+            || draw.device.shader != 0x142
+            || draw.device.viewport[0] != 0
+            || draw.strides[0] != 24
+        {
+            continue;
+        }
+        for indices in draw.triangle_indices() {
+            let mut triangle = indices.map(|i| {
+                let at = usize::from(i) * 24;
+                stage::vertex(bytemuck::pod_read_unaligned::<StageVertex>(
+                    &draw.streams[0][at..at + 24],
+                ))
+            });
+            let points = triangle.map(|v| Vec3::from(v.position));
+            let low = points.into_iter().fold(Vec3::MAX, Vec3::min);
+            let high = points.into_iter().fold(Vec3::MIN, Vec3::max);
+            if !centers.iter().any(|p| {
+                let p = *p * UNITS;
+                low.cmple(p + Vec3::splat(10_000.)).all()
+                    && high.cmpge(p - Vec3::splat(10_000.)).all()
+            }) {
+                continue;
+            }
+            let center = (points[0] + points[1] + points[2]) / 3.;
+            let normal = (points[1] - points[0])
+                .cross(points[2] - points[0])
+                .normalize_or_zero();
+            if normal.y.abs() < 0.55 {
+                continue;
+            }
+            let flags = contacts
+                .cast(center - Vec3::Y * 300., center + Vec3::Y * 300.)
+                .map_or(0, |hit| hit.flags & render_mesh::SNOW);
+            for vertex in &mut triangle {
+                vertex.flags |= render_mesh::FOG | flags;
+            }
+            vertices.extend(triangle);
+        }
+    }
+    Surfaces::new(&vertices)
 }
 
 pub(super) fn players(game: &Game) -> usize {
@@ -210,7 +267,7 @@ impl Atmosphere {
                     .map(foot_contact)
                     .collect()
             },
-            &self.ground.surfaces,
+            &self.ground.rendered,
             settings,
             snow,
         );
@@ -233,7 +290,13 @@ impl Atmosphere {
         self.clouds[0].thunder()
     }
 
-    pub fn vertices(&self, settings: &Options, view: Mat4, half: usize) -> Vec<Particle> {
+    pub fn vertices(
+        &self,
+        settings: &Options,
+        view: Mat4,
+        half: usize,
+        depth: [f32; 2],
+    ) -> Vec<Particle> {
         if self.stage.is_none() {
             return Vec::new();
         }
@@ -249,10 +312,12 @@ impl Atmosphere {
                     snow
                 };
                 Particle {
-                    material: Particle::SOFT,
-                    clip: (projection * Vec3::from_array(v.position).extend(1.)).to_array(),
+                    material: Particle::TRACK,
+                    clip: (Vec3::from_array(v.position) / crate::visuals::darkness::stage::SCALE)
+                        .extend(1.)
+                        .to_array(),
                     color: [0.035, 0.045, 0.065, v.opacity * strength * 0.55],
-                    uv: [0.; 2],
+                    uv: depth,
                 }
             }));
         }
@@ -310,13 +375,29 @@ fn tracks_follow_bamboo_forest_materials_and_animated_joints() -> tenchu_assets:
         weather.advance(&game, &settings, None);
     }
     let before = *game.state();
-    let view = game.frame().primary_view().unwrap().matrix();
+    let projection = game.frame().primary_view().unwrap();
+    let view = projection.matrix();
+    let depth = [
+        projection.projection.z_axis.z,
+        projection.projection.w_axis.z,
+    ];
     assert!(tagged);
-    let printed = weather.vertices(&settings, view, 0);
+    let printed = weather.vertices(&settings, view, 0, depth);
     assert!(printed.iter().any(|v| v.color[3] > 0.1));
+    // A coarse collision tile can cross the visible slope. Every new mark must
+    // instead lie within the shared decal lift of the rendered snow triangle.
+    for vertex in weather.prints.geometry(&settings, None, 0.).vertices {
+        let position = Vec3::from(vertex.position);
+        let hit = weather
+            .ground
+            .rendered
+            .cast(position - Vec3::Y * 5., position + Vec3::Y * 5.)
+            .ok_or("A snow track left the rendered ground")?;
+        assert!(position.distance(hit.position) < 1.);
+    }
     weather.clear_tracks();
     weather.advance(&game, &settings, None);
-    assert!(weather.vertices(&settings, view, 0).is_empty());
+    assert!(weather.vertices(&settings, view, 0, depth).is_empty());
     assert_eq!(before, *game.state());
     Ok(())
 }

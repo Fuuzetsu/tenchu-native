@@ -339,6 +339,7 @@ fn pose_interval_and_keyframe_blend_use_different_joints() {
         queue_slot: None,
         letterbox: false,
         background: false,
+        culled: false,
         layer: Default::default(),
         resting_eyes: Vec::new(),
         skin: Some((
@@ -395,6 +396,7 @@ fn elbow_cut_keeps_each_side_of_a_triangle_strip_and_drops_only_the_span() {
         queue_slot: None,
         letterbox: false,
         background: false,
+        culled: false,
         layer: Default::default(),
         skin: None,
         resting_eyes: Vec::new(),

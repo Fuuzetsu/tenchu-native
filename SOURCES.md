@@ -10777,3 +10777,24 @@ blade, without a separate unlit red surface. The disc's `weap01.dds` material
 identifies metal faces; Modern presets enable the existing metal-only option.
 Original remains unchanged. The demo catalog's blood scenes already cover that
 option; RFD close-ups are optional disc/GPU fixtures, not ordinary-play proof.
+
+
+## RFD alternate-camera scenery, snow tracks and lantern shadows (2026-12-23)
+
+Reviewed `tenchu-3-decomp/src/model/stage_visibility.cpp` and `stage_draw.cpp`
+read-only for the retail per-stage far limits, counters, deferred parts and
+animated-material updates. Retained static draw records are presentation-only;
+the source visibility decisions and material clocks remain unchanged. No code
+was imported from the reference repositories.
+
+Modern snow stamps reuse this port's shared surface clipping, using RFD's
+submitted stage triangles rather than its coarse gameplay height grid. Their
+native coordinates are projected on the GPU with the same matrix as the stage.
+For alternate cameras or modern tracks, stage and track clip Z is reconstructed
+from W and the original lens coefficients. This avoids independently rounding nearly parallel
+Z/W rows across RFD's long frustum; no large track depth offset is needed.
+Paper-lantern transmission reuses the shared renderer's source-size rule from
+`renderer/shadow.wgsl`, applied to RFD's `choutin2.dds` material. Other materials
+and directional shadow passes remain occluders. Original presets retain retail
+tracks and lighting. The capture fixtures are isolated presentation checks,
+not ordinary-play parity validation.

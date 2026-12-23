@@ -28,6 +28,8 @@ impl Particle {
     /// Color stores coverage, surface brightness, wetness and opacity.
     pub const WEAPON: u32 = 5;
     pub const ROUND: u32 = 6;
+    /// A ground track in native stage coordinates. UV stores the lens Z scale and offset.
+    pub const TRACK: u32 = 7;
 }
 
 /// A page of immutable ground marks in world coordinates. Both local views
@@ -65,6 +67,7 @@ pub(super) struct Drawing<T = Vertex> {
     buffer: Option<wgpu::Buffer>,
     transforms: Option<wgpu::Buffer>,
     decals: Decals,
+    views: [Option<Mat4>; 2],
 }
 
 impl<S: ReadAt> Game<S> {
@@ -132,7 +135,7 @@ impl<T: bytemuck::Pod> Drawing<T> {
             });
             device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("RFD mark projections"),
-                size: 3 * MATRIX_BYTES,
+                size: 4 * MATRIX_BYTES,
                 usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             })
@@ -188,6 +191,7 @@ impl<T: bytemuck::Pod> Drawing<T> {
             buffer: None,
             transforms,
             decals: Decals::default(),
+            views: [None; 2],
         }
     }
 }
@@ -325,6 +329,7 @@ impl Renderer {
         [mut left, right]: [Vec<Particle>; 2],
         submerged: Vec<usize>,
         decals: Decals,
+        views: [Option<Mat4>; 2],
     ) {
         if self.submerged != submerged {
             self.submerged = submerged;
@@ -346,8 +351,18 @@ impl Renderer {
         });
         let middle = left.len();
         left.extend(right);
-        if middle != drawing.middle || drawing.mesh != left || drawing.decals != decals {
+        for vertex in &mut left {
+            if vertex.material != Particle::TRACK {
+                vertex.material |= 1 << 31;
+            }
+        }
+        if middle != drawing.middle
+            || drawing.mesh != left
+            || drawing.decals != decals
+            || drawing.views != views
+        {
             drawing.decals = decals;
+            drawing.views = views;
             drawing.mesh = left;
             drawing.middle = middle;
             self.drawn = None;
@@ -380,15 +395,17 @@ impl<T: bytemuck::Pod> Drawing<T> {
             queue.write_buffer(buffer, 0, bytes);
         }
         if let Some(transforms) = &self.transforms {
-            // Only persistent marks are world-space. Dynamic effects arrive projected.
             let [left, right] = self
                 .decals
+                .views
+                .map(|m| m.unwrap_or(Mat4::IDENTITY).to_cols_array());
+            let [first, second] = self
                 .views
                 .map(|m| m.unwrap_or(Mat4::IDENTITY).to_cols_array());
             queue.write_buffer(
                 transforms,
                 0,
-                bytemuck::cast_slice(&[left, right, Mat4::IDENTITY.to_cols_array()]),
+                bytemuck::cast_slice(&[left, right, first, second]),
             );
         }
         let clear = self.mode == CollisionView::Only;
@@ -440,7 +457,7 @@ impl<T: bytemuck::Pod> Drawing<T> {
                         pass.draw(0..(page.size() / size_of::<Particle>() as u64) as u32, 0..1);
                     }
                 }
-                pass.set_vertex_buffer(1, transforms.slice(2 * MATRIX_BYTES..));
+                pass.set_vertex_buffer(1, transforms.slice((2 + half as u64) * MATRIX_BYTES..));
             }
             if !range.is_empty() {
                 pass.set_vertex_buffer(0, buffer.slice(..));

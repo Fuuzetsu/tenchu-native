@@ -116,6 +116,7 @@ pub(super) fn detailed(draw: &Draw) -> Option<Box<Draw>> {
         queue_slot: None,
         letterbox: false,
         background: false,
+        culled: false,
         layer: draw.layer,
         skin: None,
         resting_eyes: Vec::new(),

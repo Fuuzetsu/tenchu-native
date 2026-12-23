@@ -281,7 +281,16 @@ impl Drawing {
                     .impacts
                     .append(&g.effects, matrix, &mut vertices);
                 if replace_weather || baked {
-                    vertices.extend(environment.weather.vertices(&g.weather, matrix, half));
+                    let depth = game
+                        .frame()
+                        .world_view(half as u32 * 320)
+                        .map(|view| [view.projection.z_axis.z, view.projection.w_axis.z])
+                        .unwrap_or_default();
+                    vertices.extend(
+                        environment
+                            .weather
+                            .vertices(&g.weather, matrix, half, depth),
+                    );
                 }
             }
             vertices
@@ -292,6 +301,7 @@ impl Drawing {
             particles,
             environment.blood.submerged(game, &g.blood),
             decals,
+            views,
         );
         if let Some(matrix) = primary
             && (daylight.is_some() || g.sky.scenery())
@@ -685,6 +695,7 @@ fn present_mode(vsync: bool) -> wgpu::PresentMode {
 mod tests {
     mod effects;
     mod imports;
+    mod scenery;
     use super::*;
     use crate::settings::presets::{MODERN_HIGH, MODERN_ULTRA};
     use tenchu_rfd::fixtures;

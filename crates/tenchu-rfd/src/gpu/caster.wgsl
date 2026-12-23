@@ -2,6 +2,7 @@
 struct Shadow {
     projection: mat4x4f,
     emission: vec4f,
+    source: vec4f,
 }
 @group(3) @binding(0) var<uniform> shadow: Shadow;
 
@@ -20,6 +21,10 @@ fn check_cutout(f: Fragment) {
     let a = combine(draw.stage.w, t1, vec4f(alpha)).a;
     if round(a * 255.0) < f32(draw.options.x) { discard; }
     if distance(f.world, shadow.emission.xyz) < shadow.emission.w { discard; }
+    // Paper lanterns transmit their own point light. Keep other nearby
+    // receivers, and the lantern's directional shadow, in the depth pass.
+    if (f.flags & 512u) != 0u && shadow.source.x > 0.0
+        && distance(f.world, shadow.emission.xyz) < shadow.source.x * 4.0 { discard; }
 }
 
 @fragment fn depth(f: Fragment) {

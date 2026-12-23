@@ -110,6 +110,8 @@ pub struct Draw {
     pub queue_slot: Option<i32>,
     pub letterbox: bool,
     pub background: bool,
+    /// Static stage geometry rejected by the retail camera, retained for alternate views and shadows.
+    pub culled: bool,
     pub layer: EffectLayer,
     pub(crate) skin: Option<(Palette, u32)>,
     pub(crate) resting_eyes: Vec<u8>,
@@ -213,6 +215,7 @@ impl Draw {
             queue_slot: None,
             letterbox: false,
             background: false,
+            culled: false,
             layer: effects
                 .iter()
                 .rev()
@@ -333,6 +336,7 @@ impl Frame {
             queue_slot,
             letterbox,
             background: matches!(layer, Layer::Sky),
+            culled: false,
             layer: effect,
             skin: None,
             resting_eyes: Vec::new(),

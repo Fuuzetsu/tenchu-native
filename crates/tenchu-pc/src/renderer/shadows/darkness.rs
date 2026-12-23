@@ -161,6 +161,7 @@ impl Stage {
                         size,
                         readable: maps.gl.then(|| maps.readable.face(index).clone()),
                         emission: [options[4], options[5], options[6], options[8]],
+                        source_size: if index < FACES - 1 { options[7] } else { 0. },
                     }
                 },
             )

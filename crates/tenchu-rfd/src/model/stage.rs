@@ -215,6 +215,28 @@ impl Pass<'_> {
                     )
                 {
                     counts[1] += 1;
+                    // Retain static geometry without changing the retail visibility counts,
+                    // transparent queue or animated-material clocks.
+                    let name = label(&part.name);
+                    if !matches!(name, b"yajirusi" | b"0kusa_anim" | b"zsusuki")
+                        && !(part.name[0] == b'z' && (1..=4).contains(&stage))
+                        && part.name[0] != b'~'
+                    {
+                        let mut hidden = *state;
+                        hidden.render[61] = if part.cutout != 0 { 128 } else { 1 };
+                        hidden.render[60] = 1;
+                        hidden.render[58] = 0x206;
+                        hidden.render[147] = pass::COUNTERCLOCKWISE;
+                        hidden.stage[0][21] = 0;
+                        blend(&mut hidden, false);
+                        let first = self.graphics.frame.commands.len();
+                        part.draw(self.graphics, ram, &hidden)?;
+                        for command in &mut self.graphics.frame.commands[first..] {
+                            if let crate::Command::Draw(draw) = command {
+                                draw.culled = true;
+                            }
+                        }
+                    }
                     continue;
                 }
                 counts[0] += 1;

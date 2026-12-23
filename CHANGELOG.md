@@ -5,6 +5,15 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Return from Darkness** keeps loaded buildings visible to free and smoothed
+  cameras when the original game camera looks away. Modern shadows can also use
+  those offscreen walls as occluders.
+- **Return from Darkness** places modern snow tracks on the rendered ground
+  instead of the coarse collision grid, and projects them with the ground's
+  camera matrix to prevent clipping and flicker.
+- **Return from Darkness** lets paper lanterns transmit their own modern point
+  lights while characters and solid scenery still cast shadows.
+
 ## 0.68.1 — 2026-12-23
 
 - **Return from Darkness** fixes borrowed T1/T2 fighting styles adding the

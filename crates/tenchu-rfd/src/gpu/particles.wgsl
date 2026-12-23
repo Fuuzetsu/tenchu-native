@@ -14,9 +14,14 @@ struct Particle {
     @location(4) x: vec4f, @location(5) y: vec4f,
     @location(6) z: vec4f, @location(7) w: vec4f,
 ) -> Particle {
-    // Match the column order used to project moving particles on the CPU.
-    let clip = x * position.x + y * position.y + z * position.z + w * position.w;
-    return Particle(clip, color, uv, material);
+    // Ground tracks use the same coordinates and multiplication as stage vertices.
+    // Other transient effects already contain CPU-projected clip coordinates.
+    let matrix = mat4x4f(x, y, z, w);
+    var clip = select(matrix * position, position, (material & 0x80000000u) != 0u);
+    if material == 7u {
+        clip.z = uv.x * clip.w + uv.y;
+    }
+    return Particle(clip, color, uv, material & 0x7fffffffu);
 }
 
 @fragment fn opacity(p: Particle) -> @location(0) vec4f {

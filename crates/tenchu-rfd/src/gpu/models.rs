@@ -452,6 +452,7 @@ mod tests {
             queue_slot: None,
             letterbox: false,
             background: false,
+            culled: false,
             layer: Default::default(),
             skin: None,
             resting_eyes: Vec::new(),

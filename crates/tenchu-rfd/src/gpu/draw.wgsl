@@ -1,6 +1,7 @@
 struct Draw {
     c: array<vec4f, 256>,
     projection: mat4x4f,
+    depth_projection: vec4f,
     capture_projection: mat4x4f,
     world_from_clip: mat4x4f,
     transform: mat4x4f,
@@ -48,7 +49,12 @@ fn vertex(p: vec4f, diffuse: vec4f, specular: vec4f, uv: vec2f, uv1: vec2f) -> F
     out.flags = draw.options.z;
     out.local = vec3f(0.);
     out.world = (draw.world_from_clip * vec4f(p.xy, p.w, 1.0)).xyz;
-    out.position = project(p, out.world);
+    // The original far plane makes the Z and W rows nearly parallel.
+    // Reconstruct stage depth from W so separately clipped ground
+    // marks do not amplify independent world-matrix rounding into Z fighting.
+    let z = select(p.z, draw.depth_projection.x * p.w + draw.depth_projection.y,
+        draw.depth_projection.z != 0.);
+    out.position = project(vec4f(p.xy, z, p.w), out.world);
     out.diffuse = saturate(diffuse);
     out.specular = saturate(specular);
     out.uv = uv * draw.texel.xy;

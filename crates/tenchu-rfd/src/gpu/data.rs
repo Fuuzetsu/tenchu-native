@@ -13,6 +13,7 @@ pub(super) fn color(value: u32) -> [f32; 4] {
 pub(super) struct Uniforms {
     constants: [[f32; 4]; 256],
     projection: [[f32; 4]; 4],
+    depth_projection: [f32; 4],
     capture_projection: [[f32; 4]; 4],
     world_from_clip: [[f32; 4]; 4],
     transform: [[f32; 4]; 4],
@@ -78,6 +79,13 @@ pub(super) fn geometry(
 }
 
 impl Uniforms {
+    pub(super) fn emitter(mut self, emitter: bool) -> Self {
+        if emitter {
+            self.options[2] |= 512;
+        }
+        self
+    }
+
     pub(super) fn weapon_coating(mut self, coating: Option<WeaponCoating>, opacity: f32) -> Self {
         if let Some(c) = coating {
             self.coating = [c.amount, c.wet, opacity, 10.];
@@ -194,6 +202,17 @@ impl Uniforms {
             constants,
             world_from_clip: world_from_clip.to_cols_array_2d(),
             projection: projection.to_cols_array_2d(),
+            depth_projection: [
+                matrix(1).z_axis.z,
+                matrix(1).w_axis.z,
+                f32::from(
+                    (options.camera.is_some() || options.replace_tracks)
+                        && state.target == 0
+                        && state.shader == 0x142
+                        && matrix(1).z_axis.w == 1.,
+                ),
+                0.,
+            ],
             capture_projection: capture_projection.to_cols_array_2d(),
             transform: if s[21] != 0 {
                 state.transforms[2]

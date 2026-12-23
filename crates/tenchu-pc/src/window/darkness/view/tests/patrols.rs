@@ -3,6 +3,68 @@ use crate::randomizer::{Document, Enemies, Run, Source};
 use tenchu_rfd::{Command, EffectLayer, Pad};
 
 #[test]
+#[ignore = "requires connected T1/T2 and Xbox discs; full cross-game enemy pools"]
+fn full_patrol_pools_load_missions_and_replay_without_allocating_unused_slots() -> Result<()> {
+    use crate::randomizer::{Origin, Player};
+    let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+    let mut cast = cast::Cast::default();
+    cast.load(&mut Menu::default(), true);
+    let catalog = cast.randomizer_catalog();
+    for stage in [3, 8] {
+        for sources in [
+            vec![Origin::T1],
+            vec![Origin::T2],
+            vec![Origin::T1, Origin::T2, Origin::T3],
+        ] {
+            let mut document = Document::for_source(Source::Darkness);
+            document.seed = "rfd-showcase-random-t2-32".into();
+            document.rules.mission = stage;
+            document.rules.layout = 1;
+            document.rules.player = Player::Chosen;
+            document.rules.character = 0;
+            document.sources.enemies = Some(sources.into_iter().collect());
+            let run = Run::new(document);
+            let (_, mission, rules) = run.darkness(&catalog)?;
+            let mut game = Game::open(
+                crate::source::open_disc(&path)?,
+                None,
+                Box::new(fixtures::EndMovies),
+            )?;
+            game.advance_to_title()?;
+            game.start_challenge(mission, rules)?;
+            cast.dress_patrols(&mut game, &run.darkness_bodies(&catalog))?;
+            fixtures::wait_for_mission(&mut game, mission)?;
+            let guard = game
+                .actors()
+                .iter()
+                .find(|a| game.patrol_body(a.slot as usize).is_some())
+                .ok_or("The full pool needs a borrowed patrol")?;
+            let [x, y, z] = guard.position;
+            game.move_player(0, [x - 240., y, z])?;
+            for _ in 0..90 {
+                game.tick([Some(Pad::default()), None, None, None])?;
+            }
+            assert!(game.frame().commands.iter().any(|c| matches!(c,
+                Command::Draw(d) if d.layer == EffectLayer::PatrolOutfit)));
+            let mut out = crate::rewind::Recorder::default();
+            out.begin();
+            game.capture(&mut out)?;
+            let saved = out.finish()?;
+            for _ in 0..30 {
+                game.tick([Some(Pad::default()), None, None, None])?;
+            }
+            let future = (*game.state(), game.actors().to_vec());
+            game.restore(saved.decode()?)?;
+            for _ in 0..30 {
+                game.tick([Some(Pad::default()), None, None, None])?;
+            }
+            assert_eq!((*game.state(), game.actors().to_vec()), future);
+        }
+    }
+    Ok(())
+}
+
+#[test]
 #[ignore = "requires connected T1/T2 and Xbox discs and a GPU; optional TENCHU_RFD_FRAMES captures"]
 fn borrowed_patrols_keep_rfd_behavior_and_survive_rewind_and_original_graphics() -> Result<()> {
     let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());

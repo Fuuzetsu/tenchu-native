@@ -10860,3 +10860,10 @@ extra-player cameras and missing scenery outside the two original views.
 Original two-player stage selection is unchanged. The shared roster/configuration
 lives with the portable disc metadata, so browser network code can read the
 protocol without linking the native RFD game.
+
+The RFD cross-game patrol loader prepares only body IDs assigned to actual
+ordinary placements in the active mission. Unused randomizer slots retain their
+owned converted data without allocating source graphics resources. This follows
+the existing challenge placement eligibility; it does not change the heap limit,
+native resource allocation or gameplay rules. Full T1, T2 and mixed pools were
+checked on stages 3 and 8, including checkpoint continuation.

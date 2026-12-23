@@ -338,8 +338,14 @@ impl<S: ReadAt> Host<S> {
         for outfit in &mut self.outfits {
             outfit.prepare(ram, &mut self.graphics)?;
         }
-        for outfit in self.patrol_outfits.values_mut() {
-            outfit.prepare(ram, &mut self.graphics)?;
+        if let Some(challenge) = &self.tools.challenge {
+            for slot in 0..128 {
+                if let Some(id) = challenge.body(slot)
+                    && let Some(outfit) = self.patrol_outfits.get_mut(id)
+                {
+                    outfit.prepare(ram, &mut self.graphics)?;
+                }
+            }
         }
         self.trails.begin(self.animals.beetle());
         self.tasks.start_frame(ram, paused, freeze, repeat)

@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.69.0 — 2026-12-23
+
 - **RFD network arenas** support 2–9 players on the village versus stage, with
   individual cameras and a choice of the disc's twenty versus fighters. Last
   survivor wins; restart together or return to the lobby. Original two-player

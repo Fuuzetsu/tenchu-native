@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.68.1 — 2026-12-23
+
 - **Return from Darkness** fixes borrowed T1/T2 fighting styles adding the
   Xbox spine and shoulder animation a second time. Imported bodies stay
   aligned through stance and attack poses; the host action timing is retained.

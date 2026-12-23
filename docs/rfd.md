@@ -67,7 +67,7 @@ The default Xbox pair is A and B.
 | --- | --- | --- |
 | Play the story | Start at the Xbox title and save at the game prompts. | The active RFD campaign keeps mission records, unlocks and inventory. Use F1 to duplicate or switch named campaigns. |
 | Try a mission | Press F6 and choose a hero, mission, layout and difficulty, then **Start practice**. | Practice ends the current run and leaves the campaign file alone. Rikimaru can also start the prologue, training and bonus mission. |
-| [Play online](network-multiplayer.md#tenchu-2-and-return-from-darkness) | Open **F1 → General → Network multiplayer**. Host an original two-player, **Versus arena** or **Story co-op** room, then start once everyone joins. | Each client has an individual camera. Original rooms offer Co-op/Versus; arenas use last-survivor rounds; story rooms share regular campaign stages with native guards and objectives led by Player 1. Leave to resume your offline game. |
+| [Play online](network-multiplayer.md#tenchu-2-and-return-from-darkness) | Open **F1 → General → Network multiplayer**. Host an original two-player, **Versus arena** or **Story co-op** room, then start once everyone joins. | Each client has an individual camera. Original rooms offer Co-op/Versus. Arenas use last-survivor rounds. In story rooms, any living player can use keys, enter crawlspaces and trigger shared passages. Player 1 leads the mission. Leave to resume your offline game. |
 | Play a seed | Press F7 or open **Randomizer** in F1. | Ending the randomized run resumes the previous session. |
 | Retry a moment | Choose a slot under **F1 → Simulation**. Press F11 to overwrite it and F12 to restore. | Each campaign has five slots. Loading pauses the game and keeps current graphics. Press F3 to resume. |
 
@@ -132,9 +132,9 @@ uses practice mode.
 
 The Rust runtime reads game data from your disc. It uses a 60 Hz simulation
 and a separate GPU renderer. The desktop and Android launchers support RFD.
-The browser lacks an Xbox disc launcher. Network play connects two copies of
-Tenchu Native with an individual full-screen camera on each device; local play
-retains the game's split screen. Xbox Live and dashboard services
+The browser lacks an Xbox disc launcher. Story co-op and versus arenas support
+two to nine network players. Each device has its own full-screen camera.
+Local play retains the game's split screen. Xbox Live and dashboard services
 are offline. Gaisen's arena modes and network recordings remain with Gaisen.
 
 Disc-backed checks cover mission entry, local multiplayer, combat scenarios,

@@ -218,6 +218,10 @@ impl Terrain {
             .and_then(Option::as_ref)
             .map_or(-1, |map| map.raw(point))
     }
+    pub(crate) fn room(&self, point: [f32; 3], slot: usize) -> i8 {
+        mapped(self.area(point, slot))
+    }
+
     pub(crate) fn region_query(
         &self,
         regions: &Regions,

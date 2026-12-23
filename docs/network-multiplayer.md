@@ -114,14 +114,19 @@ Training and single-player campaign progression stay offline.
   together** for a new round. There are no respawns or campaign objectives.
 - **Story co-op** supports two to nine players and loads an ordinary story mission with its native
   guards and events. Choose Rikimaru, Ayame or Tesshu's campaign, mission,
-  layout and difficulty. Player 1 uses that mission's hero; the other players
-  can choose any native versus fighter. Player 1 leads story events and
-  objectives and area transitions; stay together when entering a new area.
-  Their defeat ends the attempt. Defeated partners wait until the
+  layout and difficulty. Player 1 uses that mission's hero. The other players
+  can choose any native versus fighter. Any living player can open sliding
+  doors, use keys they carry, enter crawlspaces and trigger story regions.
+  Shared map changes and closing Cemetery seals bring the living party
+  together. When two players reach different passages on the same tick, the
+  lower player number takes priority. Story co-op uses the campaign clock,
+  including mission-specific countdowns, with no competitive time limit.
+  Player 1's defeat ends the attempt. Defeated partners wait until the
   next attempt. Victory returns everyone to the room, where the host can select
   another mission. Offline campaign records and unlocks are kept separate.
   Story co-op includes the regular campaign stages, not the prologue, training
-  or bonus mission. All clients need v0.70.0 or later with matching builds.
+  or bonus mission. Use matching builds on all devices. The shared trigger
+  fixes require v0.70.1 or later.
 
 Each device uses its first controller or keyboard for the assigned player.
 Each device presents its player's camera across the whole game view, with a

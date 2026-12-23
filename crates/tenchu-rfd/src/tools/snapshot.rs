@@ -113,7 +113,15 @@ impl Actor {
 
 impl Layout {
     fn scene(&self, ram: &Memory<'_>, stage: i32) -> Result<EventState> {
-        let player = ram.read::<u32>(self.players)?;
+        self.scene_for(ram, stage, ram.read(self.players)?)
+    }
+
+    pub(crate) fn scene_for(
+        &self,
+        ram: &Memory<'_>,
+        stage: i32,
+        player: u32,
+    ) -> Result<EventState> {
         Ok(EventState {
             layout: ram.read(self.layout)?,
             state: ram.read(self.event)?,

@@ -5,6 +5,13 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Return from Darkness Story co-op now checks the player using a key, approaching
+  a door or entering a crawlspace. Partners can unlock Echigoya Estate without
+  Player 1 standing nearby.
+- Any living player can trigger story regions and shared passages. The party
+  regroups when a map changes or a Cemetery seal closes, so players can continue
+  together. Player 1 still leads mission results.
+
 ## 0.70.0 — 2026-12-23
 
 - RFD network rooms can now play regular story missions with two to nine players,

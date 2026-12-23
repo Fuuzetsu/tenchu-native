@@ -22,69 +22,47 @@ impl<S: ReadAt> Session<'_, S> {
         })
     }
 
-    pub(super) fn in_stage_box(&mut self) -> Result<i32> {
-        self.with_frame(16, |this, frame_base| {
-            let position = frame_base;
-
-            this.query_stage_box(position)
-        })
+    fn stage_probe(&self, actor: u32) -> Result<(u32, i32)> {
+        if self.host.story_partners(&self.ram)?.any(|p| p == actor) {
+            return Ok((actor + 32, self.host.story_area(&self.ram, actor)?.into()));
+        }
+        let mission = self.ram.read::<u32>(data::MISSION)?;
+        let player = if mission == 0 {
+            0
+        } else {
+            self.ram.read::<u32>(mission + 60)?
+        };
+        Ok((
+            if player == 0 { 0 } else { player + 32 },
+            self.ram.read::<i8>(data::CURRENT_AREA)?.into(),
+        ))
     }
 
-    pub(super) fn query_stage_box(&mut self, position: u32) -> Result<i32> {
-        self.with_frame(16, |this, frame_base| {
-            let context = frame_base;
+    pub(super) fn in_stage_box(&mut self, actor: u32) -> Result<i32> {
+        self.with_frame(16, |this, position| this.query_stage_box(actor, position))
+    }
+
+    pub(super) fn query_stage_box(&mut self, actor: u32, position: u32) -> Result<i32> {
+        self.with_frame(16, |this, context| {
+            let (point, area) = this.stage_probe(actor)?;
             this.put(
                 context,
                 [
-                    this.ram.read::<i8>(data::CURRENT_AREA)? as i32,
+                    area,
                     this.ram.read::<u16>(data::MISSION_STATS + 16)? as i32,
                     this.ram.read::<u32>(data::MISSION_FLAGS)? as i32,
                 ],
             )?;
-            Ok((this.request(
-                op::StageBox,
-                [
-                    if (this.ram.read::<u32>(data::MISSION)? != 0)
-                        && ((this
-                            .ram
-                            .read::<u32>(this.ram.read::<u32>(data::MISSION)? + 60)?)
-                            != 0)
-                    {
-                        this.ram
-                            .read::<u32>(this.ram.read::<u32>(data::MISSION)? + 60)?
-                            + 32
-                    } else {
-                        0
-                    },
-                    position,
-                    0,
-                    context,
-                ],
-            )?) as i32)
+            Ok(this.request(op::StageBox, [point, position, 0, context])? as i32)
         })
     }
 
-    pub(super) fn check_stage_zone(&mut self) -> Result<i32> {
-        Ok((self.request(
+    pub(super) fn check_stage_zone(&mut self, actor: u32) -> Result<i32> {
+        let (point, area) = self.stage_probe(actor)?;
+        Ok(self.request(
             op::StageZone,
-            [
-                if (self.ram.read::<u32>(data::MISSION)? != 0)
-                    && ((self
-                        .ram
-                        .read::<u32>(self.ram.read::<u32>(data::MISSION)? + 60)?)
-                        != 0)
-                {
-                    self.ram
-                        .read::<u32>(self.ram.read::<u32>(data::MISSION)? + 60)?
-                        + 32
-                } else {
-                    0
-                },
-                self.ram.read::<i8>(data::CURRENT_AREA)? as u32,
-                data::STAGE_EFFECT_FLAGS,
-                0,
-            ],
-        )?) as i32)
+            [point, area as u32, data::STAGE_EFFECT_FLAGS, 0],
+        )? as i32)
     }
 
     pub(super) fn release_stage(&mut self) -> Result<i32> {

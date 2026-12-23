@@ -101,10 +101,12 @@ impl<S: ReadAt> Room<'_, '_, S> {
     pub(super) fn stage3_select(&mut self) -> Result<u32> {
         let f = self.frame;
         let half = u32::from(self.get::<f32>(f.focus)? >= 10500.);
-        let mut area = self.lookup(f.focus, half)?;
-        if half == 1 && area == 82 && matches!((f.layout, f.event), (0, 1) | (1, 2)) {
-            area = 51;
-        }
+        let area = estate_area(
+            self.lookup(f.focus, half)?,
+            half as usize,
+            f.layout,
+            f.event,
+        );
         self.put(f.area, area)?;
         let set = self.lookup(f.focus, half + 2)? as u32;
         let pos = self.get::<[f32; 3]>(f.leader + 32)?;
@@ -113,9 +115,7 @@ impl<S: ReadAt> Room<'_, '_, S> {
             self.put(f.zone, zone)?;
         }
         self.masks(set)?;
-        let facing = actors::facing(self.get(f.player + 52)?);
-        let low = self.get::<u32>(f.player + 800)? & 0x20000000 != 0;
-        if let Some((index, flag)) = transition(area, pos[1], facing, low) {
+        if let Some((index, flag)) = self.party_exit(area, transition)? {
             self.frame.args = [30, index, flag, 0, 0, 0];
             return Ok(BEGIN);
         }

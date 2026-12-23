@@ -58,6 +58,39 @@ impl Region {
     }
 }
 
+impl<S> crate::host::Host<S> {
+    // Select a single, complete spatial sample before the script runs. Calling
+    // trigger per player would consume signals and advance delays more than once.
+    pub(crate) fn story_event(
+        &self,
+        ram: &mut crate::host::Memory<'_>,
+        frame: u32,
+    ) -> tenchu_assets::Result<()> {
+        let mut partners = self.story_partners(ram)?.peekable();
+        if partners.peek().is_none() {
+            return Ok(());
+        }
+        let mut c: Context = ram.read(frame)?;
+        let zones = &self.files.events.triggers;
+        let Some(region) = c.region() else {
+            return Ok(());
+        };
+        if !region.contains(&c, zones) {
+            for actor in partners {
+                c.area = self.story_area(ram, actor)?;
+                c.position = ram.read(actor + 32)?;
+                c.yaw = ram.read(actor + 292)?;
+                c.wall = u8::from(ram.read::<u32>(actor + 800)? & 8 != 0);
+                if region.contains(&c, zones) {
+                    ram.write(frame, bytemuck::bytes_of(&c))?;
+                    break;
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
 impl Context {
     pub(super) fn region(&self) -> Option<Region> {
         use Region::*;

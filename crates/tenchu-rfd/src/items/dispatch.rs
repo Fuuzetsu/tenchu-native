@@ -139,7 +139,12 @@ impl<S: ReadAt> Host<S> {
             {
                 return start_item(ram, actor, -1);
             }
-            let rule = ctx.stage_result(self, ram, bag.stage, item)?;
+            let mut user = ctx;
+            if actor != ctx.player && self.story_partners(ram)?.any(|p| p == actor) {
+                user.player = actor;
+                user.area = self.story_area(ram, actor)?.into();
+            }
+            let rule = user.stage_result(self, ram, bag.stage, item)?;
             bag.use_selected(rule, ctx.player == actor && self.tools.keep_item(item))
         };
         ram.write(actor + BAG, bytes_of(&bag))?;

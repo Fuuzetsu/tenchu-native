@@ -630,7 +630,7 @@ fn rfd_arena(ui: &mut egui::Ui, configuration: &mut Configuration, creating: boo
                 ui.selectable_value(&mut mission.difficulty, value, name);
             }
         });
-        ui.weak("Player 1 leads story events, objectives and area transitions. Stay together when changing areas. Their defeat ends the attempt. Offline campaign progress is kept separate.");
+        ui.weak("Any player can use keys and trigger passages. The party regroups at shared transitions. Player 1 leads the mission and their defeat ends the attempt. Offline campaign progress is kept separate.");
     } else {
         ui.label("Village versus arena");
         ui.weak("Elimination round. Restart together after the last survivor wins.");

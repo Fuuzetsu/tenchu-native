@@ -175,10 +175,11 @@ impl<S: ReadAt> Session<'_, S> {
             this.put(c + 26, this.ram.read::<i8>(data::STAGE_EVENT_INDEX)?)?;
             this.put(c + 27, this.ram.read::<i8>(data::CURRENT_AREA)?)?;
             this.put(c + 28, this.ram.read::<i8>(data::STAGE_SWAP_COUNT)?)?;
+            this.host.story_event(&mut this.ram, c)?;
             if ((((this.ram.read::<i16>(data::CURRENT_STAGE)? as i32) == 2)
                 && (this.ram.read::<u16>(data::MISSION_STATS + 16)? == 0))
                 && ((this.ram.read::<i8>(data::STAGE_EVENT_INDEX)? as i32) == 1))
-                && (((this.ram.read::<i8>(data::CURRENT_AREA)? as i32) == 40)
+                && (((this.ram.read::<i8>(c + 27)? as i32) == 40)
                     || (((this.ram.read::<u16>(data::STAGE_EVENT_FLAGS)? as i32) & 1024) != 0))
             {
                 let value1 = this.stage2_defeat_pending()? as u8;

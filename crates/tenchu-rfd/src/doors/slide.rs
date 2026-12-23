@@ -100,20 +100,39 @@ impl<S: ReadAt> Pass<'_, '_, S> {
     }
 
     fn open(&self, d: &Door, p: Opening, first: u32) -> Result<bool> {
-        if self.s.area != i32::from(p.area) && self.s.area != i32::from(p.other) {
-            return Ok(false);
+        let matches = |area| area == i32::from(p.area) || area == i32::from(p.other);
+        if matches(self.s.area) && self.approaching(d, p, first, self.s.player, self.s.hero)? {
+            return Ok(true);
         }
+        for actor in self.host.story_partners(self.ram)? {
+            if matches(i32::from(self.host.story_area(self.ram, actor)?))
+                && self.approaching(d, p, first, actor, actor)?
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    fn approaching(
+        &self,
+        d: &Door,
+        p: Opening,
+        first: u32,
+        player: u32,
+        hero: u32,
+    ) -> Result<bool> {
         if d.kind > 9 {
             return Ok(true);
         }
-        let pos: [f32; 3] = self.ram.read(self.s.player + 32)?;
-        let wall = self.ram.read::<u32>(self.s.hero + 800)? & 8 != 0;
+        let pos: [f32; 3] = self.ram.read(player + 32)?;
+        let wall = self.ram.read::<u32>(hero + 800)? & 8 != 0;
         let closed = if d.horizontal() { d.x == 0. } else { d.z == 0. };
         if !closed {
             return Ok(p.zone.is_none_or(|zone| door::inside(zone, pos, wall)));
         }
         if let Some(zone) = p.zone
-            && !door::approach(zone, pos, self.ram.read(self.s.hero + 292)?, wall)
+            && !door::approach(zone, pos, self.ram.read(hero + 292)?, wall)
         {
             return Ok(false);
         }

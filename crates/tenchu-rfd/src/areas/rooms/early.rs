@@ -203,18 +203,13 @@ impl<S: ReadAt> Room<'_, '_, S> {
         if f.stage == 2 {
             self.masks(self.lookup(f.focus, map + 1)? as u32)?;
         }
-        let facing = actors::facing(self.get(f.player + 52)?);
         let frames = if f.pal != 0 { 25 } else { 30 };
-        let exit = match f.stage {
-            0 if self.flags & 2 == 0 => entrance(
-                area,
-                facing,
-                self.get::<u32>(f.player + 800)? & 0x20000000 != 0,
-            ),
+        let exit = self.party_exit(area, |area, _, facing, low| match f.stage {
+            0 if self.flags & 2 == 0 => entrance(area, facing, low),
             1 if area == 41 && facing == 3 => Some((0, 2)),
             2 if area == 41 && facing == 3 && (f.layout != 0 || f.event == 2) => Some((0, 0)),
             _ => None,
-        };
+        })?;
         if let Some((index, flags)) = exit {
             self.frame.args = [
                 if f.stage == 1 { 30 } else { frames },

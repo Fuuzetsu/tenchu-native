@@ -215,7 +215,11 @@ impl<S: ReadAt> Props<'_, '_, S> {
                 let limits = self.host.files.regions.scenery.seal_gates[index as usize];
                 if kind == WALL {
                     let shut = self.ram.read::<i32>(t + EVENT)? <= self.s.event;
+                    let closing = shut && self.ram.read::<u8>(g + 2)? & 16 != 0;
                     self.disable(g, !shut)?;
+                    if closing {
+                        self.host.regroup(self.ram, self.s.player)?;
+                    }
                     self.ram.write(
                         pos,
                         bytes_of(if shut { &limits.end } else { &limits.start }),
@@ -229,17 +233,28 @@ impl<S: ReadAt> Props<'_, '_, S> {
         self.draw(m)?;
         Ok(commands)
     }
+    fn carries_seal(&self) -> Result<bool> {
+        for actor in std::iter::once(self.s.player).chain(self.host.story_partners(self.ram)?) {
+            if items::placements::carried(self.ram, actor + items::BAG, 52)? != 0 {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     fn seal_motion(&mut self, t: u32, g: u32, flags: u32, start: f32, end: f32) -> Result<u32> {
         let mut state = self.ram.read::<u16>(t + PHASE)?;
         let mut commands = 0;
         if state == 0 {
             let [front, back] = self.ram.read::<[u8; 2]>(t + AREA)?;
-            let from_front = i32::from(front) == self.s.area;
-            if !from_front && i32::from(back) != self.s.area {
+            let Some((anchor, area)) =
+                self.visitor(|a| i32::from(front) == a || i32::from(back) == a)?
+            else {
                 return Ok(0);
-            }
-            self.phase(t + INDEX, u16::from(from_front))?;
+            };
+            self.phase(t + INDEX, u16::from(area == i32::from(front)))?;
             self.disable(g, false)?;
+            self.host.regroup(self.ram, anchor)?;
             commands = SOUND;
             self.ram.write(t + SPEED, &[0; 4])?;
             state = 1;
@@ -279,10 +294,7 @@ impl<S: ReadAt> Props<'_, '_, S> {
                     .host
                     .request(self.ram, op::EventGate, [flags.into(), slot.into(), 0, 0])?
                     != 0
-                    && (self.s.layout != 0
-                        || slot != 3
-                        || items::placements::carried(self.ram, self.s.player + items::BAG, 52)?
-                            != 0)
+                    && (self.s.layout != 0 || slot != 3 || self.carries_seal()?)
                 {
                     self.disable(g, true)?;
                     self.ram.write(t + SPEED, &[0; 4])?;

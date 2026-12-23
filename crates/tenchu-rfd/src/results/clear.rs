@@ -189,11 +189,23 @@ impl Event {
         Ok(())
     }
 
-    fn exit(&mut self, ram: &mut Memory<'_>, scene: Mission, key: bool) -> Result<()> {
+    fn exit<S>(
+        &mut self,
+        host: &Host<S>,
+        ram: &mut Memory<'_>,
+        scene: Mission,
+        key: bool,
+    ) -> Result<()> {
         match self.status.phase {
-            0 if inside(ram.read(scene.player + 32)?, ram.read(self.zone)?) => {
-                if !key || placements::carried(ram, scene.player + 1840, 49)? != 0 {
-                    self.status.phase = 1;
+            0 => {
+                let zone = ram.read(self.zone)?;
+                for player in std::iter::once(scene.player).chain(host.story_partners(ram)?) {
+                    if inside(ram.read(player + 32)?, zone)
+                        && (!key || placements::carried(ram, player + crate::items::BAG, 49)? != 0)
+                    {
+                        self.status.phase = 1;
+                        break;
+                    }
                 }
             }
             1 => {
@@ -352,7 +364,7 @@ impl Event {
                 (5, 0) => return self.wave(ram, scene, &mut host.rng, &host.files.objectives.wave),
                 (6, 0) => return self.partners(ram, scene),
                 (9, 0 | 1) => return self.finale(host, ram, scene, layout),
-                (4 | 5, 2) => self.exit(ram, scene, stage == 4)?,
+                (4 | 5, 2) => self.exit(host, ram, scene, stage == 4)?,
                 (7, 1) => self.timer(host, ram, scene)?,
                 (29 | 30, _) => self.extra(host, ram, scene, stage, layout)?,
                 _ => self.target(ram, scene, stage, layout)?,

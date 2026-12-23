@@ -30,7 +30,7 @@ pub struct EventRegion {
 }
 
 impl EventState {
-    fn maps(self, stage: u16) -> std::ops::RangeInclusive<usize> {
+    pub(crate) fn maps(self, stage: u16) -> std::ops::RangeInclusive<usize> {
         let slot = match stage {
             2 if self.layer != 1 => 2,
             3 => return 0..=1,

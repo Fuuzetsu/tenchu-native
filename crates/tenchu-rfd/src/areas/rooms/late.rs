@@ -240,7 +240,8 @@ impl<S: ReadAt> Room<'_, '_, S> {
             self.put(f.area, area)?;
             if f.stage == 29
                 && self.flags & 2 == 0
-                && let Some((index, flags)) = bonus_gate(area)
+                && let Some((index, flags)) =
+                    self.party_exit(area, |room, _, _, _| bonus_gate(room))?
             {
                 self.frame.args = [if f.pal != 0 { 25 } else { 30 }, index, flags, 0, 0, 0];
                 return Ok(BEGIN);
@@ -252,12 +253,16 @@ impl<S: ReadAt> Room<'_, '_, S> {
         if f.stage == 17 {
             self.frame.selector = self.lookup(f.focus, 1)? as u32;
         }
-        let facing = actors::facing(self.get(f.player + 52)?);
-        let flag = match (f.stage, area, facing) {
-            (8, 40, 3) => 1,
-            (9, 40, 2) if self.get::<u16>(f.flags)? & 0x200 == 0 => 16,
-            (17, 25, 0) => 16,
-            _ => return self.late_stream(true),
+        let available = f.stage != 9 || self.get::<u16>(f.flags)? & 0x200 == 0;
+        let Some((_, flag)) =
+            self.party_exit(area, |room, _, facing, _| match (f.stage, room, facing) {
+                (8, 40, 3) => Some((0, 1)),
+                (9, 40, 2) if available => Some((0, 16)),
+                (17, 25, 0) => Some((0, 16)),
+                _ => None,
+            })?
+        else {
+            return self.late_stream(true);
         };
         self.frame.args = [30, 0, flag, 0, 0, 0];
         Ok(BEGIN)

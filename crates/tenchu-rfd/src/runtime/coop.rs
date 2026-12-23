@@ -1,0 +1,274 @@
+//! Disc-backed fixtures for the optional story room. Drive the same callbacks
+//! as the PLAY tasks with the party deliberately split across different rooms.
+use super::*;
+use crate::{
+    Game, Pad,
+    actors::position,
+    arena,
+    campaign::{Hero, Mission},
+    doors, fixtures, items,
+    tests::{Source, disc},
+};
+use tenchu_assets::darkness::events::Bounds;
+
+fn story(hero: Hero, stage: u8, count: usize) -> Result<Box<Game<Source>>> {
+    let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+    let mut config = arena::Arena {
+        mission: Some(Mission {
+            hero,
+            stage,
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    config.fighters[0] = hero as u8;
+    config.fighters.truncate(count);
+    game.start_arena(config)?;
+    Ok(Box::new(game))
+}
+
+fn session(game: &mut Game<Source>) -> Session<'_, Source> {
+    Session {
+        ram: game.runtime.memory(),
+        host: &mut game.host,
+        top: data::HEAP,
+    }
+}
+
+fn center(b: Bounds) -> [f32; 3] {
+    std::array::from_fn(|i| (b.low[i] + b.high[i]) * 0.5)
+}
+
+#[test]
+#[ignore = "requires TENCHU_RFD_DISC"]
+fn estate_key_uses_the_carriers_room_and_position() -> Result<()> {
+    for (hero, zone, area, count) in [(Hero::Rikimaru, 2, 93, 2), (Hero::Tesshu, 1, 78, 9)] {
+        let mut game = story(hero, 3, count)?;
+        let mut s = session(&mut game);
+        let actor = s.host.story_partners(&s.ram)?.last().unwrap();
+        let target = s.host.files.regions.keys[zone];
+        let doors = s.ram.read::<u32>(data::KEY_DOORS)?;
+        let mut lock = None;
+        for i in 0..s.ram.read::<u8>(doors + 34)? {
+            let door = doors + doors::BASE + u32::from(i) * doors::STRIDE;
+            let def =
+                s.host.files.regions.doors.for_stage(3)[usize::from(s.ram.read::<u8>(door + 1)?)];
+            if def.area == area {
+                lock = Some(door + 6);
+                break;
+            }
+        }
+        let lock = lock.expect("missing key door");
+        let mut counts = [0; 60];
+        counts[49] = 1;
+        items::edit_bag(&mut s.ram, actor, &counts)?;
+        assert_eq!(s.ram.read::<u8>(lock)?, 1);
+        s.use_item(actor, 0, 0)?;
+        assert_eq!(s.ram.read::<u8>(lock)?, 1);
+        // The key volume crosses a room boundary. Use the side with the lock.
+        let p = if zone == 2 {
+            [6738., -470., -7400.]
+        } else {
+            center(target)
+        };
+        assert!(target.contains(p));
+        position::place(&mut s.ram, actor, p)?;
+        assert_eq!(s.host.story_area(&s.ram, actor)?, area as i8);
+        assert_ne!(s.ram.read::<i8>(data::CURRENT_AREA)?, area as i8);
+        s.use_item(actor, 0, 0)?;
+        assert_eq!(s.ram.read::<u8>(lock)?, 0);
+        assert_ne!(s.ram.read::<u8>(actor + items::BAG + 5)? & 0x40, 0);
+        for n in 0..4 {
+            s.put(actor + 292, n as f32 * std::f32::consts::FRAC_PI_2)?;
+            s.door_call(op::UpdateDoors, doors, 0)?;
+            if s.ram.read::<u8>(lock - 4)? == 1 {
+                break;
+            }
+        }
+        assert_eq!(
+            s.ram.read::<u8>(lock - 4)?,
+            1,
+            "key door should open for the partner"
+        );
+        let wait = s.ram.read::<i32>(lock + 10)?;
+        s.door_call(op::UpdateDoors, doors, 0)?;
+        assert_eq!(s.ram.read::<i32>(lock + 10)?, wait);
+        position::place(&mut s.ram, actor, [1163., -451., -11419.])?;
+        s.door_call(op::UpdateDoors, doors, 0)?;
+        assert_eq!(s.ram.read::<i32>(lock + 10)?, wait - 1);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_RFD_DISC"]
+fn estate_partner_crawl() -> Result<()> {
+    let mut game = story(Hero::Rikimaru, 3, 9)?;
+    let mut s = session(&mut game);
+    let actor = s.host.story_partners(&s.ram)?.last().unwrap();
+    let p1 = s.ram.read::<u32>(data::PLAYER_ACTORS)?;
+    let b = s.host.files.regions.alignment[3][0];
+    position::place(&mut s.ram, actor, center(b))?;
+    assert_eq!(s.in_stage_box(actor)?, 4);
+    assert_ne!(s.in_stage_box(p1)?, 4);
+    s.put(actor + 292, std::f32::consts::PI)?;
+    for _ in 0..6 {
+        s.check_stage_alignment(actor)?;
+    }
+    assert_eq!(s.check_stage_alignment(actor)?, 2);
+    position::place(&mut s.ram, actor, s.host.files.regions.keys[2].low)?;
+    assert_eq!(s.in_stage_box(actor)?, 0);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_RFD_DISC"]
+fn bonus_missions_keep_only_the_campaign_clock() -> Result<()> {
+    for stage in [29, 30] {
+        let mut game = story(Hero::Rikimaru, stage, 9)?;
+        let frames = 60 * 60 * 60u32;
+        game.runtime
+            .memory()
+            .write(data::FRAME_TIMERS + 8, bytes_of(&frames))?;
+        for _ in 0..8 {
+            game.tick_arena(&[Pad::default(); 9])?;
+        }
+        assert!(game.state().mission_time > frames);
+        assert_eq!(game.state().flags & 0x4000000, 0);
+        assert_eq!(game.state().mode, 3);
+        assert_eq!(game.arena_outcome(), Some(arena::Outcome::Playing));
+    }
+    Ok(())
+}
+fn cemetery_gate(s: &Session<'_, Source>) -> u32 {
+    s.host
+        .tasks
+        .ids()
+        .find(|&t| {
+            s.ram.read::<u32>(t) == Ok(call::SEALS_GATE) && s.ram.read::<u32>(t + 176) == Ok(2)
+        })
+        .unwrap()
+}
+
+#[test]
+#[ignore = "requires TENCHU_RFD_DISC"]
+fn cemetery_gate_brings_the_party_across_once() -> Result<()> {
+    let mut game = story(Hero::Rikimaru, 5, 9)?;
+    let mut s = session(&mut game);
+    let actor = s.host.story_partners(&s.ram)?.last().unwrap();
+    let leader = s.ram.read::<u32>(data::PLAYER_ACTORS)?;
+    let gate = cemetery_gate(&s);
+    let target = [5050., -1206., -12250.];
+    position::pair(&mut s.ram, actor, [target[0], target[1], target[2], 0.])?;
+    assert_eq!(s.host.story_area(&s.ram, actor)?, 30);
+    assert_ne!(s.ram.read::<i8>(data::CURRENT_AREA)?, 30);
+    assert_eq!(s.ram.read::<u16>(gate + 160)?, 0);
+    s.call(3, gate, 0)?;
+    assert_eq!(s.ram.read::<u16>(gate + 160)?, 1);
+    for a in std::iter::once(leader).chain(s.host.story_partners(&s.ram)?) {
+        let p = s.ram.read::<[f32; 3]>(a + 32)?;
+
+        assert!(p[0] < 5336. && (p[0] - target[0]).abs() < 330. && (p[2] - target[2]).abs() < 330.);
+    }
+    let offset = [5000., -1206., -12250.];
+    position::place(&mut s.ram, leader, offset)?;
+    s.call(3, gate, 0)?;
+    assert_eq!(s.ram.read::<[f32; 3]>(leader + 600)?, offset);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_RFD_DISC"]
+fn cemetery_leader_crossing_excludes_defeated_players() -> Result<()> {
+    let mut game = story(Hero::Rikimaru, 5, 3)?;
+    let mut s = session(&mut game);
+    let leader = s.ram.read::<u32>(data::PLAYER_ACTORS)?;
+    let dead = s.host.story_partners(&s.ram)?.last().unwrap();
+    let actor = s.host.story_partners(&s.ram)?.next().unwrap();
+    let gate = cemetery_gate(&s);
+    let start = s.ram.read::<[f32; 3]>(dead + 32)?;
+    s.put(dead + 72, 0f32)?;
+    position::pair(&mut s.ram, leader, [5050., -1206., -12250., 0.])?;
+    s.put(data::CURRENT_AREA, 30i8)?;
+    s.call(3, gate, 0)?;
+    assert!(s.ram.read::<f32>(actor + 32)? < 5336.);
+    assert!((s.ram.read::<f32>(actor + 40)? + 12250.).abs() < 330.);
+    assert_eq!(s.ram.read::<[f32; 3]>(dead + 32)?, start);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_RFD_DISC"]
+fn cemetery_partner_starts_the_event_only_while_alive() -> Result<()> {
+    let mut game = story(Hero::Rikimaru, 5, 2)?;
+    let mut s = session(&mut game);
+    let actor = s.host.story_partners(&s.ram)?.next().unwrap();
+    assert_eq!(s.evaluate()?, 0);
+    position::pair(&mut s.ram, actor, [5700., -1206., -2500., 0.])?;
+    assert_eq!(s.host.story_area(&s.ram, actor)?, 41);
+    assert_eq!(s.evaluate()?, 2);
+    s.put(actor + 72, 0f32)?;
+    assert_eq!(s.evaluate()?, 0);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_RFD_DISC"]
+fn estate_shared_passage() -> Result<()> {
+    let mut game = story(Hero::Rikimaru, 3, 2)?;
+    {
+        let mut s = session(&mut game);
+        let actor = s.host.story_partners(&s.ram)?.last().unwrap();
+        position::pair(&mut s.ram, actor, [9500., -900., -4100., 0.])?;
+        assert_eq!(s.host.story_area(&s.ram, actor)?, 42);
+        s.put(actor + 800, s.ram.read::<u32>(actor + 800)? | 0x20000000)?;
+        let leader = s.ram.read::<u32>(data::PLAYER_ACTORS)?;
+        s.room(3, leader + 32)?;
+        assert_eq!(s.ram.read::<u16>(data::STAGE_EVENT_FLAGS)? & 0x40, 0x40);
+    }
+    for _ in 0..240 {
+        game.tick_arena(&[Pad::default(); 2])?;
+    }
+    assert_eq!(game.state().mission_flags & 0x8000, 0);
+    let players = game.arena_players().unwrap();
+    assert!(
+        players
+            .iter()
+            .all(|p| p.health >= 1. && p.position[0] > 10500.)
+    );
+    let separation = glam::Vec3::from(players[0].position).distance(players[1].position.into());
+    assert!(separation < 500.);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_RFD_DISC"]
+fn partner_reaches_caverns_exit_with_key() -> Result<()> {
+    let mut game = story(Hero::Tesshu, 4, 2)?;
+    let layout = items::placements::list(4, Hero::Tesshu as u32, 0);
+    let [x, y, z, _] = game.host.files.missions.items[layout as usize]
+        .pickups
+        .iter()
+        .find(|entry| entry.code == 10049)
+        .unwrap()
+        .position;
+    let actor = game.runtime.memory().read::<u32>(data::PLAYER_ACTORS + 4)?;
+    position::pair(&mut game.runtime.memory(), actor, [x, y, z, 0.])?;
+    for _ in 0..50 {
+        game.tick_arena(&[Pad::default(); 2])?;
+    }
+    assert_eq!(game.arena_players().unwrap()[1].items[49], 1);
+    let zone = &game.host.files.objectives.zones[2];
+    let bounds: [f32; 6] = bytemuck::pod_read_unaligned(&zone[..24]);
+    let exit = [0, 2, 4].map(|i| (bounds[i] + bounds[i + 1]) * 0.5);
+    position::pair(
+        &mut game.runtime.memory(),
+        actor,
+        [exit[0], exit[1], exit[2], 0.],
+    )?;
+    for _ in 0..50 {
+        game.tick_arena(&[Pad::default(); 2])?;
+    }
+    assert_eq!(game.arena_outcome(), Some(arena::Outcome::Complete));
+    Ok(())
+}

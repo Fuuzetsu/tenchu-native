@@ -310,3 +310,6 @@ mod page_tests {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod coop;

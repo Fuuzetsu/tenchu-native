@@ -10,7 +10,7 @@ use std::{
 };
 use tenchu_assets::disc::SectorFormat;
 
-struct Source(RefCell<File>);
+pub(crate) struct Source(RefCell<File>);
 impl ReadAt for Source {
     fn byte_len(&self) -> u64 {
         self.0.borrow().metadata().unwrap().len()
@@ -31,7 +31,7 @@ pub(crate) fn files_from_disc() -> Result<files::Files<impl ReadAt>> {
     files::Files::open(disc()?)
 }
 
-fn disc() -> Result<Disc<Source>> {
+pub(crate) fn disc() -> Result<Disc<Source>> {
     let path = std::env::var_os("TENCHU_RFD_DISC").ok_or("Set TENCHU_RFD_DISC")?;
     Disc::open(
         Source(RefCell::new(File::open(path).map_err(|e| e.to_string())?)),

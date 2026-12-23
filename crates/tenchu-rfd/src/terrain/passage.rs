@@ -1,4 +1,4 @@
-//! Passage alignment uses the mission player, even for a second actor.
+//! Passage alignment uses the position and room of the supplied player.
 //! The box callback can set a center coordinate for a player outside it.
 use super::Terrain;
 use crate::host::{Memory, op};

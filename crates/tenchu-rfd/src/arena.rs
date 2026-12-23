@@ -1,4 +1,5 @@
 //! Optional versus and story rooms using source PLAY tasks.
+mod story;
 use crate::{Game, Pad, Player};
 use tenchu_assets::{ReadAt, Result};
 
@@ -212,7 +213,6 @@ pub(crate) fn start<S>(
     player: u32,
     anchor: Option<[f32; 3]>,
 ) -> Result<[f32; 4]> {
-    use bytemuck::Zeroable;
     use glam::Vec3;
     let mission = host.tools.arena.as_ref().and_then(|a| a.config.mission);
     let hero = mission.map_or(0, |m| m.hero as u8);
@@ -230,26 +230,46 @@ pub(crate) fn start<S>(
             Vec3::new(second[0], second[1], second[2]),
         ]
     };
-    let mut occupied = anchors.clone();
-    let center = anchors.iter().copied().sum::<Vec3>() / anchors.len() as f32;
     let slot = if player < 2 {
         player as usize
     } else {
         player as usize - 1
     };
+    find_spot(host, stage, &anchors, slot, false)
+        .ok_or_else(|| format!("No clear RFD arena start for player {player} on stage {stage}"))
+}
+
+fn find_spot<S>(
+    host: &mut crate::host::Host<S>,
+    stage: u32,
+    anchors: &[glam::Vec3],
+    slot: usize,
+    regroup: bool,
+) -> Option<[f32; 4]> {
+    use bytemuck::Zeroable;
+    use glam::Vec3;
+    let story = anchors.len() == 1;
+    let mut occupied = anchors.to_vec();
+    let center = anchors.iter().copied().sum::<Vec3>() / anchors.len() as f32;
     let mut probe = crate::collision::Probe::zeroed();
     probe.stage = stage;
     // Extra starts must have room for a body and an unobstructed initial camera.
     // Use the source floor and camera probes; ordinary movement is unchanged.
-    let spacing = if mission.is_some() { 160. } else { 260. };
-    let separation = if mission.is_some() { 130. } else { 220. };
-    for ring in 1i32..=if mission.is_some() { 10 } else { 5 } {
+    let spacing = if story { 160. } else { 260. };
+    let separation = if story { 130. } else { 220. };
+    for ring in 1i32..=if regroup {
+        2
+    } else if story {
+        10
+    } else {
+        5
+    } {
         for z in -ring..=ring {
             for x in -ring..=ring {
                 if x.abs().max(z.abs()) != ring {
                     continue;
                 }
-                for &anchor in &anchors {
+                for &anchor in anchors {
                     let origin = anchor + Vec3::new(x as f32 * spacing, -1000., z as f32 * spacing);
                     let Some(point) = floor(host, origin) else {
                         continue;
@@ -271,6 +291,9 @@ pub(crate) fn start<S>(
                             end.extend(1.).to_array(),
                         ) == 0
                     };
+                    if regroup && !clear(anchor - Vec3::Y * 90.) {
+                        continue;
+                    }
                     if [Vec3::X, Vec3::NEG_X, Vec3::Z, Vec3::NEG_Z]
                         .iter()
                         .any(|&direction| !clear(target + direction * 90.))
@@ -288,14 +311,12 @@ pub(crate) fn start<S>(
                         continue;
                     };
                     if occupied.len() == slot {
-                        return Ok([point.x, point.y - 2., point.z, yaw]);
+                        return Some([point.x, point.y - 2., point.z, yaw]);
                     }
                     occupied.push(point);
                 }
             }
         }
     }
-    Err(format!(
-        "No clear RFD arena start for player {player} on stage {stage}"
-    ))
+    None
 }

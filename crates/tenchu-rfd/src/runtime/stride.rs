@@ -594,7 +594,7 @@ impl<S: ReadAt> Session<'_, S> {
                             break 'switch;
                         }
                         15 => {
-                            success = this.check_stage_zone()? as u32;
+                            success = this.check_stage_zone(actor)? as u32;
                         }
                         16 => {
                             this.change_camera_mode(
@@ -616,7 +616,7 @@ impl<S: ReadAt> Session<'_, S> {
                             this.play_actor_voice(this.ram.read::<u32>(actor + 1792)?, 20)?;
                         }
                         20 => {
-                            success = this.in_stage_box()? as u32;
+                            success = this.in_stage_box(actor)? as u32;
                         }
                         21 => {
                             this.play_actor_sound(40, actor)?;
@@ -1240,7 +1240,7 @@ impl<S: ReadAt> Session<'_, S> {
             )?;
             this.put(world + 32, work + 1656)?;
             this.put(world + 36, this.ram.read::<f32>(data::HEIGHT_MAP_SPACING)?)?;
-            let value1 = this.query_stage_box(world)?;
+            let value1 = this.query_stage_box(actor, world)?;
             this.put(world + 16, value1)?;
             Ok((this.request(service, [actor, world, check as u32, 0])?) as i32)
         })

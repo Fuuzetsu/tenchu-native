@@ -400,6 +400,7 @@ impl<S: ReadAt> Session<'_, S> {
                 ],
             )?;
             let action: u32 = this.request(op::Relocate, [stage as u32, index as u32, io, 0])?;
+            this.host.regroup(&mut this.ram, p)?;
             if (action & 256) != 0 {
                 this.reset_camera_controller(
                     this.ram.read::<u32>(data::CAMERA_CONTROLLERS)?,

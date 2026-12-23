@@ -5,7 +5,7 @@ use tenchu_assets::{
     darkness::events::{Events, Triggers},
 };
 
-mod bonus;
+pub(crate) mod bonus;
 mod bridge;
 pub(crate) mod cues;
 pub(crate) mod door;

@@ -271,7 +271,9 @@ impl<S: ReadAt> Props<'_, '_, S> {
             }
             STONE if state == 0 => {
                 self.draw(t + MECHANISM)?;
-                if (f.layout <= 1 && f.area == 47) || (f.layout == 2 && hidden) {
+                if (f.layout <= 1 && self.visitor(|area| area == 47)?.is_some())
+                    || (f.layout == 2 && hidden)
+                {
                     self.phase(phase, 1)?;
                 }
             }
@@ -290,28 +292,55 @@ impl<S: ReadAt> Props<'_, '_, S> {
         }
         Ok(0)
     }
+    fn visitor(&self, matches: impl Fn(i32) -> bool) -> Result<Option<(u32, i32)>> {
+        if matches(self.s.area) {
+            return Ok(Some((self.s.player, self.s.area)));
+        }
+        for actor in self.host.story_partners(self.ram)? {
+            let area = self.host.story_area(self.ram, actor)?.into();
+            if matches(area) {
+                return Ok(Some((actor, area)));
+            }
+        }
+        Ok(None)
+    }
+
     fn shutter(&mut self, t: u32, phase: u16, prev: u32) -> Result<u32> {
         let model = t + MECHANISM;
         let y = model + POSITION + 4;
         let index = self.ram.read::<u16>(t + 162)?;
         let travel = self.host.files.regions.scenery.shutters[usize::from(index) - 1];
-        let near = self.s.area == i32::from(self.ram.read::<u8>(t + AREA)?);
+        let area = i32::from(self.ram.read::<u8>(t + AREA)?);
         match (phase, prev) {
             (0, 0) => {
-                if !self.visible(model)? {
-                    return Ok(0);
-                }
-                let hero = self.s.player;
-                if near
-                    && hero != 0
-                    && self
-                        .host
-                        .request(self.ram, op::ActorBusy, [hero, 0, 0, 0])?
-                        == 0
-                    && crate::actors::facing(self.ram.read(hero + 52)?)
-                        == self.ram.read::<u8>(t + 171)?
+                let visible = self.visible(model)?;
+                let mut nearby = visible;
+                for actor in
+                    std::iter::once(self.s.player).chain(self.host.story_partners(self.ram)?)
                 {
-                    return Ok(u32::from(index));
+                    if actor == 0 {
+                        continue;
+                    }
+                    if actor == self.s.player {
+                        if !visible || self.s.area != area {
+                            continue;
+                        }
+                    } else if i32::from(self.host.story_area(self.ram, actor)?) != area {
+                        continue;
+                    }
+                    nearby = true;
+                    if self
+                        .host
+                        .request(self.ram, op::ActorBusy, [actor, 0, 0, 0])?
+                        == 0
+                        && crate::actors::facing(self.ram.read(actor + 52)?)
+                            == self.ram.read::<u8>(t + 171)?
+                    {
+                        return Ok(u32::from(index));
+                    }
+                }
+                if !nearby {
+                    return Ok(0);
                 }
             }
             (0, 1) => {
@@ -336,7 +365,7 @@ impl<S: ReadAt> Props<'_, '_, S> {
                     self.ram.write(t + 172, bytes_of(&(speed + 1.5)))?;
                 }
             }
-            (2, _) if !near => {
+            (2, _) if self.visitor(|a| a == area)?.is_none() => {
                 let geo = self.ram.read(t + GEOMETRY)?;
                 self.host
                     .collision

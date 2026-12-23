@@ -119,7 +119,15 @@ pub(crate) fn request<S: ReadAt>(
     Ok(next)
 }
 
-fn stage6_floor(area: i8, y: f32) -> i8 {
+pub(crate) fn estate_area(area: i8, half: usize, layout: u32, event: i32) -> i8 {
+    if half == 1 && area == 82 && matches!((layout, event), (0, 1) | (1, 2)) {
+        51
+    } else {
+        area
+    }
+}
+
+pub(crate) fn stage6_floor(area: i8, y: f32) -> i8 {
     match area {
         11 if (-3889.0..=-3318.).contains(&y) => 7,
         12 if (-3200.0..=-2700.).contains(&y) => 9,
@@ -162,9 +170,35 @@ impl<S: ReadAt> Room<'_, '_, S> {
         self.ram.read(ptr)
     }
     fn lookup(&self, p: u32, map: u32) -> Result<i8> {
-        let raw = self.host.terrain.area(self.get(p)?, map as usize);
-        Ok(if raw == -1 { 0 } else { raw })
+        Ok(self.host.terrain.room(self.get(p)?, map as usize))
     }
+    // The map changes once for the entire party. Resolve simultaneous
+    // entrances in player order and keep the camera's room on the leader.
+    fn party_exit(
+        &self,
+        area: i8,
+        check: impl Fn(i8, f32, u8, bool) -> Option<(u32, u32)>,
+    ) -> Result<Option<(u32, u32)>> {
+        let f = self.frame;
+        let test = |room, actor, body| -> Result<_> {
+            Ok(check(
+                room,
+                self.get(body + 36)?,
+                actors::facing(self.get(actor + 52)?),
+                self.get::<u32>(actor + 800)? & 0x20000000 != 0,
+            ))
+        };
+        if let Some(exit) = test(area, f.player, f.leader)? {
+            return Ok(Some(exit));
+        }
+        for actor in self.host.story_partners(self.ram)? {
+            if let Some(exit) = test(self.host.story_area(self.ram, actor)?, actor, actor)? {
+                return Ok(Some(exit));
+            }
+        }
+        Ok(None)
+    }
+
     fn masks(&mut self, set: u32) -> Result<()> {
         let s = &mut self.frame;
         let &[visible, active] = self
@@ -373,7 +407,7 @@ impl<S: ReadAt> Room<'_, '_, S> {
         for d in [616, 272, 32] {
             self.put(f.leader + d, pos)?;
         }
-        Ok(())
+        self.host.regroup(self.ram, f.leader)
     }
     fn arrive(&mut self) -> Result<u32> {
         let f = self.frame;
@@ -452,12 +486,17 @@ impl<S: ReadAt> Room<'_, '_, S> {
                 current = stage6_floor(current, self.get(f.leader + 36)?);
                 self.put(f.area, current)?;
                 check = current;
-                if self.flags != 2 && (40..=43).contains(&current) {
-                    let exit = (current - 40) as u32;
-                    if u32::from(actors::facing(self.get(f.player + 52)?)) == (exit + 1) % 4 {
-                        self.frame.args = [30, exit, 4 << exit, 0, 0, 0];
-                        return Ok(BEGIN);
-                    }
+                if self.flags != 2
+                    && let Some((exit, flag)) = self.party_exit(current, |room, _, facing, _| {
+                        if !(40..=43).contains(&room) {
+                            return None;
+                        }
+                        let exit = (room - 40) as u32;
+                        (u32::from(facing) == (exit + 1) % 4).then_some((exit, 4 << exit))
+                    })?
+                {
+                    self.frame.args = [30, exit, flag, 0, 0, 0];
+                    return Ok(BEGIN);
                 }
             }
             7 => {
@@ -465,6 +504,10 @@ impl<S: ReadAt> Room<'_, '_, S> {
                 let set = self
                     .host
                     .request(self.ram, op::StairArea, [f.focus, layer, 0, 0])?;
+                for actor in self.host.story_partners(self.ram)? {
+                    self.host
+                        .request(self.ram, op::StairArea, [actor + 32, actor + 1348, 0, 0])?;
+                }
                 self.put(f.sector, set as i8)?;
                 self.masks(set)?;
                 if self.flags & 2 != 0 {

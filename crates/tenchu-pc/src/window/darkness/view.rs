@@ -695,6 +695,7 @@ fn present_mode(vsync: bool) -> wgpu::PresentMode {
 mod tests {
     mod effects;
     mod imports;
+    mod patrols;
     mod scenery;
     use super::*;
     use crate::settings::presets::{MODERN_HIGH, MODERN_ULTRA};

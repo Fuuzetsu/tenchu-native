@@ -232,15 +232,33 @@ pub(in crate::model) fn actor<S>(
         } else {
             None
         };
-        let mesh = if let Some(i) = player
-            && host.outfits[i].active()
+        let patrol = if player.is_none()
+            && let Some(challenge) = &host.tools.challenge
         {
+            let index = ram.read::<u16>(address + 1060)?;
+            if index < 128
+                && ram.read::<u32>(host.layout.actors + u32::from(index) * 4)? == address - 160
+            {
+                challenge.body(usize::from(index)).map(str::to_owned)
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        let outfit = match player {
+            Some(i) => host.outfits.get_mut(i),
+            None => patrol
+                .as_ref()
+                .and_then(|id| host.patrol_outfits.get_mut(id)),
+        };
+        let mesh = if let Some(outfit) = outfit.filter(|outfit| outfit.active()) {
             let wind = host.air.cloth(
                 Vec3::from_slice(&model.origin),
                 scene.wind != 0,
                 scene.weapon != 0,
             );
-            host.outfits[i].wear(
+            outfit.wear(
                 ram,
                 model.instance,
                 scene.draw.scratch,
@@ -259,7 +277,11 @@ pub(in crate::model) fn actor<S>(
             // Surface effects and interpolation still track the same actor.
             for command in &mut host.graphics.frame.commands[start..] {
                 if let crate::graphics::Command::Draw(draw) = command {
-                    draw.layer = crate::EffectLayer::Outfit;
+                    draw.layer = if player.is_some() {
+                        crate::EffectLayer::Outfit
+                    } else {
+                        crate::EffectLayer::PatrolOutfit
+                    };
                     if let Some((p, _)) = &mut draw.skin
                         && p.model == mesh as usize
                     {
@@ -282,9 +304,14 @@ pub(in crate::model) fn actor<S>(
         host.graphics.resting_eyes = false;
         submitted?;
         if first > start {
-            host.graphics
-                .frame
-                .tag(first, crate::EffectLayer::OriginalBody);
+            host.graphics.frame.tag(
+                first,
+                if player.is_some() {
+                    crate::EffectLayer::OriginalBody
+                } else {
+                    crate::EffectLayer::OriginalPatrolBody
+                },
+            );
         }
     }
     ram.write(address, bytes_of(&model))?;

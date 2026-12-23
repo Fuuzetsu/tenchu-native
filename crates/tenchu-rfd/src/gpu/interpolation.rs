@@ -14,7 +14,7 @@ struct Rig {
 
 impl Rig {
     fn read(d: &Draw) -> Option<(Self, Mat4)> {
-        if d.layer == crate::EffectLayer::OriginalBody {
+        if d.layer.original_body() {
             return None;
         }
         let (p, _) = d.skin.as_ref()?;

@@ -25,6 +25,35 @@ fn profile(kind: u8) -> String {
 }
 
 impl Catalog {
+    pub fn darkness_bodies(&mut self, library: &crate::visuals::appearance::library::Library) {
+        self.actors.retain(|entry| entry.id.starts_with("rfd:"));
+        let native = self.actors.len();
+        for body in &library.bodies {
+            let Some(character) = &body.character else {
+                continue;
+            };
+            let group = Group::of(character.kind);
+            if !matches!(group, Group::Guards | Group::Bosses)
+                || body.parts.len() != 15
+                || !body
+                    .parts
+                    .iter()
+                    .flat_map(|part| &part.geometry)
+                    .any(|g| !g.faces.is_empty())
+            {
+                continue;
+            }
+            self.actors.push(Entry {
+                id: body.id.clone(),
+                name: body.name.clone(),
+                group,
+                player: false,
+                enemy: true,
+            });
+        }
+        self.actors[native..].sort_by(|a, b| a.id.cmp(&b.id));
+    }
+
     pub fn darkness() -> Self {
         let source = Source::Darkness;
         let heroes = Hero::ALL.into_iter().map(|hero| Entry {
@@ -57,6 +86,25 @@ impl Catalog {
 }
 
 impl Run {
+    pub fn darkness_bodies(&self, catalog: &Catalog) -> [Option<String>; 128] {
+        let pool = self.document.enemies(catalog);
+        std::array::from_fn(|index| {
+            if self.document.rules.enemies == Enemies::Original || pool.is_empty() {
+                return None;
+            }
+            let index = if self.document.rules.enemies == Enemies::Uniform {
+                0
+            } else {
+                index
+            };
+            let entry = pool[self
+                .document
+                .random(self.round, "enemy", index as u32)
+                .index(pool.len())];
+            (!entry.id.starts_with("rfd:guard:")).then(|| entry.id.clone())
+        })
+    }
+
     pub fn darkness(&self, catalog: &Catalog) -> Result<(Plan, Mission, Challenge)> {
         if catalog.source != Source::Darkness {
             return Err("Open the RFD randomizer first.".into());
@@ -70,13 +118,14 @@ impl Run {
         };
         let rules = &self.document.rules;
         let random = |domain, index: usize| self.document.random(self.round, domain, index as u32);
+        let enemies = self.document.enemies(catalog);
         let profiles = if rules.enemies == Enemies::Original {
             Vec::new()
         } else {
             GUARDS
                 .iter()
                 .map(|&(kind, _, _)| kind)
-                .filter(|&kind| !rules.enemy_pool.blocked.contains(&profile(kind)))
+                .filter(|&kind| enemies.iter().any(|entry| entry.id == profile(kind)))
                 .collect()
         };
         let pool: Vec<_> = self
@@ -132,6 +181,45 @@ mod tests {
     use super::*;
     use crate::randomizer::{Document, Player, Range, Stages};
     use std::collections::BTreeSet;
+
+    #[test]
+    fn connected_enemy_pools_preserve_old_seeds_and_roundtrip_mixed_bodies() -> Result<()> {
+        use crate::randomizer::sources::Game;
+        let mut catalog = Catalog::darkness();
+        let mut run = Run::new(Document::for_source(Source::Darkness));
+        let original = run.darkness(&catalog)?;
+        for id in ["disc:32", "tenchu2-jp:yoriki"] {
+            catalog.actors.push(Entry {
+                id: id.into(),
+                name: id.into(),
+                group: Group::Guards,
+                player: false,
+                enemy: true,
+            });
+        }
+        assert_eq!(run.darkness(&catalog)?, original);
+        assert!(run.darkness_bodies(&catalog).iter().all(Option::is_none));
+        run.document.sources.enemies = Some([Game::T1, Game::T2].into());
+        run.document.rules.enemies = Enemies::Mixed;
+        let bodies = run.darkness_bodies(&catalog);
+        assert_eq!(bodies.iter().flatten().collect::<BTreeSet<_>>().len(), 2);
+        assert_eq!(
+            Run::import(&run.export())?.darkness_bodies(&catalog),
+            bodies
+        );
+        assert!(run.darkness(&catalog)?.2.profiles.is_empty());
+        run.document.rules.pickups = !run.document.rules.pickups;
+        assert_eq!(run.darkness_bodies(&catalog), bodies);
+        run.document.rules.enemies = Enemies::Uniform;
+        assert!(
+            run.darkness_bodies(&catalog)
+                .iter()
+                .all(|body| body == &bodies[0])
+        );
+        run.document.rules.enemies = Enemies::Original;
+        assert!(run.darkness_bodies(&catalog).iter().all(Option::is_none));
+        Ok(())
+    }
 
     #[test]
     fn only_tesshu_rolls_the_bamboo_gun() -> Result<()> {

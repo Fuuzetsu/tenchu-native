@@ -69,6 +69,32 @@ impl Discs {
 }
 
 impl Cast {
+    pub(super) fn randomizer_catalog(&self) -> crate::randomizer::Catalog {
+        let mut catalog = crate::randomizer::Catalog::darkness();
+        if let Some(discs) = &self.discs {
+            catalog.darkness_bodies(&discs.library);
+        }
+        catalog
+    }
+
+    pub(super) fn dress_patrols(&self, game: &mut Game, bodies: &[Option<String>]) -> Result<()> {
+        for (slot, id) in bodies.iter().enumerate() {
+            let Some(id) = id else { continue };
+            let body = self
+                .discs
+                .as_ref()
+                .and_then(|discs| discs.library.get(id))
+                .ok_or_else(|| {
+                    format!(
+                        "Connect the {} disc for enemy model {id}.",
+                        Source::of(id).name()
+                    )
+                })?;
+            game.set_playstation_patrol_body(slot, id, &body.parts, &body.vram)?;
+        }
+        Ok(())
+    }
+
     pub(super) fn load(&mut self, menu: &mut Menu, wait: bool) {
         if self.discs.is_some() {
             return;

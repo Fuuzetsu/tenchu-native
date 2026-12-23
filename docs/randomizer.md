@@ -45,8 +45,13 @@ original pools. Exclusions still apply within each selected pool.
 
 Native T2 uses Gaisen as the bridge for T3 imports. Connect both discs for
 those combinations. Browser play has no secondary disc imports. The dedicated
-RFD campaign uses its own missions and guard profiles and can filter its
-items by game. For mixed maps or guards, open F7 in T1 or native T2.
+RFD campaign uses its own missions. Its **Enemy games** choices add compatible
+T1/T2 humanoid bodies from connected discs to ordinary RFD patrols. RFD still
+supplies their AI, attacks, weapons, routes and loot; bosses, scripted actors,
+civilians and animals keep their roles. Native guard replacements use profiles
+already present in that layout and difficulty. Original graphics keeps the
+seed's enemy selection. RFD can also filter items by game. For mixed maps, open
+F7 in T1 or native T2.
 
 To play a roll with friends, [host a co-op room from an active run](network-multiplayer.md#randomized-co-op).
 

@@ -231,6 +231,7 @@ simulation! {
     pub(crate) movie_keys: u16,
     pub tools: crate::tools::Tools,
     pub(crate) outfits: [crate::model::outfit::Outfit; 2],
+    pub(crate) patrol_outfits: std::collections::BTreeMap<String, crate::model::outfit::Outfit>,
     pub(crate) camera_banks: crate::camera::Banks,
     pub(crate) navigation: crate::camera::Navigation,
 }
@@ -259,6 +260,7 @@ impl<S: ReadAt> Host<S> {
             preview: None,
             loading_screen: None,
             outfits: Default::default(),
+            patrol_outfits: Default::default(),
             camera_banks: Default::default(),
             navigation: Default::default(),
             files: Files::open(disc)?,
@@ -334,6 +336,9 @@ impl<S: ReadAt> Host<S> {
         repeat: u32,
     ) -> Result<()> {
         for outfit in &mut self.outfits {
+            outfit.prepare(ram, &mut self.graphics)?;
+        }
+        for outfit in self.patrol_outfits.values_mut() {
             outfit.prepare(ram, &mut self.graphics)?;
         }
         self.trails.begin(self.animals.beetle());

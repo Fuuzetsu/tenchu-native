@@ -10798,3 +10798,16 @@ Paper-lantern transmission reuses the shared renderer's source-size rule from
 and directional shadow passes remain occluders. Original presets retain retail
 tracks and lighting. The capture fixtures are isolated presentation checks,
 not ordinary-play parity validation.
+
+## RFD seeded PlayStation patrol bodies (2026-12-23)
+
+Reuses the port's connected-disc character library, PlayStation-to-S4 outfit
+converter and source-joint dressing path. Seeded assignments use the existing
+randomizer domains and challenge placement eligibility. No source code or game
+assets are imported into Git. The native RFD actor still owns AI, collision,
+weapons, attacks, routes and loot. Borrowed meshes use a separate cloth RNG and
+are captured with the existing checkpoint state. They are gameplay selections,
+so the Original graphics comparison retains them. Existing native-only seeds
+retain their pool and ordering. Modern presets need no change; the feature is
+discoverable in F7's Enemy games choices. Validation uses isolated optional-mode
+fixtures, not ordinary-play parity.

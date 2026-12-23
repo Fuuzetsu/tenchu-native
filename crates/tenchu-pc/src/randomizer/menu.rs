@@ -492,7 +492,7 @@ impl Editor {
             ],
         );
         let sources = &mut self.setup.document.sources;
-        if !catalog.source.darkness() && r.enemies != Enemies::Original {
+        if r.enemies != Enemies::Original {
             games(
                 ui,
                 "Enemy games",
@@ -506,12 +506,14 @@ impl Editor {
                         .count()
                 },
             );
-            ui.weak("T3 supplies compatible humanoid guards. AI and weapons use the host’s guard types.");
+            if !catalog.source.darkness() {
+                ui.weak("T3 supplies compatible humanoid guards. AI and weapons use the host’s guard types.");
+            }
         }
         range(ui, "Enemy HP (%)", &mut r.enemy_health, 1, 400);
         ui.checkbox(&mut r.random_facing, "Randomize starting facing");
         if catalog.source.darkness() {
-            ui.weak("Only ordinary patrols change. Each replacement uses a guard profile present in this layout and difficulty. Bosses, events, civilians, animals, routes and loot keep their original roles. If no allowed profile is present, guards keep their original bodies.");
+            ui.weak("Connected T1/T2 humanoid bodies use RFD guard AI, weapons and attacks. Native replacements use profiles present in this layout and difficulty. Only ordinary patrols change: bosses, events, civilians, animals, routes and loot keep their roles. Connect discs in F6 to add bodies.");
             ui.separator();
             pool(
                 ui,
@@ -576,7 +578,7 @@ impl Editor {
             }
             ui.weak("Connect more discs in F6. Imported T2 and T3 maps are sandboxes. Use Next roll in F7 to move on.");
         } else {
-            ui.weak("For mixed stages, enemies and network play, start the randomizer in T1 or native T2.");
+            ui.weak("RFD runs use RFD maps. Choose connected T1/T2 bodies in Enemy games; they retain RFD guard behavior.");
         }
         let stages = || {
             catalog

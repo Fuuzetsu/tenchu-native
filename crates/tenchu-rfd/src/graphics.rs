@@ -94,6 +94,14 @@ pub enum EffectLayer {
     DistantDoor(u8),
     Glyph,
     HeatHaze,
+    PatrolOutfit,
+    OriginalPatrolBody,
+}
+
+impl EffectLayer {
+    pub(crate) fn original_body(self) -> bool {
+        matches!(self, Self::OriginalBody | Self::OriginalPatrolBody)
+    }
 }
 
 pub(crate) type Effects = Vec<(std::ops::Range<u32>, EffectLayer)>;

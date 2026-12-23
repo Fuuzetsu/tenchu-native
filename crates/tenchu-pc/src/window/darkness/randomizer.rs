@@ -94,6 +94,8 @@ impl Session {
                 self.end_randomizer();
             }
         } else {
+            self.cast.load(&mut self.panel, true);
+            self.randomizer.catalog = self.cast.randomizer_catalog();
             self.randomizer.editor.open = true;
             self.panel.open = false;
             self.panel.campaigns.open = false;
@@ -129,9 +131,13 @@ impl Session {
     }
 
     pub(super) fn start_roll(&mut self, run: Run) -> Result<()> {
+        self.cast.load(&mut self.panel, true);
+        self.randomizer.catalog = self.cast.randomizer_catalog();
         let (plan, mission, rules) = run.darkness(&self.randomizer.catalog)?;
         let mut game = self.title_game(None)?;
         game.start_challenge(mission, rules)?;
+        self.cast
+            .dress_patrols(&mut game, &run.darkness_bodies(&self.randomizer.catalog))?;
         self.stop_preview();
         let old = std::mem::replace(&mut self.game, game);
         if self.randomizer.previous.is_none() {

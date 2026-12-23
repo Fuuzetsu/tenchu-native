@@ -70,7 +70,7 @@ impl Weapon {
 
     /// Legacy mesh draws use an exact change of basis on the model matrix.
     pub fn submitted(&self, draw: &Draw) -> bool {
-        if draw.layer == crate::EffectLayer::OriginalBody
+        if draw.layer.original_body()
             || !matches!(draw.device.shader, 0x1006..=0x1008)
             || draw.device.target != 0
             || draw.primitive != 5

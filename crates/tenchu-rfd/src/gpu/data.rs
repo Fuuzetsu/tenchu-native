@@ -374,7 +374,9 @@ impl Batch {
             .extend_from_slice(bytemuck::bytes_of(&uniforms));
         self.records.push(Record {
             pipeline,
-            caster: pipeline.lit && scenery.water.is_none(),
+            caster: pipeline.lit
+                && scenery.water.is_none()
+                && draw.layer != crate::EffectLayer::OriginalPatrolBody,
             bindings,
             streams,
             indices: start..indices.len() as u32,

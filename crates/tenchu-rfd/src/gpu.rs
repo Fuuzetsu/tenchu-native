@@ -659,6 +659,7 @@ impl Renderer {
                     || (d.culled && self.options.camera.is_none())
                     || (self.original_bodies && d.layer == crate::EffectLayer::Outfit)
                     || (!self.original_bodies && d.layer == crate::EffectLayer::OriginalBody)
+                    || d.layer == crate::EffectLayer::OriginalPatrolBody
                     || (d.background && self.sky.is_some() && sky_start.is_some() && id == 0)
                     || (self.options.replace_weather
                         && d.layer == crate::EffectLayer::Precipitation)

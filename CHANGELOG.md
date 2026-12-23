@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **RFD Randomizer → Enemy games** can mix connected T1/T2 humanoid bodies
+  with native guards on RFD maps. Imported bodies keep RFD AI, attacks and
+  weapons. Only ordinary patrols change; story roles and existing seeds remain.
 - **Return from Darkness** keeps loaded buildings visible to free and smoothed
   cameras when the original game camera looks away. Modern shadows can also use
   those offscreen walls as occluders.

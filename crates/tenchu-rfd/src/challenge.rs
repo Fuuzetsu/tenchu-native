@@ -106,6 +106,7 @@ impl<S: ReadAt> Game<S> {
             mission,
             rules,
             overrides: Vec::new(),
+            bodies: Vec::new(),
         }));
         Ok(())
     }
@@ -120,6 +121,7 @@ pub(crate) struct Active {
     mission: Mission,
     pub rules: Challenge,
     overrides: Vec<Option<Replacement>>,
+    pub(crate) bodies: Vec<Option<String>>,
 }
 
 #[derive(Copy, Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -142,6 +144,11 @@ impl Placement {
 }
 
 impl Active {
+    pub(crate) fn body(&self, index: usize) -> Option<&str> {
+        self.overrides.get(index)?.as_ref()?;
+        self.bodies.get(index)?.as_deref()
+    }
+
     fn plan(&mut self, ram: &Memory<'_>, layout: u32, count: u32) -> Result<()> {
         let mut profiles = Vec::new();
         let mut placed = Vec::new();
@@ -250,6 +257,7 @@ mod tests {
             mission: Mission::default(),
             rules: rules(),
             overrides: Vec::new(),
+            bodies: Vec::new(),
         };
         let slot = Placement {
             profile: [46, 23],
@@ -292,6 +300,12 @@ mod tests {
         );
         assert_eq!(active.guard_health(0, 70.), 87.5);
         assert_eq!(active.guard_health(3, 70.), 70.);
+        active.bodies = vec![Some("disc:32".into()); layout.len()];
+        assert_eq!(active.body(0), Some("disc:32"));
+        assert_eq!(active.body(1), Some("disc:32"));
+        for index in 2..layout.len() {
+            assert_eq!(active.body(index), None, "protected placement {index}");
+        }
         Ok(())
     }
 }

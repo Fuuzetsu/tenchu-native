@@ -10,6 +10,37 @@ use tenchu_assets::{
 };
 
 impl<S: ReadAt> Game<S> {
+    /// A challenge's ordinary patrol may borrow a connected disc body. The
+    /// native guard still owns AI, attacks, weapons, routes and story roles.
+    pub fn set_playstation_patrol_body(
+        &mut self,
+        placement: usize,
+        id: &str,
+        parts: &[Part],
+        vram: &Vram,
+    ) -> Result<()> {
+        if placement >= 128 || id.is_empty() || self.host.tools.challenge.is_none() {
+            return Err("Expected a challenge patrol and a PlayStation body ID".into());
+        }
+        if !self.host.patrol_outfits.contains_key(id) {
+            let template = characters::body(self.host.files.disc(), "pl00")?;
+            let outfit = Outfit {
+                name: id.to_owned(),
+                pending: Some(convert(&template, parts, vram)?),
+                ..Default::default()
+            };
+            self.host.patrol_outfits.insert(id.to_owned(), outfit);
+        }
+        let challenge = self.host.tools.challenge.as_mut().unwrap();
+        challenge.bodies.resize(128, None);
+        challenge.bodies[placement] = Some(id.to_owned());
+        Ok(())
+    }
+
+    pub fn patrol_body(&self, placement: usize) -> Option<&str> {
+        self.host.tools.challenge.as_ref()?.body(placement)
+    }
+
     pub fn preview_body(
         &self,
         id: &str,

@@ -140,7 +140,11 @@ impl<S> Host<S> {
         stage: u32,
         [pal, connected, japanese, buffer]: [u32; 4],
     ) -> Result<()> {
-        Display {
+        let layer = self.graphics.queue.layer;
+        if stage != 7 && connected == 0 {
+            self.graphics.queue.layer = crate::EffectLayer::SplitStatus;
+        }
+        let result = Display {
             text: &mut self.graphics.text,
             queue: &mut self.graphics.queue,
             font: &self.files.hud.font,
@@ -148,6 +152,8 @@ impl<S> Host<S> {
             ram,
             buffer,
         }
-        .status(stage, event, if pal != 0 { 50 } else { 60 }, connected != 0)
+        .status(stage, event, if pal != 0 { 50 } else { 60 }, connected != 0);
+        self.graphics.queue.layer = layer;
+        result
     }
 }

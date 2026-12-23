@@ -153,11 +153,13 @@ impl Overlay {
             && online == 0
             && self.indicator.is_none()
         {
+            let layer = std::mem::replace(&mut queue.layer, super::EffectLayer::SplitDivider);
             queue.rectangle(
                 [[0x7ff0, 0x7900, 0xfff000, 0], [0x8010, 0x8900, 0xfff000, 0]],
                 0x80000000,
                 0,
             );
+            queue.layer = layer;
         }
         let (alpha, color) = self.fade.draw(game & PAUSED != 0);
         if color.is_some() {

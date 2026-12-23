@@ -35,6 +35,72 @@ fn load(path: &Path) -> Result<(Game, [u8; 32])> {
 }
 
 impl Session {
+    pub(super) fn network_view(&self) -> Option<usize> {
+        let client = self.multiplayer.client.as_ref()?;
+        if !client.running() || self.game.state().mode != 3 {
+            return None;
+        }
+        client
+            .assignment
+            .as_ref()
+            .map(|(slot, _)| usize::from(*slot))
+    }
+
+    pub(super) fn network_hud(&self, ctx: &egui::Context) {
+        let Some(slot) = self.network_view() else {
+            return;
+        };
+        if self.multiplayer.open || !self.settings.show_hud || self.debug.photo_mode {
+            return;
+        }
+        let player = self.game.state().players[slot];
+        let rect = ctx.screen_rect();
+        let [x, y, ..] = view::viewport([rect.width() as u32, rect.height() as u32]);
+        egui::Area::new(egui::Id::new("rfd-network-hud"))
+            .anchor(egui::Align2::LEFT_BOTTOM, [x + 18., -y - 18.])
+            .interactable(false)
+            .show(ctx, |ui| {
+                egui::Frame::NONE
+                    .fill(egui::Color32::from_black_alpha(170))
+                    .inner_margin(10.)
+                    .show(ui, |ui| {
+                        ui.label(
+                            egui::RichText::new(format!("Player {}", slot + 1))
+                                .strong()
+                                .color(egui::Color32::WHITE),
+                        );
+                        ui.add(
+                            egui::ProgressBar::new(
+                                (player.health / player.maximum.max(1.)).clamp(0., 1.),
+                            )
+                            .desired_width(180.)
+                            .text(format!(
+                                "{} / {}",
+                                player.health.ceil() as i32,
+                                player.maximum as i32
+                            )),
+                        );
+                        if let Some(&(id, name)) = tenchu_rfd::EQUIPMENT
+                            .iter()
+                            .find(|&&(id, _)| id == player.selected as usize)
+                        {
+                            let count = player.items[id];
+                            ui.label(
+                                egui::RichText::new(format!(
+                                    "{name} · {}",
+                                    if count == 255 {
+                                        "∞".into()
+                                    } else {
+                                        count.to_string()
+                                    }
+                                ))
+                                .color(egui::Color32::WHITE),
+                            );
+                        }
+                    });
+            });
+    }
+
     pub(super) fn open_room(&mut self) {
         self.panel.open = false;
         self.multiplayer = Multiplayer::two_player(Title::Darkness, &self.settings);
@@ -224,6 +290,10 @@ fn two_devices_share_both_split_screen_modes_and_restore_solo_games() -> Result<
         }
         let [a, b] = sessions.each_ref().map(|s| checksum(&s.game));
         assert_eq!(a, b);
+        assert_eq!(
+            sessions.each_ref().map(|s| s.network_view()),
+            [Some(0), Some(1)]
+        );
         let s = sessions[0].game.state();
         assert_eq!(
             (s.mode, s.stage, s.player_ports),

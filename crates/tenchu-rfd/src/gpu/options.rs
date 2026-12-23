@@ -14,6 +14,9 @@ pub enum CollisionView {
 pub struct Options {
     /// Override the primary world view and projection.
     pub camera: Option<glam::Mat4>,
+    /// Present one native split-screen view across the whole render target.
+    /// The caller supplies its full-width camera in `camera`.
+    pub single_view: Option<u8>,
     pub collision: CollisionView,
     pub replace_weather: bool,
     pub replace_tracks: bool,
@@ -47,6 +50,7 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             camera: None,
+            single_view: None,
             collision: CollisionView::Hidden,
             replace_weather: false,
             replace_tracks: false,

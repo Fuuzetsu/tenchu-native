@@ -71,10 +71,12 @@ impl Geometry {
 
 impl Item {
     fn draw(&self, frame: &mut Frame, device: &mut Device) {
-        let layer = if matches!(self.geometry, Geometry::Glyph(_)) {
+        let layer = if matches!(self.geometry, Geometry::Glyph(_))
+            && self.layer == crate::EffectLayer::None
+        {
             Layer::Glyph(self.slot)
         } else {
-            Layer::Hud(self.slot, self.geometry.letterbox())
+            Layer::Hud(self.slot, self.geometry.letterbox(), self.layer)
         };
         match self.blend {
             Blend::Opaque => device.render[59] = 0,

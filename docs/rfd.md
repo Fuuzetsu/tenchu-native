@@ -133,7 +133,8 @@ uses practice mode.
 The Rust runtime reads game data from your disc. It uses a 60 Hz simulation
 and a separate GPU renderer. The desktop and Android launchers support RFD.
 The browser lacks an Xbox disc launcher. Network play connects two copies of
-Tenchu Native using the game's split screen. Xbox Live and dashboard services
+Tenchu Native with an individual full-screen camera on each device; local play
+retains the game's split screen. Xbox Live and dashboard services
 are offline. Gaisen's arena modes and network recordings remain with Gaisen.
 
 Disc-backed checks cover mission entry, local multiplayer, combat scenarios,

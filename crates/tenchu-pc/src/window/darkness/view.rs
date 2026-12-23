@@ -15,6 +15,7 @@ pub(super) struct View {
 }
 
 pub(super) struct Drawing {
+    player_view: Option<usize>,
     pub(super) samples: Vec<u32>,
     gl: bool,
     float_targets: bool,
@@ -84,6 +85,7 @@ impl Drawing {
         let gl = adapter.get_info().backend == wgpu::Backend::Gl;
         let renderer = tenchu_rfd::gpu::Renderer::new(&device, &queue, format, [640, 480], gl);
         Ok(Self {
+            player_view: None,
             samples,
             gl,
             float_targets,
@@ -160,8 +162,25 @@ impl Drawing {
             && g.distant_doors
             && (!g.fog || g.fog_distance > 100 || camera.is_some());
         let pose = environment.poses.sample(game, settings);
-        let camera = camera.or_else(|| pose.as_ref()?.camera(0));
-        let second = pose.as_ref().and_then(|p| p.camera(1));
+        let selected = self
+            .player_view
+            .filter(|&player| player < 2 && game.frame().world_view(320).is_some());
+        let camera = if let Some(player) = selected {
+            game.frame().world_view(player as u32 * 320).map(|view| {
+                let matrix = pose
+                    .as_ref()
+                    .and_then(|p| p.camera(player))
+                    .unwrap_or_else(|| view.matrix());
+                glam::Mat4::from_scale(glam::Vec3::new(0.5, 1., 1.)) * matrix
+            })
+        } else {
+            camera.or_else(|| pose.as_ref()?.camera(0))
+        };
+        let second = if selected.is_some() {
+            camera
+        } else {
+            pose.as_ref().and_then(|p| p.camera(1))
+        };
         self.renderer.show_original_bodies(settings.retro);
         self.renderer.set_pose(pose);
         let daylight = view.and_then(|_| environment.sky.sample(&g.sky, 1.));
@@ -171,6 +190,7 @@ impl Drawing {
             && g.weather.baked_snow
             && g.weather.footprints;
         let options = tenchu_rfd::gpu::Options {
+            single_view: selected.map(|player| player as u8),
             blood: environment.blood.options(&g.blood),
             replace_weather,
             replace_tracks: replace_weather || baked,
@@ -250,13 +270,21 @@ impl Drawing {
             daylight,
             lights: &lights,
             second: view
+                .filter(|_| selected.is_none())
                 .filter(|v| v.viewport[2] == 320)
                 .and_then(|_| game.frame().world_view(320))
                 .map(|v| second.unwrap_or_else(|| v.matrix())),
             tick: game.state().total,
         };
         let primary = view.map(|view| camera.unwrap_or_else(|| view.matrix()));
-        let views = [primary, frame.second];
+        let views = [
+            primary,
+            if selected == Some(1) {
+                camera
+            } else {
+                frame.second
+            },
+        ];
         let decals = self
             .ground
             .prepare(&self.device, game, &environment.blood, &g.blood, views);
@@ -574,6 +602,7 @@ impl View {
         self.gpu
             .renderer
             .set_artwork(session.artwork.active(settings));
+        self.gpu.player_view = session.network_view();
         self.gpu
             .draw(game, &frame.texture, environment, settings, debug, camera)?;
         time.draw.submit += ms(start);
@@ -581,6 +610,7 @@ impl View {
         let input = self.state.take_egui_input(win);
         let output = self.context.run(input, |ctx| {
             if session.multiplayer.active() {
+                session.network_hud(ctx);
                 if let Some(event) = session
                     .multiplayer
                     .show(ctx, || self.state.clipboard_text())
@@ -695,6 +725,7 @@ fn present_mode(vsync: bool) -> wgpu::PresentMode {
 mod tests {
     mod effects;
     mod imports;
+    mod network;
     mod patrols;
     mod scenery;
     use super::*;

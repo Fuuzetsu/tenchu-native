@@ -47,10 +47,14 @@ pub(super) fn geometry(
     let matrix = |i: usize| Mat4::from_cols_array_2d(&state.transforms[i]);
     let mut constants = state.constants;
     let mut projection = matrix(1) * matrix(0) * matrix(6);
-    let camera = match state.viewport[0] {
-        0 => options.camera,
-        320 => pose.and_then(|p| p.camera(1)),
-        _ => None,
+    let camera = if options.single_view.is_some() {
+        options.camera
+    } else {
+        match state.viewport[0] {
+            0 => options.camera,
+            320 => pose.and_then(|p| p.camera(1)),
+            _ => None,
+        }
     };
     let world = state.target == 0 && matrix(1).z_axis.w == 1.;
     if world && let Some(model) = pose.and_then(|p| p.apply(draw, &mut constants)) {
@@ -136,7 +140,11 @@ impl Uniforms {
                 tile_scale = 1. / (units * f32::from(period));
             }
         }
-        let closeup = if options.sharp_text && draw.layer == crate::EffectLayer::Glyph {
+        let closeup = if options.sharp_text
+            && matches!(
+                draw.layer,
+                crate::EffectLayer::Glyph | crate::EffectLayer::SplitStatus
+            ) {
             4
         } else if options.filtering > 0 && texel[..2] == [1.; 2] {
             u32::from(options.magnification)
@@ -185,6 +193,10 @@ impl Uniforms {
                 .unwrap_or_else(|| [fog_color[0], fog_color[1], fog_color[2]].map(|v| v.powf(2.2)));
             [r, g, b, l.weapon_reflections]
         });
+        let mut viewport = state.viewport.map(|v| v as f32);
+        if options.single_view.is_some() && draw.layer == crate::EffectLayer::SplitStatus {
+            viewport[1] += 240.;
+        }
         Self {
             metal,
             breeze: [0.; 4],
@@ -219,7 +231,7 @@ impl Uniforms {
             } else {
                 Mat4::IDENTITY.to_cols_array_2d()
             },
-            viewport: state.viewport.map(|v| v as f32),
+            viewport,
             texel,
             fog: [start, slope, options.haze, options.exposure],
             fog_color,

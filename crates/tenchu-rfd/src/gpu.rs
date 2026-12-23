@@ -428,7 +428,12 @@ impl Renderer {
             let world = !matches!(state.shader, 0x44 | 0x144);
             let mut options = if world {
                 self.options
-            } else if self.options.sharp_text && draw.layer == crate::EffectLayer::Glyph {
+            } else if self.options.sharp_text
+                && matches!(
+                    draw.layer,
+                    crate::EffectLayer::Glyph | crate::EffectLayer::SplitStatus
+                )
+            {
                 Options {
                     sharp_text: true,
                     filtering: 1,
@@ -437,6 +442,7 @@ impl Renderer {
             } else {
                 Options::default()
             };
+            options.single_view = self.options.single_view;
             if matches!(
                 options.blood.style(draw.layer),
                 Some(BloodStyle::OriginalHd | BloodStyle::Modern)
@@ -656,6 +662,12 @@ impl Renderer {
                 }
                 let record = records.next().unwrap();
                 if skip_shade
+                    || (id == 0
+                        && d.device.viewport[2] == 320
+                        && self
+                            .options
+                            .single_view
+                            .is_some_and(|view| d.device.viewport[0] != u32::from(view) * 320))
                     || (d.culled && self.options.camera.is_none())
                     || (self.original_bodies && d.layer == crate::EffectLayer::Outfit)
                     || (!self.original_bodies && d.layer == crate::EffectLayer::OriginalBody)
@@ -671,7 +683,11 @@ impl Renderer {
                     || (overlay.is_none() && self.submerged.binary_search(&index).is_ok())
                     || record.indices.is_empty()
                     || (self.options.hide_cinematic_bars && d.letterbox)
-                    || (self.options.hide_hud && matches!(d.queue_slot, Some(1 | 3 | 8 | 25..=27)))
+                    || (self.options.single_view.is_some()
+                        && d.layer == crate::EffectLayer::SplitDivider)
+                    || (self.options.hide_hud && d.layer == crate::EffectLayer::SplitStatus)
+                    || ((self.options.hide_hud || self.options.single_view.is_some())
+                        && matches!(d.queue_slot, Some(1 | 3 | 8 | 25..=27)))
                 {
                     continue;
                 }
@@ -680,7 +696,13 @@ impl Renderer {
                 if record.pipeline.lit {
                     pass.set_bind_group(3, &self.lighting.as_ref().unwrap().bindings, &[]);
                 }
-                let [x, y, w, h] = record.viewport.map(|v| v as f32);
+                let viewport =
+                    if id == 0 && self.options.single_view.is_some() && record.viewport[2] == 320 {
+                        [0, 0, 640, 480]
+                    } else {
+                        record.viewport
+                    };
+                let [x, y, w, h] = viewport.map(|v| v as f32);
                 let sx = self.size[0] as f32 / 640.;
                 let sy = self.size[1] as f32 / 480.;
                 pass.set_viewport(

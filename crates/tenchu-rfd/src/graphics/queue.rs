@@ -61,6 +61,7 @@ struct Item {
     slot: i32,
     blend: Blend,
     smooth: bool,
+    layer: super::EffectLayer,
 }
 
 #[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
@@ -78,6 +79,7 @@ pub(crate) struct Queue {
     pub(super) size: [u32; 2],
     selected: i32,
     pub(crate) blend: Blend,
+    pub(crate) layer: super::EffectLayer,
 }
 
 impl Default for Queue {
@@ -92,6 +94,7 @@ impl Default for Queue {
             size: [0; 2],
             selected: -1,
             blend: Blend::default(),
+            layer: Default::default(),
         }
     }
 }
@@ -130,6 +133,7 @@ impl Queue {
                 slot,
                 blend,
                 smooth: flags & SMOOTH != 0,
+                layer: self.layer,
             },
         );
         true

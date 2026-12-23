@@ -9,7 +9,7 @@ checks. Each device runs the game locally.
 | --- | --- | --- |
 | Shinobi Gaisen | Shared missions and arena games with a camera per player | Desktop, Android and browser |
 | Japanese Tenchu 2 | Two-player co-op in a mission area with a camera per player | Desktop and Android |
-| [Return from Darkness](rfd.md) | Two-player Co-op or Versus with the original split screen on both devices | Desktop and Android |
+| [Return from Darkness](rfd.md) | Two-player Co-op or Versus with a separate full-screen camera on each device | Desktop and Android |
 
 Use one player per device or game process. Rooms reject players who open a
 different game or build. Version 0.68.0 uses protocol 7. Upgrade a standalone
@@ -104,8 +104,10 @@ Training and single-player campaign progression stay offline.
 
 **RFD** starts in the game's multiplayer menu. Player 1 picks Co-op or Versus.
 Each device uses its first controller or keyboard for the assigned player.
-Both players see the same two views. This uses the disc's local multiplayer
-and Tenchu Native's network service. No Xbox Live account is involved.
+Each device presents its player's camera across the whole game view, with a
+wider lens and a compact health/item display. Local multiplayer retains the
+original split screen. Network play uses Tenchu Native's network service;
+no Xbox Live account is involved.
 
 - Press **F1** during play for room chat, **Restart together**, **Return
   everyone to lobby** and **Leave room**. While the panel is open or the game

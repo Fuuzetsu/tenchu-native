@@ -200,7 +200,7 @@ fn two_player(
 ) -> Option<Event> {
     let mut event = None;
     if title == Title::Darkness {
-        ui.label("Player 1 selects Versus or Co-op. Both screens show the original split view. Each device controls one side.");
+        ui.label("Player 1 selects Versus or Co-op. Each device controls one player with its own full-screen camera.");
     } else {
         ui.label("Co-op · two ninjas share one mission. Each player controls a hero with a separate camera.");
     }

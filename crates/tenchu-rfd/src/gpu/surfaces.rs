@@ -270,7 +270,7 @@ impl Renderer {
         view: View,
         particle_atlas: Option<u32>,
     ) {
-        let views = [
+        let mut views = [
             Some(view),
             if game.state().flags & (1 << 26) != 0 {
                 game.frame().world_view(320)
@@ -278,6 +278,17 @@ impl Renderer {
                 None
             },
         ];
+        if let Some(selected) = self.options.single_view {
+            for (index, view) in views.iter_mut().enumerate() {
+                if index == usize::from(selected) {
+                    if let Some(view) = view {
+                        view.viewport = [0, 0, 640, 480];
+                    }
+                } else {
+                    *view = None;
+                }
+            }
+        }
         if let (Some(particles), Some(atlas)) = (&mut self.particles, particle_atlas) {
             let atlas = self
                 .images
@@ -316,7 +327,11 @@ impl Renderer {
         );
         drawing.middle = drawing.mesh.len();
         if let Some(right) = views[1] {
-            let camera = self.pose.as_ref().and_then(|p| p.camera(1));
+            let camera = if self.options.single_view.is_some() {
+                self.options.camera
+            } else {
+                self.pose.as_ref().and_then(|p| p.camera(1))
+            };
             drawing.append(game, camera.unwrap_or_else(|| right.matrix()), 1);
         }
         drawing.draw(device, queue, encoder, &self.images[&0], views, None);

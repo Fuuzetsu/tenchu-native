@@ -10811,3 +10811,17 @@ so the Original graphics comparison retains them. Existing native-only seeds
 retain their pool and ordering. Modern presets need no change; the feature is
 discoverable in F7's Enemy games choices. Validation uses isolated optional-mode
 fixtures, not ordinary-play parity.
+
+## RFD individual network views (2026-12-23)
+
+The renderer selects the assigned native world viewport and expands its lens
+and viewport to the full game picture. Camera motion still comes from the
+source camera controller and display-pose interpolation. Source draw records,
+controller input and game state are unchanged. Ground marks use the selected
+view's projection and viewport; optional sky and post effects use one camera.
+The client HUD reads health and the selected item from its own public Player
+snapshot. The split divider is tagged in the queue and omitted from individual
+views; tagged source clocks/counters move to the top and follow HUD visibility.
+Local multiplayer retains the original split-screen rendering.
+No source or asset imports. This is a room presentation choice, independent of
+Original/Modern presets; the network menu and guide explain it.

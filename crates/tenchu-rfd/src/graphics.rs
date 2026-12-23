@@ -96,6 +96,8 @@ pub enum EffectLayer {
     HeatHaze,
     PatrolOutfit,
     OriginalPatrolBody,
+    SplitDivider,
+    SplitStatus,
 }
 
 impl EffectLayer {
@@ -292,7 +294,7 @@ pub(crate) enum Layer {
     World,
     Sky,
     Movie,
-    Hud(i32, bool),
+    Hud(i32, bool, EffectLayer),
     Glyph(i32),
 }
 
@@ -328,7 +330,7 @@ impl Frame {
         }
         let (queue_slot, letterbox, effect) = match layer {
             Layer::Glyph(slot) => (Some(slot), false, EffectLayer::Glyph),
-            Layer::Hud(slot, bar) => (Some(slot), bar, EffectLayer::None),
+            Layer::Hud(slot, bar, effect) => (Some(slot), bar, effect),
             _ => (None, false, EffectLayer::None),
         };
         self.commands.push(Command::Draw(Box::new(Draw {

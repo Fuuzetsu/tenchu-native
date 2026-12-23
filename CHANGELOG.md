@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.69.2 — 2026-12-23
+
 - **RFD HD artwork v4** adds a redrawn health HUD with a detailed moon
   medallion and bronze dragon frame. Update it from **F1 → Visual assets**.
 

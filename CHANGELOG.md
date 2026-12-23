@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.70.1 — 2026-12-23
+
 - Return from Darkness Story co-op now checks the player using a key, approaching
   a door or entering a crawlspace. Partners can unlock Echigoya Estate without
   Player 1 standing nearby.

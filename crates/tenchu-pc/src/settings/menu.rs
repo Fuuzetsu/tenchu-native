@@ -314,6 +314,7 @@ pub enum Item {
     WitnessedKillReinforcements,
     ReinforcementLimit,
     RfdFastLoading,
+    RfdUnlockMultiplayer,
     CutsceneSpeed,
     Screenshot,
     ResetTweaks,
@@ -3172,6 +3173,12 @@ pub fn rows_for(
         }
     };
     if xbox && page == Page::Simulation {
+        entries.push((
+            Item::RfdUnlockMultiplayer,
+            "Unlock multiplayer stages",
+            on(s.rfd_unlock_multiplayer),
+            "Unlock every local co-op and versus stage. Use F6 or choose Multiplayer with one controller to play them solo on a single screen. Campaign saves stay unchanged.",
+        ));
         entries.push((
             Item::RfdFastLoading,
             "Fast stage loading",

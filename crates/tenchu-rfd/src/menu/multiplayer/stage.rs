@@ -18,6 +18,14 @@ fn move_stage(mut cursor: usize, previous: usize, directions: u16, progress: &Pr
     cursor
 }
 
+impl Progress {
+    pub(super) fn unlock_stages(&mut self) {
+        for row in &mut self.extra {
+            row.rank[0] = row.rank[0].max(0);
+        }
+    }
+}
+
 impl Menu {
     fn ranks(&mut self, progress: &Progress) {
         for (tile, row) in self.tiles[7..13].iter_mut().zip(&progress.extra) {
@@ -44,11 +52,14 @@ impl Menu {
     fn preview<S: ReadAt>(&mut self, t: &mut Tick<'_, '_, S>) -> Result<()> {
         let [first, second] = &mut t.input.pad;
         if first.codes & super::super::ALL_MISSIONS != 0 {
-            for row in &mut t.progress.extra {
-                row.rank[0] = row.rank[0].max(0);
-            }
+            t.progress.unlock_stages();
             first.codes &= !super::super::ALL_MISSIONS;
             t.ram.write(t.input.progress, bytes_of(&t.progress))?;
+        }
+        // The offline unlock can be switched off while this screen is open.
+        if t.progress.extra[self.cursor[0]].rank[0] < 0 {
+            self.cursor[0] = 0;
+            self.previous[0] = 0;
         }
         self.ranks(&t.progress);
         let keys = Keys {
@@ -193,11 +204,64 @@ impl Menu {
 mod tests {
     use super::*;
     #[test]
+    #[ignore = "requires TENCHU_RFD_DISC"]
+    fn unlocked_local_pairs_can_play_the_last_stage_without_changing_ranks() -> Result<()> {
+        use crate::{Game, fixtures, tests::disc};
+        for coop in [false, true] {
+            let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+            game.advance_to_title()?;
+            game.set_multiplayer_unlocked(true);
+            let mut checked = false;
+            for tick in 0..3200 {
+                let state = *game.state();
+                if state.playing() {
+                    break;
+                }
+                let mut pads = fixtures::split_pads(&state, tick, coop);
+                if let Some(menu) = &game.host.multiplayer
+                    && menu.screen == Screen::Stage
+                    && matches!(menu.phase, 10 | 11)
+                {
+                    pads = [Pad::default(); 2];
+                    if menu.cursor[0] == 5 && !checked {
+                        game.set_multiplayer_unlocked(false);
+                        game.tick([Some(pads[0]), Some(pads[1]), None, None])?;
+                        assert_eq!(game.host.multiplayer.as_ref().unwrap().cursor[0], 0);
+                        game.set_multiplayer_unlocked(true);
+                        checked = true;
+                        continue;
+                    }
+                    if tick % 20 == 0 {
+                        pads[0].buttons = if menu.cursor[0] == 5 {
+                            Pad::A
+                        } else {
+                            Pad::DOWN
+                        };
+                    }
+                }
+                game.tick([Some(pads[0]), Some(pads[1]), None, None])?;
+                assert!(!game.take_solo_request());
+            }
+            assert!(checked && game.state().playing());
+            assert_eq!(game.state().stage, if coop { 21 } else { 11 });
+            assert_eq!(game.state().player_ports, [0, 1]);
+        }
+        Ok(())
+    }
+
+    #[test]
     fn stage_gaps_and_endpoints() {
         let mut progress = Progress::default();
         progress.extra[3].rank[0] = 1;
         assert_eq!(move_stage(0, 0, Pad::DOWN, &progress), 3);
         assert_eq!(move_stage(3, 3, Pad::DOWN, &progress), 3);
         assert_eq!(move_stage(3, 3, Pad::UP, &progress), 0);
+        let mut unlocked = progress;
+        unlocked.unlock_stages();
+        for row in 1..6 {
+            assert_eq!(move_stage(row - 1, row - 1, Pad::DOWN, &unlocked), row);
+        }
+        assert_eq!(unlocked.extra[3].rank[0], 1);
+        assert_eq!(move_stage(0, 0, Pad::DOWN, &progress), 3);
     }
 }

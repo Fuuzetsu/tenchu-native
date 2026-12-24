@@ -72,7 +72,7 @@ impl Scene {
         self.model[4] != 0
     }
     fn effects(&self, character: u8) -> u32 {
-        if self.split() {
+        if self.split() || campaign::multiplayer(self.stage) {
             return SPECIAL;
         }
         match self.stage {
@@ -302,7 +302,7 @@ impl<S: ReadAt> Host<S> {
                         .as_ref()
                         .and_then(|a| a.config.mission)
                         .map_or(original, |m| m.hero as u8),
-                    s.split(),
+                    s.split() || campaign::multiplayer(s.stage),
                     player.min(1),
                 )?;
                 set_start(ram, a, at)?;

@@ -581,3 +581,5 @@ fn estate_hive_wakes_and_targets_a_separated_partner() -> Result<()> {
     assert_eq!(s.ram.read::<u32>(hive)?, call::WAIT_FOR_HIVE);
     Ok(())
 }
+
+mod solo;

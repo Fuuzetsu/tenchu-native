@@ -138,7 +138,7 @@ impl<S: ReadAt> Loader<'_, '_, S> {
         for group in ["always.con", "always1_E.con", "always2_E.con"] {
             self.host.release_group(self.ram, group)?;
         }
-        if (s.models.split != 0) == (20..=25).contains(&s.stage)
+        if (s.models.split == 0 || (20..=25).contains(&s.stage))
             && let Some(art) = loading_art(s.stage, s.models.layout)
         {
             self.host.release_group(self.ram, &art)?;

@@ -91,7 +91,22 @@ impl<S> Host<S> {
             ram.write(actor + 1172, &[0; 8])?;
             ram.write(actors + 4 * i, bytes_of(&actor))?;
         }
-        ram.write(actors + COUNT, bytes_of(&[count as i16; 2]))
+        ram.write(actors + COUNT, bytes_of(&[count as i16; 2]))?;
+        // Empty versus arenas need an opponent in single-player practice.
+        // Use the guard profile already loaded by the other versus arenas.
+        if count == 0
+            && matches!(setup.stage, 10..=15)
+            && ram.read::<u32>(self.layout.flags)? & 0x0400_0000 == 0
+        {
+            let [x, y, z, yaw] = self
+                .files
+                .objectives
+                .starts
+                .lookup(setup.stage, 0, true, 1)?;
+            let actor = self.spawn_profile(ram, 46, 23, [x, y, z, 1.], yaw)?;
+            self.tools.mark(ram, actor, true)?;
+        }
+        Ok(())
     }
 
     fn allocate_enemy(

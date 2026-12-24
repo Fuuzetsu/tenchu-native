@@ -99,11 +99,13 @@ impl Stage {
             if code == BUNDLE {
                 let late = self.split == 0 && self.stage >= 28;
                 let stage = if late { self.stage - 28 } else { self.stage };
-                let hero = if self.split != 0 || self.hero > 2 {
-                    0
-                } else {
-                    self.hero as usize
-                };
+                let hero =
+                    if self.split != 0 || self.hero > 2 || crate::campaign::multiplayer(self.stage)
+                    {
+                        0
+                    } else {
+                        self.hero as usize
+                    };
                 let choices = missions.bundle(hero, stage, late)?;
                 code = choices[rng.below(5) as usize];
                 count = count.wrapping_add(rng.below(2) as u16);

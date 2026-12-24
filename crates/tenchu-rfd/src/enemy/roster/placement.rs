@@ -173,34 +173,47 @@ impl<S> Host<S> {
         heading: f32,
     ) -> Result<u32> {
         let l = self.layout;
-        let count = ram.read::<i16>(l.actors + COUNT)?;
-        if count >= 128 {
-            return Err("All Xbox actor slots are in use.".into());
-        }
         let kind = ram.read::<u32>(source + 816)?;
         for index in 0..=112 {
             if ram.read::<u32>(l.actor_types + 4 * index)? != kind {
                 continue;
             }
-            let scene = Scene {
-                stage: ram.read::<u16>(l.stage)?.into(),
-                actors: l.actors,
-                types: l.actor_types,
-                update: l.update_enemy,
-                normal: l.enemy,
-                alternate: l.draw_enemy,
-                debug: l.debug_text,
-                difficulty: ram.read::<i8>(l.difficulty)? as u32,
-                layout: 0,
-                index,
-                position: 0,
-                id: ram.read::<u16>(source + 1222)?.into(),
-                heading,
-            };
-            if self.spawn_at(ram, 0, scene, Some(point))? != 0 {
-                return ram.read(l.actors + 4 * count as u32);
-            }
-            break;
+            let id = ram.read::<u16>(source + 1222)?.into();
+            return self.spawn_profile(ram, index, id, point, heading);
+        }
+        Err("This enemy type cannot be placed here.".into())
+    }
+
+    pub(super) fn spawn_profile(
+        &mut self,
+        ram: &mut Memory<'_>,
+        index: u32,
+        id: u32,
+        point: [f32; 4],
+        heading: f32,
+    ) -> Result<u32> {
+        let l = self.layout;
+        let count = ram.read::<i16>(l.actors + COUNT)?;
+        if count >= 128 {
+            return Err("All Xbox actor slots are in use.".into());
+        }
+        let scene = Scene {
+            stage: ram.read::<u16>(l.stage)?.into(),
+            actors: l.actors,
+            types: l.actor_types,
+            update: l.update_enemy,
+            normal: l.enemy,
+            alternate: l.draw_enemy,
+            debug: l.debug_text,
+            difficulty: ram.read::<i8>(l.difficulty)? as u32,
+            layout: 0,
+            index,
+            position: 0,
+            id,
+            heading,
+        };
+        if self.spawn_at(ram, 0, scene, Some(point))? != 0 {
+            return ram.read(l.actors + 4 * count as u32);
         }
         Err("This enemy type cannot be placed here.".into())
     }

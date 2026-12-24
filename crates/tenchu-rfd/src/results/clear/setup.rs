@@ -27,18 +27,19 @@ pub(super) fn start<S>(
     [stage, layout, guest, hooks]: [u32; 4],
 ) -> Result<u32> {
     let h = ram.read::<Hooks>(hooks)?;
-    let versus = matches!(stage, 10..=15);
+    let versus = matches!(stage, 10..=15) && ram.read::<u32>(host.layout.flags)? & 0x0400_0000 != 0;
     let callback = match (stage, layout) {
         (1 | 7..=9, 2) => 0,
         (0..=9 | 16 | 17 | 26 | 28..=30, _) => h.solo,
-        (10..=15, _) => h.versus,
+        (10..=15, _) if versus => h.versus,
+        (10..=15, _) => h.cooperative,
         (20..=25, _) if guest != 0 => h.guest,
         (20..=25, _) => h.cooperative,
         _ => 0,
     };
     let alternate = match (stage, layout) {
         (7, 1) => h.clock,
-        (10..=15, _) => h.versus_clock,
+        (10..=15, _) if versus => h.versus_clock,
         (20, _) => h.stopwatch,
         (22, _) => h.score,
         (23, _) => h.collection,

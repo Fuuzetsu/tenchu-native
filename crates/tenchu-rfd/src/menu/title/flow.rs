@@ -64,6 +64,9 @@ impl<S: ReadAt> Tick<'_, '_, S> {
                     self.choose(1, 1)?;
                     self.action = SPACE_WARNING;
                 }
+                1 if self.host.tools.unlock_multiplayer && !self.host.input.has_pair() => {
+                    self.host.tools.solo_requested = true;
+                }
                 1 => {
                     if !self.japanese {
                         self.menu.result = 1;
@@ -102,6 +105,7 @@ impl<S: ReadAt> Tick<'_, '_, S> {
     }
 
     fn choose_players(&mut self, rest: u32, display: i8) -> Result<()> {
+        self.pair = self.host.input.has_pair();
         for mask in [Pad::UP, Pad::DOWN] {
             if self.input.directions & u32::from(mask) != 0 {
                 self.menu.cursor ^= 1;

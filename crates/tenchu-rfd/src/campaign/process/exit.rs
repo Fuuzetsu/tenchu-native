@@ -9,7 +9,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                     (0, 2) | (9, 1) => callback(op::ShowCredits),
                     (17, _) => callback(op::PlayEnding),
                     (0..=16 | 18 | 20..=26 | 28..=30, _) => {
-                        if self.split()? {
+                        if self.split()? || crate::campaign::multiplayer(w.stage) {
                             callback(op::CoopRoute)
                         } else {
                             callback(op::ResultsRoute)

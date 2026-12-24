@@ -237,7 +237,13 @@ impl Session {
         };
         let mut game = self.title_game(save)?;
         if let Some(mission) = selection {
-            game.start_mission(mission)?;
+            if self.settings.rfd_unlock_multiplayer
+                && tenchu_rfd::campaign::multiplayer_stage(mission.stage).is_some()
+            {
+                game.start_solo_multiplayer(mission)?;
+            } else {
+                game.start_mission(mission)?;
+            }
         }
         self.replace_game(game, selection.is_some());
         Ok(())
@@ -582,6 +588,8 @@ impl Session {
         if self.update_preview(elapsed) {
             return Ok(());
         }
+        self.game
+            .set_multiplayer_unlocked(self.settings.rfd_unlock_multiplayer);
         let blocked = self.randomizer.open() || self.launcher || self.panel.open || !self.focused;
         let waiting = self.holding_death();
         let frozen = waiting && !self.settings.live_death_scene;
@@ -678,6 +686,12 @@ impl Session {
                 self.play_camera(&pads, blocked);
                 self.reports.record(self.game.state(), pads);
                 self.game.tick(pads)?;
+                if self.game.take_solo_request() {
+                    self.quick.open_solo();
+                    self.launcher = true;
+                    self.reset_input();
+                    break;
+                }
             }
             self.tick_environment();
             if self.debug.show_trail && self.game.state().playing() {

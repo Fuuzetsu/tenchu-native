@@ -4,6 +4,9 @@ impl<S: ReadAt> Session<'_, S> {
         let mut i: u32 = 0;
         while i < 2 {
             let a: u32 = self.ram.read::<u32>(data::PLAYER_ACTORS + i * 4)?;
+            if a == 0 {
+                break;
+            }
             self.request(op::PositionPair, [a, index as u32, i, 0])?;
             self.reset_camera_controller(
                 self.ram.read::<u32>(data::CAMERA_CONTROLLERS + i * 4)?,

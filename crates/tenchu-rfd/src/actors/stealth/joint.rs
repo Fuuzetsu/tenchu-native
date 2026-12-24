@@ -147,7 +147,7 @@ impl Actors {
         ram.write(setup.leader, bytes_of(&(leader as i32)))?;
         let lead = setup.players[leader];
         let partner = setup.players[leader ^ 1];
-        if !eligible(ram, partner, victim)? {
+        if partner == 0 || !eligible(ram, partner, victim)? {
             return Ok(0);
         }
         let a = Vec3::from_array(ram.read(lead + 600)?);

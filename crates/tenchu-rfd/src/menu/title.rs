@@ -398,7 +398,7 @@ pub(crate) fn step<S: ReadAt>(
     let now = ram.read(input.clock.frames + 12)?;
     let pressed = ram.read(input.pressed)?;
     let menu = ram.read(task + 32)?;
-    let pair = host.input.has_pair();
+    let pair = host.input.has_pair() || host.tools.unlock_multiplayer;
     let mut tick = Tick {
         host,
         ram,

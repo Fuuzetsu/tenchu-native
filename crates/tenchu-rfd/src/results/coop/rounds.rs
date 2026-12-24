@@ -71,7 +71,7 @@ impl Objective {
     ) -> Result<Cue> {
         let guest = scene.guest != 0;
         if self.phase == 0 {
-            if ram.read::<u32>(scene.players[1] + 796)? & 2 == 0 {
+            if !scene.ready(ram)? {
                 return Ok(Cue::None);
             }
             self.time = 0;
@@ -142,7 +142,7 @@ impl Objective {
             7 => {
                 let down =
                     |actor: u32| -> Result<bool> { Ok(ram.read::<u32>(actor + 800)? & DOWN != 0) };
-                if down(scene.players[0])? || down(scene.players[1])? {
+                if down(scene.players[0])? || scene.players[1] != 0 && down(scene.players[1])? {
                     return Ok(self.verdict(scene, false, 100));
                 }
                 let [first, second] = ram.read::<[u32; 2]>(event + 40)?;

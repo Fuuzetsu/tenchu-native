@@ -28,7 +28,12 @@ pub(crate) fn objective(
         message,
         scratch,
     ] = ram.read::<[u32; 9]>(input)?;
-    if flags & (SUPPRESS | SPLIT) != 0 || mode != 3 || codes & 0x40 != 0 || stage == 28 {
+    if flags & (SUPPRESS | SPLIT) != 0
+        || mode != 3
+        || codes & 0x40 != 0
+        || stage == 28
+        || crate::campaign::multiplayer(stage)
+    {
         return Ok(0);
     }
     let [lo, hi] = ram.read::<[u8; 2]>(message)?;
@@ -223,7 +228,7 @@ impl<S: ReadAt> Tick<'_, '_, S> {
                 return Ok(());
             }
             self.host.input.console.owner = usize::from(pressed[0] & START == 0 && !absent);
-            if !split && io.stage != 26 {
+            if !split && io.stage != 26 && !crate::campaign::multiplayer(io.stage) {
                 self.set_menu(Choosing)?;
             }
         }

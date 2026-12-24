@@ -1,7 +1,7 @@
 use super::Session;
 use crate::{campaign::Action, controls};
 use egui::{Align2, Color32, FontId, RichText, Stroke, vec2};
-use tenchu_rfd::campaign::{Hero, Mission, stage_name};
+use tenchu_rfd::campaign::{Hero, MULTIPLAYER_STAGES, Mission, multiplayer_stage, stage_name};
 use winit::keyboard::KeyCode;
 
 const GOLD: Color32 = Color32::from_rgb(239, 192, 119);
@@ -12,6 +12,7 @@ const INK: Color32 = Color32::from_rgb(24, 20, 22);
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 enum Row {
     Hero,
+    Mode,
     Stage,
     Layout,
     Difficulty,
@@ -23,8 +24,9 @@ enum Row {
     Quit,
 }
 
-const ROWS: [Row; 9] = [
+const ROWS: [Row; 10] = [
     Row::Hero,
+    Row::Mode,
     Row::Stage,
     Row::Layout,
     Row::Difficulty,
@@ -40,6 +42,7 @@ pub(super) struct Launcher {
     mission: Mission,
     cursor: Row,
     pub practicing: bool,
+    unlocked: bool,
 }
 
 fn cycle(index: usize, step: i32, count: usize) -> usize {
@@ -47,17 +50,54 @@ fn cycle(index: usize, step: i32, count: usize) -> usize {
 }
 
 impl Launcher {
+    fn set_unlocked(&mut self, unlocked: bool) {
+        self.unlocked = unlocked;
+        if !unlocked {
+            if multiplayer_stage(self.mission.stage).is_some() {
+                self.mission.stage = self.mission.hero.story()[0];
+            }
+            if self.cursor == Row::Mode {
+                self.cursor = Row::Stage;
+            }
+        }
+    }
+
+    pub(super) fn open_solo(&mut self) {
+        self.set_unlocked(true);
+        self.mission.stage = MULTIPLAYER_STAGES[0][0];
+        self.mission.layout = 0;
+        self.cursor = Row::Stage;
+    }
+
     fn single_layout(&self) -> bool {
         matches!(self.mission.stage, 17 | 26 | 28)
+            || multiplayer_stage(self.mission.stage).is_some()
     }
 
     fn step(&mut self, row: Row, delta: i32) {
         let fixed = self.single_layout();
+        let multiplayer = multiplayer_stage(self.mission.stage);
         let m = &mut self.mission;
         match row {
             Row::Hero => {
                 m.hero = Hero::ALL[cycle(m.hero as usize, delta, 3)];
-                m.stage = m.hero.story()[0];
+                if multiplayer.is_none() {
+                    m.stage = m.hero.story()[0];
+                }
+            }
+            Row::Mode if self.unlocked => {
+                let mode = multiplayer.map_or(0, |(mode, _)| mode + 1);
+                let next = cycle(mode, delta, 3);
+                m.stage = if next == 0 {
+                    m.hero.story()[0]
+                } else {
+                    MULTIPLAYER_STAGES[next - 1][multiplayer.map_or(0, |(_, row)| row)]
+                };
+                m.layout = 0;
+            }
+            Row::Stage if let Some((mode, row)) = multiplayer => {
+                let stages = MULTIPLAYER_STAGES[mode];
+                m.stage = stages[cycle(row, delta, stages.len())];
             }
             Row::Stage => {
                 let extra: &[u8] = if m.hero == Hero::Rikimaru {
@@ -91,6 +131,9 @@ impl Launcher {
             Action::Up | Action::Down => {
                 let i = ROWS.iter().position(|&r| r == self.cursor).unwrap();
                 self.cursor = ROWS[cycle(i, delta, ROWS.len())];
+                if self.cursor == Row::Mode && !self.unlocked {
+                    self.cursor = if delta > 0 { Row::Stage } else { Row::Hero };
+                }
                 if self.cursor == Row::Layout && self.single_layout() {
                     self.cursor = if delta > 0 {
                         Row::Difficulty
@@ -101,7 +144,9 @@ impl Launcher {
             }
             Action::Left | Action::Right => self.step(self.cursor, delta),
             Action::Confirm => match self.cursor {
-                Row::Hero | Row::Stage | Row::Layout | Row::Difficulty => self.step(self.cursor, 1),
+                Row::Hero | Row::Mode | Row::Stage | Row::Layout | Row::Difficulty => {
+                    self.step(self.cursor, 1)
+                }
                 row => return Some(row),
             },
             Action::Start => return Some(Row::Launch),
@@ -192,21 +237,46 @@ impl Launcher {
         );
         ui.add_space(3.);
         self.selector(ui, Row::Hero, "Character", self.mission.hero.name());
+        if self.unlocked {
+            let mode = match multiplayer_stage(self.mission.stage) {
+                Some((0, _)) => "Co-op stages · Solo",
+                Some(_) => "Versus arenas · Solo",
+                None => "Campaign",
+            };
+            self.selector(ui, Row::Mode, "Mode", mode);
+        }
         let m = self.mission;
-        let stage = stage_name(m.stage);
-        let stage = m
-            .hero
-            .story()
-            .iter()
-            .position(|&s| s == m.stage)
-            .map_or_else(|| stage.to_owned(), |i| format!("{:02}   {stage}", i + 1));
-        self.selector(ui, Row::Stage, "Mission", &stage);
-        self.selector(
-            ui,
-            Row::Layout,
-            "Layout",
-            ["A", "B", "C"][self.mission.layout as usize],
-        );
+        if let Some((mode, row)) = multiplayer_stage(m.stage) {
+            let goal = match m.stage {
+                23 => "Collect six items",
+                24 => "Escort your ally",
+                25 => "Clear without an alert",
+                22 => "Score 240 points",
+                20 => "Timed elimination",
+                21 => "Survive five rounds",
+                _ => "Defeat all guards",
+            };
+            let label = if mode == 0 { "Mission" } else { "Arena" };
+            self.selector(ui, Row::Stage, label, &format!("{:02}   {goal}", row + 1));
+            if self.mission.stage == 22 {
+                ui.label(RichText::new("Stealth kill +30     Regular kill −10").color(MUTED));
+            }
+        } else {
+            let stage = stage_name(m.stage);
+            let stage = m
+                .hero
+                .story()
+                .iter()
+                .position(|&s| s == m.stage)
+                .map_or_else(|| stage.to_owned(), |i| format!("{:02}   {stage}", i + 1));
+            self.selector(ui, Row::Stage, "Mission", &stage);
+            self.selector(
+                ui,
+                Row::Layout,
+                "Layout",
+                ["A", "B", "C"][self.mission.layout as usize],
+            );
+        }
         self.selector(
             ui,
             Row::Difficulty,
@@ -335,6 +405,8 @@ impl Session {
     }
 
     fn quick_action(&mut self, action: Action) {
+        self.quick
+            .set_unlocked(self.settings.rfd_unlock_multiplayer);
         if let Some(row) = self.quick.navigate(action) {
             self.choose(row);
         }
@@ -360,7 +432,9 @@ impl Session {
     }
 
     pub(super) fn launcher(&mut self, ctx: &egui::Context) {
-        let title = self.game.state().mode == 1 && self.game.state().title_phase == 1;
+        let title = self.game.state().mode == 1 && self.game.state().title_phase >= 1;
+        self.quick
+            .set_unlocked(self.settings.rfd_unlock_multiplayer);
         if let Some(row) = self.quick.show(ctx, title) {
             self.choose(row);
         }
@@ -370,6 +444,67 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn multiplayer_toggle_round_trips_and_all_solo_maps_are_reachable() {
+        use crate::settings::{Settings, menu::Item};
+        let mut settings: Settings = serde_json::from_str("{}").unwrap();
+        assert!(!settings.rfd_unlock_multiplayer);
+        assert!(Item::RfdUnlockMultiplayer.change_setting(&mut settings, 1));
+        let saved = serde_json::to_vec(&settings).unwrap();
+        let restored: Settings = serde_json::from_slice(&saved).unwrap();
+        let mut launcher = Launcher {
+            cursor: Row::Hero,
+            ..Default::default()
+        };
+        launcher.set_unlocked(restored.rfd_unlock_multiplayer);
+        launcher.mission.layout = 2;
+        for stages in MULTIPLAYER_STAGES {
+            launcher.navigate(Action::Down);
+            assert!(launcher.cursor == Row::Mode);
+            launcher.navigate(Action::Right);
+            launcher.navigate(Action::Down);
+            for stage in stages {
+                assert_eq!(launcher.mission.stage, stage);
+                assert_eq!(launcher.mission.layout, 0);
+                launcher.navigate(Action::Right);
+            }
+            launcher.navigate(Action::Down);
+            assert!(launcher.cursor == Row::Difficulty);
+            for _ in 0..3 {
+                launcher.navigate(Action::Up);
+            }
+            assert!(launcher.cursor == Row::Hero);
+            launcher.navigate(Action::Right);
+            assert_eq!(launcher.mission.stage, stages[0]);
+        }
+        launcher.open_solo();
+        launcher.navigate(Action::Up);
+        launcher.set_unlocked(false);
+        assert!(launcher.cursor == Row::Stage);
+        launcher.mission.validate().unwrap();
+    }
+
+    #[test]
+    #[ignore = "requires TENCHU_RFD_DISC"]
+    fn solo_launcher_uses_practice_and_cannot_launch_when_locked() -> tenchu_assets::Result<()> {
+        let path = std::path::PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut session =
+            Session::new(path.clone(), crate::source::open_disc(&path)?, false, true)?;
+        session.settings = crate::settings::Settings::default();
+        let before = super::super::load(&session.save_path)?;
+        session.quick.open_solo();
+        assert!(session.restart(Some(session.quick.mission)).is_err());
+        session.settings.rfd_unlock_multiplayer = true;
+        session.quick_action(Action::Start);
+        assert!(session.quick.practicing);
+        assert!(!session.launcher);
+        tenchu_rfd::fixtures::wait_for_mission(&mut session.game, session.quick.mission)?;
+        session.choose(Row::Title);
+        assert!(!session.quick.practicing);
+        assert_eq!(super::super::load(&session.save_path)?, before);
+        Ok(())
+    }
 
     #[test]
     fn specials_skip_layout_and_hero_change_reselects_first_mission() {

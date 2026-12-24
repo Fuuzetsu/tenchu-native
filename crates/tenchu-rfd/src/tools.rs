@@ -222,6 +222,10 @@ struct Sample {
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Tools {
+    #[serde(skip)]
+    pub(crate) unlock_multiplayer: bool,
+    #[serde(skip)]
+    pub(crate) solo_requested: bool,
     pub(crate) challenge: Option<Box<crate::challenge::Active>>,
     pub(crate) arena: Option<crate::arena::Active>,
     pub(crate) tweaks: Tweaks,

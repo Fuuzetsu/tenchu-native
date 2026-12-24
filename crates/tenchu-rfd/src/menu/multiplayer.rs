@@ -256,7 +256,10 @@ pub(crate) fn request(
         0
     } else {
         let input: Input = ram.read(a)?;
-        let progress = ram.read(input.progress)?;
+        let mut progress: Progress = ram.read(input.progress)?;
+        if host.tools.unlock_multiplayer {
+            progress.unlock_stages();
+        }
         let mut tick = Tick {
             host,
             ram,

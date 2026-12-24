@@ -105,7 +105,17 @@ impl<S: ReadAt> Mission<'_, '_, S> {
 
     fn play(&mut self, previous: u32) -> Result<u32> {
         let w = self.w;
-        let requests = self.ram.read::<u16>(self.flow.player + 760)?;
+        let address = self.flow.player + 760;
+        let mut requests = self.ram.read::<u16>(address)?;
+        // The player, pits and enemy manager signal a campaign failure on a
+        // single viewport. Multiplayer objectives own the verdict and retry.
+        if requests & (FAILED | RESTART | ITEMS | RESOLVE) == FAILED
+            && crate::campaign::multiplayer(w.stage)
+            && !self.split()?
+        {
+            requests = (requests & !FAILED) | 4;
+            self.ram.write(address, bytes_of(&requests))?;
+        }
         if previous == CONTINUE_PROMPT {
             self.flow.phase = 6;
             return Ok(0);

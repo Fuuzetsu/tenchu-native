@@ -658,11 +658,11 @@ impl Runtime {
                 | SheathedSpeed | SheathedVisibility | SheathedDamage | SheathedOneHit
                 | StaySheathed => None,
                 CircleAction | GuardControls | BackSpecial | CameraRelative | AlignAim
-                | RfdFastLoading | RfdDeathChance | RfdStealthHead(0..6) | AnalogWalking
-                | WalkThreshold | StrictCorpseSight | IndependentAttacks | QuickShurikenDodge
-                | AttackAssist | MultiTargetAttacks | DetectionDamage | DetectionDamageLimit
-                | Randomizer | ContactScatter | ContactSparks | SparkDensity | ContactSplashes
-                | Gunfire => None,
+                | RfdFastLoading | RfdUnlockMultiplayer | RfdDeathChance | RfdStealthHead(0..6)
+                | AnalogWalking | WalkThreshold | StrictCorpseSight | IndependentAttacks
+                | QuickShurikenDodge | AttackAssist | MultiTargetAttacks | DetectionDamage
+                | DetectionDamageLimit | Randomizer | ContactScatter | ContactSparks
+                | SparkDensity | ContactSplashes | Gunfire => None,
                 EnemyExecutions
                 | ExecutionRange
                 | ExecutionVariants
@@ -846,7 +846,10 @@ impl Runtime {
         if cfg!(target_arch = "wasm32") && matches!(item, RikimaruSheath | PreferT2Fists) {
             return Some("Importing Tenchu 2 discs is available on desktop and Android.");
         }
-        if matches!(item, RfdFastLoading | RfdDeathChance | RfdStealthHead(_)) {
+        if matches!(
+            item,
+            RfdFastLoading | RfdUnlockMultiplayer | RfdDeathChance | RfdStealthHead(_)
+        ) {
             return Some("Available during Return from Darkness play.");
         }
         if self == Self::Gaisen && item == T2GameOver {

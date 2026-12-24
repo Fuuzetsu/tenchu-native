@@ -10,7 +10,47 @@ use tenchu_assets::{ReadAt, Result};
 
 pub use tenchu_assets::darkness::campaign::{Hero, Mission, stage_name};
 
+pub(crate) fn multiplayer(stage: u32) -> bool {
+    matches!(stage, 10..=15 | 20..=25)
+}
+
+/// Stage order used by the disc's co-op and versus selection screens.
+pub const MULTIPLAYER_STAGES: [[u8; 6]; 2] = [[23, 24, 25, 22, 20, 21], [13, 14, 15, 12, 10, 11]];
+
+/// Return the mode and row of a multiplayer map, both zero-based.
+pub fn multiplayer_stage(stage: u8) -> Option<(usize, usize)> {
+    MULTIPLAYER_STAGES
+        .iter()
+        .enumerate()
+        .find_map(|(mode, stages)| {
+            stages
+                .iter()
+                .position(|&s| s == stage)
+                .map(|row| (mode, row))
+        })
+}
+
 impl<S: ReadAt> Game<S> {
+    /// The offline front end owns the preference. Never write it to a campaign save.
+    pub fn set_multiplayer_unlocked(&mut self, enabled: bool) {
+        self.host.tools.unlock_multiplayer = enabled;
+    }
+
+    pub fn take_solo_request(&mut self) -> bool {
+        std::mem::take(&mut self.host.tools.solo_requested)
+    }
+
+    /// Enter a multiplayer map with a single player and a single camera.
+    pub fn start_solo_multiplayer(&mut self, mission: Mission) -> Result<()> {
+        if multiplayer_stage(mission.stage).is_none()
+            || mission.layout != 0
+            || mission.difficulty > 2
+        {
+            return Err("Invalid solo multiplayer stage, layout or difficulty.".into());
+        }
+        self.launch_mission([mission.hero as u8, mission.stage, 0, mission.difficulty])
+    }
+
     /// Enter the title's direct stage load without changing unlock flags.
     /// Callers can run this on a separate copy of their campaign.
     pub fn start_mission(&mut self, mission: Mission) -> Result<()> {

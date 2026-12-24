@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Return from Darkness can unlock all local multiplayer stages under
+  **F1 → Simulation → Unlock multiplayer stages**. This saved option starts
+  off. Choose Multiplayer with one controller or use F6 to play the six
+  co-op missions and six versus arenas solo, full-screen, with any hero.
+  Solo stealth kills earn joint credit in the score mission. Versus practice
+  uses guards as opponents. Campaign progress stays separate.
 - In Shinobi Gaisen multiplayer, if a player disconnects during a pickup,
   another player can collect the item.
 - Tenchu 2 co-op guards can spot a visible partner even when their current

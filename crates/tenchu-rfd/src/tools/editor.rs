@@ -69,7 +69,7 @@ impl Tools {
         Ok(())
     }
 
-    fn mark(&mut self, ram: &Memory<'_>, a: u32, pending: bool) -> Result<()> {
+    pub(crate) fn mark(&mut self, ram: &Memory<'_>, a: u32, pending: bool) -> Result<()> {
         let index = ram.read::<u16>(a + 1220)?;
         if index < 128 {
             self.modified.insert(index, a);

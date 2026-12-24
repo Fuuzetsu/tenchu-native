@@ -208,6 +208,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                 self.fog()?;
                 self.flow.phase = 1;
             }
+            FIRST_ITEMS if self.flow.phase == 200 && !self.split()? => self.enter_stage()?,
             FIRST_ITEMS if self.flow.phase == 200 => return Ok(SECOND_ITEMS),
             FIRST_ITEMS => {
                 self.mode(7)?;
@@ -241,6 +242,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                 }
                 100 => self.title()?,
                 200 => return Ok(FIRST_ITEMS),
+                300 if !self.split()? => self.title()?,
                 300 => {
                     self.display()?;
                     self.ram.write(w.signals, &[0; 4])?;

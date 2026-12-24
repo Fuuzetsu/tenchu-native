@@ -114,15 +114,29 @@ fn sum(stats: [Stats; 2], field: impl Fn(Stats) -> u16) -> i32 {
 }
 
 // Joint stealth kills share the field used for continues in solo play.
-fn points(stats: [Stats; 2]) -> i32 {
+fn points(stats: [Stats; 2], solo: bool) -> i32 {
+    // Only nine guards are available for the 240-point mission. A solo
+    // stealth kill earns the same credit as a joint kill.
+    if solo {
+        return i32::from(stats[0].stealth_kills) * 30 - i32::from(stats[0].kills) * 10;
+    }
     sum(stats, |s| s.continues) * 15 + sum(stats, |s| s.stealth_kills) * 15
         - sum(stats, |s| s.kills) * 10
 }
 
 impl Scene {
+    fn ready(self, ram: &Memory<'_>) -> Result<bool> {
+        let actor = if self.players[1] == 0 {
+            self.players[0]
+        } else {
+            self.players[1]
+        };
+        Ok(ram.read::<u32>(actor + 796)? & 2 != 0)
+    }
+
     fn defeated(self, ram: &Memory<'_>) -> Result<bool> {
         Ok(ram.read::<u16>(self.players[0] + 760)? & 4 != 0
-            || ram.read::<u16>(self.players[1] + 760)? & 4 != 0)
+            || self.players[1] != 0 && ram.read::<u16>(self.players[1] + 760)? & 4 != 0)
     }
 
     fn active(self, ram: &Memory<'_>) -> Result<bool> {
@@ -187,8 +201,7 @@ impl Objective {
         }
     }
 
-    fn score(&mut self, stats: [Stats; 2]) {
-        let points = points(stats);
+    fn score(&mut self, points: i32) {
         if i32::from(self.second) != points {
             self.second = points as i16;
             self.flash = 64;
@@ -199,7 +212,11 @@ impl Objective {
     fn inventory(&mut self, ram: &Memory<'_>, scene: Scene) -> Result<()> {
         let [a, b] = scene.players;
         self.first = placements::carried(ram, a + 1840, 51)?.into();
-        self.second = placements::carried(ram, b + 1840, 51)?.into();
+        self.second = if b == 0 {
+            0
+        } else {
+            placements::carried(ram, b + 1840, 51)?.into()
+        };
         let count = self.first + self.second;
         if self.total != count {
             self.total = count;
@@ -294,14 +311,14 @@ impl Objective {
             }
             return Ok(Cue::None);
         }
-        if stage == 25 {
+        if matches!(stage, 10..=15 | 25) {
             if scene.defeated(ram)? {
                 return Ok(self.verdict(scene, false, 3));
             }
             if !scene.active(ram)? {
                 return Ok(self.verdict(scene, true, 3));
             }
-            if ram.read::<u16>(scene.actors + 0x29a)? == 8 {
+            if stage == 25 && ram.read::<u16>(scene.actors + 0x29a)? == 8 {
                 return Ok(self.verdict(scene, false, 3));
             }
             return Ok(Cue::None);
@@ -312,7 +329,7 @@ impl Objective {
             }
             match stage {
                 22 => {
-                    self.score(ram.read(scene.stats)?);
+                    self.score(points(ram.read(scene.stats)?, scene.players[1] == 0));
                 }
                 23 => self.inventory(ram, scene)?,
                 _ => {}
@@ -327,7 +344,7 @@ impl Objective {
             if scene.active(ram)? {
                 return Ok(Cue::None);
             }
-            let won = points(ram.read(scene.stats)?) >= 240;
+            let won = points(ram.read(scene.stats)?, scene.players[1] == 0) >= 240;
             return Ok(self.verdict(scene, won, if won { 100 } else { 3 }));
         }
         if let Some(timeout) = self.timeout(scene) {
@@ -355,7 +372,7 @@ impl Objective {
         destination: [f32; 2],
     ) -> Result<Cue> {
         let guest = scene.guest != 0;
-        let next = if !guest && matches!(stage, 24 | 25) {
+        let next = if !guest && matches!(stage, 10..=15 | 24 | 25) {
             4
         } else {
             100
@@ -367,7 +384,7 @@ impl Objective {
             return Ok(Cue::Draw);
         }
         match self.phase {
-            0 if ram.read::<u32>(scene.players[1] + 796)? & 2 != 0 => {
+            0 if scene.ready(ram)? => {
                 self.done = 0;
                 self.phase = 1;
                 flags(ram, scene.locks, 0, 7)?;
@@ -412,11 +429,14 @@ impl Objective {
 pub(crate) fn objective(
     ram: &mut Memory<'_>,
     [event, stage, context, resume]: [u32; 4],
+    solo: bool,
     rounds: &mut [u8; 2],
     table: &tenchu_assets::darkness::objectives::Tables,
 ) -> Result<u32> {
     let scene = ram.read::<Scene>(context)?;
-    if scene.players.contains(&0) && (stage != 21 || ram.read::<i16>(event + 68)? == 0) {
+    if (scene.players[0] == 0 || !solo && scene.players[1] == 0)
+        && (stage != 21 || ram.read::<i16>(event + 68)? == 0)
+    {
         return Ok(0);
     }
     let mut objective = ram.read::<Objective>(event + 60)?;
@@ -464,6 +484,18 @@ mod tests {
     }
 
     #[test]
+    fn solo_points_use_stealth_kills_without_counting_continues_or_partner_stats() {
+        let mut players = [Stats {
+            stealth_kills: 8,
+            continues: 1,
+            ..Stats::default()
+        }; 2];
+        assert_eq!(points(players, true), 240);
+        players[0].kills = 1;
+        assert_eq!(points(players, true), 230);
+    }
+
+    #[test]
     fn joint_kills_count_once_for_time_and_twice_for_team_score() {
         let mut game = Objective::default();
         let mut players = [Stats {
@@ -472,7 +504,7 @@ mod tests {
         }; 2];
         game.adjust_time(players);
         assert_eq!(game.time, 2400);
-        assert_eq!(points(players), 30);
+        assert_eq!(points(players, false), 30);
         players[0].sightings = 2;
         game.adjust_time(players);
         assert_eq!(game.time, 1801);

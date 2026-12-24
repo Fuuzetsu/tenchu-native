@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.72.0 — 2026-12-24
+
 - In Return from Darkness, you can now leave a single-player story mission
   from the pause menu, including Rikimaru’s prologue and bonus mission.
   **Return to Title Screen** asks for confirmation and keeps your last save.

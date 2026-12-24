@@ -5,6 +5,25 @@ use crate::host::{Host, Memory};
 use tenchu_assets::Result;
 
 impl<S> Host<S> {
+    pub(crate) fn story_room(&self) -> bool {
+        self.tools
+            .arena
+            .as_ref()
+            .is_some_and(|room| room.config.mission.is_some())
+    }
+
+    pub(crate) fn story_players(
+        &self,
+        ram: &Memory<'_>,
+        lead: u32,
+    ) -> Result<impl Iterator<Item = u32> + use<S>> {
+        let active = lead != 0 && (!self.story_room() || ram.read::<f32>(lead + 72)? >= 1.);
+        Ok(active
+            .then_some(lead)
+            .into_iter()
+            .chain(self.story_partners(ram)?))
+    }
+
     pub(crate) fn story_partners(
         &self,
         ram: &Memory<'_>,

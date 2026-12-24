@@ -101,11 +101,14 @@ impl<S: ReadAt> Traps<'_, '_, S> {
         }
         match phase {
             1 => {
-                if self.player.is_some_and(|p| match base {
-                    11 => inside(p, [2400., -950., -1120.], [2600., -600., -920.]),
-                    55 => inside(p, [1000., -400., -1900.], [1250., 0., -1750.]),
-                    _ => side(p),
-                }) {
+                if self
+                    .visitor(|p| match base {
+                        11 => inside(p, [2400., -950., -1120.], [2600., -600., -920.]),
+                        55 => inside(p, [1000., -400., -1900.], [1250., 0., -1750.]),
+                        _ => side(p),
+                    })?
+                    .is_some()
+                {
                     self.put(timer, delay)?;
                     phase += 1;
                 }

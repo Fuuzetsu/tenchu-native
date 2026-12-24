@@ -11,6 +11,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - Tenchu 2 partners can grapple at the same time, aim independently and
   release their own hooks. Held items, pickups, markers and return points
   follow their owners. Either player can trigger floor alarms.
+- Return from Darkness Story co-op now lets partners operate the castle
+  lift and trigger traps and moving walls away from Player 1. Revolving
+  walls carry the player who entered. The falling ceiling only hits players
+  inside its trap.
+- The hot spring in Story co-op tracks healing, overheating and cooldowns
+  for each player.
 
 ## 0.70.1 — 2026-12-23
 

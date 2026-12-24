@@ -90,7 +90,25 @@ impl<S: ReadAt> Host<S> {
         }
         let mask = ram.read::<u32>(effects)?;
         if mask & 0x40000000 != 0 {
-            if mask & 0x80000000 != 0 || !trap_area(room as i32) {
+            let occupied = if self.story_room() {
+                // An outside actor must neither take the hit nor clear the
+                // shared crush signal before the occupants are updated.
+                let mut occupied = false;
+                let mut hit = false;
+                for visitor in self.story_players(ram, ram.read(self.layout.players)?)? {
+                    if trap_area(self.story_area(ram, visitor)?.into()) {
+                        occupied = true;
+                        hit |= visitor == actor;
+                    }
+                }
+                if occupied && !hit {
+                    return Ok(0);
+                }
+                occupied
+            } else {
+                trap_area(room as i32)
+            };
+            if mask & 0x80000000 != 0 || !occupied {
                 flags(ram, effects, 0x40000000, 0)?;
                 return Ok(0);
             }

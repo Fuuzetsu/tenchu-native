@@ -219,8 +219,20 @@ pub(crate) fn request<S: ReadAt>(
     let mut p = Props { host, ram, s };
     match action {
         0 => {
-            let id = p.hazard_task(*b"SPRI", 48, spring, 0)?;
-            p.ram.write(id + 32, bytes_of(&Spring::new(s.pal != 0)))?;
+            // Index by the persistent PLAY id, including the gap for NPCs.
+            let slots = if p.host.story_room() {
+                crate::arena::SLOTS
+            } else {
+                1
+            };
+            let size = size_of::<Spring>() as u32;
+            let id = p.hazard_task(*b"SPRI", 32 + slots as u32 * size, spring, 0)?;
+            for slot in 0..slots {
+                p.ram.write(
+                    id + 32 + slot as u32 * size,
+                    bytes_of(&Spring::new(s.pal != 0)),
+                )?;
+            }
             return Ok(id);
         }
         1 if s.end != 0 => Tasks::destroy(p.ram, t)?,
@@ -281,7 +293,13 @@ impl<S: ReadAt> Props<'_, '_, S> {
         )
     }
     fn hot_spring(&mut self, t: u32, f: &Frame) -> Result<()> {
-        let a = self.s.player;
+        for a in self.host.story_players(self.ram, self.s.player)? {
+            self.spring_player(t, f, a)?;
+        }
+        Ok(())
+    }
+
+    fn spring_player(&mut self, t: u32, f: &Frame, a: u32) -> Result<()> {
         let health = self.ram.read::<f32>(a + 72)?;
         if health < 1. {
             return Ok(());
@@ -293,19 +311,26 @@ impl<S: ReadAt> Props<'_, '_, S> {
             && p.z > -23850.
             && p.z < -22500.
             && p.y > -830.;
-        let mut spring = self.ram.read::<Spring>(t + 32)?;
+        let player = self.ram.read::<u8>(a + 915)?;
+        let slot = if self.host.story_room() && crate::arena::is_player(player) {
+            u32::from(player)
+        } else {
+            0
+        };
+        let state = t + 32 + slot * size_of::<Spring>() as u32;
+        let mut spring = self.ram.read::<Spring>(state)?;
         let hz = if self.s.pal != 0 { 50 } else { 60 };
         let change = spring.step(active, hz, health, self.ram.read(a + 80)?);
-        self.ram.write(t + 32, bytes_of(&spring))?;
+        self.ram.write(state, bytes_of(&spring))?;
         if let Some((new, heal)) = change {
             self.ram.write(a + 84, bytes_of(&health))?;
             self.ram.write(a + 72, bytes_of(&new))?;
             if heal {
-                // The original clears status relative to the spring task, even
-                // though the callee interprets the address as an actor.
-                actors::effects::clear(self.ram, t, f.status)?;
+                // Preserve the retail task-relative clear outside story rooms.
+                let target = if self.host.story_room() { a } else { t };
+                actors::effects::clear(self.ram, target, f.status)?;
             }
-            let index = u32::from(self.ram.read::<u8>(a + 915)?) * 4;
+            let index = u32::from(player) * 4;
             self.ram.write(f.after + index, bytes_of(&new))?;
             self.ram.write(f.before + index, bytes_of(&health))?;
         }
@@ -344,12 +369,15 @@ impl<S: ReadAt> Props<'_, '_, S> {
         } else {
             let along_z = self.ram.read::<u8>(t + 168)? != 0;
             let rows = &self.host.files.regions.scenery.wall_strips;
-            let player = self.vec(self.s.player + 600)?.truncate();
-            if let Some((point, dims)) = strip(
-                player,
-                if along_z { &rows[..2] } else { &rows[2..] },
-                along_z,
-            ) {
+            let rows = if along_z { &rows[..2] } else { &rows[2..] };
+            let mut contact = None;
+            for actor in self.host.story_players(self.ram, self.s.player)? {
+                if let Some(hit) = strip(self.vec(actor + 600)?.truncate(), rows, along_z) {
+                    contact = Some(hit);
+                    break;
+                }
+            }
+            if let Some((point, dims)) = contact {
                 self.ram.write(t + 32, bytes_of(&point))?;
                 self.ram.write(t + 64, bytes_of(&dims))?;
                 true
@@ -366,7 +394,7 @@ impl<S: ReadAt> Props<'_, '_, S> {
                 return Ok(0);
             }
             let mut c = self.ram.read::<Ceiling>(t + 32)?;
-            if c.phase < CHECK && !revolving::trap_area(s.area) {
+            if c.phase < CHECK && self.visitor(revolving::trap_area)?.is_none() {
                 c.phase = EXIT;
                 c.step = 0;
             }

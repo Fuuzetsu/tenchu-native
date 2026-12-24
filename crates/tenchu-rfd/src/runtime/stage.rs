@@ -59,10 +59,36 @@ impl<S: ReadAt> Session<'_, S> {
 
     pub(super) fn check_stage_zone(&mut self, actor: u32) -> Result<i32> {
         let (point, area) = self.stage_probe(actor)?;
-        Ok(self.request(
+        // The castle has one turn signal and one camera for all ten walls.
+        let wall = if self.host.story_room() && self.host.terrain.scene.zone {
+            if !(60..70).contains(&area)
+                || self.ram.read::<u32>(data::STAGE_EFFECT_FLAGS)? & 0x3ff != 0
+            {
+                return Ok(0);
+            }
+            let Some(wall) = self.host.tasks.ids().find(|&t| {
+                self.ram.read::<u32>(t) == Ok(call::REVOLVING_RUN)
+                    && self.ram.read::<u16>(t + crate::revolving::SLOT) == Ok((area - 60) as u16)
+            }) else {
+                return Ok(0);
+            };
+            Some(wall)
+        } else {
+            None
+        };
+        let entered = self.request(
             op::StageZone,
             [point, area as u32, data::STAGE_EFFECT_FLAGS, 0],
-        )? as i32)
+        )?;
+        if let Some(wall) = wall
+            && entered != 0
+        {
+            self.put(
+                wall + crate::revolving::RIDER,
+                self.ram.read::<u8>(actor + 915)?,
+            )?;
+        }
+        Ok(entered as i32)
     }
 
     pub(super) fn release_stage(&mut self) -> Result<i32> {

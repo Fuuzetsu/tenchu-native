@@ -137,8 +137,10 @@ pub(crate) fn stage6_floor(area: i8, y: f32) -> i8 {
     }
 }
 
+const STAGE7_EFFECTS: u32 = 0x1f9ec00;
+
 fn stage7_triggers(area: i8, y: f32, mut latch: u32, mut effects: u32) -> [u32; 2] {
-    effects &= !0x1f9ec00;
+    effects &= !STAGE7_EFFECTS;
     for (a, b, flag, height) in [
         (70, -1, 0x400, -650.),
         (74, -1, 0x4000, -1600.),
@@ -578,12 +580,28 @@ impl<S: ReadAt> Room<'_, '_, S> {
                 }
             }
             7 => {
-                let [latch, effects] = stage7_triggers(
-                    self.get(f.area)?,
-                    self.get(f.leader + 36)?,
-                    self.get(f.latch)?,
-                    self.get(f.effects)?,
-                );
+                let previous = self.get::<u32>(f.latch)?;
+                let effects = self.get::<u32>(f.effects)?;
+                let [latch, effects] = if self.host.story_room() {
+                    // A pressure plate fires once until everyone steps off.
+                    // Resolve all contacts before changing the shared latch.
+                    let mut held = 0;
+                    let mut active = 0;
+                    for actor in self.host.story_players(self.ram, f.leader)? {
+                        let area = self.host.story_area(self.ram, actor)?;
+                        let [plate, flags] = stage7_triggers(area, self.get(actor + 36)?, 0, 0);
+                        held |= plate;
+                        active |= flags;
+                    }
+                    [held, (effects & !STAGE7_EFFECTS) | (active & !previous)]
+                } else {
+                    stage7_triggers(
+                        self.get(f.area)?,
+                        self.get(f.leader + 36)?,
+                        previous,
+                        effects,
+                    )
+                };
                 self.put(f.latch, latch)?;
                 self.put(f.effects, effects)?;
                 self.light(true)?;

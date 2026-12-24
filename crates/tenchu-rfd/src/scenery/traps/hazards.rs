@@ -40,7 +40,7 @@ impl<S: ReadAt> Traps<'_, '_, S> {
                 let ready = match self.get::<u8>(t + 184)? {
                     1 => self.signals & 0x8000 != 0,
                     2 => self.signals & 0x10000 != 0,
-                    3 => self.player.is_some_and(side) && self.down(t + 178)? < 0,
+                    3 => self.visitor(side)?.is_some() && self.down(t + 178)? < 0,
                     _ => self.down(t + 178)? < 0,
                 };
                 if ready {
@@ -159,11 +159,13 @@ impl<S: ReadAt> Traps<'_, '_, S> {
             self.remove_magma(t)?;
             return Tasks::destroy(self.props.ram, t);
         }
-        let Some(player) = self.player else {
+        if self.props.s.player == 0 {
             return Ok(());
-        };
+        }
         let bounds = self.get::<u32>(t + 164)?;
-        if !inside(player, self.get(bounds)?, self.get(bounds + 16)?) {
+        let low = self.get(bounds)?;
+        let high = self.get(bounds + 16)?;
+        if self.visitor(|p| inside(p, low, high))?.is_none() {
             return self.remove_magma(t);
         }
         match self.get::<u16>(t + 172)? {

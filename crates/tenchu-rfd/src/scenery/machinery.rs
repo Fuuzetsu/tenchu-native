@@ -276,7 +276,10 @@ impl<S: ReadAt> Props<'_, '_, S> {
         }
         self.put(m + POSITION, p)?;
         // The blade keeps moving off this floor, but its damage segment stays behind.
-        if self.ram.read::<i32>(self.s.player + 1348)? == BLADE_LAYER {
+        if self
+            .visitor_on_layer(|_| true, Some(BLADE_LAYER))?
+            .is_some()
+        {
             self.ram
                 .write(t + 96, bytes_of(&[p.x - 200., p.y + 300., p.z + 20.]))?;
             self.ram
@@ -295,7 +298,7 @@ impl<S: ReadAt> Props<'_, '_, S> {
         let [a, b] = self.ram.read::<[u32; 2]>(t + GEOMETRY)?;
         let y = t + MECHANISM + POSITION + 4;
         if state == 0 {
-            if f.area != 32 || self.ram.read::<i32>(f.player + 1348)? != 5 {
+            if self.visitor_on_layer(|area| area == 32, Some(5))?.is_none() {
                 return Ok(0);
             }
             if prev == 0 {
@@ -335,7 +338,7 @@ impl<S: ReadAt> Props<'_, '_, S> {
             self.phase(t + PHASE, state)?;
         }
         if state == 3 {
-            if f.area != 73 {
+            if self.visitor(|area| area == 73)?.is_none() {
                 return Ok(0);
             }
             let flags = self.ram.read::<u32>(f.signals)? & !0x1000;

@@ -118,7 +118,10 @@ Training and single-player campaign progression stay offline.
   guards and events. Choose Rikimaru, Ayame or Tesshu's campaign, mission,
   layout and difficulty. Player 1 uses that mission's hero. The other players
   can choose any native versus fighter. Any living player can open sliding
-  doors, use keys they carry, enter crawlspaces and trigger story regions.
+  doors, use keys they carry, enter crawlspaces, start the castle lift and
+  trigger traps or story regions. A revolving wall carries one player
+  at a time. The next player can enter when the turn finishes. Each
+  player's hot spring timer runs independently.
   Shared map changes and closing Cemetery seals bring the living party
   together. When two players reach different passages on the same tick, the
   lower player number takes priority. Story co-op uses the campaign clock,

@@ -38,11 +38,16 @@ struct Scene {
 struct Motion {
     phase: u16,
     frames: u8,
-    pad: u8,
+    rider: u8,
     slot: u16,
     reserved: u16,
     turn: f32,
 }
+
+// Use the motion's padding byte to keep the rider with the wall through
+// the camera and animation callbacks, including a mid-turn restore.
+pub(crate) const RIDER: u32 = 40 + std::mem::offset_of!(Motion, rider) as u32;
+pub(crate) const SLOT: u32 = 40 + std::mem::offset_of!(Motion, slot) as u32;
 
 pub(crate) fn trap_area(room: i32) -> bool {
     matches!(room, 68 | 69 | 77)
@@ -95,6 +100,9 @@ impl Motion {
     ) -> Result<u32> {
         let flags = ram.read::<u32>(scene.effects)?;
         let rotate = |ram: &mut Memory<'_>, angle: f32| {
+            if scene.player == 0 {
+                return Ok(());
+            }
             position::rotate(ram, scene.player, scene.projection, data.position, angle)
         };
         match resume {
@@ -114,6 +122,7 @@ impl Motion {
             END_CAMERA => {
                 ram.write(scene.effects, bytes_of(&(flags & 0x1f9ec00)))?;
                 self.phase = 0;
+                self.rider = 0;
                 return Ok(DRAW);
             }
             _ => {}
@@ -121,8 +130,19 @@ impl Motion {
         if self.phase == 0 && flags & (1 << self.slot) != 0 {
             self.phase = 1;
         }
-        if self.phase == 1 && flags & 0x80000000 != 0 {
-            self.phase = 2;
+        if self.phase == 1 {
+            // A defeated rider cannot finish the cover animation. Once the
+            // camera starts, let the wall finish turning even without a rider.
+            if self.rider != 0 && scene.player == 0 {
+                ram.write(
+                    scene.effects,
+                    bytes_of(&(flags & !(0x80000000 | (1 << self.slot)))),
+                )?;
+                self.phase = 0;
+                self.rider = 0;
+            } else if flags & 0x80000000 != 0 {
+                self.phase = 2;
+            }
         }
         match self.phase {
             2 => {

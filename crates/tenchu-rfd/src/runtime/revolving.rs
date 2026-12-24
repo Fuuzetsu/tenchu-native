@@ -38,10 +38,25 @@ impl<S: ReadAt> Session<'_, S> {
         self.with_frame(32, |this, frame_base| {
             let wall: u32 = data;
             let scene = frame_base;
+            let rider = if this.host.story_room() {
+                this.ram.read::<u8>(wall + crate::revolving::RIDER)?
+            } else {
+                0
+            };
+            let player = this
+                .ram
+                .read::<u32>(data::PLAYER_ACTORS + u32::from(rider) * 4)?;
+            let (player, room) = if rider == 0 {
+                (player, this.ram.read::<i8>(data::CURRENT_AREA)?)
+            } else if player == 0 || this.ram.read::<f32>(player + 72)? < 1. {
+                (0, -1)
+            } else {
+                (player, this.host.story_area(&this.ram, player)?)
+            };
             this.put(
                 scene,
                 [
-                    this.ram.read::<u32>(data::PLAYER_ACTORS)?,
+                    player,
                     data::STAGE_EFFECT_FLAGS,
                     data::PROJECTION,
                     call::REVOLVING_RELEASE,
@@ -50,10 +65,7 @@ impl<S: ReadAt> Session<'_, S> {
             )?;
             this.put(
                 scene + 20,
-                [
-                    this.ram.read::<i32>(data::STAGE_ACTIVE)?,
-                    this.ram.read::<i8>(data::CURRENT_AREA)? as i32,
-                ],
+                [this.ram.read::<i32>(data::STAGE_ACTIVE)?, i32::from(room)],
             )?;
             let mut command: u32 = 0;
             let camera = frame_base + 28;

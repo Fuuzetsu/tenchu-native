@@ -66,7 +66,6 @@ struct Traps<'a, 'm, S> {
     props: Props<'a, 'm, S>,
     frame: Frame,
     task: u32,
-    player: Option<Vec3>,
     signals: u32,
     emitted: u32,
 }
@@ -105,16 +104,10 @@ pub(crate) fn request<S: ReadAt>(
     let s: Scene = ram.read(base)?;
     let frame = ram.read(frame)?;
     let signals = ram.read(s.signals)?;
-    let player = if s.player == 0 {
-        None
-    } else {
-        Some(Vec3::from_array(ram.read(s.player + 600)?))
-    };
     let mut state = Traps {
         props: Props { host, ram, s },
         frame,
         task,
-        player,
         signals,
         emitted: 0,
     };
@@ -140,6 +133,19 @@ pub(crate) fn request<S: ReadAt>(
     Ok((resume << 8) | state.emitted)
 }
 impl<S: ReadAt> Traps<'_, '_, S> {
+    fn visitor(&self, matches: impl Fn(Vec3) -> bool) -> Result<Option<Vec3>> {
+        for actor in self
+            .props
+            .host
+            .story_players(self.props.ram, self.props.s.player)?
+        {
+            let p = Vec3::from_array(self.get(actor + 600)?);
+            if matches(p) {
+                return Ok(Some(p));
+            }
+        }
+        Ok(None)
+    }
     fn get<T: Pod>(&self, address: u32) -> Result<T> {
         self.props.ram.read(address)
     }
@@ -301,7 +307,9 @@ impl<S: ReadAt> Traps<'_, '_, S> {
     }
     fn update(&mut self, resume: u32) -> Result<u32> {
         let t = self.task;
-        let z = zone(self.player, self.signals);
+        // The twelve shared launchers can occupy only one zone at a time.
+        let player = self.visitor(|p| zone(Some(p), self.signals) != 0)?;
+        let z = zone(player, self.signals);
         if resume == 0 {
             self.put(t + ZONE, z)?;
             if z != self.get::<u16>(t + ZONE + 2)? {

@@ -293,11 +293,25 @@ impl<S: ReadAt> Props<'_, '_, S> {
         Ok(0)
     }
     fn visitor(&self, matches: impl Fn(i32) -> bool) -> Result<Option<(u32, i32)>> {
-        if matches(self.s.area) {
-            return Ok(Some((self.s.player, self.s.area)));
-        }
-        for actor in self.host.story_partners(self.ram)? {
-            let area = self.host.story_area(self.ram, actor)?.into();
+        self.visitor_on_layer(matches, None)
+    }
+
+    fn visitor_on_layer(
+        &self,
+        matches: impl Fn(i32) -> bool,
+        layer: Option<i32>,
+    ) -> Result<Option<(u32, i32)>> {
+        for actor in self.host.story_players(self.ram, self.s.player)? {
+            if let Some(layer) = layer
+                && self.ram.read::<i32>(actor + 1348)? != layer
+            {
+                continue;
+            }
+            let area = if actor == self.s.player {
+                self.s.area
+            } else {
+                self.host.story_area(self.ram, actor)?.into()
+            };
             if matches(area) {
                 return Ok(Some((actor, area)));
             }

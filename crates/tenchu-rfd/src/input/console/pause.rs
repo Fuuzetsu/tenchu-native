@@ -91,11 +91,12 @@ const ITEMS: u32 = 1;
 const RESUME: u32 = 2;
 pub(crate) const RETURN_TO_TITLE: u32 = 3;
 
-fn rows(stage: u32, solo: bool) -> &'static [u32] {
+fn rows(stage: u32, native: bool) -> &'static [u32] {
     match stage {
-        26 if solo => &[RESUME, RETURN_TO_TITLE],
-        0..=9 | 17 | 29 | 30 if solo => &[RETRY, ITEMS, RESUME, RETURN_TO_TITLE],
+        26 if native => &[RESUME, RETURN_TO_TITLE],
+        0..=9 | 17 | 29 | 30 if native => &[RETRY, ITEMS, RESUME, RETURN_TO_TITLE],
         26 => &[],
+        _ if crate::campaign::multiplayer(stage) && native => &[RETRY, RESUME, RETURN_TO_TITLE],
         _ if crate::campaign::multiplayer(stage) => &[],
         _ => &[RETRY, ITEMS, RESUME],
     }
@@ -136,6 +137,7 @@ impl<S: ReadAt> Tick<'_, '_, S> {
             let y = match rows.len() {
                 4 => 314 + index as i32 * 24,
                 2 => 350 + index as i32 * 32,
+                3 if crate::campaign::multiplayer(stage) => hud.pause[index].y,
                 _ => row.y,
             };
             let offset = y - row.y;
@@ -179,18 +181,23 @@ impl<S: ReadAt> Tick<'_, '_, S> {
     pub(super) fn menu(&mut self, previous: u32) -> Result<Option<u32>> {
         let io = self.io;
         if matches!(self.host.input.console.pause, Closed)
-            || self.ram.read::<u32>(io.codes)? & cheats::FIRST_MENU != 0
+            || self.ram.read::<u32>(io.codes)? & (cheats::FIRST_MENU | cheats::SECOND_MENU) != 0
         {
             return Ok(None);
         }
+        let multiplayer = crate::campaign::multiplayer(io.stage);
+        let owner = self.host.input.console.owner;
+        let offset = owner as u32 * 4;
         let rows = rows(io.stage, self.host.tools.arena.is_none());
         let mut selected = self.ram.read::<u32>(io.selection)?;
         if previous != OPEN_PROMPT && previous != CLOSE_PROMPT {
-            let keys = self.ram.read::<u32>(io.pressed)?;
+            let keys = self.ram.read::<u32>(io.pressed + offset)?;
             let ready = self.ram.read::<u32>(io.window)? != 0;
             match self.host.input.console.pause {
                 Choosing => {
-                    if let Some(next) = select(io.stage, rows, selected, self.ram.read(io.menu)?) {
+                    if let Some(next) =
+                        select(io.stage, rows, selected, self.ram.read(io.menu + offset)?)
+                    {
                         selected = next;
                         self.ram.write(io.selection, bytes_of(&selected))?;
                         self.sound(38, 1)?;
@@ -202,10 +209,10 @@ impl<S: ReadAt> Tick<'_, '_, S> {
                             self.host.input.console.pause = Opening;
                             return Ok(Some(OPEN_PROMPT));
                         }
-                        self.start(0)?;
-                        let recent = self.ram.read::<u32>(io.history)? & !io.confirm;
-                        self.ram.write(io.history, bytes_of(&recent))?;
-                        self.host.input.players[0].stick_history.fill(0);
+                        self.start(owner as u32)?;
+                        let recent = self.ram.read::<u32>(io.history + offset)? & !io.confirm;
+                        self.ram.write(io.history + offset, bytes_of(&recent))?;
+                        self.host.input.players[owner].stick_history.fill(0);
                     }
                 }
                 Opening if ready => self.host.input.console.pause = Confirming,
@@ -220,10 +227,10 @@ impl<S: ReadAt> Tick<'_, '_, S> {
                     return Ok(Some(CLOSE_PROMPT));
                 }
                 Cancelled if ready => self.host.input.console.pause = Choosing,
-                Accepted if ready && selected == RETURN_TO_TITLE => {
+                Accepted if ready && selected == RETURN_TO_TITLE && !multiplayer => {
                     // Unpause music and gameplay before switching to the disc's
                     // soft reset mode. The mission task restores pre-loadout progress.
-                    self.start(0)?;
+                    self.start(owner as u32)?;
                     self.toggle(self.flags()?)?;
                     io.clock.change(self.ram, 12)?;
                     return Ok(None);
@@ -231,11 +238,16 @@ impl<S: ReadAt> Tick<'_, '_, S> {
                 Accepted if ready => {
                     let requests = self.ram.read::<u32>(io.players)? + 760;
                     let old = self.ram.read::<u16>(requests)?;
-                    self.ram.write(
-                        requests,
-                        bytes_of(&(old | if selected == RETRY { 0x101 } else { 0x201 })),
-                    )?;
-                    self.start(0)?;
+                    // Both pads address the leader's mission task. The native match
+                    // route restores both inventories and the original roster.
+                    let request = match (multiplayer, selected) {
+                        (true, RETRY) => crate::results::REMATCH,
+                        (true, RETURN_TO_TITLE) => crate::results::LEAVE_MATCH,
+                        (_, RETRY) => 0x101,
+                        _ => 0x201,
+                    };
+                    self.ram.write(requests, bytes_of(&(old | request)))?;
+                    self.start(owner as u32)?;
                 }
                 _ => {}
             }
@@ -270,7 +282,9 @@ impl<S: ReadAt> Tick<'_, '_, S> {
                 return Ok(());
             }
             self.host.input.console.owner = usize::from(pressed[0] & START == 0 && !absent);
-            if !split && !rows(io.stage, self.host.tools.arena.is_none()).is_empty() {
+            if (!split || crate::campaign::multiplayer(io.stage))
+                && !rows(io.stage, self.host.tools.arena.is_none()).is_empty()
+            {
                 self.set_menu(Choosing)?;
             }
         }
@@ -327,7 +341,9 @@ fn navigation_keeps_stage_and_player_restrictions() {
     assert_eq!(next(3, true, RESUME, Pad::DOWN), Some(RETURN_TO_TITLE));
     assert_eq!(next(3, true, RETURN_TO_TITLE, Pad::DOWN), Some(RETRY));
     assert_eq!(next(3, false, RESUME, Pad::DOWN), Some(RETRY));
-    assert_eq!(next(23, true, RESUME, Pad::DOWN), None);
+    assert_eq!(next(23, true, RESUME, Pad::DOWN), Some(RETURN_TO_TITLE));
+    assert_eq!(next(13, true, RESUME, Pad::UP), Some(RETRY));
+    assert_eq!(next(13, false, RESUME, Pad::UP), None);
     assert_eq!(next(26, true, RESUME, Pad::UP), Some(RETURN_TO_TITLE));
     assert_eq!(next(17, true, RESUME, Pad::UP), Some(RETRY));
     assert_eq!(next(17, true, RETRY, Pad::DOWN), Some(RESUME));

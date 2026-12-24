@@ -1,7 +1,7 @@
 use super::*;
 use crate::campaign::MULTIPLAYER_STAGES;
 
-fn solo_stage(stage: u8, hero: Hero) -> Result<Box<Game<Source>>> {
+pub(super) fn solo_stage(stage: u8, hero: Hero) -> Result<Box<Game<Source>>> {
     let mut game = Box::new(Game::open(disc()?, None, Box::new(fixtures::EndMovies))?);
     game.advance_to_title()?;
     let mission = Mission {

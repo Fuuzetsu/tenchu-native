@@ -5,7 +5,7 @@ use crate::{results::Stats, save::Progress};
 use std::mem::offset_of;
 
 pub(super) const FIRST_MENU: u32 = 0x40;
-const SECOND_MENU: u32 = 0x80;
+pub(super) const SECOND_MENU: u32 = 0x80;
 const SCORE: u32 = 0x100;
 const BONUS: u32 = 0x200;
 const ITEMS: u32 = 0x400;

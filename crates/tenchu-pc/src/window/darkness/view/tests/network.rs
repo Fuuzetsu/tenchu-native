@@ -230,3 +230,90 @@ fn room_cameras_and_restore(mission: Option<tenchu_rfd::campaign::Mission>) -> R
     assert_eq!(game.arena_players().unwrap(), future);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires an Xbox disc, isolated prefs and a GPU"]
+fn rendered_coop_exit() -> Result<()> {
+    let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+    let mut gpu = drawing_on(wgpu::Backends::VULKAN)?;
+    let image = gpu.texture([960, 720]);
+    let mut session = Session::new(path.clone(), crate::source::open_disc(&path)?, false, true)?;
+    session.settings.rfd_unlock_multiplayer = true;
+    for (stage, win) in [(23, false), (20, true)] {
+        session.restart(Some(tenchu_rfd::campaign::Mission {
+            stage,
+            ..Default::default()
+        }))?;
+        let mut n = 0;
+        let mut triggered = false;
+        let mut ended = false;
+        for tick in 0..2600 {
+            let state = *session.game.state();
+            if state.playing() && state.mission_time > 260 && !triggered {
+                if win {
+                    for i in 0..state.actors {
+                        session.game.kill_actor(i)?;
+                    }
+                } else {
+                    session.game.defeat_player()?;
+                }
+                triggered = true;
+            }
+            if state.mode == 11 {
+                n += 1;
+            }
+            let buttons = if state.mode == 11 {
+                match n {
+                    65 => Pad::Y,
+                    110 => Pad::A,
+                    _ => 0,
+                }
+            } else if state.mode == 2 && tick % 15 == 0 {
+                Pad::START
+            } else {
+                0
+            };
+            session.game.tick([
+                Some(Pad {
+                    buttons,
+                    ..Default::default()
+                }),
+                None,
+                None,
+                None,
+            ])?;
+            session.tick_environment();
+            session
+                .practice
+                .sync(&mut session.game, &session.settings, &mut session.debug)?;
+            session.record_state();
+            if n > 0 && session.title() {
+                session.restart(None)?;
+                ended = true;
+            }
+            if n > 0 && session.game.state().mode == 1 {
+                assert_eq!(session.game.state().movie_frame, -1);
+            }
+            if n >= 100 || tick % 80 == 0 || n == 60 || n == 85 {
+                if session.reset_drawing {
+                    gpu.reset();
+                    session.reset_drawing = false;
+                }
+
+                gpu.draw(
+                    &session.game,
+                    &image,
+                    &session.environment,
+                    &session.settings,
+                    &session.debug,
+                    None,
+                )?;
+            }
+            if ended {
+                break;
+            }
+        }
+        assert!(ended);
+    }
+    Ok(())
+}

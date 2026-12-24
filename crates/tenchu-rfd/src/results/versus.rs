@@ -140,7 +140,8 @@ impl Match {
                 });
             }
             101 if (1..=3).contains(&event.done) => {
-                let request = [10u16, 18, 34][event.done as usize - 1];
+                let request = [super::REMATCH, super::CHANGE_MATCH, super::LEAVE_MATCH]
+                    [event.done as usize - 1];
                 let action = ram.read::<u16>(a + 760)? | request;
                 ram.write(a + 760, bytes_of(&action))?;
                 event.phase = 102;

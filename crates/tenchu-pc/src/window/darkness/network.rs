@@ -392,13 +392,29 @@ fn two_devices_share_both_split_screen_modes_and_restore_solo_games() -> Result<
         assert_eq!(s.players.map(|p| p.stick_speed), [2, 2]);
         if stage == 21 {
             check_wave_and_verdict(&mut sessions, deadline)?;
+        } else {
+            sessions[1].room_action(Event::Lobby);
         }
-        sessions[1].room_action(Event::Lobby);
+        let mut result_ticks = 0;
         while sessions.iter().any(|s| s.offline.is_some()) {
             assert!(Instant::now() < deadline);
-            for session in &mut sessions {
-                session.network_tick(Duration::ZERO, Pad::default())?;
+            for (slot, session) in sessions.iter_mut().enumerate() {
+                let mut pad = Pad::default();
+                let elapsed = if stage == 21 && session.offline.is_some() {
+                    if slot == 0 {
+                        pad.buttons = match result_ticks {
+                            75..=79 => Pad::Y,
+                            125..=129 => Pad::A,
+                            _ => 0,
+                        };
+                    }
+                    Duration::from_nanos(16_666_667)
+                } else {
+                    Duration::ZERO
+                };
+                session.network_tick(elapsed, pad)?;
             }
+            result_ticks += 1;
             std::thread::sleep(Duration::from_millis(1));
         }
         assert_eq!(sessions.each_ref().map(|s| checksum(&s.game)), solo);

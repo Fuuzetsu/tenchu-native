@@ -240,13 +240,19 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                         100
                     };
                 }
-                100 => self.title()?,
                 200 => return Ok(FIRST_ITEMS),
-                300 if !self.split()? => self.title()?,
-                300 => {
+                300 if self.split()? => {
                     self.display()?;
                     self.ram.write(w.signals, &[0; 4])?;
                     return Ok(FIRST_ITEMS);
+                }
+                100 | 300 => {
+                    // A player leaving a match wants the title, without another
+                    // opening movie. Release the two ports as TITLE_VIEW normally
+                    // does before the movie, including a solo return via Back.
+                    self.ram.write(w.ports, bytes_of(&[-2i32; 2]))?;
+                    self.flow.skip = 1;
+                    self.title()?;
                 }
                 _ => {}
             },

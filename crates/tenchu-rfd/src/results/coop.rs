@@ -257,9 +257,9 @@ impl Objective {
 
     fn choose(&mut self, ram: &mut Memory<'_>, scene: Scene) -> Result<()> {
         let request = match self.done {
-            1 => 10,
-            2 => 18,
-            3 => 34,
+            1 => super::REMATCH,
+            2 => super::CHANGE_MATCH,
+            3 => super::LEAVE_MATCH,
             _ => return Ok(()),
         };
         let address = scene.players[0] + 760;

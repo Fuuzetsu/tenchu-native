@@ -21,6 +21,11 @@ struct Objective {
     total: i16,
 }
 
+// The mission controller consumes the same finish bits on both match types.
+pub(crate) const REMATCH: u16 = 10;
+pub(crate) const CHANGE_MATCH: u16 = 18;
+pub(crate) const LEAVE_MATCH: u16 = 34;
+
 pub(crate) mod banner;
 mod bridge;
 pub(crate) mod clear;

@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.75.1 — 2026-12-24
+
 - Fixed severe frame rate drops and a possible crash as blood built up on
   characters in long Return from Darkness fights. Detailed models and the
   Exaggerated blood preset were especially affected.

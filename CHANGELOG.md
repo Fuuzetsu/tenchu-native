@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fixed a Windows hosting bug that could disconnect guests before they
+  joined a multiplayer room in any of the three games.
 - The Windows development shell now builds C dependencies with MinGW and
   finds SDL3 when running Windows tests under Wine.
 - In Return from Darkness story co-op, partners can see nearby keys, items

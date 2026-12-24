@@ -543,6 +543,9 @@ fn connection(
     faults: Faults,
     allow_create: bool,
 ) -> Result<()> {
+    // Winsock inherits the listener's nonblocking mode. Wait for the
+    // WebSocket handshake and first room message under the timeouts below.
+    stream.set_nonblocking(false).map_err(|e| e.to_string())?;
     stream.set_nodelay(true).map_err(|e| e.to_string())?;
     stream
         .set_read_timeout(Some(Duration::from_secs(10)))

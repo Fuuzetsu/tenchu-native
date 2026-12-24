@@ -2,26 +2,59 @@ use super::*;
 use protocol::Phase;
 use std::sync::mpsc::Receiver;
 
+fn join_request(create: bool, name: &str) -> ClientMessage {
+    ClientMessage::Join {
+        version: protocol::VERSION,
+        title: protocol::Title::Gaisen,
+        build: "test".into(),
+        room: "group".into(),
+        name: name.into(),
+        create: create.then_some(Configuration {
+            players: 8,
+            ..Default::default()
+        }),
+    }
+}
+
 fn join(hub: &mut Hub, create: bool, name: &str) -> (usize, Receiver<ServerMessage>) {
     let (tx, rx) = mpsc::sync_channel(256);
-    let (_, id, _) = hub
-        .join(
-            ClientMessage::Join {
-                version: protocol::VERSION,
-                title: protocol::Title::Gaisen,
-                build: "test".into(),
-                room: "group".into(),
-                name: name.into(),
-                create: create.then_some(Configuration {
-                    players: 8,
-                    ..Default::default()
-                }),
-            },
-            tx,
-        )
-        .unwrap();
+    let (_, id, _) = hub.join(join_request(create, name), tx).unwrap();
     (id, rx)
 }
+
+#[test]
+fn accepted_peer_waits_for_the_first_room_request() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+    client
+        .set_read_timeout(Some(Duration::from_secs(3)))
+        .unwrap();
+    let (stream, _) = listener.accept().unwrap();
+    // Reproduce Winsock's inherited mode on platforms that clear it.
+    stream.set_nonblocking(true).unwrap();
+    let peer = thread::spawn(move || {
+        connection(
+            stream,
+            Arc::default(),
+            Arc::default(),
+            Faults::default(),
+            true,
+        )
+    });
+    let (mut socket, _) = tungstenite::client("ws://localhost/", client).unwrap();
+    // The game sends Join on the next poll after the WebSocket opens.
+    thread::sleep(Duration::from_millis(20));
+    let bytes = protocol::encode(&join_request(true, "Host")).unwrap();
+    socket.send(Message::Binary(bytes)).unwrap();
+    let reply = socket.read().unwrap().into_data();
+    assert!(matches!(
+        protocol::decode::<ServerMessage>(&reply).unwrap(),
+        ServerMessage::Welcome { id: 0, .. }
+    ));
+    socket.close(None).unwrap();
+    peer.join().unwrap().unwrap();
+}
+
 fn epoch(hub: &Hub) -> u32 {
     hub.rooms["group"].epoch
 }

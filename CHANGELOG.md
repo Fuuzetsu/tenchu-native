@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.71.0 — 2026-12-24
+
 - Return from Darkness network pairs can pick any of the six original co-op
   missions under **Two-player Co-op / Versus → Start at**. Each device keeps
   its full-screen camera through introductions, round changes and results.

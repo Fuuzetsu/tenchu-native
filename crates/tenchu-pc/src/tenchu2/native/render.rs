@@ -1238,8 +1238,8 @@ impl Models {
                 camera.is_none() && graphics.fog && graphics.fog_distance <= 100,
             );
         }
-        let mut rope = None;
-        if let Some(hook) = world.items.grapple() {
+        let mut rope: Option<render_effects::Geometry> = None;
+        for hook in world.items.grapples() {
             if let Some(parts) = assets.items.model(0) {
                 output.parts(&self.items, parts, hook.transform, math, false)?;
             }
@@ -1269,17 +1269,23 @@ impl Models {
                     .into_iter()
                     .map(|p| glam::Vec3::from(p.to_array().map(|v| v as f32)))
                     .collect();
-                rope = Some(crate::visuals::contact::rope::path(&points));
+                let path = crate::visuals::contact::rope::path(&points);
+                if let Some(mesh) = &mut rope {
+                    mesh.append(path);
+                } else {
+                    rope = Some(path);
+                }
             } else {
                 for pair in points.windows(2) {
                     output.line(pair[0], pair[1]);
                 }
             }
         }
-        if let Some(item) = world.items.held
-            && let Some(parts) = assets.items.model(item)
-        {
-            let hand = *world.instances[world.player]
+        for (owner, item) in world.held_items() {
+            let Some(parts) = assets.items.model(item) else {
+                continue;
+            };
+            let hand = *world.instances[owner]
                 .rig
                 .joints
                 .get(11)
@@ -1287,16 +1293,20 @@ impl Models {
             let transform = PoseFrame::transform(
                 pose,
                 interpolation::part(
-                    world.instances[world.player].rig.root,
+                    world.instances[owner].rig.root,
                     hand,
-                    world.actors[world.player].actor.definition_kind(),
+                    world.actors[owner].actor.definition_kind(),
                 ),
                 scene.world(hand)?,
             );
             output.parts(
                 &self.items,
                 parts,
-                player_hand.unwrap_or(transform),
+                if owner == world.player {
+                    player_hand.unwrap_or(transform)
+                } else {
+                    transform
+                },
                 math,
                 false,
             )?;

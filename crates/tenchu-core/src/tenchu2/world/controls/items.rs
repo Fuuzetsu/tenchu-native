@@ -50,14 +50,17 @@ impl<E: Events> Driver<'_, E> {
                     Ok(())
                 }
                 ItemCue::ReleaseGrapple => {
-                    if let Some(grapple) = c.items.grapple_mut() {
+                    if let Some(grapple) = c.items.grapple_mut(c.index) {
                         grapple.release();
                     }
                     Ok(())
                 }
                 ItemCue::GrapplePosition => {
-                    input.grapple_position =
-                        c.items.grapple().ok_or("Missing Tenchu 2 grapple")?.origin;
+                    input.grapple_position = c
+                        .items
+                        .grapple_for(c.index)
+                        .ok_or("Missing Tenchu 2 grapple")?
+                        .origin;
                     Ok(())
                 }
                 ItemCue::Use { item, direction } => {
@@ -651,7 +654,7 @@ impl<E: Events> Context<'_, E> {
 
     fn grapple_status(&self) -> GrappleStatus {
         self.items
-            .grapple()
+            .grapple_for(self.index)
             .map_or(GrappleStatus::Failed, |grapple| grapple.status())
     }
 
@@ -661,7 +664,7 @@ impl<E: Events> Context<'_, E> {
         direction: Position,
         random: &mut Random,
     ) -> Result<()> {
-        if self.items.grapple().is_some() {
+        if self.items.grapple_for(self.index).is_some() {
             return Ok(());
         }
         let joint = *self.instances[self.index]

@@ -13,6 +13,9 @@ pub struct Partner {
     controls: Controls,
     camera: Camera,
     aim: Aim,
+    held: Option<u8>,
+    markers: [Option<crate::scene::ModelId>; 5],
+    return_point: crate::tenchu2::items::resurrection::ReturnPoint,
     water: Water,
     tracking: Option<usize>,
 }
@@ -41,6 +44,9 @@ impl World {
             },
             camera: Camera::new(&assets.camera),
             aim: Default::default(),
+            held: None,
+            markers: [None; 5],
+            return_point: Default::default(),
             water: Default::default(),
             tracking: None,
         }));
@@ -59,8 +65,20 @@ impl World {
         swap(&mut self.camera, &mut other.camera);
         swap(&mut self.controls, &mut other.controls);
         swap(&mut self.items.aim, &mut other.aim);
+        swap(&mut self.items.held, &mut other.held);
+        swap(&mut self.items.markers, &mut other.markers);
+        swap(&mut self.items.return_point, &mut other.return_point);
         swap(&mut self.water, &mut other.water);
         swap(&mut self.tracking, &mut other.tracking);
+    }
+
+    pub fn held_items(&self) -> impl Iterator<Item = (usize, u8)> {
+        let current = self.items.held.map(|item| (self.player, item));
+        let other = self.partner.as_ref().and_then(|p| {
+            let index = if self.player == 0 { p.index } else { 0 };
+            p.held.map(|item| (index, item))
+        });
+        current.into_iter().chain(other)
     }
 
     pub(super) fn follows_partner(&self, index: usize, assets: &Assets) -> bool {

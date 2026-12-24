@@ -36,7 +36,7 @@ pub(super) fn advance(world: &mut World, assets: &Assets, events: &mut Sounds) {
         .environment
         .update_contacts(
             &assets.level.scene.bounds,
-            (world.player, world.actors[world.player].actor.position),
+            &[(world.player, world.actors[world.player].actor.position)],
             |_| true,
             &mut context,
         )

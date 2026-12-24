@@ -29,18 +29,66 @@ impl World {
         events: &mut impl Events,
         frame: &mut crate::tenchu2::items::Frame,
     ) -> Result<()> {
-        let view = self.view();
         let mut index = 0;
         while index < self.items.entries.len() {
-            let entry = &mut self.items.entries[index];
-            let model = entry.model;
-            let mut sink = ItemEffects::new(
-                assets,
-                &mut self.effects,
-                &mut self.ai.global.perception.alert,
-                self.difficulty,
-                self.hidden_scene,
-            );
+            // Entries share a collision list and update order. Only switch the
+            // working state for effects that use the owner's controls or view.
+            let owner = match &self.items.entries[index].state {
+                State::Grapple(g) => g.owner,
+                State::Marker(m) => m.owner,
+                State::Resurrection(r) => r.owner,
+                State::Teleport(t) => t.owner,
+                State::Invisibility(i) => i.owner,
+                State::Projectile(p) => p.owner,
+                State::Dart(d) => d.owner,
+                State::Rice(r) => r.owner,
+                _ => self.player,
+            };
+            index = self.with_item_owner(owner, |world| {
+                world.advance_item(index, assets, events, frame)
+            })?;
+        }
+        Ok(())
+    }
+
+    fn with_item_owner<T>(
+        &mut self,
+        owner: usize,
+        f: impl FnOnce(&mut Self) -> Result<T>,
+    ) -> Result<T> {
+        let switch = self
+            .partner
+            .as_ref()
+            .is_some_and(|p| owner != self.player && (owner == 0 || owner == p.index));
+        if switch {
+            self.swap_hero();
+        }
+        let result = f(self);
+        if switch {
+            self.swap_hero();
+        }
+        result
+    }
+
+    fn advance_item(
+        &mut self,
+        mut index: usize,
+        assets: &Assets,
+        events: &mut impl Events,
+        frame: &mut crate::tenchu2::items::Frame,
+    ) -> Result<usize> {
+        let view = self.view();
+        let entry = &mut self.items.entries[index];
+        let model = entry.model;
+        let mut sink = ItemEffects::new(
+            assets,
+            &mut self.effects,
+            &mut self.ai.global.perception.alert,
+            self.difficulty,
+            self.hidden_scene,
+        );
+        let mut resurrection_voice = None;
+        let (mut alive, pickup) = {
             let mut context = Context {
                 map: &self.terrain,
                 cursor: &mut self.cursor,
@@ -49,8 +97,7 @@ impl World {
                 collision: &mut self.collision,
                 player: self.player,
             };
-            let mut resurrection_voice = None;
-            let (mut alive, pickup) = match &mut entry.state {
+            match &mut entry.state {
                 State::Pickup(pickup) => {
                     pickup.advance(model, &mut context)?;
                     (true, !pickup.falling)
@@ -203,7 +250,7 @@ impl World {
                     if grapple.state == grapple::State::Released {
                         (false, false)
                     } else {
-                        let hand = *self.instances[self.player]
+                        let hand = *self.instances[grapple.owner]
                             .rig
                             .joints
                             .get(11)
@@ -295,61 +342,61 @@ impl World {
                     })?;
                     (alive, false)
                 }
-            };
-            let blasts = sink.blasts;
-            for (position, id) in sink.sounds {
-                self.emit(self.player, Event::SoundPosition { position, id }, events)?;
             }
-            if let Some((actor, position)) = resurrection_voice {
-                let listener = crate::tenchu2::audio::Listener {
-                    position,
-                    ..self.listener()
-                };
-                Events::emit(
-                    events,
-                    super::controls::EventSource {
-                        listener,
-                        voice: self.instances[actor].voice,
-                        index: actor,
-                        actor: &self.actors[actor].actor,
-                        rig: &self.instances[actor].rig,
-                        scene: &mut self.scene,
-                    },
-                    Event::Voice(9),
-                    &mut self.random,
-                )?;
-            }
-            if alive && matches!(self.items.entries[index].state, State::Rice(_)) {
-                alive = self.update_rice(index, assets, events)?;
-            }
-            if matches!(self.items.entries[index].state, State::Marker(_)) {
-                alive &= !self.pick_up_marker(index, assets, events)?;
-            }
-            if alive && pickup {
-                alive = !self.pick_up_item(index, assets, events)?;
-            }
-            if alive {
-                index += 1;
-            } else {
-                for agent in &mut self.actors {
-                    if agent.behavior.bait.is_some_and(|bait| bait.model == model) {
-                        agent.behavior.release_bait(&mut agent.actor, self.player);
-                    }
-                }
-                self.items.remove(index, &mut self.collision);
-            }
-            for blast in blasts {
-                if self.items.entries.len() == 30 {
-                    index = index.saturating_sub(1);
-                }
-                self.items.insert(
-                    State::FireBlast(blast),
-                    &mut self.scene,
-                    &mut self.collision,
-                )?;
-            }
+        };
+        let blasts = sink.blasts;
+        for (position, id) in sink.sounds {
+            self.emit(self.player, Event::SoundPosition { position, id }, events)?;
         }
-        Ok(())
+        if let Some((actor, position)) = resurrection_voice {
+            let listener = crate::tenchu2::audio::Listener {
+                position,
+                ..self.listener()
+            };
+            Events::emit(
+                events,
+                super::controls::EventSource {
+                    listener,
+                    voice: self.instances[actor].voice,
+                    index: actor,
+                    actor: &self.actors[actor].actor,
+                    rig: &self.instances[actor].rig,
+                    scene: &mut self.scene,
+                },
+                Event::Voice(9),
+                &mut self.random,
+            )?;
+        }
+        if alive && matches!(self.items.entries[index].state, State::Rice(_)) {
+            alive = self.update_rice(index, assets, events)?;
+        }
+        if matches!(self.items.entries[index].state, State::Marker(_)) {
+            alive &= !self.pick_up_marker(index, assets, events)?;
+        }
+        if alive && pickup {
+            alive = !self.pick_up_item(index, assets, events)?;
+        }
+        if alive {
+            index += 1;
+        } else {
+            for agent in &mut self.actors {
+                if agent.behavior.bait.is_some_and(|bait| bait.model == model) {
+                    agent.behavior.release_bait(&mut agent.actor, self.player);
+                }
+            }
+            self.items.remove(index, &mut self.collision);
+        }
+        for blast in blasts {
+            if self.items.entries.len() == 30 {
+                index = index.saturating_sub(1);
+            }
+            self.items.insert(
+                State::FireBlast(blast),
+                &mut self.scene,
+                &mut self.collision,
+            )?;
+        }
+        Ok(index)
     }
 
     fn pick_up_item(
@@ -418,33 +465,47 @@ impl World {
             {
                 continue;
             }
-            let actor = &mut self.actors[taker].actor;
-            if !matches!(self.camera.mode, 19 | 17) && actor.flags & 0x1000 == 0 {
-                let action = if (0x533..=0x535).contains(&actor.motion.action) {
-                    0x535
-                } else {
-                    0x800
-                };
-                actor.change_motion(action, Velocity::Motion, &assets.resources)?;
-            }
-            actor.inventory.counts[item] = actor.inventory.counts[item].wrapping_add(1);
-            let available = actor
-                .inventory
-                .selected
-                .is_some_and(|i| actor.inventory.count(i) != 0);
-            if available {
-                self.controls
-                    .select_item(&mut actor.inventory, false, taker == self.player);
-            }
-            self.controls
-                .select_item(&mut actor.inventory, available, taker == self.player);
-            if taker == self.player {
-                self.emit(taker, Event::Pickup(item), events)?;
-                self.emit(taker, Event::SoundPosition { position, id: 7 }, events)?;
-            }
+            self.with_item_owner(taker, |world| {
+                world.collect_item(taker, item, position, assets, events)
+            })?;
             return Ok(true);
         }
         Ok(false)
+    }
+
+    fn collect_item(
+        &mut self,
+        taker: usize,
+        item: usize,
+        position: Position,
+        assets: &Assets,
+        events: &mut impl Events,
+    ) -> Result<()> {
+        let actor = &mut self.actors[taker].actor;
+        if !matches!(self.camera.mode, 19 | 17) && actor.flags & 0x1000 == 0 {
+            let action = if (0x533..=0x535).contains(&actor.motion.action) {
+                0x535
+            } else {
+                0x800
+            };
+            actor.change_motion(action, Velocity::Motion, &assets.resources)?;
+        }
+        actor.inventory.counts[item] = actor.inventory.counts[item].wrapping_add(1);
+        let available = actor
+            .inventory
+            .selected
+            .is_some_and(|i| actor.inventory.count(i) != 0);
+        if available {
+            self.controls
+                .select_item(&mut actor.inventory, false, taker == self.player);
+        }
+        self.controls
+            .select_item(&mut actor.inventory, available, taker == self.player);
+        if taker == self.player {
+            self.emit(taker, Event::Pickup(item), events)?;
+            self.emit(taker, Event::SoundPosition { position, id: 7 }, events)?;
+        }
+        Ok(())
     }
 }
 

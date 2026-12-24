@@ -8,6 +8,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - In Shinobi Gaisen multiplayer, doors and pitfalls stay active near any
   living, connected player. With body dragging enabled, only one player can
   drag a body at a time. Player 1 can no longer attack while dragging it.
+- Tenchu 2 partners can grapple at the same time, aim independently and
+  release their own hooks. Held items, pickups, markers and return points
+  follow their owners. Either player can trigger floor alarms.
 
 ## 0.70.1 — 2026-12-23
 

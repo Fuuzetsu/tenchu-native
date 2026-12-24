@@ -79,6 +79,12 @@ impl World {
                 .actor
                 .inventory
                 .apply_overrides(counts);
+            if let Some(partner) = &self.partner {
+                self.actors[partner.index]
+                    .actor
+                    .inventory
+                    .apply_overrides(counts);
+            }
         }
         self.update_item_hud(items.reticle)?;
         if self.partner.is_some() {
@@ -349,9 +355,15 @@ impl World {
             &mut context,
         )?;
         if !self.environment.background_only {
+            let lead = (self.player, self.actors[self.player].actor.position);
+            let players: &[_] = if let Some(other) = &self.partner {
+                &[lead, (other.index, self.actors[other.index].actor.position)]
+            } else {
+                &[lead]
+            };
             self.environment.update_contacts(
                 &assets.level.scene.bounds,
-                (self.player, self.actors[self.player].actor.position),
+                players,
                 |object| assets.level.grid.contains(object.cell),
                 &mut context,
             )?;

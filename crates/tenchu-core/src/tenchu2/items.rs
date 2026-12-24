@@ -133,15 +133,23 @@ pub struct Context<'a> {
 
 impl Items {
     pub fn grapple(&self) -> Option<&grapple::Grapple> {
-        self.entries.iter().find_map(|e| match &e.state {
+        self.grapples().next()
+    }
+
+    pub fn grapple_for(&self, owner: usize) -> Option<&grapple::Grapple> {
+        self.grapples().find(|hook| hook.owner == owner)
+    }
+
+    pub fn grapples(&self) -> impl Iterator<Item = &grapple::Grapple> {
+        self.entries.iter().filter_map(|e| match &e.state {
             State::Grapple(g) => Some(g),
             _ => None,
         })
     }
 
-    pub fn grapple_mut(&mut self) -> Option<&mut grapple::Grapple> {
+    pub(crate) fn grapple_mut(&mut self, owner: usize) -> Option<&mut grapple::Grapple> {
         self.entries.iter_mut().find_map(|e| match &mut e.state {
-            State::Grapple(g) => Some(g),
+            State::Grapple(g) if g.owner == owner => Some(g),
             _ => None,
         })
     }

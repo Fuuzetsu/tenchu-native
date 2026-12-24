@@ -97,8 +97,10 @@ multiplayer still follows its original menu.
 
 **Tenchu 2** uses the Japanese game's native campaign areas. Select a hero's
 mission area and difficulty in the lobby. Both players start as that area's
-hero with separate cameras, controls and inventories. The two ninjas share
-enemies and objectives. Either can reach an exit. If either dies, both lose.
+hero with separate cameras, controls and inventories. Both can grapple at
+once, each with their own aim and rope. Pickups, markers and return points
+belong to the player using them. The two ninjas share enemies, alarms and
+objectives. Either can reach an exit. If either dies, both lose.
 A win ends the area. Return to the lobby to choose another of the 54 areas.
 Training and single-player campaign progression stay offline.
 

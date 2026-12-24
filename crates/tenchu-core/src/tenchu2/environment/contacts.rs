@@ -13,7 +13,7 @@ impl Environment {
     pub fn update_contacts(
         &mut self,
         bounds: &[Bounds],
-        player: (usize, Position),
+        players: &[(usize, Position)],
         mut enabled: impl FnMut(&super::Object) -> bool,
         c: &mut Context<'_, impl Events>,
     ) -> Result<()> {
@@ -113,7 +113,12 @@ impl Environment {
                             kind: 3,
                         })?;
                     }
-                    5 if owner == Some(player.0) => {
+                    5 => {
+                        let Some(&(_, position)) =
+                            players.iter().find(|(id, _)| Some(*id) == owner)
+                        else {
+                            continue;
+                        };
                         if [10, 14, 18, 25, 28]
                             .into_iter()
                             .all(|mask| flags & mask != mask)
@@ -125,11 +130,8 @@ impl Environment {
                             if trigger.clock & 0x8000 == 0 {
                                 trigger.clock = 0x8000;
                                 c.rumble(owner, crate::effects::RumbleAction::Scenery, 1, 3)?;
-                                c.sound(player.1, 0x3e)?;
-                                c.emit(Event::Alert {
-                                    position: player.1,
-                                    kind: 3,
-                                })?;
+                                c.sound(position, 0x3e)?;
+                                c.emit(Event::Alert { position, kind: 3 })?;
                             }
                         }
                     }

@@ -324,7 +324,7 @@ fn native_doors_breakables_and_hazards_match_source_contacts() {
         environment
             .update_contacts(
                 &[bounds.clone(), bounds],
-                (0, Position::new(1000, 0, 500)),
+                &[(0, Position::new(1000, 0, 500))],
                 |object| object.cell == 0,
                 &mut Context {
                     map: &mut map,

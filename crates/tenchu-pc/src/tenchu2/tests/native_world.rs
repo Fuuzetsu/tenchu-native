@@ -639,18 +639,13 @@ fn check_campaign_casts(keep_all_active: bool) {
     assert_eq!(checked, 56);
 }
 
-#[test]
-#[ignore = "requires Japanese TENCHU2_DISC; exercises door contact, floor destruction and restored mutable terrain"]
-fn native_objects_share_actor_contacts_and_snapshot_the_changed_floor() {
+fn object_contact_fixture() -> (World, Assets, usize) {
     use tenchu_assets::tenchu2::level::objects::Bounds;
     use tenchu_core::{
         math::Matrix,
-        tenchu2::{
-            collision::BODY,
-            environment::{Environment, Object, Trigger},
-        },
+        tenchu2::environment::{Environment, Object, Trigger},
     };
-    let (mut world, mut assets, _) = fixture();
+    let (mut world, mut assets, guard) = fixture();
     let coordinate = world.scene.add(None, Matrix::default());
     world.environment = Environment {
         static_phases: vec![0; assets.level.scene.statics.len()],
@@ -697,11 +692,62 @@ fn native_objects_share_actor_contacts_and_snapshot_the_changed_floor() {
             &assets.resources.math,
         )
         .unwrap();
+    (world, assets, guard)
+}
+
+#[test]
+#[ignore = "requires Japanese TENCHU2_DISC"]
+fn coop_trap_uses_partner_contact_and_reports_their_position() -> Result<()> {
+    use tenchu_core::tenchu2::environment;
+    let (mut world, assets, guard) = object_contact_fixture();
+    let outside = Position::new(-2200, 0, 1600);
+    let at = Position::new(60, 0, 35);
+    world.actors[0].actor.position = outside;
+    world.publish(0, &assets);
+    world.tick = 0;
+    world.enable_coop(&assets)?;
+    let other = world.partner.as_ref().unwrap().index;
+    world.actors[other].actor.set_body_collision(
+        world.instances[other].rig.joints[0],
+        other,
+        &mut world.collision,
+        true,
+    )?;
+    world.environment.objects[0].kind = 5;
+    world.environment.triggers[0].kind = 5;
+    let mut events = Recorded::default();
+    for (visitor, clock) in [(guard, 0), (other, 0x8001), (other, 0x8002)] {
+        for actor in [guard, other] {
+            world.actors[actor].actor.position = if visitor == actor { at } else { outside };
+            world.publish(actor, &assets);
+        }
+        world.finish_tick(&assets, 6)?;
+        world.update_environment(&assets, &mut events)?;
+        assert_eq!(world.environment.triggers[0].clock, clock);
+    }
+    let sounds: Vec<_> = events
+        .1
+        .iter()
+        .filter_map(|event| match event {
+            environment::Event::Sound { position, id: 0x3e } => Some(*position),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(sounds, [at]);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires Japanese TENCHU2_DISC; exercises door contact, floor destruction and restored mutable terrain"]
+fn native_objects_share_actor_contacts_and_snapshot_the_changed_floor() {
+    let (mut world, assets, _) = object_contact_fixture();
+    use tenchu_core::{math::Matrix, tenchu2::collision::BODY};
     let body = world.scene.add(None, Matrix::default());
     let slot = world.collision.insert(body).unwrap();
     slot.flags = BODY;
     slot.size = Vector3::new(100, 100, 100);
     slot.owner = Some(world.player);
+    let coordinate = world.environment.objects[0].coordinate;
     world.finish_tick(&assets, 6).unwrap();
     let mut events = Recorded::default();
     for _ in 0..26 {
@@ -2296,4 +2342,102 @@ fn native_stealth_choice_keeps_the_pair_and_kill_credit() {
         .unwrap();
     assert_eq!(world.actors[0].actor.motion.action, 0x921);
     assert_eq!(world.actors[guard].actor.motion.action, 0xb11);
+}
+
+#[test]
+#[ignore = "requires Japanese TENCHU2_DISC"]
+fn coop_hooks_launch_together_and_follow_separate_aims() -> Result<()> {
+    use tenchu_core::tenchu2::items::{State as ItemState, aim::Aim};
+    let (mut world, mut assets, _) = fixture();
+    world.tick = 0;
+    world.enable_coop(&assets)?;
+    let other = world.partner.as_ref().unwrap().index;
+    let mut events = Recorded::default();
+    let targets = [
+        Position::new(0, -2970, -5500),
+        Position::new(1000, -2000, -4200),
+    ];
+    for target in targets {
+        let id = world.player;
+        world.camera.mode = 20;
+        world.items.aim = Aim {
+            direction: target,
+            target,
+            reach: Some(5500),
+            distance: 5850,
+            phase: 1,
+        };
+        let player = &mut world.actors[id].actor;
+        player.change_motion(0x803, Velocity::Stop, &assets.resources)?;
+        player.motion.frame = 4;
+        player.inventory.active = Item::GRAPPLE;
+        world.control_actor(id, &mut assets, &mut events)?;
+        world.swap_hero();
+    }
+    let mut owners = Vec::new();
+    for entry in &mut world.items.entries {
+        if let ItemState::Grapple(g) = &mut entry.state {
+            g.countdown = 0;
+            owners.push(g.owner);
+        }
+    }
+    assert_eq!(owners, [0, other]);
+    world.update_items(&assets, &mut events)?;
+    for hook in world.items.grapples() {
+        assert_eq!(
+            hook.transform.translation,
+            targets[usize::from(hook.owner == other)]
+        );
+    }
+    world.swap_hero();
+    let player = &mut world.actors[other].actor;
+    player.change_motion(0x804, Velocity::Stop, &assets.resources)?;
+    player.flags |= 0x4000;
+    world.control_actor(other, &mut assets, &mut events)?;
+    world.swap_hero();
+    world.update_items(&assets, &mut events)?;
+    assert_eq!(world.items.entries.len(), 1);
+    assert_eq!(world.items.grapple().unwrap().owner, 0);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires Japanese TENCHU2_DISC"]
+fn coop_pickup_uses_collectors_inventory_and_camera() -> Result<()> {
+    use tenchu_core::tenchu2::items::{State as ItemState, pickup::Pickup};
+    let (mut world, assets, _) = fixture();
+    world.tick = 0;
+    world.enable_coop(&assets)?;
+    let partner = world.partner.as_ref().unwrap().index;
+    let p = Position::new(2000, 0, 2000);
+    let actor = &mut world.actors[partner].actor;
+    actor.position = p;
+    actor.previous = p;
+    actor.change_motion(0, Velocity::Stop, &assets.resources)?;
+    actor.set_body_collision(
+        world.instances[partner].rig.joints[0],
+        partner,
+        &mut world.collision,
+        true,
+    )?;
+    world.publish(partner, &assets);
+    world.items.insert(
+        ItemState::Pickup(Pickup::new(1, p)),
+        &mut world.scene,
+        &mut world.collision,
+    )?;
+    world.camera.mode = 19;
+    let mut events = Recorded::default();
+    let count = world.actors[partner].actor.inventory.counts[1];
+    world.finish_tick(&assets, 6)?;
+    world.update_items(&assets, &mut events)?;
+    assert_eq!(world.actors[partner].actor.inventory.counts[1], count + 1);
+    assert_eq!(world.actors[partner].actor.motion.action, 0x800);
+    assert!(
+        events
+            .0
+            .iter()
+            .any(|event| matches!(event, Event::Pickup(1)))
+    );
+    Ok(())
 }

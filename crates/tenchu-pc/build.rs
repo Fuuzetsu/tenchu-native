@@ -70,9 +70,9 @@ fn windows_binary() {
     // Native window callbacks can load an entire mission before unwinding.
     const STACK_RESERVE: usize = 8 * 1024 * 1024;
     if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
-        println!("cargo:rustc-link-arg-bin=tenchu-native=/STACK:{STACK_RESERVE}");
+        println!("cargo:rustc-link-arg-bins=/STACK:{STACK_RESERVE}");
     } else {
-        println!("cargo:rustc-link-arg-bin=tenchu-native=-Wl,--stack,{STACK_RESERVE}");
+        println!("cargo:rustc-link-arg-bins=-Wl,--stack,{STACK_RESERVE}");
     }
 
     let icons =

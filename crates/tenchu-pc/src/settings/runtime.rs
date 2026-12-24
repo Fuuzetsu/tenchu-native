@@ -658,11 +658,11 @@ impl Runtime {
                 | SheathedSpeed | SheathedVisibility | SheathedDamage | SheathedOneHit
                 | StaySheathed => None,
                 CircleAction | GuardControls | BackSpecial | CameraRelative | AlignAim
-                | RfdFastLoading | RfdUnlockMultiplayer | RfdDeathChance | RfdStealthHead(0..6)
-                | AnalogWalking | WalkThreshold | StrictCorpseSight | IndependentAttacks
-                | QuickShurikenDodge | AttackAssist | MultiTargetAttacks | DetectionDamage
-                | DetectionDamageLimit | Randomizer | ContactScatter | ContactSparks
-                | SparkDensity | ContactSplashes | Gunfire => None,
+                | RfdFastLoading | RfdWidescreen | RfdUnlockMultiplayer | RfdDeathChance
+                | RfdStealthHead(0..6) | AnalogWalking | WalkThreshold | StrictCorpseSight
+                | IndependentAttacks | QuickShurikenDodge | AttackAssist | MultiTargetAttacks
+                | DetectionDamage | DetectionDamageLimit | Randomizer | ContactScatter
+                | ContactSparks | SparkDensity | ContactSplashes | Gunfire => None,
                 EnemyExecutions
                 | ExecutionRange
                 | ExecutionVariants
@@ -848,7 +848,11 @@ impl Runtime {
         }
         if matches!(
             item,
-            RfdFastLoading | RfdUnlockMultiplayer | RfdDeathChance | RfdStealthHead(_)
+            RfdFastLoading
+                | RfdWidescreen
+                | RfdUnlockMultiplayer
+                | RfdDeathChance
+                | RfdStealthHead(_)
         ) {
             return Some("Available during Return from Darkness play.");
         }

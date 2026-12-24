@@ -12,7 +12,10 @@ impl Session {
             return;
         }
         let screen = ctx.screen_rect();
-        let [x, y, w, h] = viewport([screen.width() as u32, screen.height() as u32]);
+        let [x, y, w, h] = viewport(
+            [screen.width() as u32, screen.height() as u32],
+            super::view::widescreen(&self.game, &self.settings),
+        );
         let scale = h / 480.;
         let split = state.players[1].maximum > 0.;
         let width = if split { w * 0.5 } else { w };

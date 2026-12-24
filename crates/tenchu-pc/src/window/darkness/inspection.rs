@@ -1,5 +1,8 @@
 mod overlay;
-use super::{Debug, Game, Result, Session, view::viewport};
+use super::{
+    Debug, Game, Result, Session,
+    view::{aspect, viewport, widescreen},
+};
 use crate::{
     debug::{
         camera::Camera,
@@ -209,9 +212,15 @@ pub(super) fn change(
     Ok(true)
 }
 
-fn ray(game: &Game, debug: &Debug, size: [u32; 2], cursor: [f32; 2]) -> Option<(Vec3, Vec3)> {
+fn ray(
+    game: &Game,
+    debug: &Debug,
+    size: [u32; 2],
+    cursor: [f32; 2],
+    wide: bool,
+) -> Option<(Vec3, Vec3)> {
     let view = game.frame().primary_view()?;
-    let [x, y, w, h] = viewport(size);
+    let [x, y, w, h] = viewport(size, wide);
     let [vx, vy, vw, vh] = view.viewport.map(|v| v as f32);
     let u = ((cursor[0] - x) * 640. / w - vx) / vw;
     let v = ((cursor[1] - y) * 480. / h - vy) / vh;
@@ -227,7 +236,8 @@ fn ray(game: &Game, debug: &Debug, size: [u32; 2], cursor: [f32; 2]) -> Option<(
     let tangent = (0.5 * camera.fov.to_radians()).tan();
     let right = camera.forward().cross(Vec3::NEG_Y).normalize();
     let up = right.cross(camera.forward());
-    let dir = camera.forward() + (right * (2. * u - 1.) * (vw / vh) + up * (1. - 2. * v)) * tangent;
+    let ratio = (vw / vh) * if wide { 4. / 3. } else { 1. };
+    let dir = camera.forward() + (right * (2. * u - 1.) * ratio + up * (1. - 2. * v)) * tangent;
     Some((camera.position, dir.try_normalize()?))
 }
 
@@ -442,7 +452,13 @@ impl Session {
         if self.pick_sound(cursor)? {
             return Ok(());
         }
-        let Some((origin, dir)) = ray(&self.game, &self.debug, size, cursor) else {
+        let Some((origin, dir)) = ray(
+            &self.game,
+            &self.debug,
+            size,
+            cursor,
+            widescreen(&self.game, &self.settings),
+        ) else {
             return Ok(());
         };
         let d = &mut self.debug;
@@ -552,20 +568,23 @@ mod tests {
             }
             let camera = d.camera.unwrap();
             let matrix = projection(&game, camera).unwrap();
-            for size in [[640, 480], [800, 1200], [1920, 1080]] {
-                let [x, y, w, h] = viewport(size);
-                let side = width as f32 / 640.;
-                for (u, v) in [(0.5, 0.5), (0.2, 0.8), (0.75, 0.1)] {
-                    let (eye, dir) = ray(&game, &d, size, [x + w * side * u, y + h * v]).unwrap();
-                    let p = (eye + dir * 1000.) * STAGE;
-                    for m in [view.matrix(), matrix] {
-                        let ndc = m.project_point3(p);
-                        assert!((ndc.x - (2. * u - 1.)).abs() < 0.0001, "{ndc:?}");
-                        assert!((ndc.y - (1. - 2. * v)).abs() < 0.0001, "{ndc:?}");
+            for wide in [false, true] {
+                for size in [[640, 480], [800, 1200], [1920, 1080]] {
+                    let [x, y, w, h] = viewport(size, wide);
+                    let side = width as f32 / 640.;
+                    for (u, v) in [(0.5, 0.5), (0.2, 0.8), (0.75, 0.1)] {
+                        let (eye, dir) =
+                            ray(&game, &d, size, [x + w * side * u, y + h * v], wide).unwrap();
+                        let p = (eye + dir * 1000.) * STAGE;
+                        for m in [view.matrix(), matrix] {
+                            let ndc = aspect(m, wide).project_point3(p);
+                            assert!((ndc.x - (2. * u - 1.)).abs() < 0.0001, "{ndc:?}");
+                            assert!((ndc.y - (1. - 2. * v)).abs() < 0.0001, "{ndc:?}");
+                        }
                     }
-                }
-                if split {
-                    assert!(ray(&game, &d, size, [x + w * 0.75, y + h * 0.5]).is_none());
+                    if split {
+                        assert!(ray(&game, &d, size, [x + w * 0.75, y + h * 0.5], wide).is_none());
+                    }
                 }
             }
             assert_eq!(initial, *game.state());

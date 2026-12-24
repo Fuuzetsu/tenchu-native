@@ -314,6 +314,7 @@ pub enum Item {
     WitnessedKillReinforcements,
     ReinforcementLimit,
     RfdFastLoading,
+    RfdWidescreen,
     RfdUnlockMultiplayer,
     CutsceneSpeed,
     Screenshot,
@@ -3172,6 +3173,14 @@ pub fn rows_for(
             ]
         }
     };
+    if xbox && page == Page::Graphics {
+        entries.push((
+            Item::RfdWidescreen,
+            "Aspect ratio",
+            if s.rfd_widescreen { "16:9" } else { "4:3" }.into(),
+            "16:9 shows more of the world on each side. Keeps the HUD in proportion. Title screens, movies and F8 retro view stay at 4:3.",
+        ));
+    }
     if xbox && page == Page::Simulation {
         entries.push((
             Item::RfdUnlockMultiplayer,

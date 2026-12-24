@@ -443,6 +443,7 @@ impl Renderer {
                 Options::default()
             };
             options.single_view = self.options.single_view;
+            options.widescreen = self.options.widescreen;
             if matches!(
                 options.blood.style(draw.layer),
                 Some(BloodStyle::OriginalHd | BloodStyle::Modern)

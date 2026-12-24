@@ -86,7 +86,10 @@ impl Session {
             return;
         };
         let rect = ctx.screen_rect();
-        let [x, y, ..] = view::viewport([rect.width() as u32, rect.height() as u32]);
+        let [x, y, ..] = view::viewport(
+            [rect.width() as u32, rect.height() as u32],
+            view::widescreen(&self.game, &self.settings),
+        );
         egui::Area::new(egui::Id::new("rfd-network-hud"))
             .anchor(egui::Align2::LEFT_BOTTOM, [x + 18., -y - 18.])
             .interactable(false)

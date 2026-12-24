@@ -52,7 +52,9 @@ pub(super) fn geometry(
     } else {
         match state.viewport[0] {
             0 => options.camera,
-            320 => pose.and_then(|p| p.camera(1)),
+            320 => options
+                .second_camera
+                .or_else(|| pose.and_then(|p| p.camera(1))),
             _ => None,
         }
     };
@@ -80,6 +82,27 @@ pub(super) fn geometry(
         }
     }
     (constants, projection, camera)
+}
+
+// Keep the Xbox coordinate system for queued HUD pieces, prompts and text.
+// Fades, borders and other full-width overlays must still cover the whole image.
+fn widescreen_hud(draw: &Draw) -> bool {
+    if draw.queue_slot.is_none()
+        || draw.letterbox
+        || draw.device.target != 0
+        || !matches!(draw.device.shader, 0x44 | 0x144)
+        || draw.strides[0] < 4
+    {
+        return false;
+    }
+    let mut left = f32::INFINITY;
+    let mut right = f32::NEG_INFINITY;
+    for vertex in draw.streams[0].chunks_exact(draw.strides[0] as usize) {
+        let x = f32::from_le_bytes(vertex[..4].try_into().unwrap());
+        left = left.min(x);
+        right = right.max(x);
+    }
+    left > 1. || right < 639.
 }
 
 impl Uniforms {
@@ -196,6 +219,11 @@ impl Uniforms {
         let mut viewport = state.viewport.map(|v| v as f32);
         if options.single_view.is_some() && draw.layer == crate::EffectLayer::SplitStatus {
             viewport[1] += 240.;
+        }
+        if options.widescreen && widescreen_hud(draw) {
+            let extra = viewport[2] / 3.;
+            viewport[0] -= extra * 0.5;
+            viewport[2] += extra;
         }
         Self {
             metal,

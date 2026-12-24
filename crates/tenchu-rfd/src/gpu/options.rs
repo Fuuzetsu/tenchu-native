@@ -14,6 +14,10 @@ pub enum CollisionView {
 pub struct Options {
     /// Override the primary world view and projection.
     pub camera: Option<glam::Mat4>,
+    /// Override the right-hand world view in local split screen.
+    pub second_camera: Option<glam::Mat4>,
+    /// Keep queued Xbox interface artwork in proportion in a 16:9 view.
+    pub widescreen: bool,
     /// Present one native split-screen view across the whole render target.
     /// The caller supplies its full-width camera in `camera`.
     pub single_view: Option<u8>,
@@ -50,6 +54,8 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             camera: None,
+            second_camera: None,
+            widescreen: false,
             single_view: None,
             collision: CollisionView::Hidden,
             replace_weather: false,

@@ -105,6 +105,10 @@ uses practice mode.
 - **F1 → General → Benchmarks** runs Echigoya, Bamboo Forest, Limestone
   Caverns and Amagai Castle on your disc. Use the suggested graphics settings
   for 30, 60 or 120 FPS or keep your own. The game pauses for the benchmark.
+- **F1 → Graphics → Aspect ratio** switches the 3D view from **4:3** to
+  **16:9**. You see more on either side at the same vertical scale, including
+  on split screen and in full-screen online play. Menus outside the mission,
+  movies and the F8 comparison keep their original framing.
 - Try Modern High or Ultra in Bamboo Forest to see snow tracks. **F8** switches
   to the original 640×480 presentation. Graphics comparisons leave gameplay
   settings alone. **F9** captures a screenshot and **F10** toggles the HUD.

@@ -29,10 +29,28 @@ pub(super) struct Drawing {
     format: wgpu::TextureFormat,
 }
 
-pub(super) fn viewport([w, h]: [u32; 2]) -> [f32; 4] {
+pub(super) fn widescreen(game: &Game, settings: &Settings) -> bool {
+    settings.rfd_widescreen
+        && !settings.retro
+        && game.state().movie_frame < 0
+        // Gameplay can briefly have only HUD or history draws during combat.
+        && (game.state().mode == 3
+            || matches!(game.state().mode, 2 | 5 | 11) && game.frame().primary_view().is_some())
+}
+
+pub(super) fn aspect(matrix: glam::Mat4, wide: bool) -> glam::Mat4 {
+    if wide {
+        glam::Mat4::from_scale(glam::Vec3::new(0.75, 1., 1.)) * matrix
+    } else {
+        matrix
+    }
+}
+
+pub(super) fn viewport([w, h]: [u32; 2], wide: bool) -> [f32; 4] {
     let (w, h) = (w as f32, h as f32);
-    let width = w.min(h * 4. / 3.);
-    let height = h.min(w * 3. / 4.);
+    let (x, y) = if wide { (16., 9.) } else { (4., 3.) };
+    let width = w.min(h * x / y);
+    let height = h.min(w * y / x);
     [(w - width) * 0.5, (h - height) * 0.5, width, height]
 }
 
@@ -139,7 +157,8 @@ impl Drawing {
         debug: &Debug,
         camera: Option<glam::Mat4>,
     ) -> Result<()> {
-        let rect = viewport([screen.width(), screen.height()]);
+        let wide = widescreen(game, settings);
+        let rect = viewport([screen.width(), screen.height()], wide);
         let resolution = Self::resolution(rect, settings.retro);
         let effective = settings.rendering();
         let g = &effective.graphics;
@@ -156,7 +175,8 @@ impl Drawing {
             CollisionView::Overlay
         };
         let split = game.frame().world_view(320).is_some();
-        let in_stage = matches!(game.state().mode, 3 | 5) || (self.player_view.is_some() && split);
+        let in_stage =
+            wide || matches!(game.state().mode, 3 | 5) || (self.player_view.is_some() && split);
         let post = self.float_targets && g.post.enabled && in_stage;
         let view = in_stage.then(|| game.frame().primary_view()).flatten();
         let distant_doors = !settings.retro
@@ -191,10 +211,26 @@ impl Drawing {
         } else {
             camera.or_else(|| pose.as_ref()?.camera(0))
         };
+        // The network path already expands one 320-pixel half to 640. Widen
+        // that lens, or both local lenses, by the same additional factor.
+        let camera = if wide {
+            camera
+                .or_else(|| view.map(|v| v.matrix()))
+                .map(|m| aspect(m, true))
+        } else {
+            camera
+        };
         let second = if selected.is_some() {
             camera
         } else {
-            pose.as_ref().and_then(|p| p.camera(1))
+            let right = pose.as_ref().and_then(|p| p.camera(1));
+            if wide && split {
+                right
+                    .or_else(|| game.frame().world_view(320).map(|v| v.matrix()))
+                    .map(|m| aspect(m, true))
+            } else {
+                right
+            }
         };
         self.renderer.show_original_bodies(settings.retro);
         self.renderer.set_pose(pose);
@@ -205,6 +241,8 @@ impl Drawing {
             && g.weather.baked_snow
             && g.weather.footprints;
         let options = tenchu_rfd::gpu::Options {
+            second_camera: second,
+            widescreen: wide,
             single_view: selected.map(|player| if split && player == 1 { 1 } else { 0 }),
             blood: environment.blood.options(&g.blood),
             replace_weather,
@@ -643,7 +681,10 @@ impl View {
                 &self.adapter,
                 win,
                 &self.config,
-                Drawing::resolution(viewport(size), session.settings.retro),
+                Drawing::resolution(
+                    viewport(size, widescreen(&session.game, &session.settings)),
+                    session.settings.retro,
+                ),
                 &self.gpu.samples,
             );
             session.save_diagnostics(renderer);
@@ -747,6 +788,41 @@ mod tests {
     use super::*;
     use crate::settings::presets::{MODERN_HIGH, MODERN_ULTRA};
     use tenchu_rfd::fixtures;
+
+    #[test]
+    fn aspect_ratio_survives_graphics_presets_and_a_restart() {
+        use crate::settings::{
+            menu::{Item, Page, rows_for},
+            runtime::Runtime,
+        };
+        let mut settings = Settings::default();
+        let rows = rows_for(
+            Runtime::Darkness,
+            Page::Graphics,
+            &settings,
+            &Debug::default(),
+            false,
+        );
+        let row = rows
+            .iter()
+            .find(|row| matches!(row.item, Item::RfdWidescreen))
+            .unwrap();
+        assert_eq!(row.value, "4:3");
+        assert!(Runtime::Darkness.unavailable(row.item).is_none());
+        assert!(row.item.change_setting(&mut settings, 1));
+        settings.graphics.set_preset(MODERN_ULTRA);
+        let restored: Settings =
+            serde_json::from_slice(&serde_json::to_vec(&settings).unwrap()).unwrap();
+        assert!(restored.rfd_widescreen);
+        assert_eq!(
+            viewport([2400, 1080], restored.rfd_widescreen),
+            [240., 0., 1920., 1080.]
+        );
+        assert_eq!(
+            viewport([1024, 768], restored.rfd_widescreen),
+            [0., 96., 1024., 576.]
+        );
+    }
 
     #[test]
     #[ignore = "requires a user-supplied Xbox disc and a GPU"]

@@ -196,7 +196,10 @@ impl Session {
             return;
         };
         let screen = ctx.screen_rect();
-        let [x, y, w, h] = viewport([screen.width() as u32, screen.height() as u32]);
+        let [x, y, w, h] = viewport(
+            [screen.width() as u32, screen.height() as u32],
+            widescreen(&self.game, &self.settings),
+        );
         let [vx, vy, vw, vh] = view.viewport.map(|v| v as f32);
         let rect = Rect::from_min_size(
             screen.min + vec2(x + w * vx / 640., y + h * vy / 480.),
@@ -208,7 +211,10 @@ impl Session {
         let overlay = Overlay {
             painter,
             rect,
-            matrix: self.camera_matrix().unwrap_or_else(|| view.matrix()),
+            matrix: aspect(
+                self.camera_matrix().unwrap_or_else(|| view.matrix()),
+                widescreen(&self.game, &self.settings),
+            ),
         };
         if light.markers {
             let lights = super::super::lighting::markers(&self.game, d, light);

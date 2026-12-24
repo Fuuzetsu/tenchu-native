@@ -330,7 +330,9 @@ impl Renderer {
             let camera = if self.options.single_view.is_some() {
                 self.options.camera
             } else {
-                self.pose.as_ref().and_then(|p| p.camera(1))
+                self.options
+                    .second_camera
+                    .or_else(|| self.pose.as_ref().and_then(|p| p.camera(1)))
             };
             drawing.append(game, camera.unwrap_or_else(|| right.matrix()), 1);
         }

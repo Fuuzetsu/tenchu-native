@@ -317,3 +317,92 @@ fn rendered_coop_exit() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires an Xbox disc and a GPU"]
+fn widescreen_preserves_vertical_scale_and_each_players_view() -> Result<()> {
+    let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+    let mut gpu = drawing_on(wgpu::Backends::VULKAN)?;
+    let image = gpu.texture([1280, 720]);
+    let mut settings = Settings::default();
+    settings.graphics.post.enabled = false;
+    for split in [false, true] {
+        let mut game = Game::open(
+            crate::source::open_disc(&path)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        if split {
+            fixtures::split_screen(&mut game, true)?;
+        } else {
+            fixtures::enter_mission(&mut game, Default::default())?;
+            for _ in 0..180 {
+                game.tick([Some(Pad::default()), None, None, None])?;
+            }
+        }
+        let state = *game.state();
+        gpu.reset();
+        let views: &[_] = if split {
+            &[(None, "split"), (Some(0), "p1"), (Some(1), "p2")]
+        } else {
+            &[(None, "story")]
+        };
+        for &(slot, name) in views {
+            gpu.player_view = slot;
+            let mut render = |wide| -> Result<Vec<u8>> {
+                settings.rfd_widescreen = wide;
+                gpu.draw(
+                    &game,
+                    &image,
+                    &Default::default(),
+                    &settings,
+                    &Debug::default(),
+                    None,
+                )?;
+                if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+                    crate::capture::read_image(
+                        &gpu.device,
+                        &gpu.queue,
+                        &image,
+                        &PathBuf::from(dir).join(format!("aspect-{name}-{wide}.png")),
+                    )?;
+                }
+                crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+            };
+            let original = render(false)?;
+            let wider = render(true)?;
+            let halves = if split && slot.is_none() { 2 } else { 1 };
+            for half in 0..halves {
+                let mut equal = 0;
+                let mut visible = 0;
+                for y in 0..720 {
+                    for x in 0..1280 / halves {
+                        let new = (y * 1280 + half * 1280 / halves + x) * 4;
+                        let rgb = &wider[new..new + 3];
+                        if !(160 / halves..1120 / halves).contains(&x) {
+                            visible += usize::from(rgb.iter().any(|&v| v > 5));
+                            continue;
+                        }
+                        let old = (y * 1280 + 160 + half * 960 / halves + x - 160 / halves) * 4;
+                        equal += usize::from(
+                            original[old..old + 3]
+                                .iter()
+                                .zip(rgb)
+                                .all(|(&a, &b)| a.abs_diff(b) <= 3),
+                        );
+                    }
+                }
+                assert!(
+                    visible > 320 * 720 / halves / 4,
+                    "{name} half {half} only {visible} side pixels"
+                );
+                assert!(
+                    equal > 960 * 720 / halves * 85 / 100,
+                    "{name} half {half} only {equal} retained pixels"
+                );
+            }
+        }
+        assert_eq!(*game.state(), state);
+    }
+    Ok(())
+}

@@ -149,8 +149,13 @@ input diagnostic, plus gameplay, menus, reconnect and Home/resume observations.
   **Quick** opens the fast mission launcher.
 - Turn on **Camera-relative controls** under Settings → Movement to add a right
   camera stick. **Center** recenters it. Classic controls remain available.
-- Settings → General → **Touch controls…** changes size, opacity, handedness and
-  visibility. The Settings/Pause/Back strip remains available when hidden.
+- In **Settings → General → Touch controls…**, choose **Classic** for the
+  original labels, **Xbox** for colored A/B/X/Y buttons or **PlayStation** for
+  ×/○/□/△. The style changes only the overlay. Touch areas, button assignments
+  and in-game prompts stay the same. On Return from Darkness the white and
+  black Xbox buttons correspond to L1 and R1 in the PlayStation style.
+- Adjust size, opacity, handedness and visibility in the same panel.
+  Settings, Pause and Back stay available when the other controls are hidden.
 - Settings → Player model → **Choose player model…** opens the searchable model
   grid in its own panel on small screens.
 - Tap menu controls directly and swipe lists to scroll. Text fields open a native

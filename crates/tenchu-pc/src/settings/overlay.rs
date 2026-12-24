@@ -163,15 +163,22 @@ fn show_on_screen(
                     ui.selectable_value(&mut value.visibility, mode, label);
                 }
             });
+            ui.horizontal_wrapped(|ui| {
+                use crate::touch::Style;
+                ui.label("Buttons");
+                for (style, label) in [(Style::Classic, "Classic"), (Style::Xbox, "Xbox"), (Style::PlayStation, "PlayStation")] {
+                    ui.selectable_value(&mut value.style, style, label);
+                }
+            });
             ui.add(egui::Slider::new(&mut value.size, 70..=140).text("Size %"));
             ui.add(egui::Slider::new(&mut value.opacity, 15..=90).text("Opacity %"));
             ui.checkbox(&mut value.left_handed, "Mirror gameplay controls");
             ui.label(if runtime == Runtime::Darkness {
-                "Touch uses Xbox port 1. Hold Move with one finger and use other fingers for the camera and buttons. Change button assignments in the game’s Options menu."
+                "Touch uses Xbox port 1. Hold the left stick with one finger and use other fingers for the camera and buttons. Change button assignments in the game’s Options menu."
             } else if runtime == Runtime::Tenchu2 {
-                "Hold Move with one finger and actions with others. Native JP uses the original camera controls. Settings remains accessible when controls are hidden."
+                "Hold the left stick with one finger and actions with others. Native JP uses the original camera controls. Settings remains accessible when controls are hidden."
             } else {
-                "Hold Move with one finger and actions with others. Enable camera-relative movement for the right camera stick. Settings remains accessible when controls are hidden."
+                "Hold the left stick with one finger and actions with others. Enable camera-relative movement for the right camera stick. Settings remains accessible when controls are hidden."
             });
             if ui.button("Reset touch controls").clicked() { value = Default::default(); }
             if ui.button("Done").clicked() { menu.touch_controls = false; }

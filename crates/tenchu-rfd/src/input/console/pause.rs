@@ -133,11 +133,12 @@ impl<S: ReadAt> Tick<'_, '_, S> {
                 _ => choice as usize,
             };
             let mut row = hud.pause[layout];
-            // Keep all four choices inside the original confirmation window.
+            // Match objectives and the two health bars occupy the bottom
+            // half. Keep those choices between PAUSED and the mission timer.
             let y = match rows.len() {
                 4 => 314 + index as i32 * 24,
                 2 => 350 + index as i32 * 32,
-                3 if crate::campaign::multiplayer(stage) => hud.pause[index].y,
+                3 if crate::campaign::multiplayer(stage) => 132 + index as i32 * 32,
                 _ => row.y,
             };
             let offset = y - row.y;

@@ -5,6 +5,7 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Under **Settings → General → Touch controls**, choose compact Xbox buttons or PlayStation symbols in any game. Classic remains the default. Changing style keeps touch areas and button assignments intact.
 - Return from Darkness now has **F1 → Graphics → Aspect ratio → 16:9**. Widen the 3D view in missions, local split screen and full-screen network play. The default, title, movies and F8 retro view stay at 4:3.
 - Return from Darkness now goes directly to the title after you confirm an exit from co-op results, including both wins and losses. It releases the controller slots and skips the opening movie.
 - In Versus and Co-op, press Start and move up from Resume for Retry or down for Return to Title Screen. The player who paused confirms with A or cancels with B. Works solo, on split screen and in two-player online matches.

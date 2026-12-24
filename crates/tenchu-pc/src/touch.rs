@@ -1,3 +1,5 @@
+mod skin;
+
 use egui::{Color32, Pos2, Rect, Vec2};
 use serde::{Deserialize, Serialize};
 use tenchu_core::input;
@@ -11,10 +13,19 @@ pub enum Visibility {
     Hidden,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Style {
+    #[default]
+    Classic,
+    Xbox,
+    PlayStation,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub visibility: Visibility,
+    pub style: Style,
     pub size: u16,
     pub opacity: u16,
     pub left_handed: bool,
@@ -24,6 +35,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             visibility: Visibility::Auto,
+            style: Style::Classic,
             size: 100,
             opacity: 55,
             left_handed: false,
@@ -462,7 +474,19 @@ impl Overlay {
         ));
         let alpha = (u32::from(settings.opacity.clamp(15, 90)) * 255 / 100) as u8;
         for control in &self.controls {
-            let active = self.fingers.iter().any(|f| f.target == control.target);
+            let finger = self.fingers.iter().find(|f| f.target == control.target);
+            if settings.style != Style::Classic {
+                skin::paint(
+                    &painter,
+                    control,
+                    settings.style,
+                    self.xbox,
+                    alpha,
+                    finger.map(|f| f.position),
+                );
+                continue;
+            }
+            let active = finger.is_some();
             painter.circle_filled(
                 control.center,
                 control.radius,
@@ -481,7 +505,7 @@ impl Overlay {
                 Color32::from_white_alpha(alpha.max(180)),
             );
             if let Target::Stick(_) = control.target
-                && let Some(finger) = self.fingers.iter().find(|f| f.target == control.target)
+                && let Some(finger) = finger
             {
                 let delta = finger.position - control.center;
                 let delta = delta.normalized() * delta.length().min(control.radius);
@@ -498,6 +522,35 @@ impl Overlay {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn button_styles_preserve_held_inputs_and_legacy_settings() {
+        let mut settings: Settings =
+            serde_json::from_str(r#"{"visibility":"Always","opacity":42,"left_handed":true}"#)
+                .unwrap();
+        assert_eq!(settings.style, Style::Classic);
+        let mut overlay = Overlay::default();
+        let bounds = Rect::from_min_size(Pos2::ZERO, Vec2::new(800., 400.));
+        overlay.layout(bounds, settings, Mode::Gameplay, false, true);
+        let attack = overlay
+            .controls
+            .iter()
+            .find(|c| c.target == Target::Button(input::SQUARE.into()))
+            .unwrap()
+            .center;
+        overlay.event(0, TouchPhase::Started, attack);
+        for style in [Style::Xbox, Style::PlayStation, Style::Classic] {
+            settings.style = style;
+            let saved = serde_json::to_vec(&settings).unwrap();
+            let restored: Settings = serde_json::from_slice(&saved).unwrap();
+            assert_eq!(restored, settings);
+            overlay.layout(bounds, restored, Mode::Gameplay, false, true);
+            assert_eq!(overlay.sample().buttons, u32::from(input::SQUARE));
+        }
+        overlay.event(0, TouchPhase::Ended, attack);
+        assert_eq!(overlay.sample().buttons, 0);
+    }
+
     #[test]
     fn multitouch_holds_movement_and_attack_independently_and_cancellation_releases() {
         let mut overlay = Overlay::default();

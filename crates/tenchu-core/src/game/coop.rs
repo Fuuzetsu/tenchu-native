@@ -219,7 +219,11 @@ impl Game {
         }
         for (slot, command) in commands.iter().enumerate() {
             self.select_coop_player(slot)?;
-            self.coop.as_mut().unwrap().players[slot].connected = !command.disconnected;
+            let player = &mut self.coop.as_mut().unwrap().players[slot];
+            if player.connected && command.disconnected {
+                self.items.cancel_pickup(self.player_id);
+            }
+            player.connected = !command.disconnected;
             if command.disconnected {
                 // Suspend before collision runs, including weapons already mid-swing.
                 self.roster.get_mut(self.player_id).attribute |= ATTR_SUSPEND;

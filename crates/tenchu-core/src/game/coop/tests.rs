@@ -592,3 +592,64 @@ fn departure_stops_player_contacts_in_shared_missions() {
     assert_eq!(game.collision.slots[hit].count, 0);
     assert!(!game.visible.contains(&other));
 }
+
+#[test]
+#[ignore = "requires TENCHU_DISC"]
+fn departure_during_pickup_leaves_the_item_for_a_teammate() {
+    use crate::items::{Behavior, Kind, state::Pickup};
+    let mut game = arena(2);
+    let partner = game.player_actor(1).unwrap();
+    let position = game.roster.get(partner).position;
+    let mut ctx = Context {
+        mission: &mut game.mission,
+        math: &game.math,
+        body: &game.body,
+        cursor: &mut game.cursor,
+        random: &mut game.random,
+        effects: &mut game.effects,
+        scene: &mut game.scene,
+        collision: &mut game.collision,
+        camera: &mut game.camera,
+        drawing: &mut game.drawing,
+    };
+    game.items
+        .stay(
+            Kind::Medicine,
+            position,
+            &mut Actors::new(&mut game.roster),
+            &mut ctx,
+        )
+        .unwrap();
+    let mut pads = [Command::default(); 2];
+    pads[1].buttons = input::UP;
+    let collecting = |game: &Game| {
+        game.items.slots.iter().any(|item| {
+            matches!(item.behavior, Behavior::Pickup {
+                phase: Pickup::Transfer { actor }, ..
+            } if actor == partner)
+        })
+    };
+    for _ in 0..60 {
+        game.step_coop(&pads).unwrap();
+        if collecting(&game) {
+            break;
+        }
+    }
+    assert!(collecting(&game));
+    pads[1].disconnected = true;
+    for _ in 0..12 {
+        game.step_coop(&pads).unwrap();
+    }
+    let medicine = Kind::Medicine.index();
+    assert_eq!(game.roster.get(partner).inventory[medicine], 0);
+    game.select_coop_player(0).unwrap();
+    game.teleport_player(position, true).unwrap();
+    pads[0].buttons = input::UP;
+    for _ in 0..60 {
+        game.step_coop(&pads).unwrap();
+        if game.player().inventory[medicine] != 0 {
+            break;
+        }
+    }
+    assert_eq!(game.player().inventory[medicine], 1);
+}

@@ -29,6 +29,23 @@ pub(crate) fn layout_position(
 }
 
 impl Items {
+    pub(crate) fn cancel_pickup(&mut self, player: usize) {
+        for item in &mut self.slots {
+            if let Behavior::Pickup {
+                phase: state::Pickup::Transfer { actor },
+                ..
+            } = item.behavior
+                && actor == player
+            {
+                item.behavior = Behavior::Pickup {
+                    owner: None,
+                    phase: state::Pickup::Available,
+                };
+                item.count = 0;
+            }
+        }
+    }
+
     pub(crate) fn drop(
         &mut self,
         kind: Kind,

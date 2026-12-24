@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Shinobi Gaisen multiplayer, if a player disconnects during a pickup,
+  another player can collect the item.
 - Tenchu 2 co-op guards can spot a visible partner even when their current
   target is out of sight. Player 2 no longer clears the shared Ki meter or
   makes alerts expire twice as fast.

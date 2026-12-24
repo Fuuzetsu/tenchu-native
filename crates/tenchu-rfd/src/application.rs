@@ -318,20 +318,24 @@ pub(crate) fn request<S: ReadAt>(
     Ok(0)
 }
 
+pub(crate) fn player_camera(ram: &Memory<'_>, actor: u32) -> Result<Option<u32>> {
+    let pointer = ram.read::<u32>(actor + 936)?;
+    if pointer == 0 {
+        return Ok(None);
+    }
+    let camera = ram.read::<u32>(pointer)?;
+    Ok((camera != 0).then_some(camera))
+}
+
 // Reuse the presentation camera's handedness, eye rounding and shake offset.
 pub(crate) fn arena_camera(
     ram: &Memory<'_>,
     actor: u32,
     split: bool,
 ) -> Result<Option<crate::arena::Camera>> {
-    let pointer = ram.read::<u32>(actor + 936)?;
-    if pointer == 0 {
+    let Some(camera) = player_camera(ram, actor)? else {
         return Ok(None);
-    }
-    let camera = ram.read::<u32>(pointer)?;
-    if camera == 0 {
-        return Ok(None);
-    }
+    };
     let player = u32::from(ram.read::<u8>(actor + 915)?);
     let viewport = if !split && player == 0 {
         crate::runtime::arena_full_viewport()

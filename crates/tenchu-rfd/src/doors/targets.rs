@@ -231,7 +231,7 @@ pub(crate) fn request<S: ReadAt>(
         let cmd = scene.castle(ram, prev, world, &doors.targets, zone)?;
         if cmd == SHOW {
             let pos = Vec3::from_array(ram.read(scene.actor + 272)?);
-            if !scene.view.visible(pos, &host.terrain, &host.files.regions) {
+            if !scene.view.visible_to_party(pos, host, ram)? {
                 return Ok(0);
             }
         }

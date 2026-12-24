@@ -68,10 +68,7 @@ fn position(ram: &mut Memory<'_>, model: u32, p: Panel, x: f32, z: f32) -> Resul
 impl<S: ReadAt> Pass<'_, '_, S> {
     fn visible(&self, model: u32) -> Result<bool> {
         let pos: Vec3 = Vec3::from_array(self.ram.read(model + POSITION)?);
-        Ok(self
-            .s
-            .view
-            .visible(pos, &self.host.terrain, &self.host.files.regions))
+        self.s.view.visible_to_party(pos, self.host, self.ram)
     }
 
     // The source suppresses a pair before it publishes the second panel's

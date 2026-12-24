@@ -363,9 +363,7 @@ impl<S: ReadAt> Props<'_, '_, S> {
     fn update_strip(&mut self, t: u32) -> Result<()> {
         let visible = if self.ram.read::<u32>(t + 20)? == 168 {
             let pos = self.vec(t + 32)?.truncate();
-            self.s
-                .view
-                .visible(pos, &self.host.terrain, &self.host.files.regions)
+            self.s.view.visible_to_party(pos, self.host, self.ram)?
         } else {
             let along_z = self.ram.read::<u8>(t + 168)? != 0;
             let rows = &self.host.files.regions.scenery.wall_strips;

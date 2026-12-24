@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Return from Darkness story co-op, partners can see nearby keys, items
+  and doors and detonate their own explosive pinwheels while Player 1 is
+  elsewhere. Animals now react to nearby partners, including cats that
+  alert guards when approached without sneaking.
 - Reduced stack use when Return from Darkness loads or restarts a mission or
   joins a network room. The Windows game now reserves 8 MiB of stack space
   to prevent crashes during these transitions.

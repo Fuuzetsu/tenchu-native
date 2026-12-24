@@ -49,6 +49,12 @@ struct Players {
     p: [Vec3; 2],
     state: [u32; 2],
     split: bool,
+    story: Option<Focus>,
+}
+
+struct Focus {
+    nearest: usize,
+    tracked: Vec3,
 }
 
 impl Animal {
@@ -125,13 +131,20 @@ impl Animal {
                         actions.noise = Some(self.location);
                         self.timer = 120;
                         self.phase = 2;
-                        self.player = usize::from(a > b);
+                        self.player = players
+                            .story
+                            .as_ref()
+                            .map_or(usize::from(a > b), |f| f.nearest);
                     }
                 } else {
                     if self.phase == 2 {
                         if self.timer > 0 {
                             self.timer -= 1;
-                            self.turn(players.p[self.player], 0.07);
+                            let target = players
+                                .story
+                                .as_ref()
+                                .map_or_else(|| players.p[self.player], |f| f.tracked);
+                            self.turn(target, 0.07);
                         } else {
                             self.timer = rng.below(120) as i16 + 1800;
                             self.play(&mut actions, 1, false);
@@ -205,6 +218,7 @@ mod tests {
             p: [Vec3::X * 80., Vec3::NEG_X * 80.],
             state: [0, 2],
             split: true,
+            story: None,
         };
         let tick = |animal: &mut Animal, players: &Players, rng: &mut Random| {
             animal
@@ -228,6 +242,7 @@ mod tests {
             p: [Vec3::Z * 200., Vec3::ZERO],
             state: [0; 2],
             split: true,
+            story: None,
         };
         let mut rng = Random(0);
         let mut actions = Actions::default();

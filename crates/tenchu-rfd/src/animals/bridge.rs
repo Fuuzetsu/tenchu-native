@@ -1,4 +1,4 @@
-use super::{Actions, Animal, Animals, Kind, Players, Random, Vec3, wrap};
+use super::{Actions, Animal, Animals, Focus, Kind, Players, Random, Vec3, wrap};
 use crate::{
     collision::Stage,
     host::Memory,
@@ -37,6 +37,44 @@ struct Output {
     noise: [f32; 4],
     yaw: f32,
     count: u32,
+}
+
+impl Animal {
+    // Use the closest living player's position and stance for the route.
+    // A startled cat keeps watching the player that made it cry out.
+    fn party_focus(
+        &self,
+        ram: &Memory<'_>,
+        actors: impl Iterator<Item = u32>,
+    ) -> Result<Option<Players>> {
+        let mut closest = f32::INFINITY;
+        let mut nearest = None;
+        let mut tracked = None;
+        for actor in actors {
+            let position = Vec3::from_array(ram.read(actor + 32)?);
+            let id = usize::from(ram.read::<u8>(actor + 915)?);
+            if id == self.player {
+                tracked = Some(position);
+            }
+            let distance = self.location.distance(position);
+            if distance < closest {
+                closest = distance;
+                nearest = Some((id, actor, position));
+            }
+        }
+        let Some((id, actor, position)) = nearest else {
+            return Ok(None);
+        };
+        Ok(Some(Players {
+            p: [position, Vec3::ZERO],
+            state: [ram.read(actor + 800)?, 0],
+            split: false,
+            story: Some(Focus {
+                nearest: id,
+                tracked: tracked.unwrap_or(position),
+            }),
+        }))
+    }
 }
 
 impl Animals {
@@ -95,6 +133,7 @@ impl Animals {
     pub(crate) fn frame(
         &mut self,
         ram: &mut Memory<'_>,
+        party: Option<impl Iterator<Item = u32>>,
         stage: &mut Stage,
         terrain: &Terrain,
         rng: &mut Random,
@@ -106,10 +145,18 @@ impl Animals {
             animal.read_step(&mut actions);
         } else if mode == 1 {
             let scene: Scene = ram.read(input)?;
-            let players = Players {
-                p: scene.positions.map(|p| Vec3::from_slice(&p)),
-                state: scene.states,
-                split: scene.split != 0,
+            let players = if let Some(actors) = party {
+                let Some(players) = animal.party_focus(ram, actors)? else {
+                    return Ok(0);
+                };
+                players
+            } else {
+                Players {
+                    p: scene.positions.map(|p| Vec3::from_slice(&p)),
+                    state: scene.states,
+                    split: scene.split != 0,
+                    story: None,
+                }
             };
             let mut triangle = None;
             let Some(next) = animal.tick(

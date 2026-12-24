@@ -1,12 +1,9 @@
 //! The height cutoff is relative to the first eye even in split screen.
 //! The cull flag only changes after the horizontal and area checks.
 use super::world::*;
-use crate::{
-    host::{Memory, op},
-    terrain::Terrain,
-};
+use crate::host::{Host, Memory, op};
 use bytemuck::bytes_of;
-use tenchu_assets::{Result, darkness::areas::Regions};
+use tenchu_assets::Result;
 
 pub(super) fn flash(ram: &mut Memory<'_>, item: u32, pal: bool) -> Result<()> {
     let mut elapsed = ram.read::<i16>(item + TIME)?.wrapping_add(1);
@@ -20,10 +17,9 @@ pub(super) fn flash(ram: &mut Memory<'_>, item: u32, pal: bool) -> Result<()> {
     ram.write(item + MODEL + 160, bytes_of(&[brightness; 3]))
 }
 
-pub(crate) fn view(
+pub(crate) fn view<S>(
     ram: &mut Memory<'_>,
-    terrain: &Terrain,
-    regions: &Regions,
+    host: &Host<S>,
     op: u32,
     [item, eyes, activity, mode]: [u32; 4],
 ) -> Result<u32> {
@@ -45,7 +41,7 @@ pub(crate) fn view(
         item + HEAD
     };
     let [x, y, z] = ram.read::<[f32; 3]>(position)?;
-    let eye = ram.read::<[f32; 3]>(primary)?;
+    let mut eye = ram.read::<[f32; 3]>(primary)?;
     let split = mode & 1 != 0;
     let (limit, height) = if split {
         (9000000., 2800.)
@@ -60,14 +56,28 @@ pub(crate) fn view(
     } else {
         0
     };
-    if (eye[1] - y).abs() > height {
-        return Ok(shadow);
-    }
     let horizontal = |eye: [f32; 3]| {
         let dx = eye[0] - x;
         let dz = eye[2] - z;
         dx * dx + dz * dz
     };
+    // Story rooms share the draw list. One camera must pass both tests.
+    if host.story_room() {
+        for actor in host.story_partners(ram)? {
+            if (eye[1] - y).abs() <= height && horizontal(eye) < limit {
+                break;
+            }
+            if let Some(camera) = crate::application::player_camera(ram, actor)? {
+                let other = ram.read::<[f32; 3]>(camera)?;
+                if (other[1] - y).abs() <= height {
+                    eye = other;
+                }
+            }
+        }
+    }
+    if (eye[1] - y).abs() > height {
+        return Ok(shadow);
+    }
     let mut distance = horizontal(eye);
     if split {
         let other = horizontal(ram.read(secondary)?);
@@ -75,12 +85,8 @@ pub(crate) fn view(
             distance = other;
         }
     }
-    let active = terrain.region_query(
-        regions,
-        ram,
-        op::ActiveArea,
-        [position, item + LAYER, activity, 0],
-    )? != 0;
+    let active =
+        host.region_query(ram, op::ActiveArea, [position, item + LAYER, activity, 0])? != 0;
     let visible = active && limit > distance;
     let flags = if visible {
         flags & !CULLED

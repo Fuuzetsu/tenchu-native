@@ -743,8 +743,14 @@ impl<S: ReadAt> Host<S> {
                 return Ok(0);
             }
             op::AnimalFrame => {
+                let party = if b == 1 && self.story_room() {
+                    Some(self.story_players(ram, ram.read(self.layout.players)?)?)
+                } else {
+                    None
+                };
                 return self.animals.frame(
                     ram,
+                    party,
                     &mut self.collision,
                     &self.terrain,
                     &mut self.rng,
@@ -1401,9 +1407,7 @@ impl<S: ReadAt> Host<S> {
                 return self.terrain.passage(&self.files.regions, ram, op, args);
             }
             op::GardenMask..=op::ActiveArea => {
-                return self
-                    .terrain
-                    .region_query(&self.files.regions, ram, op, args);
+                return self.region_query(ram, op, args);
             }
             op::WaterRegion => return self.terrain.water(ram, &self.files.regions.shallows, args),
             op::SetTerrain..=op::ClipRadius => return self.terrain.request(ram, op, args),
@@ -1479,7 +1483,7 @@ impl<S: ReadAt> Host<S> {
             op::InitMotionTrail => crate::effects::trail::initialize(ram, a, b)?,
             op::DrawMotionTrail => crate::effects::trail::draw(ram, args)?,
             op::FlashKey | op::ItemVisible | op::DrawWorldItem | op::DrawWorldKey => {
-                return crate::items::draw::view(ram, &self.terrain, &self.files.regions, op, args);
+                return crate::items::draw::view(ram, self, op, args);
             }
             op::StartItemShadows => {
                 return crate::items::shadow::create(ram, &mut self.pool, &mut self.tasks, args[0]);
@@ -1533,12 +1537,8 @@ impl<S: ReadAt> Host<S> {
                 );
             }
             op::TriggerPinwheel => {
-                if let Some(id) = crate::items::flight::device::trigger(
-                    ram,
-                    &self.terrain,
-                    &self.files.regions,
-                    args,
-                )? && let Some(stance) = self.tools.stances.get_mut(usize::from(id))
+                if let Some(id) = crate::items::flight::device::trigger(ram, self, args)?
+                    && let Some(stance) = self.tools.stances.get_mut(usize::from(id))
                 {
                     stance.detonate();
                 }

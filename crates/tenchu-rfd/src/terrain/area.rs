@@ -1,6 +1,6 @@
 //! The active mesh set and the area tests for actors and static objects.
 use super::{Terrain, Vec3};
-use crate::host::{Memory, op};
+use crate::host::{Host, Memory, op};
 use bytemuck::{Pod, Zeroable, bytes_of};
 use tenchu_assets::{Result, darkness::areas::Regions};
 
@@ -103,7 +103,7 @@ fn temple(player: Vec3, point: Vec3) -> bool {
 }
 
 impl Activity {
-    pub(crate) fn sample<S>(host: &crate::host::Host<S>, ram: &Memory<'_>) -> Result<Self> {
+    pub(crate) fn sample<S>(host: &Host<S>, ram: &Memory<'_>) -> Result<Self> {
         let stage = host.sky_data;
         let mission = ram.read::<u32>(stage.mission)?;
         let actor = if mission != 0 {
@@ -129,6 +129,15 @@ impl Activity {
 
     pub(crate) fn visible(&self, p: Vec3, terrain: &Terrain, regions: &Regions) -> bool {
         self.allows(p, None, regions, |slot| terrain.area(p.to_array(), slot))
+    }
+
+    pub(crate) fn visible_to_party<S>(
+        &self,
+        p: Vec3,
+        host: &Host<S>,
+        ram: &Memory<'_>,
+    ) -> Result<bool> {
+        Ok(self.visible(p, &host.terrain, &host.files.regions) || host.partner_near(ram, p)?)
     }
 
     fn allows(
@@ -221,19 +230,34 @@ impl Terrain {
     pub(crate) fn room(&self, point: [f32; 3], slot: usize) -> i8 {
         mapped(self.area(point, slot))
     }
+}
+
+impl<S> Host<S> {
+    // Story rooms also keep stage tasks and objects within 3000 units
+    // of a living partner active, even outside the leader's area mask.
+    fn partner_near(&self, ram: &Memory<'_>, point: Vec3) -> Result<bool> {
+        for actor in self.story_partners(ram)? {
+            let [x, _, z] = ram.read::<[f32; 3]>(actor + 32)?;
+            let (dx, dz) = (x - point.x, z - point.z);
+            if dx * dx + dz * dz <= 9000000. {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
 
     pub(crate) fn region_query(
         &self,
-        regions: &Regions,
         ram: &mut Memory<'_>,
         op: u32,
         [a, b, c, _]: [u32; 4],
     ) -> Result<u32> {
+        let regions = &self.files.regions;
         if op == op::GardenMask {
             return Ok(garden(regions, a as i8));
         }
         let point = Vec3::from_array(ram.read(a)?);
-        let lookup = |slot| self.area(point.to_array(), slot);
+        let lookup = |slot| self.terrain.area(point.to_array(), slot);
         let mut layer = if b != 0 {
             Some(ram.read::<i32>(b)?)
         } else {
@@ -243,12 +267,11 @@ impl Terrain {
             op::HighArea => high_area(point, lookup(2)),
             op::StageFloor => static_floor(regions, point),
             op::StairArea => stairs(point, layer.as_mut().ok_or("Missing stage floor")?, lookup),
-            op::ActiveArea => {
-                i8::from(
-                    ram.read::<Activity>(c)?
-                        .allows(point, layer.as_mut(), regions, lookup),
-                )
-            }
+            op::ActiveArea => i8::from(
+                ram.read::<Activity>(c)?
+                    .allows(point, layer.as_mut(), regions, lookup)
+                    || self.partner_near(ram, point)?,
+            ),
             _ => unreachable!(),
         };
         if let Some(current) = layer {

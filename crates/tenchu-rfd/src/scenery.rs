@@ -163,10 +163,7 @@ impl<S: ReadAt> Props<'_, '_, S> {
     }
     fn visible(&self, model: u32) -> Result<bool> {
         let pos = Vec3::from_array(self.ram.read(model + POSITION)?);
-        Ok(self
-            .s
-            .view
-            .visible(pos, &self.host.terrain, &self.host.files.regions))
+        self.s.view.visible_to_party(pos, self.host, self.ram)
     }
     fn phase(&mut self, addr: u32, n: u16) -> Result<()> {
         self.ram.write(addr, bytes_of(&n))

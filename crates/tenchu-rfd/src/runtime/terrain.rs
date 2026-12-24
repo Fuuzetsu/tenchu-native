@@ -50,33 +50,7 @@ impl<S: ReadAt> Session<'_, S> {
         self.with_frame(48, |this, frame_base| {
             let query = frame_base;
             this.init_area_activity(query)?;
-            let active = this.request(op::ActiveArea, [point, layer, query, 0])? as i8;
-            if active == 0
-                && this
-                    .host
-                    .tools
-                    .arena
-                    .as_ref()
-                    .is_some_and(|a| a.config.mission.is_some())
-            {
-                let [x, _, z] = this.ram.read::<[f32; 3]>(point)?;
-                for player in this
-                    .host
-                    .bodies
-                    .roster()
-                    .0
-                    .into_iter()
-                    .skip(1)
-                    .filter(|&p| p != 0)
-                {
-                    let [px, _, pz] = this.ram.read::<[f32; 3]>(player + 32)?;
-                    let (dx, dz) = (px - x, pz - z);
-                    if this.ram.read::<f32>(player + 72)? >= 1. && dx * dx + dz * dz <= 9000000. {
-                        return Ok(1);
-                    }
-                }
-            }
-            Ok(active)
+            Ok(this.request(op::ActiveArea, [point, layer, query, 0])? as i8)
         })
     }
 

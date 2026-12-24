@@ -1,13 +1,12 @@
 //! Mines and powder boxes can enter their second damage period on the
 //! last growth tick. Grenades wait until the next tick and test below zero.
 use super::*;
+use crate::host::Host;
 use crate::model::joint_point;
-use tenchu_assets::darkness::areas::Regions;
 
-pub(crate) fn trigger(
+pub(crate) fn trigger<S>(
     ram: &mut Memory<'_>,
-    terrain: &Terrain,
-    regions: &Regions,
+    host: &Host<S>,
     [item, activity, explode, empty]: [u32; 4],
 ) -> Result<Option<u8>> {
     let owner = ram.read::<u32>(item + OWNER)?;
@@ -17,8 +16,7 @@ pub(crate) fn trigger(
     let pressed = ram.read::<u32>(owner + 832)?;
     if pressed & 128 == 0
         || ram.read::<u32>(owner + 800)? & 0x40880c0 != 0
-        || terrain.region_query(
-            regions,
+        || host.region_query(
             ram,
             op::ActiveArea,
             [item + POSITION, item + LAYER, activity, 0],

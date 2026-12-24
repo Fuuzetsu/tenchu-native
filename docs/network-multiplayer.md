@@ -130,7 +130,9 @@ Training and single-player campaign progression stay offline.
   at a time. The next player can enter when the turn finishes. Each
   player's hot spring timer runs independently. The Cemetery hands hold one
   player at a time. Disturbed beehives can target any nearby player, even
-  when Player 1 is elsewhere.
+  when Player 1 is elsewhere. Each player's camera can reveal nearby items
+  and keys. Partners can detonate explosive pinwheels away from the leader,
+  and a partner who startles a cat can alert nearby guards.
   Shared map changes and closing Cemetery seals bring the living party
   together. When two players reach different passages on the same tick, the
   lower player number takes priority. Story co-op uses the campaign clock,

@@ -91,8 +91,14 @@ fn estate_key_uses_the_carriers_room_and_position() -> Result<()> {
             "key door should open for the partner"
         );
         let wait = s.ram.read::<i32>(lock + 10)?;
+        s.host.graphics.distant_doors.clear();
         s.door_call(op::UpdateDoors, doors, 0)?;
         assert_eq!(s.ram.read::<i32>(lock + 10)?, wait);
+        let door = s.ram.read::<u8>(lock - 5)?;
+        assert!(
+            !s.host.graphics.distant_doors.iter().any(|p| p.door == door),
+            "the door beside the key carrier was culled as distant"
+        );
         position::place(&mut s.ram, actor, [1163., -451., -11419.])?;
         s.door_call(op::UpdateDoors, doors, 0)?;
         assert_eq!(s.ram.read::<i32>(lock + 10)?, wait - 1);
@@ -241,17 +247,21 @@ fn estate_shared_passage() -> Result<()> {
     Ok(())
 }
 
-#[test]
-#[ignore = "requires TENCHU_RFD_DISC"]
-fn partner_reaches_caverns_exit_with_key() -> Result<()> {
-    let mut game = story(Hero::Tesshu, 4, 2)?;
+fn caverns_key(game: &Game<Source>) -> [f32; 4] {
     let layout = items::placements::list(4, Hero::Tesshu as u32, 0);
-    let [x, y, z, _] = game.host.files.missions.items[layout as usize]
+    game.host.files.missions.items[layout as usize]
         .pickups
         .iter()
         .find(|entry| entry.code == 10049)
         .unwrap()
-        .position;
+        .position
+}
+
+#[test]
+#[ignore = "requires TENCHU_RFD_DISC"]
+fn partner_reaches_caverns_exit_with_key() -> Result<()> {
+    let mut game = story(Hero::Tesshu, 4, 2)?;
+    let [x, y, z, _] = caverns_key(&game);
     let actor = game.runtime.memory().read::<u32>(data::PLAYER_ACTORS + 4)?;
     position::pair(&mut game.runtime.memory(), actor, [x, y, z, 0.])?;
     for _ in 0..50 {
@@ -579,6 +589,122 @@ fn estate_hive_wakes_and_targets_a_separated_partner() -> Result<()> {
     s.put(survivor + 72, 0f32)?;
     s.callback(call::UPDATE_HIVE, hive)?;
     assert_eq!(s.ram.read::<u32>(hive)?, call::WAIT_FOR_HIVE);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_RFD_DISC"]
+fn partner_sees_caverns_key() -> Result<()> {
+    use items::world::*;
+    let mut game = story(Hero::Tesshu, 4, 9)?;
+    let mut s = session(&mut game);
+    let manager = s.ram.read::<u32>(data::ITEM_MANAGER)?;
+    let mut key = s.ram.read::<u32>(manager + 32)?;
+    while key != 0 && s.ram.read::<i16>(key + 132)? != 10049 {
+        key = s.ram.read(key + 16)?;
+    }
+    assert_ne!(key, 0);
+    let [x, y, z] = s.ram.read::<[f32; 3]>(key + HEAD)?;
+    let actor = s.host.story_partners(&s.ram)?.last().unwrap();
+    let camera = crate::application::player_camera(&s.ram, actor)?.unwrap();
+    assert_eq!(s.item_view(op::DrawWorldKey, key)? & 1, 0);
+    position::pair(&mut s.ram, actor, [x - 500., y, z, 0.])?;
+    s.put(camera, [x - 650., y - 100., z])?;
+    assert_eq!(s.position_is_active(key + HEAD)?, 1);
+    assert_eq!(s.world_item_visible(key)?, 1);
+    assert_eq!(s.ram.read::<u32>(key + FLAGS)? & CULLED, 0);
+    s.put(camera, [x - 2500., y, z])?;
+    assert_eq!(s.world_item_visible(key)?, 0);
+    s.put(camera, [x - 650., y - 1501., z])?;
+    assert_eq!(s.item_view(op::DrawWorldKey, key)? & 1, 0);
+    s.put(camera, [x - 650., y - 1500., z])?;
+    assert_eq!(s.item_view(op::DrawWorldKey, key)? & 1, 1);
+    s.put(actor + 72, 0f32)?;
+    assert_eq!(s.item_view(op::DrawWorldKey, key)? & 1, 0);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_RFD_DISC"]
+fn partner_triggers_pinwheel() -> Result<()> {
+    use items::world::*;
+    let mut game = story(Hero::Tesshu, 4, 2)?;
+    let point = caverns_key(&game);
+    let mut s = session(&mut game);
+    let actor = s.host.story_partners(&s.ram)?.next().unwrap();
+    s.with_frame(768, |s, item| {
+        s.zero_memory(item, 768)?;
+        s.put(item + POSITION, point)?;
+        s.put(item + OWNER, actor)?;
+        s.put(actor + 832, 128u32)?;
+        s.put(actor + 800, 0u32)?;
+        let lead = s.ram.read::<u32>(data::PLAYER_ACTORS)?;
+        position::place(&mut s.ram, lead, [point[0] - 5000., point[1], point[2]])?;
+        position::place(&mut s.ram, actor, [point[0] - 4800., point[1], point[2]])?;
+        assert_eq!(s.position_is_active(item + POSITION)?, 0);
+        s.check_pinwheel_trigger(item)?;
+        assert_eq!(s.ram.read::<u32>(actor + 832)?, 128);
+        position::pair(&mut s.ram, actor, point)?;
+        assert_eq!(s.position_is_active(item + POSITION)?, 1);
+        s.check_pinwheel_trigger(item)?;
+        assert_eq!(s.ram.read::<u32>(item + ACTION)?, call::EXPLODE_PINWHEEL);
+        assert_eq!(s.ram.read::<u32>(actor + 832)?, 0);
+        Ok(())
+    })
+}
+
+#[test]
+#[ignore = "requires TENCHU_RFD_DISC"]
+fn partner_startles_estate_cat() -> Result<()> {
+    use tenchu_assets::darkness::animals::Command;
+    let mut game = story(Hero::Rikimaru, 3, 9)?;
+    let mut s = session(&mut game);
+    let cats: Vec<_> = s
+        .host
+        .tasks
+        .ids()
+        .filter(|&t| s.ram.read::<u32>(t).is_ok_and(|a| a == call::UPDATE))
+        .collect();
+    let Command::Place(point) = s.host.files.animals.stage(3, false)[0].route[0] else {
+        panic!("expected an initial cat position")
+    };
+    let [x, y, z] = point.map(|v| v as f32);
+    assert_eq!(cats.len(), 2);
+    let lead = s.ram.read::<u32>(data::PLAYER_ACTORS)?;
+    let partner = s.host.story_partners(&s.ram)?.last().unwrap();
+    position::place(&mut s.ram, lead, [x - 3000., y, z])?;
+    position::place(&mut s.ram, partner, [x - 130., y, z])?;
+    let index = data::STAGE_ACTORS + 0x2d8;
+    let before = s.ram.read::<u8>(index)?;
+    let tick = |s: &mut Session<'_, Source>| -> Result<u8> {
+        for &cat in &cats {
+            s.submit(cat, 1)?;
+        }
+        s.ram.read(index)
+    };
+    let health = s.ram.read::<f32>(partner + 72)?;
+    s.put(partner + 72, 0f32)?;
+    assert_eq!(tick(&mut s)?, before);
+    s.put(partner + 72, health)?;
+    s.put(partner + 800, 2u32)?;
+    assert_eq!(tick(&mut s)?, before);
+    s.put(partner + 800, 0u32)?;
+    assert_eq!(tick(&mut s)?, (before + 1) % 4);
+    // A closer player on the opposite side must not steal the turn target.
+    position::place(&mut s.ram, lead, [x + 30., y, z])?;
+    assert_eq!(tick(&mut s)?, (before + 1) % 4);
+    let mut yaw = None;
+    for cat in cats {
+        let model = cat + 160;
+        let [px, _, pz] = s.ram.read::<[f32; 3]>(model + 112)?;
+        if (px, pz) == (x, z) {
+            yaw = Some(s.ram.read::<f32>(model + 132)?);
+        }
+    }
+    assert!(
+        yaw.is_some_and(|yaw| yaw > 0.),
+        "expected a turn toward player 9, got {yaw:?}"
+    );
     Ok(())
 }
 

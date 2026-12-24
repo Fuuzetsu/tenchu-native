@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.75.0 — 2026-12-24
+
 - Tenchu Native now saves local, compressed crash reports for all three games.
   Desktop shows the report path after an unexpected exit. Android offers a
   copy in the launcher, and browser builds offer a download on a Rust panic.

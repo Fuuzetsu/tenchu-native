@@ -103,7 +103,10 @@ impl Game {
                 .iter()
                 .flatten()
                 .filter(|a| {
-                    a.id != self.player_id && settled(a) && (a.position.y - player.y).abs() <= 500
+                    a.id != self.player_id
+                        && settled(a)
+                        && (a.position.y - player.y).abs() <= 500
+                        && !self.dragged_by_partner(a.id)
                 })
                 .filter_map(|a| {
                     let position = a

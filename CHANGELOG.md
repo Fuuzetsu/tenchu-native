@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Shinobi Gaisen multiplayer, doors and pitfalls stay active near any
+  living, connected player. With body dragging enabled, only one player can
+  drag a body at a time. Player 1 can no longer attack while dragging it.
+
 ## 0.70.1 — 2026-12-23
 
 - Return from Darkness Story co-op now checks the player using a key, approaching

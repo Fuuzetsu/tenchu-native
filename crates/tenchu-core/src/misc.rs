@@ -102,14 +102,29 @@ impl Misc {
     }
 
     pub fn step(&mut self, clock: i32, ctx: &mut Context) -> Result<()> {
-        self.advance(clock, ctx, true)
+        self.step_for_players(clock, None, ctx)
+    }
+
+    pub(crate) fn step_for_players(
+        &mut self,
+        clock: i32,
+        players: Option<&[Position]>,
+        ctx: &mut Context,
+    ) -> Result<()> {
+        self.advance(clock, ctx, true, players)
     }
 
     pub(crate) fn step_ambient(&mut self, clock: i32, ctx: &mut Context) -> Result<()> {
-        self.advance(clock, ctx, false)
+        self.advance(clock, ctx, false, None)
     }
 
-    fn advance(&mut self, clock: i32, ctx: &mut Context, hinged: bool) -> Result<()> {
+    fn advance(
+        &mut self,
+        clock: i32,
+        ctx: &mut Context,
+        hinged: bool,
+        players: Option<&[Position]>,
+    ) -> Result<()> {
         let include = |object: &Object| {
             hinged || !matches!(object.kind, Kind::Door { .. } | Kind::Pitfall { .. })
         };
@@ -117,12 +132,19 @@ impl Misc {
         self.drawings.clear();
         if clock % 10 == 0 {
             for object in self.objects.iter_mut().filter(|o| include(o)) {
-                let paused = !(0..3).all(|axis| {
-                    ctx.camera.reference[axis]
-                        .wrapping_sub(object.position[axis])
-                        .wrapping_abs()
-                        < 15000
-                });
+                // Door and pitfall collision is shared. Run each source callback once
+                // even if several players are standing in the same doorway.
+                let nearby = |p: &Position| {
+                    (0..3).all(|axis| {
+                        p[axis].wrapping_sub(object.position[axis]).wrapping_abs() < 15000
+                    })
+                };
+                let paused = match (&object.kind, players) {
+                    (Kind::Door { .. } | Kind::Pitfall { .. }, Some(players)) => {
+                        !players.iter().any(nearby)
+                    }
+                    _ => !nearby(&ctx.camera.reference),
+                };
                 if paused != object.paused {
                     object.pause(paused, ctx)?;
                     object.paused = paused;

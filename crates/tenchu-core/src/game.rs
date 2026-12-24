@@ -278,6 +278,9 @@ impl Game {
             input
         };
         let input = self.drag_input(input)?;
+        if self.coop.is_some() {
+            self.input = input;
+        }
         self.collision.compute(&mut self.scene)?;
         self.filter_coop_contacts();
         if self.trial.is_none() {
@@ -376,8 +379,10 @@ impl Game {
         )?;
         self.drawing
             .effects(&self.effects, &self.mission, &self.math, self.camera.view)?;
+        let positions =
+            (self.coop.is_some() && self.clock % 10 == 0).then(|| self.coop_positions());
         if self.coop.is_some() {
-            self.step_coop_items()?;
+            self.step_coop_items(positions.as_deref().unwrap_or_default())?;
         } else {
             self.items.step(
                 &mut Context {
@@ -464,8 +469,9 @@ impl Game {
         if self.trial.is_some() {
             self.draw_trial_hud();
         }
-        self.misc.step(
+        self.misc.step_for_players(
             self.clock,
+            positions.as_deref(),
             &mut Context {
                 mission: &mut self.mission,
                 math: &self.math,

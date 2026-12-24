@@ -202,8 +202,10 @@ the in-game Create lobby button waits for an explicit Start.
   service, reconnect and joining a mission already in progress are not included.
 
 The room runs original T1 combat and items, with optional co-op changes to enemy
-activation and target ownership. Any living connected player can satisfy shared
-mission objectives; the team loses when all connected players have finished dying.
+activation and target ownership. Doors, pitfalls and item pickups stay active
+near any living, connected player. When body dragging is enabled, release a
+body before another player takes over. Any living, connected player can satisfy
+shared mission objectives. The team loses when all connected players finish dying.
 Campaign cinematics and persistent unlock/save progression are omitted. There is
 no automatic co-op respawn; retry or advance the stage to restore the team.
 

@@ -427,13 +427,34 @@ impl Game {
         Ok(seen)
     }
 
-    pub(super) fn activate_coop(&mut self) -> Result<()> {
-        let positions: Vec<_> = self
-            .roster
+    pub(super) fn dragged_by_partner(&self, actor: usize) -> bool {
+        self.coop.as_ref().is_some_and(|state| {
+            state.players.iter().enumerate().any(|(slot, player)| {
+                slot != state.selected
+                    && player.connected
+                    && player.combat.dragging.actor() == Some(actor)
+            })
+        })
+    }
+
+    pub(super) fn living_coop_actors(&self) -> impl Iterator<Item = usize> + '_ {
+        self.roster
             .players
             .iter()
-            .map(|&id| self.roster.get(id).position)
-            .collect();
+            .enumerate()
+            .filter_map(|(slot, &id)| {
+                (self.coop_connected(slot) && self.roster.get(id).health > 0).then_some(id)
+            })
+    }
+
+    pub(super) fn coop_positions(&self) -> Vec<Position> {
+        self.living_coop_actors()
+            .map(|id| self.roster.get(id).position)
+            .collect()
+    }
+
+    pub(super) fn activate_coop(&mut self) -> Result<()> {
+        let positions = self.coop_positions();
         for &id in &self.roster.order {
             if self.roster.players.contains(&id)
                 || self
@@ -471,13 +492,7 @@ impl Game {
         Ok(())
     }
 
-    pub(super) fn step_coop_items(&mut self) -> Result<()> {
-        let positions: Vec<_> = self
-            .roster
-            .players
-            .iter()
-            .map(|&id| self.roster.get(id).position)
-            .collect();
+    pub(super) fn step_coop_items(&mut self, positions: &[Position]) -> Result<()> {
         for id in 0..self.items.slots.len() {
             let owner = self.items.slots[id]
                 .owner()
@@ -499,7 +514,7 @@ impl Game {
                 drawing: &mut self.drawing,
             };
             if id == 0 && self.clock % 10 == 0 {
-                self.items.update_contacts(&mut context, &positions)?;
+                self.items.update_contacts(&mut context, positions)?;
             }
             self.items.process(
                 id,

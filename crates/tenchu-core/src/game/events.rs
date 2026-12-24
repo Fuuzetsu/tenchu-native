@@ -403,11 +403,7 @@ impl Game {
         if self.events.outcome != Outcome::Running {
             return Ok(());
         }
-        let living: Vec<_> = (0..self.player_count())
-            .filter(|&slot| self.coop_connected(slot))
-            .filter_map(|slot| self.player_actor(slot))
-            .filter(|&id| self.roster.get(id).health > 0)
-            .collect();
+        let living: Vec<_> = self.living_coop_actors().collect();
         if living.is_empty() {
             // Let resurrection and the source death motions finish first.
             let finished = (0..self.player_count())

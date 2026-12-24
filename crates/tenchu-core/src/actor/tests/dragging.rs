@@ -151,3 +151,30 @@ fn t1_dragging_stops_at_source_terrain_boundaries() {
         assert_eq!(game.roster.get(victim).position, body);
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_DISC"]
+fn coop_only_one_player_can_drag_a_body_and_the_others_can_take_over() {
+    use crate::game::coop::Command;
+    let (mut game, victim) = ready(0);
+    game.combat.dragging.configure(true);
+    game.enable_coop(2).unwrap();
+    let hold = Command {
+        buttons: R1 | CIRCLE,
+        ..Default::default()
+    };
+    let attack = Command {
+        buttons: R1 | CIRCLE | SQUARE,
+        ..Default::default()
+    };
+    game.step_coop(&[attack, hold]).unwrap();
+    game.select_coop_player(0).unwrap();
+    assert_eq!(game.combat.dragging.actor(), Some(victim));
+    assert_eq!(game.player().pad.held & SQUARE, 0);
+    game.select_coop_player(1).unwrap();
+    assert_eq!(game.combat.dragging.actor(), None);
+    game.step_coop(&[Command::default(), attack]).unwrap();
+    game.select_coop_player(1).unwrap();
+    assert_eq!(game.combat.dragging.actor(), Some(victim));
+    assert_eq!(game.player().pad.held & SQUARE, 0);
+}

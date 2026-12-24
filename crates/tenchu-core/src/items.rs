@@ -383,12 +383,13 @@ impl Items {
             let position = ctx.scene.models[item.model].local.translation;
             let nearby = players.iter().any(|player| {
                 (0..3).all(|i| player[i].wrapping_sub(position[i]).wrapping_abs() < 15000)
-            }) || (0..3).all(|i| {
-                ctx.camera.position[i]
-                    .wrapping_sub(position[i])
-                    .wrapping_abs()
-                    < 15000
-            });
+            }) || !self.multiplayer
+                && (0..3).all(|i| {
+                    ctx.camera.position[i]
+                        .wrapping_sub(position[i])
+                        .wrapping_abs()
+                        < 15000
+                });
             let contact = &mut item.collision;
             if nearby {
                 if contact.paused && contact.size != 0 {

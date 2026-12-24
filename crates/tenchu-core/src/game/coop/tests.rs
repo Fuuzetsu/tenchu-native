@@ -410,3 +410,61 @@ fn friendly_smoke_respects_status_rules() {
         );
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_DISC"]
+fn separated_partner_keeps_door_and_pitfall_contacts_active() {
+    use tenchu_assets::misc::{Kind, Spawn};
+    let mut game = arena(6);
+    let actor = game.player_actor(5).unwrap();
+    let position = game.roster.get(actor).position;
+    let first = game.misc.objects.len();
+    for kind in [
+        Kind::Door {
+            kind: 0,
+            rotation: 0,
+        },
+        Kind::Pitfall {
+            kind: 2,
+            rotation: 0,
+        },
+    ] {
+        game.misc.spawn(
+            Spawn {
+                record: 0,
+                position: position.into(),
+                kind,
+            },
+            &mut Context {
+                mission: &mut game.mission,
+                math: &game.math,
+                body: &game.body,
+                cursor: &mut game.cursor,
+                random: &mut game.random,
+                effects: &mut game.effects,
+                scene: &mut game.scene,
+                collision: &mut game.collision,
+                camera: &mut game.camera,
+                drawing: &mut game.drawing,
+            },
+        );
+    }
+    assert_eq!(game.misc.objects.len(), first + 2);
+    let mut commands = [Command::default(); 6];
+    game.clock = 9;
+    game.step_coop(&commands).unwrap();
+    assert!((game.camera.reference.x - position.x).abs() >= 15000);
+    for object in &game.misc.objects[first..] {
+        assert!(!object.paused);
+        assert!(game.scene.models[object.model.unwrap()].conflict.is_some());
+    }
+    for command in &mut commands[1..] {
+        command.disconnected = true;
+    }
+    game.clock = 19;
+    game.step_coop(&commands).unwrap();
+    for object in &game.misc.objects[first..] {
+        assert!(object.paused);
+        assert!(game.scene.models[object.model.unwrap()].conflict.is_none());
+    }
+}

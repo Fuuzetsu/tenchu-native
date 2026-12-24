@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.73.0 — 2026-12-24
+
 - Japanese Tenchu 2 now starts directly from its own disc on desktop and
   Android. Choose its CUE or tap **Play Tenchu 2** for the title, campaign
   saves and two-player rooms. You can also switch straight from Return

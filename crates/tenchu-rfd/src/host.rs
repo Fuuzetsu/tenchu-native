@@ -237,8 +237,8 @@ simulation! {
 }
 
 impl<S: ReadAt> Host<S> {
-    pub fn new(disc: Disc<S>, save: Option<Vec<u8>>, movies: Box<dyn Movies>) -> Result<Self> {
-        Ok(Self {
+    pub fn new(disc: Disc<S>, save: Option<Vec<u8>>, movies: Box<dyn Movies>) -> Result<Box<Self>> {
+        Ok(Box::new(Self {
             props_frame: bytemuck::Zeroable::zeroed(),
             cues: bytemuck::Zeroable::zeroed(),
             sky_data: Default::default(),
@@ -325,7 +325,7 @@ impl<S: ReadAt> Host<S> {
             movie_keys: 0,
             tools: Default::default(),
             exit: false,
-        })
+        }))
     }
 
     pub(crate) fn prepare_tasks(

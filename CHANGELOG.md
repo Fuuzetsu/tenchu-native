@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Reduced stack use when Return from Darkness loads or restarts a mission or
+  joins a network room. The Windows game now reserves 8 MiB of stack space
+  to prevent crashes during these transitions.
+
 ## 0.71.0 — 2026-12-24
 
 - Return from Darkness network pairs can pick any of the six original co-op

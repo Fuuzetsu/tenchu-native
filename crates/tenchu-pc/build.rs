@@ -9,7 +9,7 @@ fn output(program: &str, args: &[&str]) -> Option<String> {
 }
 
 fn main() {
-    application_icon();
+    windows_binary();
     for name in ["TENCHU_BUILD_REVISION", "TARGET", "PROFILE", "RUSTC"] {
         println!("cargo:rerun-if-env-changed={name}");
     }
@@ -61,12 +61,20 @@ fn main() {
     }
 }
 
-fn application_icon() {
+fn windows_binary() {
     println!("cargo:rerun-if-env-changed=TENCHU_ICON_DIR");
     println!("cargo:rerun-if-env-changed=WINDRES");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
+    // Native window callbacks can load an entire mission before unwinding.
+    const STACK_RESERVE: usize = 8 * 1024 * 1024;
+    if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+        println!("cargo:rustc-link-arg-bin=tenchu-native=/STACK:{STACK_RESERVE}");
+    } else {
+        println!("cargo:rustc-link-arg-bin=tenchu-native=-Wl,--stack,{STACK_RESERVE}");
+    }
+
     let icons =
         PathBuf::from(env::var_os("TENCHU_ICON_DIR").expect("use the pinned Nix Windows shell"));
     let icon = icons.join("tenchu.ico");

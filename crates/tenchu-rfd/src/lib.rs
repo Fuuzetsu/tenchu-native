@@ -218,7 +218,9 @@ pub(crate) enum Operation {
 
 pub struct Game<S> {
     runtime: runtime::Runtime,
-    host: Host<S>,
+    // Room launches and retries pass games through several nested callbacks
+    // on the window thread. Keep the large disc and simulation state in place.
+    host: Box<Host<S>>,
     state: State,
     failed: bool,
 }
@@ -242,7 +244,7 @@ impl<S: ReadAt> Game<S> {
         &self.host.files.executable_sha256
     }
 
-    fn boot(mut host: Host<S>, mut runtime: runtime::Runtime) -> Result<Self> {
+    fn boot(mut host: Box<Host<S>>, mut runtime: runtime::Runtime) -> Result<Self> {
         runtime.invoke(&mut host, Operation::Boot, 0, 0)?;
         let state = host.inspect(&runtime.memory())?;
         Ok(Self {

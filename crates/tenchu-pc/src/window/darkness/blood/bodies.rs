@@ -1,6 +1,6 @@
 use super::*;
 use crate::visuals::{
-    blood::{Attachment, BodyPart, PartPose, View},
+    blood::{Attachment, BodyPart, Mark, PartPose, View},
     interpolation::Part,
 };
 use bytemuck::Zeroable;
@@ -63,9 +63,11 @@ impl Bodies {
         self.armed.retain(|root| present.contains(root));
         blood.retain_gushes(|root| self.dead.contains(&root));
         if marked && game.state().mode == 3 {
-            blood.retain_attached_parts(
-                |key| matches!(key,Part::Actor{root,..} if present.contains(&root)),
-            );
+            // One call to wound_body projects onto a single actor. Checking
+            // the owner once avoids walking every old triangle each tick.
+            blood.retain_body_marks(|mark| {
+                matches!(mark.body_patches().next(), Some((Part::Actor{root,..}, _)) if present.contains(&root))
+            });
         }
     }
 
@@ -95,11 +97,9 @@ impl Bodies {
             }
         }
         let mut tracked = BTreeMap::<usize, BTreeSet<usize>>::new();
-        for key in blood
-            .attached_parts()
-            .chain(blood.wound_parts())
-            .chain(blood.gush_parts())
-        {
+        // Only live emitters need world poses on simulation ticks. The
+        // renderer samples persistent marks on the displayed skin directly.
+        for key in blood.wound_parts().chain(blood.gush_parts()) {
             if let Part::Actor { root, model, .. } = key {
                 tracked.entry(root).or_default().insert(model);
             }
@@ -170,35 +170,139 @@ impl Bodies {
             .collect()
     }
 
-    pub fn append(&self, blood: &Blood, half: usize, vertices: &mut Vec<Vertex>) {
+    pub fn append(
+        game: &Game,
+        blood: &Blood,
+        half: usize,
+        motion: Option<&tenchu_rfd::Deformations>,
+        vertices: &mut Vec<Vertex>,
+    ) {
+        // CPU previews have no prepared display mesh.
+        let mut poses = BTreeMap::new();
+        if blood.body_marks().next().is_some() {
+            for command in &game.frame().commands {
+                let Command::Draw(draw) = command else {
+                    continue;
+                };
+                if usize::from(draw.device.viewport[0] != 0) != half {
+                    continue;
+                }
+                let Some(mesh) = draw.skin() else { continue };
+                for face in mesh.faces() {
+                    if let Some(triangle) = mesh.deformed_triangle(face, motion)
+                        && let Some(pose) = pose(triangle.map(|p| p * UNITS))
+                    {
+                        poses.insert(part(mesh.model, face), pose);
+                    }
+                }
+            }
+        }
         blood.append_attached(
             &View::default(),
             |key| {
                 Some(Attachment {
-                    pose: *self.visible[half].get(&key)?,
+                    pose: *poses.get(&key)?,
                     deformation: None,
                 })
             },
             vertices,
         );
     }
+}
+
+// Hold the source Arcs so that rewind branches, evictions and same-tick
+// changes cannot alias a previous mark with the same serial number.
+#[derive(Default)]
+pub(crate) struct BodyStains {
+    marks: Vec<Arc<Mark>>,
+    faces: BTreeMap<usize, BTreeMap<usize, usize>>,
+    count: usize,
+    amount: f32,
+}
+
+impl BodyStains {
+    pub fn prepare(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        renderer: &mut gpu::Renderer,
+        stains: &Stains,
+        settings: &settings::Blood,
+    ) {
+        let amount = options(settings).amount;
+        let active = stains.active(settings);
+        let mut marks = stains.blood.body_marks().filter(|_| active);
+        let mut clear = self.amount != amount
+            || !self
+                .marks
+                .iter()
+                .all(|old| marks.next().is_some_and(|mark| Arc::ptr_eq(old, mark)));
+        let mut first = self.marks.len();
+        if clear {
+            self.marks.clear();
+            self.faces.clear();
+            self.count = 0;
+            self.amount = amount;
+            first = 0;
+            if active {
+                self.marks.extend(stains.blood.body_marks().cloned());
+            }
+        } else {
+            self.marks.extend(marks.cloned());
+            if first == self.marks.len() {
+                return;
+            }
+        }
+        for mark in &self.marks[first..] {
+            for (part, _) in mark.body_patches() {
+                if let Part::Actor { root, model, .. } = part {
+                    self.faces
+                        .entry(root)
+                        .or_default()
+                        .entry(model)
+                        .or_insert_with(|| {
+                            let index = self.count;
+                            self.count += 1;
+                            index
+                        });
+                }
+            }
+        }
+        if renderer.prepare_stains(device, self.count) {
+            first = 0;
+            clear = true;
+        }
+        let vertices = self.marks[first..]
+            .iter()
+            .flat_map(|mark| mark.body_patches())
+            .filter_map(|(part, vertices)| {
+                let Part::Actor { root, model, .. } = part else {
+                    return None;
+                };
+                let tile = self.faces[&root][&model];
+                Some(vertices.iter().map(move |v| gpu::StainVertex {
+                    tile,
+                    position: [v.position[0], v.position[1]],
+                    uv: [v.color[0], v.color[1]],
+                    opacity: v.opacity * amount,
+                }))
+            })
+            .flatten();
+        renderer.paint_stains(device, queue, clear, vertices);
+    }
 
     pub fn append_display(
         &self,
         game: &Game,
-        blood: &Blood,
         half: usize,
         renderer: &mut gpu::Renderer,
         options: gpu::BloodOptions,
         particles: &mut Vec<Particle>,
     ) {
-        let mut requested = BTreeMap::<usize, BTreeSet<usize>>::new();
-        for (key, _, _) in blood.attached_geometry() {
-            if let Part::Actor { root, model, .. } = key {
-                requested.entry(root).or_default().insert(model);
-            }
+        if self.faces.is_empty() {
+            return;
         }
-        let mut surfaces = BTreeMap::<Part, Vec<gpu::SurfaceTriangle>>::new();
+        let mut requested = self.faces.clone();
         for command in &game.frame().commands {
             let Command::Draw(draw) = command else {
                 continue;
@@ -213,55 +317,7 @@ impl Bodies {
             if faces.is_empty() {
                 continue;
             }
-            for triangle in renderer.body_surfaces(draw, faces) {
-                faces.remove(&triangle.face);
-                surfaces
-                    .entry(part(skin.model, triangle.face))
-                    .or_default()
-                    .push(triangle);
-            }
-        }
-        for (key, patch, opacity) in blood.attached_geometry() {
-            let Some(surface) = surfaces.get(&key) else {
-                continue;
-            };
-            for triangle in surface {
-                let coordinates = triangle.coordinates.map(|[x, y]| Vec3::new(x, y, 0.));
-                let Some(source) = pose(coordinates) else {
-                    continue;
-                };
-                let inverse = source.rotation.inverse();
-                for face in patch.chunks_exact(3) {
-                    let mut polygon = face.to_vec();
-                    for i in 0..3 {
-                        let a = coordinates[i];
-                        let edge = coordinates[(i + 1) % 3] - a;
-                        let normal = Vec3::new(edge.y, -edge.x, 0.);
-                        crate::visuals::surfaces::clip(&mut polygon, normal, normal.dot(a));
-                    }
-                    // Use the model's clip coordinates directly. A world-space
-                    // round trip loses depth precision in the Xbox frustum.
-                    let polygon: Vec<_> = polygon
-                        .iter()
-                        .map(|vertex| {
-                            let [x, y, _] = vertex.position;
-                            let local = inverse * (Vec3::new(x, y, 0.) - source.translation);
-                            let [a, b, c] = triangle.clips;
-                            let clip = a + (b - a) * local.x + (c - a) * local.y;
-                            let [r, g, b] = options.pigment;
-                            Particle {
-                                clip: clip.to_array(),
-                                color: [r, g, b, vertex.opacity * opacity * options.amount],
-                                uv: [vertex.color[0], vertex.color[1]],
-                                material: Particle::STAIN,
-                            }
-                        })
-                        .collect();
-                    for i in 1..polygon.len().saturating_sub(1) {
-                        particles.extend([polygon[0], polygon[i], polygon[i + 1]]);
-                    }
-                }
-            }
+            renderer.append_body_stains(draw, faces, options.pigment, particles);
         }
     }
 }

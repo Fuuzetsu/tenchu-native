@@ -83,7 +83,14 @@ impl Contacts {
     pub fn update(&mut self, game: &Game, walls: bool, water: bool) -> bool {
         let players = players(game);
         let revision = game.surface_revision();
-        if self.rendered.contains(render_mesh::FOG)
+        // Only weather footprints use the drawn floor. Blood projects onto
+        // collision, including in rooms with no matching snow/stone draws.
+        let ground = if walls {
+            &self.surfaces
+        } else {
+            &self.rendered
+        };
+        if ground.contains(render_mesh::FOG)
             && revision == self.revision
             && self.water == water
             && self.centers.len() == players.len()
@@ -99,7 +106,7 @@ impl Contacts {
             .extend(players.iter().map(|p| Vec3::from_array(p.position)));
         let changed = self.revision != revision;
         self.revision = revision;
-        self.water = water;
+        self.water = water && game.frame().primary_view().is_some();
         let mut vertices = Vec::new();
         let mut grid = Vec::new();
         let face = |points: [Vec3; 3], snow: bool| GridFace {
@@ -118,7 +125,9 @@ impl Contacts {
             Vec::new()
         };
         self.surfaces = Surfaces::with_grid(&vertices, grid);
-        self.rendered = rendered_ground(game, &self.centers, &self.surfaces);
+        if !walls {
+            self.rendered = rendered_ground(game, &self.centers, &self.surfaces);
+        }
         for (range, speed) in currents {
             for face in vertices[range].chunks_exact(3) {
                 self.surfaces

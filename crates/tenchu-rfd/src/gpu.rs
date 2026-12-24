@@ -12,13 +12,14 @@ mod attachments;
 mod expressions;
 mod mips;
 mod models;
-pub use attachments::SurfaceTriangle;
 mod rope;
 pub use models::ModelOptions;
 mod options;
 mod pipeline;
 mod resources;
 mod sky;
+mod stains;
+pub use stains::StainVertex;
 mod surfaces;
 pub use crate::model::stage::foliage::Branches;
 pub use sky::{Panorama, Sky};
@@ -155,6 +156,7 @@ pub struct Renderer {
     lighting: Option<Lighting>,
     surfaces: Option<surfaces::Drawing>,
     particles: Option<surfaces::Drawing<Particle>>,
+    stains: Option<stains::Atlas>,
     coatings: BTreeMap<usize, WeaponCoating>,
     submerged: Vec<usize>,
     doors: doors::Doors,
@@ -214,6 +216,7 @@ impl Renderer {
             lighting: None,
             surfaces: None,
             particles: None,
+            stains: None,
             coatings: BTreeMap::new(),
             submerged: Vec::new(),
             doors: Default::default(),

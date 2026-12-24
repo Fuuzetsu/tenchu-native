@@ -30,6 +30,7 @@ impl Particle {
     pub const ROUND: u32 = 6;
     /// A ground track in native stage coordinates. UV stores the lens Z scale and offset.
     pub const TRACK: u32 = 7;
+    pub const BODY: u32 = 8;
 }
 
 /// A page of immutable ground marks in world coordinates. Both local views
@@ -64,7 +65,7 @@ pub(super) struct Drawing<T = Vertex> {
     samples: u32,
     mesh: Vec<T>,
     middle: usize,
-    buffer: Option<wgpu::Buffer>,
+    buffers: Vec<wgpu::Buffer>,
     transforms: Option<wgpu::Buffer>,
     decals: Decals,
     views: [Option<Mat4>; 2],
@@ -108,7 +109,7 @@ impl<T: bytemuck::Pod> Drawing<T> {
         let layout = effects.map(|(textures, _)| {
             device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("RFD effects"),
-                bind_group_layouts: &[textures],
+                bind_group_layouts: &[textures, textures],
                 push_constant_ranges: &[],
             })
         });
@@ -188,7 +189,7 @@ impl<T: bytemuck::Pod> Drawing<T> {
             samples,
             mesh: Vec::new(),
             middle: 0,
-            buffer: None,
+            buffers: Vec::new(),
             transforms,
             decals: Decals::default(),
             views: [None; 2],
@@ -302,7 +303,7 @@ impl Renderer {
                 encoder,
                 &self.images[&0],
                 views,
-                Some(&atlas),
+                Some((&atlas, self.stains.as_ref().map_or(&atlas, |a| &a.binding))),
             );
         }
         if self.options.collision == CollisionView::Hidden || !game.state().playing() {
@@ -395,21 +396,28 @@ impl<T: bytemuck::Pod> Drawing<T> {
         encoder: &mut wgpu::CommandEncoder,
         target: &super::Image,
         views: [Option<View>; 2],
-        atlas: Option<&wgpu::BindGroup>,
+        atlas: Option<(&wgpu::BindGroup, &wgpu::BindGroup)>,
     ) {
-        let bytes = bytemuck::cast_slice(&self.mesh);
-        let len = bytes.len() as u64;
-        if self.buffer.as_ref().is_none_or(|b| b.size() < len) {
-            self.buffer = Some(device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("RFD stage triangles"),
-                size: len.max(4).next_power_of_two(),
-                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            }));
-        }
-        let buffer = self.buffer.as_ref().unwrap();
-        if !bytes.is_empty() {
-            queue.write_buffer(buffer, 0, bytes);
+        // Keep whole triangles together and bound the allocation even for
+        // very large effects, including the combined mesh of two cameras.
+        let limit = device.limits().max_buffer_size.min(4 << 20);
+        let page = limit as usize / (size_of::<T>() * 3) * 3;
+        let chunks = self.mesh.chunks(page);
+        self.buffers.truncate(chunks.len());
+        for (i, chunk) in chunks.enumerate() {
+            let bytes = bytemuck::cast_slice(chunk);
+            let len = bytes.len() as u64;
+            if self.buffers.get(i).is_none_or(|b| b.size() < len) {
+                self.buffers.truncate(i);
+                self.buffers
+                    .push(device.create_buffer(&wgpu::BufferDescriptor {
+                        label: Some("RFD stage triangles"),
+                        size: len.next_power_of_two().min(limit),
+                        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                        mapped_at_creation: false,
+                    }));
+            }
+            queue.write_buffer(&self.buffers[i], 0, bytes);
         }
         if let Some(transforms) = &self.transforms {
             let [left, right] = self
@@ -449,14 +457,15 @@ impl<T: bytemuck::Pod> Drawing<T> {
             ..Default::default()
         });
         pass.set_pipeline(&self.pipeline);
-        if let Some(atlas) = atlas {
+        if let Some((atlas, stains)) = atlas {
             pass.set_bind_group(0, atlas, &[]);
+            pass.set_bind_group(1, stains, &[]);
         }
         let size = [target.texture.width(), target.texture.height()];
-        let middle = self.middle as u32;
+        let middle = self.middle;
         for (half, (view, range)) in views
             .into_iter()
-            .zip([0..middle, middle..self.mesh.len() as u32])
+            .zip([0..middle, middle..self.mesh.len()])
             .enumerate()
         {
             let Some(View { viewport, .. }) = view else {
@@ -476,9 +485,13 @@ impl<T: bytemuck::Pod> Drawing<T> {
                 }
                 pass.set_vertex_buffer(1, transforms.slice((2 + half as u64) * MATRIX_BYTES..));
             }
-            if !range.is_empty() {
-                pass.set_vertex_buffer(0, buffer.slice(..));
-                pass.draw(range, 0..1);
+            for (i, buffer) in self.buffers.iter().enumerate() {
+                let start = range.start.saturating_sub(i * page);
+                let end = range.end.saturating_sub(i * page).min(page);
+                if start < end {
+                    pass.set_vertex_buffer(0, buffer.slice(..));
+                    pass.draw(start as u32..end as u32, 0..1);
+                }
             }
         }
     }

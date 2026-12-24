@@ -214,21 +214,19 @@ impl Skin<'_> {
     }
 
     #[cfg(feature = "gpu")]
-    pub(crate) fn display_points(
+    pub(crate) fn display_point(
         &self,
-        indices: [u16; 3],
+        index: u16,
         streams: &[Vec<u8>; 3],
         motion: Option<&Deformations>,
         constants: &[[f32; 4]; 256],
-    ) -> Option<[Vec4; 3]> {
+    ) -> Option<Vec4> {
         let deformation = motion.and_then(|m| m.get(&self.key())).map(Box::as_ref);
-        let points = self.points(indices, streams, deformation, constants, &math::IDENTITY)?;
-        Some(points.map(|p| {
-            let local = Vec4::new(p.x, -p.y, p.z, 1.);
-            Vec4::from_array(std::array::from_fn(|i| {
-                local.dot(Vec4::from_array(constants[i]))
-            }))
-        }))
+        let p = self.point(index, streams, deformation, constants, &math::IDENTITY)?;
+        let local = Vec4::new(p.x, -p.y, p.z, 1.);
+        Some(Vec4::from_array(std::array::from_fn(|i| {
+            local.dot(Vec4::from_array(constants[i]))
+        })))
     }
 
     fn points(

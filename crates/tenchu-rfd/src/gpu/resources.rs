@@ -358,7 +358,7 @@ impl Image {
         Self::binding(device, layout, 6, &self.view, None)
     }
 
-    fn binding(
+    pub(super) fn binding(
         device: &wgpu::Device,
         layout: &wgpu::BindGroupLayout,
         sampler: u8,

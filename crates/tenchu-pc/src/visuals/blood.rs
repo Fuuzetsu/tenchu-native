@@ -133,7 +133,7 @@ enum Kind {
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone)]
-struct Mark(Vec<Patch>, Kind);
+pub(crate) struct Mark(Vec<Patch>, Kind);
 
 impl Mark {
     fn len(&self) -> usize {

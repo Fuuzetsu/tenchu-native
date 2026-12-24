@@ -26,6 +26,15 @@ pub(crate) struct Attachment<'a> {
     pub deformation: Option<super::super::motion::Deformation<'a>>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+impl Mark {
+    pub(crate) fn body_patches(&self) -> impl Iterator<Item = (Part, &[Vertex])> {
+        self.0
+            .iter()
+            .filter_map(|patch| Some((patch.part?, patch.vertices.as_slice())))
+    }
+}
+
 impl Blood {
     pub(crate) fn clear_model_stains(&mut self) {
         self.marks.retain_attached(|mark| mark.1 != Kind::Body);
@@ -176,13 +185,17 @@ impl Blood {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn attached_geometry(&self) -> impl Iterator<Item = (Part, &[Vertex], f32)> + '_ {
-        self.marks.attached.iter().flat_map(|(_, mark)| {
-            let opacity = mark.1.opacity(self.tick.unwrap_or_default());
-            mark.0
-                .iter()
-                .filter_map(move |patch| Some((patch.part?, patch.vertices.as_slice(), opacity)))
-        })
+    pub(crate) fn body_marks(&self) -> impl Iterator<Item = &Arc<Mark>> {
+        self.marks
+            .attached
+            .iter()
+            .filter_map(|(_, mark)| (mark.1 == Kind::Body).then_some(mark))
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn retain_body_marks(&mut self, mut keep: impl FnMut(&Mark) -> bool) {
+        self.marks
+            .retain_attached(|mark| mark.1 != Kind::Body || keep(mark));
     }
 
     #[cfg(not(target_arch = "wasm32"))]

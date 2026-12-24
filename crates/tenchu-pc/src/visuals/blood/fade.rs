@@ -72,9 +72,25 @@ impl Blood {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn append_temporary_ground(&self, vertices: &mut Vec<Vertex>) {
+        for (_, mark) in &self.marks.attached {
+            if !mark.1.timed() {
+                continue;
+            }
+            let opacity = mark.1.opacity(self.tick.unwrap_or_default());
+            for patch in &mark.0 {
+                vertices.extend(patch.vertices.iter().map(|v| Vertex {
+                    opacity: v.opacity * opacity,
+                    ..*v
+                }));
+            }
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn temporary_ground_geometry(&self) -> Geometry {
         let mut vertices = Vec::new();
-        self.append_attached(&View::default(), |_| None, &mut vertices);
+        self.append_temporary_ground(&mut vertices);
         let count = vertices.len() as u32;
         Geometry {
             vertices,

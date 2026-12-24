@@ -441,3 +441,49 @@ fn sword_blood_material_review() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc and a GPU"]
+fn repeated_body_stains_match_a_fresh_render_on_the_same_tick() -> Result<()> {
+    use tenchu_rfd::Pad;
+    let mut game = guard_scene(220.)?;
+    for _ in 0..=277 {
+        game.tick([Some(Pad::default()), None, None, None])?;
+    }
+    assert_eq!(game.wounds().len(), 1);
+    let before = *game.state();
+    let mut settings = Settings::default();
+    settings.set_visual_preset(MODERN_ULTRA);
+    settings.graphics.post.enabled = false;
+    settings.graphics.blood = settings::Blood {
+        model_stains: true,
+        amount: 200,
+        ..Default::default()
+    };
+    let mut gpu = drawing()?;
+    let image = gpu.texture([640, 480]);
+    let mut draw = |env: &weather::Environment| {
+        gpu.draw(&game, &image, env, &settings, &Debug::default(), None)?;
+        crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+    };
+    let mut branch = weather::Environment::default();
+    let mut fight = weather::Environment::default();
+    let clean = draw(&branch)?;
+    for env in [&mut branch, &mut fight] {
+        env.blood.advance(&game, &settings.graphics.blood);
+    }
+    let first = draw(&fight)?;
+    assert!(clean != first);
+    // Previously the refined mesh exceeded a 256 MiB vertex buffer here.
+    for _ in 1..50 {
+        fight.blood.repeat_body_hit(&game);
+    }
+    let accumulated = draw(&fight)?;
+    assert!(first != accumulated);
+    assert!(first == draw(&branch)?);
+    assert!(accumulated == draw(&fight)?);
+    fight.blood.clear();
+    assert!(clean == draw(&fight)?);
+    assert_eq!(before, *game.state());
+    Ok(())
+}

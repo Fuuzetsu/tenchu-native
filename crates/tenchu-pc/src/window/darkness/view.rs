@@ -26,6 +26,7 @@ pub(super) struct Drawing {
     renderer: tenchu_rfd::gpu::Renderer,
     vegetation: crate::visuals::vegetation::darkness::Plants,
     ground: blood::Ground,
+    stains: blood::BodyStains,
     format: wgpu::TextureFormat,
 }
 
@@ -114,6 +115,7 @@ impl Drawing {
             renderer,
             vegetation: Default::default(),
             ground: Default::default(),
+            stains: Default::default(),
             format,
         })
     }
@@ -121,6 +123,7 @@ impl Drawing {
     fn reset(&mut self) {
         self.vegetation = Default::default();
         self.ground = Default::default();
+        self.stains = Default::default();
         self.lights = None;
         self.renderer = tenchu_rfd::gpu::Renderer::new(
             &self.device,
@@ -348,6 +351,13 @@ impl Drawing {
                 environment.poses.alpha,
             ));
         self.renderer.prepare_models(game);
+        self.stains.prepare(
+            &self.device,
+            &self.queue,
+            &mut self.renderer,
+            &environment.blood,
+            &g.blood,
+        );
         let particles = std::array::from_fn(|half| {
             let mut vertices = Vec::new();
             if let Some(matrix) = views[half] {
@@ -355,7 +365,7 @@ impl Drawing {
                     game,
                     &g.blood,
                     (matrix, half),
-                    Some(&mut self.renderer),
+                    Some((&mut self.renderer, &self.stains)),
                     &mut vertices,
                 );
                 environment

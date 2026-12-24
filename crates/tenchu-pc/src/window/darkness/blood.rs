@@ -1,4 +1,5 @@
 mod bodies;
+pub(super) use bodies::BodyStains;
 mod severed;
 mod weapons;
 use super::{Game, weather};
@@ -109,6 +110,17 @@ impl Stains {
     #[cfg(test)]
     pub fn advance(&mut self, game: &Game, s: &settings::Blood) {
         self.advance_with_motion(game, s, None);
+    }
+
+    #[cfg(test)]
+    pub(super) fn repeat_body_hit(&mut self, game: &Game) {
+        self.bodies.advance(
+            game,
+            &mut self.blood,
+            &self.settings,
+            true,
+            self.motion.as_deref(),
+        );
     }
 
     pub fn advance_with_motion(
@@ -397,7 +409,7 @@ impl Stains {
         game: &Game,
         s: &settings::Blood,
         (view, half): (Mat4, usize),
-        renderer: Option<&mut gpu::Renderer>,
+        renderer: Option<(&mut gpu::Renderer, &BodyStains)>,
         out: &mut Vec<Particle>,
     ) {
         if !self.active(s) {
@@ -424,11 +436,17 @@ impl Stains {
             particles(game, gpu, Some(projection), &water.vertices, out);
         }
         let mut vertices = Vec::new();
-        if let Some(renderer) = renderer {
-            self.bodies
-                .append_display(game, &self.blood, half, renderer, gpu, out);
+        if let Some((renderer, stains)) = renderer {
+            self.blood.append_temporary_ground(&mut vertices);
+            stains.append_display(game, half, renderer, gpu, out);
         } else {
-            self.bodies.append(&self.blood, half, &mut vertices);
+            bodies::Bodies::append(
+                game,
+                &self.blood,
+                half,
+                self.motion.as_deref(),
+                &mut vertices,
+            );
             if s.weapons {
                 self.weapons.append(&self.blood, half, &mut vertices);
             }

@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fixed severe frame rate drops and a possible crash as blood built up on
+  characters in long Return from Darkness fights. Detailed models and the
+  Exaggerated blood preset were especially affected.
+- Fixed fading blood pools and temporary ground marks disappearing immediately
+  in Return from Darkness.
+
 ## 0.75.0 — 2026-12-24
 
 - Tenchu Native now saves local, compressed crash reports for all three games.

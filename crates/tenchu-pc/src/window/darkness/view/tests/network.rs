@@ -95,6 +95,16 @@ fn individual_network_cameras_reveal_more_world_and_restore_local_split_screen()
             hidden.show_hud = false;
             let plain = render(&mut gpu, Some(slot), "hud-hidden", &hidden)?;
             assert!(hud[..1280 * 320 * 4] != plain[..1280 * 320 * 4]);
+            if coop {
+                // The scroll sits to the left of the shared count, below the clock.
+                assert!(
+                    (106..166).any(|y| {
+                        let start = (1280 * y + 536) * 4;
+                        hud[start..start + 64 * 4] != plain[start..start + 64 * 4]
+                    }),
+                    "Player {slot} lost the collection icon"
+                );
+            }
             assert!(
                 hud[1280 * 320 * 4..] == plain[1280 * 320 * 4..],
                 "Shared status belongs at the top of an individual view"

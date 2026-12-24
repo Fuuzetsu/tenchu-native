@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Return from Darkness network pairs can pick any of the six original co-op
+  missions under **Two-player Co-op / Versus → Start at**. Each device keeps
+  its full-screen camera through introductions, round changes and results.
+  The shared collection counter shows its scroll icon. Local pairs keep
+  split screen.
 - Return from Darkness can unlock all local multiplayer stages under
   **F1 → Simulation → Unlock multiplayer stages**. This saved option starts
   off. Choose Multiplayer with one controller or use F6 to play the six

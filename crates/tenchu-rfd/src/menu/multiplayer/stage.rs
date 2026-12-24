@@ -126,8 +126,8 @@ impl Menu {
                 self.tiles[5].texture += 1;
             }
             t.action |= STAGE_SELECT;
-            self.previous[0] = 0;
-            self.cursor[0] = 0;
+            self.previous[0] = self.initial_stage;
+            self.cursor[0] = self.initial_stage;
             self.last_time = 0;
             self.time = 0;
             self.offset = 320;

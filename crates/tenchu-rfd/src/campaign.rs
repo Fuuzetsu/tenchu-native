@@ -8,14 +8,13 @@ use crate::{
 };
 use tenchu_assets::{ReadAt, Result};
 
-pub use tenchu_assets::darkness::campaign::{Hero, Mission, stage_name};
+pub use tenchu_assets::darkness::campaign::{
+    Hero, MULTIPLAYER_STAGES, Mission, multiplayer_goal, stage_name,
+};
 
 pub(crate) fn multiplayer(stage: u32) -> bool {
     matches!(stage, 10..=15 | 20..=25)
 }
-
-/// Stage order used by the disc's co-op and versus selection screens.
-pub const MULTIPLAYER_STAGES: [[u8; 6]; 2] = [[23, 24, 25, 22, 20, 21], [13, 14, 15, 12, 10, 11]];
 
 /// Return the mode and row of a multiplayer map, both zero-based.
 pub fn multiplayer_stage(stage: u8) -> Option<(usize, usize)> {
@@ -31,7 +30,7 @@ pub fn multiplayer_stage(stage: u8) -> Option<(usize, usize)> {
 }
 
 impl<S: ReadAt> Game<S> {
-    /// The offline front end owns the preference. Never write it to a campaign save.
+    /// Set the menu unlock for this session without changing campaign progress.
     pub fn set_multiplayer_unlocked(&mut self, enabled: bool) {
         self.host.tools.unlock_multiplayer = enabled;
     }

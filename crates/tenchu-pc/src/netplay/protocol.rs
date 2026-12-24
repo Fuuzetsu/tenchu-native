@@ -36,6 +36,9 @@ impl Title {
                 return Err("The randomizer must match the room's game".into());
             }
         }
+        if self == Self::Darkness {
+            configuration.rfd_coop_stage()?;
+        }
         if let Some(arena) = &configuration.rfd_arena {
             if self != Self::Darkness {
                 return Err("RFD arenas require an RFD room".into());
@@ -96,6 +99,21 @@ impl Default for Configuration {
 }
 
 impl Configuration {
+    /// RFD uses the shared mission field for a disc co-op stage ID. The
+    /// original two-pad menu and expanded arena rooms keep the default.
+    pub fn rfd_coop_stage(&self) -> Result<Option<u8>> {
+        if self.options.mission == Options::default().mission {
+            return Ok(None);
+        }
+        let stage = u8::try_from(self.options.mission).ok().filter(|id| {
+            self.rfd_arena.is_none()
+                && tenchu_assets::darkness::campaign::MULTIPLAYER_STAGES[0].contains(id)
+        });
+        stage
+            .map(Some)
+            .ok_or_else(|| "Choose an RFD two-player co-op mission.".into())
+    }
+
     pub fn mission_label(&self) -> String {
         if let Some(arena) = &self.rfd_arena {
             if let Some(mission) = arena.mission {
@@ -376,6 +394,33 @@ impl LogEntry {
 #[cfg(test)]
 mod arena_tests {
     use super::*;
+    #[test]
+    fn rfd_pair_can_share_only_native_coop_stages() -> Result<()> {
+        let mut config = Configuration {
+            players: 2,
+            ..Default::default()
+        };
+        assert_eq!(config.rfd_coop_stage()?, None);
+        for id in tenchu_assets::darkness::campaign::MULTIPLAYER_STAGES[0] {
+            config.options.mission = usize::from(id);
+            Title::Darkness.validate(&config)?;
+            let received: Configuration = decode(&encode(&config)?)?;
+            assert_eq!(received.rfd_coop_stage()?, Some(id));
+        }
+        config.players = 3;
+        assert!(Title::Darkness.validate(&config).is_err());
+        config.players = 2;
+        for id in [0, 3, 13, 26, 256 + 23] {
+            config.options.mission = id;
+            assert!(Title::Darkness.validate(&config).is_err());
+        }
+        config.options.mission = 23;
+        config.rfd_arena = Some(Default::default());
+        config.players = 9;
+        assert!(Title::Darkness.validate(&config).is_err());
+        Ok(())
+    }
+
     #[test]
     fn story_room_checks_hero_stage_layout_and_roster_before_loading() {
         use tenchu_assets::darkness::{

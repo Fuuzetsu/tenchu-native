@@ -108,8 +108,13 @@ Training and single-player campaign progression stay offline.
 
 **RFD** offers three room types before hosting:
 
-- **Original two-player modes** starts in the game's multiplayer menu. Player 1
-  picks Co-op or Versus.
+- **Two-player Co-op / Versus** gives each player a full-screen view on their
+  own device, including during introductions, round changes and results.
+  Under **Start at**, choose any of the six co-op missions before hosting or
+  in the lobby. Both players choose characters, then confirm or change the
+  highlighted mission together. The usual two-player objectives, scoring and
+  retries apply. No offline unlock is needed. The default **Original mode
+  select** opens the game's usual Co-op or Versus menu.
 - **Versus arena** supports two to nine players and starts an elimination round on the RFD village
   versus stage. Choose room capacity before hosting, then select each player's
   fighter in the lobby. All slots must be occupied to start.

@@ -37,6 +37,10 @@ fn load(
     let mut game = Game::open(disc, None, Box::<tenchu_rfd::Xmv>::default())?;
     if let Some(arena) = &configuration.rfd_arena {
         game.start_arena(arena.clone())?;
+    } else if let Some(stage) = configuration.rfd_coop_stage()? {
+        game.advance_to_coop(stage)?;
+        // The suggested row is menu state, outside the gameplay checksum.
+        hash.update([stage]);
     } else {
         game.advance_to_multiplayer()?;
     }
@@ -47,7 +51,15 @@ fn load(
 impl Session {
     pub(super) fn network_view(&self) -> Option<usize> {
         let client = self.multiplayer.client.as_ref()?;
-        if !client.running() || self.game.state().mode != 3 {
+        if !client.running() {
+            return None;
+        }
+        // The introduction, round changes and verdict can all draw both
+        // worlds outside gameplay. Leave shared menus and movies intact.
+        if self.game.state().mode != 3
+            && !(self.game.frame().primary_view()?.viewport[2] == 320
+                && self.game.frame().world_view(320).is_some())
+        {
             return None;
         }
         client
@@ -57,6 +69,9 @@ impl Session {
     }
 
     pub(super) fn network_hud(&self, ctx: &egui::Context) {
+        if self.game.state().mode != 3 {
+            return;
+        }
         let Some(slot) = self.network_view() else {
             return;
         };
@@ -298,17 +313,26 @@ fn two_devices_share_both_split_screen_modes_and_restore_solo_games() -> Result<
         assert!(session.multiplayer.open && !session.panel.open);
         session.multiplayer.client = Some(client);
     }
-    for coop in [true, false] {
+    for (stage, direct) in [(23, false), (13, false)]
+        .into_iter()
+        .chain(tenchu_rfd::campaign::MULTIPLAYER_STAGES[0].map(|id| (id, true)))
+    {
+        let mut config = sessions[0].multiplayer.configuration.clone();
+        if direct {
+            config.options.mission = usize::from(stage);
+        }
+        let coop = stage >= 20;
         sessions[0]
             .multiplayer
             .client
             .as_mut()
             .unwrap()
-            .launch(None)?;
+            .launch(Some(config))?;
         let deadline = Instant::now() + Duration::from_secs(100);
         let mut ticks = [0; 2];
+        let mut intro = [false; 2];
         while sessions.iter().any(|s| {
-            s.offline.is_none() || s.game.state().mode != 3 || s.game.state().mission_time < 336
+            s.offline.is_none() || !s.game.state().playing() || s.game.state().mission_time < 336
         }) {
             assert!(
                 Instant::now() < deadline,
@@ -322,7 +346,21 @@ fn two_devices_share_both_split_screen_modes_and_restore_solo_games() -> Result<
                 } else {
                     tenchu_rfd::fixtures::split_pads(&s, ticks[slot], coop)[slot]
                 };
-                let done = s.mode == 3 && s.mission_time >= 336;
+                if s.mode == 2
+                    && session.game.frame().world_view(320).is_some()
+                    && session
+                        .game
+                        .frame()
+                        .primary_view()
+                        .is_some_and(|v| v.viewport[2] == 320)
+                {
+                    assert_eq!(session.network_view(), Some(slot));
+                    intro[slot] = true;
+                }
+                if matches!(s.mode, 7 | 9) {
+                    assert_eq!(session.network_view(), None);
+                }
+                let done = s.playing() && s.mission_time >= 336;
                 let elapsed = if done {
                     Duration::ZERO
                 } else {
@@ -336,6 +374,9 @@ fn two_devices_share_both_split_screen_modes_and_restore_solo_games() -> Result<
             }
             std::thread::sleep(Duration::from_millis(1));
         }
+        if stage == 23 {
+            assert_eq!(intro, [true; 2]);
+        }
         let [a, b] = sessions.each_ref().map(|s| checksum(&s.game));
         assert_eq!(a, b);
         assert_eq!(
@@ -345,10 +386,13 @@ fn two_devices_share_both_split_screen_modes_and_restore_solo_games() -> Result<
         let s = sessions[0].game.state();
         assert_eq!(
             (s.mode, s.stage, s.player_ports),
-            (3, if coop { 23 } else { 13 }, [0, 1])
+            (3, i32::from(stage), [0, 1])
         );
         assert_eq!(s.players.map(|p| p.buttons), [1, 8]);
         assert_eq!(s.players.map(|p| p.stick_speed), [2, 2]);
+        if stage == 21 {
+            check_wave_and_verdict(&mut sessions, deadline)?;
+        }
         sessions[1].room_action(Event::Lobby);
         while sessions.iter().any(|s| s.offline.is_some()) {
             assert!(Instant::now() < deadline);
@@ -358,7 +402,45 @@ fn two_devices_share_both_split_screen_modes_and_restore_solo_games() -> Result<
             std::thread::sleep(Duration::from_millis(1));
         }
         assert_eq!(sessions.each_ref().map(|s| checksum(&s.game)), solo);
+        assert!(sessions.iter().all(|s| s.network_view().is_none()));
     }
+    Ok(())
+}
+
+#[cfg(test)]
+fn check_wave_and_verdict(sessions: &mut [Session; 2], deadline: Instant) -> Result<()> {
+    for session in sessions.iter_mut() {
+        session.game.kill_actor(0)?;
+        session.game.kill_actor(1)?;
+    }
+    let mut reloaded = [false; 2];
+    let mut defeated = [false; 2];
+    while sessions.iter().any(|s| s.game.state().mode != 11) {
+        assert!(Instant::now() < deadline);
+        for (slot, session) in sessions.iter_mut().enumerate() {
+            let state = session.game.state();
+            if state.mode == 11 {
+                continue;
+            }
+            if state.mode == 5 {
+                reloaded[slot] = true;
+            }
+            if reloaded[slot] && state.playing() && state.actors == 4 && !defeated[slot] {
+                session.game.defeat_player()?;
+                defeated[slot] = true;
+            }
+            session.network_tick(Duration::from_nanos(16_666_667), Pad::default())?;
+            assert_eq!(
+                session.network_view(),
+                Some(slot),
+                "mode {}",
+                session.game.state().mode
+            );
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert_eq!(defeated, [true; 2]);
+    assert_eq!(checksum(&sessions[0].game), checksum(&sessions[1].game));
     Ok(())
 }
 

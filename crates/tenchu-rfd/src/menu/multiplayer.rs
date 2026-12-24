@@ -68,6 +68,7 @@ pub(crate) struct Menu {
     task: u32,
     result: u32,
     versus: bool,
+    initial_stage: usize,
     screen: Screen,
     phase: u8,
     timer: i32,
@@ -124,6 +125,38 @@ impl<S: ReadAt> Tick<'_, '_, S> {
                 .host
                 .request(self.ram, op::FadeMusic, [550, self.input.mode, pal, 0])?
                 != 0)
+    }
+}
+
+impl<S: ReadAt> crate::Game<S> {
+    /// Start at the native two-pad roster. Both players can still change the
+    /// room's suggested mission on the following stage screen.
+    pub fn advance_to_coop(&mut self, stage: u8) -> Result<()> {
+        let row = self.host.files.hud.multiplayer.stages[0]
+            .iter()
+            .position(|&id| id == i16::from(stage))
+            .ok_or("Unknown RFD co-op mission")?;
+        self.advance_to_multiplayer()?;
+        for tick in 0..600 {
+            if let Some(menu) = &mut self.host.multiplayer {
+                if menu.versus {
+                    return Err("RFD opened the versus roster instead of co-op".into());
+                }
+                menu.initial_stage = row;
+                self.set_multiplayer_unlocked(true);
+                return Ok(());
+            }
+            let mut pad = Pad::default();
+            if tick % 20 == 0 && self.state.mode == 1 && self.state.title_phase == 11 {
+                pad.buttons = if self.state.title_cursor == 0 {
+                    Pad::DOWN
+                } else {
+                    Pad::A
+                };
+            }
+            self.tick([Some(pad), Some(Pad::default()), None, None])?;
+        }
+        Err("RFD did not enter the co-op roster".into())
     }
 }
 

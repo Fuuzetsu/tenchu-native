@@ -1,7 +1,9 @@
 use super::Session;
 use crate::{campaign::Action, controls};
 use egui::{Align2, Color32, FontId, RichText, Stroke, vec2};
-use tenchu_rfd::campaign::{Hero, MULTIPLAYER_STAGES, Mission, multiplayer_stage, stage_name};
+use tenchu_rfd::campaign::{
+    Hero, MULTIPLAYER_STAGES, Mission, multiplayer_goal, multiplayer_stage, stage_name,
+};
 use winit::keyboard::KeyCode;
 
 const GOLD: Color32 = Color32::from_rgb(239, 192, 119);
@@ -247,15 +249,7 @@ impl Launcher {
         }
         let m = self.mission;
         if let Some((mode, row)) = multiplayer_stage(m.stage) {
-            let goal = match m.stage {
-                23 => "Collect six items",
-                24 => "Escort your ally",
-                25 => "Clear without an alert",
-                22 => "Score 240 points",
-                20 => "Timed elimination",
-                21 => "Survive five rounds",
-                _ => "Defeat all guards",
-            };
+            let goal = multiplayer_goal(m.stage);
             let label = if mode == 0 { "Mission" } else { "Arena" };
             self.selector(ui, Row::Stage, label, &format!("{:02}   {goal}", row + 1));
             if self.mission.stage == 22 {

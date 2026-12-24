@@ -205,7 +205,7 @@ fn two_player(
         } else if configuration.rfd_arena.is_some() {
             "Free-for-all · last survivor wins. Each device has its own full-screen camera."
         } else {
-            "Player 1 selects Versus or Co-op. Each device controls one player with its own full-screen camera."
+            "Two players, one full-screen camera per device. Choose a co-op mission here or pick a mode in the game."
         });
     } else {
         ui.label("Co-op · two ninjas share one mission. Each player controls a hero with a separate camera.");
@@ -216,7 +216,7 @@ fn two_player(
     match lobby.phase {
         Phase::Lobby => {
             let before = configuration.clone();
-            if title == Title::Darkness && configuration.rfd_arena.is_some() {
+            if title == Title::Darkness {
                 rfd_arena(ui, configuration, false);
             }
             if title == Title::Tenchu2 && configuration.randomizer.is_none() {
@@ -579,11 +579,12 @@ fn rfd_arena(ui: &mut egui::Ui, configuration: &mut Configuration, creating: boo
             .map_or(0, |a| if a.mission.is_some() { 2 } else { 1 });
         let mut mode = previous;
         ui.horizontal_wrapped(|ui| {
-            ui.selectable_value(&mut mode, 0, "Original two-player modes");
+            ui.selectable_value(&mut mode, 0, "Two-player Co-op / Versus");
             ui.selectable_value(&mut mode, 1, "Versus arena");
             ui.selectable_value(&mut mode, 2, "Story co-op");
         });
         if mode != previous {
+            configuration.options.mission = Options::default().mission;
             configuration.rfd_arena = (mode != 0).then(|| Arena {
                 mission: (mode == 2).then(Mission::default),
                 ..Default::default()
@@ -592,6 +593,32 @@ fn rfd_arena(ui: &mut egui::Ui, configuration: &mut Configuration, creating: boo
         }
     }
     let Some(arena) = &mut configuration.rfd_arena else {
+        use tenchu_assets::darkness::campaign::{MULTIPLAYER_STAGES, multiplayer_goal};
+        let mission = &mut configuration.options.mission;
+        let original = Options::default().mission;
+        let label = |id| {
+            MULTIPLAYER_STAGES[0]
+                .iter()
+                .enumerate()
+                .find(|&(_, &stage)| usize::from(stage) == id)
+                .map_or_else(
+                    || "Original mode select".to_owned(),
+                    |(row, &stage)| format!("Co-op {} · {}", row + 1, multiplayer_goal(stage)),
+                )
+        };
+        egui::ComboBox::from_label("Start at")
+            .selected_text(label(*mission))
+            .show_ui(ui, |ui| {
+                ui.selectable_value(mission, original, label(original));
+                for id in MULTIPLAYER_STAGES[0].map(usize::from) {
+                    ui.selectable_value(mission, id, label(id));
+                }
+            });
+        if *mission != original {
+            ui.weak(
+                "Choose your characters, then confirm or change the highlighted mission together.",
+            );
+        }
         return;
     };
     if creating {

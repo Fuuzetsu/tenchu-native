@@ -51,6 +51,21 @@ impl Hero {
     }
 }
 
+/// Stage order used by the disc's co-op and versus selection screens.
+pub const MULTIPLAYER_STAGES: [[u8; 6]; 2] = [[23, 24, 25, 22, 20, 21], [13, 14, 15, 12, 10, 11]];
+
+pub fn multiplayer_goal(stage: u8) -> &'static str {
+    match stage {
+        23 => "Collect six items",
+        24 => "Escort your ally",
+        25 => "Clear without an alert",
+        22 => "Score 240 points",
+        20 => "Timed elimination",
+        21 => "Survive five rounds",
+        _ => "Defeat all guards",
+    }
+}
+
 pub fn stage_name(stage: u8) -> &'static str {
     match stage {
         0 => "Ronin Village",

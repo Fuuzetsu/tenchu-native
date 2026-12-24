@@ -688,7 +688,9 @@ impl Renderer {
                     || (self.options.hide_hud && d.layer == crate::EffectLayer::SplitStatus)
                     || ((self.options.hide_hud || self.options.single_view.is_some())
                         && d.layer == crate::EffectLayer::AlertHud)
+                    // The collection scroll uses the same texture as the per-player HUD.
                     || ((self.options.hide_hud || self.options.single_view.is_some())
+                        && d.layer != crate::EffectLayer::SplitStatus
                         && matches!(d.queue_slot, Some(1 | 3 | 8 | 25..=27)))
                 {
                     continue;

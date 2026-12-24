@@ -143,7 +143,6 @@ impl Drawing {
         let resolution = Self::resolution(rect, settings.retro);
         let effective = settings.rendering();
         let g = &effective.graphics;
-        let post = self.float_targets && g.post.enabled && matches!(game.state().mode, 3 | 5);
         use tenchu_rfd::gpu::CollisionView;
         let collision = if debug.photo_mode {
             CollisionView::Hidden
@@ -156,7 +155,9 @@ impl Drawing {
         } else {
             CollisionView::Overlay
         };
-        let in_stage = matches!(game.state().mode, 3 | 5);
+        let split = game.frame().world_view(320).is_some();
+        let in_stage = matches!(game.state().mode, 3 | 5) || (self.player_view.is_some() && split);
+        let post = self.float_targets && g.post.enabled && in_stage;
         let view = in_stage.then(|| game.frame().primary_view()).flatten();
         let distant_doors = !settings.retro
             && g.distant_doors
@@ -164,9 +165,8 @@ impl Drawing {
         let pose = environment.poses.sample(game, settings);
         let selected = self.player_view.filter(|&player| {
             player < game.arena_players().map_or(2, <[_]>::len)
-                && (game.arena_players().is_some() || game.frame().world_view(320).is_some())
+                && (game.arena_players().is_some() || split)
         });
-        let split = game.frame().world_view(320).is_some();
         let camera = if let Some(player) = selected.filter(|&p| p >= 2 || !split) {
             game.arena_camera(player)
                 .zip(game.arena_camera(0))

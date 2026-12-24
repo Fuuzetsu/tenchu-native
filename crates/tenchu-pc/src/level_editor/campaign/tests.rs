@@ -456,6 +456,7 @@ fn campaign_disc_import_edits_geometry_collision_and_roundtrips() {
     }
 }
 
+#[cfg(target_os = "linux")]
 impl Editor {
     pub(crate) fn campaign_test_selection(&mut self, key: [usize; 2]) {
         self.campaign_surface = Some(key);

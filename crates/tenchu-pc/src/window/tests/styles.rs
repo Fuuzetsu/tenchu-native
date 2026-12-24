@@ -2,6 +2,7 @@ use super::*;
 use crate::{settings::styles, visuals::appearance::library::Library};
 use tenchu_core::{game::sheathing::Settings as Sheathing, ids::*, input};
 
+#[cfg(target_os = "linux")]
 #[test]
 #[ignore = "requires both discs and X11 GPU; profile sustained presentation across combat-style changes"]
 fn combat_style_live_frame_cost() {

@@ -281,6 +281,8 @@
           windows =
             let
               cross = pkgs.pkgsCross.mingwW64;
+              cc = "${cross.stdenv.cc}/bin/x86_64-w64-mingw32-cc";
+              windowsSdl = sdl cross;
             in
             pkgs.mkShell {
               TENCHU_DEV_SHELL = "1";
@@ -294,14 +296,17 @@
                 cross.stdenv.cc.bintools
                 pkgs.wineWow64Packages.stable
               ];
-              buildInputs = [ (sdl cross) ];
+              buildInputs = [ windowsSdl ];
+              WINEPATH = "Z:${windowsSdl.out}/bin";
               PKG_CONFIG_ALLOW_CROSS = "1";
               CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUSTFLAGS = "-L native=${cross.windows.pthreads}/lib";
               RUSTC = "${cross.buildPackages.rustc}/bin/rustc";
               RUSTDOC = "${cross.buildPackages.rustc}/bin/rustdoc";
               SYSROOT = "${cross.buildPackages.rustc-unwrapped}";
               CARGO_BUILD_TARGET = "x86_64-pc-windows-gnu";
-              CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER = "${cross.stdenv.cc}/bin/x86_64-w64-mingw32-cc";
+              CC_x86_64_pc_windows_gnu = cc;
+              AR_x86_64_pc_windows_gnu = "${cross.stdenv.cc.bintools}/bin/x86_64-w64-mingw32-ar";
+              CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER = cc;
               CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUNNER = "${pkgs.wineWow64Packages.stable}/bin/wine";
               LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath (runtimeLibraries pkgs) + ":/run/opengl-driver/lib";
             };

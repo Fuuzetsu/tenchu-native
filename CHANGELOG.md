@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- The Windows development shell now builds C dependencies with MinGW and
+  finds SDL3 when running Windows tests under Wine.
 - In Return from Darkness story co-op, partners can see nearby keys, items
   and doors and detonate their own explosive pinwheels while Player 1 is
   elsewhere. Animals now react to nearby partners, including cats that

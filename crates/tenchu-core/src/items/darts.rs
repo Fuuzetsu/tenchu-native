@@ -18,7 +18,7 @@ impl Items {
             let mut rotation = actors.get(owner).rotation;
             self.slots[id].rotation = rotation;
             rotation[1] = rotation[1].wrapping_add((ctx.random.next15() % 512 - 256) as i16);
-            let end = projectile::target(owner, rotation, start, actors, ctx)?.1;
+            let end = projectile::target(owner, Kind::Darts, rotation, start, actors, ctx)?.1;
             let item = &mut self.slots[id];
             item.flight = Flight::new(start, end, 4096, 1024, 400, ctx);
             item.trail = Some(Trail::new(item.model, [[30, 0, 0], [-30, 0, 0]]));

@@ -144,9 +144,16 @@ puts("");}return 0;}
                 let e = &expected[4 + shot * 12..4 + (shot + 1) * 12];
                 assert_eq!(&a[3..], e, "case {case} shot {shot}");
                 let rotation = std::array::from_fn(|i| a[i] as i16);
-                let end = projectile::target(player, rotation, starts[case].into(), actors, ctx)
-                    .unwrap()
-                    .1;
+                let end = projectile::target(
+                    player,
+                    Kind::Darts,
+                    rotation,
+                    starts[case].into(),
+                    actors,
+                    ctx,
+                )
+                .unwrap()
+                .1;
                 assert_eq!(end, targets[case][shot], "case {case} shot {shot} aim");
             }
         }

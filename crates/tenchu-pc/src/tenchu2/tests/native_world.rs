@@ -2441,3 +2441,62 @@ fn coop_pickup_uses_collectors_inventory_and_camera() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+#[ignore = "requires Japanese TENCHU2_DISC"]
+fn coop_detection_shows_both_players_the_guard_facing_the_spotted_hero() -> Result<()> {
+    use tenchu_assets::tenchu2::campaign::Objective;
+    use tenchu_core::tenchu2::ai::direction;
+    for slot in [0, 1] {
+        let (mut world, mut assets, guard) = fixture();
+        world.tick = 0;
+        world.script = 0;
+        world.enable_coop(&assets)?;
+        let p2 = world.partner.as_ref().unwrap().index;
+        let seen = [0, p2][slot];
+        for actor in [0, p2] {
+            let a = &mut world.actors[actor].actor;
+            a.position = Position::new(0, 0, if actor == seen { -1800 } else { 1800 });
+            a.previous = a.position;
+            a.invulnerable = true;
+            world.publish(actor, &assets);
+        }
+        let agent = &mut world.actors[guard];
+        agent.actor.position = Position::ZERO;
+        agent.actor.previous = Position::ZERO;
+        agent.actor.rotation.y = 0;
+        agent.actor.flags = 0x10;
+        agent.actor.target = Some(seen);
+        agent
+            .behavior
+            .assign(0x1125, world.map, world.difficulty, &mut world.random)?;
+        agent.behavior.home = Position::ZERO;
+        world.publish(guard, &assets);
+        world.mission.objective = Objective::EliminateUnseen { count: 1 };
+        let mut events = Recorded::default();
+        for _ in 0..120 {
+            world.step([0; 2], &mut assets, &mut events)?;
+            if world.ai.detections > 0 {
+                break;
+            }
+        }
+        assert_eq!(world.ai.last_spotter, Some(guard));
+        // The target can change before the mission director runs.
+        world.actors[guard].actor.target = None;
+        world.advance_mission(&assets)?;
+        let actor = &world.actors[guard].actor;
+        let delta = world.actors[seen]
+            .actor
+            .position
+            .wrapping_sub(actor.position);
+        assert_eq!(
+            direction(&assets.resources.math, delta.x, delta.z, actor.rotation.y)?,
+            0
+        );
+        assert_eq!(world.player, 0);
+        assert_eq!(world.controls.camera_actor, guard);
+        world.swap_hero();
+        assert_eq!(world.controls.camera_actor, guard);
+    }
+    Ok(())
+}

@@ -31,7 +31,8 @@ struct Manager {
     delay: f32,
     cooldown: f32,
     grip: u32,
-    reserved: [u16; 3],
+    victim: u32,
+    reserved: u16,
     next_angle: u16,
 }
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -45,6 +46,22 @@ struct Hand {
     reach: f32,
     unused: f32,
 }
+// All three hands share one hold. Remember the actual contact, which may
+// be a different player from the one the hand reached for.
+pub(crate) fn catch(ram: &mut Memory<'_>, body: u32, actor: u32) -> Result<bool> {
+    if !crate::arena::is_player(ram.read(actor + 915)?) {
+        return Ok(false);
+    }
+    let hand = ram.read::<Hand>(body + MODEL + SIZE)?;
+    let mut manager = ram.read::<Manager>(hand.trap + MANAGER)?;
+    if manager.victim != 0 {
+        return Ok(false);
+    }
+    manager.victim = actor;
+    ram.write(hand.trap + MANAGER, bytes_of(&manager))?;
+    Ok(true)
+}
+
 struct Trap<'a, 'm, S> {
     props: Props<'a, 'm, S>,
     callbacks: [u32; 4],
@@ -136,7 +153,7 @@ pub(crate) fn request<S: ReadAt>(
             state.manager.phase = 1;
         }
         3 => {
-            if state.visible() {
+            if state.visible() || state.props.host.story_room() && state.entrant()?.is_some() {
                 state.props.ram.write(task, bytes_of(&callbacks[0]))?;
             }
         }
@@ -188,9 +205,18 @@ impl<S: ReadAt> Trap<'_, '_, S> {
             true,
         )
     }
+    fn entrant(&self) -> Result<Option<u32>> {
+        let props = &self.props;
+        let zones = &props.host.files.regions.scenery.hand_zones;
+        for actor in props.host.story_players(props.ram, props.s.player)? {
+            if triggered(zones, props.vec(actor + 600)?, props.ram.read(actor + 800)?) {
+                return Ok(Some(actor));
+            }
+        }
+        Ok(None)
+    }
     fn update(&mut self, hands: [u32; 3]) -> Result<()> {
-        let s = self.props.s;
-        let player = self.props.vec(s.player + 600)?;
+        let mut player = self.props.s.player;
         let mut arms = [
             self.read(hands[0])?,
             self.read(hands[1])?,
@@ -204,7 +230,11 @@ impl<S: ReadAt> Trap<'_, '_, S> {
                 self.manager.phase = 10;
             }
         } else if self.manager.phase == 10 {
-            if !self.visible() && arms.iter().all(|h| h.flags & ACTIVE == 0) {
+            let entrant = self.entrant()?;
+            if !self.visible()
+                && arms.iter().all(|h| h.flags & ACTIVE == 0)
+                && !(self.props.host.story_room() && entrant.is_some())
+            {
                 self.props
                     .ram
                     .write(self.task, bytes_of(&self.callbacks[2]))?;
@@ -212,19 +242,18 @@ impl<S: ReadAt> Trap<'_, '_, S> {
             }
             let m = &mut self.manager;
             let holding = m.flags & HOLDING != 0;
+            if holding && m.victim != 0 {
+                player = m.victim;
+            } else if let Some(actor) = entrant {
+                player = actor;
+            }
             if m.flags & COOLING != 0 {
                 if m.cooldown < 0. {
                     m.flags &= !COOLING;
                 } else {
                     m.cooldown -= self.step;
                 }
-            } else if holding
-                || triggered(
-                    &self.props.host.files.regions.scenery.hand_zones,
-                    player,
-                    self.props.ram.read(s.player + 800)?,
-                )
-            {
+            } else if holding || entrant.is_some() {
                 if m.delay <= 0. {
                     if let Some(i) = arms.iter().position(|h| h.flags & ACTIVE == 0) {
                         let mode = if holding { JOIN } else { REACH };
@@ -310,12 +339,12 @@ impl<S: ReadAt> Trap<'_, '_, S> {
         h.phase = 1;
         Ok(())
     }
-    fn hand(&mut self, b: u32, h: &mut Hand, player: Vec4) -> Result<()> {
+    fn hand(&mut self, b: u32, h: &mut Hand, player: u32) -> Result<()> {
         let mode = self.props.ram.read::<u32>(b)?;
         match (mode, h.phase) {
             (IDLE, _) => return Ok(()),
             (LOAD, _) => return self.load(b, h),
-            (JOIN | REACH, 0) => self.emerge(b, h, player, mode == JOIN)?,
+            (JOIN | REACH, 0) => self.emerge(b, h, self.props.vec(player + 600)?, mode == JOIN)?,
             (JOIN | REACH, 1) if h.flags & ENDED != 0 => {
                 h.flags &= !ENDED;
                 if mode == JOIN {
@@ -355,7 +384,12 @@ impl<S: ReadAt> Trap<'_, '_, S> {
                 }
                 h.reach -= self.step;
             }
-            (REACH, 3) if self.props.ram.read::<u32>(self.props.s.player + 808)? != 89 => {
+            (REACH, 3)
+                if self.props.ram.read::<u32>(player + 808)? != 89
+                    || self.manager.victim != 0
+                        && self.props.ram.read::<f32>(player + 72)? < 1. =>
+            {
+                self.manager.victim = 0;
                 self.manager.flags = (self.manager.flags & !HOLDING) | COOLING;
                 self.manager.cooldown = 120.;
                 self.props.ram.write(b, bytes_of(&RELEASE))?;

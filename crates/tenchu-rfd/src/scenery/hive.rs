@@ -15,6 +15,8 @@ const AT: u32 = MODEL + POSITION;
 const DATA: u32 = MODEL + SIZE;
 const BEE: u32 = DATA + 64;
 const HIVE: u32 = DATA + 5 * BEE;
+#[cfg(test)]
+pub(crate) const TARGET: u32 = HIVE + std::mem::offset_of!(Hive, target) as u32;
 const ATTACKED: u16 = 1;
 const HIDDEN: u16 = 2;
 const REGISTERED: u16 = 4;
@@ -291,11 +293,19 @@ impl<S: ReadAt> Swarm<'_, '_, S> {
         let scene = self.p.s;
         let at = if self.hive.count == 1 { 2 } else { i as usize };
         let pos = Vec4::from_array(host.files.regions.scenery.hives[at]);
-        Ok((scene
-            .view
-            .visible(pos.truncate(), &host.terrain, &host.files.regions)
-            && distance(pos, self.p.vec(scene.player + 600)?) < 7840000.)
-            .then_some(pos))
+        if !host.story_room()
+            && !scene
+                .view
+                .visible(pos.truncate(), &host.terrain, &host.files.regions)
+        {
+            return Ok(None);
+        }
+        for actor in host.story_players(self.p.ram, scene.player)? {
+            if distance(pos, self.p.vec(actor + 600)?) < 7840000. {
+                return Ok(Some(pos));
+            }
+        }
+        Ok(None)
     }
     fn wait(&mut self) -> Result<()> {
         let t = self.task;
@@ -353,10 +363,14 @@ impl<S: ReadAt> Swarm<'_, '_, S> {
         let mut limit = 1000000.;
         let mut target = 0;
         let ram = &self.p.ram;
-        for &a in players[..if self.frame.split != 0 { 2 } else { 1 }]
-            .iter()
-            .chain(others)
-        {
+        let count = if self.p.host.story_room() {
+            players.len()
+        } else if self.frame.split != 0 {
+            2
+        } else {
+            1
+        };
+        for &a in players[..count].iter().chain(others) {
             if a == 0
                 || !actors::actor_damage_category(ram.read(a + 132)?)
                 || actors::target::character(ram, a)? == 10
@@ -414,6 +428,12 @@ impl<S: ReadAt> Swarm<'_, '_, S> {
             self.hive.target = self.nearest(self.p.vec(t + AT)?)?;
             self.hive.shake = 8.;
             self.p.ram.write(t + 136, &[2])?;
+        } else if self.p.host.story_room()
+            && self.hive.flags & ATTACKED != 0
+            && self.hive.target != 0
+            && self.p.ram.read::<f32>(self.hive.target + 72)? < 1.
+        {
+            self.hive.target = self.nearest(self.p.vec(t + AT)?)?;
         }
         let h = &mut self.hive;
         let y = if h.shake >= 0. {

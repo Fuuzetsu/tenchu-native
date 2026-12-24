@@ -17,6 +17,14 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   inside its trap.
 - The hot spring in Story co-op tracks healing, overheating and cooldowns
   for each player.
+- Gaisen auto-aim skips teammates protected from the weapon in use. Poisoned
+  rice follows the friendly status effects setting. Disconnecting stops
+  the player's body and weapons from blocking or hitting other players.
+- When a guard spots either player and ends a Tenchu 2 stealth mission,
+  both cameras show the guard facing the player they saw.
+- In Return from Darkness Story co-op, the Cemetery hands can grab and
+  release a partner away from Player 1. Disturbed beehives can target
+  players beyond the first two slots and switch targets after a defeat.
 
 ## 0.70.1 — 2026-12-23
 

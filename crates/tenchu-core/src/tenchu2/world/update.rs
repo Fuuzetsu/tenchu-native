@@ -139,6 +139,7 @@ impl World {
         } else {
             None
         };
+        let detections = self.ai.detections;
         let held = self.ai.update(
             index,
             &mut self.actors,
@@ -161,6 +162,12 @@ impl World {
                 events,
             },
         )?;
+        // The guard can change targets before the mission director checks the alarm.
+        if self.ai.detections != detections
+            && let Some(partner) = &mut self.partner
+        {
+            partner.detected_player = self.player;
+        }
         self.sync_attack_contacts(index);
         Ok(held)
     }

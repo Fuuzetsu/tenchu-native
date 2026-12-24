@@ -220,8 +220,24 @@ impl Game {
         for (slot, command) in commands.iter().enumerate() {
             self.select_coop_player(slot)?;
             self.coop.as_mut().unwrap().players[slot].connected = !command.disconnected;
-            if !command.disconnected
-                && self.hud.flag_selected()
+            if command.disconnected {
+                // Suspend before collision runs, including weapons already mid-swing.
+                self.roster.get_mut(self.player_id).attribute |= ATTR_SUSPEND;
+                for contact in &mut self.collision.slots[..self.collision.len] {
+                    if contact.actor() == Some(self.player_id)
+                        && let Some(model) = contact.model
+                    {
+                        self.scene.models[model].attribute &=
+                            !(crate::scene::COLLIDE | crate::scene::CONFLICT);
+                        contact.results.fill(0);
+                        contact.count = 0;
+                    }
+                }
+                self.input = 0;
+                self.navigation = Navigation::default();
+                continue;
+            }
+            if self.hud.flag_selected()
                 && command.buttons & crate::input::TRIANGLE != 0
                 && self.player().pad.held & crate::input::TRIANGLE == 0
             {
@@ -241,7 +257,7 @@ impl Game {
             }
         }
         self.select_coop_player(0)?;
-        self.step(commands[0].buttons)
+        self.step(self.input)
     }
 
     pub(super) fn prepare_coop_tick(&mut self) -> Result<()> {

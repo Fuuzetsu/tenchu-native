@@ -42,7 +42,11 @@ impl World {
         if update.face_spotter
             && let Some(index) = self.ai.last_spotter
         {
-            let player = self.actors[self.player].actor.position;
+            let seen = self
+                .partner
+                .as_ref()
+                .map_or(self.player, |p| p.detected_player);
+            let player = self.actors[seen].actor.position;
             let actor = &mut self.actors[index].actor;
             let delta = player.wrapping_sub(actor.position);
             actor.rotation.y = actor.rotation.y.wrapping_add(direction(
@@ -53,6 +57,9 @@ impl World {
             )?);
             self.controls.camera_actor = index;
             self.update_camera(assets, true)?;
+            if let Some(partner) = &mut self.partner {
+                partner.show_spotter(index, &self.camera);
+            }
         }
         if update.began {
             self.actors[self.player].behavior.programs.idle = Program::Disabled;

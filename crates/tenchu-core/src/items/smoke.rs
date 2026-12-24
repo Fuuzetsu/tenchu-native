@@ -63,10 +63,9 @@ impl Items {
                     return Ok(());
                 }
                 for target in actors.roster.order.clone() {
-                    if actors.roster.protected(target)
-                        || actors.roster.protected(used.owner)
-                        || actors.roster.coop_rules.is_some_and(|rules| !rules.effects)
-                            && actors.roster.teammates(used.owner, target)
+                    if actors
+                        .roster
+                        .blocks_item_target(used.owner, target, Kind::SmokeBomb)
                     {
                         continue;
                     }

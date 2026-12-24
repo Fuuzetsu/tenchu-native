@@ -53,7 +53,7 @@ impl Items {
         } else {
             (owner.rotation, start)
         };
-        let end = projectile::target(owner_id, rotation, position, actors, ctx)?.1;
+        let end = projectile::target(owner_id, kind, rotation, position, actors, ctx)?.1;
         self.dispose(id, actors, ctx)?;
         if aimed {
             use_item::camera(Mode::Lock, actors.get(owner_id), ctx)?;

@@ -69,6 +69,13 @@ impl Items {
                 let mut distance = 10000;
                 let mut owner_distance = 10000;
                 for &target in &actors.roster.order {
+                    if target != owner
+                        && actors
+                            .roster
+                            .blocks_item_target(owner, target, Kind::PoisonedFood)
+                    {
+                        continue;
+                    }
                     let actor = actors.get(target);
                     let Some(range) = target_distance(actor, position, 10000, ctx) else {
                         continue;

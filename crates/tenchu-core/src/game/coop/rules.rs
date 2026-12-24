@@ -24,6 +24,33 @@ impl Default for Rules {
     }
 }
 
+impl Rules {
+    fn hits_teammates(self, kind: Kind) -> Option<bool> {
+        match kind {
+            Kind::Shuriken | Kind::Darts | Kind::Arrow | Kind::Gun => Some(self.projectiles),
+            Kind::Grenade | Kind::Mine | Kind::Napalm | Kind::FireBreath | Kind::Lightning => {
+                Some(self.explosives)
+            }
+            Kind::Caltrops | Kind::SmokeBomb | Kind::SleepingGas | Kind::PoisonedFood => {
+                Some(self.effects)
+            }
+            _ => None,
+        }
+    }
+}
+
+impl crate::roster::Roster {
+    // Automatic targeting happens before collision filtering, and some items
+    // apply effects directly without ever producing a contact.
+    pub(crate) fn blocks_item_target(&self, owner: usize, target: usize, kind: Kind) -> bool {
+        self.coop_rules.is_some_and(|rules| {
+            self.protected(target)
+                || self.protected(owner)
+                || (rules.hits_teammates(kind) == Some(false) && self.teammates(owner, target))
+        })
+    }
+}
+
 impl Game {
     pub fn coop_connected(&self, slot: usize) -> bool {
         self.coop
@@ -40,15 +67,11 @@ impl Game {
             let (owner, allowed, attack) =
                 if let Some(item) = self.items.item_for_contact(&self.scene, i) {
                     let Some(owner) = item.owner() else { continue };
-                    let allowed = match item.kind {
-                        Kind::Shuriken | Kind::Darts | Kind::Arrow | Kind::Gun => rules.projectiles,
-                        Kind::Grenade
-                        | Kind::Mine
-                        | Kind::Napalm
-                        | Kind::FireBreath
-                        | Kind::Lightning => rules.explosives,
-                        Kind::Caltrops | Kind::SmokeBomb | Kind::SleepingGas => rules.effects,
-                        _ => continue,
+                    if matches!(item.behavior, crate::items::Behavior::Pickup { .. }) {
+                        continue;
+                    }
+                    let Some(allowed) = rules.hits_teammates(item.kind) else {
+                        continue;
                     };
                     (owner, allowed, true)
                 } else if let Some(owner) = contact.actor() {

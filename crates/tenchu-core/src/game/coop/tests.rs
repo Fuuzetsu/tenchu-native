@@ -468,3 +468,127 @@ fn separated_partner_keeps_door_and_pitfall_contacts_active() {
         assert!(game.scene.models[object.model.unwrap()].conflict.is_none());
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_DISC"]
+fn bait_respects_the_status_effects_switch_and_still_reaches_guards() {
+    use crate::items::{Behavior, Kind, RollingStatus, Used, state};
+    for enabled in [false, true] {
+        let mut game = arena(2);
+        game.roster.coop_rules.as_mut().unwrap().effects = enabled;
+        let owner = game.player_actor(0).unwrap();
+        let partner = game.player_actor(1).unwrap();
+        let guard = *game
+            .roster
+            .order
+            .iter()
+            .find(|id| !game.roster.players.contains(id))
+            .unwrap();
+        let p = game.roster.get(partner).position;
+        game.roster.get_mut(guard).position = p.wrapping_add(Position::new(350, 0, 0));
+        game.activate_coop().unwrap();
+        let item = &mut game.items.slots[0];
+        item.kind = Kind::PoisonedFood;
+        item.behavior = Behavior::Poison(Used::new(owner, state::Poison::Bait));
+        item.rolling.status = RollingStatus::Settled;
+        game.scene.set_translation(item.model, p);
+        game.clock = 2;
+        game.step_coop_items(&[]).unwrap();
+        assert_eq!(
+            game.items.slots[0].poison.eater,
+            Some(if enabled { partner } else { guard })
+        );
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC"]
+fn targeting_ignores_only_teammates_protected_from_that_item() {
+    use crate::items::{Behavior, Kind, Used, state};
+    for (kind, enabled) in [
+        (Kind::Gun, false),
+        (Kind::Gun, true),
+        (Kind::Lightning, false),
+        (Kind::Lightning, true),
+    ] {
+        let mut game = arena(2);
+        let rules = game.roster.coop_rules.as_mut().unwrap();
+        rules.projectiles = enabled == (kind == Kind::Gun);
+        rules.explosives = !rules.projectiles;
+        let owner = game.player_actor(0).unwrap();
+        let partner = game.player_actor(1).unwrap();
+        let guard = *game
+            .roster
+            .order
+            .iter()
+            .find(|id| !game.roster.players.contains(id))
+            .unwrap();
+        for (actor, z) in [(partner, -2000), (guard, -4000)] {
+            let a = game.roster.get_mut(actor);
+            a.position = Position::new(0, 0, z);
+            game.scene.update(a.root_model, a.root(&game.math));
+        }
+        game.activate_coop().unwrap();
+        let expected = if enabled { partner } else { guard };
+        let hit = game
+            .scene
+            .world(game.roster.get(expected).parts[0])
+            .unwrap()
+            .translation;
+        let start = Position::new(0, -500, 0);
+        let item = &mut game.items.slots[0];
+        let model = item.model;
+        item.kind = kind;
+        item.lightning.start = start;
+        item.count = 5;
+        item.behavior = if kind == Kind::Gun {
+            Behavior::Gun(Used::new(
+                owner,
+                state::Gun::Impact {
+                    target: Position::new(0, -500, -12000),
+                },
+            ))
+        } else {
+            Behavior::Lightning(Used::new(owner, state::Lightning::Target))
+        };
+        game.scene.set_translation(model, start);
+        game.step_coop_items(&[]).unwrap();
+        assert_eq!(
+            game.scene.models[model].local.translation, hit,
+            "{kind:?} {enabled}"
+        );
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC"]
+fn departure_stops_player_contacts_in_shared_missions() {
+    let mut game = arena(3);
+    let other = game.player_actor(1).unwrap();
+    game.select_coop_player(1).unwrap();
+    game.teleport_player(Position::ZERO, true).unwrap();
+    let body = game.scene.models[game.roster.get(other).parts[0]]
+        .conflict
+        .unwrap();
+    let lead = game.scene.models[game.roster.get(game.player_actor(0).unwrap()).parts[0]]
+        .conflict
+        .unwrap();
+    let weapon = game.roster.get(other).parts[1];
+    let hit = game.collision.insert(&mut game.scene, weapon).unwrap();
+    let slot = &mut game.collision.slots[hit];
+    slot.owner = Some(crate::collision::Owner::Actor(other));
+    slot.class = crate::collision::HIT;
+    slot.size = [3000; 3];
+    game.roster.coop_rules.as_mut().unwrap().melee = true;
+    game.collision.compute(&mut game.scene).unwrap();
+    assert_ne!(game.collision.slots[lead].results[body], 0);
+    assert_ne!(game.collision.slots[lead].results[hit], 0);
+    let mut pads = [Command::default(); 3];
+    pads[1].disconnected = true;
+    game.step_coop(&pads).unwrap();
+    assert_eq!(game.collision.slots[lead].results[body], 0);
+    assert_eq!(game.collision.slots[body].results[lead], 0);
+    assert_eq!(game.collision.slots[lead].results[hit], 0);
+    assert_eq!(game.collision.slots[hit].count, 0);
+    assert!(!game.visible.contains(&other));
+}

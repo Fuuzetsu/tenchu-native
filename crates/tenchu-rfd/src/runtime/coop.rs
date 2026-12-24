@@ -273,11 +273,11 @@ fn partner_reaches_caverns_exit_with_key() -> Result<()> {
     Ok(())
 }
 
-fn task(s: &Session<'_, Source>, callback: u32) -> u32 {
+fn task(s: &Session<'_, Source>, callbacks: &[u32]) -> u32 {
     s.host
         .tasks
         .ids()
-        .find(|&t| s.ram.read::<u32>(t) == Ok(callback))
+        .find(|&t| s.ram.read::<u32>(t).is_ok_and(|id| callbacks.contains(&id)))
         .expect("missing stage task")
 }
 
@@ -286,7 +286,7 @@ fn task(s: &Session<'_, Source>, callback: u32) -> u32 {
 fn bamboo_spring_times_each_living_player_independently() -> Result<()> {
     let mut game = story(Hero::Ayame, 1, 9)?;
     let mut s = session(&mut game);
-    let spring = task(&s, call::UPDATE_HOT_SPRING);
+    let spring = task(&s, &[call::UPDATE_HOT_SPRING]);
     let p1 = s.ram.read::<u32>(data::PLAYER_ACTORS)?;
     let p2 = s.host.story_partners(&s.ram)?.next().unwrap();
     let p9 = s.host.story_partners(&s.ram)?.last().unwrap();
@@ -319,7 +319,7 @@ fn bamboo_spring_times_each_living_player_independently() -> Result<()> {
 fn castle_partner_can_start_and_reset_the_lift() -> Result<()> {
     let mut game = story(Hero::Rikimaru, 7, 2)?;
     let mut s = session(&mut game);
-    let lift = task(&s, call::UPDATE_STAGE7_LIFT);
+    let lift = task(&s, &[call::UPDATE_STAGE7_LIFT]);
     let p2 = s.host.story_partners(&s.ram)?.next().unwrap();
     let b = s.host.terrain.room_map(1).unwrap().regions(|i| i == 32)[0];
     let [x, _, z] = center(b);
@@ -360,7 +360,7 @@ fn castle_partner_can_start_and_reset_the_lift() -> Result<()> {
 fn estate_walls_follow_a_partner_when_the_lead_is_outside() -> Result<()> {
     let mut game = story(Hero::Rikimaru, 3, 9)?;
     let mut s = session(&mut game);
-    let wall = task(&s, call::UPDATE_WALL_HAZARD);
+    let wall = task(&s, &[call::UPDATE_WALL_HAZARD]);
     let p9 = s.host.story_partners(&s.ram)?.last().unwrap();
     let along_z = s.ram.read::<u8>(wall + 168)? != 0;
     let [x0, x1, y0, y1, z0, z1, _, _, _, _, _, _] =
@@ -387,7 +387,7 @@ fn castle_traps_react_to_separated_players() -> Result<()> {
     let mut s = session(&mut game);
     let p1 = s.ram.read::<u32>(data::PLAYER_ACTORS)?;
     let p2 = s.host.story_partners(&s.ram)?.next().unwrap();
-    let magma = task(&s, call::UPDATE_MAGMA_TRAP);
+    let magma = task(&s, &[call::UPDATE_MAGMA_TRAP]);
     let bounds = s.ram.read::<u32>(magma + 164)?;
     let low = s.ram.read::<[f32; 3]>(bounds)?;
     let high = s.ram.read::<[f32; 3]>(bounds + 16)?;
@@ -500,5 +500,84 @@ fn castle_ceiling_only_hits_players_inside_the_trap() -> Result<()> {
     s.host
         .trap_response(&mut s.ram, [lead, room as u32, zones, effects])?;
     assert_eq!(s.ram.read::<u32>(effects)? & 0x40000000, 0);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_RFD_DISC"]
+fn cemetery_hands_reach_for_and_release_the_correct_player() -> Result<()> {
+    let mut game = story(Hero::Rikimaru, 5, 9)?;
+    let mut s = session(&mut game);
+    let trap = task(&s, &[call::UPDATE_HAND_TRAP, call::WAIT_FOR_HAND_TRAP]);
+    let lead = s.ram.read::<u32>(data::PLAYER_ACTORS)?;
+    let partner = s.host.story_partners(&s.ram)?.last().unwrap();
+    let [x, y, z, _] = s.host.files.regions.scenery.hand_zones[0];
+    position::pair(&mut s.ram, partner, [x, y, z, 0.])?;
+    s.put(partner + 800, 0u32)?;
+    for _ in 0..5 {
+        s.callback(s.ram.read(trap)?, trap)?;
+    }
+    let hand = trap + 32;
+    assert_eq!(s.ram.read::<u32>(hand)?, 2);
+    let [hx, _, hz] = s.ram.read::<[f32; 3]>(hand + 32)?;
+    assert!(((hx - x).hypot(hz - z) - 60.).abs() < 0.01);
+    for _ in 0..90 {
+        s.callback(s.ram.read(trap)?, trap)?;
+        if s.ram.read::<u16>(hand + 570)? & 8 != 0 {
+            break;
+        }
+    }
+    assert_ne!(s.ram.read::<u16>(hand + 570)? & 8, 0);
+    // P9 woke the hands, but P2 walks into the reach first.
+    let victim = s.host.story_partners(&s.ram)?.next().unwrap();
+    position::pair(&mut s.ram, victim, [hx, y, hz, 0.])?;
+    for actor in [victim, partner] {
+        s.put(actor + 138, 1u8)?;
+        s.put(actor + 144, hand)?;
+        s.put(actor + 948, -1i32)?;
+        s.check_actor_damage(actor)?;
+    }
+    position::pair(&mut s.ram, victim, [x + 5000., y, z, 0.])?;
+    assert_eq!(s.ram.read::<u32>(victim + 808)?, 89);
+    assert_ne!(s.ram.read::<u32>(partner + 808)?, 89);
+    assert_ne!(s.ram.read::<u32>(lead + 808)?, 89);
+    for _ in 0..4 {
+        s.callback(s.ram.read(trap)?, trap)?;
+    }
+    assert_eq!(s.ram.read::<u32>(hand)?, 2);
+    s.put(victim + 808, 0u32)?;
+    s.callback(s.ram.read(trap)?, trap)?;
+    assert_eq!(s.ram.read::<u32>(hand)?, 5);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_RFD_DISC"]
+fn estate_hive_wakes_and_targets_a_separated_partner() -> Result<()> {
+    let mut game = story(Hero::Rikimaru, 3, 9)?;
+    let mut s = session(&mut game);
+    let hive = task(&s, &[call::UPDATE_HIVE, call::WAIT_FOR_HIVE]);
+    let partner = s.host.story_partners(&s.ram)?.last().unwrap();
+    let [x, y, z, _] = s.host.files.regions.scenery.hives[1];
+    position::pair(&mut s.ram, partner, [x, y, z, 0.])?;
+    for _ in 0..2 {
+        s.callback(s.ram.read(hive)?, hive)?;
+    }
+    assert_eq!(s.ram.read::<u32>(hive)?, call::UPDATE_HIVE);
+    s.put(hive + 138, 1u8)?;
+    s.put(hive + 144, partner)?;
+    s.callback(call::UPDATE_HIVE, hive)?;
+    let target = hive + crate::scenery::hive::TARGET;
+    assert_eq!(s.ram.read::<u32>(target)?, partner);
+    s.put(hive + 138, 0u8)?;
+    s.put(hive + 144, 0u32)?;
+    let survivor = s.host.story_partners(&s.ram)?.next().unwrap();
+    position::pair(&mut s.ram, survivor, [x, y, z, 0.])?;
+    s.put(partner + 72, 0f32)?;
+    s.callback(call::UPDATE_HIVE, hive)?;
+    assert_eq!(s.ram.read::<u32>(target)?, survivor);
+    s.put(survivor + 72, 0f32)?;
+    s.callback(call::UPDATE_HIVE, hive)?;
+    assert_eq!(s.ram.read::<u32>(hive)?, call::WAIT_FOR_HIVE);
     Ok(())
 }

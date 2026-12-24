@@ -234,11 +234,6 @@ impl Game {
             for (slot, id) in self.roster.players.clone().into_iter().enumerate() {
                 self.roster.get_mut(id).invulnerable = state.summary.settings.mode == Mode::Tag
                     || state.summary.players[slot].protected > 0;
-                if !connected[slot] {
-                    let actor = self.roster.get_mut(id);
-                    actor.attribute |= crate::ids::ATTR_SUSPEND;
-                    self.scene.models[actor.parts[0]].attribute &= !crate::scene::COLLIDE;
-                }
             }
             self.select_coop_player(0)
         })();

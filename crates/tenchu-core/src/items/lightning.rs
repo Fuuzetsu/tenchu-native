@@ -28,8 +28,15 @@ impl Items {
                 }
             }
             state::Lightning::Target => {
-                let target =
-                    projectile::target(used.owner, item.lightning.rotation, start, actors, ctx)?.1;
+                let target = projectile::target(
+                    used.owner,
+                    Kind::Lightning,
+                    item.lightning.rotation,
+                    start,
+                    actors,
+                    ctx,
+                )?
+                .1;
                 ctx.scene.set_translation(item.model, target);
                 item.behavior = Behavior::Lightning(used.with_phase(state::Lightning::Hold));
                 self.contact(id, 100, crate::collision::HIT, ctx)?;

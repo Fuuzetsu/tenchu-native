@@ -10,6 +10,7 @@ use std::mem::swap;
 #[derive(Clone, Debug, serde::Serialize)]
 pub struct Partner {
     pub index: usize,
+    pub(super) detected_player: usize,
     controls: Controls,
     camera: Camera,
     aim: Aim,
@@ -18,6 +19,13 @@ pub struct Partner {
     return_point: crate::tenchu2::items::resurrection::ReturnPoint,
     water: Water,
     tracking: Option<usize>,
+}
+
+impl Partner {
+    pub(super) fn show_spotter(&mut self, index: usize, camera: &Camera) {
+        self.controls.camera_actor = index;
+        self.camera = camera.clone();
+    }
 }
 
 impl World {
@@ -38,6 +46,7 @@ impl World {
             .assign(2, self.map, self.difficulty, &mut self.random)?;
         self.partner = Some(Box::new(Partner {
             index,
+            detected_player: self.player,
             controls: Controls {
                 camera_actor: index,
                 ..self.controls.clone()

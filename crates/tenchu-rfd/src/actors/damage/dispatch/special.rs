@@ -265,6 +265,11 @@ impl<S> Collision<'_, '_, S> {
                 if self.character()? == 10 || state & 0x81640 != 0 {
                     return Ok(Ignore);
                 }
+                if self.host.story_room()
+                    && !crate::scenery::hands::catch(self.ram, self.body, self.actor)?
+                {
+                    return Ok(Ignore);
+                }
                 actions::set(self.ram, self.actor, 89)?;
                 let bits = self.source::<u16>(570)? | 1;
                 self.ram.write(self.body + 570, bytes_of(&bits))?;

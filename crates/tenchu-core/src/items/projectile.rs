@@ -4,6 +4,7 @@ use crate::{actor::trail::Trail, ai::Intelligence, collision, scene::CONFLICT};
 
 pub(super) fn target(
     owner: usize,
+    kind: Kind,
     rotation: [i16; 3],
     start: Position,
     actors: &Actors,
@@ -31,6 +32,12 @@ pub(super) fn target(
     let mut found = None;
     for &id in &actors.roster.order {
         let actor = actors.get(id);
+        if actors.roster.blocks_item_target(owner, id, kind)
+            || (actors.roster.coop_rules.is_some()
+                && actor.attribute & crate::ids::ATTR_SUSPEND != 0)
+        {
+            continue;
+        }
         let world = ctx.scene.world(actor.parts[0])?.translation;
         if actor.health > 0 && id != owner {
             let local = inverse.apply_large(world.wrapping_sub(start));
@@ -333,7 +340,7 @@ impl Items {
             }
             state::Gun::Impact { target: aim } => {
                 let rotation = ctx.math.vector_rotation(position, aim)?;
-                let (hit, position) = target(owner.id, rotation, position, actors, ctx)?;
+                let (hit, position) = target(owner.id, Kind::Gun, rotation, position, actors, ctx)?;
                 ctx.scene.set_translation(model, position);
                 self.contact(id, 100, collision::HIT, ctx)?;
                 let matrix = Matrix {

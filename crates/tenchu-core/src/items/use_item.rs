@@ -226,6 +226,7 @@ impl Items {
             Kind::Shuriken => {
                 let end = projectile::target(
                     owner_id,
+                    kind,
                     actors.get(owner_id).rotation,
                     start,
                     actors,
@@ -321,7 +322,7 @@ impl Items {
             }
             Kind::Arrow => {
                 let rotation = ctx.math.vector_rotation(start, end)?;
-                let end = projectile::target(owner_id, rotation, start, actors, ctx)?.1;
+                let end = projectile::target(owner_id, kind, rotation, start, actors, ctx)?.1;
                 self.launch(kind, owner_id, start, end, actors, ctx)?;
             }
             Kind::Armor => {}

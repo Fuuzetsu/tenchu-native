@@ -100,7 +100,9 @@ mission area and difficulty in the lobby. Both players start as that area's
 hero with separate cameras, controls and inventories. Both can grapple at
 once, each with their own aim and rope. Pickups, markers and return points
 belong to the player using them. The two ninjas share enemies, alarms and
-objectives. Either can reach an exit. If either dies, both lose.
+objectives. Either can reach an exit. If either dies, both lose. When
+detection ends a stealth mission, both cameras show the guard facing the
+player they spotted.
 A win ends the area. Return to the lobby to choose another of the 54 areas.
 Training and single-player campaign progression stay offline.
 
@@ -121,7 +123,9 @@ Training and single-player campaign progression stay offline.
   doors, use keys they carry, enter crawlspaces, start the castle lift and
   trigger traps or story regions. A revolving wall carries one player
   at a time. The next player can enter when the turn finishes. Each
-  player's hot spring timer runs independently.
+  player's hot spring timer runs independently. The Cemetery hands hold one
+  player at a time. Disturbed beehives can target any nearby player, even
+  when Player 1 is elsewhere.
   Shared map changes and closing Cemetery seals bring the living party
   together. When two players reach different passages on the same tick, the
   lower player number takes priority. Story co-op uses the campaign clock,
@@ -131,7 +135,7 @@ Training and single-player campaign progression stay offline.
   another mission. Offline campaign records and unlocks are kept separate.
   Story co-op includes the regular campaign stages, not the prologue, training
   or bonus mission. Use matching builds on all devices. The shared trigger
-  fixes require v0.70.1 or later.
+  fixes and hazards described here require v0.70.2 or later.
 
 Each device uses its first controller or keyboard for the assigned player.
 Each device presents its player's camera across the whole game view, with a
@@ -215,7 +219,9 @@ Campaign cinematics and persistent unlock/save progression are omitted. There is
 no automatic co-op respawn; retry or advance the stage to restore the team.
 
 Melee, projectiles, explosives and status effects each have a separate teammate
-friendly-fire switch, off by default. The **Player body collision (all teams)**
+friendly-fire switch, off by default. Auto-aim skips teammates protected
+from that item. Lightning follows the explosives switch, while poisoned
+rice follows the status effects switch. The **Player body collision (all teams)**
 checkbox is independent of damage: turn it off to prevent players blocking one
 another, including opponents in CTF and other arenas. Flag pickups, tag touches,
 hill occupancy, terrain collision and weapon damage retain their own rules.
@@ -297,8 +303,8 @@ detect differing content or simulation results.
 The initial settings use one tick (33 ms) of input delay and a twelve-tick
 (400 ms) prediction window. The room UI reports peer round-trip time. Large or sustained delays can
 exhaust prediction and briefly stall the room; WebSocket/TCP retransmission can
-cause such stalls even when average ping is good. A disconnected player becomes
-neutral while the others continue.
+cause such stalls even when average ping is good. When a player disconnects,
+their body and weapons stop colliding with the remaining players.
 
 The player list is dynamic, and the room capacity currently accepts 2–64 players (one remaining player can continue).
 Four and eight players are the validation targets. This is not a claim that 64

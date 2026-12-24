@@ -3,7 +3,7 @@
 mod cheats;
 mod pause;
 mod skills;
-pub(crate) use pause::objective;
+pub(crate) use pause::{RETURN_TO_TITLE, objective};
 mod warning;
 
 use super::{Input, combined};

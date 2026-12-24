@@ -1,5 +1,5 @@
 use super::*;
-use crate::graphics::{packet::Sprite, queue::Blend};
+use crate::graphics::{dialog, packet::Sprite, queue::Blend};
 
 #[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub(super) enum Menu {
@@ -86,54 +86,87 @@ impl<S: ReadAt> Tick<'_, '_, S> {
     }
 }
 
-fn select(stage: u32, choice: u32, buttons: u32) -> Option<u32> {
+const RETRY: u32 = 0;
+const ITEMS: u32 = 1;
+const RESUME: u32 = 2;
+pub(crate) const RETURN_TO_TITLE: u32 = 3;
+
+fn rows(stage: u32, solo: bool) -> &'static [u32] {
+    match stage {
+        26 if solo => &[RESUME, RETURN_TO_TITLE],
+        0..=9 | 17 | 29 | 30 if solo => &[RETRY, ITEMS, RESUME, RETURN_TO_TITLE],
+        26 => &[],
+        _ if crate::campaign::multiplayer(stage) => &[],
+        _ => &[RETRY, ITEMS, RESUME],
+    }
+}
+
+fn select(stage: u32, rows: &[u32], choice: u32, buttons: u32) -> Option<u32> {
+    let current = rows.iter().position(|&row| row == choice)?;
     let step = if buttons & u32::from(Pad::UP) != 0 {
-        2
+        rows.len() - 1
     } else if buttons & u32::from(Pad::DOWN) != 0 {
         1
     } else {
         return None;
     };
-    let next = (choice + step) % 3;
-    Some(if stage == 17 && next == 1 {
-        (next + step) % 3
-    } else {
-        next
-    })
+    let mut next = (current + step) % rows.len();
+    if stage == 17 && rows[next] == ITEMS {
+        next = (next + step) % rows.len();
+    }
+    Some(rows[next])
 }
 
 const RESET: u32 = (Pad::START | Pad::BLACK | Pad::LEFT_TRIGGER | Pad::RIGHT_TRIGGER) as u32;
 
 impl<S: ReadAt> Tick<'_, '_, S> {
-    fn draw_menu(&mut self, selected: u32) -> Result<()> {
+    fn draw_menu(&mut self, rows: &[u32], selected: u32) -> Result<()> {
         let stage = self.io.stage;
         let hud = &self.host.files.hud;
         let q = &mut self.host.graphics.queue;
         q.blend = Blend::Translucent;
-        for index in 0..3 {
-            let layout = if stage == 28 && index == 1 { 3 } else { index };
-            let mut row = Sprite::from_layout(&hud.pause[layout]);
-            row.rgba = if index as u32 == selected {
+        for (index, &choice) in rows.iter().enumerate() {
+            let layout = match choice {
+                ITEMS if stage == 28 => 3,
+                RETURN_TO_TITLE => ITEMS as usize,
+                _ => choice as usize,
+            };
+            let mut row = hud.pause[layout];
+            // Keep all four choices inside the original confirmation window.
+            let y = match rows.len() {
+                4 => 314 + index as i32 * 24,
+                2 => 350 + index as i32 * 32,
+                _ => row.y,
+            };
+            let offset = y - row.y;
+            row.y = y;
+            row.rgba = if choice == selected {
                 0x80808080
-            } else if stage == 17 && index == 1 {
+            } else if stage == 17 && choice == ITEMS {
                 0x20202020
             } else {
                 0x40808080
             };
-            q.select(row.texture as u32)?;
-            q.sprite(&row);
+            q.select(row.texture)?;
+            if choice == RETURN_TO_TITLE {
+                dialog::title_label(q, row, false);
+            } else {
+                q.sprite(&Sprite::from_layout(&row));
+            }
+            if choice == selected {
+                let [x, y] = hud.pause_positions[layout];
+                let mut arrow = hud.pause[4];
+                arrow.x = i32::from(x)
+                    + if choice == RETURN_TO_TITLE {
+                        dialog::TITLE_INSET
+                    } else {
+                        0
+                    };
+                arrow.y = i32::from(y) + offset;
+                q.select(arrow.texture)?;
+                q.sprite(&Sprite::from_layout(&arrow));
+            }
         }
-        let marker = if stage == 28 && selected == 1 {
-            3
-        } else {
-            selected as usize
-        };
-        let [x, y] = hud.pause_positions[marker];
-        let mut arrow = hud.pause[4];
-        arrow.x = i32::from(x);
-        arrow.y = i32::from(y);
-        q.select(arrow.texture)?;
-        q.sprite(&Sprite::from_layout(&arrow));
         Ok(())
     }
 
@@ -150,20 +183,21 @@ impl<S: ReadAt> Tick<'_, '_, S> {
         {
             return Ok(None);
         }
+        let rows = rows(io.stage, self.host.tools.arena.is_none());
         let mut selected = self.ram.read::<u32>(io.selection)?;
         if previous != OPEN_PROMPT && previous != CLOSE_PROMPT {
             let keys = self.ram.read::<u32>(io.pressed)?;
             let ready = self.ram.read::<u32>(io.window)? != 0;
             match self.host.input.console.pause {
                 Choosing => {
-                    if let Some(next) = select(io.stage, selected, self.ram.read(io.menu)?) {
+                    if let Some(next) = select(io.stage, rows, selected, self.ram.read(io.menu)?) {
                         selected = next;
                         self.ram.write(io.selection, bytes_of(&selected))?;
                         self.sound(38, 1)?;
                     }
                     if keys & io.confirm != 0 {
                         self.sound(39, 2)?;
-                        if selected < 2 {
+                        if selected != RESUME {
                             self.ram.write(io.window, &[0; 4])?;
                             self.host.input.console.pause = Opening;
                             return Ok(Some(OPEN_PROMPT));
@@ -186,25 +220,33 @@ impl<S: ReadAt> Tick<'_, '_, S> {
                     return Ok(Some(CLOSE_PROMPT));
                 }
                 Cancelled if ready => self.host.input.console.pause = Choosing,
+                Accepted if ready && selected == RETURN_TO_TITLE => {
+                    // Unpause music and gameplay before switching to the disc's
+                    // soft reset mode. The mission task restores pre-loadout progress.
+                    self.start(0)?;
+                    self.toggle(self.flags()?)?;
+                    io.clock.change(self.ram, 12)?;
+                    return Ok(None);
+                }
                 Accepted if ready => {
                     let requests = self.ram.read::<u32>(io.players)? + 760;
                     let old = self.ram.read::<u16>(requests)?;
                     self.ram.write(
                         requests,
-                        bytes_of(&(old | if selected == 0 { 0x101 } else { 0x201 })),
+                        bytes_of(&(old | if selected == RETRY { 0x101 } else { 0x201 })),
                     )?;
                     self.start(0)?;
                 }
                 _ => {}
             }
         }
-        self.draw_menu(selected)?;
+        self.draw_menu(rows, selected)?;
         Ok(None)
     }
 
     fn set_menu(&mut self, menu: Menu) -> Result<()> {
         self.host.input.console.pause = menu;
-        self.ram.write(self.io.selection, bytes_of(&2u32))?;
+        self.ram.write(self.io.selection, bytes_of(&RESUME))?;
         self.ram.write(self.io.window, &[0; 4])
     }
 
@@ -228,7 +270,7 @@ impl<S: ReadAt> Tick<'_, '_, S> {
                 return Ok(());
             }
             self.host.input.console.owner = usize::from(pressed[0] & START == 0 && !absent);
-            if !split && io.stage != 26 && !crate::campaign::multiplayer(io.stage) {
+            if !split && !rows(io.stage, self.host.tools.arena.is_none()).is_empty() {
                 self.set_menu(Choosing)?;
             }
         }
@@ -279,9 +321,16 @@ impl<S: ReadAt> Tick<'_, '_, S> {
 }
 
 #[test]
-fn stage_seventeen_skips_the_disabled_row_both_ways() {
-    assert_eq!(select(17, 2, Pad::UP.into()), Some(0));
-    assert_eq!(select(17, 0, Pad::DOWN.into()), Some(2));
-    assert_eq!(select(28, 0, Pad::DOWN.into()), Some(1));
-    assert_eq!(select(28, 0, (Pad::DOWN | Pad::UP).into()), Some(2));
+fn navigation_keeps_stage_and_player_restrictions() {
+    let next =
+        |stage, solo, choice, buttons| select(stage, rows(stage, solo), choice, u32::from(buttons));
+    assert_eq!(next(3, true, RESUME, Pad::DOWN), Some(RETURN_TO_TITLE));
+    assert_eq!(next(3, true, RETURN_TO_TITLE, Pad::DOWN), Some(RETRY));
+    assert_eq!(next(3, false, RESUME, Pad::DOWN), Some(RETRY));
+    assert_eq!(next(23, true, RESUME, Pad::DOWN), None);
+    assert_eq!(next(26, true, RESUME, Pad::UP), Some(RETURN_TO_TITLE));
+    assert_eq!(next(17, true, RESUME, Pad::UP), Some(RETRY));
+    assert_eq!(next(17, true, RETRY, Pad::DOWN), Some(RESUME));
+    assert_eq!(next(28, true, RETRY, Pad::DOWN), Some(ITEMS));
+    assert_eq!(next(28, true, RETRY, Pad::DOWN | Pad::UP), Some(RESUME));
 }

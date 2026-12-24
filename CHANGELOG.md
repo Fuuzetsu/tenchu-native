@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Return from Darkness, you can now leave a single-player story mission
+  from the pause menu, including Rikimaru’s prologue and bonus mission.
+  **Return to Title Screen** asks for confirmation and keeps your last save.
 - Fixed a Windows hosting bug that could disconnect guests before they
   joined a multiplayer room in any of the three games.
 - The Windows development shell now builds C dependencies with MinGW and

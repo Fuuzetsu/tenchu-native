@@ -237,6 +237,10 @@ impl Prompt {
         if self.phase == Phase::Open {
             let indices: &[usize] = if self.exit {
                 &[5]
+            } else if selection == crate::input::console::RETURN_TO_TITLE {
+                q.select(art[1].texture)?;
+                title_label(q, art[1], true);
+                &[2]
             } else if selection == 0 {
                 &[0, 2]
             } else if stage == 28 {
@@ -250,6 +254,28 @@ impl Prompt {
             }
         }
         Ok(())
+    }
+}
+
+pub(crate) const TITLE_INSET: i32 = 32;
+
+// The US disc's pause sheet has matching "RETURN TO ITEM SELECT SCREEN"
+// lines with and without a question. Draw TITLE from T (TO), IT (ITEM)
+// and LE (SELECT) so both new lines use the same lettering and glow.
+pub(crate) fn title_label(q: &mut Queue, mut row: SpriteLayout, question: bool) {
+    let shift = if question { 74 } else { 0 };
+    row.x += TITLE_INSET;
+    for (left, right) in [
+        (0, 216 + shift),
+        (190 + shift, 200 + shift),
+        (218 + shift, 233 + shift),
+        (284 + shift, 304 + shift),
+        (326 + shift, 512),
+    ] {
+        row.u = left;
+        row.width = right - left;
+        q.sprite(&Sprite::from_layout(&row));
+        row.x += i32::from(row.width);
     }
 }
 

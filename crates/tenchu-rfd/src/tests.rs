@@ -1207,6 +1207,69 @@ fn paired_animation_advances_while_the_action_timer_is_stationary() -> Result<()
     Ok(())
 }
 
+fn pause_button(game: &mut Game<Source>, buttons: u16) -> Result<()> {
+    // Allow the animated prompt to finish opening or closing between presses.
+    for tick in 0..20 {
+        let pad = Pad {
+            buttons: if tick == 0 { buttons } else { 0 },
+            ..Default::default()
+        };
+        game.tick([Some(pad), None, None, None])?;
+    }
+    Ok(())
+}
+
+fn open_title_prompt(game: &mut Game<Source>) -> Result<()> {
+    let time = game.state().mission_time;
+    for button in [Pad::START, Pad::DOWN, Pad::A] {
+        pause_button(game, button)?;
+    }
+    assert!(game.host.graphics.prompt.is_some());
+    assert_eq!(game.state().mission_time, time);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn pause_title_cancel_resume_and_exit() -> Result<()> {
+    let save = save::SaveData::default().encode();
+    let mut game = Game::open(disc()?, Some(save.clone()), Box::new(fixtures::EndMovies))?;
+    fixtures::story(&mut game, true, |_| Ok(()))?;
+    let time = game.state().mission_time;
+    open_title_prompt(&mut game)?;
+    pause_button(&mut game, Pad::B)?;
+    assert!(game.host.graphics.prompt.is_none());
+    pause_button(&mut game, Pad::UP)?;
+    assert_eq!(game.state().mission_time, time);
+    pause_button(&mut game, Pad::A)?;
+    assert!(game.state().playing());
+    assert!(game.state().mission_time > time);
+
+    open_title_prompt(&mut game)?;
+    pause_button(&mut game, Pad::A)?;
+    game.advance_to_title()?;
+    assert!(game.host.graphics.prompt.is_none());
+    assert!(!game.take_save_change());
+    assert_eq!(game.save(), Some(save.as_slice()));
+    fixtures::story(&mut game, true, |_| Ok(()))
+}
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn pause_title_prologue_and_bonus() -> Result<()> {
+    for stage in [26, 17] {
+        let mut game = direct_mission(campaign::Mission {
+            stage,
+            ..Default::default()
+        })?;
+        open_title_prompt(&mut game)?;
+        pause_button(&mut game, Pad::A)?;
+        game.advance_to_title()?;
+        assert!(!game.take_save_change());
+    }
+    Ok(())
+}
+
 #[test]
 #[ignore = "requires a user-supplied Xbox disc"]
 fn paused_music_crosses_the_packet_queue_without_advancing_the_mission() -> Result<()> {

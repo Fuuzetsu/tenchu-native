@@ -130,22 +130,38 @@ fn android_main(app: AndroidApp) {
             previous_hook(info);
         }));
         std::env::set_current_dir(&root).map_err(|e| e.to_string())?;
-        let mut xbox = false;
+        let mut name = "disc-path.txt";
         activity(|env, activity| {
-            xbox = env
+            if env
                 .call_method(activity, jni_str!("launchDarkness"), jni_sig!("()Z"), &[])?
-                .z()?;
+                .z()?
+            {
+                name = "darkness-path.txt";
+            } else if env
+                .call_method(activity, jni_str!("launchTenchu2"), jni_sig!("()Z"), &[])?
+                .z()?
+            {
+                name = "tenchu2-japan-path.txt";
+            }
             Ok(())
         })?;
-        let name = if xbox {
-            "darkness-path.txt"
-        } else {
-            "disc-path.txt"
-        };
         let disc = std::fs::read_to_string(root.join(name))
             .map_err(|e| format!("Import your disc in the launcher: {e}"))?;
         let path = PathBuf::from(disc.trim());
-        if xbox {
+        if name == "tenchu2-japan-path.txt" {
+            startup_log("Opening Japanese Tenchu 2");
+            let crate::startup::Game::Tenchu2(disc) = crate::startup::open_game(&path)? else {
+                return Err("Import Japanese Tenchu 2 (SLPS-030.40) in the launcher".into());
+            };
+            return crate::window::desktop::run_tenchu2(
+                path,
+                disc,
+                tenchu_core::ai::Difficulty::Normal,
+                false,
+                crate::window::android_events(app)?,
+            );
+        }
+        if name == "darkness-path.txt" {
             startup_log("Opening Return from Darkness disc image");
             let disc = crate::source::open_disc(&path)?;
             tenchu_rfd::verify(&disc)?;

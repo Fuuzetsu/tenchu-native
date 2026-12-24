@@ -5,6 +5,14 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Japanese Tenchu 2 now starts directly from its own disc on desktop and
+  Android. Choose its CUE or tap **Play Tenchu 2** for the title, campaign
+  saves and two-player rooms. You can also switch straight from Return
+  from Darkness to Tenchu 2 without installing Shinobi Gaisen.
+- Desktop startup remembers all three playable discs and can fall back to
+  another installed game if the last one is missing. The `verify` command
+  also recognizes Japanese Tenchu 2.
+
 ## 0.72.0 — 2026-12-24
 
 - In Return from Darkness, you can now leave a single-player story mission

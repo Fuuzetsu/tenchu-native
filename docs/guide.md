@@ -6,9 +6,9 @@ in individual feature notes refer to **Original**. See
 [quality presets and automatic tuning](performance.md) for current defaults.
 For downloaded builds, see [installation, HD artwork and updates](install.md).
 
-For the Xbox campaign, see [Return from Darkness](rfd.md) for startup,
-controls, local multiplayer, practice, F1 tools and verification coverage.
-The Gaisen instructions below use your PlayStation **SLPS-019.01** disc.
+On desktop and Android you can start [Japanese Tenchu 2](tenchu2-native.md)
+or [Return from Darkness](rfd.md) with just that game's disc. The Gaisen
+instructions below use your PlayStation **SLPS-019.01** disc.
 
 The target is faithful mechanics, including gameplay glitches, with a modern
 renderer and portable runtime. Gameplay advances at the original nominal rate;
@@ -21,9 +21,8 @@ title, character selection, mission map and options are ported from `MENU.EXE`.
 The opening/training movies, both character epilogues, credits and final results
 from `ENDING.EXE` play from the disc. **F6** opens the previous quick launcher;
 **Esc** there returns to the title. **F1** still opens PC settings.
-On desktop and Android, **Left/Right** on either title switches between Shinobi
-Gaisen and [Tenchu 2 Japan](tenchu2-native.md); the footer also accepts mouse/touch.
-If T2 is not connected, the screen offers to import its disc. T2's original title
+On desktop and Android, use **Left/Right** or the title screen buttons
+to switch games. Each game uses its own disc and progress. T2's original title
 leads to campaign selection and PC settings. Its mission editor is not yet ported.
 **F1 → General → Music while paused** keeps in-mission music playing during
 pause, frame stepping, settings-menu pauses and defocus pauses. Gameplay sounds

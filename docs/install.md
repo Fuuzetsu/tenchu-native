@@ -22,6 +22,12 @@
 3. Select your own game disc. The launcher verifies the disc and remembers
    your selection. Keep the files in place for your next session.
 
+   Each game can start with its own disc alone.
+
+   - For [Tenchu 2](tenchu2-native.md), choose the **Japanese** disc
+     (SLPS-030.40). Select the `.cue` and keep its `.bin` files nearby. This
+     opens the original title and uses your Tenchu 2 campaign saves.
+     The European disc supplies optional voices and cinematics.
    - For [Return from Darkness](rfd.md), select the full Xbox ISO or
      game-partition XISO (`41560026`). This game runs on its own. Use **F6** for
      practice or start a campaign at the Xbox title.
@@ -61,8 +67,9 @@ collar/shoulder pads. Both controls are off by default.
 Open **F6 → Connect another disc… → Manage discs…**. On Android you can also
 use **Manage discs…** on the launcher before pressing Play. Check the game,
 path and space shown, then choose **Remove…** and confirm. Each Tenchu 2
-edition has its own entry. Removing the required Shinobi Gaisen disc in the
-game closes it. Select or import Gaisen again to play.
+edition has its own entry. Removing Gaisen during a Gaisen session closes
+that session. You can still play Japanese Tenchu 2 or Return from Darkness
+with its own disc.
 
 Desktop ISO, XISO, BIN and CUE files stay where you put them. Removing a direct
 path can show zero space to reclaim. Android imports private copies, and both

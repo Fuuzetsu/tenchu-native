@@ -553,7 +553,7 @@ pub fn rows_for(
                 Item::Tenchu2Launcher,
                 "Quick launcher · F6",
                 "Open".into(),
-                "Leave native JP play and return to the quick launcher. Closes the standalone JP player.",
+                "Open mission selection when you started from the Tenchu 2 disc. From Gaisen, return to its quick launcher. Closes the developer preview.",
             ),
         ],
         Page::Bleeding => vec![

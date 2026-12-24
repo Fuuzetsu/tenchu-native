@@ -5,15 +5,53 @@ use crate::{
 #[cfg(not(target_os = "android"))]
 use rfd::{FileDialog, MessageDialog, MessageLevel};
 use std::path::{Path, PathBuf};
-use tenchu_assets::{Result, game::GameAssets};
+use tenchu_assets::{Result, game::GameAssets, tenchu2::Edition};
 
 type Assets = GameAssets<source::DiscSource>;
 
-const DISC_HELP: &str = "Select your original Shinobi Gaisen disc (SLPS-019.01, Japan) or Return from Darkness Xbox disc (USA/Asia, 41560026).\n\nFor Gaisen select the CUE with its BIN files nearby. For Return from Darkness select a full Xbox ISO or game-partition XISO. Disc folders and ZIP, TAR, TAR.GZ, TAR.XZ or TAR.ZST archives are also accepted. Archives are unpacked once into your local cache. Game assets are not included. Tenchu 2 is an optional import after Gaisen starts.";
+const DISC_HELP: &str = "Select one game disc. Each game works on its own.\n\n• Shinobi Gaisen (Japan, SLPS-019.01)\n• Tenchu 2 (Japan, SLPS-030.40)\n• Return from Darkness (Xbox USA/Asia, 41560026)\n\nFor PlayStation games, select the CUE with its BIN files nearby. For Xbox, select the full ISO or game-partition XISO. Disc folders and ZIP, TAR, TAR.GZ, TAR.XZ or TAR.ZST archives are accepted. Game assets are not included.";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Destination {
+    Gaisen,
+    Tenchu2,
+    Darkness,
+}
+
+impl Destination {
+    pub(crate) fn registered(self) -> Option<PathBuf> {
+        match self {
+            Self::Gaisen => registered_path(&UserFile::LastDisc.path().ok()?),
+            Self::Darkness => registered_path(&UserFile::Darkness.path().ok()?),
+            Self::Tenchu2 => crate::tenchu2::menu::known_discs()
+                .into_iter()
+                .find_map(|(edition, path)| (edition == Edition::Japan).then_some(path)),
+        }
+    }
+
+    fn key(self) -> &'static [u8] {
+        match self {
+            Self::Gaisen => b"gaisen",
+            Self::Tenchu2 => b"tenchu2",
+            Self::Darkness => b"rfd",
+        }
+    }
+}
 
 pub enum Game {
     Gaisen(Box<Assets>),
+    Tenchu2(tenchu_assets::disc::Disc<source::DiscSource>),
     Darkness(tenchu_assets::disc::Disc<source::DiscSource>),
+}
+
+impl Game {
+    pub(crate) fn destination(&self) -> Destination {
+        match self {
+            Self::Gaisen(_) => Destination::Gaisen,
+            Self::Tenchu2(_) => Destination::Tenchu2,
+            Self::Darkness(_) => Destination::Darkness,
+        }
+    }
 }
 
 pub fn open_game(path: &Path) -> Result<Game> {
@@ -30,6 +68,16 @@ fn load_game(path: &Path) -> Result<Game> {
         if disc.find("VIDEO_TS").is_ok_and(|entry| entry.directory) {
             return Err("Found DVD video but no Xbox game partition. Select a complete Xbox disc image or the game partition (XISO).".into());
         }
+        match Edition::detect(&disc) {
+            Ok(Edition::Japan) => {
+                tenchu_assets::tenchu2::campaign::Campaign::load(&disc)?;
+                tenchu_assets::tenchu2::title::Resources::load(&disc)?;
+                tenchu_assets::tenchu2::audio::menu(&disc)?;
+                return Ok(Game::Tenchu2(disc));
+            }
+            Ok(Edition::Europe) => return Err("This European Tenchu 2 disc provides optional voices and cinematics. Select Japanese Tenchu 2 (SLPS-030.40) to play the campaign.".into()),
+            Err(_) => {}
+        }
         let assets = GameAssets::open(disc)?;
         assets.verify_contents()?;
         Ok(Game::Gaisen(Box::new(assets)))
@@ -40,22 +88,20 @@ fn load_game(path: &Path) -> Result<Game> {
 pub fn open(path: &Path) -> Result<Assets> {
     match open_game(path)? {
         Game::Gaisen(game) => Ok(*game),
-        Game::Darkness(_) => Err("Select Shinobi Gaisen for this mode".into()),
+        Game::Darkness(_) | Game::Tenchu2(_) => Err("Select Shinobi Gaisen for this mode".into()),
     }
 }
 
-pub fn remember(path: &Path, xbox: bool) -> Result<()> {
-    let file = if xbox {
-        UserFile::Darkness
-    } else {
-        UserFile::LastDisc
+pub(crate) fn remember(path: &Path, title: Destination) -> Result<()> {
+    match title {
+        Destination::Gaisen => save_path(&UserFile::LastDisc.path()?, path)?,
+        Destination::Darkness => save_path(&UserFile::Darkness.path()?, path)?,
+        Destination::Tenchu2 => {
+            let absolute = std::path::absolute(path).map_err(|e| e.to_string())?;
+            crate::tenchu2::menu::remember(&absolute)?;
+        }
     }
-    .path()?;
-    save_path(&file, path)?;
-    storage::atomic_write(
-        &UserFile::LaunchTitle.path()?,
-        if xbox { b"rfd" } else { b"gaisen" },
-    )
+    storage::atomic_write(&UserFile::LaunchTitle.path()?, title.key())
 }
 
 fn save_path(file: &Path, path: &Path) -> Result<()> {
@@ -70,24 +116,26 @@ fn save_path(file: &Path, path: &Path) -> Result<()> {
 }
 
 pub fn select(explicit: Option<&Path>, dropped: bool) -> Result<Option<(PathBuf, Game)>> {
-    let xbox = UserFile::LaunchTitle
+    let last = UserFile::LaunchTitle
         .path()
         .ok()
-        .and_then(|p| storage::read(&p).ok())
-        .as_deref()
-        == Some(b"rfd");
-    let mut saved = [UserFile::LastDisc, UserFile::Darkness];
-    if xbox {
-        saved.reverse();
-    }
+        .and_then(|p| storage::read(&p).ok());
+    let mut saved = [
+        Destination::Gaisen,
+        Destination::Darkness,
+        Destination::Tenchu2,
+    ];
+    saved.sort_by_key(|title| Some(title.key()) != last.as_deref());
     // A dropped file can be corrected in the picker. Explicit CLI commands
     // must fail on the requested path, even if another disc is playable.
     let candidates: Vec<_> = if dropped {
         explicit.into_iter().map(Path::to_owned).collect()
+    } else if explicit.is_some() {
+        Vec::new()
     } else {
         saved
             .into_iter()
-            .filter_map(|file| registered_path(&file.path().ok()?))
+            .filter_map(Destination::registered)
             .collect()
     };
     resolve(
@@ -96,7 +144,7 @@ pub fn select(explicit: Option<&Path>, dropped: bool) -> Result<Option<(PathBuf,
         load_game,
         choose,
         recovered,
-        |path, game| remember(path, matches!(game, Game::Darkness(_))),
+        |path, game| remember(path, game.destination()),
     )
 }
 
@@ -200,7 +248,7 @@ fn choose(problem: Option<&str>) -> Result<Option<(PathBuf, Game)>> {
     MessageDialog::new()
         .set_title("Tenchu Native — game disc required")
         .set_description(match problem {
-            Some(error) => format!("{error}\n\nChoose a different Gaisen CUE or Return from Darkness ISO or XISO. Cancelling keeps your saved paths."),
+            Some(error) => format!("{error}\n\nChoose a different Gaisen or Japanese Tenchu 2 CUE, or a Return from Darkness ISO or XISO. Cancelling keeps your saved paths."),
             None => DISC_HELP.to_owned()
         })
         .show();
@@ -218,7 +266,7 @@ fn choose(problem: Option<&str>) -> Result<Option<(PathBuf, Game)>> {
             Err(error) => {
                 eprintln!("{error}");
                 show_error(&error);
-                title = "Disc unsupported or damaged — select a Gaisen CUE or Return from Darkness ISO or XISO";
+                title = "Disc unsupported or damaged — select a Gaisen or Japanese Tenchu 2 CUE, or an Xbox ISO or XISO";
             }
         }
     }

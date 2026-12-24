@@ -30,7 +30,11 @@ public final class GameActivity extends NativeActivity {
   private ControllerInput controllers;
 
   public boolean launchDarkness() {
-    return getIntent().getBooleanExtra("play-rfd", false);
+    return "darkness-path".equals(getIntent().getStringExtra("game"));
+  }
+
+  public boolean launchTenchu2() {
+    return "tenchu2-japan-path".equals(getIntent().getStringExtra("game"));
   }
 
   public void preparingGraphics(boolean preparing) {

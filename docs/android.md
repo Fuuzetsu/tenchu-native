@@ -107,7 +107,7 @@ settings and HD artwork stay in place. You can reimport a disc later.
 
 While the game is open use **Quick → Connect another disc… → Manage discs…**.
 Removing Shinobi Gaisen closes that session. You can still launch an installed
-copy of Return from Darkness.
+copy of Japanese Tenchu 2 or Return from Darkness.
 
 ## Physical controllers
 
@@ -242,7 +242,7 @@ which was reviewed as a design reference. No code or artwork was copied from it.
 
 ## T1 demo and regional artwork
 
-**Import Xbox game or connect another disc…** in the launcher, or **Quick →
+**Import Tenchu 2, Xbox game or another disc…** in the launcher, or **Quick →
 Connect another disc… → Browse…**, also accepts PAPX-90029, SLPS-01272 and
 USA/Europe Stealth Assassins discs. The demo adds the unused town boss and
 Mei-Oh guard variants to the **T1 demo** model tab. The retail discs unlock
@@ -251,7 +251,13 @@ resource imports do not add separate campaigns. See [disc setup](install.md#t1-d
 
 ## Tenchu 2 disc
 
-Use **Import Xbox game or connect another disc…** in the Android launcher, or **Quick → Connect another disc… →
+Tap **Play Tenchu 2**, choose your **Japanese** CUE/BIN folder or archive
+(SLPS-030.40), and wait for the import. Tap **Play Tenchu 2** again for
+the [original title and campaign](tenchu2-native.md). This works with just
+the Japanese disc. The European edition adds optional English voices and
+cinematics.
+
+To add resources for use in Gaisen, use **Import Tenchu 2, Xbox game or another disc…** in the Android launcher, or **Quick → Connect another disc… →
 Browse…** in the game. Select a CUE/BIN folder or archive containing the Europe (SLES-02452) or Japan
 (SLPS-03040) disc. Both editions can remain imported together, separately from
 Gaisen; the map selector and player-model gallery distinguish them. The map menu
@@ -265,7 +271,7 @@ toggles both packs; the Tenchu 2 disc is still required.
 
 ## Return from Darkness and Wrath of Heaven
 
-Choose **Import Xbox game or connect another disc… → ISO, XISO or ZIP/TAR archive**.
+Choose **Import Tenchu 2, Xbox game or another disc… → ISO, XISO or ZIP/TAR archive**.
 Select your Xbox disc image (ISO or XISO) or the USA PS2 ISO. Allow about
 7.3 GiB for a full Xbox copy, 2.2 GiB for a trimmed XISO or 3.7 GiB for PS2. Importing both
 keeps both files. Choose either game in **Quick → Game** to open its stages or reclaim

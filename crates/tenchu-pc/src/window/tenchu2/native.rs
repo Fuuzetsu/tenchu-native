@@ -8,7 +8,7 @@ use crate::tenchu2::native::{
 };
 
 mod benchmark;
-mod network;
+pub(crate) mod network;
 mod rewind;
 mod state;
 
@@ -1219,12 +1219,7 @@ impl Application {
                 };
                 let pressed = event.state == ElementState::Pressed;
                 if let Some(network) = &mut native.network {
-                    if pressed && (code == KeyCode::F1 || code == KeyCode::Escape) {
-                        network.room.open = !network.room.open;
-                        self.controls.clear();
-                    } else if !network.room.open {
-                        self.controls.key(code, pressed);
-                    }
+                    network.key(&mut self.controls, code, pressed);
                     return Ok(());
                 }
                 if pressed

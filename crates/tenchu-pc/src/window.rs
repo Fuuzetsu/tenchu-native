@@ -7,7 +7,7 @@ pub mod benchmark;
 pub(crate) mod darkness;
 mod demo;
 #[cfg(not(target_arch = "wasm32"))]
-mod desktop;
+pub(crate) mod desktop;
 mod diagnostics;
 mod enemy_replacements;
 mod frontend;
@@ -24,6 +24,8 @@ mod settings_reset;
 mod studio;
 mod styles;
 mod tenchu2;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use tenchu2::network as tenchu2_network;
 #[cfg(test)]
 mod tests;
 mod tools;

@@ -1,21 +1,29 @@
 # Tenchu Native
 
-A portable Rust engine for **Tenchu: Shinobi Gaisen** and **Tenchu 2**, with
-faithful game logic at its original rate, optional modern graphics and smooth
-rendering. Shinobi Gaisen includes all ten missions, training, original menus,
-endings and the mission editor. Japanese Tenchu 2 has its own native gameplay
-and campaign; see [supported features and remaining limits](docs/tenchu2-native.md).
-No PlayStation BIOS needed.
+A portable Rust engine for **Tenchu: Shinobi Gaisen**, **Tenchu 2** and
+**Return from Darkness**, with original game logic and optional modern graphics.
 
-[Network multiplayer](docs/network-multiplayer.md) adds shared T1 missions and
-arena modes across desktop, Android and browser clients, with persistent lobbies,
-chat and one player per device. Rooms support more than two players.
+**On desktop and Android, each game runs with its own disc.** Choose the
+game you want to play. The launcher remembers your selection on desktop.
 
-**Bring your own Shinobi Gaisen disc:** select its **`.cue`** and keep all referenced
-**`.bin` files** beside it. Original game data is not included; other Tenchu 1 discs
-cannot replace the base SLPS-019.01 disc. Connect an additional Japanese Tenchu 2
-disc for [native Tenchu 2 play](docs/tenchu2-native.md).
-Startup checks the game/menu executables and base artwork with SHA-256.
+| Game | Disc to select |
+| --- | --- |
+| [Shinobi Gaisen](docs/install.md) | Japanese PlayStation SLPS-019.01 |
+| [Tenchu 2](docs/tenchu2-native.md) | Japanese PlayStation SLPS-030.40 |
+| [Return from Darkness](docs/rfd.md) | Xbox USA/Asia 41560026, full ISO or game-partition XISO |
+
+Keep PlayStation **.cue** files with their referenced **.bin** files.
+No PlayStation BIOS is needed. Original game data is not included.
+The browser build supports Shinobi Gaisen.
+
+Shinobi Gaisen includes all ten missions, training, the original menus,
+endings and the mission editor. Japanese Tenchu 2 has its own native
+campaign. See [supported features and remaining limits](docs/tenchu2-native.md).
+
+[Network multiplayer](docs/network-multiplayer.md) supports shared missions
+and arena modes in Gaisen and two-player rooms in Tenchu 2 and RFD.
+Each player has their own camera. Gaisen rooms support more than two
+players across desktop, Android and browser clients.
 
 ## Download and play
 
@@ -37,7 +45,7 @@ automatically in their previous directories. [Upgrade details](docs/install.md#t
 
 | Platform | Download | Run |
 | --- | --- | --- |
-| Windows x64 | `tenchu-windows-x86_64.zip` | Double-click `tenchu-native.exe` and choose your CUE. |
+| Windows x64 | `tenchu-windows-x86_64.zip` | Double-click `tenchu-native.exe` and select your game disc. |
 | Linux Intel/AMD | `tenchu-linux-x86_64.tar.gz` | Run `./tenchu-native`; keep the whole extracted directory together. |
 | Linux ARM64 | `tenchu-linux-aarch64.tar.gz` | Same as Linux above. |
 | Android ARM64 (9+) | `tenchu-android-arm64.apk` | Install the APK, then import your disc folder and optional HD pack. [Android guide](docs/android.md). |
@@ -47,8 +55,9 @@ automatically in their previous directories. [Upgrade details](docs/install.md#t
 Or launch directly: `tenchu-native play "/path/to/game.cue"` (Windows:
 `.\tenchu-native.exe play "C:\Games\Tenchu\game.cue"`). Linux downloads include their
 shared libraries; Nix is not needed to run them. Use your OS's GPU drivers.
-The last verified disc is remembered. Next time, launch without a path to reuse
-it; an explicit path always wins, and missing/invalid discs reopen the picker.
+Launch without a path to reuse your last verified disc. If it is unavailable,
+the launcher checks your other saved games before reopening the picker.
+An explicit path always wins.
 Opening/ending movies use the built-in decoder when **FFmpeg** is absent.
 Video export and browser preparation require FFmpeg.
 [Platform details](docs/guide.md#build-and-inspect-a-disc).
@@ -57,7 +66,8 @@ Video export and browser preparation require FFmpeg.
 hardware and saves **Auto-optimised** for your chosen FPS target. Low/Medium/High/
 Ultra are available under **Presets / save as…**, along with save/rename for your
 own presets. New installs use Modern Low; existing preferences are kept.
-**F8** toggles original graphics; **F6** opens the quick launcher from the menu.
+**F8** toggles original graphics. **F6** opens the quick launcher or, when you
+start directly from Tenchu 2, its mission selection screen.
 **F1 → General → Controls** remaps keyboard/controller inputs and saves your bindings.
 **F1 → Vibration** sets global and per-action controller strength.
 For bug reports, **F1 → General → Save diagnostic report…** exports portable JSON

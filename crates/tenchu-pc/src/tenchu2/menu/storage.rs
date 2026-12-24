@@ -145,7 +145,7 @@ impl Menu {
             }
             if storage.confirm == Some(i) {
                 if entry.gaisen() {
-                    ui.label("Removing Shinobi Gaisen will close the game. Choose your disc again before playing.");
+                    ui.label("Removing Shinobi Gaisen closes this session. You can still start other games from their own discs.");
                 }
                 let mut remove = false;
                 ui.horizontal_wrapped(|ui| {

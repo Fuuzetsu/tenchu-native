@@ -502,7 +502,6 @@ impl Renderer {
         self.format
     }
 
-    #[cfg(any(not(target_os = "android"), test))]
     pub fn resize(&mut self, size: [u32; 2]) {
         self.configure_at(self.graphics.clone(), size);
     }

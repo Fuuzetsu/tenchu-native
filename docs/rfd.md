@@ -44,10 +44,10 @@ and stages. The F1 report lists the whole-file and game-data hashes
 separately.
 
 Start without arguments to try the most recent game, then the other saved
-disc if the first fails. If neither opens, choose a replacement. Cancelling
+discs if the first fails. If none opens, choose a replacement. Cancelling
 keeps the saved paths. From Gaisen, use **F6 → Connect another disc…** to
 replace the Xbox image. On Android, return to the launcher and choose
-**Import Xbox game or connect another disc…**.
+**Import Tenchu 2, Xbox game or another disc…**.
 
 Use the game's **Options** to choose the Xbox button layout. **F1 → Controls**
 shows the bindings shared with the other games. WASD / arrows move using the

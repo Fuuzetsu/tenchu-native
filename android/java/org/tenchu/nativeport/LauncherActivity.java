@@ -58,13 +58,14 @@ public final class LauncherActivity extends Activity {
     setContentView(scroll);
     label("Tenchu Native", 26);
     label(
-        "Use your own Shinobi Gaisen disc (SLPS-019.01) or Return from Darkness Xbox ISO or XISO. No game assets are included.",
+        "Choose one game and import its disc. Shinobi Gaisen (SLPS-019.01), Japanese Tenchu 2 (SLPS-030.40) and Return from Darkness (Xbox) each work on their own.",
         16);
     status = label("", 16);
-    button("Play Shinobi Gaisen", () -> play(false));
-    button("Play Return from Darkness", () -> play(true));
+    button("Play Shinobi Gaisen", () -> play("disc-path"));
+    button("Play Tenchu 2", () -> play("tenchu2-japan-path"));
+    button("Play Return from Darkness", () -> play("darkness-path"));
     button("Import Shinobi Gaisen…", () -> chooseDisc(false));
-    button("Import Xbox game or connect another disc…", () -> chooseDisc(true));
+    button("Import Tenchu 2, Xbox game or another disc…", () -> chooseDisc(true));
     button("Manage discs…", this::manageDiscs);
     button(
         "Import HD artwork (.tar.zst)…",
@@ -97,18 +98,18 @@ public final class LauncherActivity extends Activity {
     }
   }
 
-  private void play(boolean xbox) {
+  private void play(String game) {
     if (LIBRARY_ERROR != null) {
       status.setText("Cannot load the game: " + LIBRARY_ERROR);
       return;
     }
-    if (!new File(getFilesDir(), xbox ? "darkness-path.txt" : "disc-path.txt").isFile()) {
-      chooseDisc(xbox);
+    if (!new File(getFilesDir(), game + ".txt").isFile()) {
+      chooseDisc(!game.equals("disc-path"));
       return;
     }
     startActivity(
         new Intent(this, GameActivity.class)
-            .putExtra("play-rfd", xbox)
+            .putExtra("game", game)
             .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP));
   }
 
@@ -157,7 +158,7 @@ public final class LauncherActivity extends Activity {
             : "Forget this disc and delete its private copies and unpacked files?\n\n"
                 + disc.optString("path");
     if (disc.optString("name").equals("Shinobi Gaisen")) {
-      details += "\n\nImport Shinobi Gaisen again before playing.";
+      details += "\n\nYou can still play other imported games. To play Shinobi Gaisen again, reimport its disc.";
     }
     new AlertDialog.Builder(this)
         .setTitle(label)
@@ -229,10 +230,14 @@ public final class LauncherActivity extends Activity {
             ? "Shinobi Gaisen imported. "
                 + (new File(getFilesDir(), "tenchu-hd.tar.zst").isFile()
                     ? "HD artwork installed."
-                    : "Original artwork; HD pack is optional.")
-                + (new File(getFilesDir(), "tenchu2-hd.tar.zst").isFile()
-                    ? " Tenchu 2 HD artwork installed." : "")
-            : "Shinobi Gaisen has not been imported.")
+                    : "Original artwork. HD pack is optional.")
+            : "")
+            + (new File(getFilesDir(), "tenchu2-japan-path.txt").isFile()
+                ? " Tenchu 2 (Japan) imported." : "")
+            + (new File(getFilesDir(), "tenchu2-europe-path.txt").isFile()
+                ? " European Tenchu 2 resources imported. The campaign needs the Japanese disc." : "")
+            + (new File(getFilesDir(), "tenchu2-hd.tar.zst").isFile()
+                ? " Tenchu 2 HD artwork installed." : "")
             + (new File(getFilesDir(), "darkness-path.txt").isFile()
                 ? " Return from Darkness imported." : "")
             + (new File(getFilesDir(), "tenchu-rfd-hd.tar.zst").isFile()

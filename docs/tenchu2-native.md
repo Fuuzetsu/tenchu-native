@@ -1,10 +1,16 @@
 # Japanese Tenchu 2 native play
 
-Press **Left/Right** on the Shinobi Gaisen title, or use its **Tenchu 2** button,
-to open the original JP title menu. If the disc is missing, import it from the
-prompt; the title opens immediately afterward. Either direction or the footer
-button switches back to Shinobi Gaisen. Held controls must be released after
-switching. This frontend is available on desktop and Android.
+You only need the **Japanese Tenchu 2 disc (SLPS-030.40)** for the campaign
+and two-player co-op. On desktop, select its CUE in the disc picker, drag it
+onto the executable, or run `tenchu-native play "/path/to/Tenchu 2.cue"`.
+Keep the BIN tracks with the CUE. On Android choose **Play Tenchu 2** to
+[import the disc](android.md#tenchu-2-disc), then tap it again to play.
+
+Starting directly opens the original title with your active Tenchu 2 save.
+**F6** or `--quick` opens the mission screen with the same unlocks.
+On the title screen, **Left** switches to Gaisen and **Right** switches to
+Return from Darkness. The footer buttons also accept mouse and touch input.
+Switching requires the destination game's disc.
 
 The title uses the original disc artwork, menu sounds, fades and idle movies.
 Enter or the configured confirm button reveals its three choices; Up/Down
@@ -17,17 +23,20 @@ Switching titles does not change either campaign's saved progress. The PC enters
 the still title directly; after 30 seconds without input, the original opening
 and title movies play. Start/Circle skips each movie.
 
-Connect your Japanese disc through **F6 → Connect another disc…**, select
+If you start in Gaisen, connect your Japanese disc through
+**F6 → Connect another disc…**, select
 **Tenchu 2 Japan**, an area and a sequence, then **Start mission**. JP selections
 now use the native JP runtime. The sequence determines the original player and
 cast. EU selections still use the Gaisen scenery sandbox; JP can also opt into
 that mode with **Use Gaisen scenery sandbox**.
 
 **F1 → Tenchu 2 → Cutscene language** selects **Japanese · Original** or
-**English · Europe** for the next 3D scene, campaign movie, chapter introduction or prologue. Connect your own European English
-disc through F6 first; both discs remain remembered. English uses the complete
-European scene, including its camera, facial animation, dialogue, regional edits
-and 25 Hz timing. This includes the uncensored Toda execution. Scene effects can
+**English · Europe** for the next 3D scene, campaign movie, chapter introduction
+or prologue. Connect your own European English disc with
+`tenchu-native play JAPAN.cue --tenchu2 EUROPE.cue`, through F6 in Gaisen,
+or in the Android launcher. The launcher remembers both discs.
+English uses the complete European scene, including its camera, facial
+animation, dialogue, regional edits and 25 Hz timing. This includes the uncensored Toda execution. Scene effects can
 advance RNG differently; gameplay still uses the Japanese rules at 30 Hz.
 The choice is separate from Player voice and graphics presets and persists
 between launches. Changing it leaves the active scene intact. New scenes fall

@@ -384,7 +384,7 @@ impl<S: ReadAt> Playback<S> {
         }
     }
 
-    fn select_mission(&mut self) -> Result<()> {
+    pub(super) fn select_mission(&mut self) -> Result<()> {
         self.death.clear();
         if self.origin == Origin::Quick {
             self.origin = Origin::UnlockedMenu;

@@ -603,7 +603,7 @@ impl Override {
 #[cfg(test)]
 mod tests;
 
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+#[cfg(not(target_arch = "wasm32"))]
 pub struct Gallery {
     pub library: Library,
     pub game: Game,
@@ -611,7 +611,7 @@ pub struct Gallery {
     pub picker: crate::visuals::appearance::picker::Picker,
 }
 
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+#[cfg(not(target_arch = "wasm32"))]
 impl Gallery {
     pub fn remembered(directory: &str) -> Result<Self> {
         let saved = crate::storage::UserFile::LastDisc.path()?;

@@ -108,8 +108,8 @@ mod tutorial;
 #[cfg(not(target_arch = "wasm32"))]
 mod unarmed;
 mod walking;
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
-mod window;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod window;
 
 pub struct Session {
     pub weather_sound: Option<Sound>,

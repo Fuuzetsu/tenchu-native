@@ -8,6 +8,8 @@ mod theme;
 mod native;
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) use native::Native;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use native::network;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) enum Entry {

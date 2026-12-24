@@ -1,24 +1,17 @@
-//! Both game families share one native event loop. Rebuild the destination
-//! from its own verified media and saves when changing games at a title.
+//! All three games share one native event loop. A title switch opens the
+//! destination using its own disc and saves before closing the current view.
 use super::*;
-use crate::storage::UserFile;
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Destination {
-    Gaisen,
-    Tenchu2,
-    Darkness,
-}
+pub(super) use crate::startup::Destination;
+use crate::tenchu2::native::window::Application as Tenchu2;
 
 impl Destination {
     pub(super) fn connected(self) -> Result<Option<PathBuf>> {
-        let xbox = self == Self::Darkness;
         #[cfg(target_os = "android")]
         {
-            let name = if xbox {
-                "darkness-path.txt"
-            } else {
-                "disc-path.txt"
+            let name = match self {
+                Self::Darkness => "darkness-path.txt",
+                Self::Gaisen => "disc-path.txt",
+                Self::Tenchu2 => "tenchu2-japan-path.txt",
             };
             if let Ok(path) = std::fs::read_to_string(crate::android::data_dir()?.join(name)) {
                 let path = PathBuf::from(path.trim());
@@ -27,25 +20,15 @@ impl Destination {
                 }
             }
         }
-        let config = if xbox {
-            UserFile::Darkness
-        } else {
-            UserFile::LastDisc
-        }
-        .path()?;
-        let override_name = if xbox {
-            "TENCHU_RFD_DISC"
-        } else {
-            "TENCHU_DISC"
+        let variable = match self {
+            Self::Darkness => "TENCHU_RFD_DISC",
+            Self::Gaisen => "TENCHU_DISC",
+            Self::Tenchu2 => "TENCHU2_JP_DISC",
         };
-        if let Some(path) = std::env::var_os(override_name)
+        Ok(std::env::var_os(variable)
             .map(PathBuf::from)
-            .or_else(|| crate::startup::remembered_path(&config))
             .filter(|p| p.exists())
-        {
-            return Ok(Some(path));
-        }
-        Ok(None)
+            .or_else(|| self.registered().filter(|p| p.exists())))
     }
 
     fn disc(self) -> Result<Option<PathBuf>> {
@@ -54,10 +37,10 @@ impl Destination {
         }
         #[cfg(not(target_os = "android"))]
         return Ok(rfd::FileDialog::new()
-            .set_title(if self == Self::Darkness {
-                "Select Return from Darkness · Xbox ISO or XISO"
-            } else {
-                "Select Shinobi Gaisen · SLPS-019.01"
+            .set_title(match self {
+                Self::Darkness => "Select Return from Darkness · Xbox ISO or XISO",
+                Self::Tenchu2 => "Select Tenchu 2 · Japanese SLPS-030.40",
+                Self::Gaisen => "Select Shinobi Gaisen · SLPS-019.01",
             })
             .add_filter("Game disc or archive", crate::source::DISC_EXTENSIONS)
             .pick_file());
@@ -66,8 +49,20 @@ impl Destination {
     }
 }
 
+pub(crate) fn run_tenchu2(
+    path: PathBuf,
+    disc: tenchu_assets::disc::Disc<DiscSource>,
+    difficulty: tenchu_core::ai::Difficulty,
+    quick: bool,
+    events: EventLoop<()>,
+) -> Result<()> {
+    let app = Tenchu2::from_disc(path, disc, difficulty, quick)?;
+    Current::Tenchu2(Box::new(app)).run(events)
+}
+
 pub(super) enum Current {
     Gaisen(Box<Application>),
+    Tenchu2(Box<Tenchu2>),
     Darkness(Box<darkness::Application>),
 }
 
@@ -75,6 +70,7 @@ impl Current {
     fn handler(&mut self) -> &mut dyn ApplicationHandler {
         match self {
             Self::Gaisen(app) => app.as_mut(),
+            Self::Tenchu2(app) => app.as_mut(),
             Self::Darkness(app) => app.as_mut(),
         }
     }
@@ -87,30 +83,37 @@ impl Current {
         let Some(path) = target.disc()? else {
             return Ok(());
         };
-        let xbox = target == Destination::Darkness;
-        let next = if xbox {
-            let app = crate::source::open_disc(&path)
-                .and_then(|disc| darkness::Application::new(path.clone(), disc, false, true))
-                .map_err(|error| format!("{}\n{error}", path.display()))?;
-            Self::Darkness(Box::new(app))
-        } else {
-            let assets = crate::startup::open(&path)?;
-            let mut app = prepare(
-                assets,
-                Options::default(),
-                &path,
-                None,
-                None,
-                &mut Startup::default(),
-                true,
-            )?;
-            app.multiplayer.wake = Some(proxy.clone());
-            if target == Destination::Tenchu2 {
-                app.tenchu2_action(crate::tenchu2::menu::Event::Title);
+        let next = match target {
+            Destination::Darkness => {
+                let app = crate::source::open_disc(&path)
+                    .and_then(|disc| darkness::Application::new(path.clone(), disc, false, true))
+                    .map_err(|error| format!("{}\n{error}", path.display()))?;
+                Self::Darkness(Box::new(app))
             }
-            Self::Gaisen(Box::new(app))
+            Destination::Tenchu2 => {
+                let crate::startup::Game::Tenchu2(disc) = crate::startup::open_game(&path)? else {
+                    return Err("Select Japanese Tenchu 2 (SLPS-030.40)".into());
+                };
+                let app =
+                    Tenchu2::from_disc(path.clone(), disc, Options::default().difficulty, false)?;
+                Self::Tenchu2(Box::new(app))
+            }
+            Destination::Gaisen => {
+                let assets = crate::startup::open(&path)?;
+                let mut app = prepare(
+                    assets,
+                    Options::default(),
+                    &path,
+                    None,
+                    None,
+                    &mut Startup::default(),
+                    true,
+                )?;
+                app.multiplayer.wake = Some(proxy.clone());
+                Self::Gaisen(Box::new(app))
+            }
         };
-        if let Err(e) = crate::startup::remember(&path, xbox) {
+        if let Err(e) = crate::startup::remember(&path, target) {
             eprintln!("Could not remember the selected game. {e}");
         }
         self.handler().exiting(events);
@@ -121,6 +124,7 @@ impl Current {
     fn switch_error(&mut self, error: String) {
         match self {
             Self::Darkness(app) => app.switch_error(error),
+            Self::Tenchu2(app) => app.switch_error(error),
             Self::Gaisen(app) => {
                 if let Some(native) = &mut app.native_tenchu2 {
                     native.menu.notice(error);
@@ -157,6 +161,7 @@ impl Current {
                 error
             }
             Self::Darkness(app) => app.error,
+            Self::Tenchu2(app) => app.error,
         };
         error.map_or(Ok(()), Err)
     }
@@ -198,6 +203,7 @@ impl ApplicationHandler for Desktop {
                 std::mem::take(&mut app.launch_darkness).then_some(Destination::Darkness)
             }
             Current::Darkness(app) => app.destination(),
+            Current::Tenchu2(app) => app.destination.take(),
         };
         if let Some(target) = destination
             && let Err(error) = self.current.switch(events, &self.proxy, target)
@@ -210,6 +216,7 @@ impl ApplicationHandler for Desktop {
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
     use super::*;
+    use crate::storage::UserFile;
     use winit::platform::x11::EventLoopBuilderExtX11;
 
     struct Titles {
@@ -240,17 +247,18 @@ mod tests {
                 match &mut self.current {
                     Current::Gaisen(app) => {
                         assert!(app.view.is_some(), "{:?}", app.error);
-                        if target == Destination::Tenchu2 {
-                            assert!(app.native_tenchu2.is_some(), "{}", app.tenchu2.notice);
-                        } else {
-                            assert!(
-                                app.frontend
-                                    .as_ref()
-                                    .is_some_and(|f| f.page == crate::frontend::Page::Title)
-                            );
-                            app.frontend_action(Action::Left);
-                            assert!(app.launch_darkness);
-                        }
+                        assert_eq!(target, Destination::Gaisen);
+                        assert!(
+                            app.frontend
+                                .as_ref()
+                                .is_some_and(|f| f.page == crate::frontend::Page::Title)
+                        );
+                        app.frontend_action(Action::Left);
+                        assert!(app.launch_darkness);
+                    }
+                    Current::Tenchu2(app) => {
+                        assert_eq!(target, Destination::Tenchu2);
+                        app.check_title();
                     }
                     Current::Darkness(app) => self.window = app.check_title(),
                 }

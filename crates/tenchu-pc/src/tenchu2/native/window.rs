@@ -11,8 +11,10 @@ use crate::{
     renderer::Renderer,
     settings::{Graphics, Settings, Store},
     source::DiscSource,
+    startup::Destination,
+    window::tenchu2_network::{Network, RoomFrame},
 };
-use std::{sync::Arc, time::Instant};
+use std::{path::PathBuf, sync::Arc, time::Instant};
 use tenchu_assets::Result;
 
 mod benchmark;
@@ -22,7 +24,7 @@ mod state;
 use winit::{
     application::ApplicationHandler,
     event::{ElementState, WindowEvent},
-    event_loop::{ActiveEventLoop, EventLoop},
+    event_loop::ActiveEventLoop,
     keyboard::{KeyCode, PhysicalKey},
     window::{Window, WindowId},
 };
@@ -41,6 +43,8 @@ struct View {
     overlay: egui_wgpu::Renderer,
     free: Vec<egui::TextureId>,
     performance: Performance,
+    touch: crate::touch::Overlay,
+    switch_games: bool,
 }
 
 impl View {
@@ -48,8 +52,13 @@ impl View {
         window: Arc<Window>,
         session: &Playback<DiscSource>,
         graphics: &Graphics,
+        switch_games: bool,
     ) -> Result<Self> {
-        let instance = wgpu::Instance::new(&Default::default());
+        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
+            #[cfg(target_os = "android")]
+            backends: crate::android::graphics_backend(),
+            ..Default::default()
+        });
         let surface = instance
             .create_surface(window.clone())
             .map_err(|e| e.to_string())?;
@@ -109,7 +118,35 @@ impl View {
             overlay,
             free: Vec::new(),
             performance: Default::default(),
+            touch: Default::default(),
+            switch_games,
         })
+    }
+
+    fn acquire(&mut self) -> Result<Option<wgpu::SurfaceTexture>> {
+        match self.surface.get_current_texture() {
+            Ok(frame) => Ok(Some(frame)),
+            Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
+                self.surface.configure(&self.renderer.device, &self.config);
+                Ok(None)
+            }
+            Err(wgpu::SurfaceError::Timeout) => Ok(None),
+            Err(error) => Err(error.to_string()),
+        }
+    }
+
+    fn prepare_overlay(&mut self, output: egui::FullOutput) -> Vec<egui::ClippedPrimitive> {
+        self.state
+            .handle_platform_output(&self.window, output.platform_output);
+        let jobs = self
+            .context
+            .tessellate(output.shapes, output.pixels_per_point);
+        self.renderer.update_overlay_textures(
+            &mut self.overlay,
+            &mut self.free,
+            output.textures_delta,
+        );
+        jobs
     }
 
     fn draw(
@@ -122,17 +159,10 @@ impl View {
         timing: &mut CpuFrame,
     ) -> Result<preferences::Action> {
         let phase = Instant::now();
-        let acquired = self.surface.get_current_texture();
-        timing.draw.wait += phase.elapsed().as_secs_f32() * 1000.0;
-        let frame = match acquired {
-            Ok(frame) => frame,
-            Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
-                self.surface.configure(&self.renderer.device, &self.config);
-                return Ok(preferences::Action::default());
-            }
-            Err(wgpu::SurfaceError::Timeout) => return Ok(preferences::Action::default()),
-            Err(error) => return Err(error.to_string()),
+        let Some(frame) = self.acquire()? else {
+            return Ok(preferences::Action::default());
         };
+        timing.draw.wait += phase.elapsed().as_secs_f32() * 1000.0;
         let screenshot = std::mem::take(&mut menu.screenshot);
         let phase = Instant::now();
         let target = frame.texture.create_view(&Default::default());
@@ -149,7 +179,7 @@ impl View {
                 self.drawing.paint(&session.content, ctx);
                 if !menu.panel.open && !menu.modal_open() {
                     session.action = session
-                        .controls(ctx, state.settings.menu_buttons(), false)
+                        .controls(ctx, state.settings.menu_buttons(), self.switch_games)
                         .or(session.action);
                     session.content.inspect(
                         ctx,
@@ -174,7 +204,26 @@ impl View {
                     );
                 }
                 action = menu.show(ctx, state);
-                action.randomizer = menu.show_randomizer(ctx, session);
+                #[cfg(not(target_os = "android"))]
+                {
+                    action.randomizer = menu.show_randomizer(ctx, session);
+                }
+                let mode = if menu.panel.open
+                    || menu.modal_open()
+                    || menu.diagnostics
+                    || !matches!(session.content, Content::Gameplay(_))
+                {
+                    crate::touch::Mode::Menus
+                } else if menu.tools.debug.camera.is_some() {
+                    crate::touch::Mode::FreeCamera
+                } else if *state.paused {
+                    crate::touch::Mode::Paused
+                } else {
+                    crate::touch::Mode::Gameplay
+                };
+                self.touch
+                    .layout(ctx.screen_rect(), state.settings.touch, mode, false, false);
+                self.touch.paint(ctx, state.settings.touch);
                 if state.settings.show_fps && !menu.tools.debug.photo_mode {
                     egui::Area::new("native-fps".into())
                         .anchor(egui::Align2::RIGHT_TOP, [-12.0, 12.0])
@@ -183,16 +232,8 @@ impl View {
                         });
                 }
             });
-        self.state
-            .handle_platform_output(&self.window, output.platform_output);
-        let jobs = self
-            .context
-            .tessellate(output.shapes, output.pixels_per_point);
-        self.renderer.update_overlay_textures(
-            &mut self.overlay,
-            &mut self.free,
-            output.textures_delta,
-        );
+        let pixels_per_point = output.pixels_per_point;
+        let jobs = self.prepare_overlay(output);
         timing.overlay += phase.elapsed().as_secs_f32() * 1000.0;
         let phase = Instant::now();
         self.renderer.draw_overlay(
@@ -201,7 +242,7 @@ impl View {
             &jobs,
             &egui_wgpu::ScreenDescriptor {
                 size_in_pixels: [self.config.width, self.config.height],
-                pixels_per_point: output.pixels_per_point,
+                pixels_per_point,
             },
         );
         if screenshot {
@@ -224,7 +265,7 @@ impl View {
                             &jobs,
                             &egui_wgpu::ScreenDescriptor {
                                 size_in_pixels: [self.config.width, self.config.height],
-                                pixels_per_point: output.pixels_per_point,
+                                pixels_per_point,
                             },
                         );
                         Ok(())
@@ -237,12 +278,17 @@ impl View {
         let phase = Instant::now();
         self.window.pre_present_notify();
         frame.present();
+        #[cfg(target_os = "android")]
+        crate::android::first_frame();
         timing.draw.wait += phase.elapsed().as_secs_f32() * 1000.0;
         Ok(action)
     }
 }
 
-struct Application {
+pub(crate) struct Application {
+    path: Option<PathBuf>,
+    network: Option<Box<Network>>,
+    pub(crate) destination: Option<Destination>,
     session: Playback<DiscSource>,
     settings: Settings,
     store: Store,
@@ -259,7 +305,7 @@ struct Application {
     fps: f32,
     fps_time: f32,
     fps_frames: u32,
-    error: Option<String>,
+    pub(crate) error: Option<String>,
     quit: bool,
     gallery: Option<super::models::Gallery>,
     gallery_error: Option<String>,
@@ -388,7 +434,83 @@ impl Application {
         Ok(())
     }
 
+    fn open_room(&mut self) -> Result<()> {
+        let Some(path) = self.path.as_ref() else {
+            return Err("Open Tenchu 2 through Play to start a multiplayer room.".into());
+        };
+        let gaisen = Destination::Gaisen.registered().filter(|p| p.exists());
+        self.network = Some(Network::new(
+            path.clone(),
+            gaisen,
+            &self.session,
+            &self.settings,
+        )?);
+        self.menu.panel.open = false;
+        self.controls.clear();
+        if let Some(view) = &mut self.view {
+            view.touch.clear();
+        }
+        if let Some(audio) = &self.audio {
+            audio.send(Command::Pause {
+                paused: true,
+                music_while_paused: false,
+            });
+        }
+        Ok(())
+    }
+
+    fn redraw_room(&mut self) -> Result<()> {
+        let Some(view) = &mut self.view else {
+            return Ok(());
+        };
+        let Some(surface) = view.acquire()? else {
+            return Ok(());
+        };
+        let online = self.network.as_mut().unwrap();
+        let mut frame = RoomFrame {
+            settings: &mut self.settings,
+            store: &self.store,
+            graphics: &view.graphics,
+            controls: &mut self.controls,
+            touch: &mut view.touch,
+            focused: self.focused,
+            output: self.audio.as_ref(),
+        };
+        online.advance(&mut view.renderer, &mut frame)?;
+        let output = view
+            .context
+            .run(view.state.take_egui_input(&view.window), |ctx| {
+                online.show(ctx, || view.state.clipboard_text(), &mut frame);
+            });
+        let target = surface.texture.create_view(&Default::default());
+        online.draw(&mut view.renderer, &target)?;
+        let pixels_per_point = output.pixels_per_point;
+        let jobs = view.prepare_overlay(output);
+        view.renderer.draw_overlay(
+            &target,
+            &mut view.overlay,
+            &jobs,
+            &egui_wgpu::ScreenDescriptor {
+                size_in_pixels: [view.config.width, view.config.height],
+                pixels_per_point,
+            },
+        );
+        view.window.pre_present_notify();
+        surface.present();
+        if !online.active() {
+            self.network = None;
+            view.generation = u64::MAX;
+            self.transport
+                .restored(&mut self.session, self.audio.as_ref());
+            self.last = Instant::now();
+        }
+        Ok(())
+    }
+
     fn redraw(&mut self) -> Result<()> {
+        if self.network.is_some() {
+            return self.redraw_room();
+        }
         if let Some(result) = self.report_save.poll() {
             match result {
                 Ok(Some(notice)) => self.menu.panel.notice = notice,
@@ -465,6 +587,21 @@ impl Application {
             fast_forward: self.controls.held(KeyCode::Backspace) || self.menu.fast_forward,
             paused,
         };
+        if self.path.is_some() && matches!(self.session.content, Content::Title(_)) {
+            let target = match self.session.action {
+                Some(Action::Quit) => Some(Destination::Gaisen),
+                Some(Action::DarknessTitle) => Some(Destination::Darkness),
+                _ if input.buttons & 0x20 != 0 => Some(Destination::Darkness),
+                _ if input.buttons & 0x80 != 0 => Some(Destination::Gaisen),
+                _ => None,
+            };
+            if target.is_some() {
+                self.session.action = None;
+                self.controls.clear();
+                self.destination = target;
+                return Ok(());
+            }
+        }
         self.session
             .content
             .interpolate(self.settings.rendering().graphics.interpolation)?;
@@ -640,6 +777,8 @@ impl Application {
         let mut state_action = None;
         let mut rewind_action = None;
         let mut open_randomizer = false;
+        let mut multiplayer = false;
+        #[cfg(not(target_os = "android"))]
         let mut randomizer_action = None;
         let mut campaign_action = None;
         let previous = self.settings.clone();
@@ -777,7 +916,11 @@ impl Application {
             state_action = action.state;
             rewind_action = action.rewind;
             open_randomizer = action.open_randomizer;
-            randomizer_action = action.randomizer;
+            multiplayer = action.multiplayer;
+            #[cfg(not(target_os = "android"))]
+            {
+                randomizer_action = action.randomizer;
+            }
             campaign_action = action.campaign;
             if let Some(bodies) = action.models
                 && let Some(gallery) = &mut self.gallery
@@ -826,7 +969,7 @@ impl Application {
                 accelerated || self.rewind.preview,
                 self.audio.as_ref(),
             )?;
-            self.quit |= action.leave;
+            self.quit |= action.leave && self.path.is_none();
             timing.prepare += prepare.elapsed().as_secs_f32() * 1000.0;
             if action.step && self.error.is_none() {
                 let phase = Instant::now();
@@ -835,9 +978,10 @@ impl Application {
                 timing.rewind += rewind_cpu;
                 timing.simulation += (phase.elapsed().as_secs_f32() * 1000.0 - rewind_cpu).max(0.0);
             }
-            if action.select_mission {
+            if action.select_mission || action.leave && self.path.is_some() {
                 self.session.action = Some(Action::SelectMission);
                 self.menu.panel.open = false;
+                self.controls.clear();
                 self.paused = false;
             }
             if !self.menu.panel.open {
@@ -850,6 +994,9 @@ impl Application {
                 self.menu.panel.notice = error;
             }
             self.last = Instant::now();
+        }
+        if multiplayer && let Err(error) = self.open_room() {
+            self.menu.notice(error);
         }
         if open_randomizer {
             self.toggle_randomizer()?;
@@ -868,6 +1015,7 @@ impl Application {
                 Err(error) => self.menu.panel.notice = error,
             }
         }
+        #[cfg(not(target_os = "android"))]
         if let Some(event) = randomizer_action {
             if let Err(error) = self.menu.randomizer_action(&mut self.session, event) {
                 self.menu.panel.notice = error;
@@ -965,6 +1113,111 @@ impl Application {
     }
 }
 
+impl Application {
+    fn hotkey(&mut self, events: &ActiveEventLoop, code: KeyCode, consumed: bool) {
+        match code {
+            KeyCode::Backspace
+                if !self.menu.panel.open
+                    && !self.menu.modal_open()
+                    && self.session.content.cutscene() =>
+            {
+                self.controls.key(code, true);
+            }
+            KeyCode::Escape
+                if !self.menu.panel.open
+                    && (self.menu.tools.debug.click_teleport
+                        || self.menu.tools.debug.click_kill
+                        || self.menu.tools.debug.teleport_armed
+                        || self.menu.tools.debug.pick_actor_position) =>
+            {
+                self.menu.tools.debug.click_teleport = false;
+                self.menu.tools.debug.click_kill = false;
+                self.menu.tools.debug.teleport_armed = false;
+                self.menu.tools.debug.pick_actor_position = false;
+            }
+            KeyCode::Escape
+                if self.menu.panel.open || self.menu.diagnostics || self.menu.modal_open() =>
+            {
+                self.menu.back(&mut self.controls, &mut self.presets);
+            }
+            KeyCode::Escape
+                if self.menu.tools.debug.camera.is_some()
+                    || self.menu.tools.debug.camera_actor.is_some() =>
+            {
+                self.menu.tools.debug.return_camera();
+                self.controls.clear();
+            }
+            KeyCode::Escape if self.session.back_menu() => self.controls.clear(),
+            KeyCode::Escape
+                if self.path.is_some() && !matches!(self.session.content, Content::Title(_)) =>
+            {
+                self.destination = Some(Destination::Tenchu2);
+            }
+            KeyCode::F6 if self.path.is_some() => {
+                self.session.action = Some(Action::SelectMission);
+                self.menu.panel.open = false;
+                self.controls.clear();
+                self.paused = false;
+            }
+            KeyCode::Escape | KeyCode::F6 => events.exit(),
+            KeyCode::F7 => {
+                if let Err(error) = self.toggle_randomizer() {
+                    self.menu.panel.notice = error;
+                }
+            }
+            KeyCode::F1 => {
+                self.menu.benchmarks.ui.open = false;
+                if let Some(editor) = &mut self.menu.randomizer {
+                    editor.open = false;
+                }
+                self.menu.panel.open = !self.menu.panel.open;
+                self.controls.clear();
+            }
+            KeyCode::F2 | KeyCode::F10 if !self.menu.panel.open => {
+                let item = if code == KeyCode::F2 {
+                    crate::settings::menu::Item::FreeCamera
+                } else {
+                    crate::settings::menu::Item::PhotoMode
+                };
+                if let Err(error) = self.menu.tools.change(item, 1) {
+                    self.menu.panel.notice = error;
+                }
+                self.controls.clear();
+            }
+            KeyCode::F8 => {
+                self.settings.retro = !self.settings.retro;
+                if let Err(error) = self.store.write(&self.settings) {
+                    self.fail(error);
+                }
+            }
+            KeyCode::F9 => self.menu.request_screenshot(),
+            KeyCode::F12
+                if self.controls.held(KeyCode::ControlLeft)
+                    || self.controls.held(KeyCode::ControlRight) =>
+            {
+                self.rewind_action(super::rewind::Action::Toggle);
+            }
+            KeyCode::F11 | KeyCode::F12 => self.state_action(code == KeyCode::F11),
+            KeyCode::F3 => {
+                if self.rewind.preview {
+                    self.rewind_action(super::rewind::Action::Resume);
+                } else {
+                    self.paused = !self.paused;
+                }
+            }
+            KeyCode::F4 if self.paused && self.error.is_none() => {
+                if let Err(error) = self.step() {
+                    self.fail(error);
+                }
+            }
+            KeyCode::Enter if !self.menu.panel.open && !self.menu.modal_open() && !consumed => {
+                self.session.confirm();
+            }
+            _ => {}
+        }
+    }
+}
+
 impl ApplicationHandler for Application {
     fn resumed(&mut self, events: &ActiveEventLoop) {
         if self.view.is_some() {
@@ -981,10 +1234,16 @@ impl ApplicationHandler for Application {
                 || winit::dpi::LogicalSize::new(1280, 720).into(),
                 |s| winit::dpi::PhysicalSize::new(s[0], s[1]).into(),
             );
+        #[cfg(target_os = "android")]
+        crate::android::preparing_graphics(true);
         let result = events
             .create_window(
                 crate::app_icon::window_attributes()
-                    .with_title("Tenchu 2 JP — native integration preview")
+                    .with_title(if self.path.is_some() {
+                        "Tenchu Native — Tenchu 2 (Japan)"
+                    } else {
+                        "Tenchu 2 JP — native integration preview"
+                    })
                     .with_inner_size(size),
             )
             .map_err(|e| e.to_string())
@@ -993,8 +1252,11 @@ impl ApplicationHandler for Application {
                     Arc::new(window),
                     &self.session,
                     &preferences::graphics(&self.settings),
+                    self.path.is_some(),
                 ))
             });
+        #[cfg(target_os = "android")]
+        crate::android::preparing_graphics(false);
         match result {
             Ok(view) => {
                 if let Some(audio) = &self.audio {
@@ -1010,10 +1272,48 @@ impl ApplicationHandler for Application {
         }
     }
 
-    fn window_event(&mut self, events: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
-        let Some(view) = &mut self.view else {
+    fn suspended(&mut self, _: &ActiveEventLoop) {
+        self.controls.clear();
+        self.controls.stop_rumble();
+        self.network = None;
+        self.view = None;
+        if let Some(output) = &self.audio {
+            output.send(Command::Pause {
+                paused: true,
+                music_while_paused: false,
+            });
+        }
+        self.transport.discard_backlog();
+    }
+
+    fn window_event(&mut self, events: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        let Some(view) = self.view.as_mut().filter(|v| v.window.id() == id) else {
             return;
         };
+        if let WindowEvent::Touch(touch) = &event {
+            let point = egui::pos2(touch.location.x as f32, touch.location.y as f32)
+                / view.context.pixels_per_point();
+            let (handled, action) = view.touch.event(touch.id, touch.phase, point);
+            self.controls.touch(view.touch.sample());
+            if handled {
+                use crate::touch::Action;
+                if let Some(action) = action {
+                    let key = match action {
+                        Action::Settings => KeyCode::F1,
+                        Action::Pause => KeyCode::F3,
+                        Action::Back => KeyCode::Escape,
+                        Action::QuickMenu => KeyCode::F6,
+                        Action::Recenter => return,
+                    };
+                    if let Some(room) = &mut self.network {
+                        room.key(&mut self.controls, key, true);
+                    } else {
+                        self.hotkey(events, key, false);
+                    }
+                }
+                return;
+            }
+        }
         if self.menu.benchmarks.event(&view.window, &event) {
             return;
         }
@@ -1053,119 +1353,38 @@ impl ApplicationHandler for Application {
             WindowEvent::Focused(focused) => {
                 self.focused = focused;
                 if !focused {
+                    view.touch.clear();
                     self.controls.clear();
                 }
             }
             WindowEvent::KeyboardInput { event, .. } => {
-                if let PhysicalKey::Code(code) = event.physical_key {
-                    let pressed = event.state == ElementState::Pressed;
-                    if self.controls.editor.open {
-                        if pressed {
-                            self.controls.editor_key(code);
-                        }
-                        return;
+                let code = match event.physical_key {
+                    PhysicalKey::Code(code) => code,
+                    _ if event.logical_key
+                        == winit::keyboard::Key::Named(winit::keyboard::NamedKey::BrowserBack) =>
+                    {
+                        KeyCode::Escape
                     }
-                    if pressed && !event.repeat {
-                        match code {
-                            KeyCode::Backspace
-                                if !self.menu.panel.open
-                                    && !self.menu.modal_open()
-                                    && self.session.content.cutscene() =>
-                            {
-                                self.controls.key(code, true);
-                            }
-                            KeyCode::Escape
-                                if !self.menu.panel.open
-                                    && (self.menu.tools.debug.click_teleport
-                                        || self.menu.tools.debug.click_kill
-                                        || self.menu.tools.debug.teleport_armed
-                                        || self.menu.tools.debug.pick_actor_position) =>
-                            {
-                                self.menu.tools.debug.click_teleport = false;
-                                self.menu.tools.debug.click_kill = false;
-                                self.menu.tools.debug.teleport_armed = false;
-                                self.menu.tools.debug.pick_actor_position = false;
-                            }
-                            KeyCode::Escape
-                                if self.menu.panel.open
-                                    || self.menu.diagnostics
-                                    || self.menu.modal_open() =>
-                            {
-                                self.menu.back(&mut self.controls, &mut self.presets);
-                            }
-                            KeyCode::Escape
-                                if self.menu.tools.debug.camera.is_some()
-                                    || self.menu.tools.debug.camera_actor.is_some() =>
-                            {
-                                self.menu.tools.debug.return_camera();
-                                self.controls.clear();
-                            }
-                            KeyCode::Escape if self.session.back_menu() => self.controls.clear(),
-                            KeyCode::Escape => events.exit(),
-                            KeyCode::F6 => events.exit(),
-                            KeyCode::F7 => {
-                                if let Err(error) = self.toggle_randomizer() {
-                                    self.menu.panel.notice = error;
-                                }
-                            }
-                            KeyCode::F1 => {
-                                self.menu.benchmarks.ui.open = false;
-                                if let Some(editor) = &mut self.menu.randomizer {
-                                    editor.open = false;
-                                }
-                                self.menu.panel.open = !self.menu.panel.open;
-                                self.controls.clear();
-                            }
-                            KeyCode::F2 | KeyCode::F10 if !self.menu.panel.open => {
-                                let item = if code == KeyCode::F2 {
-                                    crate::settings::menu::Item::FreeCamera
-                                } else {
-                                    crate::settings::menu::Item::PhotoMode
-                                };
-                                if let Err(error) = self.menu.tools.change(item, 1) {
-                                    self.menu.panel.notice = error;
-                                }
-                                self.controls.clear();
-                            }
-                            KeyCode::F8 => {
-                                self.settings.retro = !self.settings.retro;
-                                if let Err(error) = self.store.write(&self.settings) {
-                                    self.fail(error);
-                                }
-                            }
-                            KeyCode::F9 => self.menu.request_screenshot(),
-                            KeyCode::F12
-                                if self.controls.held(KeyCode::ControlLeft)
-                                    || self.controls.held(KeyCode::ControlRight) =>
-                            {
-                                self.rewind_action(super::rewind::Action::Toggle);
-                            }
-                            KeyCode::F11 | KeyCode::F12 => self.state_action(code == KeyCode::F11),
-                            KeyCode::F3 => {
-                                if self.rewind.preview {
-                                    self.rewind_action(super::rewind::Action::Resume);
-                                } else {
-                                    self.paused = !self.paused;
-                                }
-                            }
-                            KeyCode::F4 if self.paused && self.error.is_none() => {
-                                if let Err(error) = self.step() {
-                                    self.fail(error);
-                                }
-                            }
-                            KeyCode::Enter
-                                if !self.menu.panel.open
-                                    && !self.menu.modal_open()
-                                    && !consumed =>
-                            {
-                                self.session.confirm();
-                            }
-                            _ => {}
-                        }
+                    _ => return,
+                };
+                let pressed = event.state == ElementState::Pressed;
+                if let Some(room) = &mut self.network {
+                    if !event.repeat {
+                        room.key(&mut self.controls, code, pressed);
                     }
-                    if !consumed && !self.menu.panel.open && !self.menu.modal_open() || !pressed {
-                        self.controls.key(code, pressed);
+                    return;
+                }
+                if self.controls.editor.open {
+                    if pressed {
+                        self.controls.editor_key(code);
                     }
+                    return;
+                }
+                if pressed && !event.repeat {
+                    self.hotkey(events, code, consumed);
+                }
+                if !consumed && !self.menu.panel.open && !self.menu.modal_open() || !pressed {
+                    self.controls.key(code, pressed);
                 }
             }
             WindowEvent::RedrawRequested => {
@@ -1193,10 +1412,12 @@ impl ApplicationHandler for Application {
     }
 }
 
+#[cfg(not(target_os = "android"))]
 pub fn run(session: Playback<DiscSource>, settings: Settings) -> Result<()> {
     run_options(session, settings, None)
 }
 
+#[cfg(not(target_os = "android"))]
 pub(super) fn run_benchmark(
     session: Playback<DiscSource>,
     settings: Settings,
@@ -1205,48 +1426,171 @@ pub(super) fn run_benchmark(
     run_options(session, settings, Some(options))
 }
 
+#[cfg(not(target_os = "android"))]
 fn run_options(
     session: Playback<DiscSource>,
     settings: Settings,
     benchmark: Option<crate::window::benchmark::Options>,
 ) -> Result<()> {
-    if benchmark.is_none() {
-        crate::online::updates::UPDATES.start(settings.check_for_updates);
-    }
-    let audio = Output::new()
-        .map_err(|error| eprintln!("Audio unavailable: {error}"))
-        .ok();
-    if let Some(audio) = &audio {
-        audio.send(Command::Volume(settings.volume));
-    }
-    let mut menu = preferences::Menu::new(&settings);
-    menu.benchmarks.ui.pending = benchmark;
-    let mut application = Application {
-        session,
-        settings,
-        store: Store::new()?,
-        view: None,
-        controls: Controls::new(),
-        audio,
-        transport: Transport::default(),
-        rewind: Default::default(),
-        last: Instant::now(),
-        paused: false,
-        focused: true,
-        menu,
-        presets: crate::settings::library::Manager::new(crate::storage::UserFile::Presets.path()?),
-        fps: 0.0,
-        fps_time: 0.0,
-        fps_frames: 0,
-        error: None,
-        quit: false,
-        gallery: None,
-        gallery_error: None,
-        report_save: Default::default(),
-    };
-    let events = EventLoop::new().map_err(|e| e.to_string())?;
+    let mut application = Application::new(session, settings, benchmark, None)?;
+    let events = winit::event_loop::EventLoop::new().map_err(|e| e.to_string())?;
     events
         .run_app(&mut application)
         .map_err(|e| e.to_string())?;
     application.error.map_or(Ok(()), Err)
+}
+
+impl Application {
+    pub(crate) fn from_disc(
+        path: PathBuf,
+        disc: tenchu_assets::disc::Disc<DiscSource>,
+        difficulty: tenchu_core::ai::Difficulty,
+        quick: bool,
+    ) -> Result<Self> {
+        let save = Some(super::save::SaveFile::new()?);
+        let level = match difficulty {
+            tenchu_core::ai::Difficulty::Easy => 1,
+            tenchu_core::ai::Difficulty::Normal => 2,
+            tenchu_core::ai::Difficulty::Hard => 3,
+        };
+        let mut session = Playback::title(disc, level, 1, save)?;
+        if quick {
+            session.select_mission()?;
+        }
+        let settings = Store::new()?.load().unwrap_or_else(|error| {
+            eprintln!("Settings: {error}. Using defaults.");
+            Settings::default()
+        });
+        Self::new(session, settings, None, Some(path))
+    }
+
+    pub(crate) fn switch_error(&mut self, error: String) {
+        self.menu.notice(error);
+        self.menu.panel.open = true;
+        self.last = Instant::now();
+    }
+
+    #[cfg(all(test, target_os = "linux"))]
+    pub(crate) fn check_title(&mut self) {
+        assert!(matches!(self.session.content, Content::Title(_)));
+        assert!(self.view.is_some(), "{:?}", self.error);
+        self.redraw().unwrap();
+        self.open_room().unwrap();
+        self.redraw().unwrap();
+        assert!(self.network.as_ref().is_some_and(|room| room.active()));
+    }
+
+    fn new(
+        session: Playback<DiscSource>,
+        settings: Settings,
+        benchmark: Option<crate::window::benchmark::Options>,
+        path: Option<PathBuf>,
+    ) -> Result<Self> {
+        if benchmark.is_none() {
+            crate::online::updates::UPDATES.start(settings.check_for_updates);
+        }
+        let audio = Output::new()
+            .map_err(|error| eprintln!("Audio unavailable: {error}"))
+            .ok();
+        if let Some(audio) = &audio {
+            audio.send(Command::Volume(settings.volume));
+        }
+        let mut menu = preferences::Menu::new(&settings);
+        menu.benchmarks.ui.pending = benchmark;
+        Ok(Self {
+            path,
+            destination: None,
+            network: None,
+            session,
+            settings,
+            store: Store::new()?,
+            view: None,
+            controls: Controls::new(),
+            audio,
+            transport: Transport::default(),
+            rewind: Default::default(),
+            last: Instant::now(),
+            paused: false,
+            focused: true,
+            menu,
+            presets: crate::settings::library::Manager::new(
+                crate::storage::UserFile::Presets.path()?,
+            ),
+            fps: 0.0,
+            fps_time: 0.0,
+            fps_frames: 0,
+            error: None,
+            quit: false,
+            gallery: None,
+            gallery_error: None,
+            report_save: Default::default(),
+        })
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU2_DISC (Japan) and an isolated, empty startup profile"]
+fn japanese_disc_alone_reopens_the_saved_campaign() -> Result<()> {
+    use crate::startup::{open, select};
+    use std::path::Path;
+    use tenchu_core::ai::Difficulty;
+    for key in [
+        "TENCHU_LAST_DISC",
+        "TENCHU_RFD_CONFIG",
+        "TENCHU_T2_CONFIG",
+        "TENCHU_LAUNCH_TITLE",
+        "TENCHU_T2_SAVE",
+    ] {
+        let file = std::env::var_os(key).expect("Isolate all game preferences and progress");
+        assert!(
+            !Path::new(&file).exists(),
+            "Expected an empty profile for {key}"
+        );
+    }
+    let path = PathBuf::from(std::env::var_os("TENCHU2_DISC").unwrap());
+    let (_, game) = select(Some(&path), false)?.ok_or("Missing Japanese Tenchu 2")?;
+    assert_eq!(game.destination(), Destination::Tenchu2);
+    drop(game);
+    assert_eq!(Destination::Gaisen.registered(), None);
+    assert_eq!(Destination::Darkness.registered(), None);
+    assert!(
+        open(&path).is_err(),
+        "Gaisen-only modes must reject a T2 disc"
+    );
+
+    let save = super::save::SaveFile::new()?;
+    let mut progress = save.load()?;
+    progress.records[0][0].rank = 4;
+    progress.tatsumaru_unlocked = true;
+    save.write(&progress)?;
+    for quick in [false, true] {
+        let (previous, game) = select(None, false)?.ok_or("Missing remembered disc")?;
+        assert_eq!(previous, std::path::absolute(&path).unwrap());
+        let crate::startup::Game::Tenchu2(disc) = game else {
+            panic!("Expected Tenchu 2")
+        };
+        let mut app = Application::from_disc(previous, disc, Difficulty::Normal, quick)?;
+        assert!(app.session.run.progress.tatsumaru_unlocked);
+        assert_eq!(app.session.run.progress.records[0][0].rank, 4);
+        if quick {
+            let Content::MissionSelection(selection) = &app.session.content else {
+                panic!("Expected the mission selector")
+            };
+            assert!(!selection.state.all_unlocked);
+        } else {
+            assert!(matches!(app.session.content, Content::Title(_)));
+            app.open_room()?;
+            assert!(app.network.unwrap().active());
+        }
+    }
+    assert_eq!(save.load()?.records[0][0].rank, 4);
+    if let Some(europe) = std::env::var_os("TENCHU2_EU_DISC").filter(|p| !p.is_empty()) {
+        let europe = crate::tenchu2::menu::connect(Path::new(&europe))?;
+        assert_eq!(crate::tenchu2::menu::disc_path(), Some(europe.clone()));
+        assert!(select(Some(&europe), false).is_err());
+        let (previous, game) = select(None, false)?.ok_or("Missing Japanese disc")?;
+        assert_eq!(previous, std::path::absolute(path).unwrap());
+        assert_eq!(game.destination(), Destination::Tenchu2);
+    }
+    Ok(())
 }

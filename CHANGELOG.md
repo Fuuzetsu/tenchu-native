@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.70.2 — 2026-12-24
+
 - In Shinobi Gaisen multiplayer, doors and pitfalls stay active near any
   living, connected player. With body dragging enabled, only one player can
   drag a body at a time. Player 1 can no longer attack while dragging it.

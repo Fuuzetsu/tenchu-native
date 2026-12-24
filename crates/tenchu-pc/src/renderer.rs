@@ -13,6 +13,8 @@ mod geometry;
 mod light_grid;
 mod materials;
 mod overlay;
+#[cfg(target_os = "linux")]
+pub(crate) use overlay::draw_interface;
 mod pipelines;
 mod posing;
 pub(crate) mod post;

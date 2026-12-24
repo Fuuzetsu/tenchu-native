@@ -53,6 +53,8 @@ pub struct Storage {
 
 pub enum UserFile {
     #[cfg(not(target_arch = "wasm32"))]
+    CrashReports,
+    #[cfg(not(target_arch = "wasm32"))]
     Artwork,
     Progress,
     Settings,
@@ -117,6 +119,12 @@ impl UserFile {
     #[cfg(not(target_arch = "wasm32"))]
     fn native_path(self) -> Result<PathBuf> {
         let (name, override_env, xdg, fallback) = match self {
+            Self::CrashReports => (
+                "crash-reports",
+                "TENCHU_CRASH_DIR",
+                "XDG_DATA_HOME",
+                ".local/share",
+            ),
             Self::Artwork => (
                 "artwork",
                 "TENCHU_ARTWORK_DOWNLOADS",

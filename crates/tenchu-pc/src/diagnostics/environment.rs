@@ -2,6 +2,16 @@ use serde_json::{Value, json};
 use tenchu_assets::Result;
 
 pub(super) fn platform() -> Value {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        static PLATFORM: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+        PLATFORM.get_or_init(read_platform).clone()
+    }
+    #[cfg(target_arch = "wasm32")]
+    read_platform()
+}
+
+fn read_platform() -> Value {
     let mut info = json!({
         "os": std::env::consts::OS, "architecture": std::env::consts::ARCH,
         "pointer_bits": usize::BITS, "byte_order": if cfg!(target_endian = "little") { "little" } else { "big" },
@@ -10,6 +20,7 @@ pub(super) fn platform() -> Value {
     #[cfg(target_os = "android")]
     {
         info["platform"] = json!("Android NativeActivity");
+        info["android_api"] = json!(winit::platform::android::activity::AndroidApp::sdk_version());
     }
     #[cfg(target_os = "linux")]
     {

@@ -107,6 +107,7 @@ pub fn preparing_graphics(preparing: bool) {
 #[unsafe(no_mangle)]
 fn android_main(app: AndroidApp) {
     let _ = APP.set(app.clone());
+    let mut guard = None;
     let result = (|| {
         let root = app
             .internal_data_path()
@@ -129,6 +130,7 @@ fn android_main(app: AndroidApp) {
             ));
             previous_hook(info);
         }));
+        guard = crate::diagnostics::crash::start();
         std::env::set_current_dir(&root).map_err(|e| e.to_string())?;
         let mut name = "disc-path.txt";
         activity(|env, activity| {
@@ -187,6 +189,9 @@ fn android_main(app: AndroidApp) {
             },
         )
     })();
+    if let Some(run) = guard {
+        run.finish();
+    }
     if let Err(error) = result {
         show_error(&error);
     }
@@ -431,6 +436,43 @@ pub extern "system" fn Java_org_tenchu_nativeport_LauncherActivity_prepareArtwor
         match crate::visuals::pack::unpack(Path::new(&path.to_string())) {
             Ok(_) => Ok(jni::objects::JString::null()),
             Err(error) => env.new_string(error),
+        }
+    })
+    .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_tenchu_nativeport_LauncherActivity_crashReport<'local>(
+    mut env: jni::EnvUnowned<'local>,
+    _class: jni::objects::JClass<'local>,
+    root: jni::objects::JString<'local>,
+    latest: jni::sys::jboolean,
+) -> jni::objects::JString<'local> {
+    env.with_env(|env| -> jni::errors::Result<_> {
+        let _ = DATA.set(PathBuf::from(root.to_string()));
+        let Ok(root) = crate::storage::UserFile::CrashReports.path() else {
+            return Ok(jni::objects::JString::null());
+        };
+        let path = crate::diagnostics::crash::recover(&root).or_else(|| {
+            if !latest {
+                return None;
+            }
+            std::fs::read_dir(&root)
+                .ok()?
+                .flatten()
+                .filter(|e| {
+                    let name = e.file_name();
+                    let name = name.to_string_lossy();
+                    name.starts_with("tenchu-crash-")
+                        && name.ends_with(".json.gz")
+                        && e.file_type().is_ok_and(|t| t.is_file())
+                })
+                .map(|e| e.path())
+                .max()
+        });
+        match path {
+            Some(path) => env.new_string(path.to_string_lossy().as_ref()),
+            None => Ok(jni::objects::JString::null()),
         }
     })
     .resolve::<jni::errors::ThrowRuntimeExAndDefault>()

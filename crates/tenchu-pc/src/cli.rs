@@ -69,16 +69,10 @@ fn run() -> Result<()> {
         return crate::controls::check_controllers(args.get(1).and_then(|s| s.to_str()));
     }
     if args[0] == "inspect-report" && args.len() == 2 {
-        use std::io::Read;
-        let mut bytes = Vec::new();
-        std::fs::File::open(&args[1])
-            .map_err(|e| e.to_string())?
-            .take(16 * 1024 * 1024 + 1)
-            .read_to_end(&mut bytes)
-            .map_err(|e| e.to_string())?;
-        let report = crate::diagnostics::decode(&bytes)?;
+        let report = crate::diagnostics::read(args[1].as_ref())?;
         let summary = serde_json::json!({
             "engine": report["engine"], "build": report["build"], "platform": report["platform"],
+            "crash": report["crash"],
             "session": report["session"], "runtime": report["runtime"],
             "controls": {"backend": report["controls"]["controller_backend"],
                 "available": report["controls"]["controller_backend_available"],
@@ -100,7 +94,7 @@ fn run() -> Result<()> {
     }
     if args[0] == "--help" {
         println!(
-            "tenchu-native play [DISC] [OPTIONS] [--quick] [--record DIRECTORY]\ntenchu-native play-rfd GAME.iso [--quick]\ntenchu-native render-rfd GAME.iso OUTPUT.png\ntenchu-native export-rfd-artwork GAME.iso DIRECTORY\ntenchu-native net-relay [--bind HOST:PORT]\ntenchu-native benchmark DISC [--preset NAME] [--output REPORT.json]\ntenchu-native demo DISC [--clips IDS] [--loop] [--clean]\ntenchu-native demo --list\ntenchu-native replay DISC INPUT.txt [OPTIONS] [--capture OUTPUT.png]\ntenchu-native check-retail DISC UPDATES.ram.gz [UPDATE_LIMIT | --scenario]\ntenchu-native prepare-retail DISC UPDATES.ram.gz ARCHIVE.json REPLAY.json [--scenario]\ntenchu-native record-retail DISC REPLAY.json VIDEO.mp4 [START_FRAME [END_FRAME]]\ntenchu-native inspect-report REPORT.json\ntenchu-native check-controllers [gilrs|sdl|sdl-xinput|sdl-wgi]\ntenchu-native import-t2-moves TENCHU2.cue OUTPUT.t2moves [tatsumaru|wang-xiaohai]\ntenchu-native inspect-t2 TENCHU2.cue\ntenchu-native play-t2 GAISEN.cue TENCHU2.cue [--map ID | --sequence ID] [--guards sword|spear|archer]\ntenchu-native render-t2 GAISEN.cue TENCHU2.cue OUTPUT.png [OPTIONS]\ntenchu-native verify DISC\ntenchu-native inspect DISC [ASSET]\ntenchu-native audit DISC\ntenchu-native render DISC OUTPUT.png [OPTIONS]\ntenchu-native export-assets DISC DIRECTORY [OPTIONS]\ntenchu-native export-interface DISC DIRECTORY\ntenchu-native preview-materials DISC DIRECTORY TEXTURE_IDS [OPTIONS]\ntenchu-native preview-models DISC DIRECTORY MODEL_IDS [OPTIONS] [--outfit normal|armour|alternate] [--background black|grey]\ntenchu-native preview-sprites DISC DIRECTORY SPRITE_INDICES [OPTIONS]\ntenchu-native prepare-web DISC DIRECTORY [--artwork]\n\nStart without arguments to reuse the last verified disc, or choose one if it is unavailable. You can also drag a Gaisen or Japanese Tenchu 2 CUE, or a Return from Darkness Xbox ISO or XISO onto the executable.\nDISC for play or verify: Shinobi Gaisen SLPS-019.01, Tenchu 2 SLPS-030.40 or Return from Darkness Xbox 41560026. Each game needs only its own disc. Keep PlayStation .cue files with their referenced .bin files. CUE/BIN folders and ZIP, TAR, TAR.GZ, TAR.XZ, TAR.ZST archives are accepted and unpacked once into a local cache. Raw .bin/.iso are also accepted. Native play verifies the executable and base artwork hashes.\nOPTIONS: --character rikimaru|ayame --mission 1..10|training --layout 1..3|random --difficulty easy|normal|hard --language english|french|italian|japanese\nplay opens the original menu; F6 opens the quick launcher, or use --quick at launch. F1 opens PC settings. replay reads a recorded session or lines of tick count and hex buttons, and prints a state trace. --record writes a separate input file for each mission attempt.\ninspect lists mission resources; audit validates mission assets and animation; render captures the selected mission after 30 ticks. Explicit TENCHU_SETTINGS applies visual settings to render/replay/record-retail captures."
+            "tenchu-native play [DISC] [OPTIONS] [--quick] [--record DIRECTORY]\ntenchu-native play-rfd GAME.iso [--quick]\ntenchu-native render-rfd GAME.iso OUTPUT.png\ntenchu-native export-rfd-artwork GAME.iso DIRECTORY\ntenchu-native net-relay [--bind HOST:PORT]\ntenchu-native benchmark DISC [--preset NAME] [--output REPORT.json]\ntenchu-native demo DISC [--clips IDS] [--loop] [--clean]\ntenchu-native demo --list\ntenchu-native replay DISC INPUT.txt [OPTIONS] [--capture OUTPUT.png]\ntenchu-native check-retail DISC UPDATES.ram.gz [UPDATE_LIMIT | --scenario]\ntenchu-native prepare-retail DISC UPDATES.ram.gz ARCHIVE.json REPLAY.json [--scenario]\ntenchu-native record-retail DISC REPLAY.json VIDEO.mp4 [START_FRAME [END_FRAME]]\ntenchu-native inspect-report REPORT.json[.gz]\ntenchu-native check-controllers [gilrs|sdl|sdl-xinput|sdl-wgi]\ntenchu-native import-t2-moves TENCHU2.cue OUTPUT.t2moves [tatsumaru|wang-xiaohai]\ntenchu-native inspect-t2 TENCHU2.cue\ntenchu-native play-t2 GAISEN.cue TENCHU2.cue [--map ID | --sequence ID] [--guards sword|spear|archer]\ntenchu-native render-t2 GAISEN.cue TENCHU2.cue OUTPUT.png [OPTIONS]\ntenchu-native verify DISC\ntenchu-native inspect DISC [ASSET]\ntenchu-native audit DISC\ntenchu-native render DISC OUTPUT.png [OPTIONS]\ntenchu-native export-assets DISC DIRECTORY [OPTIONS]\ntenchu-native export-interface DISC DIRECTORY\ntenchu-native preview-materials DISC DIRECTORY TEXTURE_IDS [OPTIONS]\ntenchu-native preview-models DISC DIRECTORY MODEL_IDS [OPTIONS] [--outfit normal|armour|alternate] [--background black|grey]\ntenchu-native preview-sprites DISC DIRECTORY SPRITE_INDICES [OPTIONS]\ntenchu-native prepare-web DISC DIRECTORY [--artwork]\n\nStart without arguments to reuse the last verified disc, or choose one if it is unavailable. You can also drag a Gaisen or Japanese Tenchu 2 CUE, or a Return from Darkness Xbox ISO or XISO onto the executable.\nDISC for play or verify: Shinobi Gaisen SLPS-019.01, Tenchu 2 SLPS-030.40 or Return from Darkness Xbox 41560026. Each game needs only its own disc. Keep PlayStation .cue files with their referenced .bin files. CUE/BIN folders and ZIP, TAR, TAR.GZ, TAR.XZ, TAR.ZST archives are accepted and unpacked once into a local cache. Raw .bin/.iso are also accepted. Native play verifies the executable and base artwork hashes.\nOPTIONS: --character rikimaru|ayame --mission 1..10|training --layout 1..3|random --difficulty easy|normal|hard --language english|french|italian|japanese\nplay opens the original menu; F6 opens the quick launcher, or use --quick at launch. F1 opens PC settings. replay reads a recorded session or lines of tick count and hex buttons, and prints a state trace. --record writes a separate input file for each mission attempt.\ninspect lists mission resources; audit validates mission assets and animation; render captures the selected mission after 30 ticks. Explicit TENCHU_SETTINGS applies visual settings to render/replay/record-retail captures."
         );
         return Ok(());
     }
@@ -577,13 +571,25 @@ fn run() -> Result<()> {
 }
 
 pub fn main() {
+    #[cfg(not(target_os = "android"))]
+    if crate::diagnostics::crash::helper() {
+        return;
+    }
     let first = std::env::args_os().nth(1);
+    let second = std::env::args_os().nth(2);
     let interactive = first.as_ref().is_none_or(|arg| disc_argument(arg))
-        || (first.as_ref().is_some_and(|arg| arg == "play")
-            && std::env::args_os().nth(2).is_none());
-    if let Err(error) = run() {
+        || (first.as_ref().is_some_and(|arg| arg == "play") && second.is_none());
+    let game = interactive
+        || (matches!(
+            first.as_deref().and_then(|s| s.to_str()),
+            Some("play" | "play-t2" | "play-t2-jp" | "play-rfd" | "demo")
+        ) && second.is_some_and(|arg| arg != "--help" && arg != "--list"));
+    let guard = game.then(crate::diagnostics::crash::start).flatten();
+    let result = run();
+    let reported = guard.is_some_and(crate::diagnostics::crash::Run::finish);
+    if let Err(error) = result {
         eprintln!("{error}");
-        if interactive {
+        if interactive && !reported {
             crate::startup::show_error(&error);
         }
         std::process::exit(1);

@@ -39,16 +39,20 @@ public final class LauncherActivity extends Activity {
 
   private static native String prepareArtwork(String root, String path);
 
+  private static native String crashReport(String root, boolean latest);
+
+  private String pendingCrash;
   private LinearLayout content;
   private TextView status;
   private boolean busy;
   private static final int DISC = 10, ARTWORK = 11, TENCHU2 = 12, TENCHU2_ARTWORK = 13;
   private static final int DISC_ARCHIVE = 14, TENCHU2_ARCHIVE = 15;
-  private static final int STARTUP_REPORT = 16, RFD_ARTWORK = 17;
+  private static final int STARTUP_REPORT = 16, RFD_ARTWORK = 17, CRASH_REPORT = 18;
 
   @Override
   public void onCreate(Bundle state) {
     super.onCreate(state);
+    if (state != null) pendingCrash = state.getString("pendingCrash");
     ScrollView scroll = new ScrollView(this);
     content = new LinearLayout(this);
     content.setOrientation(LinearLayout.VERTICAL);
@@ -198,7 +202,7 @@ public final class LauncherActivity extends Activity {
   private void startupReport() {
     new AlertDialog.Builder(this)
         .setTitle("Startup/crash report")
-        .setItems(new String[] {"Save report file…", "Copy report text"},
+        .setItems(new String[] {"Save startup report…", "Copy startup report text", "Save latest game crash report…"},
             (dialog, index) -> {
               if (index == 0) {
                 startActivityForResult(
@@ -207,8 +211,10 @@ public final class LauncherActivity extends Activity {
                         .addCategory(Intent.CATEGORY_OPENABLE)
                         .putExtra(Intent.EXTRA_TITLE, "tenchu-startup-report.json"),
                     STARTUP_REPORT);
-              } else {
+              } else if (index == 1) {
                 StartupReport.copy(this, LIBRARY_ERROR);
+              } else {
+                checkCrash(true);
               }
             }).show();
   }
@@ -217,6 +223,41 @@ public final class LauncherActivity extends Activity {
   public void onResume() {
     super.onResume();
     if (!busy) refresh();
+    if (pendingCrash == null && !getIntent().getBooleanExtra("import-tenchu2", false))
+      checkCrash(false);
+  }
+
+  @Override
+  public void onSaveInstanceState(Bundle state) {
+    state.putString("pendingCrash", pendingCrash);
+    super.onSaveInstanceState(state);
+  }
+
+  private void checkCrash(boolean latest) {
+    if (LIBRARY_ERROR != null) return;
+    new Thread(() -> {
+      String path = crashReport(getFilesDir().getAbsolutePath(), latest);
+      runOnUiThread(() -> {
+        if (isFinishing() || isDestroyed()) return;
+        if (path == null) {
+          if (latest) Toast.makeText(this, "No game crash reports found", Toast.LENGTH_SHORT).show();
+          return;
+        }
+        new AlertDialog.Builder(this)
+            .setTitle(latest ? "Latest crash report" : "Tenchu Native ended unexpectedly")
+            .setMessage("Report saved to\n" + path
+                + "\n\nPlease save a copy and send it to the developer with a description of what happened. It includes settings and recent gameplay inputs. Review it before sharing. Nothing has been uploaded.")
+            .setPositiveButton("Save a copy…", (dialog, which) -> {
+              pendingCrash = path;
+              startActivityForResult(
+                  new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                      .setType("application/gzip")
+                      .addCategory(Intent.CATEGORY_OPENABLE)
+                      .putExtra(Intent.EXTRA_TITLE, new File(path).getName()), CRASH_REPORT);
+            })
+            .setNegativeButton("Close", null).show();
+      });
+    }, "crash-recovery").start();
   }
 
   private void refresh() {
@@ -355,6 +396,18 @@ public final class LauncherActivity extends Activity {
   @Override
   public void onActivityResult(int request, int result, Intent data) {
     super.onActivityResult(request, result, data);
+    if (request == CRASH_REPORT) {
+      String path = pendingCrash;
+      pendingCrash = null;
+      if (path != null && result == RESULT_OK && data != null && data.getData() != null)
+        work("Saving crash report", () -> {
+          try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
+            if (out == null) throw new IOException("Cannot open destination");
+            Files.copy(new File(path).toPath(), out);
+          }
+        });
+      return;
+    }
     if (result != RESULT_OK || data == null || data.getData() == null) {
       if ((request == TENCHU2 || request == TENCHU2_ARCHIVE) && getIntent().getBooleanExtra("import-tenchu2", false)) finish();
       return;

@@ -1,5 +1,56 @@
 # Diagnostic reports
 
+## If the game closes unexpectedly
+
+On desktop, look for a **Tenchu Native — crash report** window. It shows the
+path to a `tenchu-crash-…json.gz` file. Please send the file to the developer
+with the steps you took, which game and mission you were playing and what you
+saw. **Nothing is sent automatically.** Review the contents first. Custom
+names, controller test notes, error messages and stack frames may include
+personal information. You can delete the file after sharing it.
+
+Open the gzip file with an archive utility to read the JSON, or use the same
+command as for F1 reports. No disc is necessary.
+
+```sh
+tenchu-native inspect-report path/to/tenchu-crash-1234567890000-1234.json.gz
+```
+
+Desktop reports are stored in the game's data directory by default.
+
+| System | Folder |
+| --- | --- |
+| Windows | `%APPDATA%\tenchu-native\crash-reports` |
+| Linux | `$XDG_DATA_HOME/tenchu-native/crash-reports` or `~/.local/share/tenchu-native/crash-reports` |
+| macOS | `~/Library/Application Support/tenchu-native/crash-reports` |
+
+Existing installations may use `tenchu-shinobi-gaisen-pc` in place of
+`tenchu-native`. Set `TENCHU_CRASH_DIR` to choose another folder or
+`TENCHU_CRASH_REPORTS=0` to disable automatic desktop recording and the helper.
+
+The desktop game starts a second copy of its own executable that waits on a
+file lock held by this game session. A clean exit removes the temporary
+snapshot. If the game dies, the operating system releases the lock and the
+helper assembles the report. If both processes stop, the next launch checks
+for unfinished reports. A forced quit can also trigger recovery.
+
+- A Rust panic records its message, location, thread and a best-effort
+  backtrace before unwinding. If the game loop returns an error or unwinds
+  with game state available, the game also tries the full F1 export.
+  For returned errors the stack shows where the error reached the game loop.
+- During play, the game samples a smaller snapshot every five seconds and
+  after scene changes, at least 200 ms apart. On native builds a background
+  thread serializes, compresses and replaces the snapshot. If the writer is
+  busy, the game skips the sample. An abrupt exit can leave only this older
+  snapshot, or just startup information if the first frame never ran. An
+  operating system kill or native fault may leave no Rust stack.
+- On [Android](android.md) return to the launcher to save a copy. The startup
+  report may also have a native trace. In a browser, a Rust panic offers a
+  download from the last in-memory sample. Closing the tab or losing the
+  browser process loses that sample.
+
+## Manual reports
+
 When a bug happens, open **F1 → General → Save diagnostic report…**. Desktop
 builds ask where to save; browsers download a `.json` file. Attach that file to
 the bug report with a short description of what happened and what you expected.

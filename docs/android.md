@@ -180,8 +180,15 @@ multisample antialiasing are unavailable. Automatic remains the default.
 Return from Darkness also skips advanced lighting and post-processing if
 the driver cannot render to the floating-point textures those effects use.
 
-**Startup/crash report… → Save report file…** opens Android's Save dialog and
-writes a JSON file to attach to the issue. **Copy report text** remains available,
+If a game ends unexpectedly, return to the launcher. The launcher recovers
+the [game crash report](diagnostics.md) and offers **Save a copy…**. You can
+also choose **Startup/crash report… → Save latest game crash report…**.
+Send the compressed `tenchu-crash-…json.gz` file to the developer with a
+description of what happened. Review it before sharing. The report can contain
+settings, recent gameplay inputs and the full F1 diagnostic report.
+
+For startup or native crashes also use **Startup/crash report… → Save startup
+report…** to save the separate JSON file. **Copy startup report text** remains available,
 but some chat apps and text fields truncate long reports, including the native
 trace. The report collects the build, device/Android version, last
 startup stage, GPU details when available, and Android's recent process-exit

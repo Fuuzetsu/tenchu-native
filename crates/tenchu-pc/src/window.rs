@@ -1062,6 +1062,9 @@ impl ApplicationHandler for Application {
     }
 
     fn window_event(&mut self, events: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
+        if matches!(event, WindowEvent::RedrawRequested) {
+            self.crash_frame();
+        }
         #[cfg(not(target_arch = "wasm32"))]
         if self.native_tenchu2.is_some() {
             self.native_tenchu2_event(events, event);

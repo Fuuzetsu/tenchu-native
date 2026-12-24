@@ -508,6 +508,19 @@ impl Application {
     }
 
     fn redraw(&mut self) -> Result<()> {
+        super::diagnostics::crash_frame(
+            &self.session,
+            &self.transport,
+            &self.settings,
+            &self.store.path,
+            self.paused,
+            self.menu.panel.open,
+            || {
+                self.view.as_ref().map(|v| {
+                    crate::diagnostics::renderer(&v.adapter, &v.window, &v.config, &v.renderer)
+                })
+            },
+        );
         if self.network.is_some() {
             return self.redraw_room();
         }
@@ -1061,7 +1074,7 @@ impl Application {
         Ok(())
     }
 
-    fn diagnostic_report(&self, suspended: bool) -> Result<Vec<u8>> {
+    pub(crate) fn diagnostic_report(&self, suspended: bool) -> Result<Vec<u8>> {
         let mut report = super::diagnostics::report(
             &self.session,
             &self.transport,
@@ -1434,10 +1447,14 @@ fn run_options(
 ) -> Result<()> {
     let mut application = Application::new(session, settings, benchmark, None)?;
     let events = winit::event_loop::EventLoop::new().map_err(|e| e.to_string())?;
-    events
-        .run_app(&mut application)
-        .map_err(|e| e.to_string())?;
-    application.error.map_or(Ok(()), Err)
+    crate::diagnostics::crash::run_app(
+        &mut application,
+        |app| {
+            events.run_app(app).map_err(|e| e.to_string())?;
+            app.error.clone().map_or(Ok(()), Err)
+        },
+        |app| app.diagnostic_report(false),
+    )
 }
 
 impl Application {

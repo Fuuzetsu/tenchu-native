@@ -872,6 +872,7 @@ impl ApplicationHandler for Application {
                     };
                     session.keyboard(key, true, false);
                 }
+                session.crash_frame(|| view.crash_display(session));
                 let start = Instant::now();
                 let mut time = CpuFrame::default();
                 let result = session.update(start, &mut time).and_then(|()| {
@@ -966,6 +967,11 @@ impl Application {
         assert!(session.title());
         view.draw(session, time).unwrap();
         std::sync::Arc::downgrade(&view.window)
+    }
+
+    pub(super) fn crash_report(&self) -> Result<Vec<u8>> {
+        self.session
+            .diagnostic_report(self.view.as_ref().map(|v| v.crash_display(&self.session)))
     }
 
     pub(super) fn switch_error(&mut self, message: String) {

@@ -276,3 +276,27 @@ export function text_result() {
   editedText = "";
   return value;
 }
+
+export function wasm_backtrace() {
+  // Never copy the URL, which may contain the user's local path or a query.
+  return (new Error().stack ?? "").split("\n")
+    .map(line => line.match(/wasm-function\[\d+\]:0x[0-9a-f]+/i)?.[0])
+    .filter(Boolean).slice(0, 96).join("\n");
+}
+
+export function show_crash_report(data) {
+  const dialog = document.createElement("dialog");
+  dialog.style.cssText = "max-width:min(28em,80vw);padding:1.6em;color:#fff;background:#242424;border:1px solid #777;font:16px/1.5 system-ui";
+  const heading = document.createElement("strong");
+  heading.textContent = "Tenchu Native stopped unexpectedly";
+  const message = document.createElement("p");
+  message.textContent = "Download the report and send it to the developer with a description of what happened. It includes settings and recent gameplay inputs. Review it before sharing. Nothing has been uploaded.";
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([data.slice()], {type: "application/gzip"}));
+  link.download = `tenchu-crash-${Date.now()}.json.gz`;
+  link.textContent = "Download " + link.download;
+  link.style.color = "#87dafa";
+  dialog.append(heading, message, link);
+  document.body.append(dialog);
+  dialog.showModal();
+}

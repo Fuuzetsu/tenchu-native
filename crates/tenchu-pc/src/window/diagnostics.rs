@@ -2,7 +2,7 @@ use super::*;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 struct Input {
     tick_before: u64,
     clock_before: i32,
@@ -14,7 +14,7 @@ struct Input {
     strain: i32,
 }
 
-#[derive(Default, Serialize)]
+#[derive(Default, Clone, Serialize)]
 pub(super) struct RecentInputs {
     stage_id: usize,
     #[serde(flatten)]
@@ -42,13 +42,43 @@ impl RecentInputs {
 }
 
 impl Application {
-    pub(super) fn diagnostic_report(&self) -> Result<Vec<u8>> {
+    pub(super) fn crash_frame(&self) {
         #[cfg(not(target_arch = "wasm32"))]
-        if self.native_tenchu2.is_some() {
-            return self.native_diagnostic_report();
+        if let Some(native) = &self.native_tenchu2 {
+            crate::tenchu2::native::diagnostics::crash_frame(
+                &native.playback,
+                &native.transport,
+                &self.settings,
+                &self.settings_store.path,
+                self.paused,
+                native.menu.panel.open,
+                || self.view.as_ref().map(View::diagnostic_snapshot),
+            );
+            return;
         }
         let game = &self.campaign.game;
-        let screen = match self.campaign.screen {
+        let stage = game.mission.stage.id;
+        let screen = self.screen_name();
+        crate::diagnostics::crash::frame(
+            ("gaisen", stage, screen, self.paused, self.menu.open),
+            game.tick,
+            &self.settings,
+            &self.settings_store.path,
+            || {
+                let player = game.player();
+                let state = json!({"engine":"gaisen","renderer":self.view.as_ref().map(View::diagnostic_snapshot),
+                    "session":{"stage_id":stage,"mission":self.campaign.options.mission,"character":self.campaign.options.character,
+                        "difficulty":self.campaign.options.difficulty.name(),"layout":self.campaign.options.layout,"starting_seed":self.campaign.seed},
+                    "runtime":{"screen":screen,"paused":self.paused,"menu_open":self.menu.open,"focused":self.focused,"online":self.multiplayer.client.is_some()},
+                    "game":{"tick":game.tick,"rng":game.random.seed,"clock":game.clock,"player_position":player.position.to_array(),
+                        "player_health":player.health,"alert":game.intelligence.alert,"strain":game.intelligence.strain}});
+                (state, self.recent_inputs.clone())
+            },
+        );
+    }
+
+    fn screen_name(&self) -> &'static str {
+        match self.campaign.screen {
             Screen::Frontend => "frontend",
             Screen::Launcher => "launcher",
             Screen::Inventory(_) => "inventory",
@@ -58,7 +88,16 @@ impl Application {
             Screen::GameOver => "game_over",
             Screen::Ending(_) => "ending",
             Screen::Complete => "complete",
-        };
+        }
+    }
+
+    pub(super) fn diagnostic_report(&self) -> Result<Vec<u8>> {
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.native_tenchu2.is_some() {
+            return self.native_diagnostic_report();
+        }
+        let game = &self.campaign.game;
+        let screen = self.screen_name();
         let mut report = crate::diagnostics::report(&self.settings, &self.debug, &self.controls);
         let details = json!({
             "network": self.multiplayer.status(),

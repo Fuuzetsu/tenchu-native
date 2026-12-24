@@ -1,3 +1,4 @@
+pub(crate) mod crash;
 mod environment;
 mod recent;
 mod report;
@@ -128,7 +129,7 @@ pub fn game(game: &Game) -> Value {
     })
 }
 
-pub fn encode(mut report: Value, paths: &[String]) -> Result<Vec<u8>> {
+fn redact_paths(report: &mut Value, paths: &[String]) {
     fn redact(value: &mut Value, paths: &[String]) {
         match value {
             Value::String(text) => {
@@ -150,17 +151,52 @@ pub fn encode(mut report: Value, paths: &[String]) -> Result<Vec<u8>> {
             _ => (),
         }
     }
-    redact(&mut report, paths);
+    redact(report, paths);
+}
+
+pub fn encode(mut report: Value, paths: &[String]) -> Result<Vec<u8>> {
+    redact_paths(&mut report, paths);
     let mut bytes = serde_json::to_vec_pretty(&report).map_err(|e| e.to_string())?;
     bytes.push(b'\n');
     Ok(bytes)
 }
 
 #[cfg(any(test, not(target_arch = "wasm32")))]
+const MAX_BYTES: usize = 16 * 1024 * 1024;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn read(path: &std::path::Path) -> Result<Value> {
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)
+        .map_err(|e| e.to_string())?
+        .take(MAX_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| e.to_string())?;
+    decode(&bytes)
+}
+
+#[cfg(any(test, not(target_arch = "wasm32")))]
 pub fn decode(bytes: &[u8]) -> Result<Value> {
-    if bytes.len() > 16 * 1024 * 1024 {
+    if bytes.len() > MAX_BYTES {
         return Err("Diagnostic report exceeds 16 MiB".into());
     }
+    let expanded;
+    let bytes = if bytes.starts_with(&[0x1f, 0x8b]) {
+        use std::io::Read;
+        let mut body = Vec::new();
+        flate2::read::GzDecoder::new(bytes)
+            .take(MAX_BYTES as u64 + 1)
+            .read_to_end(&mut body)
+            .map_err(|e| format!("Invalid gzip report: {e}"))?;
+        if body.len() > MAX_BYTES {
+            return Err("Diagnostic report exceeds 16 MiB".into());
+        }
+        expanded = body;
+        &expanded[..]
+    } else {
+        bytes
+    };
     let report: Value =
         serde_json::from_slice(bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes))
             .map_err(|e| format!("Invalid diagnostic JSON: {e}"))?;
@@ -196,6 +232,20 @@ mod tests {
         );
         assert!(decode(br#"{"format":"tenchu-diagnostic-report","schema_version":2}"#).is_err());
         assert!(decode(b"not json").is_err());
+    }
+
+    #[test]
+    fn compressed_reports_reject_truncation_and_excess_output() {
+        use std::io::Write;
+        let mut gzip = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+        let chunk = [b' '; 16384];
+        for _ in 0..MAX_BYTES / chunk.len() {
+            gzip.write_all(&chunk).unwrap();
+        }
+        gzip.write_all(b" ").unwrap();
+        let compressed = gzip.finish().unwrap();
+        assert!(decode(&compressed).unwrap_err().contains("16 MiB"));
+        assert!(decode(&compressed[..8]).unwrap_err().contains("gzip"));
     }
 
     #[test]

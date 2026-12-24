@@ -487,6 +487,19 @@ pub(crate) fn render(disc: Disc, path: &Path) -> Result<()> {
 }
 
 impl View {
+    pub(super) fn crash_display(&self, session: &Session) -> serde_json::Value {
+        let size = [self.config.width, self.config.height];
+        crate::diagnostics::display(
+            &self.adapter,
+            &self.window,
+            &self.config,
+            Drawing::resolution(
+                viewport(size, widescreen(&session.game, &session.settings)),
+                session.settings.retro,
+            ),
+            &self.gpu.samples,
+        )
+    }
     pub async fn new(events: &ActiveEventLoop, settings: &Settings) -> Result<Self> {
         let window = Arc::new(
             events

@@ -1,7 +1,7 @@
 use serde::Serialize;
 use std::collections::VecDeque;
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct Recent<T> {
     scene: Option<u64>,
     #[serde(skip)]

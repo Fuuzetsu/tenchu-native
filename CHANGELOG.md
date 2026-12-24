@@ -5,6 +5,15 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Tenchu Native now saves local, compressed crash reports for all three games.
+  Desktop shows the report path after an unexpected exit. Android offers a
+  copy in the launcher, and browser builds offer a download on a Rust panic.
+  Nothing is uploaded automatically.
+- Reports include the build, platform, recent game state and settings when
+  available. Rust panics can include the failing thread's backtrace and a full
+  F1 report. A background writer keeps a smaller recovery snapshot for abrupt
+  exits. `inspect-report` now accepts both plain and gzip-compressed JSON.
+
 ## 0.74.0 — 2026-12-24
 
 - Under **Settings → General → Touch controls**, choose compact Xbox buttons or PlayStation symbols in any game. Classic remains the default. Changing style keeps touch areas and button assignments intact.

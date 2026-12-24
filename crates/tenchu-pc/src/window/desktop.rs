@@ -147,23 +147,31 @@ impl Current {
             current: self,
             proxy: event_loop.create_proxy(),
         };
-        event_loop
-            .run_app(&mut desktop)
-            .map_err(|e| e.to_string())?;
-        let error = match desktop.current {
-            Self::Gaisen(mut app) => {
-                app.finish_recording();
-                let error = app.error.take();
-                if let Some(entry) = app.tenchu2.remove_on_exit.take() {
-                    drop(app);
-                    entry.remove()?;
-                }
-                error
+        let result = crate::diagnostics::crash::run_app(
+            &mut desktop,
+            |desktop| {
+                event_loop.run_app(desktop).map_err(|e| e.to_string())?;
+                let error = match &desktop.current {
+                    Self::Gaisen(app) => &app.error,
+                    Self::Darkness(app) => &app.error,
+                    Self::Tenchu2(app) => &app.error,
+                };
+                error.clone().map_or(Ok(()), Err)
+            },
+            |desktop| match &desktop.current {
+                Self::Gaisen(app) => app.diagnostic_report(),
+                Self::Darkness(app) => app.crash_report(),
+                Self::Tenchu2(app) => app.diagnostic_report(false),
+            },
+        );
+        if let Self::Gaisen(mut app) = desktop.current {
+            app.finish_recording();
+            if let Some(entry) = app.tenchu2.remove_on_exit.take() {
+                drop(app);
+                entry.remove()?;
             }
-            Self::Darkness(app) => app.error,
-            Self::Tenchu2(app) => app.error,
-        };
-        error.map_or(Ok(()), Err)
+        }
+        result
     }
 }
 

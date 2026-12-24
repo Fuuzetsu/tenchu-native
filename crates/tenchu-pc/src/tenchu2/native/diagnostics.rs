@@ -13,7 +13,7 @@ use tenchu_core::{
     tenchu2::{actor::State, ai::status::Ki, world::World},
 };
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct Input {
     tick_before: i64,
     random: Random,
@@ -23,7 +23,7 @@ pub struct Input {
     observing_death: bool,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 struct Player {
     position: Position,
     health: i16,
@@ -115,6 +115,53 @@ fn world(w: &World) -> Value {
         "effect_count": w.effects.entries.len(), "scene_models": w.scene.models.len(),
         "colliders": w.collision.slots(), "triggers": w.environment.triggers,
     })
+}
+
+pub(crate) fn crash_frame(
+    playback: &Playback<impl ReadAt>,
+    transport: &Transport,
+    settings: &Settings,
+    store: &std::path::Path,
+    paused: bool,
+    menu: bool,
+    renderer: impl FnOnce() -> Option<Value>,
+) {
+    let tick = playback.content.tick();
+    crate::diagnostics::crash::frame(
+        (
+            "tenchu2-jp",
+            playback.generation,
+            std::mem::discriminant(&playback.content),
+            paused,
+            menu,
+        ),
+        tick.max(0) as u64,
+        settings,
+        store,
+        || {
+            let run = &playback.run;
+            let screen = match playback.content {
+                Content::Gameplay(_) => "playing",
+                Content::Story { .. } => "story",
+                Content::Title(_) => "title",
+                Content::MissionSelection(_) => "mission-selection",
+                Content::Equipment(_) => "equipment",
+                Content::Movie(_) | Content::TitleMovie { .. } => "movie",
+                Content::Prologue(_) => "prologue",
+                Content::Introduction(_) => "introduction",
+                Content::Results(_) => "results",
+                Content::Failed(_) => "failed",
+                Content::Complete => "complete",
+            };
+            (
+                json!({"engine":"tenchu2-jp","renderer":renderer(),
+                "session":{"sequence":run.sequence,"hero":run.hero,"mission":run.mission,"difficulty":run.difficulty,
+                    "generation":playback.generation,"random":run.random},
+                "runtime":{"screen":screen,"tick":tick,"paused":paused,"menu_open":menu,"death_hold":playback.death.waiting()}}),
+                transport.recent.clone(),
+            )
+        },
+    );
 }
 
 pub fn report(

@@ -3,7 +3,7 @@ use crate::diagnostics::{self, Recent, Save};
 use serde_json::json;
 use tenchu_rfd::{Pad, State};
 
-#[derive(serde::Serialize)]
+#[derive(Clone, serde::Serialize)]
 struct Input {
     tick_before: u32,
     rng: u32,
@@ -44,6 +44,31 @@ impl Reports {
 }
 
 impl Session {
+    pub(super) fn crash_frame(&self, renderer: impl FnOnce() -> serde_json::Value) {
+        let state = self.game.state();
+        diagnostics::crash::frame(
+            (
+                "tenchu-rfd",
+                state.stage,
+                state.mode,
+                self.paused,
+                self.panel.open,
+                self.launcher,
+            ),
+            u64::from(state.total),
+            &self.settings,
+            &self.store.path,
+            || {
+                (
+                    json!({"engine":"tenchu-rfd","renderer":renderer(),
+                    "game":{"state":state},
+                    "runtime":{"menu_open":self.panel.open,"paused":self.paused,"focused":self.focused,"fps":self.fps,
+                        "launcher":self.launcher,"practice":self.quick.practicing,"online":self.multiplayer.active()}}),
+                    self.reports.recent.clone(),
+                )
+            },
+        );
+    }
     pub(super) fn diagnostic_report(&self, renderer: Option<serde_json::Value>) -> Result<Vec<u8>> {
         let mut report = diagnostics::report(&self.settings, &self.debug, &self.controls);
         report["engine"] = json!("tenchu-rfd");

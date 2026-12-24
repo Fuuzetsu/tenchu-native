@@ -2,14 +2,18 @@ use crate::{controls::Controls, debug::Debug, settings::Settings};
 use serde_json::{Value, json};
 use tenchu_assets::Result;
 
-pub fn report(settings: &Settings, debug: &Debug, controls: &Controls) -> Value {
-    let mut settings = serde_json::to_value(settings).expect("serializable settings");
+pub(super) fn settings_value(settings: &Settings) -> Value {
+    let mut settings = serde_json::to_value(settings).unwrap_or_default();
     if settings["model_directory"]
         .as_str()
         .is_some_and(|s| !s.is_empty())
     {
         settings["model_directory"] = "<redacted>".into();
     }
+    settings
+}
+
+pub fn report(settings: &Settings, debug: &Debug, controls: &Controls) -> Value {
     json!({
         "format": super::FORMAT, "schema_version": super::VERSION,
         "created_unix_ms": web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).ok().map(|d| d.as_millis() as u64),
@@ -18,7 +22,7 @@ pub fn report(settings: &Settings, debug: &Debug, controls: &Controls) -> Value 
             "Snapshot and recent inputs are diagnostic context, not a restorable savestate or complete replay.",
             "Game positions use original integer coordinates. See input_encoding for pad bitmasks. Timings are milliseconds.",
             "Personal path roots are redacted. Review custom names and errors before sharing. Nothing is uploaded automatically."],
-        "settings": settings, "debug": debug_settings(debug),
+        "settings": settings_value(settings), "debug": debug_settings(debug),
         "controls": controls.diagnostic_settings(),
     })
 }
@@ -46,10 +50,25 @@ pub fn finish(
     settings: &Settings,
     store: Option<&std::path::Path>,
 ) -> Result<Vec<u8>> {
-    let mut paths = vec![settings.model_directory.clone()];
-    if let Some(store) = store {
-        paths.push(store.to_string_lossy().into_owned());
-    }
+    let directories = store.map(std::path::Path::to_owned).into_iter();
+    #[cfg(not(target_arch = "wasm32"))]
+    let directories = directories.chain(crate::visuals::pack::configured_root());
+    crate::diagnostics::encode(
+        report,
+        &paths(settings.model_directory.clone(), directories),
+    )
+}
+
+pub(super) fn paths(
+    model_directory: String,
+    directories: impl IntoIterator<Item = std::path::PathBuf>,
+) -> Vec<String> {
+    let mut paths = vec![model_directory];
+    paths.extend(
+        directories
+            .into_iter()
+            .map(|path| path.to_string_lossy().into_owned()),
+    );
     #[cfg(not(target_arch = "wasm32"))]
     {
         for key in [
@@ -66,16 +85,11 @@ pub fn finish(
                 paths.push(path.to_string_lossy().into_owned());
             }
         }
-        for path in [
-            std::env::current_dir().ok(),
-            crate::visuals::pack::configured_root(),
-        ]
-        .into_iter()
-        .flatten()
-        {
+        if let Ok(path) = std::env::current_dir() {
             paths.push(path.to_string_lossy().into_owned());
         }
     }
     paths.sort_by_key(|p| std::cmp::Reverse(p.len()));
-    crate::diagnostics::encode(report, &paths)
+    paths.dedup();
+    paths
 }

@@ -3,7 +3,14 @@
 use super::{Assets, World, controls::Controls};
 use crate::{
     Result,
-    tenchu2::{camera::Camera, horizontal_distance, items::aim::Aim, physics::Water},
+    tenchu2::{
+        ai::{runtime::System, sight},
+        camera::Camera,
+        collision::Cover,
+        horizontal_distance,
+        items::aim::Aim,
+        physics::Water,
+    },
 };
 use std::mem::swap;
 
@@ -12,6 +19,8 @@ pub struct Partner {
     pub index: usize,
     pub(super) detected_player: usize,
     controls: Controls,
+    cover: Cover,
+    player_held: u16,
     camera: Camera,
     aim: Aim,
     held: Option<u8>,
@@ -22,6 +31,15 @@ pub struct Partner {
 }
 
 impl Partner {
+    pub fn perception(&self) -> (&Cover, u16) {
+        (&self.cover, self.player_held)
+    }
+
+    pub(super) fn swap_perception(&mut self, ai: &mut System) {
+        swap(&mut ai.cover, &mut self.cover);
+        swap(&mut ai.global.player_held, &mut self.player_held);
+    }
+
     pub(super) fn show_spotter(&mut self, index: usize, camera: &Camera) {
         self.controls.camera_actor = index;
         self.camera = camera.clone();
@@ -47,6 +65,8 @@ impl World {
         self.partner = Some(Box::new(Partner {
             index,
             detected_player: self.player,
+            cover: self.ai.cover.clone(),
+            player_held: 0,
             controls: Controls {
                 camera_actor: index,
                 ..self.controls.clone()
@@ -90,26 +110,97 @@ impl World {
         current.into_iter().chain(other)
     }
 
-    pub(super) fn follows_partner(&self, index: usize, assets: &Assets) -> bool {
-        let Some(partner) = &self.partner else {
-            return false;
+    // Probe without changing the real guard's sight history, the cover cache or
+    // the terrain cursor. Its ordinary AI update commits just one observation.
+    fn player_sight(&self, index: usize, player: usize, assets: &Assets) -> Result<u8> {
+        use sight::{Body, Visibility};
+        let agent = &self.actors[index];
+        let actor = &agent.actor;
+        let target = &self.actors[player].actor;
+        let body = Body::from(target);
+        let mut cover = if player == 0 {
+            self.ai.cover.clone()
+        } else {
+            self.partner.as_ref().unwrap().cover.clone()
         };
-        if index == 0 || index == partner.index {
-            return index == partner.index;
+        let range_percent = self.ai.exposure.adjust(
+            target.sight_percent(self.ai.sight_percent),
+            actor.position,
+            target.position,
+        );
+        let result = agent.sight.clone().check(
+            &sight::Observer::new(actor, agent.slot, agent.sight_range, &assets.resources)?,
+            Some(&body),
+            &mut sight::Context {
+                tick: self.tick,
+                player_position: body.position,
+                player_yaw: body.yaw,
+                script_mode: self.script,
+                range_percent,
+                hidden: self.ai.ignore_player,
+                terrain: &self.terrain,
+                math: &assets.resources.math,
+                near_object: &mut || {
+                    cover
+                        .check(&self.collision, body.position, self.tick as i32)
+                        .is_some()
+                },
+            },
+            &mut self.ai.ranges.clone(),
+            &mut self.cursor.clone(),
+        )?;
+        Ok(match result {
+            Visibility::Recognized => 2,
+            Visibility::Suspicious => 1,
+            _ => 0,
+        })
+    }
+
+    pub(super) fn follows_partner(&mut self, index: usize, assets: &Assets) -> Result<bool> {
+        use crate::tenchu2::actor::State;
+        let Some(partner) = &self.partner else {
+            return Ok(false);
+        };
+        let second = partner.index;
+        if index == 0 || index == second {
+            return Ok(index == second);
         }
-        let actor = &self.actors[index].actor;
-        let other = &self.actors[partner.index].actor;
+        let agent = &self.actors[index];
+        let actor = &agent.actor;
+        let other = &self.actors[second].actor;
         let lead = &self.actors[0].actor;
-        if lead.health <= 0 || other.health <= 0 {
-            return other.health > 0;
-        }
         if let Some(target) = actor.target
-            && (target == 0 || target == partner.index)
+            && (target == 0 || target == second)
         {
-            return target == partner.index;
+            // Keep the current target on ties and during paired actions. Do not
+            // override a script, a bait item or another non-player target.
+            if self.script == 0
+                && actor.flags & 0x10 != 0
+                && actor.health > 0
+                && !matches!(
+                    actor.state,
+                    State::Attack | State::Special | State::Hurt | State::Dead
+                )
+                && (self.actors[target].actor.health <= 0
+                    || sight::scheduled(self.tick, agent.slot))
+            {
+                let alternative = if target == 0 { second } else { 0 };
+                if self.actors[alternative].actor.health > 0
+                    && (self.actors[target].actor.health <= 0
+                        || self.player_sight(index, target, assets)?
+                            < self.player_sight(index, alternative, assets)?)
+                {
+                    self.actors[index].actor.target = Some(alternative);
+                    return Ok(alternative == second);
+                }
+            }
+            return Ok(target == second);
+        }
+        if lead.health <= 0 || other.health <= 0 {
+            return Ok(other.health > 0);
         }
         let distance =
             |position| horizontal_distance(actor.position, position, &assets.resources.math);
-        distance(other.position) < distance(lead.position)
+        Ok(distance(other.position) < distance(lead.position))
     }
 }

@@ -160,6 +160,7 @@ fn native_ai_runtime_matches_source() {
                         index,
                         &mut agents,
                         &mut Frame {
+                            secondary_player: false,
                             player: 0,
                             map,
                             sequence: 4,

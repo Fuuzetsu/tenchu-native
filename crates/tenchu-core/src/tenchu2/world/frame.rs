@@ -222,7 +222,7 @@ impl World {
             if self.actors[index].actor.flags & 8 != 0 {
                 continue;
             }
-            let partner = self.follows_partner(index, assets);
+            let partner = self.follows_partner(index, assets)?;
             if partner {
                 self.swap_hero();
             }

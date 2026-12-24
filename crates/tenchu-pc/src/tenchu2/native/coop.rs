@@ -111,6 +111,7 @@ impl Match {
             &world.random,
             &world.actors,
             &world.ai,
+            world.partner.as_ref().map(|p| p.perception()),
             &world.mission,
             &world.items.entries,
             &world.statistics,

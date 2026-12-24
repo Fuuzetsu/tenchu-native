@@ -140,11 +140,18 @@ impl World {
             None
         };
         let detections = self.ai.detections;
+        // The local camera may follow either hero between ticks. Keep the AI
+        // in pad order except while it reads the partner's input and cover.
+        let mut partner = self.partner.as_mut().filter(|p| p.index == self.player);
+        if let Some(p) = &mut partner {
+            p.swap_perception(&mut self.ai);
+        }
         let held = self.ai.update(
             index,
             &mut self.actors,
             &mut runtime::Frame {
                 player: self.player,
+                secondary_player: partner.is_some() && index == self.player,
                 map: self.map,
                 sequence: self.sequence,
                 script: self.script,
@@ -161,7 +168,11 @@ impl World {
                 random: &mut self.random,
                 events,
             },
-        )?;
+        );
+        if let Some(p) = partner {
+            p.swap_perception(&mut self.ai);
+        }
+        let held = held?;
         // The guard can change targets before the mission director checks the alarm.
         if self.ai.detections != detections
             && let Some(partner) = &mut self.partner

@@ -169,6 +169,7 @@ impl System {
         let scene = entry::Scene {
             actor: index,
             player: frame.player,
+            secondary_player: frame.secondary_player,
             player_health,
             player_position: player_body.position,
             tick: frame.tick,
@@ -299,6 +300,7 @@ impl System {
 
 pub struct Frame<'a, E> {
     pub player: usize,
+    pub secondary_player: bool,
     pub map: usize,
     pub sequence: u16,
     pub script: u16,
@@ -537,18 +539,7 @@ impl<E: Events> entry::Reactions for Reactions<'_, '_, E> {
         c.target = target.map(combat::Target::from);
         let target = target.map(Body::from);
         *c.visibility = c.sight.check(
-            &sight::Observer {
-                body: Body::from(&*c.actor),
-                kind: c.actor.kind,
-                slot: self.scene.slot,
-                weapon: c
-                    .resources
-                    .registry
-                    .actor(c.actor.kind)
-                    .ok_or("Missing Tenchu 2 sight actor")?
-                    .weapon,
-                range: self.sight_range,
-            },
+            &sight::Observer::new(c.actor, self.scene.slot, self.sight_range, c.resources)?,
             target.as_ref(),
             &mut sight::Context {
                 tick: self.scene.tick,

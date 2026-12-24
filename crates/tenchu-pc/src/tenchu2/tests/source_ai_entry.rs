@@ -181,6 +181,7 @@ fn native_ai_entry_matches_source() {
             rotation_phase: int("phase") as i16,
         };
         let scene = Scene {
+            secondary_player: false,
             actor: 1,
             player: if boolean("is_player") { 1 } else { 2 },
             player_health: int("player_health") as i16,

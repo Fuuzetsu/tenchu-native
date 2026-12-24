@@ -2,7 +2,10 @@ use super::direction;
 use crate::{
     Result,
     math::{Math, Position},
-    tenchu2::{actor::State, terrain},
+    tenchu2::{
+        actor::{Actor, Resources, State},
+        terrain,
+    },
 };
 use serde::{Deserialize, Serialize};
 use tenchu_assets::tenchu2::collision::Collision;
@@ -81,6 +84,26 @@ pub struct Observer {
     pub slot: i16,
     pub weapon: i16,
     pub range: i16,
+}
+
+impl Observer {
+    pub(crate) fn new(actor: &Actor, slot: i16, range: i16, resources: &Resources) -> Result<Self> {
+        Ok(Self {
+            body: Body::from(actor),
+            kind: actor.kind,
+            slot,
+            weapon: resources
+                .registry
+                .actor(actor.kind)
+                .ok_or("Missing Tenchu 2 sight actor")?
+                .weapon,
+            range,
+        })
+    }
+}
+
+pub(crate) fn scheduled(tick: u32, slot: i16) -> bool {
+    tick.wrapping_add(slot as u32) & 31 == 0
 }
 
 pub struct Context<'a> {
@@ -169,7 +192,7 @@ impl Sight {
                 "Never noticed enabled",
             ));
         }
-        if world.tick.wrapping_add(observer.slot as u32) & 31 != 0
+        if !scheduled(world.tick, observer.slot)
             || observer.body.state == State::Ledge
             || matches!(target.action, 0x804 | 0x400)
             || (target.action == 0x702 && delta.y > 0)

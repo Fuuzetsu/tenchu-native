@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Tenchu 2 co-op guards can spot a visible partner even when their current
+  target is out of sight. Player 2 no longer clears the shared Ki meter or
+  makes alerts expire twice as fast.
+
 ## 0.70.2 — 2026-12-24
 
 - In Shinobi Gaisen multiplayer, doors and pitfalls stay active near any

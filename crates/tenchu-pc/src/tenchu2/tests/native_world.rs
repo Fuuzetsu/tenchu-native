@@ -2453,6 +2453,7 @@ fn coop_detection_shows_both_players_the_guard_facing_the_spotted_hero() -> Resu
         world.script = 0;
         world.enable_coop(&assets)?;
         let p2 = world.partner.as_ref().unwrap().index;
+        world.script_hidden.extend((1..p2).filter(|&i| i != guard));
         let seen = [0, p2][slot];
         for actor in [0, p2] {
             let a = &mut world.actors[actor].actor;
@@ -2466,7 +2467,8 @@ fn coop_detection_shows_both_players_the_guard_facing_the_spotted_hero() -> Resu
         agent.actor.previous = Position::ZERO;
         agent.actor.rotation.y = 0;
         agent.actor.flags = 0x10;
-        agent.actor.target = Some(seen);
+        // A normal guard starts with Player 1 as its target, even if only P2 is visible.
+        agent.actor.target = Some(0);
         agent
             .behavior
             .assign(0x1125, world.map, world.difficulty, &mut world.random)?;
@@ -2498,5 +2500,40 @@ fn coop_detection_shows_both_players_the_guard_facing_the_spotted_hero() -> Resu
         world.swap_hero();
         assert_eq!(world.controls.camera_actor, guard);
     }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires Japanese TENCHU2_DISC"]
+fn coop_ki_and_alert_follow_one_shared_guard_update_per_tick() -> Result<()> {
+    use tenchu_core::tenchu2::ai::status::Ki;
+    let (mut world, mut assets, guard) = fixture();
+    world.tick = 0;
+    world.script = 0;
+    world.enable_coop(&assets)?;
+    let p2 = world.partner.as_ref().unwrap().index;
+    let mut events = Recorded::default();
+    world.script_hidden.extend(1..p2);
+    world.actors[guard].actor.flags |= 8;
+    world.ai.global.perception.alert.remaining = 30;
+    world.step([0, ATTACK], &mut assets, &mut events)?;
+    assert_eq!(world.ai.global.perception.alert.remaining, 29);
+    world.ai.global.perception.alert.remaining = 0;
+    world.actors[p2].actor.position = Position::new(2400, 0, 1900);
+    world.actors[p2].actor.previous = world.actors[p2].actor.position;
+    world.publish(p2, &assets);
+    let agent = &mut world.actors[guard];
+    agent.actor.flags = 0x10;
+    agent.actor.target = Some(0);
+    agent
+        .behavior
+        .assign(0x1125, world.map, world.difficulty, &mut world.random)?;
+    world.step([0; 2], &mut assets, &mut events)?;
+    let radar = world.ai.global.radar;
+    assert_ne!(radar, Ki::Clear);
+    world.actors[guard].actor.flags |= 8;
+    world.step([0; 2], &mut assets, &mut events)?;
+    assert_eq!(world.ai.global.previous_radar, radar);
+    assert_eq!(world.ai.global.radar, Ki::Clear);
     Ok(())
 }

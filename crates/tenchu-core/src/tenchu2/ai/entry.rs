@@ -31,6 +31,7 @@ impl Default for Global {
 pub struct Scene {
     pub actor: usize,
     pub player: usize,
+    pub secondary_player: bool,
     pub player_health: i16,
     pub player_position: Position,
     pub tick: u32,
@@ -75,10 +76,12 @@ pub fn update(
     c.observed_flags = c.actor.flags;
     let base_flags = c.observed_flags & !0x83;
     if player {
-        global.previous_radar = global.radar;
-        global.radar = Ki::Clear;
-        global.perception.nearest_distance = i32::MAX;
-        global.rotation_phase = 0;
+        if !scene.secondary_player {
+            global.previous_radar = global.radar;
+            global.radar = Ki::Clear;
+            global.perception.nearest_distance = i32::MAX;
+            global.rotation_phase = 0;
+        }
     } else if local_alert_only(c.actor.kind) && scene.map != 0 {
         if c.actor.health == 0 {
             return Ok(complete(c, 0));
@@ -163,7 +166,7 @@ pub fn update(
         return Ok(complete(c, held));
     }
     if c.observed_flags & 0x10 == 0 {
-        if player {
+        if player && !scene.secondary_player {
             global.perception.alert.advance();
         }
         let mut held = 0;

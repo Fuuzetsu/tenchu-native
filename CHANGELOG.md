@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.77.0 — 2026-12-25
+
 - **Level Studio → Projects → OBJ maps · T1 / T2 / T3** on desktop can
   export visible terrain, PNG textures, UVs, vertex colours and a separate
   collision mesh. Import a new OBJ map or replace terrain while keeping

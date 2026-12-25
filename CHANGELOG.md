@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.75.2 — 2026-12-25
+
 - Blood takes less space in rewind history and savestates. This helps keep
   rewind available during long fights with high blood settings. Open older
   savestates and rewind recordings with the game version that created them.

@@ -333,7 +333,7 @@ fn two_devices_share_both_split_screen_modes_and_restore_solo_games() -> Result<
     custom.waves[0].enemies = vec![Enemy::new(46); 3];
     custom.waves[0].enemies[2].hp = Some(345);
     custom.waves[0].scale.hp = 200;
-    custom.waves[1].enemies = vec![Enemy::new(33)];
+    custom.waves[1].enemies = vec![Enemy::new(70)];
     for (stage, direct, waves) in [(23, false, None), (13, false, None)]
         .into_iter()
         .chain(tenchu_rfd::campaign::MULTIPLAYER_STAGES[0].map(|id| (id, true, None)))
@@ -404,7 +404,9 @@ fn two_devices_share_both_split_screen_modes_and_restore_solo_games() -> Result<
                 } else {
                     Duration::from_nanos(16_666_667)
                 };
-                session.network_tick(elapsed, pad)?;
+                session.network_tick(elapsed, pad).map_err(|e| {
+                    format!("Stage {stage} start, player {slot}, frames {ticks:?}: {e}")
+                })?;
                 if let Some(pair) = &session.multiplayer.client.as_ref().unwrap().pair {
                     ticks[slot] = pair.frame() as usize;
                     assert!(ticks[slot] < 2900, "{:?}", session.game.state());
@@ -436,7 +438,9 @@ fn two_devices_share_both_split_screen_modes_and_restore_solo_games() -> Result<
                     assert_eq!(session.game.actors()[2].maximum, 690.);
                 }
             }
-            check_wave_and_verdict(&mut sessions, deadline, waves.is_some())?;
+            check_wave_and_verdict(&mut sessions, deadline, waves.is_some()).map_err(|e| {
+                format!("Stage {stage} verdict (custom = {}): {e}", waves.is_some())
+            })?;
         } else {
             sessions[1].room_action(Event::Lobby);
         }
@@ -457,7 +461,9 @@ fn two_devices_share_both_split_screen_modes_and_restore_solo_games() -> Result<
                 } else {
                     Duration::ZERO
                 };
-                session.network_tick(elapsed, pad)?;
+                session.network_tick(elapsed, pad).map_err(|e| {
+                    format!("Stage {stage} exit, player {slot}, tick {result_ticks}: {e}")
+                })?;
             }
             result_ticks += 1;
             std::thread::sleep(Duration::from_millis(1));
@@ -488,6 +494,8 @@ fn check_wave_and_verdict(
         for (slot, session) in sessions.iter_mut().enumerate() {
             let state = session.game.state();
             if state.mode == 11 {
+                // Keep exchanging packets while the second client reaches the result.
+                session.network_tick(Duration::ZERO, Pad::default())?;
                 continue;
             }
             if state.mode == 5

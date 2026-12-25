@@ -1,10 +1,13 @@
-use super::{GOLD, Row};
+use super::{
+    super::{Game, cast::Cast},
+    GOLD, Row,
+};
 use crate::{
     storage::{self, UserFile},
     window::multiplayer::waves as share,
 };
 use egui::{Button, DragValue, Ui};
-use std::{io::Read, path::Path};
+use std::{collections::BTreeMap, io::Read, path::Path};
 use tenchu_assets::{Result, darkness::waves::*};
 
 #[derive(Default)]
@@ -12,6 +15,7 @@ pub(super) struct Editor {
     pub open: bool,
     pub mission: Mission,
     current: usize,
+    portraits: Portraits,
     code: String,
     message: Option<Result<String>>,
 }
@@ -46,7 +50,74 @@ fn value(ui: &mut Ui, label: &str, value: &mut Option<u16>, initial: u16, min: u
     }
 }
 
-fn members(ui: &mut Ui, wave: &mut Wave, room: bool) {
+#[derive(Default)]
+struct Portraits(BTreeMap<u8, Result<egui::TextureHandle>>);
+
+impl Portraits {
+    fn show(&mut self, ui: &mut Ui, game: &Game, kind: u8, size: egui::Vec2, zoom: egui::Id) {
+        let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+        if !ui.is_rect_visible(rect) {
+            return;
+        }
+        let portrait = self.0.entry(kind).or_insert_with(|| {
+            Cast::wave_portrait(game, kind).map(|image| {
+                ui.ctx().load_texture(
+                    format!("wave-enemy-{kind}"),
+                    image,
+                    egui::TextureOptions::LINEAR,
+                )
+            })
+        });
+        match portrait {
+            Ok(texture) => {
+                egui::Image::new(&*texture).paint_at(ui, rect);
+                let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+                let response = if rect.width() < texture.size_vec2().x {
+                    response.on_hover_ui(|ui| {
+                        ui.image(&*texture);
+                    })
+                } else {
+                    response
+                };
+                if response.clicked() {
+                    ui.data_mut(|data| {
+                        let expanded = data.get_temp::<bool>(zoom).unwrap_or_default();
+                        data.insert_temp(zoom, !expanded);
+                    });
+                }
+            }
+            Err(message) => {
+                ui.painter().text(
+                    rect.center(),
+                    egui::Align2::CENTER_CENTER,
+                    "?",
+                    egui::FontId::proportional(20.),
+                    GOLD,
+                );
+                response.on_hover_text(message.as_str());
+            }
+        }
+    }
+}
+
+fn opponent(ui: &mut Ui, enemy: &mut Enemy, width: f32) -> u8 {
+    let mut preview = None;
+    egui::ComboBox::from_id_salt("kind")
+        .selected_text(enemy.profile().map_or("Unknown", |p| p.name))
+        .width((width - 28.).clamp(76., 178.))
+        .truncate()
+        .show_ui(ui, |ui| {
+            for p in PROFILES {
+                let option = ui.selectable_value(&mut enemy.kind, p.kind, p.name);
+                if option.hovered() || (preview.is_none() && option.has_focus()) {
+                    preview = Some(p.kind);
+                }
+            }
+        });
+    preview.unwrap_or(enemy.kind)
+}
+
+fn members(ui: &mut Ui, wave: &mut Wave, room: bool, game: &Game, portraits: &mut Portraits) {
     let count = wave.enemies.len();
     let add = room && count < MAX_WAVE_SIZE;
     let mut remove = None;
@@ -54,27 +125,35 @@ fn members(ui: &mut Ui, wave: &mut Wave, room: bool) {
     for (i, enemy) in wave.enemies.iter_mut().enumerate() {
         ui.push_id(i, |ui| {
             ui.group(|ui| {
-                ui.set_min_width((ui.available_width() - 4.).max(0.));
-                ui.horizontal_wrapped(|ui| {
-                    ui.colored_label(GOLD, format!("#{}", i + 1));
-                    egui::ComboBox::from_id_salt("kind")
-                        .selected_text(enemy.profile().map_or("Unknown", |p| p.name))
-                        .width(155.)
-                        .show_ui(ui, |ui| {
-                            for p in PROFILES {
-                                ui.selectable_value(&mut enemy.kind, p.kind, p.name);
+                let zoom = ui.make_persistent_id("portrait");
+                let expanded = ui.data(|data| data.get_temp::<bool>(zoom).unwrap_or_default());
+                let width = ui.available_width();
+                let size = if expanded {
+                    (width * 0.4).min(160.)
+                } else {
+                    ui.spacing().interact_size.y * 2.
+                };
+                let controls = width - size - ui.spacing().item_spacing.x;
+                let mut preview = enemy.kind;
+                ui.horizontal_top(|ui| {
+                    ui.vertical(|ui| {
+                        ui.set_width(controls);
+                        ui.horizontal_wrapped(|ui| {
+                            ui.colored_label(GOLD, format!("#{}", i + 1));
+                            preview = opponent(ui, enemy, controls);
+                            value(ui, "HP", &mut enemy.hp, 100, 1);
+                            value(ui, "Damage", &mut enemy.damage, 10, 0);
+                            if ui.add_enabled(add, Button::new("Duplicate")).clicked() {
+                                copy = Some(i);
+                            }
+                            if ui.add_enabled(count > 1, Button::new("Remove")).clicked() {
+                                remove = Some(i);
                             }
                         });
-                    value(ui, "HP", &mut enemy.hp, 100, 1);
-                    value(ui, "Damage", &mut enemy.damage, 10, 0);
-                    if ui.add_enabled(add, Button::new("Duplicate")).clicked() {
-                        copy = Some(i);
-                    }
-                    if ui.add_enabled(count > 1, Button::new("Remove")).clicked() {
-                        remove = Some(i);
-                    }
+                        scale(ui, "Enemy multipliers", &mut enemy.scale);
+                    });
+                    portraits.show(ui, game, preview, egui::vec2(size, size * 1.3), zoom);
                 });
-                scale(ui, "Enemy multipliers", &mut enemy.scale);
             })
         });
     }
@@ -183,7 +262,7 @@ impl Editor {
         }
     }
 
-    fn lineup(&mut self, ui: &mut Ui) {
+    fn lineup(&mut self, ui: &mut Ui, game: &Game) {
         let total = self.mission.total();
         let waves = &mut self.mission.waves;
         let count = waves.len();
@@ -253,11 +332,11 @@ impl Editor {
         let wave = &mut self.mission.waves[current];
         ui.push_id(current, |ui| {
             scale(ui, "Wave multipliers", &mut wave.scale);
-            members(ui, wave, room);
+            members(ui, wave, room, game, &mut self.portraits);
         });
     }
 
-    pub(super) fn show(&mut self, ui: &mut Ui, solo: super::Mission) -> Option<Row> {
+    pub(super) fn show(&mut self, ui: &mut Ui, solo: super::Mission, game: &Game) -> Option<Row> {
         let mut action = None;
         ui.horizontal_wrapped(|ui| {
             if ui.button("◀ Practice").clicked() {
@@ -317,7 +396,8 @@ impl Editor {
         scale(ui, "Mission multipliers", &mut self.mission.scale);
         ui.weak(format!("Up to {MAX_WAVE_SIZE} enemies per wave. Tick HP or Damage for a fixed starting value or damage per hit. Percentages multiply together."));
         ui.separator();
-        self.lineup(ui);
+        ui.weak("Browse opponents to preview them. Tap a portrait to enlarge it.");
+        self.lineup(ui, game);
         action
     }
 }
@@ -325,6 +405,40 @@ impl Editor {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "requires TENCHU_RFD_DISC"]
+    fn wave_portraits_cover_the_picker() -> Result<()> {
+        let path = std::path::PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let game = Game::open(
+            crate::source::open_disc(&path)?,
+            None,
+            Box::new(tenchu_rfd::fixtures::EndMovies),
+        )?;
+        let mut images = BTreeMap::new();
+        for p in PROFILES {
+            let image =
+                Cast::wave_portrait(&game, p.kind).map_err(|e| format!("{}: {e}", p.name))?;
+            assert!(
+                image
+                    .pixels
+                    .iter()
+                    .filter(|c| c.r() | c.g() | c.b() != 0)
+                    .count()
+                    > 100,
+                "{}",
+                p.name
+            );
+            images.insert(p.kind, image);
+        }
+        for other in [42, 43] {
+            assert!(
+                images[&23].pixels != images[&other].pixels,
+                "Wrong Tenrai portrait"
+            );
+        }
+        Ok(())
+    }
 
     #[test]
     fn custom_waves_files_and_codes_preserve_rules_and_reject_bad_imports() -> Result<()> {
@@ -341,6 +455,12 @@ mod tests {
         enemy.damage = Some(0);
         enemy.scale.damage = 300;
         mission.waves[3].enemies.push(enemy);
+        for entries in PROFILES.chunks(MAX_WAVE_SIZE) {
+            mission.waves.push(Wave {
+                enemies: entries.iter().map(|p| Enemy::new(p.kind)).collect(),
+                scale: Scale::default(),
+            });
+        }
         save(&mission, &path)?;
         let loaded = read(&path);
         std::fs::remove_file(&path).map_err(|e| e.to_string())?;

@@ -1,4 +1,4 @@
-//! Use the same skinned geometry as the outfit, posed with an RFD idle.
+//! Player and custom wave portraits use the disc mesh and an RFD idle pose.
 use super::*;
 use crate::frontend::raster::{Blend, Canvas, Vertex};
 use glam::{Mat3, Mat4, Vec2, Vec3};
@@ -25,18 +25,26 @@ impl Cast {
         let index = characters::fighter(id).unwrap_or(0);
         self.load_heroes(xbox)?;
         let hero = self.heroes.get(index).ok_or("Missing RFD hero")?;
-        draw(model, hero)
+        let idle = hero
+            .motions
+            .iter()
+            .find(|m| m.action == 0)
+            .and_then(|m| m.frames.first())
+            .ok_or("Missing RFD stance")?;
+        draw(model, &hero.rig, idle)
+    }
+
+    pub(in crate::window::darkness) fn wave_portrait(
+        game: &Game,
+        kind: u8,
+    ) -> Result<egui::ColorImage> {
+        let (model, rig, idle) = game.wave_portrait(kind)?;
+        draw(model, &rig, &idle)
     }
 }
 
-fn draw(model: Character, hero: &motions::Hero) -> Result<egui::ColorImage> {
-    let idle = hero
-        .motions
-        .iter()
-        .find(|m| m.action == 0)
-        .and_then(|m| m.frames.first())
-        .ok_or("Missing RFD stance")?;
-    let world = crate::darkness::movesets::world_transforms(&hero.rig, idle);
+fn draw(model: Character, rig: &motions::Rig, idle: &motions::Frame) -> Result<egui::ColorImage> {
+    let world = crate::darkness::movesets::world_transforms(rig, idle);
     let skin: [Mat4; 31] =
         std::array::from_fn(|i| world[i] * Mat4::from_cols_array(&model.mesh.inverse_bind[i]));
     let camera = Mat3::from_rotation_x(-0.08) * Mat3::from_rotation_y(-0.35);

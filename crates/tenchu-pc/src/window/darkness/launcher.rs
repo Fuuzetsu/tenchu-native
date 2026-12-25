@@ -363,7 +363,7 @@ impl Launcher {
         result
     }
 
-    fn show(&mut self, ctx: &egui::Context, title: bool) -> Option<Row> {
+    fn show(&mut self, ctx: &egui::Context, title: bool, game: &super::Game) -> Option<Row> {
         let screen = ctx.screen_rect();
         let width = (screen.width() - 48.).clamp(265., if self.waves.open { 710. } else { 510. });
         let compact = screen.height() < 620. || screen.width() < 470.;
@@ -395,7 +395,7 @@ impl Launcher {
                         .max_height(height)
                         .show(ui, |ui| {
                             result = if self.waves.open {
-                                self.waves.show(ui, self.mission)
+                                self.waves.show(ui, self.mission, game)
                             } else {
                                 self.body(ui, title)
                             };
@@ -540,7 +540,7 @@ impl Session {
         let title = self.game.state().mode == 1 && self.game.state().title_phase >= 1;
         self.quick
             .set_unlocked(self.settings.rfd_unlock_multiplayer);
-        if let Some(row) = self.quick.show(ctx, title) {
+        if let Some(row) = self.quick.show(ctx, title, &self.game) {
             self.choose(row);
         }
     }

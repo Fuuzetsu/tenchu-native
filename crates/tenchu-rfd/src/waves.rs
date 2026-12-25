@@ -2,7 +2,10 @@
 //! character lookup and pair streaming when no mission is installed.
 use crate::{Game, campaign};
 pub use tenchu_assets::darkness::waves::*;
-use tenchu_assets::{ReadAt, Result};
+use tenchu_assets::{
+    ReadAt, Result,
+    darkness::{characters, motions},
+};
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Active {
@@ -120,6 +123,19 @@ fn factor(mission: u16, wave: u16, enemy: u16) -> f32 {
 }
 
 impl<S: ReadAt> Game<S> {
+    pub fn wave_portrait(
+        &self,
+        kind: u8,
+    ) -> Result<(characters::Character, motions::Rig, motions::Frame)> {
+        let files = &self.host.files;
+        motions::portrait(
+            files.disc(),
+            &files.profiles,
+            &files.resources.catalog,
+            kind,
+        )
+    }
+
     /// Start in a fresh session. Solo uses the supplied hero and difficulty,
     /// co-op uses the normal two-controller roster (also used by netplay).
     pub fn start_waves(

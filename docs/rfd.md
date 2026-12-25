@@ -108,13 +108,21 @@ mission and your campaign save stay unchanged.
 2. Pick a wave from the list. **+ Wave** adds a wave after it. You can
    duplicate, reorder or remove waves. Choose 1–60 waves and 1–6 opponents
    in each, up to 120 opponents in total.
-3. Select each enemy from the dropdown. **Duplicate** copies its settings.
-   Each enemy in the wave must fall, including every copy of a fighter.
+3. Choose from 30 opponents. Point to a name in the dropdown to preview
+   that opponent on the right. Click or tap the portrait to enlarge it
+   or return it to normal size. **Duplicate** copies the opponent and its
+   settings. Defeat every opponent, including duplicates, to advance.
 4. Choose **Play solo** to use the hero and difficulty on the practice
    screen, **Local co-op** for two controllers or **Set up online** to host
    a [two-player room](network-multiplayer.md#tenchu-2-and-return-from-darkness).
    In co-op, pick your characters and confirm Co-op 6. Retry restarts from
    wave one.
+
+The three Tenrai entries use different models. **Tenrai (first phase)**
+is BS00, **Tenrai (alternate)** is BS16 and **Tenrai (transformed)** is
+BS17. Existing missions keep the same opponents. Kagura and Spirit Fox
+are separate picks, so you can put them in the same wave or fight them
+individually.
 
 ### HP and damage
 

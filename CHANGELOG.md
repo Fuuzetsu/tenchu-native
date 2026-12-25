@@ -5,6 +5,15 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Return from Darkness → F6 → Custom waves** now offers 30 opponents.
+  Added first-phase Tenrai, Mr. D CEO, the headless giant from Brothers,
+  Kagura, Fake Ayame, Hamada, Tesshu, Spirit Fox and Mifuyu. They work
+  solo, in local co-op and online. Update both players and any standalone
+  relay to use the new opponents online.
+- Each enemy row shows a portrait from your disc. Browse the dropdown
+  to preview an opponent before choosing. Click or tap the portrait to
+  enlarge it, then tap again to shrink it.
+
 ## 0.76.1 — 2026-12-25
 
 - **Return from Darkness** now has 38 playable fighting styles. Press **Y**

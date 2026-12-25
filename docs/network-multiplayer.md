@@ -122,6 +122,8 @@ Training and single-player campaign progression stay offline.
   **F6 → Custom waves → Set up online** before creating a room. You can
   also choose **Use custom waves** in the two-player host panel. Both
   devices receive the lineup and verify the same rules before play.
+  Use the same build on both devices and update any standalone relay.
+  Older relays can reject missions with newer opponents.
   Confirm Co-op 6 after picking fighters. To keep the mission, use
   **Copy mission code** in the lobby and import it in F6.
 - **Versus arena** supports two to nine players and starts an elimination round on the RFD village

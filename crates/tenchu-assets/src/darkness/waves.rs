@@ -28,30 +28,39 @@ const fn profile(kind: u8, name: &'static str, response: u8, slots: &'static [u1
     }
 }
 
-// Stage 21's ten placements, followed by compatible campaign profiles.
+// Picker order only. Missions store the actor ID, including the ten stage 21 placements.
 // Additional banks supply weapons and shared motions as in the Xbox resource lists.
 pub const PROFILES: &[Profile] = &[
-    profile(33, "Nasu", 18, &[23]),
-    profile(44, "Tajima", 16, &[30]),
+    profile(62, "Animated armour", 38, &[43]),
+    profile(28, "Armoured swordsman", 11, &[18]),
+    profile(37, "Brothers (headless giant)", 20, &[27, 36]),
+    profile(29, "Chimera", 12, &[19]),
+    profile(84, "Fake Ayame", 56, &[7, 6]),
+    profile(52, "Guard", 29, &[36]),
+    profile(36, "Hamada", 19, &[25]),
     profile(30, "Jinnai", 13, &[20]),
     profile(41, "Jinnai (alternate)", 14, &[20]),
-    profile(29, "Chimera", 12, &[19]),
-    profile(83, "Rikimaru double", 55, &[3]),
-    profile(25, "Onikage (alternate)", 8, &[16, 17]),
+    profile(31, "Kagura", 15, &[21, 6]),
+    profile(54, "Kunoichi", 31, &[37]),
+    profile(106, "Mifuyu", 71, &[102, 6]),
+    profile(64, "Monk warrior", 40, &[45]),
+    profile(45, "Mr. D CEO", 22, &[31, 29]),
+    profile(33, "Nasu", 18, &[23]),
+    profile(55, "Ninja", 32, &[39, 36]),
     profile(27, "Onikage", 10, &[17]),
-    profile(42, "Tenrai", 5, &[14]),
-    profile(43, "Tenrai (transformed)", 6, &[13]),
-    profile(24, "Tatsumaru", 7, &[15]),
-    profile(28, "Armoured swordsman", 11, &[18]),
+    profile(25, "Onikage (alternate)", 8, &[16, 17]),
+    profile(83, "Rikimaru double", 55, &[3]),
+    profile(49, "Ronin", 26, &[35, 32]),
     profile(46, "Samurai", 23, &[32]),
     profile(47, "Samurai (bow)", 24, &[32, 33]),
     profile(48, "Samurai (spear)", 25, &[32, 34]),
-    profile(49, "Ronin", 26, &[35, 32]),
-    profile(52, "Guard", 29, &[36]),
-    profile(54, "Kunoichi", 31, &[37]),
-    profile(55, "Ninja", 32, &[39, 36]),
-    profile(62, "Animated armour", 38, &[43]),
-    profile(64, "Monk warrior", 40, &[45]),
+    profile(70, "Spirit Fox", 45, &[50, 47]),
+    profile(44, "Tajima", 16, &[30]),
+    profile(24, "Tatsumaru", 7, &[15]),
+    profile(42, "Tenrai (alternate)", 5, &[14]),
+    profile(23, "Tenrai (first phase)", 4, &[12]),
+    profile(43, "Tenrai (transformed)", 6, &[13]),
+    profile(85, "Tesshu", 57, &[11, 2]),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

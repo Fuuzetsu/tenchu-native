@@ -409,12 +409,7 @@ fn load_actors(disc: &Disc<impl ReadAt>, include_boss: bool) -> Result<Vec<Hero>
                 e.insert(archive.read(disc, bank_name(bank)?)?);
             }
             let bank = &archives[&bank];
-            let count = u32_le(bank, 4)? as usize;
-            if slice(bank, 0, 4)? != b"MLTt" || count > 512 || !(2..count + 2).contains(&clip) {
-                return Err("Invalid RFD motion archive/index".into());
-            }
-            let start = u32_le(bank, clip * 4)? as usize;
-            let frames = decode(bank, start, &rig)
+            let frames = clip_frames(bank, clip, &rig, Clip::Motion)
                 .map_err(|e| format!("RFD hero {index} action {action:x}: {e}"))?;
             let hit = ATTACKS[index]
                 .iter()
@@ -456,17 +451,86 @@ fn load_actors(disc: &Disc<impl ReadAt>, include_boss: bool) -> Result<Vec<Hero>
     Ok(heroes)
 }
 
-fn decode(bank: &[u8], start: usize, rig: &Rig) -> Result<Vec<Frame>> {
+/// Use the actor's own rig and idle record. The mesh and movement can
+/// come from different files, including the doubles and Kagura's fox.
+pub fn portrait(
+    disc: &Disc<impl ReadAt>,
+    profiles: &profiles::Profiles,
+    catalog: &super::layout::resources::Models,
+    kind: u8,
+) -> Result<(characters::Character, Rig, Frame)> {
+    let path = |index: usize| -> Result<String> {
+        let names = &catalog.names;
+        let offset = *names
+            .characters
+            .get(index)
+            .ok_or("Invalid RFD portrait slot")?;
+        let bytes = names
+            .strings
+            .get(offset as usize..)
+            .ok_or("Invalid RFD portrait path")?
+            .split(|c| *c == 0)
+            .next()
+            .unwrap_or_default();
+        Ok(std::str::from_utf8(bytes)
+            .map_err(|_| "Invalid RFD portrait path")?
+            .replace('\\', "/")
+            .to_ascii_lowercase())
+    };
+    let address = profiles
+        .directory
+        .get(usize::from(kind))
+        .ok_or("Invalid RFD portrait actor")?;
+    let actor = profiles
+        .actors
+        .get(address)
+        .ok_or("Missing RFD portrait profile")?;
+    let idle = profiles
+        .animations
+        .get(&actor.animations)
+        .ok_or("Missing RFD portrait animation")?;
+    let archive = Archive::open(disc, "MEDIA/M.CON")?;
+    let mesh = path(usize::from(actor.identity[1]) * 4)?;
+    let id = mesh
+        .rsplit('/')
+        .next()
+        .and_then(|name| name.strip_suffix(".s4"))
+        .ok_or("Missing RFD portrait model")?;
+    let body = archive.read(disc, &mesh)?;
+    let rig = characters::rig(&body)?;
+    let bank = archive.read(disc, &path(usize::from(u16_le(idle, 2)?) * 4 + 1)?)?;
+    let frame = clip_frames(&bank, usize::from(u16_le(idle, 0)?), &rig, Clip::Pose)?
+        .into_iter()
+        .next()
+        .ok_or("Empty RFD idle motion")?;
+    Ok((characters::preview(id, &body)?, rig, frame))
+}
+
+enum Clip {
+    Motion,
+    Pose,
+}
+
+fn clip_frames(bank: &[u8], clip: usize, rig: &Rig, mode: Clip) -> Result<Vec<Frame>> {
+    let count = u32_le(bank, 4)? as usize;
+    if slice(bank, 0, 4)? != b"MLTt" || count > 512 || !(2..count + 2).contains(&clip) {
+        return Err("Invalid RFD motion archive/index".into());
+    }
+    let start = u32_le(bank, clip * 4)? as usize;
     let header = slice(bank, start, 16 + 31 * 4)?;
     if &header[..4] != b"KMTv" || u16_le(header, 4)? != 31 {
         return Err("Invalid V2 motion header".into());
     }
     let ticks = u16_le(header, 6)? as usize;
-    if !(3..=4096).contains(&ticks) {
-        return Err("Invalid V2 motion length".into());
-    }
     let count = ticks.div_ceil(2);
-    let mut frames: Vec<_> = (0..count)
+    // Still poses (e.g. EM08) have just one sample. Track offsets always
+    // depend on the full length, even when only reading the first frame.
+    let decoded = match mode {
+        Clip::Pose if (1..=4096).contains(&ticks) => 1,
+        Clip::Motion if (3..=4096).contains(&ticks) => count,
+        _ => return Err("Invalid V2 motion length".into()),
+    };
+    let mut frames: Vec<_> = (0..decoded)
         .map(|_| Frame {
             rotations: [[0., 0., 0., 1.]; 31],
             translations: rig.translations,

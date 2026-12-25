@@ -431,6 +431,7 @@ pub(crate) fn objective(
     [event, stage, context, resume]: [u32; 4],
     solo: bool,
     rounds: &mut [u8; 2],
+    custom: Option<&crate::waves::Active>,
     table: &tenchu_assets::darkness::objectives::Tables,
 ) -> Result<u32> {
     let scene = ram.read::<Scene>(context)?;
@@ -442,7 +443,11 @@ pub(crate) fn objective(
     let mut objective = ram.read::<Objective>(event + 60)?;
     let action = if stage == 21 {
         let round = &mut rounds[usize::from(scene.guest != 0)];
-        let cue = objective.round(ram, scene, event, round, resume, &table.rounds)?;
+        let plan = rounds::Plan {
+            pairs: &table.rounds,
+            custom,
+        };
+        let cue = objective.round(ram, scene, event, round, resume, plan)?;
         cue as u32 | u32::from(*round) << 8 | (if scene.pal != 0 { 25 } else { 30 }) << 16
     } else {
         objective.step(ram, scene, stage, resume, table.escort[7])? as u32

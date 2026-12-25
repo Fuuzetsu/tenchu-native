@@ -195,7 +195,7 @@ impl Scene {
         self.difficulty = i32::from(ram.read::<i8>(l.difficulty)?);
         self.alert = i32::from(ram.read::<u16>(l.actors + 666)?);
         self.flags = 0x30;
-        self.apply(host, ram, actor, source, 1000000.)?;
+        self.apply(host, ram, actor, source, 1000000., None)?;
         Ok(())
     }
 
@@ -206,6 +206,7 @@ impl Scene {
         actor: u32,
         source: u32,
         mut amount: f32,
+        effect: Option<crate::waves::Damage>,
     ) -> Result<bool> {
         let index = u32::from(ram.read::<u8>(actor + PLAYER)?);
         let player = crate::arena::is_player(index as u8);
@@ -233,6 +234,15 @@ impl Scene {
             ram.write(actor + PREVIOUS, bytes_of(&health))?;
             let loss = (host.rng.unit() * 0.3 + 0.7) * amount;
             if !(player && host.tools.tweaks.god_mode) {
+                let loss = if player
+                    && loss > 0.
+                    && let Some(rule) =
+                        effect.or_else(|| host.tools.waves.as_ref()?.damage(credit.actor))
+                {
+                    rule.apply(loss)
+                } else {
+                    loss
+                };
                 let escalation = host.tools.tweaks.damage_escalation;
                 let loss = if player && loss > 0. && escalation.enabled() {
                     host.tools.guards.scale(credit.actor, loss, escalation)
@@ -286,6 +296,24 @@ impl Scene {
     }
 }
 
+pub(crate) fn damage_actor<S>(
+    host: &mut Host<S>,
+    ram: &mut Memory<'_>,
+    [actor, source, amount, scene]: [u32; 4],
+    effect: Option<crate::waves::Damage>,
+) -> Result<u32> {
+    if matches!(ram.read::<i16>(actor + CATEGORY)?, 3000..=5099) {
+        let health = ram.read::<f32>(actor + HEALTH)?;
+        ram.write(actor + PREVIOUS, bytes_of(&health))?;
+        return Ok(0);
+    }
+    ram.write(actor + 1168, bytes_of(&source))?;
+    Ok(ram
+        .read::<Scene>(scene)?
+        .apply(host, ram, actor, source, f32::from_bits(amount), effect)?
+        .into())
+}
+
 pub(crate) fn request<S>(
     host: &mut Host<S>,
     ram: &mut Memory<'_>,
@@ -293,20 +321,11 @@ pub(crate) fn request<S>(
     [actor, source, c, d]: [u32; 4],
 ) -> Result<u32> {
     match op {
-        op::ApplyDamage | op::DamageActor => {
-            if op == op::DamageActor {
-                if matches!(ram.read::<i16>(actor + CATEGORY)?, 3000..=5099) {
-                    let health = ram.read::<f32>(actor + HEALTH)?;
-                    ram.write(actor + PREVIOUS, bytes_of(&health))?;
-                    return Ok(0);
-                }
-                ram.write(actor + 1168, bytes_of(&source))?;
-            }
-            let scene: Scene = ram.read(d)?;
-            Ok(scene
-                .apply(host, ram, actor, source, f32::from_bits(c))?
-                .into())
-        }
+        op::DamageActor => damage_actor(host, ram, [actor, source, c, d], None),
+        op::ApplyDamage => Ok(ram
+            .read::<Scene>(d)?
+            .apply(host, ram, actor, source, f32::from_bits(c), None)?
+            .into()),
         op::ProtectedDamage => Ok(reaction::protected(host, ram, actor, source)?.to_bits()),
         op::DispatchDamage => dispatch::process(host, ram, [actor, source, c, d]),
         op::HitRecoil => {

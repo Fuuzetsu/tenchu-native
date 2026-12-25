@@ -42,6 +42,7 @@ pub mod splash;
 pub mod stages;
 pub mod terrain;
 pub mod texture;
+pub mod waves;
 
 pub fn read(disc: &Disc<impl ReadAt>, path: &str, limit: usize) -> Result<Vec<u8>> {
     let entry = disc.find(path)?;

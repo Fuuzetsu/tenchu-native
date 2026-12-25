@@ -2,7 +2,7 @@ use crate::session::Options;
 use serde::{Deserialize, Serialize};
 use tenchu_assets::Result;
 
-pub const VERSION: u16 = 9;
+pub const VERSION: u16 = 10;
 pub const CHAT_LIMIT: usize = 1024;
 
 pub const PACKET_LIMIT: usize = 64 * 1024;
@@ -38,6 +38,8 @@ impl Title {
         }
         if self == Self::Darkness {
             configuration.rfd_coop_stage()?;
+        } else if configuration.rfd_waves.is_some() {
+            return Err("Custom waves require an RFD room".into());
         }
         if let Some(arena) = &configuration.rfd_arena {
             if self != Self::Darkness {
@@ -67,6 +69,8 @@ pub struct Configuration {
     pub randomizer: Option<std::sync::Arc<crate::randomizer::Run>>,
     #[serde(default)]
     pub rfd_arena: Option<tenchu_assets::darkness::arena::Arena>,
+    #[serde(default)]
+    pub rfd_waves: Option<tenchu_assets::darkness::waves::Mission>,
     pub options: Options,
     pub players: u16,
     pub seed: u32,
@@ -83,6 +87,7 @@ impl Default for Configuration {
         Self {
             randomizer: None,
             rfd_arena: None,
+            rfd_waves: None,
             options: Options::default(),
             players: 4,
             seed: 1,
@@ -102,6 +107,16 @@ impl Configuration {
     /// RFD uses the shared mission field for a disc co-op stage ID. The
     /// original two-pad menu and expanded arena rooms keep the default.
     pub fn rfd_coop_stage(&self) -> Result<Option<u8>> {
+        if let Some(mission) = &self.rfd_waves {
+            if self.options.mission != usize::from(tenchu_assets::darkness::waves::STAGE)
+                || self.rfd_arena.is_some()
+                || self.players != 2
+                || self.randomizer.is_some()
+            {
+                return Err("Custom waves require two-player RFD co-op on stage 21".into());
+            }
+            mission.validate()?;
+        }
         if self.options.mission == Options::default().mission {
             return Ok(None);
         }
@@ -115,6 +130,9 @@ impl Configuration {
     }
 
     pub fn mission_label(&self) -> String {
+        if let Some(mission) = &self.rfd_waves {
+            return format!("RFD · {} · Waves {}", mission.name, mission.waves.len());
+        }
         if let Some(arena) = &self.rfd_arena {
             if let Some(mission) = arena.mission {
                 return format!(
@@ -196,8 +214,8 @@ impl Configuration {
     }
 
     pub fn validate(&self) -> Result<()> {
-        if self.rfd_arena.is_some() {
-            return Err("RFD arenas require an RFD room".into());
+        if self.rfd_arena.is_some() || self.rfd_waves.is_some() {
+            return Err("RFD arenas and waves require an RFD room".into());
         }
         if let Some(run) = &self.randomizer {
             run.document.validate_format()?;
@@ -394,6 +412,32 @@ impl LogEntry {
 #[cfg(test)]
 mod arena_tests {
     use super::*;
+    #[test]
+    fn custom_waves_are_checked_and_shared_with_the_room() -> Result<()> {
+        use tenchu_assets::darkness::waves::*;
+        let mut mission = Mission::default();
+        let pair = mission.waves[0].clone();
+        mission.waves = vec![pair; MAX_WAVES];
+        assert_eq!(mission.total(), MAX_ENEMIES);
+        let mut c = Configuration {
+            players: 2,
+            rfd_waves: Some(mission),
+            ..Default::default()
+        };
+        assert!(Title::Darkness.validate(&c).is_err());
+        c.options.mission = STAGE.into();
+        Title::Darkness.validate(&c)?;
+        assert_eq!(decode::<Configuration>(&encode(&c)?)?, c);
+        assert!(Title::Tenchu2.validate(&c).is_err());
+        assert!(Title::Gaisen.validate(&c).is_err());
+        c.rfd_arena = Some(Default::default());
+        assert!(Title::Darkness.validate(&c).is_err());
+        c.rfd_arena = None;
+        c.rfd_waves.as_mut().unwrap().waves[0].enemies[1].kind = 255;
+        assert!(Title::Darkness.validate(&c).is_err());
+        Ok(())
+    }
+
     #[test]
     fn rfd_pair_can_share_only_native_coop_stages() -> Result<()> {
         let mut config = Configuration {

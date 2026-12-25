@@ -96,6 +96,57 @@ single tick. Export a shorter selection if it exceeds the 128 MiB file limit.
 Keep recordings private because they contain game data. Opening a recording
 uses practice mode.
 
+## Custom waves
+
+Open **F6 → Custom waves** to build a mission in the Co-op 6 arena. This
+works independently of the multiplayer unlock. The regular five-round
+mission and your campaign save stay unchanged.
+
+1. Give the mission a name. Edit the five-round template or select **New
+   mission** for one wave with one samurai.
+2. Pick a wave from the list. **+ Wave** adds a wave after it. You can
+   duplicate, reorder or remove waves. Choose 1–60 waves and 1–6 opponents
+   in each, up to 120 opponents in total.
+3. Select each enemy from the dropdown. **Duplicate** copies its settings.
+   Each enemy in the wave must fall, including every copy of a fighter.
+4. Choose **Play solo** to use the hero and difficulty on the practice
+   screen, **Local co-op** for two controllers or **Set up online** to host
+   a [two-player room](network-multiplayer.md#tenchu-2-and-return-from-darkness).
+   In co-op, pick your characters and confirm Co-op 6. Retry restarts from
+   wave one.
+
+### HP and damage
+
+Leave a box unchecked for that enemy's native HP or attack damage. Tick
+**HP** to set starting health from 1 to 9,999. Tick **Damage** to set a
+fixed amount from 0 to 9,999 per damaging hit against a player. A combo
+can hit several times. Normal hit detection, blocking and other gameplay
+settings still apply.
+
+Enemy, wave and mission percentages multiply. Each defaults to 100% and
+can go up to 500%. HP rounds to a whole point with a minimum of 1. To
+practice without taking damage from the wave, set mission damage to 0%.
+For example, a 12-point hit at 50% enemy damage, 75% wave damage and 200%
+mission damage takes 9 HP.
+
+### Save and share
+
+**Save draft** replaces the local draft. Use **Load draft** to reopen it.
+**Copy mission code** puts an `RFD1-` code on the clipboard. Paste it in the
+editor and select **Import code**. Desktop players can also keep multiple
+missions using **Export JSON** and **Import JSON**. Only rules and enemy
+IDs travel with the mission. Each player needs their own RFD disc and
+the same game build. Guests can join without importing a code.
+
+Try **Courtyard Trial** by pasting this code and choosing **Import code**.
+The first wave has two samurai with 50 and 70 HP. A spear guard and an
+archer follow with 120% HP. The final duel is against Onikage with 150 HP.
+The mission sets enemy damage to 80% throughout.
+
+```text
+RFD1-AQ9Db3VydHlhcmQgVHJpYWxkUANkZAIuATIBBWRkLgFGAQVkZHhkAjABUAEKZGQvASgBBWRklgFkARsBZAEPZGQ
+```
+
 ## Explore the settings
 
 - **F1 → Simulation → Fast stage loading** speeds through the route map

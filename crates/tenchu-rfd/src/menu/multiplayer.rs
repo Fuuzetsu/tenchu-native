@@ -198,6 +198,10 @@ impl Menu {
     }
 
     fn close<S: ReadAt>(&mut self, t: &mut Tick<'_, '_, S>, result: u32) -> Result<()> {
+        if result == 2 {
+            // Leaving the fighter roster cancels this custom launch.
+            t.host.tools.waves = None;
+        }
         t.action |= STOP_SMOKE;
         for group in GROUPS {
             t.host.release_group(t.ram, group)?;
@@ -290,7 +294,7 @@ pub(crate) fn request(
     } else {
         let input: Input = ram.read(a)?;
         let mut progress: Progress = ram.read(input.progress)?;
-        if host.tools.unlock_multiplayer {
+        if host.tools.unlock_multiplayer || host.tools.waves.is_some() {
             progress.unlock_stages();
         }
         let mut tick = Tick {

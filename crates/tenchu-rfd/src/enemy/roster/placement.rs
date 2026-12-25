@@ -233,7 +233,15 @@ impl<S> Host<S> {
             }
             (current, s.index)
         } else {
-            if count >= 128 {
+            let reserved = if point.is_some() {
+                self.tools
+                    .waves
+                    .as_ref()
+                    .map_or(0, |waves| waves.reserved())
+            } else {
+                0
+            };
+            if count >= 128 - reserved as i16 {
                 return Ok(0);
             }
             let index = u32::try_from(count).map_err(|_| "Negative RFD roster size")?;
@@ -251,12 +259,25 @@ impl<S> Host<S> {
             if !initial && !matches!(s.stage,0..=9|12..=16|21..=25) {
                 return Err("Invalid RFD reinforcement stage".into());
             }
-            let offset = s
-                .index
-                .checked_mul(64)
-                .and_then(|i| s.layout.checked_add(i))
-                .ok_or("Invalid RFD placement index")?;
-            let p = ram.read::<Placement>(offset)?;
+            let p = if !initial
+                && s.stage == 21
+                && let Some(active) = &mut self.tools.waves
+            {
+                // The two stage 21 starts face the players. Fill additional rows
+                // towards the players without indexing past the authored table.
+                let mut p = ram.read::<Placement>(s.layout + (s.index % 2) * 64)?;
+                let profile = active.register(s.index as usize, actor)?;
+                p.profile = [profile.kind, profile.response];
+                p.position[0] -= (s.index / 2) as f32 * 210.;
+                p
+            } else {
+                let offset = s
+                    .index
+                    .checked_mul(64)
+                    .and_then(|i| s.layout.checked_add(i))
+                    .ok_or("Invalid RFD placement index")?;
+                ram.read::<Placement>(offset)?
+            };
             if !p.setup(ram, actor, s, initial)? {
                 reject(ram, s.actors, actor, index)?;
                 return Ok(u32::from(!initial));

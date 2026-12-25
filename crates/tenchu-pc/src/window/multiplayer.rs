@@ -1,5 +1,6 @@
 pub(super) mod hud;
 mod menu;
+pub(super) mod waves;
 use super::*;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::netplay::direct::{self, Host};
@@ -43,6 +44,7 @@ pub(super) struct Multiplayer {
     pub(super) chat_focus: bool,
     room: String,
     pub(super) configuration: Configuration,
+    pub(super) wave_draft: Option<tenchu_assets::darkness::waves::Mission>,
     previous: Option<Previous>,
     pub(super) error: Option<String>,
     restart: u32,
@@ -83,6 +85,7 @@ impl Default for Multiplayer {
             chat_focus: false,
             room: "ninja-party".into(),
             configuration: Configuration::default(),
+            wave_draft: None,
             previous: None,
             error: None,
             restart: 0,

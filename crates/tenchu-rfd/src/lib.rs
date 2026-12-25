@@ -8,6 +8,7 @@ mod areas;
 pub mod arena;
 mod audio;
 mod blood;
+pub mod waves;
 pub use blood::{BloodPatch, CutDroplet, Separation, SeveredSpray, Wound};
 pub use model::skin::{Deformation, Deformations, JointWeights, Skin};
 pub use tenchu_assets::darkness::characters::{WEAPON_CHOICES, weapon_label};
@@ -375,6 +376,9 @@ impl<S: ReadAt> Game<S> {
         let prior = self.state.unpaused;
         self.host.input.pads = pads;
         self.state = self.advance().inspect_err(|_| self.failed = true)?;
+        if self.state.mode == 1 && self.state.title_phase == 1 {
+            self.host.tools.waves = None;
+        }
         for stance in &mut self.host.tools.stances {
             stance.finish();
         }

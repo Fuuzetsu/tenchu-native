@@ -192,6 +192,9 @@ impl<S> Host<S> {
         if let Some(challenge) = &self.tools.challenge {
             health = challenge.guard_health(index, health);
         }
+        if let Some(active) = &self.tools.waves {
+            health = active.health(a, health);
+        }
         ram.write(a + 80, bytes_of(&[health; 2]))?;
         ram.write(a + 72, bytes_of(&health))?;
         ram.write(a + 1376, &[0; 16])?;
@@ -284,7 +287,9 @@ impl<S: ReadAt> Host<S> {
     ) -> Result<u32> {
         let mut s = ram.read::<SetupFrame>(world)?;
         if resume == REGISTER {
-            s.manual = self.tools.take_spawn(ram, actor)?.into();
+            s.manual = (self.tools.take_spawn(ram, actor)?
+                || (s.placement.stage == 21 && self.tools.waves.is_some()))
+            .into();
             ram.write(
                 world + std::mem::offset_of!(SetupFrame, manual) as u32,
                 bytes_of(&s.manual),

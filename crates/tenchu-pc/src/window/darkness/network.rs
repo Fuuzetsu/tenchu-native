@@ -35,7 +35,12 @@ fn load(
         hash.update(entry.size.to_le_bytes());
     }
     let mut game = Game::open(disc, None, Box::<tenchu_rfd::Xmv>::default())?;
-    if let Some(arena) = &configuration.rfd_arena {
+    Title::Darkness.validate(configuration)?;
+    if let Some(mission) = &configuration.rfd_waves {
+        hash.update(b"rfd-waves");
+        hash.update(crate::netplay::protocol::encode(mission)?);
+        game.start_waves(mission.clone(), None)?;
+    } else if let Some(arena) = &configuration.rfd_arena {
         game.start_arena(arena.clone())?;
     } else if let Some(stage) = configuration.rfd_coop_stage()? {
         game.advance_to_coop(stage)?;
@@ -138,6 +143,7 @@ impl Session {
     pub(super) fn open_room(&mut self) {
         self.panel.open = false;
         self.multiplayer = Multiplayer::two_player(Title::Darkness, &self.settings);
+        self.multiplayer.wave_draft = self.quick.draft().cloned();
         self.multiplayer.open = true;
         self.reset_input();
     }
@@ -258,7 +264,12 @@ impl Session {
                     break;
                 }
             } else {
+                let waves = self.game.wave_progress().is_some();
                 self.game.tick([Some(pads[0]), Some(pads[1]), None, None])?;
+                if waves && self.game.wave_progress().is_none() {
+                    client.return_to_lobby()?;
+                    break;
+                }
             }
             self.environment
                 .advance(&self.game, &self.settings, &self.artwork);
@@ -316,14 +327,23 @@ fn two_devices_share_both_split_screen_modes_and_restore_solo_games() -> Result<
         assert!(session.multiplayer.open && !session.panel.open);
         session.multiplayer.client = Some(client);
     }
-    for (stage, direct) in [(23, false), (13, false)]
+    use tenchu_rfd::waves::{Enemy, Mission};
+    let mut custom = Mission::default();
+    custom.waves.truncate(2);
+    custom.waves[0].enemies = vec![Enemy::new(46); 3];
+    custom.waves[0].enemies[2].hp = Some(345);
+    custom.waves[0].scale.hp = 200;
+    custom.waves[1].enemies = vec![Enemy::new(33)];
+    for (stage, direct, waves) in [(23, false, None), (13, false, None)]
         .into_iter()
-        .chain(tenchu_rfd::campaign::MULTIPLAYER_STAGES[0].map(|id| (id, true)))
+        .chain(tenchu_rfd::campaign::MULTIPLAYER_STAGES[0].map(|id| (id, true, None)))
+        .chain([(21, true, Some(custom))])
     {
         let mut config = sessions[0].multiplayer.configuration.clone();
         if direct {
             config.options.mission = usize::from(stage);
         }
+        config.rfd_waves = waves.clone();
         let coop = stage >= 20;
         sessions[0]
             .multiplayer
@@ -394,7 +414,13 @@ fn two_devices_share_both_split_screen_modes_and_restore_solo_games() -> Result<
         assert_eq!(s.players.map(|p| p.buttons), [1, 8]);
         assert_eq!(s.players.map(|p| p.stick_speed), [2, 2]);
         if stage == 21 {
-            check_wave_and_verdict(&mut sessions, deadline)?;
+            if let Some(mission) = &waves {
+                for session in &sessions {
+                    assert_eq!(session.game.wave_progress(), Some((mission, 1)));
+                    assert_eq!(session.game.actors()[2].maximum, 690.);
+                }
+            }
+            check_wave_and_verdict(&mut sessions, deadline, waves.is_some())?;
         } else {
             sessions[1].room_action(Event::Lobby);
         }
@@ -427,10 +453,17 @@ fn two_devices_share_both_split_screen_modes_and_restore_solo_games() -> Result<
 }
 
 #[cfg(test)]
-fn check_wave_and_verdict(sessions: &mut [Session; 2], deadline: Instant) -> Result<()> {
+fn check_wave_and_verdict(
+    sessions: &mut [Session; 2],
+    deadline: Instant,
+    custom: bool,
+) -> Result<()> {
     for session in sessions.iter_mut() {
         session.game.kill_actor(0)?;
         session.game.kill_actor(1)?;
+        if custom {
+            session.game.kill_actor(2)?;
+        }
     }
     let mut reloaded = [false; 2];
     let mut defeated = [false; 2];
@@ -441,7 +474,13 @@ fn check_wave_and_verdict(sessions: &mut [Session; 2], deadline: Instant) -> Res
             if state.mode == 11 {
                 continue;
             }
-            if state.mode == 5 {
+            if state.mode == 5
+                || custom
+                    && session
+                        .game
+                        .wave_progress()
+                        .is_some_and(|(_, wave)| wave == 2)
+            {
                 reloaded[slot] = true;
             }
             if reloaded[slot] && state.playing() && state.actors == 4 && !defeated[slot] {

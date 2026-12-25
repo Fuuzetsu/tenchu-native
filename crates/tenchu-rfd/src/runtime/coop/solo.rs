@@ -294,3 +294,195 @@ fn solo_maps_ayame() -> Result<()> {
 fn solo_maps_tesshu() -> Result<()> {
     solo_maps(Hero::Tesshu)
 }
+
+#[test]
+#[ignore = "requires TENCHU_RFD_DISC"]
+fn custom_waves_mixed_roster_and_duplicates() -> Result<()> {
+    use crate::waves::{self, Enemy, PROFILES, Wave};
+    let mut game = Box::new(Game::open(disc()?, None, Box::new(fixtures::EndMovies))?);
+    let mut mission = waves::Mission {
+        waves: std::iter::once(Wave {
+            scale: Default::default(),
+            enemies: vec![Enemy::new(46); 6],
+        })
+        .chain(PROFILES.chunks(3).map(|group| Wave {
+            scale: Default::default(),
+            enemies: group.iter().map(|p| Enemy::new(p.kind)).collect(),
+        }))
+        .chain(std::iter::once(Wave {
+            scale: Default::default(),
+            enemies: vec![Enemy::new(33)],
+        }))
+        .collect(),
+        ..Default::default()
+    };
+    mission.scale.hp = 200;
+    // Fill all 60 waves and the total 120 enemy budget.
+    while mission.waves.len() < waves::MAX_WAVES {
+        let size = if mission.total() + waves::MAX_WAVES - mission.waves.len() < waves::MAX_ENEMIES
+        {
+            2
+        } else {
+            1
+        };
+        mission.waves.push(Wave {
+            scale: Default::default(),
+            enemies: vec![Enemy::new(46); size],
+        });
+    }
+    assert_eq!(mission.total(), waves::MAX_ENEMIES);
+    for wave in &mut mission.waves {
+        for (i, enemy) in wave.enemies.iter_mut().enumerate() {
+            enemy.hp = Some(25 + i as u16);
+            enemy.damage = Some(0);
+        }
+    }
+    game.start_waves(mission.clone(), Some((Hero::Rikimaru, 1)))?;
+    fixtures::wait_for_mission(
+        &mut game,
+        Mission {
+            hero: Hero::Rikimaru,
+            stage: 21,
+            difficulty: 1,
+            ..Default::default()
+        },
+    )?;
+    let event = task(&session(&mut game), &[call::UPDATE_CLEAR_EVENT]);
+    let mut slot = 0;
+    for (index, wave) in mission.waves.iter().enumerate() {
+        for _ in 0..700 {
+            if game.state().actors == slot + wave.enemies.len() as i32
+                && session(&mut game).ram.read::<i16>(event + 68)? == 7
+            {
+                break;
+            }
+            solo_tick(&mut game, 0)?;
+        }
+        assert_eq!(game.wave_progress(), Some((&mission, index + 1)));
+        assert_eq!(
+            session(&mut game).ram.read::<i16>(event + 68)?,
+            7,
+            "wave {index}"
+        );
+        for (i, enemy) in wave.enemies.iter().enumerate() {
+            let s = session(&mut game);
+            let a = s.ram.read::<u32>(data::STAGE_ACTORS + slot as u32 * 4)?;
+            assert_eq!(s.ram.read::<u8>(s.ram.read::<u32>(a + 816)?)?, enemy.kind);
+            assert_eq!(s.ram.read::<f32>(a + 80)?, (25 + i) as f32 * 2.);
+            game.kill_actor(slot)?;
+            slot += 1;
+            solo_tick(&mut game, 0)?;
+        }
+    }
+    verdict(&mut game, 1, Pad::B)?;
+    assert!(game.wave_progress().is_none());
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_RFD_DISC"]
+fn custom_waves_damage_and_retry() -> Result<()> {
+    use crate::waves::{self, Enemy};
+    let mut game = Box::new(Game::open(disc()?, None, Box::new(fixtures::EndMovies))?);
+    let mut mission = waves::Mission::default();
+    mission.waves.truncate(1);
+    let mut guard = Enemy::new(46);
+    guard.damage = Some(12);
+    guard.scale.damage = 50;
+    guard.hp = Some(151);
+    mission.scale.damage = 200;
+    mission.waves[0].scale.damage = 75;
+    mission.waves[0].enemies = vec![guard];
+    game.start_waves(mission.clone(), Some((Hero::Ayame, 1)))?;
+    fixtures::wait_for_mission(
+        &mut game,
+        Mission {
+            hero: Hero::Ayame,
+            stage: 21,
+            difficulty: 1,
+            ..Default::default()
+        },
+    )?;
+    let ready = |game: &mut Game<Source>| -> Result<()> {
+        let event = task(&session(game), &[call::UPDATE_CLEAR_EVENT]);
+        for _ in 0..700 {
+            if session(game).ram.read::<i16>(event + 68)? == 7 {
+                return Ok(());
+            }
+            solo_tick(game, 0)?;
+        }
+        Err("Wave did not start".into())
+    };
+    ready(&mut game)?;
+    let guard = game.actors()[0];
+    game.move_player(
+        0,
+        [
+            guard.position[0] - guard.heading.sin() * 100.,
+            guard.position[1],
+            guard.position[2] - guard.heading.cos() * 100.,
+        ],
+    )?;
+    let hp = game.state().players[0].health;
+    for _ in 0..900 {
+        solo_tick(&mut game, 0)?;
+        if game.state().players[0].health < hp {
+            break;
+        }
+    }
+    assert_eq!(hp - game.state().players[0].health, 9.);
+    for _ in 0..120 {
+        let s = session(&mut game);
+        let actor = s.ram.read::<u32>(data::PLAYER_ACTORS)?;
+        if s.ram.read::<u32>(actor + 796)? & 0x2000 == 0 {
+            break;
+        }
+        solo_tick(&mut game, 0)?;
+    }
+    game.defeat_player().map_err(|e| format!("defeat: {e}"))?;
+    verdict(&mut game, -1, Pad::A)?;
+    ready(&mut game)?;
+    assert_eq!(game.wave_progress(), Some((&mission, 1)));
+    assert_eq!(game.actors()[0].maximum, 151.);
+    game.kill_actor(0)?;
+    verdict(&mut game, 1, Pad::B)
+}
+
+#[test]
+#[ignore = "requires TENCHU_RFD_DISC"]
+fn custom_waves_poison() -> Result<()> {
+    use crate::waves::{self, Enemy};
+    let mut game = Box::new(Game::open(disc()?, None, Box::new(fixtures::EndMovies))?);
+    let mut mission = waves::Mission::default();
+    mission.waves.truncate(1);
+    mission.waves[0].enemies = vec![Enemy::new(43); 6];
+    mission.scale.damage = 0;
+    game.start_waves(mission, Some((Hero::Tesshu, 1)))?;
+    let mut moved = false;
+    for t in 0..3800 {
+        let s = *game.state();
+        if s.playing() && s.mission_time >= 330 && !moved {
+            let a = &game.actors()[0];
+            game.move_player(
+                0,
+                [
+                    a.position[0] - a.heading.sin() * 120.,
+                    a.position[1],
+                    a.position[2] - a.heading.cos() * 120.,
+                ],
+            )?;
+            moved = true;
+        }
+        if s.playing() && s.mission_time >= 1150 {
+            assert_eq!(s.players[0].health, s.players[0].maximum);
+            return Ok(());
+        }
+        let pad = if s.playing() {
+            Pad::default()
+        } else {
+            fixtures::split_pads(&s, t, true)[0]
+        };
+        game.tick([Some(pad), None, None, None])?;
+    }
+    Err("Encounter stalled".into())
+}

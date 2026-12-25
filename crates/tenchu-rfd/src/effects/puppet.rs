@@ -143,6 +143,11 @@ fn apply<S>(host: &mut Host<S>, ram: &mut Memory<'_>, actor: u32, setup: Setup) 
     let flags = ram.read::<u8>(actor + 1366)? | setup.flags as u8;
     ram.write(actor + 1366, &[flags])?;
     let source = if target::player(ram, actor)? {
+        if setup.flags & 2 != 0
+            && let Some(active) = &mut host.tools.waves
+        {
+            active.poison(ram.read(actor + 915)?, setup.source);
+        }
         0
     } else {
         setup.source

@@ -685,6 +685,7 @@ impl View {
         let start = Instant::now();
         let input = self.state.take_egui_input(win);
         let output = self.context.run(input, |ctx| {
+            session.wave_hud(ctx);
             if session.multiplayer.active() {
                 session.network_hud(ctx);
                 if let Some(event) = session

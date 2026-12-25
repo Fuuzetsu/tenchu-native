@@ -84,17 +84,39 @@ impl<S: ReadAt> Session<'_, S> {
                         resume = 1;
                     }
                     15 => {
-                        this.position_player_pair(round as i32)?;
+                        let row = if this.host.tools.waves.is_some() {
+                            0
+                        } else {
+                            round
+                        };
+                        this.position_player_pair(row as i32)?;
                         resume = 1;
                     }
                     16 => {
+                        if this.host.tools.waves.is_some() {
+                            // All requested profiles were loaded with the stage.
+                            this.put(event + 60, 1i32)?;
+                            resume = 1;
+                            continue;
+                        }
                         this.start_stage21_pair(round as i32, event + 60)?;
                         this.change_game_mode(5)?;
                         return Ok(());
                     }
                     17 | 18 => {
-                        this.spawn_placed_enemy((round.wrapping_mul(2)) as i32)?;
-                        this.spawn_placed_enemy(((round.wrapping_mul(2)).wrapping_add(1)) as i32)?;
+                        if let Some(active) = &mut this.host.tools.waves {
+                            let count = active.begin(round as usize)?;
+                            for index in 0..count {
+                                if this.spawn_placed_enemy(index as i32)? == 0 {
+                                    return Err("No free slots for the next RFD wave".into());
+                                }
+                            }
+                        } else {
+                            this.spawn_placed_enemy((round.wrapping_mul(2)) as i32)?;
+                            this.spawn_placed_enemy(
+                                ((round.wrapping_mul(2)).wrapping_add(1)) as i32,
+                            )?;
+                        }
                         this.start_fade(duration as i32, 1)?;
                         if action == 17 {
                             this.start_mission_intro(event + 60)?;

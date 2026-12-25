@@ -294,15 +294,17 @@ impl Banner {
         Action::Show
     }
 
-    fn round(&mut self, art: &Banners, tasks: &mut Tasks, pal: bool) -> Result<Action> {
+    fn round(&mut self, art: Option<&Banners>, tasks: &mut Tasks, pal: bool) -> Result<Action> {
         match self.phase {
             0 => {
-                let label = art
-                    .round
-                    .get(self.round as usize)
-                    .ok_or("Invalid RFD round label")?;
-                self.labels[0] = Sprite::from_layout(label);
-                self.labels[1] = Sprite::from_layout(&art.round[5]);
+                if let Some(art) = art {
+                    let label = art
+                        .round
+                        .get(self.round as usize)
+                        .ok_or("Invalid RFD round label")?;
+                    self.labels[0] = Sprite::from_layout(label);
+                    self.labels[1] = Sprite::from_layout(&art.round[5]);
+                }
                 tasks.suspend_actors(1);
                 self.frames = if pal { 50 } else { 60 };
                 self.phase = 1;
@@ -436,7 +438,11 @@ pub(crate) fn request<S: ReadAt>(
                 scene.host != 0,
             ),
             Mission => banner.mission(art),
-            Round => banner.round(art, &mut host.tasks, scene.pal != 0)?,
+            Round => banner.round(
+                host.tools.waves.is_none().then_some(art),
+                &mut host.tasks,
+                scene.pal != 0,
+            )?,
             Timeout => banner.timeout(host, ram, scene)?,
             Score if init => banner.init(host, ram, scene, task)?,
             Score | Verdict => banner.panel(host, ram, scene, kind)?,
@@ -445,6 +451,11 @@ pub(crate) fn request<S: ReadAt>(
     };
     match action {
         Action::Finish | Action::Remove => {
+            if kind == Round
+                && let Some(active) = &mut host.tools.waves
+            {
+                active.intro = false;
+            }
             if action == Action::Finish {
                 ram.write(banner.result, bytes_of(&1i32))?;
             }
@@ -455,7 +466,9 @@ pub(crate) fn request<S: ReadAt>(
             if kind == OnlineWin && scene.signals & 2 != 0 {
                 Tasks::destroy(ram, task)?;
             }
-            banner.show(host, ram, scene, kind)?;
+            if host.tools.waves.is_none() || !matches!(kind, Round | Mission) {
+                banner.show(host, ram, scene, kind)?;
+            }
         }
     }
     ram.write(task + 32, bytes_of(&banner))?;

@@ -67,12 +67,16 @@ impl Menu {
             pressed: first.pressed | second.pressed,
             ..*first
         };
-        let row = move_stage(
-            self.cursor[0],
-            self.previous[0],
-            keys.directions,
-            &t.progress,
-        );
+        let row = if t.host.tools.waves.is_some() && !self.versus {
+            self.initial_stage
+        } else {
+            move_stage(
+                self.cursor[0],
+                self.previous[0],
+                keys.directions,
+                &t.progress,
+            )
+        };
         self.cursor[0] = row;
         if row != self.previous[0] {
             t.sound(38);
@@ -195,7 +199,14 @@ impl Menu {
         }
         let q = &mut t.host.graphics.queue;
         q.blend = Blend::Translucent;
-        draw(q, &self.tiles[..if self.versus { 20 } else { 16 }])?;
+        if t.host.tools.waves.is_some() && !self.versus {
+            // The baked description promises five rounds. The custom overlay
+            // shows the name and actual length instead.
+            draw(q, &self.tiles[..5])?;
+            draw(q, &self.tiles[6..16])?;
+        } else {
+            draw(q, &self.tiles[..if self.versus { 20 } else { 16 }])?;
+        }
         draw(q, &self.tiles[20..22])
     }
 }

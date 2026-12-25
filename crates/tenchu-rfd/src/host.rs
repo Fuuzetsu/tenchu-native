@@ -963,6 +963,7 @@ impl<S: ReadAt> Host<S> {
                     [a, self.active_objective[0], c, d],
                     ram.read::<u32>(self.layout.flags)? & 0x4000000 == 0,
                     &mut self.coop_rounds,
+                    self.tools.waves.as_ref(),
                     &self.files.objectives,
                 );
             }

@@ -188,7 +188,7 @@ impl<S> Contact<'_, '_, S> {
     fn apply(&mut self, amount: f32) -> Result<bool> {
         self.context
             .damage
-            .apply(self.host, self.ram, self.actor, self.source, amount)
+            .apply(self.host, self.ram, self.actor, self.source, amount, None)
     }
     fn take(&mut self, amount: f32, reaction: Hit) -> Result<Hit> {
         self.apply(amount)?;

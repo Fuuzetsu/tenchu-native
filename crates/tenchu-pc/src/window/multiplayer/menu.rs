@@ -584,6 +584,7 @@ fn rfd_arena(ui: &mut egui::Ui, configuration: &mut Configuration, creating: boo
             ui.selectable_value(&mut mode, 2, "Story co-op");
         });
         if mode != previous {
+            configuration.rfd_waves = None;
             configuration.options.mission = Options::default().mission;
             configuration.rfd_arena = (mode != 0).then(|| Arena {
                 mission: (mode == 2).then(Mission::default),
@@ -591,6 +592,14 @@ fn rfd_arena(ui: &mut egui::Ui, configuration: &mut Configuration, creating: boo
             });
             configuration.players = if mode == 0 { 2 } else { MAX_PLAYERS as u16 };
         }
+    }
+    if let Some(mission) = &configuration.rfd_waves {
+        waves::summary(ui, mission);
+        if creating && ui.button("Use regular co-op").clicked() {
+            configuration.rfd_waves = None;
+            configuration.options.mission = Options::default().mission;
+        }
+        return;
     }
     let Some(arena) = &mut configuration.rfd_arena else {
         use tenchu_assets::darkness::campaign::{MULTIPLAYER_STAGES, multiplayer_goal};

@@ -65,13 +65,17 @@ pub(in crate::actors::player) fn hurt<S>(
     ram.write(actor + HEADING - 4, &[0; 4])?;
     ram.write(actor + REACTION_DELAY, &[0; 2])?;
     let source = if sourced { ram.read(actor + 920)? } else { 0 };
-    let dead = damage::request(
-        host,
-        ram,
-        op::DamageActor,
-        [actor, source, 5f32.to_bits(), scene],
-    )? != 0;
     let player = ram.read::<u8>(actor + 915)?;
+    let effect = if sourced {
+        host.tools
+            .waves
+            .as_ref()
+            .and_then(|w| w.poison_damage(player))
+    } else {
+        None
+    };
+    let dead =
+        damage::damage_actor(host, ram, [actor, source, 5f32.to_bits(), scene], effect)? != 0;
     if crate::arena::is_player(player) {
         let at = status + u32::from(player) * 2;
         let value = ram.read::<u16>(at)?;

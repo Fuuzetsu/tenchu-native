@@ -51,7 +51,7 @@ impl<S> Collision<'_, '_, S> {
         self.scene
             .reaction
             .damage
-            .apply(self.host, self.ram, self.actor, self.body, amount)
+            .apply(self.host, self.ram, self.actor, self.body, amount, None)
     }
     fn resisted_damage(&mut self, amount: f32) -> Result<()> {
         if self.resistance()? == Resistance::TakesDamage {

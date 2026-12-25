@@ -59,6 +59,11 @@ fn find_pair(
     Ok(())
 }
 
+pub(super) struct Plan<'a> {
+    pub pairs: &'a [[u8; 2]],
+    pub custom: Option<&'a crate::waves::Active>,
+}
+
 impl Objective {
     pub(super) fn round(
         &mut self,
@@ -67,7 +72,7 @@ impl Objective {
         event: u32,
         round: &mut u8,
         resume: u32,
-        pairs: &[[u8; 2]],
+        plan: Plan<'_>,
     ) -> Result<Cue> {
         let guest = scene.guest != 0;
         if self.phase == 0 {
@@ -122,7 +127,13 @@ impl Objective {
         }
         if self.phase == 6 {
             if !guest {
-                find_pair(ram, scene.actors, event, *round, pairs)?;
+                if let Some(active) = plan.custom {
+                    for actor in active.participants() {
+                        ram.write(actor + 1224, bytes_of(&8u16))?;
+                    }
+                } else {
+                    find_pair(ram, scene.actors, event, *round, plan.pairs)?;
+                }
             }
             self.phase = 7;
         }
@@ -145,8 +156,17 @@ impl Objective {
                 if down(scene.players[0])? || scene.players[1] != 0 && down(scene.players[1])? {
                     return Ok(self.verdict(scene, false, 100));
                 }
-                let [first, second] = ram.read::<[u32; 2]>(event + 40)?;
-                if down(first)? && down(second)? {
+                let clear = if let Some(active) = plan.custom {
+                    let mut all = true;
+                    for actor in active.participants() {
+                        all &= down(actor)?;
+                    }
+                    all
+                } else {
+                    let [first, second] = ram.read::<[u32; 2]>(event + 40)?;
+                    down(first)? && down(second)?
+                };
+                if clear {
                     flags(ram, scene.locks, 0, 7)?;
                     self.phase = 8;
                     return Ok(Cue::SendWin);
@@ -154,7 +174,10 @@ impl Objective {
             }
             8 => {
                 *round = round.wrapping_add(1);
-                if usize::from(*round) < pairs.len() {
+                let count = plan
+                    .custom
+                    .map_or(plan.pairs.len(), |a| a.mission.waves.len());
+                if usize::from(*round) < count {
                     self.phase = 9;
                     return Ok(Cue::FadeOut);
                 }
@@ -170,9 +193,15 @@ impl Objective {
                 }
             }
             9 if resume != 0 => {
-                let first = scene.actors + u32::from(*round - 1) * 8;
-                for actor in ram.read::<[u32; 2]>(first)? {
-                    ram.write(actor + 1347, &[1])?;
+                if let Some(active) = plan.custom {
+                    for actor in active.participants() {
+                        ram.write(actor + 1347, &[1])?;
+                    }
+                } else {
+                    let first = scene.actors + u32::from(*round - 1) * 8;
+                    for actor in ram.read::<[u32; 2]>(first)? {
+                        ram.write(actor + 1347, &[1])?;
+                    }
                 }
             }
             9 if scene.faded != 0 => self.phase = 1,

@@ -5,6 +5,14 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Return from Darkness → F6 → Custom waves** lets you build a mission in
+  the five-round arena. Choose 1–60 waves, up to six enemies per wave and
+  120 enemies total. Mix 21 enemy types, repeat opponents, set individual HP
+  and damage, and multiply either value by enemy, wave or mission.
+- Play solo, in local split screen or online with a friend. Save a draft,
+  share a mission code or exchange JSON files on desktop. The room sends the
+  mission to both players. Update both clients and standalone relays together
+  for multiplayer protocol 10.
 - RFD guest movesets now use a normal attack near unaware guards, matching
   Versus. This prevents broken stealth animations and instant kills with
   missing partner clips. Hero movesets retain their stealth kills.

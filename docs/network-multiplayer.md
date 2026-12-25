@@ -12,7 +12,7 @@ checks. Each device runs the game locally.
 | [Return from Darkness](rfd.md) | Two-player Co-op or Versus with a separate full-screen camera on each device | Desktop and Android |
 
 Use one player per device or game process. Rooms reject players who open a
-different game or build. Version 0.68.0 uses protocol 7. Upgrade a standalone
+different game or build. Version 0.76.0 uses protocol 10. Upgrade a standalone
 relay along with the clients, including for Gaisen rooms.
 
 ## Play with friends
@@ -115,6 +115,12 @@ Training and single-player campaign progression stay offline.
   highlighted mission together. The usual two-player objectives, scoring and
   retries apply. No offline unlock is needed. The default **Original mode
   select** opens the game's usual Co-op or Versus menu.
+  For a [custom wave mission](rfd.md#custom-waves), the host chooses
+  **F6 → Custom waves → Set up online** before creating a room. You can
+  also choose **Use custom waves** in the two-player host panel. Both
+  devices receive the lineup and verify the same rules before play.
+  Confirm Co-op 6 after picking fighters. To keep the mission, use
+  **Copy mission code** in the lobby and import it in F6.
 - **Versus arena** supports two to nine players and starts an elimination round on the RFD village
   versus stage. Choose room capacity before hosting, then select each player's
   fighter in the lobby. All slots must be occupied to start.

@@ -236,6 +236,9 @@ impl<S: ReadAt> Host<S> {
             return Ok(0);
         }
         let scene = ram.read::<Cleanup>(scene)?;
+        if let Some(waves) = &mut self.tools.waves {
+            waves.retire(actor);
+        }
         if op == op::RemoveEnemy {
             return self.remove_enemy(ram, actor, scene);
         }

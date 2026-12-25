@@ -52,6 +52,16 @@ impl Multiplayer {
         ui.heading("Host a game");
         if self.title == Title::Darkness {
             rfd_arena(ui, &mut self.configuration, true);
+            if self.configuration.rfd_arena.is_none() && self.configuration.rfd_waves.is_none() {
+                if let Some(draft) = &self.wave_draft
+                    && ui
+                        .button(format!("Use custom waves · {}", draft.name))
+                        .clicked()
+                {
+                    waves::select(&mut self.configuration, draft);
+                }
+                ui.weak("Create or import a wave mission in F6 → Custom waves.");
+            }
         }
         ui.horizontal_wrapped(|ui| {
             if self.title == Title::Darkness {

@@ -1,3 +1,4 @@
+mod waves;
 use super::Session;
 use crate::{campaign::Action, controls};
 use egui::{Align2, Color32, FontId, RichText, Stroke, vec2};
@@ -20,19 +21,24 @@ enum Row {
     Difficulty,
     #[default]
     Launch,
+    Waves,
+    WaveSolo,
+    WavePair,
+    WaveRoom,
     Resume,
     Settings,
     Title,
     Quit,
 }
 
-const ROWS: [Row; 10] = [
+const ROWS: [Row; 11] = [
     Row::Hero,
     Row::Mode,
     Row::Stage,
     Row::Layout,
     Row::Difficulty,
     Row::Launch,
+    Row::Waves,
     Row::Resume,
     Row::Settings,
     Row::Title,
@@ -45,6 +51,7 @@ pub(super) struct Launcher {
     cursor: Row,
     pub practicing: bool,
     unlocked: bool,
+    waves: waves::Editor,
 }
 
 fn cycle(index: usize, step: i32, count: usize) -> usize {
@@ -52,6 +59,15 @@ fn cycle(index: usize, step: i32, count: usize) -> usize {
 }
 
 impl Launcher {
+    pub(super) fn draft(&self) -> Option<&tenchu_rfd::waves::Mission> {
+        let mission = &self.waves.mission;
+        mission.validate().is_ok().then_some(mission)
+    }
+
+    pub(super) fn back_from_waves(&mut self) -> bool {
+        std::mem::take(&mut self.waves.open)
+    }
+
     fn set_unlocked(&mut self, unlocked: bool) {
         self.unlocked = unlocked;
         if !unlocked {
@@ -65,6 +81,7 @@ impl Launcher {
     }
 
     pub(super) fn open_solo(&mut self) {
+        self.waves.open = false;
         self.set_unlocked(true);
         self.mission.stage = MULTIPLAYER_STAGES[0][0];
         self.mission.layout = 0;
@@ -317,6 +334,12 @@ impl Launcher {
         };
 
         button(ui, Row::Launch, "Start practice", ui.available_width());
+        button(
+            ui,
+            Row::Waves,
+            "Custom waves · Solo / Co-op / Online",
+            ui.available_width(),
+        );
         let n = if width < 395. { 2. } else { 4. };
         let w = (ui.available_width() - (n - 1.) * 6.) / n;
         ui.horizontal_wrapped(|ui| {
@@ -342,9 +365,9 @@ impl Launcher {
 
     fn show(&mut self, ctx: &egui::Context, title: bool) -> Option<Row> {
         let screen = ctx.screen_rect();
-        let width = (screen.width() - 48.).clamp(265., 510.);
+        let width = (screen.width() - 48.).clamp(265., if self.waves.open { 710. } else { 510. });
         let compact = screen.height() < 620. || screen.width() < 470.;
-        let bottom = if compact {
+        let bottom = if compact || self.waves.open {
             12.
         } else if title {
             (screen.height() * 0.07).max(12.)
@@ -371,7 +394,11 @@ impl Launcher {
                     egui::ScrollArea::vertical()
                         .max_height(height)
                         .show(ui, |ui| {
-                            result = self.body(ui, title);
+                            result = if self.waves.open {
+                                self.waves.show(ui, self.mission)
+                            } else {
+                                self.body(ui, title)
+                            };
                         });
                 });
             });
@@ -380,8 +407,86 @@ impl Launcher {
 }
 
 impl Session {
+    pub(super) fn wave_hud(&self, ctx: &egui::Context) {
+        let Some((mission, wave)) = self.game.wave_progress() else {
+            return;
+        };
+        if self.launcher
+            || self.panel.open
+            || self.multiplayer.open
+            || self.debug.photo_mode
+            || !self.settings.show_hud
+        {
+            return;
+        }
+        let state = self.game.state();
+        let intro = state.mode == 3 && self.game.wave_intro();
+        let text = if intro {
+            format!("{}  ·  Wave {wave} / {}", mission.name, mission.waves.len())
+        } else if state.mode == 3 {
+            format!("Wave {wave} / {}", mission.waves.len())
+        } else if matches!(state.mode, 1 | 2 | 7 | 9) {
+            format!("{} · Waves {} · Co-op 6", mission.name, mission.waves.len())
+        } else {
+            return;
+        };
+        egui::Area::new("custom-wave-progress".into())
+            .interactable(false)
+            .anchor(
+                if intro {
+                    Align2::CENTER_CENTER
+                } else {
+                    Align2::CENTER_TOP
+                },
+                [0., 12.],
+            )
+            .show(ctx, |ui| {
+                egui::Frame::new()
+                    .inner_margin(6)
+                    .fill(Color32::from_black_alpha(190))
+                    .corner_radius(4)
+                    .show(ui, |ui| {
+                        ui.set_max_width((ctx.screen_rect().width() - 36.).max(90.));
+                        ui.label(RichText::new(text).strong().color(GOLD).size(if intro {
+                            24.
+                        } else {
+                            16.
+                        }));
+                        if intro {
+                            let enemies = mission.waves[wave - 1]
+                                .enemies
+                                .iter()
+                                .filter_map(|enemy| enemy.profile().ok().map(|p| p.name))
+                                .collect::<Vec<_>>();
+                            ui.label(RichText::new(enemies.join("  ·  ")).color(WHITE));
+                        }
+                    });
+            });
+    }
+
     fn choose(&mut self, row: Row) {
         match row {
+            Row::Waves => self.quick.waves.open = true,
+            Row::WaveRoom => {
+                self.launcher = false;
+                self.open_room();
+                crate::window::multiplayer::waves::select(
+                    &mut self.multiplayer.configuration,
+                    &self.quick.waves.mission,
+                );
+            }
+            Row::WaveSolo | Row::WavePair => {
+                let m = self.quick.mission;
+                let solo = (row == Row::WaveSolo).then_some((m.hero, m.difficulty));
+                let result = self.title_game(None).and_then(|mut game| {
+                    game.start_waves(self.quick.waves.mission.clone(), solo)?;
+                    Ok(game)
+                });
+                match result {
+                    Ok(game) => self.replace_game(game, true),
+                    Err(error) => self.notice(error),
+                }
+            }
             Row::Launch | Row::Title => {
                 let mission = (row == Row::Launch).then_some(self.quick.mission);
                 if let Err(error) = self.restart(mission) {
@@ -399,6 +504,12 @@ impl Session {
     }
 
     fn quick_action(&mut self, action: Action) {
+        if self.quick.waves.open {
+            if matches!(action, Action::Back) {
+                self.quick.back_from_waves();
+            }
+            return;
+        }
         self.quick
             .set_unlocked(self.settings.rfd_unlock_multiplayer);
         if let Some(row) = self.quick.navigate(action) {
@@ -497,6 +608,43 @@ mod tests {
         session.choose(Row::Title);
         assert!(!session.quick.practicing);
         assert_eq!(super::super::load(&session.save_path)?, before);
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires TENCHU_RFD_DISC"]
+    fn custom_waves_launch_as_practice_without_the_multiplayer_unlock() -> tenchu_assets::Result<()>
+    {
+        let path = std::path::PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut session =
+            Session::new(path.clone(), crate::source::open_disc(&path)?, false, true)?;
+        session.settings = crate::settings::Settings::default();
+        let before = super::super::load(&session.save_path)?;
+        session.quick.mission.hero = Hero::Ayame;
+        session.choose(Row::Waves);
+        session.quick.waves.mission.waves.truncate(1);
+        session.choose(Row::WaveSolo);
+        assert!(session.quick.practicing && !session.launcher);
+        tenchu_rfd::fixtures::wait_for_mission(
+            &mut session.game,
+            Mission {
+                stage: tenchu_rfd::waves::STAGE,
+                ..session.quick.mission
+            },
+        )?;
+        assert_eq!(
+            session.game.wave_progress(),
+            Some((&session.quick.waves.mission, 1))
+        );
+        session.choose(Row::Title);
+        assert!(session.game.wave_progress().is_none());
+        assert_eq!(super::super::load(&session.save_path)?, before);
+        session.choose(Row::WaveRoom);
+        assert!(session.multiplayer.open);
+        assert_eq!(
+            session.multiplayer.configuration.rfd_waves.as_ref(),
+            session.quick.draft()
+        );
         Ok(())
     }
 

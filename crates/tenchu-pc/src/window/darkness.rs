@@ -456,7 +456,7 @@ impl Session {
             }
             _ if self.panel.campaigns.open => {}
             KeyCode::Escape if self.launcher => {
-                self.launcher = false;
+                self.launcher = self.quick.back_from_waves();
                 self.reset_input();
             }
             KeyCode::Escape => {

@@ -139,7 +139,12 @@ impl<S: ReadAt> Loader<'_, '_, S> {
     fn list(&mut self, requests: Option<[u16; 2]>) -> Result<()> {
         if let Some([slot, flags]) = requests {
             let slot = u32::from(slot);
-            let source = self.src.models.source(self.ram, slot)?;
+            let source = if slot == 3 && self.host.tools.waves.is_some() {
+                // The stage 21 double always uses its own mesh, even in solo.
+                slot
+            } else {
+                self.src.models.source(self.ram, slot)?
+            };
             if self.model(source, slot, u32::from(flags))? {
                 self.load.index += 1;
             }

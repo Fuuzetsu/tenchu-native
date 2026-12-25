@@ -172,6 +172,17 @@ impl<S: ReadAt> Loader<'_, '_, S> {
                     });
                     let players = merge(data.fighter(first), data.fighter(second));
                     self.host.loading.merged = merge(data.multiplayer(stage)?, &players);
+                    if special && let Some(active) = &self.host.tools.waves {
+                        // Keep shared banks resident across rounds, including duplicate enemies
+                        // and models also needed by a player.
+                        for wave in &active.mission.waves {
+                            for enemy in &wave.enemies {
+                                for &slot in enemy.profile()?.slots {
+                                    self.host.loading.add_fighter(&[[slot, 0]]);
+                                }
+                            }
+                        }
+                    }
                     if let Some(arena) = &self.host.tools.arena {
                         for &fighter in &arena.config.fighters[2..] {
                             self.host
@@ -198,7 +209,7 @@ impl<S: ReadAt> Loader<'_, '_, S> {
                         .copied(),
                 )?;
             }
-            6 if !special => return Ok(true),
+            6 if !special || self.host.tools.waves.is_some() => return Ok(true),
             6..=10 => {
                 self.load.phase = self.load.phase.max(7);
                 let i = usize::from(self.load.phase - 7);
@@ -216,7 +227,7 @@ impl<S: ReadAt> Loader<'_, '_, S> {
     }
 
     pub(super) fn release_multi(&mut self, index: u32) -> Result<()> {
-        if index == 16 {
+        if index == 16 && self.host.tools.waves.is_none() {
             self.drop_slots(
                 self.host
                     .files

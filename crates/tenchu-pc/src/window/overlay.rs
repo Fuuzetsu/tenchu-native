@@ -407,7 +407,11 @@ impl Overlay {
             if let Some(multiplayer) = &mut extras.multiplayer {
                 multiplayer_action = multiplayer.show(ctx, || self.state.clipboard_text());
             }
-            extras.paint_touch(ctx, state.settings.touch);
+            if menu.touch_controls && let Some((touch, ..)) = &mut extras.touch {
+                touch.suspend();
+            } else {
+                extras.paint_touch(ctx, state.settings.touch);
+            }
             if show_performance != profiling {
                 edits.push(Edit::Change(crate::settings::menu::Item::Performance, 1));
             }
@@ -734,6 +738,7 @@ impl super::Application {
                 },
             },
         );
+        self.controls.touch(self.touch.sample());
         if let Some(event) = updates.multiplayer {
             self.multiplayer_action(event);
         }

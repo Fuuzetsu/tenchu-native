@@ -432,6 +432,7 @@ pub struct Menu {
     pub weather_preview_seconds: u16,
     pub campaigns: crate::campaign_saves::Manager,
     pub touch_controls: bool,
+    pub(crate) layout_editor: Option<crate::touch::Editor>,
     pub model_picker: bool,
     pub(crate) cast: super::overlay::cast::Cast,
     pub(crate) mix_editor: Option<super::mix::Editor>,

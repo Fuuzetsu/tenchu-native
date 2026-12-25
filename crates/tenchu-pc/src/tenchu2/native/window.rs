@@ -221,8 +221,13 @@ impl View {
                 } else {
                     crate::touch::Mode::Gameplay
                 };
-                self.touch
-                    .layout(ctx.screen_rect(), state.settings.touch, mode, false, false);
+                if menu.panel.touch_controls {
+                    self.touch.suspend();
+                } else {
+                    self.touch
+                        .layout(ctx.screen_rect(), state.settings.touch, mode, false, false);
+                }
+                state.controls.touch(self.touch.sample());
                 self.touch.paint(ctx, state.settings.touch);
                 if state.settings.show_fps && !menu.tools.debug.photo_mode {
                     egui::Area::new("native-fps".into())

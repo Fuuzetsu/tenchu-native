@@ -1,4 +1,6 @@
+mod editor;
 mod skin;
+pub(crate) use editor::Editor;
 
 use egui::{Color32, Pos2, Rect, Vec2};
 use serde::{Deserialize, Serialize};
@@ -29,6 +31,7 @@ pub struct Settings {
     pub size: u16,
     pub opacity: u16,
     pub left_handed: bool,
+    pub layout: Layout,
 }
 
 impl Default for Settings {
@@ -39,6 +42,7 @@ impl Default for Settings {
             size: 100,
             opacity: 55,
             left_handed: false,
+            layout: Layout::default(),
         }
     }
 }
@@ -74,11 +78,71 @@ enum Target {
     Action(Action),
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Layout {
+    controls: [Placement; 24],
+    hold: u32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+struct Placement {
+    // Normalized positions keep a layout portable across aspect and DPI changes.
+    position: Option<[u16; 2]>,
+    size: u8,
+    opacity: u8,
+}
+
+impl Target {
+    fn slot(self) -> usize {
+        match self {
+            Self::Button(button) => button.trailing_zeros() as usize,
+            Self::Stick(i) => 17 + i,
+            Self::Action(Action::Settings) => 19,
+            Self::Action(Action::Pause) => 20,
+            Self::Action(Action::Back) => 21,
+            Self::Action(Action::Recenter) => 22,
+            Self::Action(Action::QuickMenu) => 23,
+        }
+    }
+}
+
 struct Control {
     target: Target,
     center: Pos2,
     radius: f32,
     label: &'static str,
+}
+
+impl Control {
+    fn position(&self, pos: Pos2, bounds: Rect) -> Pos2 {
+        bounds
+            .shrink(self.radius.min(bounds.width().min(bounds.height()) * 0.5))
+            .clamp(pos)
+    }
+
+    fn place(&mut self, bounds: Rect, settings: &Settings) {
+        let value = settings.layout.controls[self.target.slot()];
+        if value == Placement::default() {
+            return;
+        }
+        if value.size != 0 {
+            self.radius *= f32::from(value.size.clamp(50, 200)) / 100.;
+        }
+        self.radius = self.radius.min(bounds.size().min_elem() * 0.5);
+        let point = if let Some([x, y]) = value.position {
+            let x = f32::from(x) / 10000.;
+            let uv = Vec2::new(
+                if settings.left_handed { 1. - x } else { x },
+                f32::from(y) / 10000.,
+            );
+            bounds.min + uv * bounds.size()
+        } else {
+            self.center
+        };
+        self.center = self.position(point, bounds);
+    }
 }
 
 struct Finger {
@@ -94,6 +158,8 @@ pub struct Overlay {
     detected: bool,
     controls: Vec<Control>,
     fingers: Vec<Finger>,
+    toggles: u32,
+    latched: u32,
 }
 
 impl Overlay {
@@ -106,6 +172,12 @@ impl Overlay {
     }
     pub fn clear(&mut self) {
         self.fingers.clear();
+        self.latched = 0;
+    }
+
+    pub(crate) fn suspend(&mut self) {
+        self.controls.clear();
+        self.clear();
     }
 
     pub fn visible(&self, settings: Settings) -> bool {
@@ -123,6 +195,25 @@ impl Overlay {
         camera: bool,
     ) {
         self.controls.clear();
+        self.build(rect, settings, mode, tools, camera);
+        for control in &mut self.controls {
+            control.place(rect, &settings);
+        }
+        let toggles = if !tools && mode == Mode::Gameplay && self.visible(settings) {
+            settings.layout.hold
+        } else {
+            0
+        };
+        let released = self.toggles & !toggles;
+        self.fingers
+            .retain(|f| !matches!(f.target, Target::Button(b) if released & b != 0));
+        self.latched &= toggles;
+        self.toggles = toggles;
+        self.fingers
+            .retain(|f| self.controls.iter().any(|c| c.target == f.target));
+    }
+
+    fn build(&mut self, rect: Rect, settings: Settings, mode: Mode, tools: bool, camera: bool) {
         if !(self.visible(settings) || self.detected || cfg!(target_os = "android")) {
             return;
         }
@@ -386,8 +477,16 @@ impl Overlay {
                 );
             }
         }
-        self.fingers
-            .retain(|f| self.controls.iter().any(|c| c.target == f.target));
+    }
+
+    fn at(&self, position: Pos2) -> Option<&Control> {
+        self.controls
+            .iter()
+            .filter(|c| c.center.distance(position) <= c.radius)
+            .min_by(|a, b| {
+                (a.center.distance(position) / a.radius)
+                    .total_cmp(&(b.center.distance(position) / b.radius))
+            })
     }
 
     /// A finger owns its original control until release, even when another finger enters it.
@@ -395,21 +494,23 @@ impl Overlay {
         self.detected = true;
         match phase {
             TouchPhase::Started => {
-                let Some(control) = self
-                    .controls
-                    .iter()
-                    .find(|c| c.center.distance(position) <= c.radius)
-                else {
+                let Some(target) = self.at(position).map(|c| c.target) else {
                     return (false, None);
                 };
-                if matches!(control.target, Target::Stick(_))
-                    && self.fingers.iter().any(|f| f.target == control.target)
+                if matches!(target, Target::Stick(_))
+                    && self.fingers.iter().any(|f| f.target == target)
                 {
                     return (true, None);
                 }
+                if let Target::Button(button) = target
+                    && self.toggles & button != 0
+                    && !self.fingers.iter().any(|f| f.target == target)
+                {
+                    self.latched ^= button;
+                }
                 self.fingers.push(Finger {
                     id,
-                    target: control.target,
+                    target,
                     position,
                 });
                 (true, None)
@@ -426,6 +527,11 @@ impl Overlay {
                     return (false, None);
                 };
                 let finger = self.fingers.remove(index);
+                if phase == TouchPhase::Cancelled
+                    && let Target::Button(button) = finger.target
+                {
+                    self.latched &= !button;
+                }
                 let action = (phase == TouchPhase::Ended)
                     .then(|| {
                         self.controls.iter().find(|c| {
@@ -443,7 +549,10 @@ impl Overlay {
     }
 
     pub fn sample(&self) -> Sample {
-        let mut sample = Sample::default();
+        let mut sample = Sample {
+            buttons: self.latched,
+            ..Sample::default()
+        };
         for finger in &self.fingers {
             let Some(control) = self.controls.iter().find(|c| c.target == finger.target) else {
                 continue;
@@ -454,7 +563,8 @@ impl Overlay {
                     sample.sticks[index] = glam::Vec2::new(delta.x, -delta.y).clamp_length_max(1.0);
                 }
                 Target::Button(button)
-                    if control.center.distance(finger.position) <= control.radius * 1.5 =>
+                    if self.toggles & button == 0
+                        && control.center.distance(finger.position) <= control.radius * 1.5 =>
                 {
                     sample.buttons |= button
                 }
@@ -472,21 +582,42 @@ impl Overlay {
             egui::Order::Foreground,
             egui::Id::new("touch-controller"),
         ));
-        let alpha = (u32::from(settings.opacity.clamp(15, 90)) * 255 / 100) as u8;
+        self.paint_controls(&painter, &settings);
+    }
+
+    fn paint_controls(&self, painter: &egui::Painter, settings: &Settings) {
         for control in &self.controls {
+            let opacity = settings.layout.controls[control.target.slot()].opacity;
+            let alpha = if opacity == 0 {
+                settings.opacity.clamp(15, 90)
+            } else {
+                u16::from(opacity.clamp(5, 100))
+            };
+            let alpha = (alpha * 255 / 100) as u8;
+            let latched =
+                matches!(control.target, Target::Button(button) if self.latched & button != 0);
+            if latched {
+                painter.circle_stroke(
+                    control.center,
+                    control.radius + 2.,
+                    egui::Stroke::new(2.0_f32, Color32::from_rgb(104, 218, 164)),
+                );
+            }
             let finger = self.fingers.iter().find(|f| f.target == control.target);
             if settings.style != Style::Classic {
                 skin::paint(
-                    &painter,
+                    painter,
                     control,
                     settings.style,
                     self.xbox,
                     alpha,
-                    finger.map(|f| f.position),
+                    finger
+                        .map(|f| f.position)
+                        .or_else(|| latched.then_some(control.center)),
                 );
                 continue;
             }
-            let active = finger.is_some();
+            let active = latched || finger.is_some();
             painter.circle_filled(
                 control.center,
                 control.radius,
@@ -502,7 +633,7 @@ impl Overlay {
                 egui::Align2::CENTER_CENTER,
                 control.label,
                 egui::FontId::proportional((control.radius * 0.44).clamp(10.0, 15.0)),
-                Color32::from_white_alpha(alpha.max(180)),
+                Color32::from_white_alpha(if opacity == 0 { alpha.max(180) } else { alpha }),
             );
             if let Target::Stick(_) = control.target
                 && let Some(finger) = finger
@@ -662,6 +793,58 @@ mod tests {
                 [glam::Vec2::new(0., 0.5), glam::Vec2::new(-0.25, 0.)]
             );
             overlay.clear();
+        }
+    }
+
+    #[test]
+    fn custom_control_follows_screen_and_releases_on_second_tap_or_menu() {
+        let mut overlay = Overlay::default();
+        let mut settings = Settings {
+            visibility: Visibility::Always,
+            ..Default::default()
+        };
+        let button = u32::from(input::CIRCLE);
+        let target = Target::Button(button);
+        settings.layout.controls[target.slot()] = Placement {
+            position: Some([3000, 3000]),
+            size: 150,
+            opacity: 37,
+        };
+        settings.layout.hold = button;
+        let mut saved: Settings =
+            serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
+        assert_eq!(saved, settings);
+        for width in [800., 1200.] {
+            let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(width, 400.));
+            overlay.layout(rect, saved, Mode::Gameplay, false, true);
+            let point = Pos2::new(
+                if saved.left_handed {
+                    width * 0.7
+                } else {
+                    width * 0.3
+                },
+                120.,
+            );
+            let c = overlay.at(point).unwrap();
+            assert!(c.target == target);
+            assert_eq!(c.radius, 37.5);
+            assert!(overlay.at(point + egui::vec2(35., 0.)).unwrap().target == target);
+            for expectation in [button, 0, button] {
+                overlay.event(1, TouchPhase::Started, point);
+                overlay.event(1, TouchPhase::Ended, point);
+                overlay.layout(rect, saved, Mode::Gameplay, false, true);
+                assert_eq!(overlay.sample().buttons, expectation);
+            }
+            overlay.layout(rect, saved, Mode::Menus, false, true);
+            assert_eq!(overlay.sample().buttons, 0);
+            overlay.event(2, TouchPhase::Started, point);
+            overlay.event(2, TouchPhase::Ended, point);
+            assert_eq!(overlay.sample().buttons, 0);
+            overlay.layout(rect, saved, Mode::Gameplay, false, true);
+            overlay.event(3, TouchPhase::Started, point);
+            overlay.event(3, TouchPhase::Cancelled, point);
+            assert_eq!(overlay.sample().buttons, 0);
+            saved.left_handed = true;
         }
     }
 

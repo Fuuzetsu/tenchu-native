@@ -12,6 +12,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - T1 can keep an already sheathed blade put away through an unarmed kill.
   Enable **Stay sheathed for unarmed kills** in Movement. For older savestates
   and rewind recordings, use the version that created them.
+- **Touch controls → Edit layout** lets you drag buttons and sticks, change
+  their size and opacity individually and enable **Tap to hold** for gameplay
+  buttons. Tap again to release.
 
 ## 0.75.2 — 2026-12-25
 

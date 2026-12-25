@@ -155,37 +155,62 @@ fn show_on_screen(
     }
     if menu.touch_controls {
         let mut value = settings.touch;
-        egui::Modal::new("touch-settings".into()).show(ctx, |ui| {
-            ui.set_max_width((ctx.screen_rect().width() - 48.0).min(440.0));
-            ui.heading("Touch controls");
-            ui.horizontal_wrapped(|ui| {
-                for (mode, label) in [(crate::touch::Visibility::Auto, "Automatic"), (crate::touch::Visibility::Always, "Always"), (crate::touch::Visibility::Hidden, "Hidden")] {
-                    ui.selectable_value(&mut value.visibility, mode, label);
-                }
+        if let Some(editor) = &mut menu.layout_editor {
+            if editor.show(
+                ctx,
+                runtime == Runtime::Darkness,
+                runtime == Runtime::Gaisen,
+                &mut value,
+            ) {
+                menu.layout_editor = None;
+            }
+        } else {
+            egui::Modal::new("touch-settings".into()).show(ctx, |ui| {
+                let screen = ctx.screen_rect();
+                ui.set_max_width((screen.width() - 48.0).min(440.0));
+                ui.heading("Touch controls");
+                egui::ScrollArea::vertical().max_height((screen.height() - 90.).max(64.)).show(ui, |ui| {
+                    use crate::touch::{Style, Visibility};
+                    ui.horizontal_wrapped(|ui| {
+                        for (mode, label) in [(Visibility::Auto, "Automatic"), (Visibility::Always, "Always"), (Visibility::Hidden, "Hidden")] {
+                            ui.selectable_value(&mut value.visibility, mode, label);
+                        }
+                    });
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label("Buttons");
+                        for (style, label) in [(Style::Classic, "Classic"), (Style::Xbox, "Xbox"), (Style::PlayStation, "PlayStation")] {
+                            ui.selectable_value(&mut value.style, style, label);
+                        }
+                    });
+                    ui.add(egui::Slider::new(&mut value.size, 70..=140).text("Size %"));
+                    ui.add(egui::Slider::new(&mut value.opacity, 15..=90).text("Opacity %"));
+                    ui.checkbox(&mut value.left_handed, "Mirror gameplay controls");
+                    ui.horizontal_wrapped(|ui| {
+                        if ui.button("Edit layout…").clicked() {
+                            menu.layout_editor = Some(crate::touch::Editor::new(value));
+                        }
+                        if ui.button("Reset touch controls").clicked() {
+                            value = Default::default();
+                        }
+                        if ui.button("Done").clicked() {
+                            menu.touch_controls = false;
+                        }
+                    });
+                    ui.label("Edit layout to move controls and adjust their size, opacity or tap-to-hold behavior.");
+                    ui.label(if runtime == Runtime::Darkness {
+                        "Touch uses Xbox port 1. Change assignments in the game’s Options menu."
+                    } else if runtime == Runtime::Tenchu2 {
+                        "Hold the left stick with one finger and actions with others. Native JP uses the original camera controls."
+                    } else {
+                        "Enable camera-relative movement for the right camera stick. Settings remains accessible when controls are hidden."
+                    });
+                });
             });
-            ui.horizontal_wrapped(|ui| {
-                use crate::touch::Style;
-                ui.label("Buttons");
-                for (style, label) in [(Style::Classic, "Classic"), (Style::Xbox, "Xbox"), (Style::PlayStation, "PlayStation")] {
-                    ui.selectable_value(&mut value.style, style, label);
-                }
-            });
-            ui.add(egui::Slider::new(&mut value.size, 70..=140).text("Size %"));
-            ui.add(egui::Slider::new(&mut value.opacity, 15..=90).text("Opacity %"));
-            ui.checkbox(&mut value.left_handed, "Mirror gameplay controls");
-            ui.label(if runtime == Runtime::Darkness {
-                "Touch uses Xbox port 1. Hold the left stick with one finger and use other fingers for the camera and buttons. Change button assignments in the game’s Options menu."
-            } else if runtime == Runtime::Tenchu2 {
-                "Hold the left stick with one finger and actions with others. Native JP uses the original camera controls. Settings remains accessible when controls are hidden."
-            } else {
-                "Hold the left stick with one finger and actions with others. Enable camera-relative movement for the right camera stick. Settings remains accessible when controls are hidden."
-            });
-            if ui.button("Reset touch controls").clicked() { value = Default::default(); }
-            if ui.button("Done").clicked() { menu.touch_controls = false; }
-        });
+        }
         if value != settings.touch {
             edits.push(Edit::Preference(Preference::Touch(value)));
         }
+        return edits;
     }
     let mut open = true;
     let screen = ctx.screen_rect();
@@ -315,7 +340,7 @@ fn show_on_screen(
                             action_button(ui, "Controls…", Edit::Controls, runtime, &mut edits);
                             action_button(ui, "Network multiplayer…", Edit::Multiplayer, runtime, &mut edits);
                             if ui.button("Custom audio…").clicked() { menu.combat_sounds.open(runtime==Runtime::Darkness); }
-                            if ui.button("Touch controls…").clicked() { menu.touch_controls = true; }
+                            if ui.button("Touch controls…").clicked() { menu.layout_editor = None; menu.touch_controls = true; }
                             action_button(ui, "Randomizer… (F7)", Edit::Randomizer, runtime, &mut edits);
                             action_button(ui, "Save diagnostic report…", Edit::Diagnostics, runtime, &mut edits)
                                 .on_hover_text("Save settings, version, hardware, recent inputs/timings and gameplay state as readable JSON. No game assets or raw memory. Personal paths are redacted; review before sharing.");

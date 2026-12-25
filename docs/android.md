@@ -156,6 +156,13 @@ input diagnostic, plus gameplay, menus, reconnect and Home/resume observations.
   black Xbox buttons correspond to L1 and R1 in the PlayStation style.
 - Adjust size, opacity, handedness and visibility in the same panel.
   Settings, Pause and Back stay available when the other controls are hidden.
+- Choose **Edit layout…** and drag a button or stick to move it. The title bar
+  moves the panel out of your way. Select a control to change its size or
+  opacity. **Gameplay** and **Menus** preview the available controls.
+  **Tap to hold** keeps a gameplay button pressed until the next tap. A green
+  ring shows which buttons are held. Opening the tools or entering a menu
+  releases them. Tap **Save** to apply your changes or **Discard** to cancel.
+  **Reset control** and **Reset all** restore the default layout.
 - Settings → Player model → **Choose player model…** opens the searchable model
   grid in its own panel on small screens.
 - Tap menu controls directly and swipe lists to scroll. Text fields open a native

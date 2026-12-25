@@ -535,6 +535,11 @@ impl Session {
 
     pub(super) fn show_touch(&mut self, ctx: &egui::Context) {
         use crate::touch::Mode;
+        if self.panel.touch_controls {
+            self.touch.suspend();
+            self.controls.touch(self.touch.sample());
+            return;
+        }
         let tools = self.multiplayer.open
             || self.panel.open
             || self.launcher

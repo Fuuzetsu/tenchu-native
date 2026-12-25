@@ -868,8 +868,13 @@ impl Application {
             } else {
                 crate::touch::Mode::Gameplay
             };
-            self.touch
-                .layout(ctx.screen_rect(), self.settings.touch, mode, false, false);
+            if native.menu.panel.touch_controls {
+                self.touch.suspend();
+            } else {
+                self.touch
+                    .layout(ctx.screen_rect(), self.settings.touch, mode, false, false);
+            }
+            self.controls.touch(self.touch.sample());
             self.touch.paint(ctx, self.settings.touch);
         });
         if open_studio {

@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.75.4 — 2026-12-25
+
 - Fixed a black item screen in Shinobi Gaisen when using the on-screen
   **Quick launcher** button during the opening movie.
 

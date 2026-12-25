@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.75.3 — 2026-12-25
+
 - **Import T2 stealth kills** now works with T1 Rikimaru and Ayame without a
   moveset change. The game selects a pair based on approach direction,
   crouching and whether the enemy is drawing a weapon. You can also choose

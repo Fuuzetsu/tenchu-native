@@ -470,10 +470,11 @@ fn castle_start_matches_retail_without_state_refreshes() {
         let mut game = crate::oracle::game(6, 1);
         assert_eq!(game.random.calls, 0);
         game.random.seed = root.word(SEED);
-        game.roster
-            .get_mut(game.player_id)
+        let actor = game.roster.get_mut(game.player_id);
+        actor
             .inventory
-            .copy_from_slice(root.bytes(player + 0xb4, 26));
+            .copy_from_slice(root.bytes(player + 0xb4, 25));
+        actor.aiming = root.bytes(player + 0xcd, 1)[0] != 0;
         game.events =
             events::Events::new(&game.mission.scripts.events, &game.roster, game.player_id);
         game.step(0).unwrap();

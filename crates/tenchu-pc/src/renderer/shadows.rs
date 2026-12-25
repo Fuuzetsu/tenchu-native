@@ -744,7 +744,7 @@ impl Shadows {
             f32::from(settings.source_size),
             frame.day,
             frame.weather.flash,
-            0.0,
+            frame.indoor_ambient.map_or(0., |ambient| 1. + ambient),
         ]);
         data.extend(self.grid.uniform());
         data.extend(

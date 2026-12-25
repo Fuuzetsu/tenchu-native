@@ -24,6 +24,8 @@ impl Particle {
     pub const BLOOD: u32 = 1;
     pub const BLOOD_HD: u32 = 2;
     pub const STAIN: u32 = 3;
+    /// Marks projected onto collision must also have a visible receiver.
+    pub const CONTACT: u32 = 1 << 30;
     pub const SOLID: u32 = 4;
     /// Color stores coverage, surface brightness, wetness and opacity.
     pub const WEAPON: u32 = 5;
@@ -127,6 +129,8 @@ pub(super) struct Drawing<T = Vertex> {
     middle: usize,
     buffers: Vec<wgpu::Buffer>,
     transforms: Option<wgpu::Buffer>,
+    manual_depth: bool,
+    receiver: Option<(wgpu::TextureView, wgpu::BindGroup)>,
     decals: Decals,
     views: [Option<Mat4>; 2],
 }
@@ -156,20 +160,63 @@ impl<S: ReadAt> Game<S> {
     }
 }
 
+// The GL backend has no depth textureLoad. A comparison sampler also
+// excludes the clear value when the distance threshold reaches the far plane.
+const RECEIVER: &str = r"
+@group(1) @binding(0) var receiver_depth: texture_depth_2d;
+@group(1) @binding(1) var receiver_test: sampler_comparison;
+fn has_receiver(pixel: vec2f, limit: f32) -> bool {
+    let uv = pixel / vec2f(textureDimensions(receiver_depth));
+    return textureSampleCompareLevel(receiver_depth, receiver_test, uv, limit) > 0.0;
+}
+";
+const MULTISAMPLED_RECEIVER: &str = r"
+@group(1) @binding(0) var receiver_depth: texture_depth_multisampled_2d;
+fn has_receiver(pixel: vec2f, limit: f32) -> bool {
+    for (var sample = 0; sample < SAMPLE_COUNT; sample++) {
+        if textureLoad(receiver_depth, vec2i(pixel), sample) < limit { return true; }
+    }
+    return false;
+}
+";
+
 impl<T: bytemuck::Pod> Drawing<T> {
     fn new(
         device: &wgpu::Device,
         mode: CollisionView,
         samples: u32,
         effects: Option<(&wgpu::BindGroupLayout, &str)>,
+        manual_depth: bool,
     ) -> Self {
         let particle = effects.is_some();
         let particles = wgpu::vertex_attr_array![0=>Float32x4,1=>Float32x4,2=>Float32x2,3=>Uint32];
         let vertices = wgpu::vertex_attr_array![0=>Float32x4,1=>Unorm8x4];
         let layout = effects.map(|(textures, _)| {
+            let entries = [
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Depth,
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: samples > 1,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
+                    count: None,
+                },
+            ];
+            let depth = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("RFD decal receiver depth"),
+                entries: &entries[..if samples > 1 { 1 } else { 2 }],
+            });
             device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("RFD effects"),
-                bind_group_layouts: &[textures],
+                bind_group_layouts: &[textures, &depth],
                 push_constant_ranges: &[],
             })
         });
@@ -177,7 +224,19 @@ impl<T: bytemuck::Pod> Drawing<T> {
             let source = concat!(include_str!("magnify.wgsl"), include_str!("particles.wgsl"));
             wgpu::ShaderModuleDescriptor {
                 label: Some("RFD effects"),
-                source: wgpu::ShaderSource::Wgsl(format!("{source}\n{mask}").into()),
+                source: wgpu::ShaderSource::Wgsl(
+                    format!("const MANUAL_DEPTH = {manual_depth};\n{source}\n{mask}")
+                        .replace(
+                            "RECEIVER_TEST",
+                            if samples > 1 {
+                                MULTISAMPLED_RECEIVER
+                            } else {
+                                RECEIVER
+                            },
+                        )
+                        .replace("SAMPLE_COUNT", &samples.to_string())
+                        .into(),
+                ),
             }
         } else {
             wgpu::include_wgsl!("surfaces.wgsl")
@@ -220,7 +279,7 @@ impl<T: bytemuck::Pod> Drawing<T> {
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
             }),
-            depth_stencil: Some(depth_state(mode)),
+            depth_stencil: (!manual_depth).then(|| depth_state(mode)),
             multisample: wgpu::MultisampleState {
                 count: samples,
                 ..Default::default()
@@ -237,6 +296,8 @@ impl<T: bytemuck::Pod> Drawing<T> {
             middle: 0,
             buffers: Vec::new(),
             transforms,
+            manual_depth,
+            receiver: None,
             decals: Decals::default(),
             views: [None; 2],
         }
@@ -366,7 +427,7 @@ impl Renderer {
             .as_ref()
             .is_none_or(|d| d.mode != mode || d.samples != samples)
         {
-            self.surfaces = Some(Drawing::new(device, mode, samples, None));
+            self.surfaces = Some(Drawing::new(device, mode, samples, None, false));
         }
         let drawing = self.surfaces.as_mut().unwrap();
         drawing.mesh.clear();
@@ -418,6 +479,7 @@ impl Renderer {
                 CollisionView::Hidden,
                 self.options.samples,
                 Some((&self.textures, mask)),
+                self.gl,
             )
         });
         let middle = left.len();
@@ -491,32 +553,64 @@ impl<T: bytemuck::Pod> Drawing<T> {
                 bytemuck::cast_slice(&[left, right, first, second]),
             );
         }
+        let depth = target.depth.as_ref().unwrap();
+        if effects.is_some()
+            && self
+                .receiver
+                .as_ref()
+                .is_none_or(|(view, _)| *view != depth.sampled)
+        {
+            let mut entries = vec![wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&depth.sampled),
+            }];
+            let sampler;
+            if self.samples == 1 {
+                sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+                    compare: Some(wgpu::CompareFunction::Greater),
+                    ..Default::default()
+                });
+                entries.push(wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&sampler),
+                });
+            }
+            let binding = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("RFD decal receivers"),
+                layout: &self.pipeline.get_bind_group_layout(1),
+                entries: &entries,
+            });
+            self.receiver = Some((depth.sampled.clone(), binding));
+        }
         let clear = self.mode == CollisionView::Only;
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        let colors = [Some(wgpu::RenderPassColorAttachment {
+            view: target.multisampled.as_ref().unwrap_or(&target.view),
+            resolve_target: target.multisampled.as_ref().map(|_| &target.view),
+            ops: operations(
+                clear,
+                wgpu::Color {
+                    r: 0.025,
+                    g: 0.04,
+                    b: 0.08,
+                    a: 1.,
+                },
+            ),
+        })];
+        let descriptor = |attach: bool| wgpu::RenderPassDescriptor {
             label: Some("RFD stage contacts"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: target.multisampled.as_ref().unwrap_or(&target.view),
-                resolve_target: target.multisampled.as_ref().map(|_| &target.view),
-                ops: operations(
-                    clear,
-                    wgpu::Color {
-                        r: 0.025,
-                        g: 0.04,
-                        b: 0.08,
-                        a: 1.,
-                    },
-                ),
-            })],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &target.depth.as_ref().unwrap().attachment,
-                depth_ops: Some(operations(clear, 1.)),
+            color_attachments: &colors,
+            depth_stencil_attachment: attach.then(|| wgpu::RenderPassDepthStencilAttachment {
+                view: &depth.attachment,
+                depth_ops: (effects.is_none() || self.manual_depth).then(|| operations(clear, 1.)),
                 stencil_ops: None,
             }),
             ..Default::default()
-        });
+        };
+        let mut pass = encoder.begin_render_pass(&descriptor(!self.manual_depth));
         pass.set_pipeline(&self.pipeline);
         if let Some(effects) = &effects {
             pass.set_bind_group(0, effects.atlas, &[]);
+            pass.set_bind_group(1, &self.receiver.as_ref().unwrap().1, &[]);
         }
         let size = [target.texture.width(), target.texture.height()];
         let middle = self.middle;
@@ -528,10 +622,8 @@ impl<T: bytemuck::Pod> Drawing<T> {
             let Some(View { viewport, .. }) = view else {
                 continue;
             };
-            let [x, y, w, h] = viewport.map(|v| v as f32);
-            let sx = size[0] as f32 / 640.;
-            let sy = size[1] as f32 / 480.;
-            pass.set_viewport(x * sx, y * sy, w * sx, h * sy, 0., 1.);
+            let [x, y, w, h] = super::scaled_viewport(viewport, size);
+            pass.set_viewport(x, y, w, h, 0., 1.);
             if let Some(transforms) = &self.transforms {
                 if self.decals.views[half].is_some() {
                     pass.set_vertex_buffer(1, transforms.slice(half as u64 * MATRIX_BYTES..));
@@ -559,9 +651,22 @@ impl<T: bytemuck::Pod> Drawing<T> {
             {
                 let at = range.start + at;
                 dynamic(&mut pass, range.start..at);
+                // GLES cannot sample an attached depth texture. Keep skinned
+                // marks on the mesh depth test between the two effects batches.
+                if self.manual_depth {
+                    drop(pass);
+                    pass = encoder.begin_render_pass(&descriptor(true));
+                    pass.set_viewport(x, y, w, h, 0., 1.);
+                }
                 stains.draw(half, &mut pass, buffers);
+                if self.manual_depth {
+                    drop(pass);
+                    pass = encoder.begin_render_pass(&descriptor(false));
+                    pass.set_viewport(x, y, w, h, 0., 1.);
+                }
                 pass.set_pipeline(&self.pipeline);
                 pass.set_bind_group(0, *atlas, &[]);
+                pass.set_bind_group(1, &self.receiver.as_ref().unwrap().1, &[]);
                 if let Some(transforms) = &self.transforms {
                     pass.set_vertex_buffer(1, transforms.slice((2 + half as u64) * MATRIX_BYTES..));
                 }

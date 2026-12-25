@@ -10,7 +10,8 @@ fn project(p: vec4f, world: vec3f) -> vec4f {
     return shadow.projection * vec4f(world, 1.0);
 }
 
-fn shade_surface(f: Fragment, rgb: vec3f, slope: vec3f) -> vec3f {
+fn sky_exposure(position: vec3f) -> f32 { return 1.0; }
+fn shade_surface(f: Fragment, rgb: vec3f, slope: vec3f, outdoors: f32) -> vec3f {
     return rgb;
 }
 

@@ -154,6 +154,21 @@ impl Surfaces {
         out
     }
 
+    // Independent retained geometry can join the same ray queries without
+    // rebuilding the terrain or losing its surface material lookup.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn extend_grid(&mut self, faces: Vec<GridFace>) {
+        if faces.is_empty() {
+            return;
+        }
+        let first = self.grid.len();
+        self.grid.extend(faces);
+        let bounds = self.index_grid(first..self.grid.len());
+        self.top = self.top.min(bounds.min.y);
+        self.sources
+            .resize_with(self.triangles.len() + self.grid.len(), OnceLock::new);
+    }
+
     // Consecutive faces are already neighbours in the height grid. Bound
     // runs directly, then merge their bounds on the way back up the tree.
     // Both trees share the same traversal and decal source indices.

@@ -227,11 +227,59 @@ pub(in crate::model) fn actor<S>(
     }
     let camera = visibility::camera(ram, device)?;
     if model.prepare(host, ram, scene, camera)? {
-        let passes = model.passes(&host.lights, ram, scene, camera)?;
+        model.submit(host, ram, scene, address, device, player)?;
+    } else {
+        let [[x0, y0, z0, _], [x1, y1, z1, _]] = model.world;
+        if !visibility::outside(
+            visibility::widescreen(camera),
+            [x0, -y1, z0],
+            [x1, -y0 + 20., z1],
+        ) {
+            // Weapons have a separate visibility path. Retain the body too, so a
+            // later aspect change can reveal both on the same paused frame.
+            let start = host.graphics.frame.commands.len();
+            let palette = host.graphics.palette;
+            let mut extra = model;
+            let mut side = *scene;
+            side.flags |= PAUSED;
+            let result = ram.preview(|ram| {
+                material::option(
+                    ram,
+                    extra.instance,
+                    b"Option",
+                    u8::from(extra.render & 0x1000 != 0),
+                )?;
+                extra.submit(host, ram, &side, address, device, player)
+            });
+            host.graphics.palette = palette;
+            result?;
+            for command in &mut host.graphics.frame.commands[start..] {
+                if let crate::graphics::Command::Draw(d) = command {
+                    d.culled = true;
+                }
+            }
+        }
+    }
+    ram.write(address, bytes_of(&model))?;
+    Ok(0)
+}
+
+impl Model {
+    fn submit<S>(
+        &mut self,
+        host: &mut Host<S>,
+        ram: &mut Memory<'_>,
+        scene: &Scene,
+        address: u32,
+        device: u32,
+        player: Option<usize>,
+    ) -> Result<()> {
+        let camera = visibility::camera(ram, device)?;
+        let passes = self.passes(&host.lights, ram, scene, camera)?;
         let original = if let Some(i) = player
-            && model.render & 0x800 == 0
+            && self.render & 0x800 == 0
         {
-            host.tools.death_poses[i].apply(ram, address, model.instance)?
+            host.tools.death_poses[i].apply(ram, address, self.instance)?
         } else {
             None
         };
@@ -257,24 +305,24 @@ pub(in crate::model) fn actor<S>(
         };
         let mesh = if let Some(outfit) = outfit.filter(|outfit| outfit.active()) {
             let wind = host.air.cloth(
-                Vec3::from_slice(&model.origin),
+                Vec3::from_slice(&self.origin),
                 scene.wind != 0,
                 scene.weapon != 0,
             );
             outfit.wear(
                 ram,
-                model.instance,
+                self.instance,
                 scene.draw.scratch,
                 wind,
                 scene.flags & PAUSED != 0,
             )?
         } else {
-            model.instance
+            self.instance
         };
         let start = host.graphics.frame.commands.len();
-        if mesh != model.instance || original.is_some() {
+        if mesh != self.instance || original.is_some() {
             let state: Device = ram.read(device)?;
-            material::option(ram, mesh, b"Option", u8::from(model.render & 0x1000 != 0))?;
+            material::option(ram, mesh, b"Option", u8::from(self.render & 0x1000 != 0))?;
             scene.draw.submit(host, ram, device, mesh, passes)?;
             ram.write(device, bytes_of(&state))?;
             // Surface effects and interpolation still track the same actor.
@@ -288,13 +336,13 @@ pub(in crate::model) fn actor<S>(
                     if let Some((p, _)) = &mut draw.skin
                         && p.model == mesh as usize
                     {
-                        p.model = model.instance as usize;
+                        p.model = self.instance as usize;
                     }
                 }
             }
         }
         if let Some(original) = original {
-            original.restore(ram, model.instance)?;
+            original.restore(ram, self.instance)?;
         }
         let first = host.graphics.frame.commands.len();
         // Keep the retail channel untouched; the renderer can select a neutral
@@ -302,8 +350,8 @@ pub(in crate::model) fn actor<S>(
         host.graphics.resting_eyes = player.is_some()
             && scene.draw.mode == 3
             && ram.read::<f32>(address - 88)? > 0.
-            && channels::held_hurt_eyes(ram, model.channels[0])?;
-        let submitted = scene.draw.submit(host, ram, device, model.instance, passes);
+            && channels::held_hurt_eyes(ram, self.channels[0])?;
+        let submitted = scene.draw.submit(host, ram, device, self.instance, passes);
         host.graphics.resting_eyes = false;
         submitted?;
         if first > start {
@@ -316,9 +364,8 @@ pub(in crate::model) fn actor<S>(
                 },
             );
         }
+        Ok(())
     }
-    ram.write(address, bytes_of(&model))?;
-    Ok(0)
 }
 
 pub(in crate::model) fn panel(

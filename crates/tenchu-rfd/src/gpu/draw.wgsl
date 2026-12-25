@@ -210,7 +210,8 @@ fn combine(op: u32, tex: vec4f, color: vec4f) -> vec4f {
         t1 = vec4f(1.0, 1.0, 1.0, t1.a);
     }
     let unlit = (draw.options.z & 2u) != 0u;
-    let baked = mix(f.diffuse.rgb, vec3f(1.0), draw.fog_color.a);
+    let outdoors = sky_exposure(f.world);
+    let baked = mix(f.diffuse.rgb, vec3f(1.0), draw.fog_color.a * outdoors);
     let diffuse = vec4f(select(baked, vec3f(1.0), unlit), f.diffuse.a);
     let color = combine(draw.stage.x, t, diffuse);
     let alpha = combine(draw.stage.y, t, f.diffuse).a;
@@ -226,7 +227,7 @@ fn combine(op: u32, tex: vec4f, color: vec4f) -> vec4f {
     let coating = weapon_coverage(f);
     let pigment = weapon_color(draw.coating.y) * (.65 + .35 * dot(t.rgb, vec3f(.2126, .7152, .0722)));
     rgb = mix(rgb, pigment * diffuse.rgb, coating);
-    rgb = shade_surface(f, rgb * depth.cavity, depth.slope);
+    rgb = shade_surface(f, rgb * depth.cavity, depth.slope, outdoors);
     if f.flags == 16u {
         let fade = 1.0 - smoothstep(0.0, 1.0, dot(f.uv1, f.uv1));
         return vec4f(f.diffuse.rgb * draw.fog.w, f.diffuse.a * fade * (1.0 - f.fog));

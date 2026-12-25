@@ -79,13 +79,21 @@ fn daylight_exposure(visibility: f32) -> f32 {
 }
 
 fn illumination(position: vec3<f32>, normal: vec3<f32>, surface_normal: vec3<f32>, reuse_sun: bool) -> vec3<f32> {
+    return lit_surface(position, normal, surface_normal, reuse_sun, 1.0);
+}
+
+fn lit_surface(position: vec3<f32>, normal: vec3<f32>, surface_normal: vec3<f32>, reuse_sun: bool, outdoors: f32) -> vec3<f32> {
     if !LIGHTING_ENABLED || lighting.options.w == 0.0 { return vec3(1.0); }
-    var result = lighting.options.x * mix(vec3(1.0), vec3(0.6, 0.75, 1.0), lighting.lamps.z);
+    let ambient = lighting.options.x * mix(vec3(1.0), vec3(0.6, 0.75, 1.0), lighting.lamps.z);
+    var result = mix(vec3(lighting.source.w - 1.0), ambient, outdoors);
     let sun_diffuse = max(0.0, dot(normal, lighting.sun_direction.xyz));
     var local = 1.0;
     // Shared samples help opaque weather shading; dry and alpha shaders
     // benchmark faster with separate samples.
-    if reuse_sun {
+    if outdoors < 1.0 && lighting.sun_color.w == 0.0 {
+        result += lighting.sun_color.rgb * lighting.sun_direction.w * sun_diffuse * outdoors;
+        local = daylight_exposure(outdoors);
+    } else if reuse_sun {
         var sun = 1.0;
         if lighting.sun_direction.w > 0.0 && (sun_diffuse > 0.0 || lighting.source.y != 0.0) {
             sun = sun_visibility(position, surface_normal);

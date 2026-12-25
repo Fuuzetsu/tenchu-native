@@ -9,11 +9,20 @@ pub mod op {
 }
 
 pub enum Memory<'a> {
+    Preview {
+        bytes: &'a mut [u8],
+        writes: Vec<(usize, usize)>,
+        original: Vec<u8>,
+    },
     Tracked {
         bytes: &'a mut [u8],
         pages: &'a mut [Option<Arc<[u8]>>],
     },
     #[cfg(test)]
+    #[expect(
+        clippy::enum_variant_names,
+        reason = "fixture constructor shares the production type name"
+    )]
     Memory(&'a mut [u8]),
 }
 
@@ -24,7 +33,7 @@ pub(crate) use self::Memory::*;
 impl Memory<'_> {
     fn data(&self) -> &[u8] {
         match self {
-            Self::Tracked { bytes, .. } => bytes,
+            Self::Tracked { bytes, .. } | Self::Preview { bytes, .. } => bytes,
             #[cfg(test)]
             Self::Memory(bytes) => bytes,
         }
@@ -32,6 +41,17 @@ impl Memory<'_> {
 
     fn writing(&mut self, start: usize, end: usize) -> &mut [u8] {
         match self {
+            Self::Preview {
+                bytes,
+                writes,
+                original,
+            } => {
+                if let Some(span) = bytes.get(start..end) {
+                    writes.push((start, original.len()));
+                    original.extend_from_slice(span);
+                }
+                bytes
+            }
             Self::Tracked { bytes, pages } => {
                 let first = start / PAGE;
                 if first < pages.len() && start < end {
@@ -43,6 +63,32 @@ impl Memory<'_> {
             #[cfg(test)]
             Self::Memory(bytes) => bytes,
         }
+    }
+
+    // Extra presentation passes can use the original mesh code, including its
+    // scratch writes, without advancing the simulated device or dirtying checkpoints.
+    pub(crate) fn preview<T>(
+        &mut self,
+        draw: impl FnOnce(&mut Memory<'_>) -> Result<T>,
+    ) -> Result<T> {
+        let mut preview = Memory::Preview {
+            bytes: self.writing(0, 0),
+            writes: Vec::new(),
+            original: Vec::new(),
+        };
+        let result = draw(&mut preview);
+        if let Memory::Preview {
+            bytes,
+            writes,
+            mut original,
+        } = preview
+        {
+            for (at, start) in writes.into_iter().rev() {
+                bytes[at..at + original.len() - start].copy_from_slice(&original[start..]);
+                original.truncate(start);
+            }
+        }
+        result
     }
 
     pub(crate) fn copy(&mut self, to: u32, from: u32, len: u32) -> Result<()> {
@@ -1737,4 +1783,23 @@ impl<S: ReadAt> Host<S> {
         }
         Ok(0)
     }
+}
+
+#[test]
+fn extra_draws_restore_overlapping_device_writes_even_on_error() {
+    let mut bytes = [1; 128];
+    let mut pages = [Some(Arc::from(bytes.as_slice()))];
+    let mut ram = Memory::Tracked {
+        bytes: &mut bytes,
+        pages: &mut pages,
+    };
+    let result: Result<()> = ram.preview(|memory| {
+        memory.write(4, &[2; 24])?;
+        memory.copy(8, 2, 40)?;
+        assert_eq!(memory.read::<u8>(12)?, 2);
+        memory.write(127, &[3; 2])
+    });
+    assert!(result.is_err());
+    assert_eq!(bytes, [1; 128]);
+    assert!(pages[0].is_some());
 }

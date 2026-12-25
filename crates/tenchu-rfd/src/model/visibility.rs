@@ -12,6 +12,13 @@ pub(crate) fn test(ram: &Memory<'_>, [device, lower, upper, _]: [u32; 4]) -> Res
     )))
 }
 
+pub(super) fn widescreen(mut camera: [Matrix; 2]) -> [Matrix; 2] {
+    for row in &mut camera[1] {
+        row[0] *= 0.75;
+    }
+    camera
+}
+
 pub(super) fn outside([view, projection]: [Matrix; 2], low: [f32; 3], high: [f32; 3]) -> bool {
     let clip = math::multiply(view, projection);
     let mut planes = [false; 6];

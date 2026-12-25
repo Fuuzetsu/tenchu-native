@@ -161,6 +161,7 @@ pub enum Item {
     ClearWeather,
     RoofRunoff,
     TimeClock,
+    IndoorLighting,
     TimeOfDay,
     TimeSpeed,
     SunStrength,
@@ -1501,6 +1502,12 @@ pub fn rows_for(
                     "Sun / moon cycle",
                     on(sky.enabled),
                     "Optional moving sky and lighting; replaces the manual sky light while enabled.",
+                ),
+                (
+                    Item::IndoorLighting,
+                    "Keep indoor lighting",
+                    on(sky.rfd_shelter),
+                    "In Return from Darkness, roofs protect the original room lighting from the sun / moon cycle. With shadows enabled, direct light can still pass through openings. Turn off to apply the cycle everywhere.",
                 ),
                 (
                     Item::TimeOfDay,

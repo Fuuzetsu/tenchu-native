@@ -12,6 +12,16 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - T1 can keep an already sheathed blade put away through an unarmed kill.
   Enable **Stay sheathed for unarmed kills** in Movement. For older savestates
   and rewind recordings, use the version that created them.
+- In Return from Darkness, enemies at the sides of a 16:9 view keep their
+  bodies visible alongside their weapons when the camera turns.
+- The optional day/night cycle in Return from Darkness preserves room lighting
+  under roofs. Turn off **Keep indoor lighting** in Time of day to restore
+  the previous effect. Roofs and walls also block custom rain and snow.
+- Fixed a crash at certain render resolutions and excessive glare from
+  overlapping water ripples in daylight, including the pool before Onikage
+  in Limestone Cavern.
+- Fixed blood stains floating over open sky or distant scenery in Return
+  from Darkness when a collision surface had no visible wall or floor.
 - **Touch controls → Edit layout** lets you drag buttons and sticks, change
   their size and opacity individually and enable **Tap to hold** for gameplay
   buttons. Tap again to release.

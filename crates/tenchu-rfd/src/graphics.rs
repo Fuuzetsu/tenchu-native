@@ -126,7 +126,7 @@ pub struct Draw {
     pub queue_slot: Option<i32>,
     pub letterbox: bool,
     pub background: bool,
-    /// Static stage geometry rejected by the retail camera, retained for alternate views and shadows.
+    /// Geometry rejected by the retail camera, retained for alternate views and shadows.
     pub culled: bool,
     pub layer: EffectLayer,
     pub(crate) skin: Option<(Palette, u32)>,

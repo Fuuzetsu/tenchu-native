@@ -427,6 +427,7 @@ impl Stains {
             gpu,
             Some(projection),
             &self.blood.pool_geometry().vertices,
+            true,
             out,
         );
         if s.water() {
@@ -438,7 +439,7 @@ impl Stains {
                     v.color = gpu.pigment;
                 }
             }
-            particles(game, gpu, Some(projection), &water.vertices, out);
+            particles(game, gpu, Some(projection), &water.vertices, false, out);
         }
         let mut vertices = Vec::new();
         if let Some(decals) = decals {
@@ -446,6 +447,10 @@ impl Stains {
             if self.blood.body_marks().next().is_some() {
                 decals.bodies[half] = Some(out.len());
             }
+            // The STAIN material is also used by airborne original-style
+            // drops. Only terrain projections need a visible receiver.
+            particles(game, gpu, Some(projection), &vertices, true, out);
+            vertices.clear();
         } else {
             bodies::Bodies::append(
                 game,
@@ -463,7 +468,7 @@ impl Stains {
             self.blood
                 .append_facing_drops(basis, 1., tile(0), &mut vertices);
         }
-        particles(game, gpu, Some(projection), &vertices, out);
+        particles(game, gpu, Some(projection), &vertices, false, out);
         self.bursts.append(s, projection, basis, out);
     }
 }
@@ -473,6 +478,7 @@ fn particles(
     gpu: gpu::BloodOptions,
     projection: Option<Mat4>,
     vertices: &[Vertex],
+    contact: bool,
     out: &mut Vec<Particle>,
 ) {
     for face in vertices.chunks_exact(3) {
@@ -534,7 +540,11 @@ fn particles(
                 clip: clip.to_array(),
                 color: [r, g, b, v.opacity * gpu.amount],
                 uv,
-                material,
+                material: if contact {
+                    material | Particle::CONTACT
+                } else {
+                    material
+                },
             });
         }
     }
@@ -574,7 +584,7 @@ impl Ground {
             let key = Arc::as_ptr(page) as usize;
             let entry = previous.remove(&key).unwrap_or_else(|| {
                 let mut vertices = Vec::with_capacity(page.len());
-                particles(game, style, None, page, &mut vertices);
+                particles(game, style, None, page, true, &mut vertices);
                 (page.clone(), gpu::DecalPage::new(device, &vertices))
             });
             pages.push(entry.1.clone());

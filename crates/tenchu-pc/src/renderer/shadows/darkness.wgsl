@@ -18,7 +18,21 @@ fn water_sky(input: vec3f) -> vec3f {
 
 fn project(p: vec4f, world: vec3f) -> vec4f { return p; }
 
-fn shade_surface(f: Fragment, rgb: vec3f, slope: vec3f) -> vec3f {
+// Keep the baked color of sheltered surfaces. Direct lighting is still
+// tested along the sun ray so light through a window can reach the room.
+fn sky_exposure(position: vec3f) -> f32 {
+    if lighting.source.w == 0.0 { return 1.0; }
+    let receiver = position - weather_direction(true) * 100.0;
+    for (var layer = 0; layer < 2; layer++) {
+        let p = lighting.weather_matrix[layer] * vec4f(receiver, 1.0);
+        if any(abs(p.xy) >= vec2f(0.99)) || p.z < 0.0 || p.z > 1.0 { continue; }
+        let uv = p.xy * vec2f(0.5, -0.5) + vec2f(0.5);
+        return weather_compare(uv, p.z, vec2f(0.0), layer);
+    }
+    return 1.0;
+}
+
+fn shade_surface(f: Fragment, rgb: vec3f, slope: vec3f, outdoors: f32) -> vec3f {
     let dx = dpdx(f.world);
     let dy = dpdy(f.world);
     let n = cross(dy, dx);
@@ -34,7 +48,7 @@ fn shade_surface(f: Fragment, rgb: vec3f, slope: vec3f) -> vec3f {
         normal = normalize(surface - slope);
     }
     // RFD combines textures and baked vertex colors in display space.
-    let light = illumination(f.world, normal, surface, false) + storm_light(f.world, normal, surface, true);
+    let light = lit_surface(f.world, normal, surface, false, outdoors) + storm_light(f.world, normal, surface, true);
     let display = pow(max(light, vec3f(0.0)), vec3f(1.0 / 2.2));
     var shaded = water_color(f, rgb * display, normal, surface, display, false);
     if blade {
@@ -48,7 +62,7 @@ fn shade_surface(f: Fragment, rgb: vec3f, slope: vec3f) -> vec3f {
     if weather {
         let rain = lighting.rain.z > 0.0;
         if !water && (f.flags & 32u) != 0u {
-            let baked = mix(f.diffuse.rgb, vec3f(1.0), draw.fog_color.a);
+            let baked = mix(f.diffuse.rgb, vec3f(1.0), draw.fog_color.a * outdoors);
             let snow_light = select(baked, vec3f(1.0), (f.flags & 2u) != 0u) * display;
             shaded = weather_surface(shaded, normal, surface, f.world, max(length(dx), length(dy)), false, snow_light, true, true, rain, false);
         }

@@ -262,6 +262,7 @@ impl Item {
             Self::Footprints => &mut settings.graphics.weather.footprints,
             Self::BakedSnowFootprints => &mut settings.graphics.weather.baked_snow,
             Self::RoofRunoff => &mut settings.graphics.weather.runoff,
+            Self::IndoorLighting => &mut settings.graphics.sky.rfd_shelter,
             Self::TimeClock => &mut settings.graphics.sky.enabled,
             Self::BloodConform => &mut settings.graphics.blood.conform_retained,
             Self::BloodRetain => &mut settings.graphics.blood.retain_original,

@@ -126,7 +126,7 @@ impl Contacts {
         };
         self.surfaces = Surfaces::with_grid(&vertices, grid);
         if !walls {
-            self.rendered = rendered_ground(game, &self.centers, &self.surfaces);
+            self.rendered = rendered_ground(game, &self.centers, &mut self.surfaces);
         }
         for (range, speed) in currents {
             for face in vertices[range].chunks_exact(3) {
@@ -141,10 +141,11 @@ impl Contacts {
 // The collision height grid is deliberately coarse. Tracks must be clipped to
 // the actual snow/stone triangles; increasing a depth bias hides them through
 // steps and still leaves them intersecting sloped ground.
-fn rendered_ground(game: &Game, centers: &[Vec3], contacts: &Surfaces) -> Surfaces {
+fn rendered_ground(game: &Game, centers: &[Vec3], contacts: &mut Surfaces) -> Surfaces {
     use crate::visuals::darkness::stage;
     use tenchu_rfd::{Command, EffectLayer, gpu::StageVertex};
     let mut vertices = Vec::new();
+    let mut shelter = Vec::new();
     for command in &game.frame().commands {
         let Command::Draw(draw) = command else {
             continue;
@@ -152,6 +153,8 @@ fn rendered_ground(game: &Game, centers: &[Vec3], contacts: &Surfaces) -> Surfac
         if draw.layer != EffectLayer::OpaqueStage
             || draw.device.shader != 0x142
             || draw.device.viewport[0] != 0
+            || draw.background
+            || draw.device.target != 0
             || draw.strides[0] != 24
         {
             continue;
@@ -166,11 +169,23 @@ fn rendered_ground(game: &Game, centers: &[Vec3], contacts: &Surfaces) -> Surfac
             let points = triangle.map(|v| Vec3::from(v.position));
             let low = points.into_iter().fold(Vec3::MAX, Vec3::min);
             let high = points.into_iter().fold(Vec3::MIN, Vec3::max);
-            if !centers.iter().any(|p| {
-                let p = *p * UNITS;
-                low.cmple(p + Vec3::splat(10_000.)).all()
-                    && high.cmpge(p - Vec3::splat(10_000.)).all()
-            }) {
+            // Rain can spawn ten metres from each player, who can walk
+            // another nine metres before the next refresh. Don't cap the
+            // ceiling height at the size of the footprint search.
+            let near = |extent: Vec3| {
+                centers.iter().any(|p| {
+                    let p = *p * UNITS;
+                    low.cmple(p + extent).all() && high.cmpge(p - extent).all()
+                })
+            };
+            if !near(Vec3::new(20_000., f32::INFINITY, 20_000.)) {
+                continue;
+            }
+            shelter.push(GridFace {
+                positions: points,
+                flags: render_mesh::FOG,
+            });
+            if !near(Vec3::splat(10_000.)) {
                 continue;
             }
             let center = (points[0] + points[1] + points[2]) / 3.;
@@ -189,6 +204,7 @@ fn rendered_ground(game: &Game, centers: &[Vec3], contacts: &Surfaces) -> Surfac
             vertices.extend(triangle);
         }
     }
+    contacts.extend_grid(shelter);
     Surfaces::new(&vertices)
 }
 

@@ -149,7 +149,15 @@ impl Uniforms {
                 *dst = tint.powf(1. / 2.2);
             }
         }
-        fog_color[3] = lights.map_or(0., |l| l.relighting);
+        // RFD draws two additive passes on many pools. Their vertex colors
+        // set the strength of the ripples. Whitening both as if they were
+        // opaque night scenery doubles the highlight on the floor below.
+        fog_color[3] =
+            if matches!(surface, Some(water::Surface::Flat)) && draw.device.render[63] == 1 {
+                0.
+            } else {
+                lights.map_or(0., |l| l.relighting)
+            };
         let mut overrides = u32::from(!options.textures) | (u32::from(!options.shading) << 1);
         if draw.layer.stage_surface() && super::pipeline::scenery(state.shader) {
             overrides |= 32;

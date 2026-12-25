@@ -114,6 +114,14 @@ impl crate::Frame {
     }
 }
 
+// Divide last so a full viewport ends exactly at the texture edge.
+// For example, (486.0 / 480.0) * 480.0 rounds above a 486-pixel target.
+fn scaled_viewport([x, y, w, h]: [u32; 4], [width, height]: [u32; 2]) -> [f32; 4] {
+    let x_pixel = |v: u32| v as f32 * width as f32 / 640.;
+    let y_pixel = |v: u32| v as f32 * height as f32 / 480.;
+    [x_pixel(x), y_pixel(y), x_pixel(w), y_pixel(h)]
+}
+
 // system/frame_render.cpp submits capture, camouflage and motion history
 // before flushing the queued screen primitives. Leave those last draws out
 // of grading and occlusion, and keep the ungraded capture for the next tick.
@@ -721,17 +729,8 @@ impl Renderer {
                     } else {
                         record.viewport
                     };
-                let [x, y, w, h] = viewport.map(|v| v as f32);
-                let sx = self.size[0] as f32 / 640.;
-                let sy = self.size[1] as f32 / 480.;
-                pass.set_viewport(
-                    x * sx,
-                    y * sy,
-                    w * sx,
-                    h * sy,
-                    record.depth[0],
-                    record.depth[1],
-                );
+                let [x, y, w, h] = scaled_viewport(viewport, self.size);
+                pass.set_viewport(x, y, w, h, record.depth[0], record.depth[1]);
                 record.draw(&mut pass, buffers, &self.images, None);
             }
         }

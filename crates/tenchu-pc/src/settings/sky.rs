@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 #[serde(default)]
 pub struct Sky {
     pub enabled: bool,
+    pub rfd_shelter: bool,
     pub stars: u16,
     pub twinkle: u16,
     pub meteor_interval: u16,
@@ -32,6 +33,7 @@ impl Default for Sky {
     fn default() -> Self {
         Self {
             enabled: false,
+            rfd_shelter: true,
             stars: 0,
             twinkle: 0,
             meteor_interval: 0,

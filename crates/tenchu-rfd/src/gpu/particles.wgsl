@@ -1,6 +1,8 @@
 @group(0) @binding(0) var image: texture_2d<f32>;
 @group(0) @binding(1) var image_sampler: sampler;
 
+RECEIVER_TEST
+
 struct Particle {
     @builtin(position) @invariant clip: vec4f,
     @location(0) color: vec4f,
@@ -26,7 +28,18 @@ struct Particle {
 
 @fragment fn opacity(p: Particle) -> @location(0) vec4f {
     var coverage = 1.;
-    switch p.material {
+    if MANUAL_DEPTH {
+        // Match the slope and two-unit offset on the hardware depth test.
+        let slope = max(abs(dpdx(p.clip.z)), abs(dpdy(p.clip.z)));
+        if has_receiver(p.clip.xy, p.clip.z - slope - 2.0 / 16777215.0) { discard; }
+    }
+    if (p.material & 0x40000000u) != 0u {
+        // Xbox collision also covers invisible walls and rooms that the
+        // current camera does not submit. Require nearby opaque geometry.
+        let limit = min(1.0, p.clip.z + max(0.00001, (1.0 - p.clip.z) * 0.12));
+        if !has_receiver(p.clip.xy, limit) { discard; }
+    }
+    switch p.material & 0x3fffffffu {
         case 0u: { coverage = 1. - smoothstep(.1, 1., dot(p.uv, p.uv)); }
         case 1u: { coverage = textureSampleLevel(image, image_sampler, p.uv, 0.).a; }
         case 2u: { coverage = closeup(p.uv, vec2f(1.), vec2f(textureDimensions(image)), 2u).a; }

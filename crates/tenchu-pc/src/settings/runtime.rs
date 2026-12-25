@@ -825,6 +825,7 @@ impl Runtime {
                 | FocusLight
                 | LightMarkers
                 | SkyTint
+                | IndoorLighting
                 | TimeClock
                 | TimeOfDay
                 | TimeSpeed
@@ -890,6 +891,9 @@ impl Runtime {
             return (self != Self::Tenchu2).then_some(
                 "Available during native Tenchu 2 Japan play. Use F6 to select an imported JP mission first.",
             );
+        }
+        if item == IndoorLighting {
+            return Some("Indoor sky lighting is available in Return from Darkness.");
         }
         if item == RecoverEyes {
             return Some("Available during Return from Darkness play.");

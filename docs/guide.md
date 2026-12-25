@@ -1461,6 +1461,11 @@ The cycle is off by default. `demo --clips day-cycle` shows a day in twenty seco
 scenery as daylight rises, so midday can look like daytime while preserving the
 artwork. Set it to 0 to keep all original vertex shading throughout the cycle.
 
+In Return from Darkness, **Keep indoor lighting** is on by default. The
+cycle preserves the room's baked shading under roofs. With shadows enabled,
+direct sunlight can still enter through openings. Turn this setting off to
+apply the cycle throughout the stage.
+
 **F1 → Weather** selects Original, Clear, Rain, Snow, their storm variants or
 Random. Original retains the mission’s weather. **Random** begins clear and
 checks every 60 unpaused seconds while clear. By default each check has a

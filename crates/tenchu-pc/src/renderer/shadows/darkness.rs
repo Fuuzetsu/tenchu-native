@@ -21,6 +21,7 @@ struct Snapshot {
     weather: crate::settings::Weather,
     sample: SurfaceWeather,
     daylight: Option<Daylight>,
+    shelter: bool,
     lights: Vec<Light>,
 }
 
@@ -75,11 +76,13 @@ impl Stage {
         scene: &Scene<'_>,
     ) {
         let settings = &scene.graphics.lighting;
+        let shelter = scene.daylight.is_some() && scene.graphics.sky.rfd_shelter;
         if self.last.as_ref().is_some_and(|s| {
             s.tick == scene.tick
                 && s.camera == camera
                 && s.second == scene.second
                 && s.daylight == scene.daylight
+                && s.shelter == shelter
                 && s.settings == *settings
                 && s.water == scene.graphics.water
                 && s.weapon_reflections == scene.graphics.weapon_reflections
@@ -91,6 +94,15 @@ impl Stage {
         }
         let mut frame = crate::renderer::sun::Frame::new(settings, scene.daylight)
             .with_weather(scene.weather, &scene.graphics.weather);
+        if shelter {
+            frame.indoor_ambient = Some(if settings.enabled {
+                f32::from(settings.ambient) / 100.
+            } else {
+                1.
+            });
+            // Reuse both precipitation depth maps, even during clear weather.
+            frame.weather_resolution = frame.weather_resolution.max(512);
+        }
         frame.adaptive_shadows = true;
         frame.radius_scaled_shadows = true;
         frame.visual_time = scene.time();
@@ -109,12 +121,14 @@ impl Stage {
             weather: scene.graphics.weather.clone(),
             sample: scene.weather,
             daylight: scene.daylight,
+            shelter,
             lights: Vec::new(),
         });
         snapshot.tick = scene.tick;
         snapshot.camera = camera;
         snapshot.second = scene.second;
         snapshot.daylight = scene.daylight;
+        snapshot.shelter = shelter;
         snapshot.settings.clone_from(settings);
         snapshot.water.clone_from(&scene.graphics.water);
         snapshot.weapon_reflections = scene.graphics.weapon_reflections;

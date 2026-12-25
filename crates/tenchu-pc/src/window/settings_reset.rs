@@ -87,6 +87,7 @@ impl Application {
             | Item::SheathedSpeed
             | Item::SheathedVisibility
             | Item::SheathedDamage
+            | Item::StayUnarmed
             | Item::StaySheathed
             | Item::SheathedOneHit => {
                 let mut settings = self.settings.sheathing;
@@ -98,6 +99,7 @@ impl Application {
                     Item::SheathedSpeed => settings.speed = s.sheathing.speed,
                     Item::SheathedVisibility => settings.visibility = s.sheathing.visibility,
                     Item::SheathedDamage => settings.damage = s.sheathing.damage,
+                    Item::StayUnarmed => settings.stay_unarmed = s.sheathing.stay_unarmed,
                     Item::StaySheathed => settings.stay_sheathed = s.sheathing.stay_sheathed,
                     _ => settings.one_hit = s.sheathing.one_hit,
                 }

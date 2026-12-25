@@ -6,6 +6,19 @@ use tenchu_assets::{
     tenchu2::registry::{StealthEffect, StealthEvent},
 };
 
+// Each edition reserves a contiguous clip bank per hero, in registry order.
+pub const JP_CLIPS: i16 = 0x3000;
+pub const EU_CLIPS: i16 = 0x4800;
+pub const HERO_CLIPS: i16 = 0x800;
+
+pub fn unarmed_pair(kind: i16, action: i16, clip: i16) -> bool {
+    matches!((kind, action), (0, 0x716) | (1, 0x719))
+        || action == MOT_ATTACK_IMPORTED_LAST
+            && [JP_CLIPS, EU_CLIPS]
+                .into_iter()
+                .any(|base| (base..base + 2 * HERO_CLIPS).contains(&clip))
+}
+
 pub const SOUND_BANK: i16 = -4;
 pub const SOUND_EVENT: i16 = 0x2000;
 const TABLES: usize = 6;

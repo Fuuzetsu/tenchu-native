@@ -8,6 +8,9 @@ pub enum StealthChoice {
     Back,
     Right,
     Left,
+    Falling,
+    Crouching,
+    Drawing,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

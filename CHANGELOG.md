@@ -5,6 +5,14 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Import T2 stealth kills** now works with T1 Rikimaru and Ayame without a
+  moveset change. The game selects a pair based on approach direction,
+  crouching and whether the enemy is drawing a weapon. You can also choose
+  **From above**, **Crouch** or **Draw counter** for eligible T2 pairs.
+- T1 can keep an already sheathed blade put away through an unarmed kill.
+  Enable **Stay sheathed for unarmed kills** in Movement. For older savestates
+  and rewind recordings, use the version that created them.
+
 ## 0.75.2 — 2026-12-25
 
 - Blood takes less space in rewind history and savestates. This helps keep

@@ -95,7 +95,7 @@ fn third_kills_stow_only_the_players_blades() {
                 game.player().motion.action,
                 MOT_ATTACK_STEALTH_BACK + character * 3 + variant
             );
-            assert_eq!(unarmed_kill(game.player()), variant == 2);
+            assert_eq!(unarmed_kill(&game), variant == 2);
             for _ in 0..70 {
                 game.step(0).unwrap();
                 history.tick(&game);
@@ -150,11 +150,11 @@ fn third_kills_stow_only_the_players_blades() {
             }
             assert_eq!(crate::savestate::encode(&game).unwrap(), before);
             game = crate::savestate::decode(&before).unwrap();
-            assert_eq!(unarmed_kill(game.player()), variant == 2);
+            assert_eq!(unarmed_kill(&game), variant == 2);
             for _ in 0..300 {
                 game.step(0).unwrap();
             }
-            assert!(!unarmed_kill(game.player()));
+            assert!(!unarmed_kill(&game));
             assert_eq!(game.statistics.criticals, 1);
             assert_eq!(game.roster.get(victim).health, 0);
         }
@@ -178,7 +178,7 @@ fn third_kills_keep_imported_holsters_and_body_mounts() {
         };
         library.apply_player(&mut game, &settings).unwrap();
         game.step(tenchu_core::input::SQUARE).unwrap();
-        assert!(unarmed_kill(game.player()));
+        assert!(unarmed_kill(&game));
         for _ in 0..45 {
             game.step(0).unwrap();
         }

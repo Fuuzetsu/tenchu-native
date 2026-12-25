@@ -294,7 +294,18 @@ impl Actor {
                     } else {
                         StealthChoice::Approach
                     };
-                    let (attack, death) = self.stealth_pair(ctx, victim, style, imported, choice);
+                    let approach = if imported {
+                        crate::tenchu2::control::StealthAttack::grounded(
+                            victim_angle,
+                            victim.motion.action == MOT_STATE_DRAW,
+                            self.status == ActorState::Crouch,
+                        )
+                        .offset()
+                    } else {
+                        style
+                    };
+                    let (attack, death) =
+                        self.stealth_pair(ctx, victim, approach, imported, choice);
                     victim.rotation[1] = self.rotation[1];
                     victim.position.x = self.position.x;
                     victim.position.z = self.position.z;

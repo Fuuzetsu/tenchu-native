@@ -166,6 +166,7 @@ impl Application {
             || self.settings.sight_percent != 100
             || self.settings.environment_sight.enabled
             || self.settings.model_moveset
+            || self.settings.model_stealth_kills
             || self.settings.experiment.persistent()
             || game.player().invulnerable
             || game.intelligence.ignore_player

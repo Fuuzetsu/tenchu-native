@@ -242,12 +242,28 @@ impl Library {
                 changed_language = true;
             }
         }
-        let changed_kills = game.set_imported_player_kills(
-            moveset
-                .filter(|_| settings.model_stealth_kills)
-                .and_then(|b| b.imported_moveset.as_ref())
-                .and_then(|m| m.stealth.as_ref()),
-        )?;
+        let kills = settings
+            .model_stealth_kills
+            .then(|| {
+                let paired = |body: &Body| {
+                    body.imported_moveset
+                        .as_ref()
+                        .is_some_and(|m| m.stealth.is_some())
+                };
+                moveset.filter(|b| paired(b)).or_else(|| {
+                    let resource = match game.player().kind {
+                        0 => "tenchu2/actors/rikimaru",
+                        1 => "tenchu2/actors/ayame",
+                        _ => return None,
+                    };
+                    self.bodies
+                        .iter()
+                        .find(|body| body.resource == resource && paired(body))
+                })
+            })
+            .flatten()
+            .and_then(|body| body.imported_moveset.as_ref()?.stealth.as_ref());
+        let changed_kills = game.set_imported_player_kills(kills)?;
         let changed_mix = game.combat.mix_stealth_kills != settings.mix_stealth_kills;
         game.combat.mix_stealth_kills = settings.mix_stealth_kills;
         if let Some(body) = moveset.filter(|b| !b.is_tenchu2() && b.voice_set.is_some())

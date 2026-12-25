@@ -56,6 +56,7 @@ pub struct Settings {
     pub damage: u16,
     pub one_hit: bool,
     pub stay_sheathed: bool,
+    pub stay_unarmed: bool,
 }
 
 impl Default for Settings {
@@ -70,6 +71,7 @@ impl Default for Settings {
             damage: 100,
             one_hit: false,
             stay_sheathed: false,
+            stay_unarmed: false,
         }
     }
 }

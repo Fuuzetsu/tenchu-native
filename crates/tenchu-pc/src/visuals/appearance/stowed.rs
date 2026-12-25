@@ -2,12 +2,19 @@ use super::*;
 use tenchu_assets::weapon::{Attachment, Draw};
 use tenchu_core::{actor::State, ids::*};
 
-pub(super) fn unarmed_kill(player: &tenchu_core::actor::Actor) -> bool {
+pub(super) fn unarmed_kill(game: &Game) -> bool {
+    let player = game.player();
     player.health > 0
         && player.status == State::Attack
         && player.target.is_some()
         && player.attribute & ATTR_WEAPON_DRAWN != 0
-        && matches!((player.kind, player.motion.action), (0, 0x716) | (1, 0x719))
+        && player.motion.clip.is_some_and(|i| {
+            tenchu_core::game::moveset::stealth::unarmed_pair(
+                player.kind,
+                player.motion.action,
+                game.mission.clips[i].id,
+            )
+        })
 }
 
 pub(super) fn visit(

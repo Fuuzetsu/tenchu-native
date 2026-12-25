@@ -933,6 +933,7 @@ impl Runtime {
             BehaviorShuriken => Some(
                 "This optional finite shuriken loadout is for Gaisen Watchman guards. Native T2 retains its original item behavior.",
             ),
+            StayUnarmed => Some("This changes automatic weapon drawing in the T1 controller."),
             StaySheathed => Some(
                 "Native T2 already preserves the current weapon state after injury and knockdown. This option changes T1's automatic draw after recovery; it is not needed here.",
             ),

@@ -591,6 +591,7 @@ impl Application {
             && !self.settings.corpse_dragging
             && self.settings.enemy_executions.chance == 0
             && !self.settings.model_moveset
+            && !self.settings.model_stealth_kills
             && !self.settings.model_transitions
             && self
                 .settings
@@ -654,6 +655,7 @@ impl Application {
                         || self.settings.full_enemy_melee_damage
                         || self.settings.back_special
                         || self.settings.stealth_choice != Default::default()
+                        || self.settings.model_stealth_kills
                         || self.settings.corpse_dragging
                         || self.settings.enemy_executions.chance > 0)
                 {

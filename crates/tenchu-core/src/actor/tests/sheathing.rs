@@ -410,3 +410,36 @@ fn death_cinematics_preserve_weapon_state() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_DISC"]
+fn unarmed_side_pair_can_leave_the_blade_sheathed() {
+    for character in 0..2 {
+        let (mut game, enemy) = ready(
+            character,
+            Settings {
+                stay_unarmed: true,
+                ..Default::default()
+            },
+        );
+        with_actor(&mut game, enemy, |a, ctx, _| {
+            a.position = Position::new(-700, 0, 0);
+            a.rotation[1] = 2048;
+            a.attribute = 0;
+            a.inventory.fill(0);
+            a.enter(ctx, MOT_NORMAL, true);
+            ctx.scene.update(a.root_model, a.root(ctx.math));
+        });
+        game.step(SQUARE).unwrap();
+        assert_eq!(
+            game.player().motion.action,
+            MOT_ATTACK_STEALTH_BACK + character * 3 + 2
+        );
+        for _ in 0..300 {
+            assert_eq!(game.player().attribute & ATTR_WEAPON_DRAWN, 0);
+            game.step(0).unwrap();
+        }
+        assert_eq!(game.statistics.criticals, 1);
+        assert_eq!(game.player().status, ActorState::Normal);
+    }
+}

@@ -515,7 +515,9 @@ impl Item {
                     use tenchu_core::game::executions::StealthChoice::*;
                     settings.stealth_choice = cycle(
                         settings.stealth_choice,
-                        &[Approach, Front, Back, Right, Left],
+                        &[
+                            Approach, Front, Back, Right, Left, Falling, Crouching, Drawing,
+                        ],
                         direction,
                     );
                 }

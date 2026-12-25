@@ -603,6 +603,14 @@ impl Actor {
             && self.sheathing.is_some()
             && State::from_motion(action) == State::Attack
             && !self.unarmed_attack()
+            && !(self.sheathed_settings().is_some_and(|s| s.stay_unarmed)
+                && self.motion.clip.is_some_and(|i| {
+                    crate::game::moveset::stealth::unarmed_pair(
+                        self.kind,
+                        action,
+                        ctx.mission.clips[i].id,
+                    )
+                }))
         {
             self.equip(ctx, true);
         }

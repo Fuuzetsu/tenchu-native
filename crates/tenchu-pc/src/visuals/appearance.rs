@@ -526,8 +526,7 @@ pub(super) fn visit_parts_filtered(
     });
     let sheath = appearance.and_then(|a| a.sheath.as_ref());
     let equipment = models.and_then(|m| m.equipment.as_ref());
-    let stowed =
-        models.is_some_and(|m| m.stow_unarmed_kills) && stowed::unarmed_kill(game.player());
+    let stowed = models.is_some_and(|m| m.stow_unarmed_kills) && stowed::unarmed_kill(game);
     let compatible = appearance.is_none_or(|a| {
         a.parents == parents(&game.mission.models[&game.player().rendered_mesh_kind])
     });

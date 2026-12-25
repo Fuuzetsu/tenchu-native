@@ -553,23 +553,27 @@ the demo library for a before/after comparison.
 place on the body during T1 Rikimaru's third bone-breaking kill and Ayame's third
 leg-lock kill. In native T2 it covers Ayame's leg throw against a drawing enemy
 and Rikimaru's full bone-breaking counter, including the throw and final arm
-lock. The normal drawn appearance returns when the execution ends. It uses the
-existing stowed equipment and follows interpolation and body overrides. Kill poses, timing, damage and actual weapon state stay the
-same. Original and Modern High/Ultra presets leave this preference off; the
-`unarmed-kill-rikimaru` and `unarmed-kill-ayame` demos show the enabled option.
+lock. The same option covers those imported counters in T1. A drawn weapon
+reappears when the execution ends. The stowed equipment follows interpolation
+and body overrides. Timing, damage and weapon state stay the same.
+Original and Modern High/Ultra presets leave this preference off.
+The `unarmed-kill-rikimaru` and `unarmed-kill-ayame` demos show it in action.
 
-**Import T2 stealth kills** on **F1 → Player model** uses a selected T2 hero
-moveset's paired execution animations in T1, including Tatsumaru's weapon
-transitions. Import a JP or EU T2 disc through F6, enable the moveset override,
-select Rikimaru, Ayame or Tatsumaru, then enable this option. The original T1
-body can stay selected. Both attacker and victim use the matching source tracks
-for T1's existing front, back and side opportunities; source sounds and blood
-events follow their authored animation frames. T1's eligibility, collision and
-terrain interruptions, recovery and blood effects still apply. This does not
-add native T2 crouching, falling or drawing-counter opportunities. Change the
-option after an execution finishes. It is off by default and independent of
-Original and Modern graphical presets. Native T2 keeps its campaign's paired
-executions, including when only the player body changes.
+**Import T2 stealth kills** on **F1 → Player model** gives T1 Rikimaru and
+Ayame their matching T2 paired kills. Connect a JP or EU T2 disc through F6 and
+enable the option. You can keep T1's body and normal combat moves. Selecting a
+T2 hero moveset takes priority, including Tatsumaru's weapon transitions.
+Without the T2 data, T1 keeps its own pairs. Change this option between kills.
+
+**Movement → Stealth-kill animation** defaults to **By approach**. Imported
+pairs use T2's front, back, left and right angles, crouching and a counter
+against an enemy drawing a weapon. You can also select an animation directly,
+including **T2 · From above**, **T2 · Crouch** and **T2 · Draw counter**.
+Both characters follow their paired tracks, with source sounds and blood cues.
+T1 still checks whether a grounded execution is possible. The overhead choice
+plays that animation on an eligible target and does not enable an aerial attack.
+Native T2 keeps priority for its special situations. Original and Modern
+graphics presets leave these choices alone.
 
 **Player voice**, including **Follow moveset**, also controls native T2 death
 and fatal-fall vocals. T1 heroes retain their separate fall cry; NPCs use their
@@ -1954,6 +1958,10 @@ cancel an attack, injury, jump or cutscene, and holding the button does not repe
 Grounded attacks draw first; press attack again once drawn. Stealth kills equip
 the blades immediately so the original paired kill can proceed. Scripted scenes
 use their original motions, and disabling the option restores drawn weapons.
+In T1, enable **Stay sheathed for unarmed kills** to leave stowed blades put
+away through an unarmed side kill or imported draw counter and afterwards.
+This is off by default. **Stow blades for unarmed kills** under Player model
+only changes the appearance of a weapon that was already drawn.
 
 Separate **Sheathed movement speed**, **Sheathed detection range**,
 **Sheathed damage taken**, and **Sheathed one-hit death** controls

@@ -3,7 +3,7 @@ use tenchu_assets::audio::{
     bank::Bank,
     voice::{Dialect, VoiceSet},
 };
-use tenchu_core::game::moveset::stealth::Imported;
+use tenchu_core::game::moveset::stealth::{EU_CLIPS, HERO_CLIPS, Imported, JP_CLIPS};
 
 pub(crate) fn load(
     disc: &Disc<impl ReadAt>,
@@ -23,9 +23,9 @@ pub(crate) fn load(
     let mut out = BTreeMap::new();
     for hero in 0..3 {
         let base = match registry.edition {
-            Edition::Japan => 0x3000,
-            Edition::Europe => 0x4800,
-        } + hero * 0x800;
+            Edition::Japan => JP_CLIPS,
+            Edition::Europe => EU_CLIPS,
+        } + hero * HERO_CLIPS;
         let mut clips = BTreeMap::new();
         let mut motions = Vec::new();
         for style in 0..7 {
@@ -36,7 +36,7 @@ pub(crate) fn load(
                 let id = registry
                     .clip(hero, original)
                     .ok_or("Missing paired Tenchu 2 registration")?;
-                if !(0..0x800).contains(&id) {
+                if !(0..HERO_CLIPS).contains(&id) {
                     return Err("Paired Tenchu 2 clip exceeds import range".into());
                 }
                 let source = source.get(&id).ok_or("Missing paired Tenchu 2 motion")?;

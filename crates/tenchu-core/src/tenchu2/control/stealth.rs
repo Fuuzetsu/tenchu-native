@@ -35,6 +35,22 @@ pub enum StealthCue {
 }
 
 impl StealthAttack {
+    pub(crate) fn grounded(angle: i16, drawing: bool, crouching: bool) -> Self {
+        if drawing {
+            Self::Drawing
+        } else if crouching {
+            Self::Crouching
+        } else if i32::from(angle).abs() < 512 {
+            Self::Front
+        } else if i32::from(angle).abs() > 1536 {
+            Self::Back
+        } else if angle > 0 {
+            Self::Right
+        } else {
+            Self::Left
+        }
+    }
+
     pub(super) fn restricted_for_tatsumaru(self, target: i16) -> bool {
         matches!(self, Self::Falling | Self::Front | Self::Back) && (0x56..0x5b).contains(&target)
     }
@@ -57,6 +73,10 @@ impl StealthAttack {
             StealthChoice::Back => Self::Back,
             StealthChoice::Right => Self::Right,
             StealthChoice::Left => Self::Left,
+            StealthChoice::Falling => Self::Falling,
+            StealthChoice::Crouching => Self::Crouching,
+            StealthChoice::Drawing if actor.kind != 2 => Self::Drawing,
+            StealthChoice::Drawing => return self,
         };
         if actor.kind == 2 && style.restricted_for_tatsumaru(target) {
             return self;
@@ -91,8 +111,8 @@ impl StealthAttack {
         }
     }
 
-    fn actions(self) -> (i16, i16) {
-        let offset = match self {
+    pub(crate) fn offset(self) -> i16 {
+        match self {
             Self::Drawing => 6,
             Self::Falling => 4,
             Self::Crouching => 5,
@@ -100,7 +120,11 @@ impl StealthAttack {
             Self::Back => 1,
             Self::Right => 2,
             Self::Left => 3,
-        };
+        }
+    }
+
+    fn actions(self) -> (i16, i16) {
+        let offset = self.offset();
         (0x920 + offset, 0xb10 + offset)
     }
 }

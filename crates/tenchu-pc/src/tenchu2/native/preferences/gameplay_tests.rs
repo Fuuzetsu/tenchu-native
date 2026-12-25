@@ -99,7 +99,7 @@ fn native_attack_preferences_persist_and_ignore_visual_presets() {
     };
     assert_eq!(settings.stealth_choice, Approach);
     edit(&mut settings, Edit::Change(Item::StealthChoice, -1));
-    assert_eq!(settings.stealth_choice, Left);
+    assert_eq!(settings.stealth_choice, Drawing);
     edit(&mut settings, Edit::Change(Item::BackSpecial, 1));
     assert!(settings.back_special);
     settings = serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
@@ -110,7 +110,7 @@ fn native_attack_preferences_persist_and_ignore_visual_presets() {
     ] {
         settings.set_visual_preset(preset);
         assert!(settings.back_special);
-        assert_eq!(settings.stealth_choice, Left);
+        assert_eq!(settings.stealth_choice, Drawing);
     }
     settings.retro = true;
     assert!(settings.rendering().back_special);
@@ -119,7 +119,7 @@ fn native_attack_preferences_persist_and_ignore_visual_presets() {
     assert!(!settings.back_special);
     assert_eq!(settings.stealth_choice, Approach);
     edit(&mut settings, Edit::Change(Item::StealthChoice, -1));
-    assert_eq!(settings.stealth_choice, Left);
+    assert_eq!(settings.stealth_choice, Drawing);
     edit(&mut settings, Edit::Change(Item::BackSpecial, 1));
     edit(&mut settings, Edit::Change(Item::ResetTweaks, 1));
     assert_eq!(settings.stealth_choice, Approach);

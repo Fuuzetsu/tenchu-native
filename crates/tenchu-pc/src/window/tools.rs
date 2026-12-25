@@ -534,7 +534,8 @@ impl Application {
         let Some(view) = &mut self.view else {
             return Ok(());
         };
-        if (self.settings.moveset_id().is_some_and(|id| !id.is_empty())
+        if (self.settings.model_stealth_kills
+            || self.settings.moveset_id().is_some_and(|id| !id.is_empty())
             || self.settings.model_transitions && !self.settings.player_model.is_empty()
             || !self.settings.weapon_model.is_empty()
             || !self.settings.voice_model.is_empty())
@@ -1071,6 +1072,7 @@ impl Application {
             Item::Sheathing
             | Item::DoubleGuard
             | Item::SheathedOneHit
+            | Item::StayUnarmed
             | Item::StaySheathed
             | Item::UnarmedAttacks
             | Item::UnarmedStyle => {
@@ -1079,6 +1081,8 @@ impl Application {
                     settings.enabled = !settings.enabled;
                 } else if item == Item::DoubleGuard {
                     settings.double_guard = !settings.double_guard;
+                } else if item == Item::StayUnarmed {
+                    settings.stay_unarmed = !settings.stay_unarmed;
                 } else if item == Item::StaySheathed {
                     settings.stay_sheathed = !settings.stay_sheathed;
                 } else if item == Item::UnarmedAttacks {

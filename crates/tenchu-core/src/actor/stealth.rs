@@ -37,6 +37,10 @@ impl Actor {
             StealthChoice::Back => 1,
             StealthChoice::Right => 2,
             StealthChoice::Left => 3,
+            StealthChoice::Falling if imported => 4,
+            StealthChoice::Crouching if imported => 5,
+            StealthChoice::Drawing if imported => 6,
+            _ => return pair(approach),
         };
         let (attack, death) = pair(style);
         let available = |actor: &Actor, action| {

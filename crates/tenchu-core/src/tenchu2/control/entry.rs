@@ -193,19 +193,11 @@ impl Actor {
             if self.position.y != target.position.y || self.flags & FALLING != 0 {
                 return Ok(None);
             }
-            if target.motion.action == 0x700 {
-                StealthAttack::Drawing
-            } else if self.state == State::Crouched {
-                StealthAttack::Crouching
-            } else if i32::from(angle).abs() < 512 {
-                StealthAttack::Front
-            } else if i32::from(angle).abs() > 1536 {
-                StealthAttack::Back
-            } else if angle > 0 {
-                StealthAttack::Right
-            } else {
-                StealthAttack::Left
-            }
+            StealthAttack::grounded(
+                angle,
+                target.motion.action == 0x700,
+                self.state == State::Crouched,
+            )
         };
         if self.kind == 2 {
             if map == 12 {

@@ -752,3 +752,131 @@ fn stealth_choice_uses_complete_pairs_and_preserves_eligibility() {
         assert!(game.roster.get(victim).health > 0);
     }
 }
+
+#[test]
+#[ignore = "requires both discs"]
+fn base_heroes_use_all_seven_imported_pairs_without_replacing_combat() {
+    use tenchu_core::game::executions::StealthChoice::*;
+    let (assets, library) = load();
+    for hero in 0..2 {
+        let settings = Settings {
+            model_stealth_kills: true,
+            ..Default::default()
+        };
+        let source = library
+            .get(&source_id(
+                &library,
+                if hero == 0 { "rikimaru" } else { "ayame" },
+            ))
+            .unwrap()
+            .imported_moveset
+            .as_ref()
+            .unwrap()
+            .stealth
+            .as_ref()
+            .unwrap();
+        for (style, choice) in [
+            Approach, Approach, Approach, Approach, Falling, Crouching, Drawing,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let (mut game, victim) = setup(&assets, hero, (style as i16).min(3));
+            let weapons = slots(&game);
+            assert!(library.apply_player(&mut game, &settings).unwrap());
+            assert!(!library.apply_player(&mut game, &settings).unwrap());
+            assert_eq!(game.moveset.kind, None);
+            assert_eq!(slots(&game), weapons);
+            game.combat.stealth_choice = choice;
+            game.step(SQUARE).unwrap();
+            for (actor, base) in [
+                (game.player(), MOT_ATTACK_IMPORTED_FRONT),
+                (game.roster.get(victim), MOT_DEAD_IMPORTED_FRONT),
+            ] {
+                assert_eq!(actor.motion.action, base + style as i16);
+                let clip = source
+                    .motions
+                    .iter()
+                    .find(|m| m.action == actor.motion.action)
+                    .unwrap()
+                    .clip;
+                assert_eq!(game.mission.clips[actor.motion.clip.unwrap()].id, clip);
+            }
+            assert_eq!(unarmed_kill(&game), style == 6);
+            for _ in 0..450 {
+                game.step(0).unwrap();
+                if !game.imported_kill_active() {
+                    break;
+                }
+            }
+            assert!(!game.imported_kill_active());
+            assert_eq!(game.statistics.criticals, 1);
+            assert_eq!(game.roster.get(victim).health, 0);
+            assert!(
+                library
+                    .apply_player(&mut game, &Settings::default())
+                    .unwrap()
+            );
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires both discs"]
+fn imported_paired_kills_follow_crouch_and_leave_unarmed_counters_stowed() {
+    use tenchu_core::{game::executions::StealthChoice, input::CIRCLE};
+    let (assets, library) = load();
+    for hero in 0..2 {
+        let settings = Settings {
+            model_stealth_kills: true,
+            ..Default::default()
+        };
+        let (mut game, _) = setup(&assets, hero, 1);
+        library.apply_player(&mut game, &settings).unwrap();
+        for _ in 0..20 {
+            game.step(CIRCLE).unwrap();
+        }
+        game.step(CIRCLE | SQUARE).unwrap();
+        assert_eq!(game.player().motion.action, MOT_ATTACK_IMPORTED_FRONT + 5);
+
+        let (mut game, victim) = setup(&assets, hero, 1);
+        let position = game.roster.get(victim).position;
+        library.apply_player(&mut game, &settings).unwrap();
+        crate::sheathing::configure_player(
+            &mut game,
+            &assets,
+            tenchu_core::game::sheathing::Settings {
+                enabled: true,
+                stay_unarmed: true,
+                ..Default::default()
+            },
+            false,
+        )
+        .unwrap();
+        game.combat.stealth_choice = StealthChoice::Drawing;
+        for i in 0..300 {
+            game.roster
+                .get_mut(game.player_id)
+                .sheathing
+                .as_mut()
+                .unwrap()
+                .input(i == 0);
+            game.step(0).unwrap();
+            if i > 0 && game.player().motion.action == MOT_NORMAL {
+                break;
+            }
+        }
+        assert_eq!(game.player().motion.action, MOT_NORMAL);
+        assert_eq!(game.player().attribute & ATTR_WEAPON_DRAWN, 0);
+        game.move_actor(victim, position, 0, true).unwrap();
+        game.roster.get_mut(victim).setup_think(0).unwrap();
+        game.step(SQUARE).unwrap();
+        assert_eq!(game.player().motion.action, MOT_ATTACK_IMPORTED_FRONT + 6);
+        for _ in 0..450 {
+            assert_eq!(game.player().attribute & ATTR_WEAPON_DRAWN, 0);
+            game.step(0).unwrap();
+        }
+        assert!(!game.imported_kill_active());
+        assert_eq!(game.statistics.criticals, 1);
+    }
+}

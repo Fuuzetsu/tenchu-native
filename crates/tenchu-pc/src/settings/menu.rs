@@ -76,6 +76,7 @@ pub enum Item {
     SheathedDamage,
     SheathedOneHit,
     StaySheathed,
+    StayUnarmed,
     AlignAim,
     MouseSensitivity,
     StickSensitivity,
@@ -845,6 +846,12 @@ pub fn rows_for(
                 "Optional challenge: any damaging melee or item/projectile hit is fatal while sheathed. Replaces the damage multiplier; god mode still protects you. Off by default.",
             ),
             (
+                Item::StayUnarmed,
+                "Stay sheathed for unarmed kills",
+                on(sheath.stay_unarmed),
+                "In T1 with Draw / sheathe enabled, keep stowed blades put away during and after an unarmed side kill or imported T2 unarmed counter. Armed kills still draw. Off by default.",
+            ),
+            (
                 Item::StaySheathed,
                 "Stay sheathed after damage",
                 on(sheath.stay_sheathed),
@@ -924,9 +931,12 @@ pub fn rows_for(
                     tenchu_core::game::executions::StealthChoice::Back => "Back",
                     tenchu_core::game::executions::StealthChoice::Right => "Right",
                     tenchu_core::game::executions::StealthChoice::Left => "Left",
+                    tenchu_core::game::executions::StealthChoice::Falling => "T2 · From above",
+                    tenchu_core::game::executions::StealthChoice::Crouching => "T2 · Crouch",
+                    tenchu_core::game::executions::StealthChoice::Drawing => "T2 · Draw counter",
                 }
                 .into(),
-                "Choose the paired animation for eligible directional stealth kills in solo play. T1 uses one side animation for both sides. T2 keeps its special draws, falling and crouch kills. By approach keeps the original choice. Overrides disable T1 input recording and TRIAL records.",
+                "Choose a paired animation for an eligible solo kill. T2 styles require native T2 or Import T2 stealth kills. From above selects the animation on a grounded target. T1 pairs fall back to the approach direction if a T2 style is selected. Native special situations take priority. Overrides disable T1 recording and TRIAL records.",
             ),
             (
                 Item::NativeStealthTerrain,
@@ -1986,7 +1996,7 @@ pub fn rows_for(
                 Item::StowUnarmedKills,
                 "Stow blades for unarmed kills",
                 on(s.graphics.models.stow_unarmed_kills),
-                "Keep blades in their scabbards during T1 Rikimaru's bone break and Ayame's leg lock. In native T2, covers Ayame's leg throw and Rikimaru's full bone-breaking counter against a drawing enemy. Visual only; timing, damage and weapon state are unchanged. Off by default.",
+                "Keep blades in their scabbards during T1 Rikimaru's bone break and Ayame's leg lock. In imported and native T2 pairs, covers Ayame's leg throw and Rikimaru's full bone-breaking counter against a drawing enemy. Visual only; timing, damage and weapon state are unchanged. Off by default.",
             ),
             (
                 Item::RikimaruSheath,
@@ -2067,7 +2077,7 @@ pub fn rows_for(
                 Item::ModelStealthKills,
                 "Import T2 stealth kills",
                 on(s.model_stealth_kills),
-                "GAMEPLAY EDIT: in T1, a selected T2 hero moveset supplies both execution tracks and authored events for the existing front, back and side kills. Includes Tatsumaru's weapon cues. T1 eligibility, terrain interruption, recovery and blood effects remain in use; this does not add T2's crouching, falling or drawing kills. Body and campaign identity stay selected. Off by default; change after an execution finishes.",
+                "In T1, use the matching T2 hero’s paired kills with any body and normal moves. A selected T2 hero moveset takes priority. Connect a T2 disc in F6. Without it, T1 kills still work. Choose a pair under Movement → Stealth-kill animation. Off by default. Change after an execution finishes.",
             ),
             (
                 Item::MixStealthKills,

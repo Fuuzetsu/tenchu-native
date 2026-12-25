@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.77.1 — 2026-12-25
+
 - **Return from Darkness** adds Tenrai (alternate) and Tenrai (transformed)
   to Player model, the **Y** roster and network rooms. Update each player
   and any standalone relay to use the new fighters online.

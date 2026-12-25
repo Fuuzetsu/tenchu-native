@@ -5,6 +5,15 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Return from Darkness** now has 38 playable fighting styles. Press **Y**
+  on the Versus or Co-op character screen to browse more fighters on
+  either pad, locally or online. The 18 additions include the armoured
+  swordsman, Chimera, Tenrai, Echigoya and three more Onikage profiles.
+  Choose them in **F1 → Player model**, Versus arena and Story co-op too.
+- Fixed guest fighters freezing or leaving the map on stages that also
+  load their cutscene models. Fighters keep their animations when changing
+  weapons or fighting a copy of themselves in the five-round mission.
+
 ## 0.76.0 — 2026-12-25
 
 - **Return from Darkness → F6 → Custom waves** lets you build a mission in

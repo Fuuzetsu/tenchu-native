@@ -93,7 +93,7 @@ fn extra_players_exchange_real_hits_with_original_and_extra_slots() -> Result<()
 #[test]
 #[ignore = "requires TENCHU_RFD_DISC; arena roster and elimination fixtures"]
 fn arena_roster_and_last_survivor_finish_without_native_two_player_results() -> Result<()> {
-    for roster in 0..3 {
+    for roster in 0..crate::arena::FIGHTERS.len().div_ceil(7) {
         let stage = 13;
         let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
         let config = crate::arena::Arena {

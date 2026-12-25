@@ -7,7 +7,10 @@ use crate::{
     items,
 };
 pub(crate) use scenes::request;
-use tenchu_assets::{ReadAt, darkness::layout::resources::Models};
+use tenchu_assets::{
+    ReadAt,
+    darkness::layout::resources::{BORROWED_MOTION, Models},
+};
 
 // A shared filename retains a single address for the legacy prop cache.
 pub(crate) fn bind_paths(
@@ -52,20 +55,18 @@ impl Loading {
     fn add_fighter(&mut self, slots: &[[u16; 2]]) {
         for &[slot, flags] in slots {
             if let Some(entry) = self.merged.iter_mut().find(|v| v[0] == slot) {
-                entry[1] &= flags | !(OMIT_MESH | OMIT_MOTION) as u16;
+                // A cutscene-only mesh (e.g. BS03 in Bamboo Forest) has
+                // no motion bank in the extra archive. Keep the slot, but
+                // satisfy the player's request from the full gameplay list.
+                let parts = BORROWED_MOTION | (OMIT_MOTION | EXTRA_MESH | EXTRA_BOTH) as u16;
+                entry[1] &= flags | !parts;
             } else {
                 self.merged.push([slot, flags]);
             }
         }
     }
     fn add_fists(&mut self) {
-        // Slot 9 supplies Tesshu's joints and animation bank. A guest appearance
-        // in a story scene may already have requested only the mesh.
-        if let Some(entry) = self.merged.iter_mut().find(|v| v[0] == 9) {
-            entry[1] &= !(OMIT_MOTION | OMIT_MESH) as u16;
-        } else {
-            self.merged.push([9, 0]);
-        }
+        self.add_fighter(&[[9, 0]]);
     }
 }
 
@@ -205,14 +206,17 @@ impl Scene {
         let pool = host.models.pool;
         if phase == 0 && mesh {
             let existing = ram.read::<u32>(slot)?;
-            if existing != 0 {
-                if ram.read::<u32>(existing + 0x18d8)? != source {
-                    host.drop_character(ram, self.slots, id)?;
-                }
+            if existing != 0 && ram.read::<u32>(existing + 0x18d8)? != source {
+                host.drop_character(ram, self.slots, id)?;
                 host.loading.model = 0;
             }
             let [file, _, alt, texture] = ram.read::<[u32; 4]>(self.files + 16 * source)?;
-            if ram.read::<u32>(slot)? == 0 && file != 0 {
+            let current = ram.read::<u32>(slot)?;
+            if file != 0 && (current == 0 || !slots::ready(ram, self.slots, id)?) {
+                // A later scene can add a mesh to a borrowed motion bank.
+                if current != 0 {
+                    host.loading.model = current;
+                }
                 if host.loading.model == 0 {
                     let bank = ram.read(slot + 8)?;
                     host.loading.model = if bank == 0 { pool.acquire(ram)? } else { bank };
@@ -269,12 +273,17 @@ impl Scene {
                 host.loading.model = 0;
             }
         }
+        *part = 0;
+        // Only the scene or an actual player model may enable spawning.
+        // Ayame's final stage defers BS02 and PL00 to its second load.
+        if flags == u32::from(BORROWED_MOTION) {
+            return Ok(true);
+        }
         let flags = ram.read::<u32>(slot + 12)?;
         ram.write(
             slot + 12,
             bytes_of(&((flags | 0x100000 | slots::READY) & !slots::UNAVAILABLE)),
         )?;
-        *part = 0;
         Ok(true)
     }
 }

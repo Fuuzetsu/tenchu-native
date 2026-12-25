@@ -76,6 +76,7 @@ pub(crate) struct Menu {
     cursor: [usize; 2],
     previous: [usize; 2],
     confirmed: [bool; 2],
+    extra: [Option<usize>; 2],
     time: usize,
     last_time: usize,
     warning: bool,
@@ -128,7 +129,25 @@ impl<S: ReadAt> Tick<'_, '_, S> {
     }
 }
 
+pub struct FighterPicker {
+    pub choices: &'static [crate::arena::Fighter],
+    pub cursor: [Option<usize>; 2],
+    pub confirmed: [bool; 2],
+}
+
 impl<S: ReadAt> crate::Game<S> {
+    pub fn fighter_picker(&self) -> Option<FighterPicker> {
+        let menu = self.host.multiplayer.as_ref()?;
+        (menu.screen == Screen::Roster
+            && matches!(menu.phase, 10 | 11 | 100 | 101)
+            && !menu.warning)
+            .then(|| FighterPicker {
+                choices: menu.extras(),
+                cursor: menu.extra,
+                confirmed: menu.confirmed,
+            })
+    }
+
     /// Start at the native two-pad roster. Both players can still change the
     /// room's suggested mission on the following stage screen.
     pub fn advance_to_coop(&mut self, stage: u8) -> Result<()> {
@@ -198,6 +217,9 @@ impl Menu {
     }
 
     fn close<S: ReadAt>(&mut self, t: &mut Tick<'_, '_, S>, result: u32) -> Result<()> {
+        if result == 1 {
+            t.host.tools.roster = self.extra.map(|entry| entry.map(|i| self.extras()[i].id));
+        }
         if result == 2 {
             // Leaving the fighter roster cancels this custom launch.
             t.host.tools.waves = None;
@@ -268,6 +290,7 @@ pub(crate) fn request(
                 alternate: 0,
             },
         )?;
+        host.tools.roster = [None; 2];
         host.multiplayer = Some(Box::new(Menu {
             task,
             result: b,

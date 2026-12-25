@@ -41,6 +41,7 @@ mod network;
 mod practice;
 mod randomizer;
 mod rewind;
+mod roster;
 mod state;
 mod view;
 mod weather;

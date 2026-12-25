@@ -1,18 +1,31 @@
 //! Per-scene mesh and motion requests, replacements, and offsets into the
 //! two pause text archives. Filenames are selected by the scene loader.
-use crate::{Result, darkness::data_offset, i16_le, slice, u16_le, u32_le};
+use crate::{
+    Result,
+    darkness::{
+        arena, data_offset,
+        motions::{MODEL_SLOTS, profiles::Profiles},
+    },
+    i16_le, slice, u16_le, u32_le,
+};
+use std::collections::BTreeMap;
 
 mod models;
 pub use models::Models;
 
 pub type List = Vec<[u16; 2]>;
 
+/// Motion only (1) plus a private bit. A borrowed bank supplies poses
+/// without enabling the actor that owns it. Merging a scene request for
+/// the same slot clears the private bit.
+pub const BORROWED_MOTION: u16 = 1 | 32;
+
 pub struct Resources {
     pub catalog: Models,
     story: Vec<List>,
     training: [List; 2],
     multiplayer: Vec<List>,
-    characters: Vec<List>,
+    characters: BTreeMap<u32, List>,
     pub swap: [[List; 2]; 2],
     pub pairs: [[i16; 2]; 6],
     pause: Vec<u32>,
@@ -51,7 +64,7 @@ impl Resources {
             != 0)
     }
 
-    pub fn read(data: &[u8]) -> Result<Self> {
+    pub fn read(data: &[u8], profiles: &Profiles) -> Result<Self> {
         let mut pairs = [[0; 2]; 6];
         for (i, row) in pairs.iter_mut().flatten().enumerate() {
             *row = i16_le(data, data_offset(0x4f29d0)? + 2 * i)?;
@@ -79,14 +92,37 @@ impl Resources {
         multiplayer.extend(lists(0x4f0688, 6)?);
         // Base heroes followed by unlockable fighters 86–105. The
         // original selection switch aliases 97 to Rikimaru and 99 to 98.
-        let characters = [
+        let mut characters = [
             0x4f0320, 0x4f0328, 0x4f0330, 0x4f0338, 0x4f0340, 0x4f0348, 0x4f0350, 0x4f0358,
             0x4f0360, 0x4f036c, 0x4f0374, 0x4f0384, 0x4f03b4, 0x4f0394, 0x4f0320, 0x4f03a0,
             0x4f03a0, 0x4f03ac, 0x4f03c0, 0x4f03d0, 0x4f03dc, 0x4f03e8, 0x4f03f4,
         ]
         .into_iter()
-        .map(|address| list(data, address))
-        .collect::<Result<_>>()?;
+        .zip((0..=2).chain(86..=105))
+        .map(|(address, id)| Ok((id, list(data, address)?)))
+        .collect::<Result<BTreeMap<_, _>>>()?;
+        // Campaign fighters have no Versus load list. Their actor type gives
+        // the mesh, but individual animations can borrow another actor's bank.
+        // E.g. BS20 moves use BS02 and Echigoya borrows actions from BS08.
+        for fighter in &arena::FIGHTERS[arena::GRID_FIGHTERS..] {
+            let actor = &profiles.actors[&profiles.directory[usize::from(fighter.id)]];
+            let slots = characters.entry(fighter.id.into()).or_default();
+            if slots.is_empty() {
+                slots.push([actor.identity[1].into(), 0]);
+            }
+            for row in profiles.animations[&actor.animations].chunks_exact(6) {
+                let bank = u16_le(row, 2)?;
+                // Common and multiplayer banks are loaded by the scene.
+                if matches!(bank, 84..=90 | 101) || slots.iter().any(|v| v[0] == bank) {
+                    continue;
+                }
+                if usize::from(bank) >= MODEL_SLOTS {
+                    return Err("Invalid RFD fighter motion bank".into());
+                }
+                slots.push([bank, BORROWED_MOTION]);
+            }
+            slots.sort_unstable();
+        }
         let sounds = slice(data, data_offset(0x4db398)?, 93)?.try_into().unwrap();
         Ok(Self {
             catalog: Models::read(data)?,
@@ -115,11 +151,9 @@ impl Resources {
     }
 
     pub fn fighter(&self, character: u32) -> &List {
-        &self.characters[match character {
-            1 | 2 => character as usize,
-            86..=105 => character as usize - 83,
-            _ => 0,
-        }]
+        self.characters
+            .get(&character)
+            .unwrap_or(&self.characters[&0])
     }
 
     pub fn multiplayer(&self, stage: u32) -> Result<&List> {

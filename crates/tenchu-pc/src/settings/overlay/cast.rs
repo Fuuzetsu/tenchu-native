@@ -106,19 +106,29 @@ pub(super) fn show(ui: &mut Ui, menu: &mut Menu, settings: &Settings, edits: &mu
     });
     let query = cast.search.to_lowercase();
     let mut found = false;
-    let choices = models
-        .iter()
-        .enumerate()
-        .filter(|(_, (id, name))| {
-            if id.is_empty() || source(id) != cast.source {
-                return false;
+    let mut choices = Vec::new();
+    for (index, (id, name)) in models.iter().enumerate() {
+        if id.is_empty() || source(id) != cast.source {
+            continue;
+        }
+        found = true;
+        let mut add = |label, moves| {
+            if query.split_whitespace().all(|term| {
+                str::to_lowercase(label).contains(term) || id.to_lowercase().contains(term)
+            }) {
+                choices.push((index, id, label, moves));
             }
-            found = true;
-            query
-                .split_whitespace()
-                .all(|term| name.to_lowercase().contains(term) || id.to_lowercase().contains(term))
-        })
-        .collect::<Vec<_>>();
+        };
+        let primary = style(id);
+        add(name, primary);
+        // A single body can have several distinct action tables. All rows
+        // address the same model selection and portrait.
+        for fighter in tenchu_assets::darkness::arena::FIGHTERS {
+            if fighter.body == id && Some(fighter.name) != primary {
+                add(fighter.name, Some(fighter.name));
+            }
+        }
+    }
     if !found && cast.loading {
         ui.spinner();
     } else if !found {
@@ -134,7 +144,7 @@ pub(super) fn show(ui: &mut Ui, menu: &mut Menu, settings: &Settings, edits: &mu
         let list_height = height * 5.5;
         let preview_width = (ui.available_width() - 234.).clamp(0., list_height * 160. / 208.);
         let portrait = egui::vec2(preview_width, preview_width * 208. / 160.);
-        let active = choices.iter().find(|(_, (id, _))| id == selected);
+        let active = choices.iter().find(|(_, id, _, _)| *id == selected);
         let mut preview = None;
         ui.horizontal_top(|ui| {
             let (frame, _) = ui.allocate_exact_size(portrait, egui::Sense::hover());
@@ -146,12 +156,12 @@ pub(super) fn show(ui: &mut Ui, menu: &mut Menu, settings: &Settings, edits: &mu
                     .auto_shrink([false, true])
                     .show_rows(ui, height, choices.len(), |ui, rows| {
                         for row in rows {
-                            let (index, (id, name)) = choices[row];
+                            let (index, id, name, key) = choices[row];
                             if preview.is_none() {
-                                preview = Some(active.map_or(id, |(_, (key, _))| key));
+                                preview = Some(active.map_or(id, |(_, key, _, _)| *key));
                             }
-                            let moves = style(id)
-                                .and_then(|key| styles.iter().position(|(id, _)| id == key));
+                            let moves =
+                                key.and_then(|key| styles.iter().position(|(id, _)| id == key));
                             let mut body = false;
                             let mut attack = false;
                             let line = ui.horizontal(|ui| {
@@ -261,7 +271,7 @@ mod tests {
             .position(|n| n == "Tatsumaru")
             .unwrap() as i32;
         assert_eq!(style("pl11"), Some("Ayame"));
-        assert_eq!(style("bs03"), None);
+        assert_eq!(style("bs03"), Some("Armoured swordsman"));
         let settings = Settings {
             rfd_bodies: ["disc:0".into(), "tenchu2:ayame".into()],
             rfd_movesets: [1, 2],

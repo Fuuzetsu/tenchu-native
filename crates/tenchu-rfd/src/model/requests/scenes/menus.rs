@@ -163,7 +163,8 @@ impl<S: ReadAt> Loader<'_, '_, S> {
                     let players = [self.src.models.layout, self.src.other];
                     self.host.loading.movesets = Default::default();
                     for (i, &player) in players.iter().enumerate() {
-                        let selection = self.host.tools.tweaks.movesets[i];
+                        let tools = &self.host.tools;
+                        let selection = tools.roster[i].map(u32::from).or(tools.tweaks.movesets[i]);
                         self.host.files.rig.styles[i].prepare(selection);
                         self.host.loading.movesets[i] = Swap::new(player, selection);
                     }
@@ -172,6 +173,15 @@ impl<S: ReadAt> Loader<'_, '_, S> {
                     });
                     let players = merge(data.fighter(first), data.fighter(second));
                     self.host.loading.merged = merge(data.multiplayer(stage)?, &players);
+                    // A player can share a motion-only slot with a later
+                    // opponent. Load both parts before anyone starts using it.
+                    if special && self.host.tools.waves.is_none() {
+                        for entry in &mut self.host.loading.merged {
+                            if data.pairs.iter().flatten().any(|&id| id == entry[0] as i16) {
+                                entry[1] &= !(OMIT_MESH | OMIT_MOTION) as u16;
+                            }
+                        }
+                    }
                     if special && let Some(active) = &self.host.tools.waves {
                         // Keep shared banks resident across rounds, including duplicate enemies
                         // and models also needed by a player.
@@ -258,14 +268,20 @@ impl<S: ReadAt> Loader<'_, '_, S> {
             0 => {
                 if i >= 2 {
                     let [first, second] = pairs[i - 2];
-                    self.drop_slots([first as u32])?;
+                    // Never retire a player bank along with a defeated pair.
+                    let retire = [first, second].map(|id| {
+                        id >= 0 && !self.host.loading.merged.iter().any(|v| v[0] as i16 == id)
+                    });
+                    if retire[0] {
+                        self.drop_slots([first as u32])?;
+                    }
                     let keep = second == 3
                         && self.src.models.flags & 1 == 0
                         && self
                             .ram
                             .read::<u32>(self.src.models.slots + 2 * slots::SIZE)?
                             != 0;
-                    if second >= 0 && !keep {
+                    if retire[1] && !keep {
                         self.drop_slots([second as u32])?;
                     }
                 }

@@ -485,7 +485,24 @@ impl<S: ReadAt> Loader<'_, '_, S> {
         }
         start(self.host, self.ram, hero, ready, callback, *b"E-Re")?;
         self.ram.write(ready, &[0])?;
-        self.drop_list(self.host.files.resources.swap[hero as usize][0].clone())?;
+        let data = &self.host.files.resources;
+        let mut retired = data.swap[hero as usize][0].clone();
+        // Keep any banks the players still use after the boss transition.
+        let guests = self.host.loading.movesets[0]
+            .map(|s| s.fighter)
+            .into_iter()
+            .chain(
+                self.host
+                    .tools
+                    .arena
+                    .iter()
+                    .flat_map(|a| a.config.fighters.iter().skip(1).copied()),
+            );
+        for id in guests {
+            let needed = data.fighter(id.into());
+            retired.retain(|v| !needed.iter().any(|slot| slot[0] == v[0]));
+        }
+        self.drop_list(retired)?;
         self.drop_slots([100])
     }
 

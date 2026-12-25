@@ -68,6 +68,7 @@ The default Xbox pair is A and B.
 | Play the story | Start at the Xbox title and save at the game prompts. | The active RFD campaign keeps mission records, unlocks and inventory. Use F1 to duplicate or switch named campaigns. |
 | Leave a story mission | Press **Start**, move down from **Resume** to **Return to Title Screen**, then press **A** to select and **A** again to confirm. | **B** cancels the confirmation. Leaving discards the current attempt and keeps your last save. |
 | Try a mission | Press F6 and choose a hero, mission, layout and difficulty, then **Start practice**. | Practice ends the current run and leaves the campaign file alone. Rikimaru can also start the prologue, training and bonus mission. |
+| Choose more fighters in Versus or Co-op | Press **Y** on the character screen. Use **Left / Right** to browse, **Up / Down** to jump five places and **A** to confirm. **Y** returns to the grid. | Each player can switch independently, locally or online. Co-op requires different profiles. The grid keeps its usual unlocks. |
 | Retry or leave a Versus or Co-op match | Press **Start**, then move up from **Resume** for **Retry** or down for **Return to Title Screen**. Press **A** twice to confirm or **B** to cancel. | The player who paused controls the menu. This works solo, on split screen and in the two-player online mode. Leaving an online match returns both players to the lobby. |
 | Play multiplayer stages solo | Turn on **F1 → Simulation → Unlock multiplayer stages**. Press **F6** and set **Mode** to **Co-op stages · Solo** or **Versus arenas · Solo**. You can also select **Multiplayer** at the Xbox title with one controller. | The setting is off by default and stays on across launches. It also unlocks every stage for local pairs. Solo play uses one full-screen view and leaves your campaign file alone. |
 | [Play online](network-multiplayer.md#tenchu-2-and-return-from-darkness) | Open **F1 → General → Network multiplayer**. For the six original co-op missions, choose **Two-player Co-op / Versus** and pick a mission under **Start at**. Start together once both players join. | Each device gets a full-screen camera. Pick your characters, then confirm the mission. No offline unlock is needed. Leave the room to resume your offline game. |
@@ -175,19 +176,23 @@ RFD1-AQ9Db3VydHlhcmQgVHJpYWxkUANkZAIuATIBBWRkLgFGAQVkZHhkAjABUAEKZGQvASgBBWRklgF
   them across games, choose a different weapon model or voice, or restore
   the original body and moves independently. F8 hides cosmetic swaps
   while retaining the chosen moves.
-- The **Return from Darkness** tab lists all 20 Versus fighters first,
-  including both Jonin, Semimaru and Ninja dog. You can use their moves and
-  equipment in story missions, the bonus mission and local multiplayer.
-  An explicit body selection stays in place when you change moves.
-  **Original body** uses the active fighter's own model. Campaign starts
-  and progress still belong to the story hero. The 17 guest movesets use
+- The **Return from Darkness** tab offers 38 fighting styles. The original
+  20 Versus fighters are joined by the armoured swordsman, Chimera and 16
+  campaign profiles. Search for **Onikage** to see how one character can
+  have multiple sets of moves. The two numbered campaign entries share
+  his usual body, and **Onikage (alternate)** has a different model.
+  Choose **Moves** to keep an explicit body selection or **Original body**
+  to use the fighter's own model. An extra fighter chosen with **Y** on
+  the two-player screen takes priority over F1 moves for that match.
+  Campaign starts and progress still belong to the story hero.
+  Campaign profiles can have a limited set of attacks. All 35 guests use
   regular attacks near unaware guards, as in Versus. For stealth kills,
   choose **Original moves** or a hero moveset and reload. A different
   cosmetic body can stay equipped.
   The prologue and training keep their scripted moves.
 - For **Clear without an alert**, hold crouch as the stage starts if you
-  use Nasu, Mr. D CEO or Semimaru. Guards can spot these fighters standing
-  still at the solo starting point.
+  use Tenrai, Echigoya, Nasu, Mr. D CEO or Semimaru. Guards can spot
+  these fighters standing still at the solo starting point.
 - To add the PlayStation tabs, open Shinobi Gaisen or connect a Tenchu 2
   disc in the launcher. The Japanese and European T2 discs work independently.
   Only characters with a compatible melee attack offer imported moves.

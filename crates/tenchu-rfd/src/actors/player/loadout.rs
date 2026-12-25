@@ -22,16 +22,23 @@ struct Loadout {
 }
 
 impl Loadout {
-    fn program(&self, ram: &Memory<'_>, character: u8, alternate: bool) -> Result<[u32; 2]> {
+    fn program(&self, player: &Player<'_, '_>, character: u8, alternate: bool) -> Result<[u32; 2]> {
         let set = usize::from(alternate);
         let hero = usize::from(character);
         match character {
             0..=2 => Ok([self.animations[hero][set], self.blends[hero][set]]),
+            // Campaign profiles have no equipment table. The disc also
+            // leaves 88 and 89 null. Keep their own motion and blend banks.
+            3..=85 | 88 | 89
+                if tenchu_assets::darkness::arena::fighter(character.into()).is_some() =>
+            {
+                Ok([player.kind(28)?, player.kind(16)?])
+            }
             86..=105 => {
                 let offset = 4 * u32::from(character - 86);
                 Ok([
-                    ram.read(self.others[set] + offset)?,
-                    ram.read(self.other_blends[set] + offset)?,
+                    player.ram.read(self.others[set] + offset)?,
+                    player.ram.read(self.other_blends[set] + offset)?,
                 ])
             }
             _ => Err(format!("Invalid RFD equipment character {character}")),
@@ -96,7 +103,7 @@ impl Player<'_, '_> {
         let model = match item {
             32 | 47 => {
                 if character <= 2 || item == 32 {
-                    self.write(PROGRAM, loadout.program(self.ram, character, true)?)?;
+                    self.write(PROGRAM, loadout.program(self, character, true)?)?;
                     let track = match character {
                         1 => 52,
                         2 => 54,
@@ -126,11 +133,11 @@ impl Player<'_, '_> {
                     (39, 1) => 7,
                     _ => return Ok(0),
                 };
-                self.write(PROGRAM, loadout.program(self.ram, character, false)?)?;
+                self.write(PROGRAM, loadout.program(self, character, false)?)?;
                 model
             }
             40 if character == 2 => {
-                self.write(PROGRAM, loadout.program(self.ram, character, false)?)?;
+                self.write(PROGRAM, loadout.program(self, character, false)?)?;
                 3
             }
             40 => return self.finish_equipping(item, character, &loadout),

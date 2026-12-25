@@ -185,3 +185,67 @@ fn pause_match_solo() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_RFD_DISC"]
+fn guest_weapon_changes_keep_the_fighters_motion_tables() -> Result<()> {
+    for id in [23, 54, 88, 89] {
+        let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+        game.set_tweaks(crate::Tweaks {
+            movesets: [Some(id), None],
+            ..Default::default()
+        });
+        fixtures::enter_mission(&mut game, Mission::default())?;
+        let mut s = session(&mut game);
+        let actor = s.ram.read::<u32>(s.host.layout.players)?;
+        let base = s.ram.read::<[u32; 2]>(actor + 1172)?;
+        assert!(!base.contains(&0));
+        for item in [10032u16, 10034] {
+            s.put(actor + 1360, item)?;
+            s.change_equipment_action(actor)?;
+            assert_eq!(
+                s.ram.read::<[u32; 2]>(actor + 1172)?,
+                base,
+                "{id} item {item}"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_RFD_DISC"]
+fn stage9_adds_the_boss_mesh_without_losing_a_players_borrowed_bank() -> Result<()> {
+    let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+    game.set_tweaks(crate::Tweaks {
+        movesets: [Some(25), None],
+        ..Default::default()
+    });
+    fixtures::enter_mission(
+        &mut game,
+        Mission {
+            hero: Hero::Ayame,
+            stage: 9,
+            ..Default::default()
+        },
+    )?;
+    let slot = [data::MODEL_RESOURCES, 17, 0, 0];
+    let bank = session(&mut game).request(op::AnimationBank, slot)?;
+    assert_ne!(bank, 0);
+    assert_eq!(session(&mut game).request(op::ModelReady, slot)?, 0);
+    // Drive the load task in isolation. A full room transition would
+    // first remove the actors still using the departing room's resources.
+    let mut s = session(&mut game);
+    s.start_stage9_swap(data::ROOMS_SWAP_READY)?;
+    let swap = task(&s, &[call::UPDATE_STAGE9_SWAP]);
+    for _ in 0..500 {
+        s.update_stage9_swap(swap)?;
+        if s.ram.read::<u8>(data::ROOMS_SWAP_READY)? != 0 {
+            break;
+        }
+    }
+    assert_ne!(s.ram.read::<u8>(data::ROOMS_SWAP_READY)?, 0);
+    assert_ne!(s.request(op::ModelMesh, slot)?, 0);
+    assert_eq!(s.request(op::AnimationBank, slot)?, bank);
+    Ok(())
+}

@@ -132,6 +132,8 @@ impl<S: ReadAt> Files<S> {
 
     pub fn open(disc: Disc<S>) -> Result<Self> {
         let exe = verified_executable(&disc)?;
+        let profiles = darkness::motions::profiles::Profiles::read(&exe)?;
+        let resources = darkness::layout::resources::Resources::read(&exe, &profiles)?;
         let stages = (0..31)
             .map(|id| darkness::collision::stage_data(&exe, id))
             .collect::<Result<_>>()?;
@@ -163,7 +165,7 @@ impl<S: ReadAt> Files<S> {
             )?,
             bites: darkness::motions::Bites::read(&exe)?,
             combo_windows: darkness::motions::combo_windows(&exe)?,
-            profiles: darkness::motions::profiles::Profiles::read(&exe)?,
+            profiles,
             cues: darkness::motions::cues::Cues::read(&exe)?,
             warps: darkness::motions::Warps::read(&exe)?,
             backward: darkness::motions::BackwardTurn::read(&exe)?,
@@ -183,7 +185,7 @@ impl<S: ReadAt> Files<S> {
             events: darkness::events::Events::read(&exe)?,
             bosses: darkness::layout::combat::Bosses::read(&exe)?,
             guards: darkness::layout::combat::Guards::read(&exe)?,
-            resources: darkness::layout::resources::Resources::read(&exe)?,
+            resources,
             missions: darkness::layout::mission::Missions::read(&exe)?,
             flares: darkness::lighting::flares::Flares::read(&exe)?,
             rooms: darkness::lighting::rooms::Room::all(&exe)?,

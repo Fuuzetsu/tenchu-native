@@ -115,6 +115,9 @@ Training and single-player campaign progression stay offline.
   highlighted mission together. The usual two-player objectives, scoring and
   retries apply. No offline unlock is needed. The default **Original mode
   select** opens the game's usual Co-op or Versus menu.
+  Press **Y** on the character screen to browse extra fighters. Each pad
+  can switch independently. **Left / Right** moves one place, **Up / Down**
+  moves five and **A** confirms. Co-op requires different profiles.
   For a [custom wave mission](rfd.md#custom-waves), the host chooses
   **F6 → Custom waves → Set up online** before creating a room. You can
   also choose **Use custom waves** in the two-player host panel. Both
@@ -124,13 +127,13 @@ Training and single-player campaign progression stay offline.
 - **Versus arena** supports two to nine players and starts an elimination round on the RFD village
   versus stage. Choose room capacity before hosting, then select each player's
   fighter in the lobby. All slots must be occupied to start.
-  Twenty native versus fighters are available; duplicates are allowed. The last
+  Choose from 38 fighting styles. Duplicates are allowed. The last
   survivor wins, with a draw if everyone falls on the same tick. Use **Restart
   together** for a new round. There are no respawns or campaign objectives.
 - **Story co-op** supports two to nine players and loads an ordinary story mission with its native
   guards and events. Choose Rikimaru, Ayame or Tesshu's campaign, mission,
   layout and difficulty. Player 1 uses that mission's hero. The other players
-  can choose any native versus fighter. Any living player can open sliding
+  can choose any of the 38 fighting styles. Any living player can open sliding
   doors, use keys they carry, enter crawlspaces, start the castle lift and
   trigger traps or story regions. A revolving wall carries one player
   at a time. The next player can enter when the turn finishes. Each

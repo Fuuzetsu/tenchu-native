@@ -378,6 +378,7 @@ impl<S: ReadAt> Game<S> {
         self.state = self.advance().inspect_err(|_| self.failed = true)?;
         if self.state.mode == 1 && self.state.title_phase == 1 {
             self.host.tools.waves = None;
+            self.host.tools.roster = [None; 2];
         }
         for stance in &mut self.host.tools.stances {
             stance.finish();

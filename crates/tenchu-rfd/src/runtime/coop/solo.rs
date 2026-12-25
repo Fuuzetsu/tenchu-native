@@ -2,8 +2,16 @@ use super::*;
 use crate::campaign::MULTIPLAYER_STAGES;
 
 pub(super) fn solo_stage(stage: u8, hero: Hero) -> Result<Box<Game<Source>>> {
+    solo_fighter(stage, hero, None)
+}
+
+fn solo_fighter(stage: u8, hero: Hero, fighter: Option<u32>) -> Result<Box<Game<Source>>> {
     let mut game = Box::new(Game::open(disc()?, None, Box::new(fixtures::EndMovies))?);
     game.advance_to_title()?;
+    game.set_tweaks(crate::Tweaks {
+        movesets: [fighter, None],
+        ..Default::default()
+    });
     let mission = Mission {
         hero,
         stage,
@@ -148,23 +156,40 @@ fn solo_collection_uses_the_only_inventory() -> Result<()> {
 #[test]
 #[ignore = "requires TENCHU_RFD_DISC"]
 fn solo_five_rounds_spawn_and_finish_without_a_partner() -> Result<()> {
-    let mut game = solo_stage(21, Hero::Rikimaru)?;
-    let event = task(&session(&mut game), &[call::UPDATE_CLEAR_EVENT]);
-    for wave in 0..5 {
-        for _ in 0..700 {
-            if game.state().actors == 2 * (wave + 1)
-                && session(&mut game).ram.read::<i16>(event + 68)? == 7
-            {
-                break;
+    for fighter in [None, Some(89)] {
+        let mut game = solo_fighter(21, Hero::Rikimaru, fighter)?;
+        let event = task(&session(&mut game), &[call::UPDATE_CLEAR_EVENT]);
+        for wave in 0..5 {
+            for _ in 0..700 {
+                if game.state().actors == 2 * (wave + 1)
+                    && session(&mut game).ram.read::<i16>(event + 68)? == 7
+                {
+                    break;
+                }
+                solo_tick(&mut game, 0)?;
             }
-            solo_tick(&mut game, 0)?;
+            assert_eq!(game.state().actors, 2 * (wave + 1));
+            assert_eq!(session(&mut game).ram.read::<i16>(event + 68)?, 7);
+            if fighter.is_some() {
+                // Chimera also appears in round three. Its bank must remain
+                // live after the last replacement drops that pair.
+                assert_eq!(game.state().players[0].model, 19);
+                let before = game.player_animation(0).unwrap().frame;
+                for _ in 0..5 {
+                    solo_tick(&mut game, 0)?;
+                }
+                assert_ne!(
+                    game.player_animation(0).unwrap().frame,
+                    before,
+                    "wave {wave}"
+                );
+            }
+            game.kill_actor(wave * 2)?;
+            game.kill_actor(wave * 2 + 1)?;
         }
-        assert_eq!(game.state().actors, 2 * (wave + 1));
-        assert_eq!(session(&mut game).ram.read::<i16>(event + 68)?, 7);
-        game.kill_actor(wave * 2)?;
-        game.kill_actor(wave * 2 + 1)?;
+        verdict(&mut game, 1, Pad::B)?;
     }
-    verdict(&mut game, 1, Pad::B)
+    Ok(())
 }
 
 #[test]

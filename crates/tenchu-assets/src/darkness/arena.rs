@@ -17,6 +17,9 @@ impl Fighter {
     }
 }
 
+/// The Xbox character grid and its unlock bits cover these entries only.
+pub const GRID_FIGHTERS: usize = 20;
+
 // Versus selection order, actor type IDs and the corresponding M.CON meshes.
 // The player model setting stores this index plus one. Append new entries only.
 pub const FIGHTERS: &[Fighter] = &[
@@ -40,6 +43,26 @@ pub const FIGHTERS: &[Fighter] = &[
     Fighter::new(95, "Ninja dog", "em14"),
     Fighter::new(104, "Mifuyu", "bs21"),
     Fighter::new(105, "Yuge", "bs22"),
+    // Two player profiles with motion lists but no character select tiles.
+    Fighter::new(88, "Armoured swordsman", "bs03"),
+    Fighter::new(89, "Chimera", "bs04"),
+    // Campaign profiles retain their own actions, even on a shared body.
+    Fighter::new(23, "Tenrai", "bs00"),
+    Fighter::new(24, "Tatsumaru (campaign)", "bs01"),
+    Fighter::new(25, "Onikage (alternate)", "bs20"),
+    Fighter::new(26, "Onikage (campaign 26)", "bs02"),
+    Fighter::new(27, "Onikage (campaign 27)", "bs02"),
+    Fighter::new(28, "Armoured swordsman (campaign)", "bs03"),
+    Fighter::new(29, "Chimera (campaign)", "bs04"),
+    Fighter::new(30, "Jinnai (campaign)", "bs05"),
+    Fighter::new(31, "Kagura (campaign)", "bs06"),
+    Fighter::new(35, "Echigoya", "bs09"),
+    Fighter::new(37, "Brothers", "bs11"),
+    Fighter::new(46, "Samurai", "em00"),
+    Fighter::new(52, "Guard", "em02"),
+    Fighter::new(54, "Kunoichi (campaign)", "em03"),
+    Fighter::new(62, "Animated armour", "em08"),
+    Fighter::new(80, "Kenpo Bouzu (campaign)", "em23"),
 ];
 
 pub fn fighter(id: u32) -> Option<&'static Fighter> {
@@ -49,8 +72,7 @@ pub fn fighter(id: u32) -> Option<&'static Fighter> {
 /// Match costume rows without treating unrelated NPCs as multiplayer fighters.
 pub fn moveset(id: &str) -> Option<usize> {
     let body = match id {
-        "bs20" => "bs02",
-        "em03" | "em16" => "em28",
+        "em16" => "em28",
         _ => id,
     };
     characters::fighter(id).or_else(|| FIGHTERS.iter().position(|f| f.body == body))

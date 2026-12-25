@@ -170,3 +170,45 @@ fn campaign_guests_attack_instead_of_preparing_an_unpaired_victim() -> Result<()
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_RFD_DISC"]
+fn guests_animate_and_finish_defeat_with_cutscene_models_in_the_stage() -> Result<()> {
+    use campaign::Hero::{Ayame, Rikimaru};
+    // These stages request a second mesh for a cutscene without the
+    // matching motions. A player sharing the slot still needs both.
+    for (id, hero, stage) in [
+        (23, Rikimaru, 1),
+        (91, Rikimaru, 1),
+        (88, Rikimaru, 1),
+        (25, Ayame, 8),
+        // BS02 and PL00 share a motion bank with a later scene here.
+        (25, Ayame, 9),
+    ] {
+        let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+        game.set_tweaks(Tweaks {
+            movesets: [Some(id), None],
+            ..Default::default()
+        });
+        fixtures::enter_mission(
+            &mut game,
+            campaign::Mission {
+                stage,
+                hero,
+                ..Default::default()
+            },
+        )?;
+        game.defeat_player()?;
+        for _ in 0..500 {
+            game.tick([Some(Pad::default()), None, None, None])?;
+            if game.death_waiting() || game.state().mode != 3 {
+                break;
+            }
+        }
+        assert!(
+            game.death_waiting() || game.state().mode != 3,
+            "stuck on {id} in {stage}"
+        );
+    }
+    Ok(())
+}

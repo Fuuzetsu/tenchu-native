@@ -3,7 +3,8 @@ mod story;
 use crate::{Game, Pad, Player};
 use tenchu_assets::{ReadAt, Result};
 
-pub use tenchu_assets::darkness::arena::{Arena, FIGHTERS, MAX_PLAYERS};
+pub use crate::menu::multiplayer::FighterPicker;
+pub use tenchu_assets::darkness::arena::{Arena, FIGHTERS, Fighter, MAX_PLAYERS};
 
 // The source uses actor+915 == 2 for every NPC.
 pub(crate) const SLOTS: usize = MAX_PLAYERS + 1;

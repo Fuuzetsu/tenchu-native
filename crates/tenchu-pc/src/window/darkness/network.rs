@@ -352,7 +352,7 @@ fn two_devices_share_both_split_screen_modes_and_restore_solo_games() -> Result<
             .unwrap()
             .launch(Some(config))?;
         let deadline = Instant::now() + Duration::from_secs(100);
-        let mut ticks = [0; 2];
+        let mut ticks = [0usize; 2];
         let mut intro = [false; 2];
         while sessions.iter().any(|s| {
             s.offline.is_none() || !s.game.state().playing() || s.game.state().mission_time < 336
@@ -366,6 +366,21 @@ fn two_devices_share_both_split_screen_modes_and_restore_solo_games() -> Result<
                 let s = *session.game.state();
                 let pad = if session.offline.is_none() || s.mode == 2 {
                     Pad::default()
+                } else if waves.is_some() && s.mode == 7 {
+                    // Pick two campaign fighters using only the pad on each device.
+                    let mut pad = Pad::default();
+                    if ticks[slot].is_multiple_of(20) {
+                        pad.buttons = match session.game.fighter_picker() {
+                            None if slot == 1 => Pad::START,
+                            None => 0,
+                            Some(p) => match p.cursor[slot] {
+                                None => Pad::Y,
+                                Some(0) => [Pad::LEFT, Pad::UP][slot],
+                                _ => Pad::A,
+                            },
+                        };
+                    }
+                    pad
                 } else {
                     tenchu_rfd::fixtures::split_pads(&s, ticks[slot], coop)[slot]
                 };
@@ -415,6 +430,7 @@ fn two_devices_share_both_split_screen_modes_and_restore_solo_games() -> Result<
         assert_eq!(s.players.map(|p| p.stick_speed), [2, 2]);
         if stage == 21 {
             if let Some(mission) = &waves {
+                assert_eq!(s.players.map(|p| p.model), [59, 32]);
                 for session in &sessions {
                     assert_eq!(session.game.wave_progress(), Some((mission, 1)));
                     assert_eq!(session.game.actors()[2].maximum, 690.);
@@ -530,6 +546,7 @@ fn room_clients_restart_and_restore_offline_games(
             players: 9,
             delay: 4,
             rfd_arena: Some(tenchu_rfd::arena::Arena {
+                fighters: vec![0, 88, 89, 23, 25, 27, 35, 54, 80],
                 mission,
                 ..Default::default()
             }),

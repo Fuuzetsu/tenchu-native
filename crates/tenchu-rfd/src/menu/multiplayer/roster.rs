@@ -48,6 +48,44 @@ fn next(grid: &[i8; 24], mut cell: usize, key: u16) -> usize {
 }
 
 impl Menu {
+    pub(super) fn extras(&self) -> &'static [crate::arena::Fighter] {
+        let first = if self.versus {
+            tenchu_assets::darkness::arena::GRID_FIGHTERS
+        } else {
+            3
+        };
+        &crate::arena::FIGHTERS[first..]
+    }
+
+    fn extra_cursor<S: ReadAt>(&mut self, t: &mut Tick<'_, '_, S>, player: usize) {
+        let keys = t.input.pad[player];
+        let count = self.extras().len();
+        let cursor = &mut self.extra[player];
+        if keys.pressed & Pad::Y != 0 {
+            *cursor = if cursor.is_some() { None } else { Some(0) };
+            t.sound(38);
+        } else if let Some(row) = cursor {
+            for (key, delta) in [
+                (Pad::LEFT, -1),
+                (Pad::RIGHT, 1),
+                (Pad::UP, -5),
+                (Pad::DOWN, 5),
+            ] {
+                if keys.directions & key != 0 {
+                    *row = (*row as i32 + delta).rem_euclid(count as i32) as usize;
+                    t.sound(38);
+                }
+            }
+        }
+    }
+
+    fn same_fighter(&self) -> bool {
+        match self.extra {
+            [None, None] => self.cursor[0] == self.cursor[1],
+            [a, b] => a == b,
+        }
+    }
+
     fn layouts(&self, art: &Multiplayer, extra: i8) -> Vec<SpriteLayout> {
         let mut tiles = if self.versus {
             art.versus.to_vec()
@@ -100,6 +138,7 @@ impl Menu {
         }
         self.cursor = if self.versus { [1, 2] } else { [0, 1] };
         self.confirmed = [false; 2];
+        self.extra = [None; 2];
         self.previous = [usize::MAX; 2];
         let n = self.entries(art).len();
         self.tiles = self
@@ -185,6 +224,10 @@ impl Menu {
             let keys = t.input.pad[i];
             if keys.cancel() {
                 if !self.confirmed[i] {
+                    if self.extra[i].take().is_some() {
+                        t.sound(52);
+                        continue;
+                    }
                     self.phase = 200;
                     return;
                 }
@@ -195,16 +238,17 @@ impl Menu {
             if self.confirmed[i] {
                 continue;
             }
-            self.move_cursor(t, i);
+            self.extra_cursor(t, i);
+            if self.extra[i].is_none() {
+                self.move_cursor(t, i);
+            }
             let index = self.index(i);
-            let unlocked = t.progress.unlocks & (1 << index) != 0;
+            let unlocked = self.extra[i].is_some() || t.progress.unlocks & (1 << index) != 0;
             name(&mut self.tiles[portrait + 2 + i], index, unlocked);
             if !keys.confirm() {
                 continue;
             }
-            if !unlocked
-                || (!self.versus && self.cursor[0] == self.cursor[1] && self.confirmed[i ^ 1])
-            {
+            if !unlocked || (!self.versus && self.same_fighter() && self.confirmed[i ^ 1]) {
                 t.sound(20);
                 continue;
             }
@@ -271,10 +315,16 @@ impl Menu {
                 self.phase = 102;
             }
         } else if self.tiles[portrait + 2].corners[0][0] > (2528 << 4) {
-            for i in 0..2 {
-                let character =
-                    self.entries(&t.host.files.hud.multiplayer)[self.index(i)].character;
-                t.ram.write(t.input.characters[i], bytes_of(&character))?;
+            // Keep the original mission and inventory slots valid. The loader
+            // applies each extra profile just like an F1 moveset selection.
+            let entries = self.entries(&t.host.files.hud.multiplayer);
+            let mut characters = [0, 1].map(|i| entries[self.index(i)].character);
+            if !self.versus && characters[0] == characters[1] {
+                let i = usize::from(self.extra[0].is_none());
+                characters[i] = (characters[i] + 1) % 3;
+            }
+            for (address, character) in t.input.characters.into_iter().zip(characters) {
+                t.ram.write(address, bytes_of(&character))?;
             }
             t.action |= 3 | CLEAR_REPEAT;
             self.phase = 0;
@@ -313,7 +363,16 @@ impl Menu {
         }
         let q = &mut t.host.graphics.queue;
         q.blend = Blend::Translucent;
-        draw(q, &self.tiles)?;
+        // The host draws an extra fighter's live disc portrait and label
+        // in place of the grid pointer, artwork and name for that player.
+        for (index, tile) in self.tiles.iter().enumerate() {
+            if (portrait - 4..portrait + 4).contains(&index)
+                && self.extra[(index + 4 - portrait) % 2].is_some()
+            {
+                continue;
+            }
+            show(q, tile)?;
+        }
         if t.input.missing != 0 {
             if !self.warning {
                 Dialog::open(t.ram, t.input.dialog, t.input.warning, 0x8fffffd, 10)?;
@@ -321,6 +380,8 @@ impl Menu {
             } else if Dialog::draw(q, t.ram, t.input.dialog)? {
                 show(q, &Sprite::from_layout(&art.missing))?;
             }
+        } else {
+            self.warning = false;
         }
         Ok(())
     }
@@ -357,4 +418,64 @@ impl Menu {
         }
         self.draw_faces(t)
     }
+}
+
+#[test]
+#[ignore = "requires TENCHU_RFD_DISC"]
+fn both_pads_can_select_extra_fighters() -> Result<()> {
+    use crate::{Game, fixtures, tests::disc};
+    for coop in [false, true] {
+        let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+        game.advance_to_title()?;
+        game.set_multiplayer_unlocked(true);
+        let mut step = 0;
+        for tick in 0..3200 {
+            let state = *game.state();
+            if state.playing() && state.mission_time > 230 {
+                break;
+            }
+            let mut pads = fixtures::split_pads(&state, tick, coop);
+            if state.mode == 7 {
+                pads[0].buttons = 0;
+                pads[1].buttons &= Pad::START;
+            }
+            if let Some(picker) = game.fighter_picker() {
+                pads = [Pad::default(); 2];
+                if tick.is_multiple_of(10) {
+                    let buttons = match step {
+                        0 => [Pad::Y; 2],
+                        1 => {
+                            assert_eq!(picker.cursor, [Some(0); 2]);
+                            [Pad::B, 0]
+                        }
+                        2 => {
+                            assert_eq!(picker.cursor, [None, Some(0)]);
+                            [Pad::Y, 0]
+                        }
+                        3 if coop => [Pad::A; 2],
+                        4 if coop => {
+                            assert_eq!(picker.confirmed, [true, false]);
+                            [0, Pad::RIGHT]
+                        }
+                        3 => [0, Pad::RIGHT],
+                        _ => {
+                            assert_eq!(picker.cursor, [Some(0), Some(1)]);
+                            [Pad::A; 2]
+                        }
+                    };
+                    step += 1;
+                    for (pad, key) in pads.iter_mut().zip(buttons) {
+                        pad.buttons = key;
+                    }
+                }
+            }
+            game.tick([Some(pads[0]), Some(pads[1]), None, None])?;
+        }
+        assert!(game.state().playing());
+        assert_eq!(
+            game.state().players.map(|p| p.model),
+            if coop { [30, 23] } else { [18, 19] }
+        );
+    }
+    Ok(())
 }

@@ -229,6 +229,7 @@ pub(super) struct Tools {
     pub(crate) challenge: Option<Box<crate::challenge::Active>>,
     pub(crate) arena: Option<crate::arena::Active>,
     pub(crate) waves: Option<crate::waves::Active>,
+    pub(crate) roster: [Option<u8>; 2],
     pub(crate) tweaks: Tweaks,
     pub(crate) actors: Vec<Actor>,
     pub(crate) arrivals: std::collections::BTreeMap<u16, [f32; 3]>,

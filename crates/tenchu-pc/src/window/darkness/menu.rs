@@ -44,6 +44,17 @@ pub(super) fn bodies(game: &Game) -> Result<Vec<(String, String)>> {
 }
 
 impl Session {
+    pub(super) fn load_portrait(&mut self, ctx: &egui::Context, id: &str) {
+        if self.panel.cast.portraits.contains_key(id) {
+            return;
+        }
+        let portrait = self
+            .cast
+            .preview(&self.game, &self.path, id)
+            .map(|image| ctx.load_texture(id, image, egui::TextureOptions::LINEAR));
+        self.panel.cast.portraits.insert(id.to_owned(), portrait);
+    }
+
     pub(super) fn apply_players(&mut self) {
         if self
             .settings
@@ -606,11 +617,7 @@ impl Session {
             if self.panel.page == settings::menu::Page::PlayerModel {
                 self.cast.load(&mut self.panel, false);
                 if let Some(id) = self.panel.cast.requested.take() {
-                    let portrait = self
-                        .cast
-                        .preview(&self.game, &self.path, &id)
-                        .map(|image| ctx.load_texture(&id, image, egui::TextureOptions::LINEAR));
-                    self.panel.cast.portraits.insert(id, portrait);
+                    self.load_portrait(ctx, &id);
                 }
             }
             let edits = overlay::show(
@@ -804,10 +811,21 @@ mod tests {
         session.settings = Settings::default();
         session.reset_game(false);
         for (i, f) in FIGHTERS.iter().enumerate() {
-            let (id, label) = &session.panel.player_models[i + 1];
-            assert_eq!(id, f.body);
+            let (id, label) = session
+                .panel
+                .player_models
+                .iter()
+                .find(|(id, _)| id == f.body)
+                .ok_or_else(|| format!("Missing body for {}", f.name))?;
             assert_eq!(session.panel.moveset_models[i + 1].0, f.name);
-            assert!(label.contains(f.name), "{label}");
+            let mut saved = session.settings.clone();
+            saved.rfd_movesets[0] = i + 1;
+            saved.validate();
+            assert_eq!(saved.rfd_style(0), f.name);
+            if i < tenchu_assets::darkness::arena::GRID_FIGHTERS {
+                assert_eq!(session.panel.player_models[i + 1].0, f.body);
+                assert!(label.contains(f.name), "{label}");
+            }
             let portrait = session.cast.preview(&session.game, &path, id)?;
             assert!(portrait.pixels.iter().any(|p| *p != egui::Color32::BLACK));
             if id == "em04-tex2" {

@@ -390,6 +390,25 @@ impl Session {
         self.reset_input();
     }
 
+    #[cfg(target_os = "android")]
+    fn system_back(&mut self, events: &ActiveEventLoop) {
+        if self.title() {
+            events.exit();
+            return;
+        }
+        let key = if self.panel.open
+            || self.randomizer.open()
+            || self.launcher
+            || self.benchmarks.active()
+            || self.debug.camera.is_some()
+        {
+            KeyCode::Escape
+        } else {
+            KeyCode::F1
+        };
+        self.keyboard(key, true, false);
+    }
+
     fn keyboard(&mut self, key: KeyCode, pressed: bool, repeat: bool) {
         if self.multiplayer.active() {
             if pressed
@@ -848,6 +867,20 @@ impl ApplicationHandler for Application {
                 session.focused = focused;
                 session.reset_input();
             }
+            // NativeActivity can deliver system Back as a key instead of
+            // calling onBackPressed. The Xbox pad's Back remains a game input.
+            #[cfg(target_os = "android")]
+            WindowEvent::KeyboardInput {
+                event,
+                is_synthetic: false,
+                ..
+            } if event.logical_key == winit::keyboard::NamedKey::BrowserBack
+                || event.physical_key == KeyCode::BrowserBack =>
+            {
+                if event.state == ElementState::Pressed && !event.repeat {
+                    session.system_back(events);
+                }
+            }
             WindowEvent::KeyboardInput {
                 event,
                 is_synthetic: false,
@@ -860,17 +893,10 @@ impl ApplicationHandler for Application {
             WindowEvent::RedrawRequested => {
                 #[cfg(target_os = "android")]
                 if crate::android::take_back() {
-                    let key = if session.panel.open
-                        || session.randomizer.open()
-                        || session.launcher
-                        || session.benchmarks.active()
-                        || session.debug.camera.is_some()
-                    {
-                        KeyCode::Escape
-                    } else {
-                        KeyCode::F1
-                    };
-                    session.keyboard(key, true, false);
+                    session.system_back(events);
+                    if events.exiting() {
+                        return;
+                    }
                 }
                 session.crash_frame(|| view.crash_display(session));
                 let start = Instant::now();
@@ -995,5 +1021,6 @@ pub(crate) fn run_with_loop(
     events: EventLoop<()>,
 ) -> Result<()> {
     let app = Application::new(path, disc, quick, false)?;
+    crate::startup::remember(&app.session.path, crate::startup::Destination::Darkness);
     Current::Darkness(Box::new(app)).run(events)
 }

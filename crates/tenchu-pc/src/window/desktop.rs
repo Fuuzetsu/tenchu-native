@@ -4,21 +4,37 @@ use super::*;
 pub(super) use crate::startup::Destination;
 use crate::tenchu2::native::window::Application as Tenchu2;
 
+impl Startup {
+    // winit allows one event loop per process. Reuse the chooser's loop
+    // for the game window, including subsequent switches between games.
+    pub(crate) fn take_events(&mut self) -> Result<EventLoop<()>> {
+        self.events
+            .take()
+            .map_or_else(|| EventLoop::new().map_err(|e| e.to_string()), Ok)
+    }
+}
+
+fn run_events(events: EventLoop<()>, app: &mut impl ApplicationHandler) -> Result<()> {
+    // The chooser exits its loop to hand control back to startup. Only
+    // run_app_on_demand clears that exit request before dispatching again.
+    #[cfg(not(target_os = "android"))]
+    {
+        use winit::platform::run_on_demand::EventLoopExtRunOnDemand;
+        let mut events = events;
+        events.run_app_on_demand(app).map_err(|e| e.to_string())
+    }
+    #[cfg(target_os = "android")]
+    events.run_app(app).map_err(|e| e.to_string())
+}
+
 impl Destination {
     pub(super) fn connected(self) -> Result<Option<PathBuf>> {
         #[cfg(target_os = "android")]
+        if let Some(path) = self
+            .imported(crate::android::data_dir()?)
+            .filter(|p| p.exists())
         {
-            let name = match self {
-                Self::Darkness => "darkness-path.txt",
-                Self::Gaisen => "disc-path.txt",
-                Self::Tenchu2 => "tenchu2-japan-path.txt",
-            };
-            if let Ok(path) = std::fs::read_to_string(crate::android::data_dir()?.join(name)) {
-                let path = PathBuf::from(path.trim());
-                if path.exists() {
-                    return Ok(Some(path));
-                }
-            }
+            return Ok(Some(path));
         }
         let variable = match self {
             Self::Darkness => "TENCHU_RFD_DISC",
@@ -56,7 +72,8 @@ pub(crate) fn run_tenchu2(
     quick: bool,
     events: EventLoop<()>,
 ) -> Result<()> {
-    let app = Tenchu2::from_disc(path, disc, difficulty, quick)?;
+    let app = Tenchu2::from_disc(path.clone(), disc, difficulty, quick)?;
+    crate::startup::remember(&path, Destination::Tenchu2);
     Current::Tenchu2(Box::new(app)).run(events)
 }
 
@@ -113,9 +130,7 @@ impl Current {
                 Self::Gaisen(Box::new(app))
             }
         };
-        if let Err(e) = crate::startup::remember(&path, target) {
-            eprintln!("Could not remember the selected game. {e}");
-        }
+        crate::startup::remember(&path, target);
         self.handler().exiting(events);
         *self = next;
         self.handler().resumed(events);
@@ -150,7 +165,7 @@ impl Current {
         let result = crate::diagnostics::crash::run_app(
             &mut desktop,
             |desktop| {
-                event_loop.run_app(desktop).map_err(|e| e.to_string())?;
+                run_events(event_loop, desktop)?;
                 let error = match &desktop.current {
                     Self::Gaisen(app) => &app.error,
                     Self::Darkness(app) => &app.error,
@@ -236,6 +251,10 @@ mod tests {
     impl ApplicationHandler for Titles {
         fn window_event(&mut self, _: &ActiveEventLoop, _: WindowId, _: WindowEvent) {}
         fn resumed(&mut self, events: &ActiveEventLoop) {
+            assert!(
+                !events.exiting(),
+                "The chooser's exit request reached the game"
+            );
             self.current.handler().resumed(events);
             for target in [
                 Destination::Gaisen,
@@ -244,6 +263,7 @@ mod tests {
                 Destination::Darkness,
             ] {
                 self.current.switch(events, &self.proxy, target).unwrap();
+                assert_eq!(Destination::last_played(), Some(target));
                 if target == Destination::Gaisen {
                     self.current.switch_error("Unsupported DEFAULT.XBE".into());
                     let Current::Gaisen(app) = &mut self.current else {
@@ -261,6 +281,16 @@ mod tests {
                                 .as_ref()
                                 .is_some_and(|f| f.page == crate::frontend::Page::Title)
                         );
+                        app.frontend_action(Action::Right);
+                        assert!(app.native_tenchu2.is_some(), "{}", app.tenchu2.notice);
+                        assert_eq!(Destination::last_played(), Some(Destination::Tenchu2));
+                        let (_, next) =
+                            crate::startup::select(None, false, |_, _| panic!("Valid last game"))
+                                .unwrap()
+                                .unwrap();
+                        assert_eq!(next.destination(), Destination::Tenchu2);
+                        app.back_from_native_tenchu2().unwrap();
+                        assert_eq!(Destination::last_played(), Some(Destination::Gaisen));
                         app.frontend_action(Action::Left);
                         assert!(app.launch_darkness);
                     }
@@ -271,6 +301,10 @@ mod tests {
                     Current::Darkness(app) => self.window = app.check_title(),
                 }
             }
+            self.proxy.send_event(()).unwrap();
+        }
+        fn user_event(&mut self, events: &ActiveEventLoop, _: ()) {
+            self.done = true;
             events.exit();
         }
         fn exiting(&mut self, events: &ActiveEventLoop) {
@@ -279,7 +313,6 @@ mod tests {
                 self.window.upgrade().is_none(),
                 "RFD view outlived the event loop"
             );
-            self.done = true;
         }
     }
     #[test]
@@ -314,17 +347,18 @@ mod tests {
             false,
             true,
         )?;
-        let events = EventLoop::builder()
+        let mut events = EventLoop::builder()
             .with_any_thread(true)
             .build()
             .map_err(|e| e.to_string())?;
+        crate::startup::chooser::check_dialog(&mut events)?;
         let mut titles = Titles {
             current: Current::Darkness(Box::new(app)),
             proxy: events.create_proxy(),
             window: Default::default(),
             done: false,
         };
-        events.run_app(&mut titles).map_err(|e| e.to_string())?;
+        run_events(events, &mut titles)?;
         assert!(titles.done);
         assert_eq!(before, saves.each_ref().map(|p| std::fs::read(p).ok()));
         Ok(())

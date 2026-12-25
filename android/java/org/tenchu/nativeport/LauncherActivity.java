@@ -41,6 +41,9 @@ public final class LauncherActivity extends Activity {
 
   private static native String crashReport(String root, boolean latest);
 
+  private static native String[] startupGames(String root);
+
+  private boolean starting;
   private String pendingCrash;
   private LinearLayout content;
   private TextView status;
@@ -97,9 +100,44 @@ public final class LauncherActivity extends Activity {
             + " Importing copies files into this app; your originals are unchanged.",
         16);
     refresh();
+    starting = state == null && !getIntent().getBooleanExtra("import-tenchu2", false);
     if (state == null && getIntent().getBooleanExtra("import-tenchu2", false)) {
       chooseDisc(true);
     }
+  }
+
+  @Override
+  public void onUserInteraction() {
+    super.onUserInteraction();
+    starting = false;
+  }
+
+  @Override
+  public void onPause() {
+    starting = false;
+    super.onPause();
+  }
+
+  private void startGame(String[] games) {
+    if (games.length == 0) return;
+    if (games.length == 1) {
+      play(games[0]);
+      return;
+    }
+    String[] names = new String[games.length];
+    for (int i = 0; i < games.length; ++i) {
+      switch (games[i]) {
+        case "disc-path": names[i] = "Shinobi Gaisen"; break;
+        case "tenchu2-japan-path": names[i] = "Tenchu 2"; break;
+        case "darkness-path": names[i] = "Return from Darkness"; break;
+        default: return;
+      }
+    }
+    new AlertDialog.Builder(this)
+        .setTitle("Choose a game")
+        .setItems(names, (dialog, index) -> play(games[index]))
+        .setNegativeButton("Stay in launcher", null)
+        .show();
   }
 
   private void play(String game) {
@@ -235,11 +273,17 @@ public final class LauncherActivity extends Activity {
 
   private void checkCrash(boolean latest) {
     if (LIBRARY_ERROR != null) return;
+    boolean launch = starting && !latest;
     new Thread(() -> {
-      String path = crashReport(getFilesDir().getAbsolutePath(), latest);
+      String root = getFilesDir().getAbsolutePath();
+      String path = crashReport(root, latest);
+      String[] games = launch && path == null ? startupGames(root) : null;
       runOnUiThread(() -> {
         if (isFinishing() || isDestroyed()) return;
+        boolean shouldLaunch = starting && !busy && games != null;
+        starting = false;
         if (path == null) {
+          if (shouldLaunch) startGame(games);
           if (latest) Toast.makeText(this, "No game crash reports found", Toast.LENGTH_SHORT).show();
           return;
         }

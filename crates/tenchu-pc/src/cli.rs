@@ -31,9 +31,6 @@ fn run() -> Result<()> {
         let path = std::path::PathBuf::from(&args[1]);
         let disc = source::open_disc(&path)?;
         tenchu_rfd::verify(&disc)?;
-        if let Err(e) = crate::startup::remember(&path, crate::startup::Destination::Darkness) {
-            eprintln!("Could not remember the Xbox disc. {e}");
-        }
         return window::darkness::run(path, disc, args.len() == 3);
     }
     if args[0] == "net-relay" {
@@ -439,7 +436,24 @@ fn run() -> Result<()> {
             .chunks(2)
             .any(|p| p[0] == "--difficulty")
             .then_some(options.difficulty);
-        let selected = crate::startup::select(disc.map(std::path::Path::new), dropped)?;
+        let selected = crate::startup::select(
+            disc.map(std::path::Path::new),
+            dropped,
+            |titles, buttons| {
+                #[cfg(not(target_os = "android"))]
+                {
+                    let mut events = startup.take_events()?;
+                    let selected = crate::startup::chooser::show(&mut events, titles, buttons)?;
+                    startup.events = Some(events);
+                    Ok(selected)
+                }
+                #[cfg(target_os = "android")]
+                {
+                    let _ = (titles, buttons);
+                    Err("Select a game in the Android launcher".into())
+                }
+            },
+        )?;
         let Some((path, assets)) = selected else {
             return Ok(());
         };
@@ -454,7 +468,7 @@ fn run() -> Result<()> {
                 {
                     return Err("Use play TENCHU2.cue [--quick] [--difficulty easy|normal|hard] for Japanese Tenchu 2".into());
                 }
-                let events = winit::event_loop::EventLoop::new().map_err(|e| e.to_string())?;
+                let events = startup.take_events()?;
                 window::desktop::run_tenchu2(
                     path,
                     disc,
@@ -467,7 +481,12 @@ fn run() -> Result<()> {
                 if !launch.is_empty() || recordings.is_some() || startup.multiplayer.is_some() {
                     return Err("Use play-rfd GAME.iso [--quick] for Return from Darkness".into());
                 }
-                window::darkness::run(path, disc, startup.quick_launcher)
+                window::darkness::run_with_loop(
+                    path,
+                    disc,
+                    startup.quick_launcher,
+                    startup.take_events()?,
+                )
             }
         };
     }

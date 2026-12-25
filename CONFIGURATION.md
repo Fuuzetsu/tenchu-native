@@ -15,6 +15,15 @@ Opening a category preserves its values, including preset values between slider
 steps. Sliders clamp and round only when edited; a regression test covers sky
 tint, light strength, angle, exposure, temperature and volume without input.
 
+## Game at startup
+
+**F1 → General → Game at startup** applies to all three games on desktop
+and Android. **Last played** is the default. Choose **Ask every time** to
+show the game chooser whenever more than one game is playable. The setting
+is stored as `ask_which_game` in `settings.json` and is independent of your
+campaign saves. On desktop, you can still open a disc directly to skip the
+chooser.
+
 ## Deliverables
 
 - [x] F1 menu with keyboard, controller and pointer navigation, contextual help,

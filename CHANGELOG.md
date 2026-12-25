@@ -5,6 +5,14 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Tenchu Native now opens the last game you played, including switches
+  between Shinobi Gaisen and Tenchu 2 in the same window. With several
+  playable games and no saved choice, you can pick one at startup. Set
+  **F1 → General → Game at startup → Ask every time** to keep the chooser.
+  A single game opens directly. Opening a disc explicitly still takes priority.
+- On Android, use the system Back button at the title screen to return to
+  the launcher for imports, reports and disc management.
+
 ## 0.77.1 — 2026-12-25
 
 - **Return from Darkness** adds Tenrai (alternate) and Tenrai (transformed)

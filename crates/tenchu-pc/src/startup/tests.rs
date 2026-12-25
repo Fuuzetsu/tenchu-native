@@ -1,4 +1,5 @@
 use super::*;
+use Destination::{Darkness, Gaisen, Tenchu2};
 use std::{cell::RefCell, fs};
 
 fn select_with<T>(
@@ -7,14 +8,28 @@ fn select_with<T>(
     open: impl Fn(&Path) -> Result<T>,
     choose: impl FnOnce() -> Result<Option<(PathBuf, T)>>,
 ) -> Result<Option<(PathBuf, T)>> {
-    resolve(
+    let selected = resolve(
         explicit,
-        saved.and_then(registered_path),
-        open,
-        |_| choose(),
-        |_, _| unreachable!(),
-        |path, _| saved.map_or(Ok(()), |file| save_path(file, path)),
-    )
+        false,
+        &open,
+        || {
+            previous_or_choose(
+                saved.and_then(registered_path).map(|path| (Gaisen, path)),
+                Some(Gaisen),
+                |_, path| open(path),
+                |_| unreachable!(),
+                |_| choose(),
+                |_, _| unreachable!(),
+            )
+        },
+        |_| unreachable!(),
+    )?;
+    if let Some((path, _)) = &selected
+        && let Some(file) = saved
+    {
+        let _ = save_path(file, path);
+    }
+    Ok(selected)
 }
 
 struct Fixture(PathBuf);
@@ -164,16 +179,18 @@ fn failed_disc_keeps_the_other_title_available_and_reports_both_failures() {
     let working = fixture.0.join("working.cue");
     fs::write(&broken, b"bad").unwrap();
     fs::write(&working, b"good").unwrap();
-    let paths = [broken.clone(), working.clone()];
+    let paths = [(Darkness, broken.clone()), (Gaisen, working.clone())];
     let opened = previous_or_choose(
         paths.clone(),
-        |p| {
+        Some(Darkness),
+        |_, p| {
             if p == broken {
                 Err("Unsupported DEFAULT.XBE".into())
             } else {
                 Ok(7)
             }
         },
+        |_| panic!("Only one game works"),
         |_| panic!("The other disc works"),
         |reason, file| {
             assert!(reason.contains("DEFAULT.XBE"));
@@ -185,7 +202,9 @@ fn failed_disc_keeps_the_other_title_available_and_reports_both_failures() {
     fs::remove_file(&working).unwrap();
     let cancelled = previous_or_choose(
         paths,
-        |_| Err::<(), _>("Unsupported DEFAULT.XBE".into()),
+        Some(Darkness),
+        |_, _| Err::<(), _>("Unsupported DEFAULT.XBE".into()),
+        |_| panic!("No game works"),
         |problems| {
             let problems = problems.unwrap();
             assert!(problems.contains("DEFAULT.XBE") && problems.contains("working.cue"));
@@ -206,13 +225,122 @@ fn connected_discs_recover_the_other_title_and_identify_non_xbox_media() -> Resu
     assert!(msg.contains("non-Xbox"));
     for (other, is_xbox) in [(gaisen, false), (xbox, true)] {
         let recovered = previous_or_choose(
-            [PathBuf::from("missing-disc.iso"), other.clone()],
-            load_game,
+            [
+                (Tenchu2, PathBuf::from("missing-disc.iso")),
+                (if is_xbox { Darkness } else { Gaisen }, other.clone()),
+            ],
+            Some(Tenchu2),
+            open_registered,
+            |_| panic!("Only one game works"),
             |_| panic!("The other disc works"),
             |_, p| assert_eq!(p, other),
         )?
         .unwrap();
         assert_eq!(matches!(recovered.1, Game::Darkness(_)), is_xbox);
     }
+    Ok(())
+}
+
+#[test]
+fn last_game_opens_alone_and_ask_or_first_run_only_offers_playable_games() -> Result<()> {
+    let dir = Fixture::new();
+    let candidates = Destination::ALL.map(|title| {
+        let path = dir.0.join(format!("{title:?}"));
+        fs::write(&path, b"placeholder").unwrap();
+        (title, path)
+    });
+    for last in Destination::ALL {
+        let game = previous_or_choose(
+            candidates.clone(),
+            preferred(false, Some(last)),
+            |title, _| {
+                assert_eq!(title, last, "leave the other discs unopened");
+                Ok(title)
+            },
+            |_| panic!("last game is available"),
+            |_| unreachable!(),
+            |_, _| unreachable!(),
+        )?
+        .unwrap();
+        assert_eq!(game.1, last);
+    }
+    for preference in [
+        preferred(false, None),
+        preferred(true, Some(Darkness)),
+        Some(Tenchu2),
+    ] {
+        for response in [None, Some(Gaisen), Some(Darkness)] {
+            let game = previous_or_choose(
+                candidates.clone(),
+                preference,
+                |title, _| {
+                    if title == Tenchu2 {
+                        Err("resources only".into())
+                    } else {
+                        Ok(title)
+                    }
+                },
+                |titles| {
+                    assert_eq!(titles, [Gaisen, Darkness]);
+                    Ok(response)
+                },
+                |_| unreachable!(),
+                |_, _| unreachable!(),
+            )?;
+            assert_eq!(game.map(|(_, title)| title), response);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_bad_drop_can_be_corrected_without_opening_the_game_chooser() {
+    let game = resolve(
+        Some(Path::new("damaged.iso")),
+        true,
+        |_| Err("missing partition".into()),
+        || panic!("A drop must bypass saved games"),
+        |error| {
+            assert_eq!(error, Some("missing partition"));
+            Ok(Some(("other.cue".into(), Tenchu2)))
+        },
+    )
+    .unwrap();
+    assert_eq!(game, Some(("other.cue".into(), Tenchu2)));
+}
+
+#[test]
+fn startup_option_is_shared_and_resets_to_last_played() -> Result<()> {
+    use crate::settings::{
+        Store,
+        menu::{self, Item, Page},
+        runtime::Runtime,
+    };
+    let dir = Fixture::new();
+    let store = Store {
+        path: dir.0.join("settings.json"),
+    };
+    fs::write(&store.path, b"{}").unwrap();
+    let mut settings = store.load()?;
+    assert!(!settings.ask_which_game);
+    assert!(Item::StartupGame.change_setting(&mut settings, 1));
+    store.write(&settings)?;
+    let mut settings = store.load()?;
+    for runtime in [Runtime::Gaisen, Runtime::Tenchu2, Runtime::Darkness] {
+        let rows = menu::rows_for(
+            runtime,
+            Page::General,
+            &settings,
+            &Default::default(),
+            false,
+        );
+        assert!(runtime.unavailable(Item::StartupGame).is_none());
+        assert!(
+            rows.iter()
+                .any(|row| row.item == Item::StartupGame && row.value == "Ask every time")
+        );
+    }
+    assert!(Item::StartupGame.reset_setting(&mut settings));
+    assert!(!settings.ask_which_game);
     Ok(())
 }

@@ -944,30 +944,19 @@ pub fn command(args: &[std::ffi::OsString]) -> Result<()> {
         return Err("Use the Android launcher's F6 quick menu to start Japanese Tenchu 2".into());
         #[cfg(not(target_os = "android"))]
         {
-            crate::tenchu2::menu::remember(
-                &std::fs::canonicalize(&args[1]).map_err(|e| e.to_string())?,
-            )?;
             let specified = !loadout.is_empty();
             let mut items = [0; 21];
             items[0] = 255;
             for (item, count) in loadout {
                 items[item] = count;
             }
-            return window::run(
-                if menu {
-                    campaign::Playback::menu(disc, 2, seed, None)?
-                } else {
-                    campaign::Playback::load(
-                        disc,
-                        sequence,
-                        2,
-                        seed,
-                        specified.then_some(items),
-                        None,
-                    )?
-                },
-                settings,
-            );
+            let playback = if menu {
+                campaign::Playback::menu(disc, 2, seed, None)?
+            } else {
+                campaign::Playback::load(disc, sequence, 2, seed, specified.then_some(items), None)?
+            };
+            crate::startup::remember(args[1].as_ref(), crate::startup::Destination::Tenchu2);
+            return window::run(playback, settings);
         }
     }
     if descriptor.kind == tenchu_assets::tenchu2::campaign::Kind::Event {

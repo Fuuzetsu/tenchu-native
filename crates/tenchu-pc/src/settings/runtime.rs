@@ -630,6 +630,10 @@ impl Runtime {
         use Item::*;
         use tenchu_core::effects::RumbleAction;
         #[cfg(not(target_arch = "wasm32"))]
+        if item == StartupGame {
+            return None;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
         if matches!(
             item,
             RfdVibration(_)

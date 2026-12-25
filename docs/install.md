@@ -35,6 +35,13 @@
      `.bin` at the path named in it. No PlayStation BIOS is needed. Connect
      additional discs after startup to use their resources in Gaisen.
 
+   Next time, Tenchu Native opens the last game you played. If you have
+   several playable games and no previous choice, pick one in **Choose a
+   game**. Use the mouse, the direction buttons and confirm, or the number
+   beside a game. Press **Esc** to cancel without changing your selection.
+   To see the chooser on every launch, set **F1 → General → Game at startup**
+   to **Ask every time**. One playable game always opens directly.
+
 4. Gaisen opening and ending movies use the built-in decoder if **FFmpeg** is not installed.
    Playback needs no extra download. An existing FFmpeg installation or explicit
    `TENCHU_FFMPEG` path is still supported; video export requires FFmpeg. See
@@ -65,7 +72,8 @@ collar/shoulder pads. Both controls are off by default.
 ## Remove a disc and free space
 
 Open **F6 → Connect another disc… → Manage discs…**. On Android you can also
-use **Manage discs…** on the launcher before pressing Play. Check the game,
+use system Back at the title screen to return to **Manage discs…** in the
+launcher. Check the game,
 path and space shown, then choose **Remove…** and confirm. Each Tenchu 2
 edition has its own entry. Removing Gaisen during a Gaisen session closes
 that session. You can still play Japanese Tenchu 2 or Return from Darkness

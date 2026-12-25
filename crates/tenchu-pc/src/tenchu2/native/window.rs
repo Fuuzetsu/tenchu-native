@@ -1406,6 +1406,17 @@ impl ApplicationHandler for Application {
                 }
             }
             WindowEvent::RedrawRequested => {
+                #[cfg(target_os = "android")]
+                if crate::android::take_back()
+                    && self.network.is_none()
+                    && !self.controls.editor.open
+                    && !self.menu.panel.open
+                    && !self.menu.modal_open()
+                    && matches!(self.session.content, Content::Title(_))
+                {
+                    events.exit();
+                    return;
+                }
                 if let Err(error) = self.redraw() {
                     self.fail(error);
                 }
@@ -1553,7 +1564,10 @@ impl Application {
 #[test]
 #[ignore = "requires TENCHU2_DISC (Japan) and an isolated, empty startup profile"]
 fn japanese_disc_alone_reopens_the_saved_campaign() -> Result<()> {
-    use crate::startup::{open, select};
+    use crate::startup::{open, remember};
+    let select = |path: Option<&std::path::Path>| {
+        crate::startup::select(path, false, |_, _| panic!("Only one game is playable"))
+    };
     use std::path::Path;
     use tenchu_core::ai::Difficulty;
     for key in [
@@ -1570,8 +1584,14 @@ fn japanese_disc_alone_reopens_the_saved_campaign() -> Result<()> {
         );
     }
     let path = PathBuf::from(std::env::var_os("TENCHU2_DISC").unwrap());
-    let (_, game) = select(Some(&path), false)?.ok_or("Missing Japanese Tenchu 2")?;
+    let (_, game) = select(Some(&path))?.ok_or("Missing Japanese Tenchu 2")?;
     assert_eq!(game.destination(), Destination::Tenchu2);
+    assert_eq!(
+        Destination::Tenchu2.registered(),
+        None,
+        "Selecting alone must leave settings untouched"
+    );
+    remember(&path, game.destination());
     drop(game);
     assert_eq!(Destination::Gaisen.registered(), None);
     assert_eq!(Destination::Darkness.registered(), None);
@@ -1586,7 +1606,7 @@ fn japanese_disc_alone_reopens_the_saved_campaign() -> Result<()> {
     progress.tatsumaru_unlocked = true;
     save.write(&progress)?;
     for quick in [false, true] {
-        let (previous, game) = select(None, false)?.ok_or("Missing remembered disc")?;
+        let (previous, game) = select(None)?.ok_or("Missing remembered disc")?;
         assert_eq!(previous, std::path::absolute(&path).unwrap());
         let crate::startup::Game::Tenchu2(disc) = game else {
             panic!("Expected Tenchu 2")
@@ -1609,8 +1629,8 @@ fn japanese_disc_alone_reopens_the_saved_campaign() -> Result<()> {
     if let Some(europe) = std::env::var_os("TENCHU2_EU_DISC").filter(|p| !p.is_empty()) {
         let europe = crate::tenchu2::menu::connect(Path::new(&europe))?;
         assert_eq!(crate::tenchu2::menu::disc_path(), Some(europe.clone()));
-        assert!(select(Some(&europe), false).is_err());
-        let (previous, game) = select(None, false)?.ok_or("Missing Japanese disc")?;
+        assert!(select(Some(&europe)).is_err());
+        let (previous, game) = select(None)?.ok_or("Missing Japanese disc")?;
         assert_eq!(previous, std::path::absolute(path).unwrap());
         assert_eq!(game.destination(), Destination::Tenchu2);
     }

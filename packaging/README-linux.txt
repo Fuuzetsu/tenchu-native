@@ -1,8 +1,9 @@
 Tenchu Native — Linux
 
 Extract the whole archive. Run ./tenchu-native and choose
-your own Return from Darkness Xbox ISO or XISO (41560026)
-or Shinobi Gaisen CUE (SLPS-019.01). Each game runs with its own disc.
+your own Return from Darkness Xbox ISO or XISO (41560026), Japanese
+Tenchu 2 CUE (SLPS-030.40) or Shinobi Gaisen CUE (SLPS-019.01).
+Each game runs with its own disc.
 
 To start directly from a terminal, run either command.
   ./tenchu-native play-rfd '/path/to/Return from Darkness.iso'
@@ -15,8 +16,9 @@ Xbox Live is unavailable. See docs/rfd.md in the source repository.
 
 The former tenchu-pc launcher is included for existing shortcuts and scripts.
 
-The last verified disc is remembered. Run without a path to reuse it next time;
-if it is missing or invalid, the picker opens again. An explicit path takes priority.
+Startup opens the last game you played. To choose each time you have
+several games available, set F1 > General > Game at startup to Ask every time.
+One playable game opens directly. An explicit disc path takes priority.
 F1 > General > Controls remaps keyboard/controller inputs and saves the bindings.
 F1 > Vibration adjusts global and per-action controller strength (0-200%).
 

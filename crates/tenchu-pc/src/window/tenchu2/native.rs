@@ -188,7 +188,7 @@ impl Application {
         } else {
             let disc = crate::source::open_disc(self.tenchu2.connected.as_ref())?;
             let save = Some(crate::tenchu2::native::save::SaveFile::new()?);
-            match entry {
+            let playback = match entry {
                 Entry::Darkness { .. } => unreachable!(),
                 Entry::Title => Playback::title(disc, difficulty, self.campaign.seed, save)?,
                 Entry::Selection => Playback::menu(disc, difficulty, self.campaign.seed, save)?,
@@ -202,7 +202,9 @@ impl Application {
                     None,
                     save,
                 )?,
-            }
+            };
+            crate::startup::Destination::Tenchu2.played();
+            playback
         };
         self.finish_recording();
         self.performance = Default::default();
@@ -255,12 +257,13 @@ impl Application {
         self.campaign.quick_launcher = true;
         self.campaign.cursor = 1;
         self.reload_game()?;
+        crate::startup::Destination::Gaisen.played();
         self.update_view();
         self.update_overlay();
         Ok(())
     }
 
-    fn back_from_native_tenchu2(&mut self) -> Result<()> {
+    pub(in crate::window) fn back_from_native_tenchu2(&mut self) -> Result<()> {
         let title = matches!(
             self.native_tenchu2.as_ref().unwrap().playback.content,
             Content::Title(_) | Content::TitleMovie { .. }

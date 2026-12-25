@@ -7,6 +7,9 @@ use rfd::{FileDialog, MessageDialog, MessageLevel};
 use std::path::{Path, PathBuf};
 use tenchu_assets::{Result, game::GameAssets, tenchu2::Edition};
 
+#[cfg(not(target_os = "android"))]
+pub(crate) mod chooser;
+
 type Assets = GameAssets<source::DiscSource>;
 
 const DISC_HELP: &str = "Select one game disc. Each game works on its own.\n\n• Shinobi Gaisen (Japan, SLPS-019.01)\n• Tenchu 2 (Japan, SLPS-030.40)\n• Return from Darkness (Xbox USA/Asia, 41560026)\n\nFor PlayStation games, select the CUE with its BIN files nearby. For Xbox, select the full ISO or game-partition XISO. Disc folders and ZIP, TAR, TAR.GZ, TAR.XZ or TAR.ZST archives are accepted. Game assets are not included.";
@@ -19,6 +22,22 @@ pub(crate) enum Destination {
 }
 
 impl Destination {
+    const ALL: [Self; 3] = [Self::Gaisen, Self::Tenchu2, Self::Darkness];
+
+    pub(crate) fn last_played() -> Option<Self> {
+        let bytes = storage::read(&UserFile::LaunchTitle.path().ok()?).ok()?;
+        Self::ALL.into_iter().find(|title| title.key() == bytes)
+    }
+
+    pub(crate) fn played(self) {
+        if let Err(error) = UserFile::LaunchTitle
+            .path()
+            .and_then(|file| storage::atomic_write(&file, self.key()))
+        {
+            eprintln!("Could not save the last game played: {error}");
+        }
+    }
+
     pub(crate) fn registered(self) -> Option<PathBuf> {
         match self {
             Self::Gaisen => registered_path(&UserFile::LastDisc.path().ok()?),
@@ -27,6 +46,22 @@ impl Destination {
                 .into_iter()
                 .find_map(|(edition, path)| (edition == Edition::Japan).then_some(path)),
         }
+    }
+
+    #[cfg(target_os = "android")]
+    pub(crate) fn android_key(self) -> &'static str {
+        match self {
+            Self::Gaisen => "disc-path",
+            Self::Tenchu2 => "tenchu2-japan-path",
+            Self::Darkness => "darkness-path",
+        }
+    }
+
+    #[cfg(target_os = "android")]
+    pub(crate) fn imported(self, root: &Path) -> Option<PathBuf> {
+        let path =
+            std::fs::read_to_string(root.join(format!("{}.txt", self.android_key()))).ok()?;
+        Some(PathBuf::from(path.trim()))
     }
 
     fn key(self) -> &'static [u8] {
@@ -92,7 +127,14 @@ pub fn open(path: &Path) -> Result<Assets> {
     }
 }
 
-pub(crate) fn remember(path: &Path, title: Destination) -> Result<()> {
+pub(crate) fn remember(path: &Path, title: Destination) {
+    if let Err(error) = register(path, title) {
+        eprintln!("Game opened, but its disc path could not be saved: {error}");
+    }
+    title.played();
+}
+
+fn register(path: &Path, title: Destination) -> Result<()> {
     match title {
         Destination::Gaisen => save_path(&UserFile::LastDisc.path()?, path)?,
         Destination::Darkness => save_path(&UserFile::Darkness.path()?, path)?,
@@ -101,7 +143,7 @@ pub(crate) fn remember(path: &Path, title: Destination) -> Result<()> {
             crate::tenchu2::menu::remember(&absolute)?;
         }
     }
-    storage::atomic_write(&UserFile::LaunchTitle.path()?, title.key())
+    Ok(())
 }
 
 fn save_path(file: &Path, path: &Path) -> Result<()> {
@@ -115,87 +157,166 @@ fn save_path(file: &Path, path: &Path) -> Result<()> {
     Ok(())
 }
 
-pub fn select(explicit: Option<&Path>, dropped: bool) -> Result<Option<(PathBuf, Game)>> {
-    let last = UserFile::LaunchTitle
-        .path()
-        .ok()
-        .and_then(|p| storage::read(&p).ok());
-    let mut saved = [
-        Destination::Gaisen,
-        Destination::Darkness,
-        Destination::Tenchu2,
-    ];
-    saved.sort_by_key(|title| Some(title.key()) != last.as_deref());
-    // A dropped file can be corrected in the picker. Explicit CLI commands
-    // must fail on the requested path, even if another disc is playable.
-    let candidates: Vec<_> = if dropped {
-        explicit.into_iter().map(Path::to_owned).collect()
-    } else if explicit.is_some() {
-        Vec::new()
-    } else {
-        saved
-            .into_iter()
-            .filter_map(Destination::registered)
-            .collect()
-    };
+pub(crate) fn select(
+    explicit: Option<&Path>,
+    dropped: bool,
+    pick: impl FnOnce(&[Destination], crate::settings::MenuButtons) -> Result<Option<Destination>>,
+) -> Result<Option<(PathBuf, Game)>> {
     resolve(
-        explicit.filter(|_| !dropped),
-        candidates,
+        explicit,
+        dropped,
         load_game,
+        || {
+            let (preferred, buttons) = preferences();
+            let candidates = Destination::ALL
+                .into_iter()
+                .filter_map(|title| title.registered().map(|path| (title, path)));
+            previous_or_choose(
+                candidates,
+                preferred,
+                open_registered,
+                |titles| pick(titles, buttons),
+                choose,
+                recovered,
+            )
+        },
         choose,
-        recovered,
-        |path, game| remember(path, game.destination()),
     )
 }
 
+// An explicit command must fail on the requested path. A dropped file can
+// instead be corrected in the disc picker. Neither goes through the game menu.
 fn resolve<T>(
     explicit: Option<&Path>,
-    candidates: impl IntoIterator<Item = PathBuf>,
-    open: impl Fn(&Path) -> Result<T>,
+    dropped: bool,
+    open: impl FnOnce(&Path) -> Result<T>,
+    saved: impl FnOnce() -> Result<Option<(PathBuf, T)>>,
     choose: impl FnOnce(Option<&str>) -> Result<Option<(PathBuf, T)>>,
-    recovered: impl FnOnce(&str, &Path),
-    save: impl Fn(&Path, &T) -> Result<()>,
 ) -> Result<Option<(PathBuf, T)>> {
-    let result = match explicit {
-        Some(path) => Some((path.to_owned(), open(path)?)),
-        None => previous_or_choose(candidates, open, choose, recovered)?,
-    };
-    if let Some((path, game)) = &result
-        && let Err(error) = save(path, game)
-    {
-        eprintln!("Game opened, but its disc path could not be saved: {error}");
+    let Some(path) = explicit else { return saved() };
+    match open(path) {
+        Ok(game) => Ok(Some((path.to_owned(), game))),
+        Err(error) if dropped => choose(Some(&error)),
+        Err(error) => Err(error),
     }
-    Ok(result)
+}
+
+fn open_registered(title: Destination, path: &Path) -> Result<Game> {
+    let game = load_game(path)?;
+    if game.destination() != title {
+        return Err(format!(
+            "The game at {} has changed. Reconnect its disc.",
+            path.display()
+        ));
+    }
+    Ok(game)
+}
+
+fn preferences() -> (Option<Destination>, crate::settings::MenuButtons) {
+    let settings = crate::settings::Store::new()
+        .and_then(|s| s.load())
+        .unwrap_or_default();
+    (
+        preferred(settings.ask_which_game, Destination::last_played()),
+        settings.menu_buttons(),
+    )
+}
+
+fn preferred(ask: bool, last: Option<Destination>) -> Option<Destination> {
+    if ask { None } else { last }
+}
+
+// Imported PS1 discs on Android have already passed the import checks and
+// live in private storage. An Xbox import can also be a resource-only build.
+#[cfg(target_os = "android")]
+pub(crate) fn android_games(root: &Path) -> Vec<Destination> {
+    let candidates = Destination::ALL
+        .into_iter()
+        .filter_map(|title| title.imported(root).map(|path| (title, path)));
+    available_games(
+        candidates,
+        preferences().0,
+        |title, path| {
+            if title == Destination::Darkness {
+                open_registered(title, path)?;
+            }
+            Ok(())
+        },
+        |_, _| {},
+    )
+    .into_iter()
+    .map(|(title, ..)| title)
+    .collect()
+}
+
+fn available_games<T>(
+    candidates: impl IntoIterator<Item = (Destination, PathBuf)>,
+    preferred: Option<Destination>,
+    open: impl Fn(Destination, &Path) -> Result<T>,
+    mut failed: impl FnMut(Destination, String),
+) -> Vec<(Destination, PathBuf, T)> {
+    let mut candidates: Vec<_> = candidates.into_iter().collect();
+    candidates.sort_by_key(|(title, _)| Some(*title) != preferred);
+    let mut games = Vec::new();
+    for (title, path) in candidates {
+        let result = if path.exists() {
+            open(title, &path)
+        } else {
+            Err(format!("Cannot find the disc at {}", path.display()))
+        };
+        match result {
+            // Normal launches only open one disc, even with multiple archives.
+            Ok(game) => {
+                games.push((title, path, game));
+                if Some(title) == preferred {
+                    break;
+                }
+            }
+            Err(error) => {
+                eprintln!("Could not open saved disc: {error}");
+                failed(title, error);
+            }
+        }
+    }
+    games
 }
 
 fn previous_or_choose<T>(
-    candidates: impl IntoIterator<Item = PathBuf>,
-    open: impl Fn(&Path) -> Result<T>,
+    candidates: impl IntoIterator<Item = (Destination, PathBuf)>,
+    preferred: Option<Destination>,
+    open: impl Fn(Destination, &Path) -> Result<T>,
+    pick: impl FnOnce(&[Destination]) -> Result<Option<Destination>>,
     choose: impl FnOnce(Option<&str>) -> Result<Option<(PathBuf, T)>>,
     recovered: impl FnOnce(&str, &Path),
 ) -> Result<Option<(PathBuf, T)>> {
     let mut errors = Vec::new();
-    for path in candidates {
-        if !path.exists() {
-            errors.push(format!("Cannot find the disc at {}", path.display()));
-            continue;
+    let mut games = available_games(candidates, preferred, open, |title, error| {
+        errors.push((title, error))
+    });
+    match games.len() {
+        0 => {
+            let errors = errors
+                .into_iter()
+                .map(|(_, e)| e)
+                .collect::<Vec<_>>()
+                .join("\n\n");
+            choose((!errors.is_empty()).then_some(errors.as_str()))
         }
-        match open(&path) {
-            Ok(game) => {
-                if !errors.is_empty() {
-                    recovered(&errors.join("\n\n"), &path);
-                }
-                println!("Using previous disc: {}", path.display());
-                return Ok(Some((path, game)));
+        1 => {
+            let (_, path, game) = games.pop().unwrap();
+            if let Some((_, error)) = errors.iter().find(|(t, _)| Some(*t) == preferred) {
+                recovered(error, &path);
             }
-            Err(error) => {
-                eprintln!("Could not open saved disc: {error}");
-                errors.push(error);
-            }
+            Ok(Some((path, game)))
+        }
+        _ => {
+            let titles: Vec<_> = games.iter().map(|(title, ..)| *title).collect();
+            let selection = pick(&titles)?;
+            Ok(games
+                .into_iter()
+                .find_map(|(title, path, game)| (Some(title) == selection).then_some((path, game))))
         }
     }
-    let message = errors.join("\n\n");
-    choose((!message.is_empty()).then_some(message.as_str()))
 }
 
 fn recovered(problem: &str, path: &Path) {

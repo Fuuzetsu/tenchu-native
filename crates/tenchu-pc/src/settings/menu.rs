@@ -225,6 +225,8 @@ pub enum Item {
     MenuPause,
     MusicWhilePaused,
     MenuButtons,
+    #[cfg(not(target_arch = "wasm32"))]
+    StartupGame,
     MissionHints,
     T2GameOver,
     WaitAfterDeath,
@@ -2340,6 +2342,18 @@ pub fn rows_for(
                     format!("{confirm} / {back}")
                 },
                 "Confirm / back: Cross / Circle, Circle / Cross, or Stealth Assassins-style Cross / Triangle. Physical controller positions and matching prompts; independent of gameplay remapping. Enter/Esc keep their keyboard actions.",
+            ),
+            #[cfg(not(target_arch = "wasm32"))]
+            (
+                Item::StartupGame,
+                "Game at startup",
+                if s.ask_which_game {
+                    "Ask every time"
+                } else {
+                    "Last played"
+                }
+                .into(),
+                "Choose which game menu opens when you start Tenchu Native. With several playable games, ask every time or reopen the last one you played. A single game opens directly. Opening a specific disc always takes priority.",
             ),
             (
                 Item::Randomizer,

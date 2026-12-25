@@ -1907,6 +1907,8 @@ impl ApplicationHandler for Application {
 
 #[derive(Default)]
 pub struct Startup {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) events: Option<EventLoop<()>>,
     pub multiplayer: Option<crate::netplay::Launch>,
     #[cfg(target_os = "android")]
     pub android: Option<winit::platform::android::activity::AndroidApp>,
@@ -2183,6 +2185,11 @@ pub fn run(
     demo: Option<crate::demo::Player>,
     mut startup: Startup,
 ) -> Result<()> {
+    #[cfg(not(target_arch = "wasm32"))]
+    let playing_gaisen = demo.is_none()
+        && startup.benchmark.is_none()
+        && startup.native_tenchu2.is_none()
+        && startup.sandbox.is_none();
     let mut application = prepare(
         assets,
         options,
@@ -2192,10 +2199,16 @@ pub fn run(
         &mut startup,
         false,
     )?;
-    #[cfg(not(target_os = "android"))]
+    #[cfg(target_arch = "wasm32")]
     let event_loop = EventLoop::new().map_err(|e| e.to_string())?;
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+    let event_loop = startup.take_events()?;
     #[cfg(target_os = "android")]
     let event_loop = android_events(startup.android.ok_or("Android activity unavailable")?)?;
+    #[cfg(not(target_arch = "wasm32"))]
+    if playing_gaisen {
+        crate::startup::remember(disc, desktop::Destination::Gaisen);
+    }
     application.multiplayer.wake = Some(event_loop.create_proxy());
     if let Some(launch) = startup.multiplayer {
         application.start_multiplayer(launch);

@@ -12,6 +12,8 @@ mod darkness;
 mod debug;
 mod demo;
 mod diagnostics;
+#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+mod dialog;
 #[cfg(not(target_arch = "wasm32"))]
 mod disc_storage;
 mod enemy_executions;

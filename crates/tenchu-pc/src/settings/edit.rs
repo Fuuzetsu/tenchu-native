@@ -294,6 +294,8 @@ impl Item {
             Self::BlobShadows => &mut settings.graphics.blob_shadows,
             Self::RfdStencilShadows => &mut settings.graphics.rfd_stencil_shadows,
             Self::Performance => &mut settings.show_performance,
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::StartupGame => &mut settings.ask_which_game,
             Self::Fps => &mut settings.show_fps,
             Self::Focus => &mut settings.pause_on_defocus,
             Self::MenuPause => &mut settings.pause_in_menu,

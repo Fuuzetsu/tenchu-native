@@ -44,6 +44,19 @@ For an x86-64 Android emulator, use `./tools/build-android.sh --emulator`.
 Cross-target linting uses `nix develop .#android --command cargo clippy
 --lib -p tenchu-pc -- -D warnings` (or `.#android-emulator`).
 
+## Choose a game on startup
+
+After importing a disc, use **Play** to start the game. The next time you
+open the app from a fresh start, it opens the last game you played. To pick
+a game on each fresh start, select **Settings → General → Game at startup →
+Ask every time**. With several playable games, the chooser also appears if
+there is no saved choice. One playable game opens directly.
+
+Use Android's **Back** at the title screen to return to the launcher for
+disc imports, artwork or reports. You can also choose **Stay in launcher**
+in the game chooser. Returning to the launcher and recovering a crash report
+both skip automatic startup.
+
 ## Play Return from Darkness
 
 Choose **Play Return from Darkness**. The first time, select **ISO, XISO

@@ -792,11 +792,17 @@ ISO files and raw BIN data tracks also work. Disc data is read on demand; it is
 never an input to the Nix package or copied into the Nix store.
 
 Starting without arguments, or using `play` without a disc path, reopens the
-last verified disc when it is still available. Otherwise it opens a native
-file picker. An explicitly supplied path always takes priority, including errors;
-it never silently opens a different disc. Successful selections are saved as an
-absolute path in `last-disc.json` beside settings (`TENCHU_LAST_DISC` overrides
-that preference-file location). Delete that file to forget the selection.
+last game played. Switching games at the title screen updates this choice.
+With multiple playable games, the chooser appears when that game is unavailable
+or you have no saved choice. Set **F1 → General → Game at startup** to
+**Ask every time** to always choose between them. With one playable game,
+startup opens it directly. With none, the disc picker opens.
+
+An explicit command uses only the path you supply. The last game is recorded
+in `launch-title` beside settings (override with `TENCHU_LAUNCH_TITLE`).
+Disc registrations are separate. Gaisen uses `last-disc.json` (override
+with `TENCHU_LAST_DISC`). Removing `launch-title` forgets which game to
+open without removing your discs or saves.
 Windows also accepts dragging a CUE onto the executable. Keep its
 referenced BIN files beside it. Linux uses a desktop file-picker portal or
 Zenity; the Nix package includes Zenity. If neither is available in a portable

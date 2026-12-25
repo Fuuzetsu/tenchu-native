@@ -442,6 +442,29 @@ pub extern "system" fn Java_org_tenchu_nativeport_LauncherActivity_prepareArtwor
 }
 
 #[unsafe(no_mangle)]
+pub extern "system" fn Java_org_tenchu_nativeport_LauncherActivity_startupGames<'local>(
+    mut env: jni::EnvUnowned<'local>,
+    _class: jni::objects::JClass<'local>,
+    root: jni::objects::JString<'local>,
+) -> jni::objects::JObjectArray<'local, jni::objects::JString<'local>> {
+    env.with_env(|env| -> jni::errors::Result<_> {
+        let root = DATA.get_or_init(|| PathBuf::from(root.to_string()));
+        let games = crate::startup::android_games(root);
+        let array = jni::objects::JObjectArray::<jni::objects::JString>::new(
+            env,
+            games.len(),
+            jni::objects::JString::null(),
+        )?;
+        for (index, game) in games.into_iter().enumerate() {
+            let name = env.new_string(game.android_key())?;
+            array.set_element(env, index, &name)?;
+        }
+        Ok(array)
+    })
+    .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
+}
+
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_org_tenchu_nativeport_LauncherActivity_crashReport<'local>(
     mut env: jni::EnvUnowned<'local>,
     _class: jni::objects::JClass<'local>,

@@ -275,7 +275,11 @@ pub(crate) fn request(
         op::AimEnemy => approach(ram, actor, b, f32::from_bits(c), d != 0)?,
         op::GetUpTarget => return Targets::new(ram, bodies, actor, b)?.recovery(ram, actor),
         op::AirAttack => {
-            if (d != 0 && character(ram, actor)? > 2) || (b != 22 && c == 0) {
+            // Only the three heroes supply paired takedown clips. Apply the
+            // Versus gate to a borrowed player moveset before selecting a victim.
+            if ((d != 0 || player(ram, actor)?) && character(ram, actor)? > 2)
+                || (b != 22 && c == 0)
+            {
                 return Ok(0);
             }
             return Ok(u32::from(!matches!(equipment(ram, actor)?, 17 | 21)));

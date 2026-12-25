@@ -1770,9 +1770,20 @@ impl<S: ReadAt> Host<S> {
             }
             op::StopAmbient => self.ambience = Default::default(),
             op::CommonBank..=op::ClearBanks => {
-                return self
-                    .audio
-                    .bank_command(&mut self.pool, &mut self.files, ram, op, args);
+                return self.audio.bank_command(
+                    &mut self.pool,
+                    &mut self.files,
+                    ram,
+                    op,
+                    args,
+                    self.tools.tweaks.movesets[0] == Some(92)
+                        || self
+                            .loading
+                            .movesets
+                            .iter()
+                            .flatten()
+                            .any(|swap| swap.fighter == 92),
+                );
             }
             op::InitSongs..=op::VolumeSetting | op::ListenerMode..=op::AudioTime => {
                 return self

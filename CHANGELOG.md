@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- RFD guest movesets now use a normal attack near unaware guards, matching
+  Versus. This prevents broken stealth animations and instant kills with
+  missing partner clips. Hero movesets retain their stealth kills.
+- Restored Tajima’s gunshot and cocking sounds in campaign stages that lack
+  those cues, using the recordings on your RFD disc.
+
 ## 0.75.5 — 2026-12-25
 
 - **F1 → Player model → Return from Darkness** now offers all 20

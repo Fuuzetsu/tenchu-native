@@ -208,6 +208,47 @@ impl Bank {
         }
     }
 
+    // BS18's frame events reference the stage group for the gunshot and
+    // cocking sound. A story stage may omit one or both from its EXT map.
+    fn tajima(&mut self, files: &Files<impl ReadAt>) -> Result<()> {
+        let missing: Vec<_> = [3124u16, 3129]
+            .into_iter()
+            .filter(|id| {
+                self.mapping
+                    .get(usize::from(*id - 3001))
+                    .is_none_or(|&cue| cue % 1000 == 0)
+            })
+            .collect();
+        if missing.is_empty() {
+            return Ok(());
+        }
+        let bank = files.sounds.stage(0, 10, 0)?;
+        for effect in tenchu_assets::darkness::sounds::stage_effects(
+            files.disc(),
+            bank,
+            self.japanese,
+            &missing,
+        )? {
+            let data = Arc::make_mut(&mut self.data);
+            if data.rows.len() >= 999 {
+                return Err("RFD stage sound table is full".into());
+            }
+            let start = data.resident.len();
+            data.resident.extend_from_slice(&effect.pcm);
+            data.rows.push(Sample {
+                rate: effect.rate,
+                resident: start..data.resident.len(),
+                stream: 0..0,
+            });
+            let index = usize::from(effect.id - 3001);
+            if self.mapping.len() <= index {
+                self.mapping.resize(index + 1, 0);
+            }
+            self.mapping[index] = 3000 + data.rows.len() as u16;
+        }
+        Ok(())
+    }
+
     fn loaded(&mut self, ram: &Memory<'_>, address: u32, len: u32) -> Result<u32> {
         match self.step {
             Step::Preload => {
@@ -330,6 +371,7 @@ impl Audio {
         ram: &mut Memory<'_>,
         op: u32,
         [a, b, c, language]: [u32; 4],
+        tajima: bool,
     ) -> Result<u32> {
         let (group, name) = match op {
             op::CommonBank => (0, "Common"),
@@ -350,7 +392,11 @@ impl Audio {
             }
             op::PollBank => {
                 let (group, bank) = self.banks.pending(a)?;
-                return bank.poll(group, files, ram, pool);
+                let ready = bank.poll(group, files, ram, pool)?;
+                if ready != 0 && group == STAGE && tajima {
+                    bank.tajima(files)?;
+                }
+                return Ok(ready);
             }
             op::ClearBanks => {
                 files.clear_banks();

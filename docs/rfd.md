@@ -129,8 +129,10 @@ uses practice mode.
   equipment in story missions, the bonus mission and local multiplayer.
   An explicit body selection stays in place when you change moves.
   **Original body** uses the active fighter's own model. Campaign starts
-  and progress still belong to the story hero. Some Versus fighters lack
-  hero actions. Choose **Original moves** and reload if you need them.
+  and progress still belong to the story hero. The 17 guest movesets use
+  regular attacks near unaware guards, as in Versus. For stealth kills,
+  choose **Original moves** or a hero moveset and reload. A different
+  cosmetic body can stay equipped.
   The prologue and training keep their scripted moves.
 - For **Clear without an alert**, hold crouch as the stage starts if you
   use Nasu, Mr. D CEO or Semimaru. Guards can spot these fighters standing

@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.78.0 — 2026-12-25
+
 - Tenchu Native now opens the last game you played, including switches
   between Shinobi Gaisen and Tenchu 2 in the same window. With several
   playable games and no saved choice, you can pick one at startup. Set

@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **F1 → Player model → Return from Darkness** now offers all 20
+  Versus fighting styles for either local player, including both Jonin,
+  Semimaru and Ninja dog. Choose **Moves** to keep your selected body or
+  **Both** to pair the fighter with their own model. Moves take effect at
+  the next mission load. Campaign progress stays with your story character.
+
 ## 0.75.4 — 2026-12-25
 
 - Fixed a black item screen in Shinobi Gaisen when using the on-screen

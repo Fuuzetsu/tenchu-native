@@ -124,13 +124,24 @@ uses practice mode.
   them across games, choose a different weapon model or voice, or restore
   the original body and moves independently. F8 hides cosmetic swaps
   while retaining the chosen moves.
-- The Xbox tab uses your RFD disc. To add the PlayStation tabs, open
-  Shinobi Gaisen or connect a Tenchu 2 disc in the launcher. The Japanese
-  and European T2 discs work independently. Only characters with a
-  compatible melee attack offer moves. Matching movement and attack
-  poses and melee power come from the selected game. RFD supplies the
-  weapon, movement distances, hit windows, combo rules and any actions
-  without a match. Online matches use standard RFD fighters.
+- The **Return from Darkness** tab lists all 20 Versus fighters first,
+  including both Jonin, Semimaru and Ninja dog. You can use their moves and
+  equipment in story missions, the bonus mission and local multiplayer.
+  An explicit body selection stays in place when you change moves.
+  **Original body** uses the active fighter's own model. Campaign starts
+  and progress still belong to the story hero. Some Versus fighters lack
+  hero actions. Choose **Original moves** and reload if you need them.
+  The prologue and training keep their scripted moves.
+- For **Clear without an alert**, hold crouch as the stage starts if you
+  use Nasu, Mr. D CEO or Semimaru. Guards can spot these fighters standing
+  still at the solo starting point.
+- To add the PlayStation tabs, open Shinobi Gaisen or connect a Tenchu 2
+  disc in the launcher. The Japanese and European T2 discs work independently.
+  Only characters with a compatible melee attack offer imported moves.
+  Matching movement and attack poses and melee power come from the selected
+  game. RFD supplies the weapon, movement distances, hit windows, combo
+  rules and any actions without a match. Online matches use standard RFD
+  fighters.
   For the other direction, see [using RFD characters in T1 and T2](darkness-assets.md#choose-a-body-and-moves).
 - **Lighting → Flame heat shimmer** softens the original heat cards and keeps
   their background samples aligned near the camera. Modern High/Ultra enable it.

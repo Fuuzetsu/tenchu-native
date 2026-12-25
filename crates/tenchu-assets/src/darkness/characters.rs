@@ -120,9 +120,17 @@ fn body_name(path: &str) -> Option<&str> {
     path.rsplit('/').next()?.strip_suffix(".s4")
 }
 
+/// Both Versus Jonin use EM04. The blue profile selects its third texture set.
+pub const BLUE_JONIN: &str = "em04-tex2";
+
+fn body_file(id: &str) -> &str {
+    if id == BLUE_JONIN { "em04" } else { id }
+}
+
 /// Resolve a catalog entry only within the disc's character archive.
 pub fn body(disc: &Disc<impl ReadAt>, id: &str) -> Result<Vec<u8>> {
     let archive = Archive::open(disc, "MEDIA/M.CON")?;
+    let id = body_file(id);
     let entry = archive
         .files
         .iter()
@@ -263,11 +271,14 @@ fn vertex(data: &[u8], id: usize) -> Result<Vertex> {
     })
 }
 
-/// Decode only the default costume from a standalone S4 file.
+/// Decode the selected costume from a standalone S4 file.
 pub fn preview(id: &str, data: &[u8]) -> Result<Character> {
     let mut bodies = Vec::new();
-    parse(id, data, &mut bodies)?;
-    bodies.pop().ok_or_else(|| "Missing RFD body".into())
+    parse(body_file(id), data, &mut bodies)?;
+    bodies
+        .into_iter()
+        .find(|body| body.id == id)
+        .ok_or_else(|| "Missing RFD body".into())
 }
 
 fn parse(id: &str, data: &[u8], out: &mut Vec<Character>) -> Result<()> {

@@ -42,12 +42,16 @@ pub(crate) mod styles;
 pub(crate) mod unarmed;
 
 use serde::{Deserialize, Serialize};
+use tenchu_assets::darkness::arena::FIGHTERS;
 mod store;
 pub use store::Store;
 
 pub const RFD_EXECUTIONS: [&str; 4] = ["Match player", "Rikimaru", "Ayame", "Tesshu"];
-pub const RFD_MOVESETS: [&str; 4] = ["Original", "Rikimaru", "Ayame", "Tesshu"];
 pub const RFD_STEALTH_HEADS: [u16; 6] = [15, 15, 15, 20, 30, 30];
+
+pub(crate) fn rfd_movesets() -> impl Iterator<Item = &'static str> {
+    std::iter::once("Original").chain(FIGHTERS.iter().map(|f| f.name))
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -381,7 +385,7 @@ impl Settings {
         self.native_stealth_heads = self.native_stealth_heads.map(|chance| chance.min(100));
         self.native_blade_heads = self.native_blade_heads.map(|chance| chance.min(100));
         for id in &mut self.rfd_movesets {
-            if *id >= RFD_MOVESETS.len() {
+            if *id > FIGHTERS.len() {
                 *id = 0;
             }
         }
@@ -432,7 +436,9 @@ impl Settings {
 
     pub(crate) fn rfd_style(&self, slot: usize) -> &str {
         if self.rfd_styles[slot].is_empty() {
-            RFD_MOVESETS[self.rfd_movesets[slot]]
+            rfd_movesets()
+                .nth(self.rfd_movesets[slot])
+                .unwrap_or("Original")
         } else {
             &self.rfd_styles[slot]
         }

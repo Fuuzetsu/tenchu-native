@@ -36,9 +36,9 @@ impl PlayerStyle {
         out.shared_arc(&self.next, true)
     }
 
-    pub(crate) fn prepare(&mut self, selection: Option<Hero>) {
+    pub(crate) fn prepare(&mut self, selection: Option<u32>) {
         self.actor = 0;
-        self.active = if selection == Some(self.next.hero) {
+        self.active = if selection == Some(self.next.hero as u32) {
             self.next.clone()
         } else {
             Arc::default()

@@ -45,7 +45,7 @@ fn imported_bodies_and_styles_pose_review() -> Result<()> {
                 cast.select_style(&mut game, &path, 0, id)?;
             }
             game.set_tweaks(Tweaks {
-                movesets: [Some(hero), None],
+                movesets: [Some(hero as u32), None],
                 ..Default::default()
             });
             fixtures::enter_mission(

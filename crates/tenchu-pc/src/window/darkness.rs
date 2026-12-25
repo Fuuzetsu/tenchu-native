@@ -216,9 +216,8 @@ impl Session {
             quit: false,
         };
         session.panel.player_models = menu::bodies(&session.game)?;
-        session.panel.moveset_models = settings::RFD_MOVESETS
-            .iter()
-            .map(|&n| (n.to_owned(), n.to_owned()))
+        session.panel.moveset_models = settings::rfd_movesets()
+            .map(|name| (name.to_owned(), name.to_owned()))
             .collect();
         session.apply_players();
         session

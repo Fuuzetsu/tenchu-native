@@ -140,3 +140,30 @@ fn consecutive_results_and_unlocks_survive_reloading_each_story() -> Result<()> 
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_RFD_DISC"]
+fn borrowed_versus_moves_keep_story_results_and_next_mission() -> Result<()> {
+    let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+    game.set_tweaks(Tweaks {
+        movesets: [Some(87), None], // Onikage
+        ..Default::default()
+    });
+    let hero = Hero::Tesshu;
+    fixtures::enter_mission(
+        &mut game,
+        Mission {
+            hero,
+            ..Default::default()
+        },
+    )?;
+    assert!(!game.allows_extra(0, 26));
+    finish(&mut game, hero, 0)?;
+    let state = game.state();
+    assert_eq!(
+        (state.hero, state.stage),
+        (hero as i32, hero.story()[1] as i32)
+    );
+    assert_eq!(state.players[0].model, 17);
+    Ok(())
+}

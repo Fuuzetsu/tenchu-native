@@ -38,8 +38,8 @@ fn source(id: &str) -> Source {
 
 fn style(id: &str) -> Option<&str> {
     if source(id) == Source::Darkness {
-        tenchu_assets::darkness::characters::fighter(id)
-            .map(|i| crate::settings::RFD_MOVESETS[i + 1])
+        tenchu_assets::darkness::arena::moveset(id)
+            .map(|i| tenchu_assets::darkness::arena::FIGHTERS[i].name)
     } else {
         Some(id)
     }
@@ -244,7 +244,7 @@ mod tests {
         menu.select_page(Page::PlayerModel);
         menu.player_models = [
             ("", "Original"),
-            ("pl11", "Alternate"),
+            ("bs01", "Tatsumaru"),
             ("disc:0", "Rikimaru"),
             ("tenchu2-jp:tatumaru", "Tatsumaru"),
             ("tenchu2:ayame", "Ayame"),
@@ -252,11 +252,16 @@ mod tests {
         ]
         .map(|(id, name)| (id.into(), name.into()))
         .into();
-        menu.moveset_models = crate::settings::RFD_MOVESETS
-            .iter()
-            .map(|&hero| (hero.into(), hero.into()))
+        menu.moveset_models = crate::settings::rfd_movesets()
+            .map(|name| (name.into(), name.into()))
             .chain(menu.player_models[2..5].iter().cloned())
             .collect();
+        let native = crate::settings::rfd_movesets().count() as i32;
+        let tatsumaru = crate::settings::rfd_movesets()
+            .position(|n| n == "Tatsumaru")
+            .unwrap() as i32;
+        assert_eq!(style("pl11"), Some("Ayame"));
+        assert_eq!(style("bs03"), None);
         let settings = Settings {
             rfd_bodies: ["disc:0".into(), "tenchu2:ayame".into()],
             rfd_movesets: [1, 2],
@@ -329,19 +334,19 @@ mod tests {
             click("Both").as_slice(),
             [
                 Edit::Change(RfdBody(0), -1),
-                Edit::Change(RfdMoveset(0), -2)
-            ]
+                Edit::Change(RfdMoveset(0), delta)
+            ] if *delta == tatsumaru - native
         ));
         assert!(click("Player 2").is_empty());
         assert!(click("Tenchu 2 (JP)").is_empty());
         assert!(matches!(
             click("Both").as_slice(),
-            [Edit::Change(RfdBody(1), -1), Edit::Change(RfdMoveset(1), 3)]
+            [Edit::Change(RfdBody(1), -1), Edit::Change(RfdMoveset(1), delta)] if *delta == native - 1
         ));
         assert!(click("Shinobi Gaisen").is_empty());
         assert!(matches!(
             click("Moves").as_slice(),
-            [Edit::Change(RfdMoveset(1), 2)]
+            [Edit::Change(RfdMoveset(1), delta)] if *delta == native - 2
         ));
         assert!(click("Tenchu 2 (EU)").is_empty());
         assert!(matches!(

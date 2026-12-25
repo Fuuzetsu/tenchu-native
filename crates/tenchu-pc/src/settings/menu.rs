@@ -1927,7 +1927,7 @@ pub fn rows_for(
         ],
         Page::PlayerModel if xbox => {
             let body = "Choose a body from a connected disc. The change appears on the next game tick. Moves, weapons and hit detection stay with the player. Retro shows the original body.";
-            let moveset = "Apply on the next mission load. Imported styles use the source poses and melee power with RFD movement, hit windows and combos. Other actions and equipment follow the RFD fighter. F8 keeps the moveset.";
+            let moveset = "Applies on the next mission load. Versus fighters use their own moves and equipment. Some lack hero actions. Imported styles use source poses and melee power with RFD movement, hit windows and combos. F8 keeps the moveset.";
             let weapon = "Choose a weapon model from your disc or hide the weapon. Both hands use the selected model. Reach, damage, timing and effects follow the original weapon. Retro shows the original equipment.";
             let voice = "Play another character’s voice cues in the current voice language. Missing cues keep the original sound. Individual sound replacements take priority. Narration and cutscenes are unchanged.";
             vec![

@@ -669,14 +669,12 @@ fn rfd_arena(ui: &mut egui::Ui, configuration: &mut Configuration, creating: boo
                     .selected_text(format!(
                         "Player {} · {}",
                         slot + 1,
-                        FIGHTERS
-                            .iter()
-                            .find(|(id, _)| id == fighter)
-                            .map_or("Unknown", |(_, name)| name)
+                        tenchu_assets::darkness::arena::fighter((*fighter).into())
+                            .map_or("Unknown", |f| f.name)
                     ))
                     .show_ui(ui, |ui| {
-                        for &(id, name) in FIGHTERS {
-                            ui.selectable_value(fighter, id, name);
+                        for f in FIGHTERS {
+                            ui.selectable_value(fighter, f.id, f.name);
                         }
                     });
             });

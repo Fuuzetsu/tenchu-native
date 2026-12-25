@@ -1,4 +1,5 @@
 mod arena;
+mod movesets;
 mod progression;
 mod reference;
 
@@ -2295,7 +2296,7 @@ fn borrowed_moves_keep_both_start_points_and_apply_the_fighter_equipment() -> Re
     use campaign::Hero;
     let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
     game.set_tweaks(Tweaks {
-        movesets: [Some(Hero::Tesshu), Some(Hero::Rikimaru)],
+        movesets: [Some(Hero::Tesshu as u32), Some(Hero::Rikimaru as u32)],
         ..Default::default()
     });
     fixtures::split_screen(&mut game, true)?;

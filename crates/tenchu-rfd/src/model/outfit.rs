@@ -87,6 +87,11 @@ impl Outfit {
             Ok(())
         })?;
         cache::setup(ram, model, 0)?;
+        if self.name == characters::BLUE_JONIN {
+            // Match slot 39's texture folder before resolving material names.
+            ram.write(model + 0x319, b"tex2\0")?;
+            ram.write(model + 0x329, &[2])?;
+        }
         let size = u32::try_from(data.len()).map_err(|_| "Oversized RFD outfit")?;
         let file = graphics.buffer(ram, size)?;
         ram.write(file + 24, &data)?;

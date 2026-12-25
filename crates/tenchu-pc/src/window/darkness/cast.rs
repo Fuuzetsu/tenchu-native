@@ -270,7 +270,7 @@ mod tests {
         println!("Loaded {} PS1 styles", menu.moveset_models.len());
         assert_eq!(cast.select_style(&mut game, &xbox, 0, "disc:0")?, 1);
         let config = Tweaks {
-            movesets: [Some(Hero::Rikimaru), Some(Hero::Ayame)],
+            movesets: [Some(Hero::Rikimaru as u32), Some(Hero::Ayame as u32)],
             ..Default::default()
         };
         for current in [&mut game, &mut original] {
@@ -333,7 +333,7 @@ mod tests {
             )?;
             game.select_fighting_style(0, Some(Arc::new(style)))?;
             game.set_tweaks(Tweaks {
-                movesets: [Some(Hero::Ayame), None],
+                movesets: [Some(Hero::Ayame as u32), None],
                 ..Default::default()
             });
             game.set_playstation_body(0, &body.id, &body.parts, &body.vram)?;

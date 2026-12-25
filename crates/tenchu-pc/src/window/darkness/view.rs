@@ -2782,7 +2782,7 @@ mod tests {
             cast.select_style(&mut game, &path, slot, id)?;
         }
         game.set_tweaks(Tweaks {
-            movesets: [Some(Hero::Rikimaru), Some(Hero::Tesshu)],
+            movesets: [Some(Hero::Rikimaru as u32), Some(Hero::Tesshu as u32)],
             ..Default::default()
         });
         fixtures::split_screen(&mut game, true)?;

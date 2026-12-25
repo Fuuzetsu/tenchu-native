@@ -11,22 +11,34 @@ use crate::{
 
 pub(super) fn bodies(game: &Game) -> Result<Vec<(String, String)>> {
     use crate::darkness::catalog;
-    let mut choices: Vec<_> = game
-        .body_names()?
-        .into_iter()
-        .filter(|id| catalog::humanoid(id))
-        .map(|id| {
-            let name = catalog::name(&id);
-            (id, name)
-        })
-        .collect();
-    choices.sort_by(|(a, name_a), (b, name_b)| {
-        let order = |id: &str| {
-            let hero = tenchu_assets::darkness::characters::fighter(id);
-            (!id.starts_with("pl0"), hero.unwrap_or(3))
-        };
-        order(a).cmp(&order(b)).then(name_a.cmp(name_b))
-    });
+    use tenchu_assets::darkness::{
+        arena::{FIGHTERS, moveset},
+        characters::BLUE_JONIN,
+    };
+
+    let mut bodies = game.body_names()?;
+    if bodies.iter().any(|id| id == "em04") {
+        bodies.push(BLUE_JONIN.into());
+    }
+    let mut choices = Vec::new();
+    for id in bodies {
+        let mut name = catalog::name(&id);
+        if let Some(fighter) = moveset(&id).map(|i| &FIGHTERS[i]) {
+            if fighter.body == id && !name.starts_with(fighter.name) {
+                name = format!("{} · {name}", fighter.name);
+            }
+        } else if !catalog::humanoid(&id) {
+            continue;
+        }
+        choices.push((id, name));
+    }
+    // Show the Versus roster first, then alternate costumes and other bodies.
+    let order = |id: &str| {
+        let index = moveset(id);
+        let costume = index.is_none_or(|i| FIGHTERS[i].body != id);
+        (costume, index.unwrap_or(usize::MAX))
+    };
+    choices.sort_by(|(a, name_a), (b, name_b)| order(a).cmp(&order(b)).then(name_a.cmp(name_b)));
     choices.insert(0, (String::new(), "Original".into()));
     Ok(choices)
 }
@@ -94,7 +106,7 @@ impl Session {
                     .position(|(id, _)| id == self.settings.rfd_style(i))
                     .unwrap_or(0);
                 let index = step(current, choices.len());
-                if index < settings::RFD_MOVESETS.len() {
+                if index <= tenchu_rfd::arena::FIGHTERS.len() {
                     self.game.select_fighting_style(i, None)?;
                     self.settings.rfd_styles[i].clear();
                     self.settings.rfd_movesets[i] = index;
@@ -779,6 +791,67 @@ mod tests {
         assert_eq!(s.settings.rfd_style(1), "Rikimaru");
         assert_eq!(s.settings.rfd_movesets, [3, 1]);
         assert_eq!(s.game.state().players[0].model, 9);
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires a user-supplied Xbox disc"]
+    fn versus_movesets_are_selectable_and_persist_for_both_players() -> Result<()> {
+        use tenchu_rfd::{Pad, arena::FIGHTERS, fixtures};
+        let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut session =
+            Session::new(path.clone(), crate::source::open_disc(&path)?, false, false)?;
+        session.settings = Settings::default();
+        session.reset_game(false);
+        for (i, f) in FIGHTERS.iter().enumerate() {
+            let (id, label) = &session.panel.player_models[i + 1];
+            assert_eq!(id, f.body);
+            assert_eq!(session.panel.moveset_models[i + 1].0, f.name);
+            assert!(label.contains(f.name), "{label}");
+            let portrait = session.cast.preview(&session.game, &path, id)?;
+            assert!(portrait.pixels.iter().any(|p| *p != egui::Color32::BLACK));
+            if id == "em04-tex2" {
+                let red = session.cast.preview(&session.game, &path, "em04")?;
+                assert_ne!(portrait.pixels, red.pixels);
+            }
+        }
+        for (slot, body, moves) in [(0, "pl11", "Onikage"), (1, "em04-tex2", "Jonin (blue)")] {
+            let index = session
+                .panel
+                .player_models
+                .iter()
+                .position(|(key, _)| key == body)
+                .unwrap();
+            session.edit_player(Item::RfdBody(slot), Some(index as i32))?;
+            let index = session
+                .panel
+                .moveset_models
+                .iter()
+                .position(|(key, _)| key == moves)
+                .unwrap();
+            session.edit_player(Item::RfdMoveset(slot), Some(index as i32))?;
+        }
+        session.settings =
+            serde_json::from_slice(&serde_json::to_vec(&session.settings).unwrap()).unwrap();
+        session.settings.validate();
+        session.reset_game(false);
+        assert_eq!(session.settings.rfd_style(0), "Onikage");
+        assert_eq!(session.settings.rfd_style(1), "Jonin (blue)");
+        fixtures::split_screen(&mut session.game, true)?;
+        assert_eq!(session.game.state().players.map(|p| p.model), [17, 39]);
+        assert_eq!(session.game.player_body(0), Some("pl11"));
+        assert_eq!(session.game.player_body(1), Some("em04-tex2"));
+        let checkpoint = session.checkpoint(&mut crate::rewind::Recorder::default())?;
+        for i in 0..2 {
+            session.edit_player(Item::RfdMoveset(i), None)?;
+            assert_eq!(session.settings.rfd_style(i), "Original");
+        }
+        session.restore_state(checkpoint.decode()?, None)?;
+        session
+            .game
+            .tick([Some(Pad::default()), Some(Pad::default()), None, None])?;
+        assert_eq!(session.settings.rfd_style(1), "Jonin (blue)");
+        assert_eq!(session.game.state().players.map(|p| p.model), [17, 39]);
         Ok(())
     }
 

@@ -76,12 +76,11 @@ pub(crate) struct Swap {
 }
 
 impl Swap {
-    fn new(original: u32, selection: Option<crate::campaign::Hero>) -> Option<Self> {
-        let fighter = selection? as u8;
-        (original < 3 && original != u32::from(fighter)).then_some(Self {
-            original: original as u8,
-            fighter,
-        })
+    fn new(original: u32, selection: Option<u32>) -> Option<Self> {
+        use tenchu_assets::darkness::arena;
+        let fighter = arena::fighter(selection?)?.id;
+        let original = arena::fighter(original)?.id;
+        (original != fighter).then_some(Self { original, fighter })
     }
 }
 

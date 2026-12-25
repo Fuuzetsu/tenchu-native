@@ -65,8 +65,8 @@ pub struct Actor {
 pub struct Tweaks {
     pub executions: tenchu_core::game::executions::Settings,
     pub execution_animations: Option<crate::campaign::Hero>,
-    /// Read at the next stage load, independently of costume and voice.
-    pub movesets: [Option<crate::campaign::Hero>; 2],
+    /// Versus actor type IDs, read at the next stage load independently of costume and voice.
+    pub movesets: [Option<u32>; 2],
     pub god_mode: bool,
     pub armor: Option<bool>,
     pub stealth: bool,

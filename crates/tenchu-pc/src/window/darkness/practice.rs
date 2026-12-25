@@ -59,7 +59,8 @@ impl Practice {
         game.set_tweaks(Tweaks {
             movesets: settings.rfd_movesets.map(|i| {
                 i.checked_sub(1)
-                    .and_then(|n| tenchu_rfd::campaign::Hero::ALL.get(n).copied())
+                    .and_then(|n| tenchu_rfd::arena::FIGHTERS.get(n))
+                    .map(|f| u32::from(f.id))
             }),
             armor: self.armor,
             circle_action: settings.rfd_circle_action,

@@ -102,7 +102,7 @@ fn arena_roster_and_last_survivor_finish_without_native_two_player_results() -> 
                 .cycle()
                 .skip(roster * 7)
                 .take(9)
-                .map(|&(id, _)| id)
+                .map(|f| f.id)
                 .collect(),
             ..Default::default()
         };
@@ -270,8 +270,9 @@ fn story_room_all_campaign_starts_have_safe_full_rosters() -> Result<()> {
             };
             config.fighters[0] = hero as u8;
             for (slot, fighter) in config.fighters.iter_mut().enumerate().skip(1) {
-                *fighter =
-                    crate::arena::FIGHTERS[(index * 8 + slot - 1) % crate::arena::FIGHTERS.len()].0;
+                *fighter = crate::arena::FIGHTERS
+                    [(index * 8 + slot - 1) % crate::arena::FIGHTERS.len()]
+                .id;
             }
             eprintln!("Story opening: {hero:?} {stage}");
             game.start_arena(config)?;

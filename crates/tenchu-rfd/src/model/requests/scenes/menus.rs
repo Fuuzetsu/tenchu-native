@@ -163,7 +163,7 @@ impl<S: ReadAt> Loader<'_, '_, S> {
                     let players = [self.src.models.layout, self.src.other];
                     self.host.loading.movesets = Default::default();
                     for (i, &player) in players.iter().enumerate() {
-                        let selection = self.host.tools.tweaks.movesets[i].filter(|_| player < 3);
+                        let selection = self.host.tools.tweaks.movesets[i];
                         self.host.files.rig.styles[i].prepare(selection);
                         self.host.loading.movesets[i] = Swap::new(player, selection);
                     }

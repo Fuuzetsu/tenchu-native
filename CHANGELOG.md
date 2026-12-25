@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.76.1 — 2026-12-25
+
 - **Return from Darkness** now has 38 playable fighting styles. Press **Y**
   on the Versus or Co-op character screen to browse more fighters on
   either pad, locally or online. The 18 additions include the armoured

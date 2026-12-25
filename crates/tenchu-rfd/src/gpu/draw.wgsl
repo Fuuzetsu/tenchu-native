@@ -19,6 +19,7 @@ struct Draw {
     breeze: vec4f,
     coating: vec4f,
     coating_flow: vec4f,
+    stain: vec4f,
 }
 @group(0) @binding(0) var<uniform> draw: Draw;
 @group(1) @binding(0) var image: texture_2d<f32>;

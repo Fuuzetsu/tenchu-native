@@ -1,8 +1,8 @@
 //! Accumulate blood coverage in the barycentric coordinates of each original
 //! skin triangle. Animation, mesh refinement and cameras never invalidate it.
-use super::{Image, Renderer, operations};
+use super::surfaces::{TRIANGLE_LIMIT, Triangles};
+use super::{BTreeMap, Image, Renderer, attachments, operations};
 use glam::Vec2;
-use wgpu::util::DeviceExt;
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
 
@@ -22,7 +22,7 @@ struct Stamp {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-struct Grid {
+pub(super) struct Grid {
     side: u32,
     tile: u32,
 }
@@ -55,7 +55,7 @@ impl Grid {
         }
     }
 
-    fn uv(self, index: usize, coordinates: [[f32; 2]; 3]) -> [[f32; 2]; 3] {
+    pub(super) fn uv(self, index: usize, coordinates: [[f32; 2]; 3]) -> [[f32; 2]; 3] {
         // Keep the whole bilinear footprint inside this triangle, including
         // along its diagonal. Neighbouring tiles can belong to another actor.
         let first = self.origin(index) + Vec2::splat(0.5);
@@ -64,18 +64,25 @@ impl Grid {
     }
 }
 
+pub type StainTiles = BTreeMap<usize, BTreeMap<usize, usize>>;
+
+pub struct StainPage(Vec<Triangles>);
+
+impl StainPage {
+    pub fn bytes(&self) -> u64 {
+        self.0.iter().map(Triangles::bytes).sum()
+    }
+}
+
 pub(super) struct Atlas {
-    grid: Grid,
+    pub grid: Grid,
+    pub overlay: attachments::Overlay,
     target: wgpu::TextureView,
     pub binding: wgpu::BindGroup,
     pipeline: wgpu::RenderPipeline,
 }
 
 impl Atlas {
-    pub(super) fn uv(&self, tile: usize, coordinates: [[f32; 2]; 3]) -> [[f32; 2]; 3] {
-        self.grid.uv(tile, coordinates)
-    }
-
     fn new(device: &wgpu::Device, layout: &wgpu::BindGroupLayout, grid: Grid) -> Self {
         let label = Some("RFD body stains");
         let target = device
@@ -138,6 +145,7 @@ impl Atlas {
         });
         Self {
             grid,
+            overlay: Default::default(),
             target,
             binding,
             pipeline,
@@ -147,28 +155,68 @@ impl Atlas {
 
 impl Renderer {
     /// Returns true if all retained marks need repainting.
-    pub fn prepare_stains(&mut self, device: &wgpu::Device, faces: usize) -> bool {
+    pub fn prepare_stains(
+        &mut self,
+        device: &wgpu::Device,
+        faces: usize,
+        tiles: &StainTiles,
+    ) -> bool {
         if faces == 0 {
-            self.stains = None;
+            if self.stains.take().is_some() {
+                self.drawn = None;
+            }
             return false;
         }
         let grid = Grid::new(device.limits().max_texture_dimension_2d, faces);
-        if let Some(atlas) = &mut self.stains {
-            let changed = atlas.grid != grid;
-            atlas.grid = grid;
-            changed
-        } else {
-            self.stains = Some(Atlas::new(device, &self.textures, grid));
-            true
+        let created = self.stains.is_none();
+        let atlas = self
+            .stains
+            .get_or_insert_with(|| Atlas::new(device, &self.textures, grid));
+        let changed = atlas.grid != grid;
+        atlas.grid = grid;
+        let overlay = &mut atlas.overlay;
+        if changed || overlay.tiles != *tiles {
+            overlay
+                .meshes
+                .retain(|(actor, _), _| !changed && overlay.tiles.get(actor) == tiles.get(actor));
+            overlay.tiles.clone_from(tiles);
         }
+        created || changed
     }
 
-    pub fn paint_stains(
+    pub fn stain_page(
+        &self,
+        device: &wgpu::Device,
+        mut vertices: impl Iterator<Item = StainVertex>,
+    ) -> StainPage {
+        let mut buffers = Vec::new();
+        let Some(atlas) = &self.stains else {
+            return StainPage(buffers);
+        };
+        // Keep whole triangles together and bound individual uploads on rewind.
+        let mut batch = Vec::new();
+        loop {
+            batch.clear();
+            batch.extend(
+                vertices
+                    .by_ref()
+                    .take(TRIANGLE_LIMIT)
+                    .map(|v| atlas.grid.stamp(v)),
+            );
+            if batch.is_empty() {
+                break;
+            }
+            buffers.push(Triangles::new(device, &batch));
+        }
+        StainPage(buffers)
+    }
+
+    pub fn paint_stains<'a>(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         clear: bool,
-        mut vertices: impl Iterator<Item = StainVertex>,
+        pages: impl Iterator<Item = &'a StainPage>,
     ) {
         let Some(atlas) = &self.stains else { return };
         self.drawn = None;
@@ -184,21 +232,8 @@ impl Renderer {
             ..Default::default()
         });
         pass.set_pipeline(&atlas.pipeline);
-        // Bound individual uploads even when restoring a long fight from rewind.
-        let mut batch = Vec::new();
-        loop {
-            batch.clear();
-            batch.extend(vertices.by_ref().take(65535).map(|v| atlas.grid.stamp(v)));
-            if batch.is_empty() {
-                break;
-            }
-            let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label,
-                contents: bytemuck::cast_slice(&batch),
-                usage: wgpu::BufferUsages::VERTEX,
-            });
-            pass.set_vertex_buffer(0, buffer.slice(..));
-            pass.draw(0..batch.len() as u32, 0..1);
+        for buffer in pages.flat_map(|page| &page.0) {
+            buffer.draw(&mut pass);
         }
         drop(pass);
         queue.submit([encoder.finish()]);

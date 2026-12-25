@@ -19,7 +19,7 @@ mod pipeline;
 mod resources;
 mod sky;
 mod stains;
-pub use stains::StainVertex;
+pub use stains::{StainPage, StainTiles, StainVertex};
 mod surfaces;
 pub use crate::model::stage::foliage::Branches;
 pub use sky::{Panorama, Sky};
@@ -143,7 +143,6 @@ pub struct Renderer {
     original_bodies: bool,
     pose: Option<DisplayPose>,
     batch: Batch,
-    models_ready: bool,
     vegetation: Vegetation,
     breeze: [f32; 4],
     buffers: Option<Buffers>,
@@ -224,7 +223,6 @@ impl Renderer {
             pipelines: HashMap::new(),
             images: HashMap::from([(0, back), (WHITE, white)]),
             batch: Batch::default(),
-            models_ready: false,
             vegetation: Vegetation::new(),
             breeze: [0.; 4],
             buffers: None,
@@ -290,6 +288,11 @@ impl Renderer {
     pub fn configure(&mut self, device: &wgpu::Device, size: [u32; 2], options: Options) {
         if self.options != options {
             self.drawn = None;
+            if self.options.models != options.models
+                && let Some(atlas) = &mut self.stains
+            {
+                atlas.overlay.meshes.clear();
+            }
             if self.options.mipmaps() != options.mipmaps()
                 || self.options.upscale != options.upscale
             {
@@ -378,10 +381,17 @@ impl Renderer {
         }
         self.batch.clear();
         self.doors = doors::Doors::for_frame(&game.frame().commands, self.options.distant_doors);
-        if !std::mem::take(&mut self.models_ready) {
-            self.batch
-                .models
-                .begin(self.options.models, game.characters());
+        self.batch
+            .models
+            .begin(self.options.models, game.characters());
+        if let Some(atlas) = &mut self.stains {
+            atlas.begin(
+                device,
+                &self.shader,
+                &self.uniforms,
+                &self.textures,
+                self.options.samples,
+            );
         }
         let alignment = device.limits().min_uniform_buffer_offset_alignment as usize;
         for (index, cmd) in game.frame().commands.iter().enumerate() {
@@ -564,6 +574,7 @@ impl Renderer {
                     vegetation: vegetation.map(AsRef::as_ref),
                     breeze: self.breeze,
                     motion: self.motion.as_deref(),
+                    stains: self.stains.as_mut().map(|a| (device, a)),
                 },
             );
         }

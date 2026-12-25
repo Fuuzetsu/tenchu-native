@@ -106,7 +106,7 @@ fn model_lighting(v: MeshPoint, uv: vec2f, uv1: vec2f, third_light: bool) -> Fra
     return model_lighting(skin_point(v), v.uv.xy, vec2f(0.0), true);
 }
 
-@vertex fn vs_pose(v: ModelVertex) -> Fragment {
+fn pose_point(v: ModelVertex) -> MeshPoint {
     // When any of the three offsets is in [c16.x, c16.y), the fourth
     // component selects the only contributing joint.
     let ids = vec3f(v.joints.xwy);
@@ -117,22 +117,29 @@ fn model_lighting(v: MeshPoint, uv: vec2f, uv1: vec2f, third_light: bool) -> Fra
     let alternate = select(0.0, 1.0, regular < draw.c[4].z);
     let first = f32(v.joints.w) * alternate + f32(v.joints.x) * regular;
     let weight = vec2f(draw.c[4].z * alternate + v.weight.x * regular, v.weight.y * regular);
-    let point = weighted_point(v, u32(floor(first)), weight);
-    return model_lighting(point, v.uv.xy, vec2f(0.0), true);
+    return weighted_point(v, u32(floor(first)), weight);
 }
 
+@vertex fn vs_pose(v: ModelVertex) -> Fragment {
+    return model_lighting(pose_point(v), v.uv.xy, vec2f(0.0), true);
+}
 
-@vertex fn vs_key_blend(
-    v: ModelVertex, @location(5) position: vec4f, @location(6) normal: vec4f, @location(7) uv: vec4f
-) -> Fragment {
+fn key_point(v: ModelVertex, position: vec4f, normal: vec4f) -> MeshPoint {
     let blend_weight = draw.c[17].xy;
     let base = u32(v.joints.x);
     let weight = draw.c[4].z;
-    let point = model_point(
+    return model_point(
         blend_weight.y * position + blend_weight.x * v.position,
         blend_weight.y * normal.xyz + blend_weight.x * v.normal.xyz,
         weight * joint_row(base, 0u), weight * joint_row(base, 1u), weight * joint_row(base, 2u),
     );
+}
+
+@vertex fn vs_key_blend(
+    v: ModelVertex, @location(5) position: vec4f, @location(6) normal: vec4f, @location(7) uv: vec4f
+) -> Fragment {
+    let point = key_point(v, position, normal);
+    let blend_weight = draw.c[17].xy;
     return model_lighting(point, blend_weight.y * uv.xy + blend_weight.x * v.uv.xy, vec2f(0.0), true);
 }
 
@@ -184,4 +191,28 @@ fn model_lighting(v: MeshPoint, uv: vec2f, uv1: vec2f, third_light: bool) -> Fra
     let offset = normal.xy * (1.0 / dot(normal, normal));
     let uv = -offset * draw.c[12].xy + center * draw.c[13].xy;
     return vertex(clip, draw.c[14], vec4f(0.0), uv, vec2f(0.0));
+}
+
+struct Stained {
+    @builtin(position) @invariant clip: vec4f,
+    // At an MSAA edge the pixel center can lie outside the triangle's tile.
+    @location(0) @interpolate(perspective, centroid) uv: vec2f,
+}
+
+@vertex fn vs_stained(
+    @location(0) position: vec3f, @location(1) joints: vec4i, @location(2) weight: vec2f,
+    @location(3) alternate: vec3f, @location(4) uv: vec2f,
+) -> Stained {
+    let v = ModelVertex(vec4f(position, 1.), vec4f(0.), vec4f(0.), joints, vec4f(weight, 0., 0.));
+    var point: MeshPoint;
+    switch u32(draw.stain.w) {
+        case 0x1003u: { point = key_point(v, vec4f(alternate, 1.), vec4f(0.)); }
+        case 0x1004u: { point = pose_point(v); }
+        default: { point = skin_point(v); }
+    }
+    return Stained(model_projection(vec4f(point.position, 1.)), uv);
+}
+
+@fragment fn fs_stained(v: Stained) -> @location(0) vec4f {
+    return vec4f(draw.stain.rgb, textureSampleLevel(image, image_sampler, v.uv, 0.).r);
 }

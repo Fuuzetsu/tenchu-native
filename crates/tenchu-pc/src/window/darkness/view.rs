@@ -341,16 +341,15 @@ impl Drawing {
                 frame.second
             },
         ];
-        let decals = self
-            .ground
-            .prepare(&self.device, game, &environment.blood, &g.blood, views);
+        let mut decals =
+            self.ground
+                .prepare(&self.device, game, &environment.blood, &g.blood, views);
         self.renderer
             .set_weapon_coatings(environment.blood.weapon_coatings(
                 game,
                 &g.blood,
                 environment.poses.alpha,
             ));
-        self.renderer.prepare_models(game);
         self.stains.prepare(
             &self.device,
             &self.queue,
@@ -365,7 +364,7 @@ impl Drawing {
                     game,
                     &g.blood,
                     (matrix, half),
-                    Some((&mut self.renderer, &self.stains)),
+                    Some(&mut decals),
                     &mut vertices,
                 );
                 environment

@@ -113,12 +113,12 @@ impl Stains {
     }
 
     #[cfg(test)]
-    pub(super) fn repeat_body_hit(&mut self, game: &Game) {
+    pub(super) fn body_hits(&mut self, game: &Game, wounds: &[tenchu_rfd::Wound]) {
         self.bodies.advance(
             game,
             &mut self.blood,
             &self.settings,
-            true,
+            wounds,
             self.motion.as_deref(),
         );
     }
@@ -151,7 +151,7 @@ impl Stains {
         if self.active(s) && self.time == state.unpaused {
             if moved && (s.wounds() || s.gush(false)) {
                 self.bodies
-                    .advance(game, &mut self.blood, s, false, self.motion.as_deref());
+                    .advance(game, &mut self.blood, s, &[], self.motion.as_deref());
             }
             return;
         }
@@ -264,8 +264,13 @@ impl Stains {
             self.weapons = weapons::Weapons::default();
         }
         if s.wounds() || s.gush(false) {
-            self.bodies
-                .advance(game, &mut self.blood, s, fresh, self.motion.as_deref());
+            self.bodies.advance(
+                game,
+                &mut self.blood,
+                s,
+                if fresh { game.wounds() } else { &[] },
+                self.motion.as_deref(),
+            );
         } else {
             self.bodies = bodies::Bodies::default();
         }
@@ -409,7 +414,7 @@ impl Stains {
         game: &Game,
         s: &settings::Blood,
         (view, half): (Mat4, usize),
-        renderer: Option<(&mut gpu::Renderer, &BodyStains)>,
+        decals: Option<&mut gpu::Decals>,
         out: &mut Vec<Particle>,
     ) {
         if !self.active(s) {
@@ -436,9 +441,11 @@ impl Stains {
             particles(game, gpu, Some(projection), &water.vertices, out);
         }
         let mut vertices = Vec::new();
-        if let Some((renderer, stains)) = renderer {
+        if let Some(decals) = decals {
             self.blood.append_temporary_ground(&mut vertices);
-            stains.append_display(game, half, renderer, gpu, out);
+            if self.blood.body_marks().next().is_some() {
+                decals.bodies[half] = Some(out.len());
+            }
         } else {
             bodies::Bodies::append(
                 game,
@@ -576,6 +583,7 @@ impl Ground {
         gpu::Decals {
             views: views.map(|v| v.map(Scene::projection)),
             pages,
+            bodies: [None; 2],
         }
     }
 }

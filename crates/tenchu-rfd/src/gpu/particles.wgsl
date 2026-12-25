@@ -1,16 +1,11 @@
 @group(0) @binding(0) var image: texture_2d<f32>;
 @group(0) @binding(1) var image_sampler: sampler;
-@group(1) @binding(0) var stains: texture_2d<f32>;
-@group(1) @binding(1) var stain_sampler: sampler;
 
 struct Particle {
     @builtin(position) @invariant clip: vec4f,
     @location(0) color: vec4f,
     @location(1) uv: vec2f,
     @location(2) @interpolate(flat) material: u32,
-    // A partially covered MSAA pixel can have its center outside the face.
-    // Sample inside the covered part so it cannot read a different tile.
-    @location(3) @interpolate(perspective, centroid) stain_uv: vec2f,
 }
 
 @vertex fn particle(
@@ -26,7 +21,7 @@ struct Particle {
     if material == 7u {
         clip.z = uv.x * clip.w + uv.y;
     }
-    return Particle(clip, color, uv, material & 0x7fffffffu, uv);
+    return Particle(clip, color, uv, material & 0x7fffffffu);
 }
 
 @fragment fn opacity(p: Particle) -> @location(0) vec4f {
@@ -41,7 +36,6 @@ struct Particle {
             return vec4f(weapon_color(p.color.b) * p.color.g, saturate(mask * p.color.a));
         }
         case 6u: { coverage = 1. - smoothstep(.72, .92, dot(p.uv, p.uv)); }
-        case 8u: { coverage = textureSampleLevel(stains, stain_sampler, p.stain_uv, 0.).r; }
         default: {}
     }
     return vec4f(p.color.rgb, saturate(p.color.a * coverage));

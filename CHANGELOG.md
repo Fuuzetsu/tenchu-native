@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Further reduced the cost of heavy bleeding in Return from Darkness, especially
+  on detailed character models. Long fights now have fewer hitches when older
+  stains are removed to stay within the blood memory limit.
+
 ## 0.75.1 — 2026-12-24
 
 - Fixed severe frame rate drops and a possible crash as blood built up on

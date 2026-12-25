@@ -476,7 +476,7 @@ fn repeated_body_stains_match_a_fresh_render_on_the_same_tick() -> Result<()> {
     assert!(clean != first);
     // Previously the refined mesh exceeded a 256 MiB vertex buffer here.
     for _ in 1..50 {
-        fight.blood.repeat_body_hit(&game);
+        fight.blood.body_hits(&game, game.wounds());
     }
     let accumulated = draw(&fight)?;
     assert!(first != accumulated);
@@ -484,6 +484,73 @@ fn repeated_body_stains_match_a_fresh_render_on_the_same_tick() -> Result<()> {
     assert!(accumulated == draw(&fight)?);
     fight.blood.clear();
     assert!(clean == draw(&fight)?);
+    assert_eq!(before, *game.state());
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc and a GPU"]
+fn body_stain_eviction_and_restyling_in_both_views() -> Result<()> {
+    use tenchu_rfd::Wound;
+    let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+    let mut game = Game::open(
+        crate::source::open_disc(&path)?,
+        None,
+        Box::new(fixtures::EndMovies),
+    )?;
+    fixtures::split_screen(&mut game, true)?;
+    let before = *game.state();
+    let hits: Vec<_> = game
+        .characters()
+        .filter(|c| c.player)
+        .zip(before.players)
+        .map(|(c, p)| Wound {
+            model: c.model,
+            position: glam::Vec3::from(p.position) - glam::Vec3::Y * 90.,
+        })
+        .collect();
+    assert_eq!(hits.len(), 2);
+
+    let mut gpu = drawing()?;
+    let image = gpu.texture([640, 480]);
+    let mut settings = Settings::default();
+    settings.graphics.blood.model_stains = true;
+    settings.graphics.blood.marks = 4;
+    let mut draw = |env: &weather::Environment, settings: &Settings| {
+        gpu.draw(&game, &image, env, settings, &Debug::default(), None)?;
+        crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+    };
+    let mut fight = weather::Environment::default();
+    fight.blood.advance(&game, &settings.graphics.blood);
+    let clean = draw(&fight, &settings)?;
+    for _ in 0..2 {
+        fight.blood.body_hits(&game, &hits);
+    }
+    let full = draw(&fight, &settings)?;
+    for half in 0..2 {
+        let side = half * 320 * 4..(half + 1) * 320 * 4;
+        assert!(
+            full.chunks_exact(640 * 4)
+                .zip(clean.chunks_exact(640 * 4))
+                .any(|(a, b)| a[side.clone()] != b[side.clone()]),
+            "missing stains in view {half}"
+        );
+    }
+    fight.blood.body_hits(&game, &hits);
+    let retired = draw(&fight, &settings)?;
+    assert!(full != retired);
+    assert!(draw(&Default::default(), &settings)? == clean);
+    assert!(draw(&fight, &settings)? == retired);
+
+    settings.graphics.blood.amount = 50;
+    fight.blood.advance(&game, &settings.graphics.blood);
+    let pale = draw(&fight, &settings)?;
+    assert!(pale != retired && pale != clean);
+    settings.graphics.models.heroes = true;
+    settings.graphics.smooth_models = true;
+    let refined = draw(&fight, &settings)?;
+    assert!(refined != draw(&Default::default(), &settings)?);
+    assert!(refined == draw(&fight, &settings)?);
     assert_eq!(before, *game.state());
     Ok(())
 }

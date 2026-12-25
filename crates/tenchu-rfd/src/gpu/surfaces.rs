@@ -30,24 +30,82 @@ impl Particle {
     pub const ROUND: u32 = 6;
     /// A ground track in native stage coordinates. UV stores the lens Z scale and offset.
     pub const TRACK: u32 = 7;
-    pub const BODY: u32 = 8;
 }
 
 /// A page of immutable ground marks in world coordinates. Both local views
 /// draw the same buffer, with their own camera and viewport.
 #[derive(Clone, PartialEq)]
-pub struct DecalPage(wgpu::Buffer);
+pub struct DecalPage(Vec<Triangles>);
 
 impl DecalPage {
     pub fn new(device: &wgpu::Device, vertices: &[Particle]) -> Self {
-        use wgpu::util::DeviceExt;
         Self(
-            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("RFD ground marks"),
-                contents: bytemuck::cast_slice(vertices),
-                usage: wgpu::BufferUsages::VERTEX,
-            }),
+            vertices
+                .chunks(TRIANGLE_LIMIT)
+                .map(|v| Triangles::new(device, v))
+                .collect(),
         )
+    }
+}
+
+// The projector emits small triangle fans. Share their centers and edges
+// without welding seams, changing draw order or hashing a whole history.
+pub(super) const TRIANGLE_LIMIT: usize = u16::MAX as usize;
+
+fn indexed<T: bytemuck::Pod>(input: &[T]) -> (Vec<T>, Vec<u16>) {
+    assert!(input.len() <= TRIANGLE_LIMIT);
+    let mut vertices = Vec::with_capacity(input.len() / 2);
+    let mut indices = Vec::with_capacity(input.len());
+    for v in input {
+        let start = vertices.len().saturating_sub(8);
+        let index = vertices[start..]
+            .iter()
+            .rposition(|other| bytemuck::bytes_of(other) == bytemuck::bytes_of(v))
+            .map_or_else(
+                || {
+                    vertices.push(*v);
+                    vertices.len() - 1
+                },
+                |i| start + i,
+            );
+        indices.push(index as u16);
+    }
+    (vertices, indices)
+}
+
+#[derive(Clone, PartialEq)]
+pub(super) struct Triangles {
+    vertices: wgpu::Buffer,
+    indices: wgpu::Buffer,
+    count: u32,
+}
+
+impl Triangles {
+    pub(super) fn new<T: bytemuck::Pod>(device: &wgpu::Device, input: &[T]) -> Self {
+        use wgpu::util::DeviceExt;
+        let (vertices, indices) = indexed(input);
+        let upload = |contents, usage| {
+            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("RFD blood triangles"),
+                contents,
+                usage,
+            })
+        };
+        Self {
+            vertices: upload(bytemuck::cast_slice(&vertices), wgpu::BufferUsages::VERTEX),
+            indices: upload(bytemuck::cast_slice(&indices), wgpu::BufferUsages::INDEX),
+            count: indices.len() as u32,
+        }
+    }
+
+    pub(super) fn bytes(&self) -> u64 {
+        self.vertices.size() + self.indices.size()
+    }
+
+    pub(super) fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+        pass.set_vertex_buffer(0, self.vertices.slice(..));
+        pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint16);
+        pass.draw_indexed(0..self.count, 0, 0..1);
     }
 }
 
@@ -55,6 +113,8 @@ impl DecalPage {
 pub struct Decals {
     pub views: [Option<Mat4>; 2],
     pub pages: Vec<DecalPage>,
+    /// First dynamic particle after the body marks, relative to each view.
+    pub bodies: [Option<usize>; 2],
 }
 
 const MATRIX_BYTES: u64 = size_of::<[f32; 16]>() as u64;
@@ -109,7 +169,7 @@ impl<T: bytemuck::Pod> Drawing<T> {
         let layout = effects.map(|(textures, _)| {
             device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("RFD effects"),
-                bind_group_layouts: &[textures, textures],
+                bind_group_layouts: &[textures],
                 push_constant_ranges: &[],
             })
         });
@@ -160,21 +220,7 @@ impl<T: bytemuck::Pod> Drawing<T> {
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
             }),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH,
-                depth_write_enabled: mode == CollisionView::Only,
-                depth_compare: if mode == CollisionView::Xray {
-                    wgpu::CompareFunction::Always
-                } else {
-                    wgpu::CompareFunction::LessEqual
-                },
-                stencil: Default::default(),
-                bias: wgpu::DepthBiasState {
-                    constant: -2,
-                    slope_scale: -1.,
-                    clamp: 0.,
-                },
-            }),
+            depth_stencil: Some(depth_state(mode)),
             multisample: wgpu::MultisampleState {
                 count: samples,
                 ..Default::default()
@@ -303,7 +349,10 @@ impl Renderer {
                 encoder,
                 &self.images[&0],
                 views,
-                Some((&atlas, self.stains.as_ref().map_or(&atlas, |a| &a.binding))),
+                Some(Effects {
+                    atlas: &atlas,
+                    stains: self.stains.as_ref().zip(self.buffers.as_ref()),
+                }),
             );
         }
         if self.options.collision == CollisionView::Hidden || !game.state().playing() {
@@ -353,7 +402,11 @@ impl Renderer {
             self.submerged = submerged;
             self.drawn = None;
         }
-        if left.is_empty() && right.is_empty() && decals.pages.is_empty() {
+        if left.is_empty()
+            && right.is_empty()
+            && decals.pages.is_empty()
+            && decals.bodies == [None; 2]
+        {
             if self.particles.take().is_some() {
                 self.drawn = None;
             }
@@ -388,6 +441,11 @@ impl Renderer {
     }
 }
 
+struct Effects<'a> {
+    atlas: &'a wgpu::BindGroup,
+    stains: Option<(&'a super::stains::Atlas, &'a super::Buffers)>,
+}
+
 impl<T: bytemuck::Pod> Drawing<T> {
     fn draw(
         &mut self,
@@ -396,7 +454,7 @@ impl<T: bytemuck::Pod> Drawing<T> {
         encoder: &mut wgpu::CommandEncoder,
         target: &super::Image,
         views: [Option<View>; 2],
-        atlas: Option<(&wgpu::BindGroup, &wgpu::BindGroup)>,
+        effects: Option<Effects<'_>>,
     ) {
         // Keep whole triangles together and bound the allocation even for
         // very large effects, including the combined mesh of two cameras.
@@ -457,9 +515,8 @@ impl<T: bytemuck::Pod> Drawing<T> {
             ..Default::default()
         });
         pass.set_pipeline(&self.pipeline);
-        if let Some((atlas, stains)) = atlas {
-            pass.set_bind_group(0, atlas, &[]);
-            pass.set_bind_group(1, stains, &[]);
+        if let Some(effects) = &effects {
+            pass.set_bind_group(0, effects.atlas, &[]);
         }
         let size = [target.texture.width(), target.texture.height()];
         let middle = self.middle;
@@ -478,21 +535,55 @@ impl<T: bytemuck::Pod> Drawing<T> {
             if let Some(transforms) = &self.transforms {
                 if self.decals.views[half].is_some() {
                     pass.set_vertex_buffer(1, transforms.slice(half as u64 * MATRIX_BYTES..));
-                    for DecalPage(page) in &self.decals.pages {
-                        pass.set_vertex_buffer(0, page.slice(..));
-                        pass.draw(0..(page.size() / size_of::<Particle>() as u64) as u32, 0..1);
+                    for page in self.decals.pages.iter().flat_map(|p| &p.0) {
+                        page.draw(&mut pass);
                     }
                 }
                 pass.set_vertex_buffer(1, transforms.slice((2 + half as u64) * MATRIX_BYTES..));
             }
-            for (i, buffer) in self.buffers.iter().enumerate() {
-                let start = range.start.saturating_sub(i * page);
-                let end = range.end.saturating_sub(i * page).min(page);
-                if start < end {
-                    pass.set_vertex_buffer(0, buffer.slice(..));
-                    pass.draw(start as u32..end as u32, 0..1);
+            let dynamic = |pass: &mut wgpu::RenderPass<'_>, range: std::ops::Range<usize>| {
+                for (i, buffer) in self.buffers.iter().enumerate() {
+                    let start = range.start.saturating_sub(i * page);
+                    let end = range.end.saturating_sub(i * page).min(page);
+                    if start < end {
+                        pass.set_vertex_buffer(0, buffer.slice(..));
+                        pass.draw(start as u32..end as u32, 0..1);
+                    }
                 }
+            };
+            if let Some(at) = self.decals.bodies[half]
+                && let Some(Effects {
+                    atlas,
+                    stains: Some((stains, buffers)),
+                }) = &effects
+            {
+                let at = range.start + at;
+                dynamic(&mut pass, range.start..at);
+                stains.draw(half, &mut pass, buffers);
+                pass.set_pipeline(&self.pipeline);
+                pass.set_bind_group(0, *atlas, &[]);
+                dynamic(&mut pass, at..range.end);
+            } else {
+                dynamic(&mut pass, range);
             }
         }
+    }
+}
+
+pub(super) fn depth_state(mode: CollisionView) -> wgpu::DepthStencilState {
+    wgpu::DepthStencilState {
+        format: DEPTH,
+        depth_write_enabled: mode == CollisionView::Only,
+        depth_compare: if mode == CollisionView::Xray {
+            wgpu::CompareFunction::Always
+        } else {
+            wgpu::CompareFunction::LessEqual
+        },
+        stencil: Default::default(),
+        bias: wgpu::DepthBiasState {
+            constant: -2,
+            slope_scale: -1.,
+            clamp: 0.,
+        },
     }
 }

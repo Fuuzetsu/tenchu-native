@@ -76,25 +76,23 @@ impl Bodies {
         game: &Game,
         blood: &mut Blood,
         s: &settings::Blood,
-        fresh: bool,
+        hits: &[tenchu_rfd::Wound],
         motion: Option<&tenchu_rfd::Deformations>,
     ) {
         for half in &mut self.visible {
             half.clear();
         }
         let mut wounds = BTreeMap::<usize, Vec<Vec3>>::new();
-        if fresh {
-            for wound in game.wounds() {
-                if !s.wounds()
-                    && !(self.dead.contains(&wound.model) && self.armed.contains(&wound.model))
-                {
-                    continue;
-                }
-                wounds
-                    .entry(wound.model)
-                    .or_default()
-                    .push(wound.position * UNITS);
+        for wound in hits {
+            if !s.wounds()
+                && !(self.dead.contains(&wound.model) && self.armed.contains(&wound.model))
+            {
+                continue;
             }
+            wounds
+                .entry(wound.model)
+                .or_default()
+                .push(wound.position * UNITS);
         }
         let mut tracked = BTreeMap::<usize, BTreeSet<usize>>::new();
         // Only live emitters need world poses on simulation ticks. The
@@ -116,10 +114,7 @@ impl Bodies {
             let visible = &mut self.visible[half];
             if wounds.contains_key(&root) {
                 let (view, parts) = bodies.entry(root).or_insert_with(|| (half, Vec::new()));
-                for face in mesh.faces() {
-                    let Some(triangle) = mesh.deformed_triangle(face, motion) else {
-                        continue;
-                    };
+                for (face, triangle) in mesh.deformed_triangles(motion) {
                     let triangle = triangle.map(|p| p * UNITS);
                     let Some(pose) = pose(triangle) else { continue };
                     let key = part(root, face);
@@ -153,6 +148,14 @@ impl Bodies {
                 {
                     blood.start_gush(root, key, local);
                 }
+            }
+        }
+        if !wounds.is_empty() {
+            // Only live emitters need poses after the initial projection.
+            // Avoid carrying a whole impact mesh through rewind snapshots.
+            let live: BTreeSet<_> = blood.wound_parts().chain(blood.gush_parts()).collect();
+            for half in &mut self.visible {
+                half.retain(|key, _| live.contains(key));
             }
         }
     }
@@ -210,17 +213,70 @@ impl Bodies {
     }
 }
 
-// Hold the source Arcs so that rewind branches, evictions and same-tick
-// changes cannot alias a previous mark with the same serial number.
+// Hold the source Arcs so that rewind branches and same-tick changes
+// cannot alias a previous hit with the same serial number.
+struct Hit {
+    mark: Arc<Mark>,
+    page: Option<gpu::StainPage>,
+}
+
 #[derive(Default)]
 pub(crate) struct BodyStains {
-    marks: Vec<Arc<Mark>>,
-    faces: BTreeMap<usize, BTreeMap<usize, usize>>,
-    count: usize,
+    hits: std::collections::VecDeque<Hit>,
+    tiles: gpu::StainTiles,
+    uses: Vec<usize>,
+    free: Vec<usize>,
     amount: f32,
 }
 
+fn patches(mark: &Mark) -> impl Iterator<Item = (usize, usize, &[Vertex])> {
+    mark.body_patches().filter_map(|(part, vertices)| {
+        let Part::Actor { root, model, .. } = part else {
+            return None;
+        };
+        Some((root, model, vertices))
+    })
+}
+
 impl BodyStains {
+    fn add(&mut self, mark: &Arc<Mark>) {
+        for (root, face, _) in patches(mark) {
+            let slot = self
+                .tiles
+                .entry(root)
+                .or_default()
+                .entry(face)
+                .or_insert_with(|| {
+                    self.free.pop().unwrap_or_else(|| {
+                        self.uses.push(0);
+                        self.uses.len() - 1
+                    })
+                });
+            self.uses[*slot] += 1;
+        }
+        self.hits.push_back(Hit {
+            mark: mark.clone(),
+            page: None,
+        });
+    }
+
+    // Reclaim only tiles no longer referenced by any retained hit. All
+    // surviving GPU stamps can then be replayed in their original order.
+    fn remove(&mut self, hit: Hit) {
+        for (root, face, _) in patches(&hit.mark) {
+            let faces = self.tiles.get_mut(&root).unwrap();
+            let slot = faces[&face];
+            self.uses[slot] -= 1;
+            if self.uses[slot] == 0 {
+                self.free.push(slot);
+                faces.remove(&face);
+                if faces.is_empty() {
+                    self.tiles.remove(&root);
+                }
+            }
+        }
+    }
+
     pub fn prepare(
         &mut self,
         device: &wgpu::Device,
@@ -230,94 +286,96 @@ impl BodyStains {
         settings: &settings::Blood,
     ) {
         let amount = options(settings).amount;
-        let active = stains.active(settings);
-        let mut marks = stains.blood.body_marks().filter(|_| active);
-        let mut clear = self.amount != amount
-            || !self
-                .marks
+        let mut marks = stains.blood.body_marks();
+        let Some(front) = marks.next().filter(|_| stains.active(settings)) else {
+            if !self.hits.is_empty() {
+                *self = Self::default();
+                renderer.prepare_stains(device, 0, &self.tiles);
+            }
+            return;
+        };
+        // Normal play appends to the history, possibly retiring its oldest
+        // hits. A rewind or branch rebuilds tile order just like a fresh view.
+        let start = self.hits.iter().position(|h| Arc::ptr_eq(&h.mark, front));
+        let mut clear = start != Some(0);
+        if let Some(offset) = start
+            && self
+                .hits
                 .iter()
-                .all(|old| marks.next().is_some_and(|mark| Arc::ptr_eq(old, mark)));
-        let mut first = self.marks.len();
-        if clear {
-            self.marks.clear();
-            self.faces.clear();
-            self.count = 0;
-            self.amount = amount;
-            first = 0;
-            if active {
-                self.marks.extend(stains.blood.body_marks().cloned());
+                .skip(offset + 1)
+                .all(|h| marks.next().is_some_and(|m| Arc::ptr_eq(m, &h.mark)))
+        {
+            for _ in 0..offset {
+                let old = self.hits.pop_front().unwrap();
+                self.remove(old);
             }
         } else {
-            self.marks.extend(marks.cloned());
-            if first == self.marks.len() {
-                return;
-            }
-        }
-        for mark in &self.marks[first..] {
-            for (part, _) in mark.body_patches() {
-                if let Part::Actor { root, model, .. } = part {
-                    self.faces
-                        .entry(root)
-                        .or_default()
-                        .entry(model)
-                        .or_insert_with(|| {
-                            let index = self.count;
-                            self.count += 1;
-                            index
-                        });
-                }
-            }
-        }
-        if renderer.prepare_stains(device, self.count) {
-            first = 0;
+            *self = Self::default();
+            marks = stains.blood.body_marks();
             clear = true;
         }
-        let vertices = self.marks[first..]
-            .iter()
-            .flat_map(|mark| mark.body_patches())
-            .filter_map(|(part, vertices)| {
-                let Part::Actor { root, model, .. } = part else {
-                    return None;
-                };
-                let tile = self.faces[&root][&model];
-                Some(vertices.iter().map(move |v| gpu::StainVertex {
-                    tile,
-                    position: [v.position[0], v.position[1]],
-                    uv: [v.color[0], v.color[1]],
-                    opacity: v.opacity * amount,
-                }))
-            })
-            .flatten();
-        renderer.paint_stains(device, queue, clear, vertices);
-    }
-
-    pub fn append_display(
-        &self,
-        game: &Game,
-        half: usize,
-        renderer: &mut gpu::Renderer,
-        options: gpu::BloodOptions,
-        particles: &mut Vec<Particle>,
-    ) {
-        if self.faces.is_empty() {
+        let mut first = self.hits.len();
+        for mark in marks {
+            self.add(mark);
+        }
+        if !clear && first == self.hits.len() && self.amount == amount {
             return;
         }
-        let mut requested = self.faces.clone();
-        for command in &game.frame().commands {
-            let Command::Draw(draw) = command else {
-                continue;
-            };
-            if usize::from(draw.device.viewport[0] != 0) != half {
-                continue;
+        let count = self.uses.len() - self.free.len();
+        let resized = renderer.prepare_stains(device, count, &self.tiles);
+        if resized || self.amount != amount {
+            self.amount = amount;
+            clear = true;
+            // Compact gaps when changing tile resolution.
+            if !self.free.is_empty() {
+                self.tiles.clear();
+                self.free.clear();
+                self.uses.clear();
+                for old in std::mem::take(&mut self.hits) {
+                    self.add(&old.mark);
+                }
+                renderer.prepare_stains(device, count, &self.tiles);
             }
-            let Some(skin) = draw.skin() else { continue };
-            let Some(faces) = requested.get_mut(&skin.model) else {
-                continue;
-            };
-            if faces.is_empty() {
-                continue;
+            for hit in &mut self.hits {
+                hit.page = None;
             }
-            renderer.append_body_stains(draw, faces, options.pigment, particles);
+        }
+        if clear {
+            first = 0;
+        }
+        for hit in self.hits.iter_mut().skip(first) {
+            hit.page.get_or_insert_with(|| {
+                let vertices = patches(&hit.mark).flat_map(|(root, face, vertices)| {
+                    let tile = self.tiles[&root][&face];
+                    vertices.iter().map(move |v| gpu::StainVertex {
+                        tile,
+                        position: [v.position[0], v.position[1]],
+                        uv: [v.color[0], v.color[1]],
+                        opacity: v.opacity * amount,
+                    })
+                });
+                renderer.stain_page(device, vertices)
+            });
+        }
+        renderer.paint_stains(
+            device,
+            queue,
+            clear,
+            self.hits
+                .iter()
+                .skip(first)
+                .filter_map(|hit| hit.page.as_ref()),
+        );
+        // Even unlimited blood history must not reserve unlimited GPU replay storage.
+        let mut remaining = 64 << 20;
+        for hit in self.hits.iter_mut().rev() {
+            if let Some(page) = &hit.page {
+                if page.bytes() > remaining {
+                    hit.page = None;
+                } else {
+                    remaining -= page.bytes();
+                }
+            }
         }
     }
 }

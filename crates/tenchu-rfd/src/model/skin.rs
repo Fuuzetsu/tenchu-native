@@ -189,6 +189,16 @@ impl Skin<'_> {
         face: usize,
         motion: Option<&Deformations>,
     ) -> Option<[Vec3; 3]> {
+        let [a, b, c] = self.triangle_indices(face)?;
+        let motion = motion.and_then(|m| m.get(&self.key())).map(Box::as_ref);
+        Some([
+            self.point(a, motion)?,
+            self.point(b, motion)?,
+            self.point(c, motion)?,
+        ])
+    }
+
+    pub(crate) fn triangle_indices(&self, face: usize) -> Option<[u16; 3]> {
         let offset = face.checked_sub(self.first)?;
         if !offset.is_multiple_of(self.step * 2) {
             return None;
@@ -203,57 +213,39 @@ impl Skin<'_> {
         if a == b || b == c || a == c {
             return None;
         }
-        let deformation = motion.and_then(|m| m.get(&self.key())).map(Box::as_ref);
-        self.points(
-            [a, b, c],
-            &self.draw.streams,
-            deformation,
-            &self.draw.device.constants,
-            &self.palette.world,
-        )
+        Some([a, b, c])
     }
 
-    #[cfg(feature = "gpu")]
-    pub(crate) fn display_point(
-        &self,
-        index: u16,
-        streams: &[Vec<u8>; 3],
-        motion: Option<&Deformations>,
-        constants: &[[f32; 4]; 256],
-    ) -> Option<Vec4> {
-        let deformation = motion.and_then(|m| m.get(&self.key())).map(Box::as_ref);
-        let p = self.point(index, streams, deformation, constants, &math::IDENTITY)?;
-        let local = Vec4::new(p.x, -p.y, p.z, 1.);
-        Some(Vec4::from_array(std::array::from_fn(|i| {
-            local.dot(Vec4::from_array(constants[i]))
-        })))
-    }
-
-    fn points(
-        &self,
-        [a, b, c]: [u16; 3],
-        streams: &[Vec<u8>; 3],
-        motion: Option<&dyn Deformation>,
-        constants: &[[f32; 4]; 256],
-        world: &Matrix,
-    ) -> Option<[Vec3; 3]> {
-        Some([
-            self.point(a, streams, motion, constants, world)?,
-            self.point(b, streams, motion, constants, world)?,
-            self.point(c, streams, motion, constants, world)?,
-        ])
+    /// Whole-surface queries at impact share the deformation and joint blend
+    /// of every vertex across all incident faces.
+    pub fn deformed_triangles<'a>(
+        &'a self,
+        motion: Option<&'a Deformations>,
+    ) -> impl Iterator<Item = (usize, [Vec3; 3])> + 'a {
+        let motion = motion.and_then(|m| m.get(&self.key())).map(Box::as_ref);
+        let mut points = Vec::new();
+        let mut point = move |index: u16| {
+            let i = usize::from(index);
+            if i >= points.len() {
+                points.resize(i + 1, None);
+            }
+            if points[i].is_none() {
+                points[i] = self.point(index, motion);
+            }
+            points[i]
+        };
+        self.faces().filter_map(move |face| {
+            let [a, b, c] = self.triangle_indices(face)?;
+            Some((face, [point(a)?, point(b)?, point(c)?]))
+        })
     }
 
     // Match the position half of actor, distant, pose, key_blend and camouflage.
-    fn point(
-        &self,
-        index: u16,
-        streams: &[Vec<u8>; 3],
-        motion: Option<&dyn Deformation>,
-        c: &[[f32; 4]; 256],
-        world: &Matrix,
-    ) -> Option<Vec3> {
+    fn point(&self, index: u16, motion: Option<&dyn Deformation>) -> Option<Vec3> {
         let d = self.draw;
+        let c = &d.device.constants;
+        let streams = &d.streams;
+        let world = &self.palette.world;
         let data = |stream: usize, bytes: usize| {
             let start = usize::from(index) * d.strides[stream] as usize;
             streams[stream].get(start..start + bytes)
@@ -373,6 +365,21 @@ fn pose_interval_and_keyframe_blend_use_different_joints() {
         draw.skin().unwrap().triangle(32).map(|v| v[0]),
         Some(Vec3::new(2., 0., 3.))
     );
+
+    // A strip restart skips degenerate triangles but keeps their offsets.
+    draw.indices = vec![0, 1, 2, 2, 3, 1, 0];
+    for shader in [0x1001, 0x1003, 0x1004] {
+        draw.device.shader = shader;
+        let skin = draw.skin().unwrap();
+        let hits: Vec<_> = skin.deformed_triangles(None).collect();
+        assert_eq!(
+            hits.iter().map(|(face, _)| *face).collect::<Vec<_>>(),
+            [32, 38, 40]
+        );
+        for (face, triangle) in hits {
+            assert_eq!(Some(triangle), skin.triangle(face));
+        }
+    }
 }
 
 #[test]

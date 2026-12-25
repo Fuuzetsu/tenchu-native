@@ -31,6 +31,7 @@ pub(super) struct Uniforms {
     breeze: [f32; 4],
     coating: [f32; 4],
     coating_flow: [f32; 4],
+    stain: [f32; 4],
 }
 
 pub(super) struct Sampling<'a> {
@@ -230,6 +231,12 @@ impl Uniforms {
             breeze: [0.; 4],
             coating: [0.; 4],
             coating_flow: [0.; 4],
+            stain: [
+                options.blood.pigment[0],
+                options.blood.pigment[1],
+                options.blood.pigment[2],
+                state.shader as f32,
+            ],
             relief: [
                 f32::from(options.surface_detail),
                 f32::from(options.surface_strength.min(100)) * 0.01,
@@ -319,6 +326,7 @@ pub(super) struct Batch {
 
 pub(super) struct Scenery<'a> {
     pub motion: Option<&'a crate::Deformations>,
+    pub stains: Option<(&'a wgpu::Device, &'a mut stains::Atlas)>,
     pub water: Option<&'a water::Surface>,
     pub vegetation: Option<&'a [PlantVertex]>,
     pub breeze: [f32; 4],
@@ -410,6 +418,14 @@ impl Batch {
             start..self.vertices.len() as u64
         });
         let next = self.uniforms.len().next_multiple_of(alignment);
+        if let Some((device, stains)) = scenery.stains
+            && let Some(skin) = draw.skin()
+        {
+            let data = streams
+                .each_ref()
+                .map(|r| &self.vertices[r.start as usize..r.end as usize]);
+            stains.attach(device, draw, skin.key(), model, data, next as u32);
+        }
         self.uniforms.resize(next, 0);
         self.uniforms
             .extend_from_slice(bytemuck::bytes_of(&uniforms));

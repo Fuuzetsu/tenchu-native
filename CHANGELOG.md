@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.76.2 — 2026-12-25
+
 - **Return from Darkness → F6 → Custom waves** now offers 30 opponents.
   Added first-phase Tenrai, Mr. D CEO, the headless giant from Brothers,
   Kagura, Fake Ayame, Hamada, Tesshu, Spirit Fox and Mifuyu. They work

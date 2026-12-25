@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fixed a black item screen in Shinobi Gaisen when using the on-screen
+  **Quick launcher** button during the opening movie.
+
 ## 0.75.3 — 2026-12-25
 
 - **Import T2 stealth kills** now works with T1 Rikimaru and Ayame without a

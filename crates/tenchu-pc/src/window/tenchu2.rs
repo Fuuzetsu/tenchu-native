@@ -63,6 +63,9 @@ impl Application {
                 self.tenchu2.set_theme(self.tenchu2.theme.clone(), music)?
             }
             Event::Quick => {
+                if let Some(frontend) = &mut self.frontend {
+                    frontend.leave();
+                }
                 self.campaign.screen = Screen::Launcher;
                 self.campaign.quick_launcher = true;
                 self.campaign.cursor = 1;
@@ -389,6 +392,49 @@ impl Application {
 mod tests {
     use super::*;
     use std::path::Path;
+
+    #[test]
+    #[ignore = "requires TENCHU_DISC with the opening movie"]
+    fn quick_launcher_button_during_opening_leaves_the_shop_interactive() {
+        let mut app = super::super::tests::application(Options::default());
+        app.campaign.screen = Screen::Frontend;
+        app.campaign.frontend = true;
+        let mut frontend = crate::frontend::Frontend::new(
+            &app.assets,
+            &app.disc,
+            &app.campaign,
+            Default::default(),
+        )
+        .unwrap();
+        frontend
+            .play_movie(tenchu_assets::frontend::Movie::Opening, &app.assets)
+            .unwrap();
+        assert!(frontend.notice.is_empty(), "{}", frontend.notice);
+        app.frontend = Some(frontend);
+        app.apply_tenchu2(Event::Quick).unwrap();
+        app.apply_tenchu2(Event::Gaisen(false)).unwrap();
+        let frontend = app.frontend.as_mut().unwrap();
+        assert_eq!(frontend.page, crate::frontend::Page::Shop);
+        for _ in 0..20 {
+            frontend
+                .advance(
+                    std::time::Duration::from_millis(17),
+                    false,
+                    &mut app.campaign,
+                    &app.assets,
+                )
+                .unwrap();
+        }
+        frontend
+            .action(Action::Start, &mut app.campaign, &app.assets)
+            .unwrap();
+        assert!(
+            frontend
+                .events
+                .iter()
+                .any(|event| matches!(event, crate::frontend::Event::StartMission))
+        );
+    }
 
     #[test]
     #[ignore = "requires TENCHU_DISC; switching back from a direct T2 launch must load the Gaisen shop"]

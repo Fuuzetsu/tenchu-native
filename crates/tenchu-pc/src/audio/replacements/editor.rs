@@ -10,6 +10,8 @@ pub enum Event {
     Import(Slot),
     Remove(Slot),
     Preview(Slot),
+    #[cfg(not(target_arch = "wasm32"))]
+    MissionPreview,
     Stop,
 }
 
@@ -20,6 +22,8 @@ pub(crate) struct Editor {
     notice: String,
     pub(crate) library: crate::audio::library::editor::Editor,
     legacy: bool,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) mission: Option<mission::Music>,
 }
 
 impl Editor {
@@ -43,6 +47,11 @@ impl Editor {
                 .show(ui, |ui| {
                     ui.heading("Custom audio");
                     let rfd=!self.library.shortcuts.is_empty();
+                    #[cfg(not(target_arch = "wasm32"))]
+                    if let Some(music) = &mut self.mission {
+                        ui.collapsing("Mission music", |ui| music.show(ui, &mut edits));
+                        ui.separator();
+                    }
                     ui.horizontal_wrapped(|ui| {
                         ui.selectable_value(&mut self.legacy, false, "Recent sounds / packs");
                         ui.selectable_value(&mut self.legacy, true, if rfd{"RFD combat / music"}else{"Combat / music shortcuts"});
@@ -119,6 +128,15 @@ impl Editor {
                 let mut sounds = self.sounds.clone();
                 sounds.set(sound, None);
                 self.install(sounds, output)
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            Event::MissionPreview => {
+                if let Some(clip) = self.mission.as_ref().and_then(|music| music.clip())
+                    && let Some(output) = output
+                {
+                    output.send(Command::Preview(Some(clip.clone())));
+                }
+                Ok(())
             }
             Event::Preview(sound) => self
                 .sounds

@@ -136,6 +136,7 @@ impl Track {
         &mut self,
         files: &Files<impl ReadAt>,
         mut out: Option<&mut [[f32; 2]; 800]>,
+        mut mission_music: Option<&mut super::custom::Playback>,
     ) -> Result<()> {
         if self.paused || self.queue.is_empty() {
             return Ok(());
@@ -154,7 +155,9 @@ impl Track {
             let n = (available as usize).min(800 - offset);
             if let Some(dest) = &mut out {
                 let span = &mut dest[offset..offset + n];
-                let replaced = if let Some(replacement) = &mut self.replacement {
+                let replaced = if let Some(replacement) =
+                    mission_music.as_deref_mut().or(self.replacement.as_mut())
+                {
                     replacement.mix(gains, true, span)?
                 } else {
                     false

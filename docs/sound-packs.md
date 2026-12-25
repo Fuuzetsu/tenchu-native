@@ -7,6 +7,10 @@ only the effective library's supplied files, labels and choices. It never export
 original disc audio, recent previews, game assets or absolute local paths. The
 older **Combat / music shortcuts** retain their separate local preferences.
 
+For one track across Return from Darkness missions, use
+[**Mission music**](rfd.md#mission-music). This local setting takes priority
+over replacements for looping mission cues. Exported packs exclude it.
+
 In Return from Darkness, **RFD combat / music** lists the blocked strike,
 weapon clash and sustained clash recordings along with the 66 music cues.
 These shortcuts use the same library and packs as recent sounds. Use **Play

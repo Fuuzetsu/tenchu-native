@@ -177,6 +177,8 @@ pub struct Audio {
     pub output: [[f32; 2]; 800],
     #[serde(with = "crate::checkpoint::boxed")]
     pub music: Box<[[f32; 2]; 800]>,
+    #[serde(skip)]
+    mission_music: Option<custom::Playback>,
     player: playlist::Player,
     effects: effects::Effects,
     banks: banks::Banks,
@@ -192,6 +194,7 @@ impl Default for Audio {
             replace_thunder: false,
             mute_extra_voices: false,
             music: Box::new([[0.; 2]; 800]),
+            mission_music: None,
             player: Default::default(),
             effects: Default::default(),
             banks: Default::default(),
@@ -256,7 +259,7 @@ impl Audio {
             && track.looping()
         {
             track.update(files)?;
-            track.advance(files, Some(&mut self.music))?;
+            track.advance(files, Some(&mut self.music), self.mission_music.as_mut())?;
         }
         Ok(())
     }
@@ -280,11 +283,20 @@ impl Audio {
         (self.samples / 48) as u32
     }
 
-    pub(crate) fn mix_tick(&mut self, files: &Files<impl ReadAt>, frame: u32) -> Result<()> {
-        if frame & 1 != 0 {
+    pub(crate) fn mix_tick(
+        &mut self,
+        files: &Files<impl ReadAt>,
+        state: &crate::State,
+    ) -> Result<()> {
+        if state.total & 1 != 0 {
             self.service(files)?;
         }
-        self.advance(files, true)
+        if !state.playing()
+            && let Some(music) = &mut self.mission_music
+        {
+            music.restart();
+        }
+        self.advance(files, true, state.playing())
     }
 
     fn service(&mut self, files: &Files<impl ReadAt>) -> Result<()> {
@@ -295,14 +307,23 @@ impl Audio {
         self.player.service(files)
     }
 
-    fn advance(&mut self, files: &Files<impl ReadAt>, audible: bool) -> Result<()> {
+    fn advance(
+        &mut self,
+        files: &Files<impl ReadAt>,
+        audible: bool,
+        in_mission: bool,
+    ) -> Result<()> {
         let now = self.milliseconds();
         let listener = self.listener.orientation();
         // Device outputs are linked newest first. The music output joins
         // on its first service, which can be later than the open request.
         let mut track = self.player.sequence.zip(self.player.stream.as_mut());
         let mut song = |track: &mut Track, out: &mut [[f32; 2]; 800]| -> Result<()> {
-            track.advance(files, audible.then_some(&mut self.music))?;
+            let music = self
+                .mission_music
+                .as_mut()
+                .filter(|_| in_mission && track.looping());
+            track.advance(files, audible.then_some(&mut self.music), music)?;
             if audible {
                 for (mix, music) in out.iter_mut().zip(self.music.iter()) {
                     mix[0] += music[0];
@@ -398,5 +419,6 @@ impl Audio {
 impl Audio {
     pub(crate) fn carry_library(&mut self, old: &mut Self) {
         self.effects.library = old.effects.library.take();
+        self.mission_music = old.mission_music.take();
     }
 }

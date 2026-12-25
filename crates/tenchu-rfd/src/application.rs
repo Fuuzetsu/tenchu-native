@@ -229,7 +229,7 @@ impl<S: ReadAt> Game<S> {
         }
         self.run_console()?;
         let state = self.host.inspect(&self.runtime.memory())?;
-        self.host.audio.mix_tick(&self.host.files, state.total)?;
+        self.host.audio.mix_tick(&self.host.files, &state)?;
         Ok(state)
     }
 }

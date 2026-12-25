@@ -305,10 +305,24 @@ impl Session {
                 if let Some(error) = response.error {
                     return Err(error);
                 }
-                if response.kind == "recording"
-                    && let Some(path) = response.path
-                {
-                    rewind.load(self, &crate::savestate::read(&path)?)?;
+                if let Some(path) = response.path {
+                    let editor = &mut self.panel.combat_sounds;
+                    match response.kind.as_str() {
+                        "recording" => rewind.load(self, &crate::savestate::read(&path)?)?,
+                        "rfd-music" => {
+                            if let Some(music) = &mut editor.mission {
+                                music.import(&path, response.name)?;
+                            }
+                        }
+                        "sound-library" | "sound-pack" => {
+                            editor.library.import_path(
+                                response.kind == "sound-pack",
+                                &path,
+                                response.name,
+                            )?;
+                        }
+                        _ => {}
+                    }
                 }
                 Ok(())
             }) {

@@ -3,7 +3,7 @@
 use super::{Voice, banks::Banks};
 use crate::Game;
 use std::sync::Arc;
-use tenchu_assets::{ReadAt, Result};
+use tenchu_assets::{ReadAt, Result, audio::stream::Clip};
 use tenchu_audio::library::{Library, Original, Recent, Replacement, Shared, stream_id};
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -58,6 +58,10 @@ impl Playback {
     pub fn song(shared: &Shared, id: u16, path: &str) -> Self {
         let (key, label, original) = music(id, path);
         Self::select(shared, key, label, original)
+    }
+
+    pub fn restart(&mut self) {
+        self.phase = 0;
     }
 
     pub fn refresh(&mut self, library: &mut Library) {
@@ -144,6 +148,33 @@ fn sound_name(id: u16) -> String {
 }
 
 impl<S: ReadAt> Game<S> {
+    /// Local soundtrack for looping mission cues. Keep the disc stream running
+    /// so its timing and fades still apply and switching back is immediate.
+    pub fn set_mission_music(&mut self, clip: Option<&Arc<Clip>>) {
+        let slot = &mut self.host.audio.mission_music;
+        let Some(clip) = clip else {
+            *slot = None;
+            return;
+        };
+        if slot
+            .as_ref()
+            .and_then(|p| p.choice.as_ref()?.clip.as_ref())
+            .is_some_and(|old| Arc::ptr_eq(old, clip))
+        {
+            return;
+        }
+        *slot = Some(Playback {
+            key: String::new(),
+            choice: Some(Replacement {
+                clip: Some(clip.clone()),
+                gain: 1.,
+                original: false,
+            }),
+            voice: None,
+            phase: 0,
+        });
+    }
+
     pub fn set_sound_library(&mut self, library: Shared) {
         self.host.audio.generation = library.lock().unwrap().generation;
         self.host.audio.effects.library = Some(library);

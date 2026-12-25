@@ -2501,6 +2501,11 @@ An unavailable audio device is reported without preventing play. Linux uses
 PulseAudio/PipeWire's PulseAudio service when available, with ALSA as fallback.
 Set `TENCHU_AUDIO_TRACE=1` to log music/dialogue requests and decoded clips.
 
+In **Return from Darkness**, open **F1 → General → Custom audio… →
+Mission music** to loop a track from a connected
+game disc or an imported audio file. See [Mission music](rfd.md#mission-music)
+for setup and file limits. To replace just one cue, use **RFD combat / music**.
+
 **F1 → General → Custom audio… → Recent sounds / packs** is the general sound
 replacement library for T1 and native T2. Cause a sound in-game, open this panel,
 and select it near the top of the recent list. The game pauses while the panel is

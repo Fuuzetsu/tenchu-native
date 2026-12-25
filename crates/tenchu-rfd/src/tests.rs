@@ -1273,6 +1273,43 @@ fn pause_title_prologue_and_bonus() -> Result<()> {
 
 #[test]
 #[ignore = "requires a user-supplied Xbox disc"]
+fn mission_soundtrack_loops_across_pause_and_preserves_disc_position() -> Result<()> {
+    use std::sync::Arc;
+    let mission = campaign::Mission::default();
+    let mut game = direct_mission(mission)?;
+    let mut reference = direct_mission(mission)?;
+    let clip = Arc::new(tenchu_assets::audio::stream::Clip {
+        rate: 48000,
+        frames: vec![[12000, -12000], [-12000, 12000], [12000, -12000]],
+    });
+    let pads = [Some(Pad::default()), None, None, None];
+    for i in 0..13 {
+        // The window reapplies local preferences after state or game swaps.
+        game.set_mission_music(Some(&clip));
+        if i == 7 {
+            game.advance_paused_music()?;
+            reference.advance_paused_music()?;
+        } else {
+            game.tick(pads)?;
+            reference.tick(pads)?;
+        }
+        assert!(game.has_mission_music());
+        assert_eq!(game.state(), reference.state());
+        for (j, &[left, right]) in game.music_samples().iter().enumerate() {
+            assert_eq!(left, -right);
+            assert_eq!(left.signum(), if (i * 800 + j) % 3 == 1 { -1. } else { 1. });
+        }
+    }
+    game.set_mission_music(None);
+    game.tick(pads)?;
+    reference.tick(pads)?;
+    assert_eq!(game.music_samples(), reference.music_samples());
+    assert_eq!(game.samples(), reference.samples());
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
 fn paused_music_crosses_the_packet_queue_without_advancing_the_mission() -> Result<()> {
     let mission = campaign::Mission {
         hero: campaign::Hero::Ayame,

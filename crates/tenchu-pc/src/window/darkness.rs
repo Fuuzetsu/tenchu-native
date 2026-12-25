@@ -216,6 +216,18 @@ impl Session {
             message: None,
             quit: false,
         };
+        use crate::startup::Destination;
+        session.panel.combat_sounds.mission =
+            Some(crate::audio::replacements::mission::Music::new(
+                UserFile::DarknessMusic.path()?,
+                session.path.clone(),
+                Destination::Gaisen.connected().ok().flatten(),
+                Destination::Tenchu2.connected().ok().flatten().or_else(|| {
+                    crate::tenchu2::discs::known_discs()
+                        .into_iter()
+                        .find_map(|(_, path)| path.exists().then_some(path))
+                }),
+            ));
         session.panel.player_models = menu::bodies(&session.game)?;
         session.panel.moveset_models = settings::rfd_movesets()
             .map(|name| (name.to_owned(), name.to_owned()))
@@ -535,6 +547,10 @@ impl Session {
     }
 
     fn update(&mut self, now: Instant, time: &mut CpuFrame) -> Result<()> {
+        if let Some(music) = &mut self.panel.combat_sounds.mission {
+            music.poll();
+            self.game.set_mission_music(music.clip());
+        }
         if self.benchmarks.active() {
             self.last = now;
             return Ok(());

@@ -1,4 +1,6 @@
 mod editor;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod mission;
 pub(crate) use editor::{Editor, Event};
 
 use crate::level_editor::custom::{Asset, FILE_LIMIT, Kind};

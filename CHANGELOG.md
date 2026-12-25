@@ -5,9 +5,15 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Return from Darkness** lets you choose one looping track for missions
+  under **F1 → General → Custom audio… → Mission music**. Pick a track from
+  your RFD, Shinobi Gaisen or Tenchu 2 disc, or import a WAV, Ogg/Vorbis,
+  MP3 or FLAC file. The original soundtrack stays selected by default.
 - Fixed guest fighters freezing after equipping a dropped spear or switching
   back to their own weapon in RFD. Fighters missing bow animations can now
   draw and release a shot.
+- Fixed RFD audio and sound pack imports being ignored after selecting a
+  file on Android.
 
 ## 0.78.0 — 2026-12-25
 

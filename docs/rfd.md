@@ -97,6 +97,30 @@ single tick. Export a shorter selection if it exceeds the 128 MiB file limit.
 Keep recordings private because they contain game data. Opening a recording
 uses practice mode.
 
+## Mission music
+
+In **F1 → General → Custom audio…**, expand **Mission music**. On Android,
+the gear button opens the same settings.
+
+1. Choose **RFD**, **Tenchu 1** or **Tenchu 2** and pick a track from the
+   dropdown. There are 66 RFD cues, 19 Shinobi Gaisen cues and eight
+   Tenchu 2 themes. Open the other game once to connect its disc.
+   You can also choose **Import audio…** and pick a WAV, Ogg/Vorbis, MP3
+   or FLAC file. Use mono or stereo audio at 8–96 kHz, up to 32 MiB per file
+   and 64 MiB decoded. For longer tracks, reduce the sample rate.
+2. Use **Preview** to listen, then **Done** and close settings to play.
+   The choice takes effect as soon as the track loads. It applies to
+   looping mission cues, including looping boss music. Menus, movies,
+   one-shot cues, voices and effects retain their usual audio.
+3. Choose **Original soundtrack** to return to normal cue changes and any
+   [per-cue replacements](sound-packs.md) you set up earlier.
+
+The selection is local to your device and persists across missions and
+launches. Disc music needs the corresponding disc connected. Imported files
+are stored locally in `rfd-music.json`. Set `TENCHU_RFD_MUSIC` on desktop
+to override the file location. A missing disc falls back to normal playback.
+Other players in an online room can choose their own music.
+
 ## Custom waves
 
 Open **F6 → Custom waves** to build a mission in the Co-op 6 arena. This

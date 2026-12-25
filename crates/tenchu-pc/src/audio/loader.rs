@@ -31,7 +31,10 @@ pub struct Loader {
 
 impl Loader {
     pub fn new(path: &Path) -> Result<Self> {
-        let disc = open_disc(path)?;
+        Self::from_disc(open_disc(path)?)
+    }
+
+    pub fn from_disc(disc: Disc<DiscSource>) -> Result<Self> {
         let generation = Arc::new(AtomicU64::new(0));
         let active = generation.clone();
         let (commands, receiver) = mpsc::channel::<(u64, Request)>();

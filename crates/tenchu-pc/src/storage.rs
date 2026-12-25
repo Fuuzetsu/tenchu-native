@@ -68,6 +68,8 @@ pub enum UserFile {
     DarknessRandomizer,
     #[cfg(not(target_arch = "wasm32"))]
     DarknessWaves,
+    #[cfg(not(target_arch = "wasm32"))]
+    DarknessMusic,
     Trials,
     Studio,
     SandboxMusic,
@@ -174,6 +176,12 @@ impl UserFile {
                 "TENCHU_RFD_WAVES",
                 "XDG_CONFIG_HOME",
                 ".config",
+            ),
+            Self::DarknessMusic => (
+                "rfd-music.json",
+                "TENCHU_RFD_MUSIC",
+                "XDG_DATA_HOME",
+                ".local/share",
             ),
             Self::DarknessRandomizer => (
                 "rfd-randomizer.json",

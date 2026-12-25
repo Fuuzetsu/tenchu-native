@@ -315,7 +315,7 @@ impl Audio {
             }
             // A synchronous reopen services retiring effects even without
             // another game tick. Device time advances before mixer service.
-            self.advance(files, false)?;
+            self.advance(files, false, false)?;
             self.service(files)?;
         }
         if let Some(bank) = self.banks.slots[group].take()

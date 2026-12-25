@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Blood takes less space in rewind history and savestates. This helps keep
+  rewind available during long fights with high blood settings. Open older
+  savestates and rewind recordings with the game version that created them.
 - Further reduced the cost of heavy bleeding in Return from Darkness, especially
   on detailed character models. Long fights now have fewer hitches when older
   stains are removed to stay within the blood memory limit.

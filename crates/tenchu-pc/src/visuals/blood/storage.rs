@@ -9,15 +9,16 @@ const PAGE_MARKS: usize = 128;
 #[derive(serde::Serialize, serde::Deserialize, Clone)]
 struct Page {
     entries: VecDeque<(u64, usize, Kind)>,
+    #[serde(with = "super::vertices")]
     vertices: Arc<Vec<Vertex>>,
-    sources: Arc<Vec<SourceRange>>,
+    sources: Vec<SourceRange>,
     #[serde(skip)]
     coverage: std::sync::OnceLock<Vec<super::trails::Coverage>>,
 }
 
 #[derive(Default, serde::Serialize, serde::Deserialize, Clone)]
 pub(super) struct Marks {
-    pages: VecDeque<Page>,
+    pages: VecDeque<Arc<Page>>,
     pub attached: VecDeque<(u64, Arc<Mark>)>,
     pub vertices: usize,
     count: usize,
@@ -37,16 +38,10 @@ impl Marks {
             serial,
         } = self;
         out.value(&pages.len())?;
-        for Page {
-            entries,
-            vertices,
-            sources,
-            coverage: _,
-        } in pages
-        {
-            out.value(entries)?;
-            out.shared_arc(vertices, true)?;
-            out.shared_arc(sources, true)?;
+        // Entries, vertices and their source ranges change together. Share
+        // the entire page so old hit metadata isn't encoded on every tick.
+        for page in pages {
+            out.shared_arc(page, true)?;
         }
         out.value(&attached.len())?;
         for (id, mark) in attached {
@@ -122,18 +117,18 @@ impl Marks {
                 .back()
                 .is_none_or(|p| p.entries.len() >= PAGE_MARKS)
             {
-                self.pages.push_back(Page {
+                self.pages.push_back(Arc::new(Page {
                     entries: VecDeque::new(),
                     vertices: Arc::default(),
-                    sources: Arc::default(),
+                    sources: Vec::new(),
                     coverage: Default::default(),
-                });
+                }));
             }
-            let page = self.pages.back_mut().unwrap();
+            let page = Arc::make_mut(self.pages.back_mut().unwrap());
             page.coverage.take();
             page.entries.push_back((id, len, mark.1));
             let vertices = Arc::make_mut(&mut page.vertices);
-            let sources = Arc::make_mut(&mut page.sources);
+            let sources = &mut page.sources;
             for patch in mark.0 {
                 let offset = vertices.len();
                 sources.extend(patch.sources.into_iter().map(|mut source| {
@@ -162,14 +157,14 @@ impl Marks {
                 .map(|e| e.0);
             let attached = self.attached.front().map(|e| e.0);
             let len = if world.is_some_and(|id| attached.is_none_or(|other| id < other)) {
-                let page = self.pages.front_mut().unwrap();
+                let page = Arc::make_mut(self.pages.front_mut().unwrap());
                 page.coverage.take();
                 let (_, len, _) = page.entries.pop_front().unwrap();
                 if page.entries.is_empty() {
                     self.pages.pop_front();
                 } else {
                     Arc::make_mut(&mut page.vertices).drain(..len);
-                    Arc::make_mut(&mut page.sources).retain_mut(|source| {
+                    page.sources.retain_mut(|source| {
                         if source.vertices.end <= len {
                             return false;
                         }
@@ -205,6 +200,7 @@ impl Marks {
             if page.entries.iter().all(|e| keep(e.2)) {
                 return true;
             }
+            let page = Arc::make_mut(page);
             let mut vertices = Vec::new();
             let mut sources = Vec::new();
             let mut previous_sources = page.sources.iter().peekable();
@@ -234,7 +230,7 @@ impl Marks {
             });
             page.coverage.take();
             page.vertices = Arc::new(vertices);
-            page.sources = Arc::new(sources);
+            page.sources = sources;
             !page.entries.is_empty()
         });
     }

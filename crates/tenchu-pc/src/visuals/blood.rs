@@ -37,6 +37,7 @@ mod execution;
 mod mission_four;
 mod storage;
 mod trails;
+mod vertices;
 pub(crate) mod water;
 mod weapons;
 mod wounds;
@@ -61,6 +62,7 @@ fn drop_limit(settings: &settings::Blood) -> usize {
 #[derive(serde::Serialize, serde::Deserialize, Clone, Default)]
 struct Patch {
     part: Option<Part>,
+    #[serde(with = "vertices")]
     vertices: Vec<Vertex>,
     sources: Vec<surfaces::SourceRange>,
     #[serde(skip)]

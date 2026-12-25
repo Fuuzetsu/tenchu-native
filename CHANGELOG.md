@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.79.0 — 2026-12-25
+
 - **Return from Darkness** lets you choose one looping track for missions
   under **F1 → General → Custom audio… → Mission music**. Pick a track from
   your RFD, Shinobi Gaisen or Tenchu 2 disc, or import a WAV, Ogg/Vorbis,

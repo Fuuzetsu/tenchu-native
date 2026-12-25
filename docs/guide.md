@@ -32,6 +32,8 @@ stage/item blacklists and shareable seeds. Runs keep separate progress.
 **Level Studio** on either title, or **Shift+F10** in the menus, opens the
 [modern level editor](level-studio.md). It has its own workspace and project
 library, live environment previews, mixed-game assets and event/cue editing.
+Desktop **Projects → OBJ maps · T1 / T2 / T3** exchanges whole maps with
+[Blender and other editors](level-studio.md#whole-maps-in-blender-and-other-obj-editors).
 The original **Mission editor / F10** remains separate.
 
 **F1 → General → Menu buttons** selects the controller confirm/back convention:

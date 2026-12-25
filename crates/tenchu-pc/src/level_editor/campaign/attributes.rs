@@ -2,7 +2,7 @@ use egui::Ui;
 
 // T1 names follow decomp game_types.h / CONFLICT.C, verified against core/terrain
 // and actor/{body,shadow,movement/chase}. T2 material is a field, not independent bits.
-pub(super) fn show(ui: &mut Ui, attributes: &mut u16, t2: bool) {
+pub(super) fn show(ui: &mut Ui, attributes: &mut u16, t2: bool, mesh: bool) {
     egui::CollapsingHeader::new("Collision attributes")
         .id_salt("campaign-collision-attributes")
         .default_open(true)
@@ -42,7 +42,7 @@ pub(super) fn show(ui: &mut Ui, attributes: &mut u16, t2: bool) {
                     }
                 }
             }
-            ui.small("Slope direction is set by Shape above. Other source bits are retained.");
+            if !mesh { ui.small("Slope direction is set by Shape above. Other source bits are retained."); }
             egui::CollapsingHeader::new("Advanced · raw source value")
                 .id_salt("campaign-raw-attributes")
                 .show(ui, |ui| {

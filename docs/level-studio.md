@@ -4,7 +4,8 @@ Choose **Level Studio** on the Shinobi Gaisen or Tenchu 2 title, or press
 **Shift+F10** in the menus. Studio is a separate workspace inside the game;
 **Mission editor / F10** still opens the original editor. Studio uses your
 Shinobi Gaisen disc. Connect a Tenchu 2 disc through the game launcher to add
-its character, scenery and audio assets.
+its character, scenery and audio assets. Connect Return from Darkness or
+Wrath of Heaven to add its stage maps.
 
 **Projects → Open T1 + T2 garden example** builds an editable courtyard from
 both connected discs: T1 terrain, cherry trees, lanterns and props, T2 scenery
@@ -25,12 +26,14 @@ See the [showcase commands](../DEMOS.md#brief-level-studio-showcase).
 
 ## Campaign maps
 
-Open **Projects → Campaign maps · T1 / T2 → Browse / refresh connected discs**.
-Choose a T1 stage and layout or a T2 map/sequence from the connected disc edition.
+Open **Projects → Campaign maps · T1 / T2 / T3 → Browse / refresh connected discs**.
+Choose a T1 stage and layout, a T2 map and sequence, or a T3 stage from
+the connected disc edition. T3 opens with sandbox guards and triangle
+collision. Pick a triangle in **Terrain** to edit its flags.
 The source map opens at its original scale. The 16 built-in Gaisen challenges
 remain under **Projects → Original challenges**.
 
-In **Terrain**, click a floor, roof or wall in 3D. Wall clicks select the source
+On T1 and T2 templates, open **Terrain** and click a floor, roof or wall in 3D. Wall clicks select the source
 collision column, whose top defines its height; this is not a separate freeform
 vertical-polygon editor. **Collision surfaces** picks invisible and cut terrain,
 and **Edited surfaces** keeps changed surfaces accessible for restoration.
@@ -43,7 +46,7 @@ For invisible collision surfaces, clear **Move visible terrain with collision**.
 **Keep characters / source props on surface** moves nearby starts, characters,
 patrol points, original props and pickups with height edits. Turn it off to keep
 their positions fixed; additional scenery can be grounded with **End**.
-This edits existing surfaces; it does not draw arbitrary new terrain meshes.
+For free-form geometry use [whole-map OBJ exchange](#whole-maps-in-blender-and-other-obj-editors).
 
 **Collision attributes** exposes the source's named water, wood/footstep,
 buoyancy, damage, death and overlap-search flags for T1. T2 materials use one
@@ -63,8 +66,98 @@ Campaign templates use Studio's Gaisen playtest rules. T2 characters use the
 existing appearance/behavior adapter. Original campaign scripts, cutscenes,
 T2 dynamic scenery and native T2 AI are not imported into these templates.
 The original campaign/disc stays unchanged, and leaving Studio restores it.
-Projects store source-disc references, layout placements and terrain edits, not
-retail geometry, textures or audio. Recipients need the same disc edition.
+Unmodified templates store disc references, placements and edits. Recipients
+need the same disc edition.
+
+## Whole maps in Blender and other OBJ editors
+
+The desktop **Projects → OBJ maps · T1 / T2 / T3** panel works on Gaisen,
+Tenchu 2, Return from Darkness and Wrath of Heaven templates. The same panel
+can export tile challenges. Studio uses the Gaisen host for all three games.
+The disc supplies the template's character and prop catalogue. Choose the
+template first if you want its assets.
+
+1. Open a campaign map, then choose **Export map to folder…**. Pick a parent
+   directory. Studio creates a fresh `Tenchu-map-01`, `Tenchu-map-02`, etc.
+   Keep an untouched copy for scale and alignment.
+2. Load `art.obj` and `collision.obj` separately. Use metres, Y up and the
+   same origin and axis settings on import and export. In Blender choose
+   **Forward −Z**, **Up Y**, scale **1**, and apply object transforms. Leave
+   collision hidden while editing the artwork. Keep the two meshes aligned.
+3. Export each mesh by itself under the same filename. Enable UVs, vertex
+   colours and materials on the art mesh. Use triangles or convex quads.
+   Triangulate larger polygons in your modelling program.
+4. In Studio choose **New map from OBJ…** to start with the player on a
+   large floor and the template's other characters disabled. Choose
+   **Replace terrain from OBJ…** to keep the open campaign or OBJ project's
+   player start, actors, patrols, props, pickups and events. Replacement
+   clears earlier face edits. Undo restores the previous map. Select the
+   folder containing both files.
+5. Check **Characters → Player start** and place it on a safe floor.
+   Click collision triangles in **Terrain** to change their flags. Use
+   **F5** to playtest and **Esc** to return. Save or export the `.tenchu`
+   project to keep the imported meshes, texture images and edits together.
+   You can then move the OBJ folder. The template disc requirements remain.
+
+### Files and materials
+
+| File | Contents |
+| --- | --- |
+| `art.obj` | Visible terrain, texture coordinates and RGB vertex colours. A white vertex preserves the texture. |
+| `art.mtl`, `textures/*.png` | Material names and diffuse textures. Use `mtllib`, `usemtl` and a relative PNG path after `map_Kd`. |
+| `collision.obj` | Independent collision triangles. No invisible base plane is added under holes. |
+| `collision.mtl` | Colour key for viewing the flag materials in a modelling program. Studio reads the material names on the faces. |
+| `props.obj` | Reference mesh when a campaign has placed source props. Studio keeps those placements separate during replacement. |
+
+Custom maps can start with just the two OBJ files. Use UTF-8 text. For
+colours, write `v x y z r g b` with RGB in the 0–1 range. The importer also
+accepts brighter colour multipliers up to 2. Use relative file paths inside
+the map folder, without parent traversal. Studio reads PNGs, UVs and vertex
+colours. Bake procedural materials to PNG first. The exported
+`studio_opaque_` and `studio_blend_` material prefixes preserve rendering
+passes that share an image.
+
+Source props use the art material library. Added Studio scenery, characters,
+events, audio and animated effects stay separate from the terrain exchange.
+Tile challenges bake their map tiles into the art mesh. Importing a mesh
+creates a Studio map with free geometry. It cannot be written to a retail
+`.msn` or installed into a disc campaign. Imported files become part of the
+project, including any disc artwork you reimport. Check the contents before
+sharing a project.
+
+### Collision flags
+
+Assign materials to collision faces. Use `floor` for solid ground, `wood`
+for hollow footsteps, `water` for swimming, `damage` or `death` for hazards
+and `void` for a surface that blocks the normal floor query. A vertical
+face acts as a wall automatically. Use `wall` for a slanted barrier too.
+Unlabelled faces default to solid ground. Keep at least one walkable floor.
+
+Studio exports the full 16-bit playtest flags as four hexadecimal digits.
+For example, `t1_0089` is a wooden floor, `wall_0081` is a barrier and
+`solid_0081` supplies both a floor and a barrier. These names describe
+Studio collision across all games. T1 and T2 collision columns become
+triangles, including the pieces of a partially cut surface. T3 uses
+stage triangles and ground cells. The interchange describes static
+geometry and Studio flags. Scripted collision changes and game-specific
+material behaviour still belong to the original games.
+
+To paint flags instead, assign the material `vertex_flags`. Give all three
+corners of a triangle the same colour. Red stores the low byte and green
+the high byte, each divided by 255. Blue is unused. For example, a damage
+floor (`0181`) uses RGB `0.505882 0.003922 0`. Split vertices where flags
+differ. Use the material names if your exporter changes colour space.
+
+### Map limits
+
+Studio splits long art triangles and groups nearby faces automatically.
+Each draw mesh has up to 20,000 triangles. Keep vertices within ±327.5 m of
+the origin and placements within ±320 m. Each OBJ can contain up to
+500,000 triangles after triangulation and splitting, up to 128 MiB of text
+and 32 MiB compressed. Simplify dense or heavily overlapping collision.
+Use up to 1,024 PNGs at up to 2,048 × 2,048 pixels, 2,048 texture materials,
+192 MiB of decoded textures and 64 MiB total for the compressed meshes
+and PNGs. A complete exported project must fit in 96 MiB.
 
 ## Workspace and controls
 
@@ -259,7 +352,8 @@ Browsers use local storage. The original `trials.json` is untouched.
 events, disc references and embedded custom files. **Copy project** supports text
 sharing; file export is more convenient for large bundles. Recipients still need
 the corresponding game discs and any separately selected character artwork
-packs. Source-disc artwork/audio is never copied into the bundle. Missing
+packs. Assets selected directly from a disc remain references. Imported
+files, including any artwork you export and reimport, are embedded. Missing
 references produce an error. Schema 4 reads version-one through version-three
 projects. Campaign editing and extended limits require a supporting build.
 

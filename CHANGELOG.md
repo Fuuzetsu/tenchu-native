@@ -5,6 +5,15 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Level Studio → Projects → OBJ maps · T1 / T2 / T3** on desktop can
+  export visible terrain, PNG textures, UVs, vertex colours and a separate
+  collision mesh. Import a new OBJ map or replace terrain while keeping
+  placements and events. Set collision flags in Studio, with material
+  names or with vertex colours. Studio splits large meshes automatically.
+- **Campaign maps** adds Return from Darkness and Wrath of Heaven stages
+  alongside Gaisen and Tenchu 2. All use Studio's Gaisen playtest rules
+  and require the matching discs. [Map editing guide](docs/level-studio.md#whole-maps-in-blender-and-other-obj-editors).
+
 ## 0.76.2 — 2026-12-25
 
 - **Return from Darkness → F6 → Custom waves** now offers 30 opponents.

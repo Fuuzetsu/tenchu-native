@@ -796,6 +796,8 @@ impl Editor {
     fn projects(&mut self, ui: &mut egui::Ui, assets: &GameAssets<DiscSource>) {
         ui.heading("Projects");
         self.project.build.show(ui, self.project.version);
+        #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+        self.map_exchange(ui, assets);
         self.campaign_projects(ui, assets);
         if ui.button("Open T1 + T2 garden example").clicked()
             && let Err(error) = self.open_mixed_example(assets)

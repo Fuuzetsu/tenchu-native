@@ -2,18 +2,7 @@ use super::super::*;
 use crate::level_editor::{Action as CueAction, AssetGame, Command, Cue, Event, Project, Scenery};
 use winit::platform::x11::EventLoopBuilderExtX11;
 
-#[test]
-#[ignore = "requires TENCHU_DISC, connected T2 disc and X11 GPU; controlled Studio presentation captures, not ordinary-play validation"]
-fn studio_mixed_assets_and_animated_preview_preserve_game_state() {
-    let output = std::env::var_os("TENCHU_STUDIO_CAPTURE")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| std::env::temp_dir().join("tenchu-studio-captures"));
-    std::fs::create_dir_all(&output).unwrap();
-    let path = output.join("test-library.json");
-    let _ = std::fs::remove_file(&path);
-    let mut app = super::super::tests::application(Default::default());
-    let original = postcard::to_allocvec(&app.campaign.game).unwrap();
-    let original_settings = app.settings.clone();
+fn attach_view(app: &mut Application) -> EventLoop<()> {
     let mut builder = EventLoop::builder();
     builder.with_x11().with_any_thread(true);
     let events = builder.build().unwrap();
@@ -34,6 +23,22 @@ fn studio_mixed_assets_and_animated_preview_preserve_game_state() {
         ))
         .unwrap(),
     );
+    events
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC, connected T2 disc and X11 GPU; controlled Studio presentation captures, not ordinary-play validation"]
+fn studio_mixed_assets_and_animated_preview_preserve_game_state() {
+    let output = std::env::var_os("TENCHU_STUDIO_CAPTURE")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| std::env::temp_dir().join("tenchu-studio-captures"));
+    std::fs::create_dir_all(&output).unwrap();
+    let path = output.join("test-library.json");
+    let _ = std::fs::remove_file(&path);
+    let mut app = super::super::tests::application(Default::default());
+    let original = postcard::to_allocvec(&app.campaign.game).unwrap();
+    let original_settings = app.settings.clone();
+    let _events = attach_view(&mut app);
     app.campaign.screen = Screen::Frontend;
     app.frontend = Some(
         crate::frontend::Frontend::new(
@@ -403,26 +408,7 @@ fn studio_campaign_terrain_preview_reopen_and_restore() {
     let mut app = super::super::tests::application(Default::default());
     let original = postcard::to_allocvec(&app.campaign.game).unwrap();
     let original_settings = app.settings.clone();
-    let mut builder = EventLoop::builder();
-    builder.with_x11().with_any_thread(true);
-    let events = builder.build().unwrap();
-    #[allow(deprecated)]
-    let window = events
-        .create_window(
-            Window::default_attributes()
-                .with_visible(false)
-                .with_inner_size(winit::dpi::PhysicalSize::new(1440, 900)),
-        )
-        .unwrap();
-    app.view = Some(
-        pollster::block_on(View::from_window(
-            Arc::new(window),
-            &app.assets,
-            &app.campaign.game,
-            &app.settings,
-        ))
-        .unwrap(),
-    );
+    let _events = attach_view(&mut app);
     app.studio = crate::level_editor::Editor::new(path.clone());
     app.apply_studio(Command::Open).unwrap();
     let mut sources = vec![(
@@ -527,5 +513,85 @@ fn studio_campaign_terrain_preview_reopen_and_restore() {
     app.apply_studio(Command::Close).unwrap();
     assert_eq!(original, postcard::to_allocvec(&app.campaign.game).unwrap());
     assert_eq!(original_settings, app.settings);
+    std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+#[ignore = "requires Gaisen, T2 Japan and T3 discs, TENCHU_STUDIO_CAPTURE and X11 GPU"]
+fn studio_wavefront_preview_and_playtest() {
+    use crate::level_editor::campaign::Source;
+    use crate::settings::presets::{MODERN_HIGH, MODERN_ULTRA};
+    let output = PathBuf::from(std::env::var_os("TENCHU_STUDIO_CAPTURE").unwrap());
+    std::fs::create_dir_all(&output).unwrap();
+    let path = output.join("map-library.json");
+    let _ = std::fs::remove_file(&path);
+    let mut app = super::super::tests::application(Default::default());
+    let original = postcard::to_allocvec(&app.campaign.game).unwrap();
+    let _events = attach_view(&mut app);
+    app.studio = crate::level_editor::Editor::new(path.clone());
+    app.apply_studio(Command::Open).unwrap();
+    let xbox = crate::darkness::active().unwrap().0 == crate::darkness::Edition::Xbox;
+    for (name, source, preset) in [
+        ("tiles", None, 0),
+        (
+            "gaisen",
+            Some(Source::Tenchu {
+                stage: 0,
+                layout: 1,
+            }),
+            MODERN_HIGH,
+        ),
+        (
+            "t2",
+            Some(Source::Tenchu2 {
+                map: 1,
+                sequence: 4,
+                edition: tenchu_assets::tenchu2::Edition::Japan,
+            }),
+            0,
+        ),
+        ("t3", Some(Source::Tenchu3 { stage: 0, xbox }), MODERN_ULTRA),
+    ] {
+        let replace = source.is_some();
+        if let Some(source) = source {
+            app.studio.open_campaign(&app.assets, source).unwrap();
+        }
+        app.studio.project.graphics.set_preset(preset);
+        app.studio.project.graphics.fog = false;
+        app.apply_studio(Command::Rebuild).unwrap();
+        let folder = app.studio.export_map(&app.campaign.game, &output).unwrap();
+        app.studio
+            .import_map(&app.assets, &folder, replace)
+            .unwrap();
+        std::fs::remove_dir_all(folder).unwrap();
+        app.apply_studio(Command::Rebuild).unwrap();
+        if !replace {
+            assert!(app.campaign.game.mission.enemies.is_empty());
+        }
+        app.update_view();
+        for _ in 0..3 {
+            app.update_overlay();
+        }
+        app.view
+            .as_mut()
+            .unwrap()
+            .capture(
+                &app.campaign.game,
+                &app.debug,
+                &output.join(format!("map-{name}.png")),
+            )
+            .unwrap();
+        app.apply_studio(Command::Play).unwrap();
+        for _ in 0..30 {
+            app.game_tick(0);
+        }
+        assert!(app.fault.is_none(), "{:?}", app.fault);
+        assert!(app.studio.testing);
+        app.apply_studio(Command::Return).unwrap();
+        assert!(app.studio.open);
+        eprintln!("{name} preset {preset}: preview, playtest, return");
+    }
+    app.apply_studio(Command::Close).unwrap();
+    assert_eq!(original, postcard::to_allocvec(&app.campaign.game).unwrap());
     std::fs::remove_file(path).unwrap();
 }

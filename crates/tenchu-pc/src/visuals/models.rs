@@ -177,7 +177,9 @@ impl Models {
         )?;
         let mut imported = Vec::new();
         let mut imported_geometry = BTreeMap::new();
-        if let Some(vram) = &mission.world_vram {
+        if let Some(vram) = &mission.world_vram
+            && mission.darkness.is_none()
+        {
             let sources = catalog::world_models(mission);
             let pack = if graphics.asset_pack {
                 Pack::for_models(vram, &sources)?
@@ -197,7 +199,7 @@ impl Models {
             let mut graphics = graphics.clone();
             graphics.asset_pack = true;
             terrain = Meshes::build(
-                &mission.vram,
+                mission.world_vram.as_deref().unwrap_or(&mission.vram),
                 &pack,
                 &graphics,
                 catalog::world_models(mission),

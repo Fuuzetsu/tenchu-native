@@ -32,6 +32,8 @@ use tenchu_assets::{
 };
 
 pub enum Command {
+    #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+    ExportMap(PathBuf),
     Open,
     Close,
     Rebuild,

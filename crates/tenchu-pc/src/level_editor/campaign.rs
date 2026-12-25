@@ -5,6 +5,7 @@ pub(super) mod picking;
 mod tests;
 mod ui;
 mod viewport;
+pub(super) mod wavefront;
 
 use super::*;
 use serde::{Deserialize, Serialize};
@@ -17,6 +18,14 @@ use tenchu_assets::{
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Source {
+    Obj {
+        base: Box<Source>,
+        files: Arc<wavefront::Files>,
+    },
+    Tenchu3 {
+        stage: u8,
+        xbox: bool,
+    },
     Tenchu {
         stage: usize,
         layout: usize,
@@ -31,6 +40,11 @@ pub enum Source {
 impl Source {
     pub fn label(&self) -> String {
         match self {
+            Self::Obj { files, .. } => format!("OBJ · {}", files.name),
+            Self::Tenchu3 { stage, xbox } => format!(
+                "T3 {} · stage {stage:02}",
+                if *xbox { "RFD" } else { "Wrath of Heaven" }
+            ),
             Self::Tenchu { stage, layout } => format!("T1 · area {stage} · layout {layout}"),
             Self::Tenchu2 {
                 map,
@@ -114,7 +128,15 @@ impl Campaign {
     }
 
     pub fn validate(&self) -> Result<()> {
-        match self.source {
+        let source = if let Source::Obj { base, files } = &self.source {
+            files.validate()?;
+            base.as_ref()
+        } else {
+            &self.source
+        };
+        match *source {
+            Source::Obj { .. } => return Err("Nested OBJ templates are unsupported".into()),
+            Source::Tenchu3 { stage, .. } if stage > 30 => return Err("Invalid T3 stage".into()),
             Source::Tenchu { stage, layout } if stage > 10 || layout > 3 => {
                 return Err("Invalid T1 campaign source".into());
             }
@@ -190,6 +212,7 @@ pub(super) struct Cache {
     character: i16,
     pub(super) mission: MissionAssets,
     native_collision: Option<Collision>,
+    imported: Option<wavefront::Imported>,
     nodes: BTreeMap<[usize; 2], Node>,
     initial: Campaign,
     appearances: BTreeMap<usize, String>,
@@ -198,6 +221,33 @@ pub(super) struct Cache {
 impl Cache {
     fn load(assets: &GameAssets<DiscSource>, source: Source, character: i16) -> Result<Self> {
         let (mission, native_collision, actors, start, facing, appearances) = match source {
+            Source::Obj {
+                ref base,
+                ref files,
+            } => {
+                let mut cache = Self::load(assets, *base.clone(), character)?;
+                files.install(&mut cache)?;
+                cache.initial.source = source.clone();
+                cache.source = source;
+                return Ok(cache);
+            }
+            Source::Tenchu3 { stage, xbox } => {
+                let mission = wavefront::third_game(assets, stage, xbox, character)?;
+                let actors = mission
+                    .enemies
+                    .iter()
+                    .map(|spawn| Actor {
+                        enabled: true,
+                        story: false,
+                        name: format!("Guard {}", spawn.slot + 1),
+                        source_kind: spawn.kind,
+                        spawn: spawn.clone(),
+                    })
+                    .collect();
+                let start = mission.stage.start;
+                let facing = mission.stage.facing as i16;
+                (mission, None, actors, start, facing, BTreeMap::new())
+            }
             Source::Tenchu { stage, layout } => {
                 let mission = MissionAssets::load(assets, stage, character, layout)?;
                 let mut actors: Vec<_> = mission
@@ -331,7 +381,15 @@ impl Cache {
                 }
             }
         };
-        let nodes = if let Some(collision) = &native_collision {
+        let imported = mission
+            .terrain
+            .darkness
+            .as_ref()
+            .map(wavefront::Imported::from_stage)
+            .transpose()?;
+        let nodes = if let Some(imported) = &imported {
+            imported.nodes()
+        } else if let Some(collision) = &native_collision {
             collision
                 .cells
                 .iter()
@@ -361,6 +419,7 @@ impl Cache {
             character,
             mission,
             native_collision,
+            imported,
             nodes,
             initial,
             appearances,
@@ -382,12 +441,18 @@ impl Cache {
             .iter()
             .map(|e| (e.key[0], e.key[1], e.node))
             .collect();
-        mission.terrain = if let Some(source) = &self.native_collision {
+        mission.terrain = if let Some(imported) = &self.imported {
+            if campaign.terrain.is_empty() {
+                mission.terrain
+            } else {
+                imported.terrain(&campaign.terrain)?
+            }
+        } else if let Some(source) = &self.native_collision {
             source.edited(&changes)?.into_terrain()?
         } else {
             mission.terrain.edited(&changes)?
         };
-        if campaign.terrain.iter().any(|e| e.geometry) {
+        if self.imported.is_none() && campaign.terrain.iter().any(|e| e.geometry) {
             let map = Arc::make_mut(&mut mission.map);
             for edit in campaign.terrain.iter().filter(|e| e.geometry) {
                 let count = mesh::sculpt(map, edit.original, edit.node, self.source.t2())?;
@@ -475,7 +540,15 @@ impl Editor {
             .clone();
         self.load_campaign_cache(assets, &campaign.source, self.project.character)?;
         let mission = self.campaign_cache.as_ref().unwrap().build(&campaign)?;
-        self.campaign_mesh = picking::Mesh::new(&mission.map);
+        self.campaign_mesh = if self
+            .campaign_cache
+            .as_ref()
+            .is_some_and(|c| c.imported.is_some())
+        {
+            Default::default()
+        } else {
+            picking::Mesh::new(&mission.map)
+        };
         Ok(mission)
     }
 
@@ -507,7 +580,10 @@ impl Editor {
         let cache = self.campaign_cache.as_ref().unwrap();
         let mut project = self.new_project(Mission::new(0, Objective::EliminateEnemies, 16)?);
         project.character = self.project.character;
-        project.mission.title = format!("{} · Studio", cache.mission.stage.name);
+        project.mission.title = match &cache.source {
+            Source::Obj { files, .. } => files.name.clone(),
+            _ => format!("{} · Studio", cache.mission.stage.name),
+        };
         project.campaign = Some(cache.initial.clone());
         project.actors = cache.appearances.clone();
         self.select(project, assets)?;

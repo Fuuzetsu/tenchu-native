@@ -58,6 +58,8 @@ To author a scene with the demonstrated lighting, shadows and weather, open
 & events example** provides an editable example whose weather changes during
 playtesting. **Open T1 + T2 garden example** combines both discs in an editable
 courtyard, with saved camera views, a reusable terrain stamp and region events.
+To use your own terrain, see the [OBJ map guide](docs/level-studio.md#whole-maps-in-blender-and-other-obj-editors)
+for Gaisen, Tenchu 2, Return from Darkness and Wrath of Heaven.
 New Studio projects inherit your game graphics settings. The demo tour uses
 Modern High; Studio also offers Modern Ultra and the other visual presets. The existing showcase clips and Original preset keep
 their existing behavior; Studio project settings stay separate from game settings.

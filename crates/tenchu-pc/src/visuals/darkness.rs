@@ -35,7 +35,7 @@ pub fn scene_pack(scene: &tenchu_assets::darkness::scene::Scene, directory: &str
                 format!("{id}/{}", u8::from(translucent)),
                 Material {
                     texture: Some(id.clone()),
-                    double_sided: false,
+                    double_sided: scene.stage == tenchu_assets::darkness::scene::Scene::STUDIO,
                     blend: if translucent { 5 } else { 0 },
                 },
             );

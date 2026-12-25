@@ -174,7 +174,7 @@ impl Application {
                 actor.initialize_rendered(&game.scene, &game.math);
             }
         }
-        self.studio.surfaces = crate::debug::terrain::surfaces(&game.mission.terrain)?;
+        self.studio.surfaces = self.studio.studio_surfaces(&game.mission.terrain)?;
         if let Some(view) = &mut self.view {
             view.studio_scenery = materials;
         }
@@ -302,7 +302,8 @@ impl Application {
                 }
                 self.studio.persist()?;
                 let game = self.build_studio(!playing)?;
-                let reusable = matches!(command, Command::Rebuild)
+                let reusable = game.mission.darkness.is_none()
+                    && matches!(command, Command::Rebuild)
                     && self.studio.open
                     && self
                         .studio_previous
@@ -334,6 +335,11 @@ impl Application {
                     self.studio.notice.clear();
                     self.studio_tick()?;
                 }
+            }
+            #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+            Command::ExportMap(path) => {
+                let output = self.studio.export_map(&self.campaign.game, &path)?;
+                self.studio.notice = format!("Exported map to {}", output.display());
             }
             Command::WeatherPreview(seconds) => {
                 self.refresh_studio()?;

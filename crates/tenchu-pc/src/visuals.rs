@@ -5,6 +5,8 @@ pub mod contact;
 pub mod death;
 #[cfg(not(target_arch = "wasm32"))]
 mod export;
+#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+pub(crate) use export::write_texture;
 pub mod footprints;
 pub(crate) mod heroes;
 pub mod interpolation;

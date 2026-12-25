@@ -24,18 +24,11 @@ fn frame(app: &mut Application, ctx: &egui::Context, events: Vec<egui::Event>) -
     );
     if let Some(view) = &mut app.view {
         view.overlay.context = ctx.clone();
-        view.overlay.free_textures.clear();
-        for (id, delta) in &output.textures_delta.set {
-            view.overlay.renderer.update_texture(
-                &view.renderer.device,
-                &view.renderer.queue,
-                *id,
-                delta,
-            );
-        }
-        for id in &output.textures_delta.free {
-            view.overlay.renderer.free_texture(id);
-        }
+        view.renderer.update_overlay_textures(
+            &mut view.overlay.renderer,
+            &mut view.overlay.free_textures,
+            output.textures_delta.clone(),
+        );
     }
     if let Some(command) = command {
         app.apply_studio(command).unwrap();
@@ -467,7 +460,7 @@ fn studio_browser_and_tile_edit_regressions() {
     compare_full_rebuild(&mut app);
     capture(&mut app, &output, "edited-terrain");
     click(&mut app, &ctx, "Projects");
-    click(&mut app, &ctx, "Campaign maps · T1 / T2");
+    click(&mut app, &ctx, "Campaign maps · T1 / T2 / T3");
     click(&mut app, &ctx, "Browse / refresh connected discs");
     let stage = app
         .assets

@@ -222,7 +222,7 @@ impl Area {
 }
 
 impl Selector {
-    pub(crate) fn index(&self, point: [f32; 3]) -> usize {
+    pub fn index(&self, point: [f32; 3]) -> usize {
         map_index(self.stage, self.area.as_ref(), point)
     }
 }

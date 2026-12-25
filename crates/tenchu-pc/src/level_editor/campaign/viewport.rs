@@ -33,13 +33,28 @@ impl Editor {
         let Some(cache) = &self.campaign_cache else {
             return;
         };
+        let polygon = |key: [usize; 2], node: Node| {
+            if let Some(imported) = &cache.imported {
+                let [a, b, c] = imported.triangles[key[1]]
+                    .points
+                    .map(|v| Vec3::from(v) * 10.);
+                [a, b, c, c]
+            } else {
+                corners(node, t2)
+            }
+        };
         let mut minimum = Vec3::splat(f32::INFINITY);
         let mut maximum = Vec3::splat(f32::NEG_INFINITY);
-        for &node in cache.nodes.values() {
-            for point in corners(node, t2) {
-                minimum = minimum.min(point);
-                maximum = maximum.max(point);
+        if self.grid {
+            for (&key, &node) in &cache.nodes {
+                for point in polygon(key, node) {
+                    minimum = minimum.min(point);
+                    maximum = maximum.max(point);
+                }
             }
+        } else {
+            minimum = Vec3::ZERO;
+            maximum = Vec3::ZERO;
         }
         let center = (minimum + maximum) * 0.5;
         let extent = (maximum - minimum).max(Vec3::splat(1000.0));
@@ -93,17 +108,28 @@ impl Editor {
             }
         });
         let mut nearest: Option<(f32, [usize; 2], Vec3)> = None;
+        // Only the terrain tool needs a collision selection. A full stage
+        // can contain hundreds of thousands of triangles.
+        let pick = ray.filter(|_| {
+            self.panel == Panel::Terrain
+                && (cache.imported.is_some() || self.grid || self.campaign_pick_collision)
+        });
+        let edits: BTreeMap<_, _> = campaign
+            .terrain
+            .iter()
+            .map(|edit| (edit.key, edit.node))
+            .collect();
+        let visible = |key| self.panel == Panel::Terrain && self.campaign_surface == Some(key);
         for (&key, &source) in &cache.nodes {
-            let node = campaign
-                .terrain
-                .iter()
-                .find(|e| e.key == key)
-                .map_or(source, |e| e.node);
-            let quad = corners(node, t2);
-            if let Some((origin, direction)) =
-                ray.filter(|_| self.grid || self.campaign_pick_collision)
-            {
-                for triangle in [[0, 1, 2], [0, 2, 3]] {
+            let selected = visible(key);
+            if !(pick.is_some() || self.grid || selected && self.guides) {
+                continue;
+            }
+            let node = edits.get(&key).copied().unwrap_or(source);
+            let quad = polygon(key, node);
+            if let Some((origin, direction)) = pick {
+                let count = if cache.imported.is_some() { 1 } else { 2 };
+                for triangle in [[0, 1, 2], [0, 2, 3]].into_iter().take(count) {
                     if let Some(distance) = crate::debug::terrain::triangle(
                         origin,
                         direction,
@@ -114,10 +140,13 @@ impl Editor {
                     }
                 }
             }
-            let selected = self.panel == Panel::Terrain && self.campaign_surface == Some(key);
             if self.grid || selected && self.guides {
-                let points: Vec<_> = quad.into_iter().filter_map(project).collect();
-                if points.len() == 4 {
+                let count = if cache.imported.is_some() { 3 } else { 4 };
+                let points: Vec<_> = quad.into_iter().take(count).filter_map(project).collect();
+                if points.len() == count {
+                    if self.grid && !egui::Rect::from_points(&points).intersects(rect) {
+                        continue;
+                    }
                     if self.grid {
                         painter.add(egui::Shape::convex_polygon(
                             points.clone(),
@@ -145,23 +174,20 @@ impl Editor {
                 }
             }
         }
-        let visible_hit =
-            if self.panel == Panel::Terrain && !self.grid && !self.campaign_pick_collision {
-                ray.and_then(|(origin, direction)| self.campaign_mesh.pick(origin, direction))
-            } else {
-                None
-            };
+        let visible_hit = if cache.imported.is_none()
+            && self.panel == Panel::Terrain
+            && !self.grid
+            && !self.campaign_pick_collision
+        {
+            ray.and_then(|(origin, direction)| self.campaign_mesh.pick(origin, direction))
+        } else {
+            None
+        };
         if let Some(hit) = &visible_hit {
-            let nodes = cache.nodes.iter().map(|(&key, &node)| {
-                (
-                    key,
-                    campaign
-                        .terrain
-                        .iter()
-                        .find(|e| e.key == key)
-                        .map_or(node, |e| e.node),
-                )
-            });
+            let nodes = cache
+                .nodes
+                .iter()
+                .map(|(&key, &node)| (key, edits.get(&key).copied().unwrap_or(node)));
             nearest =
                 super::picking::surface(hit, nodes, t2).map(|key| (hit.distance, key, hit.point));
             if self.guides {

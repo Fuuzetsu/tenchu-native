@@ -27,6 +27,16 @@ pub struct Chunk {
 
 impl Scene {
     const ARENA: u32 = u32::MAX;
+    pub const STUDIO: u8 = u8::MAX;
+
+    pub fn studio(area: super::stages::Area) -> Result<Self> {
+        let stage = Stage {
+            id: Self::STUDIO,
+            areas: vec![area],
+            regions: vec![],
+        };
+        Self::build(&stage, 0, &[Layer { area: 0, kind: 0 }])
+    }
 
     pub fn new(stage: &Stage, region: usize) -> Result<Self> {
         let region = stage.regions.get(region).ok_or("Missing stage region")?;
@@ -68,6 +78,7 @@ impl Scene {
             mesh_collision: false,
         };
         let mut chunks = BTreeMap::<[i16; 3], Vec<Triangle>>::new();
+        let mut count = 0;
         let mut shared = std::collections::HashMap::new();
         for layer in layers {
             let area = &stage.areas[layer.area];
@@ -156,6 +167,12 @@ impl Scene {
                             out.bounds[axis] = out.bounds[axis].min(value);
                             out.bounds[axis + 2] = out.bounds[axis + 2].max(value);
                         }
+                    }
+                    count += 1;
+                    if stage.id == Self::STUDIO && count > 500_000 {
+                        return Err(
+                            "Art OBJ exceeds 500,000 triangles after splitting long edges".into(),
+                        );
                     }
                     triangle.texture += base;
                     chunks

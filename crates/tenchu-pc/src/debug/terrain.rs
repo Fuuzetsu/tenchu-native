@@ -10,23 +10,58 @@ pub struct Surface {
     pub color: [f32; 3],
 }
 
+fn color(node: Node) -> [f32; 3] {
+    [
+        (0x200, [1.0, 0.18, 0.3]),
+        (0x100, [1.0, 0.48, 0.16]),
+        (4, [0.12, 0.57, 1.0]),
+        (8, [0.24, 0.86, 0.94]),
+        (2, [0.74, 0.35, 1.0]),
+        (0, [0.23, 0.84, 0.65]),
+    ]
+    .into_iter()
+    .find(|(mask, _)| *mask == 0 || node.attributes & mask != 0)
+    .unwrap()
+    .1
+}
+
+impl Surface {
+    pub(crate) fn from_triangle(node: Node, points: [[f32; 3]; 3]) -> Self {
+        let [a, b, c] = points.map(|p| Vec3::from(p) * 10.);
+        Self {
+            node,
+            corners: [a, b, c, c],
+            color: color(node),
+        }
+    }
+}
+
 pub fn surfaces(map: &AreaMap) -> Result<Vec<Surface>> {
     let mut surfaces = Vec::new();
+    // A triangle can appear in many grid cells. Emit the actual face once,
+    // instead of subdividing its bounding box in every cell it touches.
+    let mut included = map
+        .darkness
+        .as_ref()
+        .map(|d| vec![false; d.source.triangles.len()]);
     for row in &map.rows {
         for i in 0..row.count {
-            let node = map.node(row.list + i * 16)?;
-            let color = [
-                (0x200, [1.0, 0.18, 0.3]),
-                (0x100, [1.0, 0.48, 0.16]),
-                (4, [0.12, 0.57, 1.0]),
-                (8, [0.24, 0.86, 0.94]),
-                (2, [0.74, 0.35, 1.0]),
-                (0, [0.23, 0.84, 0.65]),
-            ]
-            .into_iter()
-            .find(|(mask, _)| *mask == 0 || node.attributes & mask != 0)
-            .unwrap()
-            .1;
+            let offset = row.list + i * 16;
+            let node = map.node(offset)?;
+            if let (Some(source), Some(included)) = (&map.darkness, &mut included)
+                && let Some(tenchu_assets::darkness::terrain::Surface::Plane(index)) =
+                    source.surfaces.get(&offset)
+            {
+                if !included[*index] {
+                    included[*index] = true;
+                    surfaces.push(Surface::from_triangle(
+                        node,
+                        source.source.triangles[*index].points,
+                    ));
+                }
+                continue;
+            }
+            let color = color(node);
             let [x1, z1, x2, z2] = node.bounds.map(f32::from);
             let sx = x2 - x1 + 1.0;
             let sz = z2 - z1 + 1.0;
@@ -98,6 +133,11 @@ pub fn pick(
                     let mut point = (origin + direction * distance)
                         .to_array()
                         .map(|v| v.round() as i32);
+                    if s.corners[2] == s.corners[3] {
+                        // A triangle can slope along both axes. Its hit already
+                        // has the right Y. A grid node's slope is only one axis.
+                        return (s.node.attributes & 2 == 0).then_some((distance, point));
+                    }
                     if !s.node.contains(point[0] / 10, point[2] / 10) {
                         return None;
                     }

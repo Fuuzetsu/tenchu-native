@@ -30,6 +30,9 @@ pub(super) fn level(
             continue;
         }
         selected = Some((at, height, node.attributes));
+        if node.attributes & 0x2000 != 0 {
+            break;
+        }
     }
     let Some((area, height, attributes)) = selected else {
         return Ok(NONE);

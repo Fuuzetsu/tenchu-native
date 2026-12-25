@@ -65,13 +65,14 @@ pub fn decode(text: &str) -> Result<Vec<Triangle>> {
                 );
             }
             "usemtl" => {
-                if fields.len() != 2 {
+                let name = text.split('#').next().unwrap().trim_start()[command.len()..].trim();
+                if name.is_empty() || name.len() > 256 {
                     return Err(invalid());
                 }
-                material = fields[1].to_owned();
+                material = name.to_owned();
             }
             "f" => {
-                if fields.len() != 4 {
+                if !(4..=5).contains(&fields.len()) {
                     return Err(format!(
                         "OBJ line {}: triangulate faces before exporting",
                         line + 1
@@ -109,10 +110,12 @@ pub fn decode(text: &str) -> Result<Vec<Triangle>> {
                         normal,
                     })
                 };
-                triangles.push(Triangle {
-                    corners: [corner(fields[1])?, corner(fields[2])?, corner(fields[3])?],
-                    material: material.clone(),
-                });
+                for pair in fields[2..].windows(2) {
+                    triangles.push(Triangle {
+                        corners: [corner(fields[1])?, corner(pair[0])?, corner(pair[1])?],
+                        material: material.clone(),
+                    });
+                }
                 if triangles.len() > 500_000 {
                     return Err("OBJ exceeds 500,000 triangles".into());
                 }

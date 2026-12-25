@@ -36,8 +36,45 @@ fn bounds(points: &[[f32; 3]]) -> [f32; 4] {
 }
 
 pub fn build(source: Collision, bounds: [f32; 4]) -> Result<AreaMap> {
+    indexed(source, bounds, false)
+}
+
+/// Studio supplies triangles in centimetres with Gaisen attributes in
+/// the low word. There is no height field underneath holes in the OBJ.
+pub fn studio(triangles: Vec<Triangle>) -> Result<AreaMap> {
+    let mut rect = [
+        f32::INFINITY,
+        f32::INFINITY,
+        f32::NEG_INFINITY,
+        f32::NEG_INFINITY,
+    ];
+    for t in &triangles {
+        let part = bounds(&t.points);
+        for i in 0..2 {
+            rect[i] = rect[i].min(part[i]);
+            rect[i + 2] = rect[i + 2].max(part[i + 2]);
+        }
+    }
+    if !triangles
+        .iter()
+        .any(|t| t.attributes & 0x20000 != 0 && t.attributes & 2 == 0)
+    {
+        return Err("Collision OBJ needs a walkable floor".into());
+    }
+    indexed(
+        Collision {
+            triangles,
+            grounds: Vec::new(),
+            selector: Default::default(),
+        },
+        rect,
+        true,
+    )
+}
+
+fn indexed(source: Collision, bounds: [f32; 4], studio: bool) -> Result<AreaMap> {
     let bounds = bounds.map(|v| v.clamp(f32::from(i16::MIN), f32::from(i16::MAX - 1)));
-    let origin = [bounds[0].floor() as i32, bounds[1].floor() as i32];
+    let mut origin = [bounds[0].floor() as i32, bounds[1].floor() as i32];
     let end = [bounds[2].ceil() as i32, bounds[3].ceil() as i32];
     let size = (0..2)
         .map(|axis| (end[axis] - origin[axis] + 1 + 63) / 64)
@@ -48,6 +85,12 @@ pub fn build(source: Collision, bounds: [f32; 4]) -> Result<AreaMap> {
         std::array::from_fn(|i| ((end[i] - origin[i] + 1).max(1) as usize).div_ceil(size as usize));
     if dimensions.iter().any(|&n| n > 64) {
         return Err("Stage region exceeds the collision grid".into());
+    }
+    if studio {
+        // Keep the final, padded grid cell inside the signed coordinate range.
+        for i in 0..2 {
+            origin[i] = origin[i].min(i32::from(i16::MAX) + 1 - dimensions[i] as i32 * size);
+        }
     }
     let grid = Grid {
         origin: [
@@ -60,6 +103,7 @@ pub fn build(source: Collision, bounds: [f32; 4]) -> Result<AreaMap> {
     let mut cells = vec![Vec::new(); dimensions[0] * dimensions[1]];
     let mut surfaces = vec![Vec::new(); cells.len()];
     let mut walls = vec![Vec::new(); cells.len()];
+    let mut references = 0;
     for (index, triangle) in source.triangles.iter().enumerate() {
         let rect = self::bounds(&triangle.points);
         if rect[0] > bounds[2] || rect[2] < bounds[0] || rect[1] > bounds[3] || rect[3] < bounds[1]
@@ -97,7 +141,9 @@ pub fn build(source: Collision, bounds: [f32; 4]) -> Result<AreaMap> {
                     .fold(f32::INFINITY, f32::min))
             .ceil() as i16,
             bounds: rect.map(|v| v as i16),
-            attributes: if triangle.normal[1] < 0.0 {
+            attributes: if studio {
+                triangle.attributes as u16
+            } else if triangle.normal[1] < 0.0 {
                 2
             } else if triangle.normal[1] < 0.999 {
                 0x4081
@@ -112,6 +158,12 @@ pub fn build(source: Collision, bounds: [f32; 4]) -> Result<AreaMap> {
         };
         for z in range(1, 0)..=range(1, 2) {
             for x in range(0, 0)..=range(0, 2) {
+                references += 1;
+                if studio && references > 1_000_000 {
+                    return Err(
+                        "Collision OBJ spans too many cells. Simplify overlapping surfaces".into(),
+                    );
+                }
                 let cell = z * dimensions[0] + x;
                 if triangle.attributes & 0x840000 != 0 {
                     walls[cell].push(index);
@@ -123,29 +175,31 @@ pub fn build(source: Collision, bounds: [f32; 4]) -> Result<AreaMap> {
             }
         }
     }
-    for (i, nodes) in cells.iter_mut().enumerate() {
-        let x = origin[0] + (i % dimensions[0]) as i32 * size;
-        let z = origin[1] + (i / dimensions[0]) as i32 * size;
-        let rect = [
-            x,
-            z,
-            (x + size - 1).min(i32::from(i16::MAX - 1)),
-            (z + size - 1).min(i32::from(i16::MAX - 1)),
-        ];
-        if rect
-            .iter()
-            .any(|&n| n < i32::from(i16::MIN) || n >= i32::from(i16::MAX))
-        {
-            return Err("Stage ground exceeds native coordinate range".into());
+    if !studio {
+        for (i, nodes) in cells.iter_mut().enumerate() {
+            let x = origin[0] + (i % dimensions[0]) as i32 * size;
+            let z = origin[1] + (i / dimensions[0]) as i32 * size;
+            let rect = [
+                x,
+                z,
+                (x + size - 1).min(i32::from(i16::MAX - 1)),
+                (z + size - 1).min(i32::from(i16::MAX - 1)),
+            ];
+            if rect
+                .iter()
+                .any(|&n| n < i32::from(i16::MIN) || n >= i32::from(i16::MAX))
+            {
+                return Err("Stage ground exceeds native coordinate range".into());
+            }
+            nodes.push(Node {
+                y: 0,
+                dy: 0,
+                bounds: rect.map(|n| n as i16),
+                attributes: 0x4081,
+                division: u16::MAX,
+            });
+            surfaces[i].push(Surface::Ground);
         }
-        nodes.push(Node {
-            y: 0,
-            dy: 0,
-            bounds: rect.map(|n| n as i16),
-            attributes: 0x4081,
-            division: u16::MAX,
-        });
-        surfaces[i].push(Surface::Ground);
     }
     let mut map = AreaMap::from_grid(grid, cells)?;
     let mut lookup = BTreeMap::new();

@@ -51,7 +51,12 @@ fn prepare(directory: &Path) -> Result<()> {
     Ok(())
 }
 
-fn write_texture(directory: &Path, id: &str, [width, height]: [u32; 2], rgba: &[u8]) -> Result<()> {
+pub(crate) fn write_texture(
+    directory: &Path,
+    id: &str,
+    [width, height]: [u32; 2],
+    rgba: &[u8],
+) -> Result<()> {
     let file = fs::File::create_new(directory.join("textures").join(format!("{id}.png")))
         .map_err(|e| e.to_string())?;
     let mut encoder = png::Encoder::new(BufWriter::new(file), width, height);

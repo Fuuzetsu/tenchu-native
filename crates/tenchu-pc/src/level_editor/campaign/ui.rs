@@ -6,7 +6,7 @@ impl Editor {
         ui: &mut egui::Ui,
         assets: &GameAssets<DiscSource>,
     ) {
-        ui.collapsing("Campaign maps · T1 / T2", |ui| {
+        ui.collapsing("Campaign maps · T1 / T2 / T3", |ui| {
             ui.small("Open a disc map as an editable Studio project, including its terrain. The original disc stays unchanged.");
             if self.campaign_sources.is_empty() {
                 match campaign_sources(assets) { Ok(sources) => self.campaign_sources = sources, Err(error) => self.notice = error }
@@ -27,24 +27,32 @@ impl Editor {
                     Err(error) => self.notice = format!("Could not open campaign map: {error}"),
                 }
             }
-            ui.small("T2 maps need the matching connected disc edition. Campaign projects use Gaisen playtests and Studio events; retail scripts, cutscenes and T2 dynamic scenery are not imported.");
+            ui.small("Connect the matching T2 or T3 edition. Maps use Gaisen playtests and Studio events. T3 opens with sandbox guards. Retail scripts, cutscenes and dynamic scenery stay on disc.");
         });
     }
 
     pub(in crate::level_editor) fn campaign_terrain(&mut self, ui: &mut egui::Ui) {
         ui.heading("Campaign terrain");
-        ui.small("Click terrain in 3D, including walls. A wall selects its collision column; elevation and ramps edit the top of that column. The source footprint stays fixed.");
-        ui.horizontal_wrapped(|ui| {
-            ui.label("Pick");
-            ui.selectable_value(&mut self.campaign_pick_collision, false, "Visible terrain");
-            ui.selectable_value(
-                &mut self.campaign_pick_collision,
-                true,
-                "Collision surfaces",
-            );
-        });
-        if self.campaign_pick_collision || self.grid {
-            ui.small("Collision picking also selects invisible and cut surfaces, so you can restore them.");
+        let mesh = self
+            .campaign_cache
+            .as_ref()
+            .is_some_and(|c| c.imported.is_some());
+        if mesh {
+            ui.small("Click a collision triangle to edit its attributes. Edit the mesh in your modelling program and reimport to move vertices.");
+        } else {
+            ui.small("Click terrain in 3D, including walls. A wall selects its collision column; elevation and ramps edit the top of that column. The source footprint stays fixed.");
+            ui.horizontal_wrapped(|ui| {
+                ui.label("Pick");
+                ui.selectable_value(&mut self.campaign_pick_collision, false, "Visible terrain");
+                ui.selectable_value(
+                    &mut self.campaign_pick_collision,
+                    true,
+                    "Collision surfaces",
+                );
+            });
+            if self.campaign_pick_collision || self.grid {
+                ui.small("Collision picking also selects invisible and cut surfaces, so you can restore them.");
+            }
         }
         if let Some(campaign) = &self.project.campaign {
             egui::CollapsingHeader::new(format!("Edited surfaces · {}", campaign.terrain.len()))
@@ -80,7 +88,7 @@ impl Editor {
                 key,
                 original,
                 node: original,
-                geometry: true,
+                geometry: !mesh,
             });
         let before = edit.clone();
         ui.separator();
@@ -93,118 +101,127 @@ impl Editor {
             f32::from(original.bounds[3]) / 100.0
         ));
         let t2 = campaign.source.t2();
-        let mut elevation = -f32::from(edit.node.y) / 100.0;
-        let mut rise = -f32::from(edit.node.dy) / 100.0;
-        let mut slope = match (t2, edit.node.attributes & 0xc000) {
-            (false, 0x4000) | (true, 0x8000) => 1,
-            (false, 0x8000) | (true, 0xc000) => 2,
-            _ => 0,
-        };
-        egui::Grid::new("campaign-terrain-fields")
-            .num_columns(2)
-            .spacing([12.0, 10.0])
-            .show(ui, |ui| {
-                ui.label("Elevation");
-                if ui
-                    .add(
-                        egui::DragValue::new(&mut elevation)
-                            .speed(0.1)
-                            .range(-300.0..=300.0)
-                            .suffix(" m"),
-                    )
-                    .changed()
-                {
-                    edit.node.y = (-elevation * 100.0).round() as i16;
-                }
-                ui.end_row();
-                ui.label("Shape");
-                egui::ComboBox::from_id_salt("campaign-slope")
-                    .selected_text(["Flat", "Ramp along X", "Ramp along Z"][slope])
-                    .show_ui(ui, |ui| {
-                        for (i, label) in
-                            ["Flat", "Ramp along X", "Ramp along Z"].iter().enumerate()
-                        {
-                            if ui.selectable_value(&mut slope, i, *label).changed() {
-                                edit.node.attributes = (edit.node.attributes & !0xc000)
-                                    | match (t2, i) {
-                                        (_, 0) => 0,
-                                        (false, 1) => 0x4000,
-                                        (false, 2) | (true, 1) => 0x8000,
-                                        _ => 0xc000,
-                                    };
-                                if i == 0 {
-                                    edit.node.dy = 0;
-                                }
-                            }
-                        }
-                    });
-                ui.end_row();
-                ui.label("Ramp rise");
-                if ui
-                    .add_enabled(
-                        slope != 0,
-                        egui::DragValue::new(&mut rise)
-                            .speed(0.1)
-                            .range(-20.0..=20.0)
-                            .suffix(" m"),
-                    )
-                    .changed()
-                {
-                    edit.node.dy = (-rise * 100.0).round() as i16;
-                }
-                ui.end_row();
-            });
-        ui.horizontal(|ui| {
-            if ui.button("Raise 0.5 m").clicked() {
-                edit.node.y = edit.node.y.saturating_sub(50).max(-30000);
-            }
-            if ui.button("Lower 0.5 m").clicked() {
-                edit.node.y = edit.node.y.saturating_add(50).min(30000);
-            }
-        });
-        ui.checkbox(&mut edit.geometry, "Move visible terrain with collision");
-        ui.checkbox(
-            &mut self.campaign_follow_terrain,
-            "Keep characters / source props on surface",
-        );
-        ui.small("Clear this for invisible collision surfaces. Raised sections gain side walls using the source material.");
-        ui.separator();
-        ui.label("Solid area · click quarters to cut / restore");
-        egui::Grid::new("campaign-quarters")
-            .spacing([4.0, 4.0])
-            .show(ui, |ui| {
-                for z in 0..4 {
-                    for x in 0..4 {
-                        let bit = 1 << (z * 4 + x);
-                        if ui
-                            .add_enabled(
-                                !edit.geometry || original.division & bit != 0,
-                                egui::Button::new(if edit.node.division & bit != 0 {
-                                    "Solid"
-                                } else {
-                                    "Hole"
-                                })
-                                .selected(edit.node.division & bit != 0)
-                                .min_size(egui::vec2(42.0, 28.0)),
-                            )
-                            .clicked()
-                        {
-                            edit.node.division ^= bit;
-                        }
+        if !mesh {
+            let mut elevation = -f32::from(edit.node.y) / 100.0;
+            let mut rise = -f32::from(edit.node.dy) / 100.0;
+            let mut slope = match (t2, edit.node.attributes & 0xc000) {
+                (false, 0x4000) | (true, 0x8000) => 1,
+                (false, 0x8000) | (true, 0xc000) => 2,
+                _ => 0,
+            };
+            egui::Grid::new("campaign-terrain-fields")
+                .num_columns(2)
+                .spacing([12.0, 10.0])
+                .show(ui, |ui| {
+                    ui.label("Elevation");
+                    if ui
+                        .add(
+                            egui::DragValue::new(&mut elevation)
+                                .speed(0.1)
+                                .range(-300.0..=300.0)
+                                .suffix(" m"),
+                        )
+                        .changed()
+                    {
+                        edit.node.y = (-elevation * 100.0).round() as i16;
                     }
                     ui.end_row();
+                    ui.label("Shape");
+                    egui::ComboBox::from_id_salt("campaign-slope")
+                        .selected_text(["Flat", "Ramp along X", "Ramp along Z"][slope])
+                        .show_ui(ui, |ui| {
+                            for (i, label) in
+                                ["Flat", "Ramp along X", "Ramp along Z"].iter().enumerate()
+                            {
+                                if ui.selectable_value(&mut slope, i, *label).changed() {
+                                    edit.node.attributes = (edit.node.attributes & !0xc000)
+                                        | match (t2, i) {
+                                            (_, 0) => 0,
+                                            (false, 1) => 0x4000,
+                                            (false, 2) | (true, 1) => 0x8000,
+                                            _ => 0xc000,
+                                        };
+                                    if i == 0 {
+                                        edit.node.dy = 0;
+                                    }
+                                }
+                            }
+                        });
+                    ui.end_row();
+                    ui.label("Ramp rise");
+                    if ui
+                        .add_enabled(
+                            slope != 0,
+                            egui::DragValue::new(&mut rise)
+                                .speed(0.1)
+                                .range(-20.0..=20.0)
+                                .suffix(" m"),
+                        )
+                        .changed()
+                    {
+                        edit.node.dy = (-rise * 100.0).round() as i16;
+                    }
+                    ui.end_row();
+                });
+            ui.horizontal(|ui| {
+                if ui.button("Raise 0.5 m").clicked() {
+                    edit.node.y = edit.node.y.saturating_sub(50).max(-30000);
+                }
+                if ui.button("Lower 0.5 m").clicked() {
+                    edit.node.y = edit.node.y.saturating_add(50).min(30000);
                 }
             });
-        ui.horizontal(|ui| {
-            if ui.button("Cut whole surface").clicked() {
-                edit.node.division = 0;
-            }
-            if ui.button("Restore solid area").clicked() {
-                edit.node.division = original.division;
-            }
-        });
-        super::attributes::show(ui, &mut edit.node.attributes, t2);
-        if ui.button("Restore this surface from disc").clicked() {
+            ui.checkbox(&mut edit.geometry, "Move visible terrain with collision");
+            ui.checkbox(
+                &mut self.campaign_follow_terrain,
+                "Keep characters / source props on surface",
+            );
+            ui.small("Clear this for invisible collision surfaces. Raised sections gain side walls using the source material.");
+            ui.separator();
+            ui.label("Solid area · click quarters to cut / restore");
+            egui::Grid::new("campaign-quarters")
+                .spacing([4.0, 4.0])
+                .show(ui, |ui| {
+                    for z in 0..4 {
+                        for x in 0..4 {
+                            let bit = 1 << (z * 4 + x);
+                            if ui
+                                .add_enabled(
+                                    !edit.geometry || original.division & bit != 0,
+                                    egui::Button::new(if edit.node.division & bit != 0 {
+                                        "Solid"
+                                    } else {
+                                        "Hole"
+                                    })
+                                    .selected(edit.node.division & bit != 0)
+                                    .min_size(egui::vec2(42.0, 28.0)),
+                                )
+                                .clicked()
+                            {
+                                edit.node.division ^= bit;
+                            }
+                        }
+                        ui.end_row();
+                    }
+                });
+            ui.horizontal(|ui| {
+                if ui.button("Cut whole surface").clicked() {
+                    edit.node.division = 0;
+                }
+                if ui.button("Restore solid area").clicked() {
+                    edit.node.division = original.division;
+                }
+            });
+        }
+        super::attributes::show(ui, &mut edit.node.attributes, t2, mesh);
+        if ui
+            .button(if mesh {
+                "Restore original flags"
+            } else {
+                "Restore this surface from disc"
+            })
+            .clicked()
+        {
             edit.node = original;
             campaign.edit_surface(edit, self.campaign_follow_terrain);
         } else if edit != before {
@@ -569,7 +586,7 @@ fn facing(ui: &mut egui::Ui, value: &mut i16) {
     );
 }
 
-fn campaign_sources(assets: &GameAssets<DiscSource>) -> Result<Vec<(Source, String)>> {
+pub(super) fn campaign_sources(assets: &GameAssets<DiscSource>) -> Result<Vec<(Source, String)>> {
     let mut out = vec![];
     for stage in assets.stages()? {
         for layout in 1..=3 {
@@ -596,6 +613,20 @@ fn campaign_sources(assets: &GameAssets<DiscSource>) -> Result<Vec<(Source, Stri
                 map: layout.map,
                 sequence: layout.sequence,
                 edition,
+            };
+            out.push((source.clone(), source.label()));
+        }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    for (edition, path) in crate::darkness::known_discs()
+        .into_iter()
+        .filter(|(_, p)| p.exists())
+    {
+        let disc = crate::source::open_disc(&path)?;
+        for stage in tenchu_assets::darkness::stages::available(&disc) {
+            let source = Source::Tenchu3 {
+                stage,
+                xbox: edition == crate::darkness::Edition::Xbox,
             };
             out.push((source.clone(), source.label()));
         }

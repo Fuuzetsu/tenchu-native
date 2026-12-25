@@ -43,7 +43,7 @@ pub struct Asset {
 }
 
 #[derive(Clone)]
-struct Payload(Arc<Contents>);
+pub(super) struct Payload(Arc<Contents>);
 
 struct Contents {
     bytes: Arc<[u8]>,
@@ -91,7 +91,11 @@ impl<'de> Deserialize<'de> for Payload {
 }
 
 impl Payload {
-    fn new(bytes: Vec<u8>) -> Result<Self> {
+    pub(super) fn bytes(&self) -> &[u8] {
+        &self.0.bytes
+    }
+
+    pub(super) fn new(bytes: Vec<u8>) -> Result<Self> {
         if bytes.is_empty() || bytes.len() > FILE_LIMIT {
             return Err("Custom assets must contain 1 byte to 32 MiB".into());
         }

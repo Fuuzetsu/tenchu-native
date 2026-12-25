@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.76.0 — 2026-12-25
+
 - **Return from Darkness → F6 → Custom waves** lets you build a mission in
   the five-round arena. Choose 1–60 waves, up to six enemies per wave and
   120 enemies total. Mix 21 enemy types, repeat opponents, set individual HP

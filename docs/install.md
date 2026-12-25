@@ -1,5 +1,8 @@
 # Install, update and enable HD artwork
 
+For **PlayStation Vita** homebrew, follow the [VPK and disc setup guide](vita.md).
+Vita supports Shinobi Gaisen with the raw Track 1 BIN and uses its own launcher.
+
 ## First run
 
 1. Open the [latest versioned release](https://github.com/Fuuzetsu/tenchu-native/releases/latest)

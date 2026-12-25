@@ -180,6 +180,42 @@ pub enum Graphic {
     },
 }
 
+impl Graphic {
+    /// Mission image, PS1 blend mode and bottom alignment for the original sprite.
+    pub fn material(&self) -> (Option<usize>, u8, bool) {
+        match *self {
+            Graphic::Sprite { image, blend } => (Some(usize::from(image)), blend, false),
+            Graphic::Explosion(index) => (Some(7 + usize::from(index)), 2, false),
+            Graphic::Smoke(index) => (Some([6, 58][usize::from(index)]), 2, false),
+            Graphic::Splash => (Some(14), 2, true),
+            Graphic::Bleed | Graphic::GunBleed => (None, 0, false),
+            Graphic::Flash(index) => (Some(40 + index as usize), 2, false),
+            Graphic::TimedBlood { sprite, .. } => {
+                (Some([0, 2, 4, 56][usize::from(sprite)]), 5, false)
+            }
+            Graphic::Impact(index) | Graphic::GunImpact(index) => {
+                (Some([15, 11, 12, 59, 60][usize::from(index)]), 2, false)
+            }
+            Graphic::Blood {
+                sprite,
+                stain,
+                fading,
+                ..
+            } => (
+                Some([0, 2, 4, 56][usize::from(sprite)] + usize::from(stain)),
+                if stain {
+                    3
+                } else if fading {
+                    2
+                } else {
+                    0
+                },
+                false,
+            ),
+        }
+    }
+}
+
 pub fn blood_opacity(tick: u64, started: u64, ticks: u16) -> f32 {
     let age = tick.saturating_sub(started);
     if ticks == 0 || age >= u64::from(ticks) {

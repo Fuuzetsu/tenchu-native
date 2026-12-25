@@ -93,6 +93,22 @@ impl Game {
         Self::with_random(mission, executable, character, Random::new(seed))
     }
 
+    pub fn equipped(
+        mission: MissionAssets,
+        executable: &Executable,
+        character: i16,
+        seed: u32,
+        difficulty: crate::ai::Difficulty,
+        mut inventory: [u8; 20],
+    ) -> Result<Self> {
+        let mut game = Self::new(mission, executable, character, seed)?;
+        game.intelligence.difficulty = difficulty;
+        game.combat.armor = inventory[19] != 0;
+        inventory[19] = 0;
+        game.roster.get_mut(game.player_id).inventory[..20].copy_from_slice(&inventory);
+        Ok(game)
+    }
+
     pub fn with_random(
         mut mission: MissionAssets,
         executable: &Executable,

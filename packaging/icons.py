@@ -40,6 +40,19 @@ def generate(source, destination):
     png("web/icon-192.png", 192)
     png("web/icon-512.png", 512)
 
+    vita = destination / "vita"
+    live = vita / "livearea/contents"
+    live.mkdir(parents=True)
+    render(128).quantize(256).save(vita / "icon0.png")
+    gate = Image.new("RGBA", (280, 158), "#f5f2e9")
+    gate.alpha_composite(render(146), (67, 6))
+    gate.quantize(256).save(live / "startup.png")
+    background = Image.new("RGBA", (840, 500), "#0e1118")
+    seal = render(576)
+    seal.putalpha(seal.getchannel("A").point(lambda a: a // 3))
+    background.alpha_composite(seal, (-105, -45))
+    background.quantize(256).save(live / "bg.png")
+
     android = destination / "android"
     for density, size in [("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)]:
         png(f"android/mipmap-{density}/ic_launcher.png", size)

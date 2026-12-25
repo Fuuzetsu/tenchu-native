@@ -14,9 +14,10 @@ game you want to play. The launcher remembers your selection on desktop.
 
 Keep PlayStation **.cue** files with their referenced **.bin** files.
 No PlayStation BIOS is needed. Original game data is not included.
-The browser build supports Shinobi Gaisen.
+The browser and [experimental PlayStation Vita build](docs/vita.md) support
+Shinobi Gaisen. Vita opens directly at mission selection.
 
-Shinobi Gaisen includes all ten missions, training, the original menus,
+On desktop and Android, Shinobi Gaisen includes all ten missions, training, the original menus,
 endings and the mission editor. Japanese Tenchu 2 has its own native
 campaign. See [supported features and remaining limits](docs/tenchu2-native.md).
 
@@ -31,7 +32,7 @@ Open [Releases](https://github.com/Fuuzetsu/tenchu-native/releases).
 Choose a versioned release for normal play, or
 [HEAD (development)](https://github.com/Fuuzetsu/tenchu-native/releases/tag/head)
 for the latest successful `master` build. Download your platform's archive under
-**Assets** and extract it completely.
+**Assets**. Extract desktop and browser archives completely.
 The [workflow](.github/workflows/build.yml) publishes version tags and refreshes
 HEAD on `master`; release downloads do not have the Actions artifact expiry.
 [What's changed](CHANGELOG.md).
@@ -49,6 +50,7 @@ automatically in their previous directories. [Upgrade details](docs/install.md#t
 | Linux Intel/AMD | `tenchu-linux-x86_64.tar.gz` | Run `./tenchu-native`; keep the whole extracted directory together. |
 | Linux ARM64 | `tenchu-linux-aarch64.tar.gz` | Same as Linux above. |
 | Android ARM64 (9+) | `tenchu-android-arm64.apk` | Install the APK, then import your disc folder and optional HD pack. [Android guide](docs/android.md). |
+| PlayStation Vita (experimental) | `tenchu-vita.vpk` | Install the VPK and copy Gaisen Track 1 to `ux0:data/tenchu/gaisen.bin`. [Vita guide](docs/vita.md). |
 | Browser | `tenchu-wasm32.tar.gz` | Prepare your disc assets and serve the folder; see below. |
 | Apple Silicon Mac | Build from source below | A real Mac runtime test is still needed. |
 

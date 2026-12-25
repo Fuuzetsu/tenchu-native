@@ -18,6 +18,7 @@ __pycache__/
 !/crates/tenchu-assets/data/japanese-font/glyphs.bin
 *.[eE][xX][eE]
 *.[vV][oO][lL]
+*.[vV][pP][kK]
 *.trace
 *.State
 *.tstate

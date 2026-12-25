@@ -19,6 +19,7 @@ ARCHIVES = (
     "tenchu-windows-x86_64.zip",
     "tenchu-wasm32.tar.gz",
     "tenchu-android-arm64.apk",
+    "tenchu-vita.vpk",
     "tenchu-dependency-sources.tar.gz",
 )
 VERSION = r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-(?:alpha|beta|rc)\.[1-9][0-9]*)?"
@@ -69,7 +70,6 @@ def release_notes(root, ref):
     if re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
         github = f"https://github.com/{repository}"
         revision = ref.removeprefix("refs/tags/") if ref.startswith("refs/tags/") else "master"
-        body = body.replace("](docs/", f"]({github}/blob/{revision}/docs/")
 
     def label(pack):
         tag = pack["tag"]
@@ -79,7 +79,7 @@ def release_notes(root, ref):
         "\n\nBring your own disc. No original game assets are included.\n\n"
         "- **Return from Darkness** runs on its own with your full Xbox ISO or XISO (`41560026`). "
         "Start the story from the Xbox title or use F6 for practice. Xbox Live is offline.\n"
-        "- **Shinobi Gaisen** requires the SLPS-019.01 CUE and BIN files. "
+        "- **Shinobi Gaisen** uses the SLPS-019.01 CUE and BIN files on desktop and Android. "
         "Connect a Japanese Tenchu 2 disc for its campaign.\n\n"
         "Extract the complete desktop archive and launch `tenchu-native` (`tenchu-native.exe` on Windows). "
         "`tenchu-pc` remains available for existing shortcuts. "
@@ -87,6 +87,8 @@ def release_notes(root, ref):
         "or **Import disc folder** for Gaisen. "
         "The browser archive requires assets prepared with the matching native build and cannot load Xbox discs. "
         "Video export and browser preparation need FFmpeg.\n\n"
+        "On **PlayStation Vita** (experimental, Gaisen only), install `tenchu-vita.vpk` and copy "
+        "your raw Track 1 BIN to `ux0:data/tenchu/gaisen.bin`. [Vita setup and controls](docs/vita.md).\n\n"
         "SHA256SUMS verifies the downloads. Dependency sources are an optional separate download.\n"
         f"\nFor optional Gaisen artwork, download `tenchu-hd.tar.zst` from the separate {label(artwork[0])} release "
         "and place it beside the executable/launcher. Reuse it across game updates; "
@@ -104,12 +106,36 @@ def release_notes(root, ref):
             "is available through **F1 → Visual assets** or as `tenchu-rfd-hd.tar.zst`. "
             "You still need your Xbox game disc.\n"
         )
+    if github:
+        body = body.replace("](docs/", f"]({github}/blob/{revision}/docs/")
     return body
 
 
+def verify_vita(bundle):
+    required = {
+        "eboot.bin", "sce_sys/param.sfo", "sce_sys/icon0.png",
+        "sce_sys/livearea/contents/template.xml", "sce_sys/livearea/contents/bg.png",
+        "sce_sys/livearea/contents/startup.png", "licenses/pthread-embedded.tar.gz",
+        "assets/build-info.json",
+    }
+    files = bundle.namelist()
+    if not required.issubset(files) or len(files) != len(set(files)):
+        raise ValueError("Incomplete or ambiguous Vita package")
+    if any(p != "eboot.bin" and p.lower().endswith((".bin", ".cue", ".iso")) for p in files):
+        raise ValueError("Unexpected disc data in Vita package")
+    sfo = bundle.read("sce_sys/param.sfo")
+    if not sfo.startswith(b"\0PSF") or b"TNCH00001\0" not in sfo:
+        raise ValueError("Wrong Vita application ID or SFO")
+    with bundle.open("eboot.bin") as program:
+        if program.read(4) != b"SCE\0":
+            raise ValueError("Invalid Vita executable")
+
+
 def metadata(archive, filename):
-    if archive.suffix in (".zip", ".apk"):
+    if archive.suffix in (".zip", ".apk", ".vpk"):
         with zipfile.ZipFile(archive) as bundle:
+            if archive.suffix == ".vpk":
+                verify_vita(bundle)
             paths = [n for n in bundle.namelist() if n.count("/") == 1 and n.endswith(f"/{filename}")]
             if len(paths) != 1:
                 raise ValueError(f"Missing or ambiguous {filename} in {archive.name}")

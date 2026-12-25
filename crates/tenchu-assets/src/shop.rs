@@ -2,6 +2,30 @@ use crate::{Result, executable::Executable, i16_le, u32_le};
 
 pub const ITEMS: usize = 20;
 
+pub const ITEM_NAMES: [&str; 20] = [
+    "Grappling hook",
+    "Shuriken",
+    "Caltrops",
+    "Healing potion",
+    "Grenade",
+    "Smoke bomb",
+    "Mine",
+    "Poisoned rice",
+    "Colored rice",
+    "Sleeping gas",
+    "Resurrection",
+    "Disguise",
+    "Protection",
+    "Speed scroll",
+    "Decoy",
+    "Eight-way shuriken",
+    "Ninja dog",
+    "Fire-eater scroll",
+    "Ninja flute",
+    "Ninja armour",
+];
+pub const RANKS: [&str; 5] = ["Thug", "Novice", "Ninja", "Master Ninja", "Grand Master"];
+
 pub struct Shop {
     pub order: [usize; ITEMS - 1],
     pub positions: [[i16; 2]; ITEMS - 1],

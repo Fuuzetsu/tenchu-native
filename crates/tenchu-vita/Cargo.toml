@@ -1,0 +1,16 @@
+[package]
+name = "tenchu-vita"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+ab_glyph = "0.2.32"
+glam.workspace = true
+tenchu-assets.workspace = true
+tenchu-core.workspace = true
+tenchu-audio.workspace = true
+
+[dev-dependencies]
+png.workspace = true

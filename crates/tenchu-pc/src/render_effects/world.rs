@@ -3,37 +3,6 @@ use crate::{render_mesh, visuals::models::rotation};
 use glam::Vec3;
 use tenchu_core::{effects::Graphic, game::Game, math::Matrix};
 
-pub(super) fn material(graphic: &Graphic) -> (Option<usize>, u8, bool) {
-    match *graphic {
-        Graphic::Sprite { image, blend } => (Some(usize::from(image)), blend, false),
-        Graphic::Explosion(index) => (Some(7 + usize::from(index)), 2, false),
-        Graphic::Smoke(index) => (Some([6, 58][usize::from(index)]), 2, false),
-        Graphic::Splash => (Some(14), 2, true),
-        Graphic::Bleed | Graphic::GunBleed => (None, 0, false),
-        Graphic::Flash(index) => (Some(40 + index as usize), 2, false),
-        Graphic::TimedBlood { sprite, .. } => (Some([0, 2, 4, 56][usize::from(sprite)]), 5, false),
-        Graphic::Impact(index) | Graphic::GunImpact(index) => {
-            (Some([15, 11, 12, 59, 60][usize::from(index)]), 2, false)
-        }
-        Graphic::Blood {
-            sprite,
-            stain,
-            fading,
-            ..
-        } => (
-            Some([0, 2, 4, 56][usize::from(sprite)] + usize::from(stain)),
-            if stain {
-                3
-            } else if fading {
-                2
-            } else {
-                0
-            },
-            false,
-        ),
-    }
-}
-
 pub(super) fn flags(graphic: &Graphic, color: [u8; 3]) -> u32 {
     if matches!(
         graphic,
@@ -88,7 +57,7 @@ pub(super) fn items(surfaces: &mut Vec<Surface>, game: &Game, view: Matrix) {
         if !(96.0..20016.0).contains(&center.z) {
             continue;
         }
-        let (image, blend, _) = material(&sprite.graphic);
+        let (image, blend, _) = sprite.graphic.material();
         let image = game.mission.images[image.unwrap()];
         // DrawSprite places icons five ordering-table units in front of their anchor.
         let z = center.z - 80.0;
@@ -189,7 +158,7 @@ pub(super) fn billboards<'a>(
 ) {
     let camera = rotation(view).transpose();
     for sprite in sprites {
-        let (image, blend, bottom_origin) = material(&sprite.graphic);
+        let (image, blend, bottom_origin) = sprite.graphic.material();
         let image = image.map(|i| game.mission.images[i]);
         let size = if let Some(image) = image {
             std::array::from_fn(|i| f32::from(image.size[i]) * sprite.scale[i] as f32 / 1024.0)

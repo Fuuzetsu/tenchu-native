@@ -5,29 +5,7 @@ use crate::{
     render_effects::{self, Geometry},
 };
 
-pub(crate) const ITEMS: [&str; 20] = [
-    "Grappling hook",
-    "Shuriken",
-    "Caltrops",
-    "Healing potion",
-    "Grenade",
-    "Smoke bomb",
-    "Mine",
-    "Poisoned rice",
-    "Colored rice",
-    "Sleeping gas",
-    "Resurrection",
-    "Disguise",
-    "Protection",
-    "Speed scroll",
-    "Decoy",
-    "Eight-way shuriken",
-    "Ninja dog",
-    "Fire-eater scroll",
-    "Ninja flute",
-    "Ninja armour",
-];
-const RANKS: [&str; 5] = ["Thug", "Novice", "Ninja", "Master Ninja", "Grand Master"];
+pub(crate) use tenchu_assets::shop::{ITEM_NAMES as ITEMS, RANKS};
 const WHITE: [f32; 3] = [1.0; 3];
 const GOLD: [f32; 3] = [1.0, 0.8, 0.4];
 const DIM: [f32; 3] = [0.55, 0.6, 0.65];

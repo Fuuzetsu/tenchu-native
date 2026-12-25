@@ -58,6 +58,7 @@ class ReleaseTests(unittest.TestCase):
                 notes = self.notes(log, ref)
                 self.assertIn(f"(https://github.com/owner/project/blob/{revision}/docs/rfd.md#start-the-xbox-game)", notes)
                 self.assertIn("(https://github.com/owner/project/releases/tag/artwork-v1)", notes)
+                self.assertIn(f"(https://github.com/owner/project/blob/{revision}/docs/vita.md)", notes)
 
     def test_separate_tenchu2_pack_is_linked_and_validated(self):
         directory = self.root / "artwork/tenchu2"
@@ -93,9 +94,16 @@ class ReleaseTests(unittest.TestCase):
             directory.mkdir(parents=True)
             path = directory / name
             info = json.dumps({"revision": "commit", "version": "0.1.0", "nixpkgsRevision": "pinned"}).encode()
-            if name.endswith((".zip", ".apk")):
+            if name.endswith((".zip", ".apk", ".vpk")):
                 with zipfile.ZipFile(path, "w") as archive:
-                    archive.writestr("assets/build-info.json" if name.endswith(".apk") else "bundle/build-info.json", info)
+                    archive.writestr("bundle/build-info.json" if name.endswith(".zip") else "assets/build-info.json", info)
+                    if name.endswith(".vpk"):
+                        archive.writestr("eboot.bin", b"SCE\0")
+                        archive.writestr("sce_sys/param.sfo", b"\0PSF...TNCH00001\0")
+                        archive.writestr("sce_sys/icon0.png", b"icon")
+                        for resource in ("template.xml", "bg.png", "startup.png"):
+                            archive.writestr("sce_sys/livearea/contents/" + resource, b"resource")
+                        archive.writestr("licenses/pthread-embedded.tar.gz", b"source")
             else:
                 with tarfile.open(path, "w:gz") as archive:
                     def add(name, data):
@@ -137,6 +145,18 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             release.collect(self.root / "artifacts", self.root / "dist", "commit", "0.1.0")
         self.assertFalse((self.root / "dist").exists())
+
+    def test_vita_rejects_disc_data_and_missing_executable(self):
+        self.archives()
+        path = next(self.root.glob("artifacts/*/tenchu-vita.vpk"))
+        with zipfile.ZipFile(path, "a") as archive:
+            archive.writestr("data/gaisen.bin", b"disc")
+        with self.assertRaisesRegex(ValueError, "disc data"):
+            release.metadata(path, "build-info.json")
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("assets/build-info.json", "{}")
+        with self.assertRaisesRegex(ValueError, "Incomplete"):
+            release.metadata(path, "build-info.json")
 
     def test_missing_library_source_prevents_publication(self):
         self.archives(omit_source=True)

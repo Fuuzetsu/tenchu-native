@@ -1,5 +1,20 @@
 # Source provenance
 
+## PlayStation Vita (2026-12-26)
+
+The handheld frontend uses this project's scalar Gaisen simulation, asset
+readers, mission visibility, actor poses, effect materials and sound mixer.
+The software renderer uses the projection distance and depth cue in
+`tenchu-core/src/projection.rs`. Checked against `src/main.exe/tuning.h`
+in tenchu-decomp at `78c1d9725` and tenchu-decomp-glitch-research at
+`05b3cf5a0`, and `src/fog.rs` in tenchu-viewer at `677cdc1`. No code
+from those trees was copied into the Vita crate.
+
+Platform declarations follow [VitaSDK](https://github.com/vitasdk/vita-headers/tree/ebc8f4f7ac8313fe4f74ca95724116b224bad184/include)
+controller, display, kernel, power and audio headers. The LiveArea layout
+follows the SDK's hello_world example and uses the project's Cut seal.
+`packaging/vita.nix` records the toolchain, runtime sources and notices.
+
 ## Gaisen mission hints (2026-12-22)
 
 In `../tenchu-decomp` at `78c1d9725eb5bd7da87b974ab87a3395f36619d8`,

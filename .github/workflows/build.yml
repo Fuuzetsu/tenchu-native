@@ -53,6 +53,9 @@ jobs:
           - target: wasm32
             runner: ubuntu-24.04
             package: web-archive
+          - target: vita
+            runner: ubuntu-24.04
+            package: vita
           - target: dependency-sources
             runner: ubuntu-24.04
             package: dependency-sources-archive

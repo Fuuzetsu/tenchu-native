@@ -1,9 +1,10 @@
 # Releasing
 
-The workflow builds Linux x86-64, Linux ARM64, Windows x86-64, WASM and Android
-ARM64. Releases contain four platform archives, `tenchu-android-arm64.apk`, a
-dependency-source archive and `SHA256SUMS`.
-Every archive has `build-info.json` (under `assets/` in the APK) identifying its version, commit and Nixpkgs
+The workflow builds Linux x86-64, Linux ARM64, Windows x86-64, WASM, Android
+ARM64 and PlayStation Vita. Releases contain four platform archives,
+`tenchu-android-arm64.apk`, `tenchu-vita.vpk`, a dependency-source archive
+and `SHA256SUMS`. Each package has `build-info.json` (under `assets/` in
+the APK and VPK) identifying its version, commit and Nixpkgs
 revision; native `tenchu-native --version` also identifies its build.
 
 The canonical repository is `Fuuzetsu/tenchu-native`. Keep the former
@@ -49,6 +50,21 @@ GitHub applies that setting to future releases. The publisher refuses to replace
 an immutable HEAD or overwrite any published versioned release, including prereleases.
 See [GitHub's release immutability documentation](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/establish-provenance-and-integrity/prevent-release-changes).
 
+## PlayStation Vita
+
+The x86-64 Linux job builds `nix build .#vita` with the pinned VitaSDK and
+cross-compiles the Rust standard library from the flake's Rust sources.
+Keep title ID `TNCH00001` for in-place updates. The SFO displays major and
+minor, while the launcher and build metadata carry the full release version.
+The publisher checks the executable, SFO, LiveArea resources and bundled
+pthread source. When changing SDK versions, update the matching sources
+and license files using the SDK's `version_info.txt`.
+
+For [disc-backed tests and installation](vita.md), keep the track outside
+Git. Test the packaged application with a missing track and a valid track,
+check equipment, a mission, pause and save reload. Report emulator and
+hardware coverage separately.
+
 ## Android signing
 
 The Android job uses the pinned `.#android` Nix shell and the same build script as
@@ -91,8 +107,8 @@ once using `./dev.sh gh auth login` if needed.
 The command promotes the Unreleased notes to a section dated in UTC, updates the
 Cargo version and lockfile, runs `nix flake check` and evaluates all supported systems.
 It then commits the preparation, creates an annotated tag and pushes `master`
-and the tag together. GitHub builds Linux x86-64/ARM64, Windows, WASM, the signed Android APK and
-dependency-source archive and performs the portable startup checks. The script
+and the tag together. GitHub builds Linux x86-64/ARM64, Windows, WASM, the signed Android APK,
+the Vita VPK and the dependency-source archive and performs the portable startup checks. The script
 waits for both the tagged and HEAD workflows, downloads the release, and verifies
 its checksums, GitHub digests, build identities and library/source inventories.
 It checks each referenced HD pack is already published with the expected hash;

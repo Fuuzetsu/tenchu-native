@@ -197,7 +197,16 @@
           dependency-notices = (distribution pkgs).notices;
           icons = icons pkgs;
         }
-        // pkgs.lib.optionalAttrs (windows != null) { inherit windows; }
+        // pkgs.lib.optionalAttrs (windows != null) {
+          inherit windows;
+          vita = import ./packaging/vita.nix {
+            inherit pkgs version revision;
+            src = source pkgs.lib;
+            nixpkgsRevision = nixpkgs.rev;
+            icons = icons pkgs;
+            notices = (distribution pkgs).notices;
+          };
+        }
         // import ./packaging/artifacts.nix {
           inherit
             pkgs
@@ -384,7 +393,7 @@
               '';
         }
         // pkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
-          windows = self.packages.x86_64-linux.windows;
+          inherit (self.packages.x86_64-linux) windows vita;
         }
       );
       formatter = eachSystem (pkgs: pkgs.nixfmt);

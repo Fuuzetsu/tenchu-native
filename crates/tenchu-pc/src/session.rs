@@ -104,7 +104,7 @@ impl Options {
         self,
         assets: &GameAssets<DiscSource>,
         seed: u32,
-        mut inventory: [u8; 20],
+        inventory: [u8; 20],
         edition: Option<tenchu_assets::tenchu1::Edition>,
     ) -> Result<Game> {
         let id = assets
@@ -136,17 +136,14 @@ impl Options {
             inventory[19],
             source.as_ref(),
         )?;
-        let mut game = Game::new(
+        Game::equipped(
             mission,
             &Executable::new(&assets.executable)?,
             self.character,
             seed,
-        )?;
-        game.intelligence.difficulty = self.difficulty;
-        game.combat.armor = inventory[19] != 0;
-        inventory[19] = 0;
-        game.roster.get_mut(game.player_id).inventory[..20].copy_from_slice(&inventory);
-        Ok(game)
+            self.difficulty,
+            inventory,
+        )
     }
 }
 

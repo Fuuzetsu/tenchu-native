@@ -5,6 +5,13 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **PlayStation Vita** gets an experimental homebrew build of Shinobi
+  Gaisen. Install `tenchu-vita.vpk` and supply your own Japanese
+  SLPS-019.01 Track 1 BIN. Choose training or any of the ten missions,
+  play as Rikimaru or Ayame and save results. The handheld launcher
+  skips the original menus and movies. Tested in Vita3K. Physical Vita
+  performance remains unverified. [Setup and controls](docs/vita.md).
+
 ## 0.79.0 — 2026-12-25
 
 - **Return from Darkness** lets you choose one looping track for missions

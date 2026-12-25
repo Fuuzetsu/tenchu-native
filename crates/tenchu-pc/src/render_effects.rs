@@ -708,7 +708,7 @@ pub(crate) fn build_presented_with_stage(
                     && crate::visuals::blood::water::ground_sprite(&drawing.graphic))
         })
     {
-        let (image, blend, bottom_origin) = world::material(&drawing.graphic);
+        let (image, blend, bottom_origin) = drawing.graphic.material();
         let image = image.map(|i| game.mission.images[i]);
         let z = f32::from(drawing.depth) * 16.0;
         let color = drawing

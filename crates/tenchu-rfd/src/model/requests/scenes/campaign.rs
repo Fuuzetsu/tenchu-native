@@ -309,6 +309,18 @@ impl<S: ReadAt> Loader<'_, '_, S> {
                 }
             }
 
+            if active.movesets[0].is_some_and(|swap| swap.fighter > 2)
+                || self
+                    .host
+                    .tools
+                    .arena
+                    .as_ref()
+                    .is_some_and(|a| a.config.fighters.iter().any(|&id| id > 2))
+            {
+                // Versus loads the bow, polearm and shared switch motions
+                // with the stage. A story map can omit any of the three.
+                active.add_fighter(&[33, 34, 101].map(|bank| [bank, BORROWED_MOTION]));
+            }
             l.loaded = 1;
             l.phase = 1;
             if matches!(stage, 2 | 4..=6 | 26) {

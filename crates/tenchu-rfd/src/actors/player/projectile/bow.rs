@@ -178,11 +178,22 @@ impl Player<'_, '_> {
         self.ram.write(arrow + ARROW_TARGET, bytes_of(&target))
     }
 
+    fn bow_motion(&mut self, action: &Throw, clip: u32, blend: u32) -> Result<()> {
+        // Only bank 33 contains the bow draw and release. Several of the
+        // extra fighters point both slots at a placeholder instead.
+        if self.kind::<u8>(0)? > 2 && motion::clip(self.ram, self.actor, false, clip)?[1] != 33 {
+            self.write(820, action.bow)?;
+            self.shared(clip, blend)
+        } else {
+            self.play(clip, blend)
+        }
+    }
+
     fn bow(&mut self, action: &Throw, tools: &Tools, resume: u32) -> Result<u32> {
         let phase = self.read::<i16>(PHASE)?;
         match (phase, resume) {
             (0, EQUIP) => {
-                self.play(132, self.read::<i16>(BLEND)? as u32)?;
+                self.bow_motion(action, 132, self.read::<i16>(BLEND)? as u32)?;
                 self.phase(1)?;
                 return Ok(0);
             }
@@ -198,7 +209,7 @@ impl Player<'_, '_> {
                 return self.call_out(SOUND, 3003);
             }
             (4, SOUND) => {
-                self.play(133, 0)?;
+                self.bow_motion(action, 133, 0)?;
                 if self.read::<i32>(CAMERA)? == 40 {
                     view::lock(self.ram, self.scene.binding, action.controller, true)?;
                 }

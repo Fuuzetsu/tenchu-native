@@ -53,7 +53,22 @@ impl Player<'_, '_> {
                 self.write(CAMERA, 0i32)?;
                 self.change(FLAGS, 0, 32)?;
                 actions::anchor(self.ram, self.actor, self.scene.projection)?;
-                self.play(self.scene.args[0], 8)?;
+                let [clip, normal, alternate] = self.scene.args;
+                // Some campaign profiles use an unrelated common motion in
+                // slot 158. Borrow only the Versus equip / return animation.
+                if clip == 158
+                    && self.kind::<u8>(0)? > 2
+                    && motion::clip(self.ram, self.actor, false, clip)?[1] == 84
+                {
+                    let drawing = matches!(self.read::<u16>(ACTION_ITEM)?, 10032 | 10047);
+                    let table = self
+                        .ram
+                        .read::<u32>(if drawing { alternate } else { normal })?;
+                    self.write(820, table)?;
+                    self.shared(clip, 8)?;
+                } else {
+                    self.play(clip, 8)?;
+                }
                 self.phase(1)?;
             }
             1 if resume != PLAY => return self.events(self.read(EVENTS)?),

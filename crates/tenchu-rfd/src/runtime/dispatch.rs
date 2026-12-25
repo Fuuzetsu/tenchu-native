@@ -1705,9 +1705,15 @@ impl<S: ReadAt> Session<'_, S> {
             call::SWAP_EQUIPMENT_MODEL => {
                 self.stride_run(actor, op::EquipMotion, 113, 0, 0).map(drop)
             }
-            call::SWITCH_EQUIPMENT_SET => {
-                self.stride_run(actor, op::EquipMotion, 158, 0, 0).map(drop)
-            }
+            call::SWITCH_EQUIPMENT_SET => self
+                .stride_run(
+                    actor,
+                    op::EquipMotion,
+                    158,
+                    data::EQUIPMENT_ANIMATIONS,
+                    data::ALTERNATE_EQUIPMENT_ANIMATIONS,
+                )
+                .map(drop),
             call::TESSHU_AIR_STEALTH => self.follow(actor, op::TesshuAir),
             call::TESSHU_ANIMAL_CALL => self.stride_run(actor, op::TesshuCall, 0, 0, 0).map(drop),
             call::TESSHU_ATTACK58 => self.choose_strike(

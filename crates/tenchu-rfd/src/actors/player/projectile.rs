@@ -30,6 +30,7 @@ struct Throw {
     stance: u32,
     spread: u32,
     shot: u32,
+    bow: u32,
 }
 
 #[repr(C)]

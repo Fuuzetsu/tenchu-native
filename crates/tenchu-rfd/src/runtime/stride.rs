@@ -1091,6 +1091,7 @@ impl<S: ReadAt> Session<'_, S> {
                     stance,
                     call::UPDATE_SPREAD_GROUP,
                     call::UPDATE_RANGED_SHOT,
+                    data::RIKIMARU_ANIMATIONS,
                 ],
             )?;
             this.stride_run(actor, action, context, item as u32, actions)?;

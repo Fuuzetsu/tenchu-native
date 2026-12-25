@@ -293,3 +293,79 @@ fn kagura_uses_her_own_player_bank_or_borrowed_campaign_voice() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_RFD_DISC"]
+fn guests_can_switch_back_from_polearms_and_fire_a_bow() -> Result<()> {
+    // The Versus profiles have player item controls, except for Chibot.
+    for f in crate::arena::FIGHTERS
+        .iter()
+        .filter(|f| (86..=105).contains(&f.id) && f.id != 100)
+    {
+        let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+        game.set_tweaks(Tweaks {
+            movesets: [Some(f.id.into()), None],
+            ..Default::default()
+        });
+        fixtures::enter_mission(&mut game, campaign::Mission::default())?;
+        let ram = game.runtime.memory();
+        let actor = ram.read::<u32>(game.host.layout.mission(&ram)?.unwrap() + 60)?;
+        let initial = ram.read::<[u32; 2]>(actor + 1172)?;
+        for item in [32, 47, 33] {
+            // Start with the pickup in hand on the item wheel. Use Y for
+            // both directions of the exchange, including the return clip.
+            let mut counts = [0; 60];
+            counts[item] = 1;
+            items::edit_bag(&mut game.runtime.memory(), actor, &counts)?;
+            for use_index in 0..if item == 33 { 1 } else { 2 } {
+                let mut played = false;
+                let mut released = false;
+                for tick in 0..120 {
+                    let pad = Pad {
+                        buttons: if tick == 3 { Pad::Y } else { 0 },
+                        ..Default::default()
+                    };
+                    game.tick([Some(pad), None, None, None])?;
+                    let p = game.state().players[0];
+                    played |= p.action == 84 && p.animation == if item == 33 { 132 } else { 158 };
+                    released |= p.action == 84 && p.animation == 133 && p.phase == 6;
+                }
+                let p = game.state().players[0];
+                assert!(
+                    played && p.action == 0,
+                    "{} item {item}, use {use_index}: {p:?}",
+                    f.name
+                );
+                if item == 33 {
+                    assert!(released, "{} did not release an arrow", f.name);
+                } else if use_index == 0 {
+                    assert_eq!(
+                        p.selected, 34,
+                        "{} did not retain the original weapon",
+                        f.name
+                    );
+                }
+            }
+            assert_eq!(
+                game.runtime.memory().read::<[u32; 2]>(actor + 1172)?,
+                initial,
+                "{} item {item}",
+                f.name
+            );
+        }
+        let start = game.state().players[0].position;
+        for _ in 0..45 {
+            game.tick([
+                Some(Pad {
+                    left: [0, 25000],
+                    ..Default::default()
+                }),
+                None,
+                None,
+                None,
+            ])?;
+        }
+        assert_ne!(game.state().players[0].position, start, "{}", f.name);
+    }
+    Ok(())
+}

@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fixed guest fighters freezing after equipping a dropped spear or switching
+  back to their own weapon in RFD. Fighters missing bow animations can now
+  draw and release a shot.
+
 ## 0.78.0 — 2026-12-25
 
 - Tenchu Native now opens the last game you played, including switches

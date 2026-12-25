@@ -238,6 +238,15 @@ fn patches(mark: &Mark) -> impl Iterator<Item = (usize, usize, &[Vertex])> {
     })
 }
 
+// blood_mask is zero beyond 0.82 + 0.045, even at the largest ripple.
+// Bound the whole triangle in UV space, leaving room for rasterization.
+fn covers_mask(triangle: &[Vertex; 3]) -> bool {
+    use glam::Vec2;
+    let [a, b, c] = triangle.map(|v| Vec2::new(v.color[0], v.color[1]));
+    let nearest = Vec2::ZERO.clamp(a.min(b).min(c), a.max(b).max(c));
+    nearest.length_squared() <= 0.875_f32.powi(2)
+}
+
 impl BodyStains {
     fn add(&mut self, mark: &Arc<Mark>) {
         for (root, face, _) in patches(mark) {
@@ -347,12 +356,18 @@ impl BodyStains {
             hit.page.get_or_insert_with(|| {
                 let vertices = patches(&hit.mark).flat_map(|(root, face, vertices)| {
                     let tile = self.tiles[&root][&face];
-                    vertices.iter().map(move |v| gpu::StainVertex {
-                        tile,
-                        position: [v.position[0], v.position[1]],
-                        uv: [v.color[0], v.color[1]],
-                        opacity: v.opacity * amount,
-                    })
+                    vertices
+                        .as_chunks::<3>()
+                        .0
+                        .iter()
+                        .filter(|triangle| covers_mask(triangle))
+                        .flatten()
+                        .map(move |v| gpu::StainVertex {
+                            tile,
+                            position: [v.position[0], v.position[1]],
+                            uv: [v.color[0], v.color[1]],
+                            opacity: v.opacity * amount,
+                        })
                 });
                 renderer.stain_page(device, vertices)
             });

@@ -562,6 +562,9 @@ impl<T: bytemuck::Pod> Drawing<T> {
                 stains.draw(half, &mut pass, buffers);
                 pass.set_pipeline(&self.pipeline);
                 pass.set_bind_group(0, *atlas, &[]);
+                if let Some(transforms) = &self.transforms {
+                    pass.set_vertex_buffer(1, transforms.slice((2 + half as u64) * MATRIX_BYTES..));
+                }
                 dynamic(&mut pass, at..range.end);
             } else {
                 dynamic(&mut pass, range);

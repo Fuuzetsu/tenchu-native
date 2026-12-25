@@ -16,7 +16,7 @@ type SkinKey = (usize, usize);
 pub(super) struct Overlay {
     pub tiles: BTreeMap<usize, BTreeMap<usize, usize>>,
     pub meshes: HashMap<SkinKey, Cached>,
-    draws: [Vec<(u32, wgpu::Buffer)>; 2],
+    draws: [Vec<(u32, wgpu::Buffer, wgpu::Buffer)>; 2],
     pipeline: Option<(u32, wgpu::RenderPipeline)>,
 }
 
@@ -24,18 +24,19 @@ pub(super) struct Overlay {
 // Bind-space deformation, a new key frame or a model swap can change the mesh.
 #[derive(Default)]
 pub(super) struct Cached {
+    base: Vec<u8>,
     streams: [Vec<u8>; 3],
     indices: Vec<u16>,
     primitive: u32,
     refined: bool,
     views: u8,
-    buffer: Option<wgpu::Buffer>,
+    binding: Option<(wgpu::Buffer, Vec<u16>)>,
+    positions: Option<wgpu::Buffer>,
 }
 
 #[repr(C)]
 #[derive(bytemuck::Pod, bytemuck::Zeroable, Clone, Copy)]
 struct BindVertex {
-    position: [f32; 3],
     joints: [i16; 4],
     weights: [f32; 2],
     alternate: [f32; 3],
@@ -78,7 +79,11 @@ impl stains::Atlas {
                 compilation_options: Default::default(),
                 buffers: &[wgpu::VertexBufferLayout {
                     array_stride: size_of::<BindVertex>() as u64,
-                    attributes: &wgpu::vertex_attr_array![0=>Float32x3,1=>Sint16x4,2=>Float32x2,3=>Float32x3,4=>Float32x2],
+                    attributes: &wgpu::vertex_attr_array![1=>Sint16x4,2=>Float32x2,3=>Float32x3,4=>Float32x2],
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                }, wgpu::VertexBufferLayout {
+                    array_stride: size_of::<[f32; 3]>() as u64,
+                    attributes: &wgpu::vertex_attr_array![0=>Float32x3],
                     step_mode: wgpu::VertexStepMode::Vertex,
                 }],
             },
@@ -132,27 +137,54 @@ impl stains::Atlas {
         if entry.primitive != draw.primitive
             || entry.refined != model.is_some()
             || entry.indices != draw.indices
-            || entry.streams.each_ref().map(Vec::as_slice) != streams
+            || entry.base != draw.streams[0]
+            || entry.streams[1] != streams[1]
+            || entry.streams[2] != streams[2]
         {
             entry.primitive = draw.primitive;
             entry.refined = model.is_some();
             entry.indices.clone_from(&draw.indices);
-            for (stored, data) in entry.streams.iter_mut().zip(streams) {
-                stored.clear();
-                stored.extend_from_slice(data);
+            entry.base.clone_from(&draw.streams[0]);
+            for i in [1, 2] {
+                entry.streams[i].clear();
+                entry.streams[i].extend_from_slice(streams[i]);
             }
-            let vertices = overlay_vertices(draw, model, streams, tiles, self.grid);
-            entry.buffer = (!vertices.is_empty()).then(|| {
-                device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            let (vertices, corners) = overlay_vertices(draw, model, streams, tiles, self.grid);
+            entry.binding = (!vertices.is_empty()).then(|| {
+                let binding = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                     label: Some("RFD stained skin"),
                     contents: bytemuck::cast_slice(&vertices),
                     usage: wgpu::BufferUsages::VERTEX,
-                })
+                });
+                (binding, corners)
             });
+            entry.positions = None;
         }
-        if let Some(buffer) = &entry.buffer {
-            self.overlay.draws[half].push((uniform, buffer.clone()));
+        let Some((binding, corners)) = &entry.binding else {
+            return;
+        };
+        // Hair and cloth can move in bind space every tick. Reuse the
+        // corner mapping, atlas coordinates and weights on those frames.
+        if entry.streams[0] != streams[0] {
+            entry.streams[0].clear();
+            entry.streams[0].extend_from_slice(streams[0]);
+            entry.positions = None;
         }
+        let positions = entry.positions.get_or_insert_with(|| {
+            let points: Vec<[f32; 3]> = corners
+                .iter()
+                .map(|&index| {
+                    let offset = usize::from(index) * 32;
+                    bytemuck::pod_read_unaligned(&streams[0][offset..offset + 12])
+                })
+                .collect();
+            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("RFD stained skin positions"),
+                contents: bytemuck::cast_slice(&points),
+                usage: wgpu::BufferUsages::VERTEX,
+            })
+        });
+        self.overlay.draws[half].push((uniform, binding.clone(), positions.clone()));
     }
 
     pub(super) fn draw(&self, half: usize, pass: &mut wgpu::RenderPass<'_>, buffers: &Buffers) {
@@ -161,9 +193,10 @@ impl stains::Atlas {
         };
         pass.set_pipeline(pipeline);
         pass.set_bind_group(1, &self.binding, &[]);
-        for (uniform, buffer) in &self.overlay.draws[half] {
+        for (uniform, buffer, positions) in &self.overlay.draws[half] {
             pass.set_bind_group(0, &buffers.bindings, &[*uniform]);
             pass.set_vertex_buffer(0, buffer.slice(..));
+            pass.set_vertex_buffer(1, positions.slice(..));
             pass.draw(
                 0..(buffer.size() / size_of::<BindVertex>() as u64) as u32,
                 0..1,
@@ -178,8 +211,9 @@ fn overlay_vertices(
     [points, weights, second]: [&[u8]; 3],
     tiles: &BTreeMap<usize, usize>,
     grid: stains::Grid,
-) -> Vec<BindVertex> {
+) -> (Vec<BindVertex>, Vec<u16>) {
     let mut vertices = Vec::new();
+    let mut corners = Vec::new();
     let mut append = |tile, coordinates, indices: [u16; 3]| {
         let uv = grid.uv(tile, coordinates);
         if indices
@@ -190,14 +224,13 @@ fn overlay_vertices(
         }
         for (index, uv) in indices.into_iter().zip(uv) {
             let i = usize::from(index);
-            let position = bytemuck::pod_read_unaligned(&points[32 * i..32 * i + 12]);
+            corners.push(index);
             let alternate = second
                 .get(32 * i..32 * i + 12)
-                .map_or(position, bytemuck::pod_read_unaligned);
+                .map_or([0.; 3], bytemuck::pod_read_unaligned);
             let joints = bytemuck::pod_read_unaligned(&weights[20 * i..20 * i + 8]);
             let weights = bytemuck::pod_read_unaligned(&weights[20 * i + 8..20 * i + 16]);
             vertices.push(BindVertex {
-                position,
                 alternate,
                 joints,
                 weights,
@@ -227,5 +260,5 @@ fn overlay_vertices(
             }
         }
     }
-    vertices
+    (vertices, corners)
 }

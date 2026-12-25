@@ -50,10 +50,21 @@ fn campaign_moves_match_each_fighters_versus_attacks() -> Result<()> {
 
 #[test]
 #[ignore = "requires TENCHU_RFD_DISC"]
-fn tajima_spin_shot_uses_versus_gunfire_in_bamboo_forest() -> Result<()> {
+fn guest_shots_use_versus_gunfire_in_bamboo_forest() -> Result<()> {
+    for (fighter, animation, sounds) in [
+        (92, 122, &[(3124, 2), (3129, 1)][..]),
+        (29, 124, &[(3203, 4), (3204, 14)]),
+        (89, 124, &[(3203, 4), (3204, 14)]),
+    ] {
+        check_volley(fighter, animation, sounds)?;
+    }
+    Ok(())
+}
+
+fn check_volley(fighter: u8, animation: i32, sounds: &[(u16, u64)]) -> Result<()> {
     let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
     game.set_tweaks(Tweaks {
-        movesets: [Some(92), None],
+        movesets: [Some(fighter.into()), None],
         ..Default::default()
     });
     let library = tenchu_audio::library::Shared::default();
@@ -66,8 +77,10 @@ fn tajima_spin_shot_uses_versus_gunfire_in_bamboo_forest() -> Result<()> {
             ..Default::default()
         },
     )?;
+    game.set_extra_voices(false);
+    library.lock().unwrap().recent.clear();
     let mut fired = false;
-    for tick in 0..140 {
+    for tick in 0..160 {
         let angle = tick as f32 * std::f32::consts::FRAC_PI_4;
         let pad = Pad {
             buttons: Pad::RIGHT_TRIGGER
@@ -76,7 +89,15 @@ fn tajima_spin_shot_uses_versus_gunfire_in_bamboo_forest() -> Result<()> {
                 } else {
                     0
                 },
-            left: if tick <= 8 {
+            // The player profile selects its volley with a held direction.
+            // A full turn on that profile selects the spinning melee attack.
+            left: if fighter == 89 {
+                if (4..=16).contains(&tick) {
+                    [32767, 0]
+                } else {
+                    [0; 2]
+                }
+            } else if tick <= 8 {
                 [(angle.sin() * 32767.) as i16, (angle.cos() * 32767.) as i16]
             } else {
                 [0; 2]
@@ -84,32 +105,30 @@ fn tajima_spin_shot_uses_versus_gunfire_in_bamboo_forest() -> Result<()> {
             ..Default::default()
         };
         game.tick([Some(pad), None, None, None])?;
-        fired |= game.state().players[0].animation == 122;
+        fired |= game.state().players[0].animation == animation;
     }
-    assert!(fired);
-    let shot = game.sound_clip(3124)?;
-    assert!(shot.frames.iter().any(|&v| v != [0; 2]));
-    let key = tenchu_audio::library::stream_id(&shot);
-    assert!(
-        library
-            .lock()
-            .unwrap()
-            .recent
-            .iter()
-            .any(|sound| sound.id == key)
-    );
+    assert!(fired, "fighter {fighter}");
     let mut versus = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
     versus.start_arena(crate::arena::Arena {
-        fighters: vec![92, 1],
+        fighters: vec![fighter, 1],
         ..Default::default()
     })?;
     for _ in 0..90 {
         versus.tick_arena(&[Pad::default(); 2])?;
     }
-    for id in [3124, 3129] {
+    for &(id, count) in sounds {
+        let shot = game.sound_clip(id)?;
+        assert!(shot.frames.iter().any(|&v| v != [0; 2]));
+        let key = tenchu_audio::library::stream_id(&shot);
         assert_eq!(
-            tenchu_audio::library::stream_id(&game.sound_clip(id)?),
+            key,
             tenchu_audio::library::stream_id(&versus.sound_clip(id)?)
+        );
+        let library = library.lock().unwrap();
+        assert_eq!(
+            library.recent.iter().find(|s| s.id == key).map(|s| s.count),
+            Some(count),
+            "fighter {fighter}, sound {id}"
         );
     }
     Ok(())
@@ -179,6 +198,8 @@ fn guests_animate_and_finish_defeat_with_cutscene_models_in_the_stage() -> Resul
     // matching motions. A player sharing the slot still needs both.
     for (id, hero, stage) in [
         (23, Rikimaru, 1),
+        (42, Rikimaru, 9),
+        (43, Rikimaru, 9),
         (91, Rikimaru, 1),
         (88, Rikimaru, 1),
         (25, Ayame, 8),
@@ -210,5 +231,65 @@ fn guests_animate_and_finish_defeat_with_cutscene_models_in_the_stage() -> Resul
             "stuck on {id} in {stage}"
         );
     }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_RFD_DISC"]
+fn kagura_uses_her_own_player_bank_or_borrowed_campaign_voice() -> Result<()> {
+    let open = |fighter| -> Result<_> {
+        let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+        game.set_tweaks(Tweaks {
+            movesets: [Some(fighter), None],
+            ..Default::default()
+        });
+        fixtures::enter_mission(&mut game, campaign::Mission::default())?;
+        Ok(game)
+    };
+    let mut versus = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+    versus.start_arena(crate::arena::Arena {
+        fighters: vec![91, 1],
+        ..Default::default()
+    })?;
+    let player = open(91)?;
+    assert_eq!(
+        player.sound_clip(1007)?.frames,
+        versus.sound_clip(1007)?.frames
+    );
+    assert!(player.sound_clip(3369).is_err());
+
+    let mut audible = open(31)?;
+    let mut muted = open(31)?;
+    muted.set_extra_voices(false);
+    let library = tenchu_audio::library::Shared::default();
+    audible.set_sound_library(library.clone());
+    let mut changed = false;
+    for tick in 0..120 {
+        let pad = Pad {
+            buttons: if tick % 10 == 6 { Pad::X } else { 0 },
+            ..Default::default()
+        };
+        for game in [&mut audible, &mut muted] {
+            game.tick([Some(pad), None, None, None])?;
+        }
+        assert_eq!(audible.state(), muted.state());
+        changed |= audible.samples() != muted.samples();
+    }
+    assert!(changed);
+    let attacks = (3369..=3372)
+        .map(|id| {
+            audible
+                .sound_clip(id)
+                .map(|clip| tenchu_audio::library::stream_id(&clip))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    assert!(
+        library
+            .lock()
+            .unwrap()
+            .recent
+            .iter()
+            .any(|s| attacks.contains(&s.id))
+    );
     Ok(())
 }

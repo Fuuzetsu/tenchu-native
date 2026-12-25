@@ -1,6 +1,6 @@
 pub(crate) mod ambient;
 mod banks;
-pub(crate) use banks::BankData;
+pub(crate) use banks::{BankData, Cast};
 mod custom;
 mod effect;
 mod effects;
@@ -171,6 +171,8 @@ impl Voice {
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Audio {
     pub replace_thunder: bool,
+    #[serde(skip)]
+    mute_extra_voices: bool,
     #[serde(with = "serde_big_array::BigArray")]
     pub output: [[f32; 2]; 800],
     #[serde(with = "crate::checkpoint::boxed")]
@@ -188,6 +190,7 @@ impl Default for Audio {
         Self {
             output: [[0.; 2]; 800],
             replace_thunder: false,
+            mute_extra_voices: false,
             music: Box::new([[0.; 2]; 800]),
             player: Default::default(),
             effects: Default::default(),
@@ -312,11 +315,14 @@ impl Audio {
             if let Some((_, music)) = track.take_if(|(seq, _)| *seq > effect.sequence) {
                 song(music, &mut self.output)?;
             }
+            let data = self.banks.data(effect.group);
+            let muted = (effect.thunder && self.replace_thunder)
+                || (self.mute_extra_voices && data.extra_voices.contains(&effect.sample));
             effect.advance(
-                self.banks.data(effect.group),
+                data,
                 listener,
                 now,
-                (audible && !(effect.thunder && self.replace_thunder)).then_some(&mut self.output),
+                (audible && !muted).then_some(&mut self.output),
             )?;
         }
         if let Some((_, music)) = track {

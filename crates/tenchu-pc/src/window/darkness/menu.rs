@@ -56,6 +56,7 @@ impl Session {
     }
 
     pub(super) fn apply_players(&mut self) {
+        self.game.set_extra_voices(self.settings.rfd_extra_voices);
         if self
             .settings
             .rfd_bodies
@@ -134,6 +135,10 @@ impl Session {
                 let id = step(self.settings.rfd_weapons[i], tenchu_rfd::WEAPON_CHOICES);
                 self.game.set_player_weapon(i, id)?;
                 self.settings.rfd_weapons[i] = id;
+            }
+            Item::RfdExtraVoices => {
+                self.settings.rfd_extra_voices = delta.is_none() || !self.settings.rfd_extra_voices;
+                self.game.set_extra_voices(self.settings.rfd_extra_voices);
             }
             Item::RfdVoice(i) => {
                 let id = step(
@@ -239,6 +244,7 @@ impl Session {
                     | Item::RfdMoveset(0..2)
                     | Item::RfdWeapon(0..2)
                     | Item::RfdVoice(0..2)
+                    | Item::RfdExtraVoices
             ) {
                 return match self.edit_player(item, delta) {
                     Ok(()) => self.save_settings(),
@@ -833,6 +839,9 @@ mod tests {
                 assert_ne!(portrait.pixels, red.pixels);
             }
         }
+        assert!(session.settings.rfd_extra_voices);
+        assert_eq!(Runtime::Darkness.unavailable(Item::RfdExtraVoices), None);
+        session.edit_player(Item::RfdExtraVoices, Some(1))?;
         for (slot, body, moves) in [(0, "pl11", "Onikage"), (1, "em04-tex2", "Jonin (blue)")] {
             let index = session
                 .panel
@@ -853,6 +862,9 @@ mod tests {
             serde_json::from_slice(&serde_json::to_vec(&session.settings).unwrap()).unwrap();
         session.settings.validate();
         session.reset_game(false);
+        assert!(!session.settings.rfd_extra_voices);
+        session.edit_player(Item::RfdExtraVoices, None)?;
+        assert!(session.settings.rfd_extra_voices);
         assert_eq!(session.settings.rfd_style(0), "Onikage");
         assert_eq!(session.settings.rfd_style(1), "Jonin (blue)");
         fixtures::split_screen(&mut session.game, true)?;

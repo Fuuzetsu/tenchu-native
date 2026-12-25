@@ -73,6 +73,23 @@ pub struct Cues {
 }
 
 impl Cues {
+    /// Stage sounds referenced directly by positional and global frame events.
+    pub fn stage_sounds(&self, table: u32) -> impl Iterator<Item = u16> + '_ {
+        TABLES
+            .iter()
+            .position(|t| t.0 == table)
+            .into_iter()
+            .flat_map(|i| self.tables[i].iter().flatten())
+            .flat_map(|&start| {
+                self.records[start as usize..]
+                    .chunks_exact(12)
+                    .take_while(|event| event[..2] != [255; 2])
+            })
+            .filter(|event| matches!(u16::from_le_bytes([event[2], event[3]]), 1 | 4))
+            .map(|event| u16::from_le_bytes([event[4], event[5]]))
+            .filter(|id| (3001..4000).contains(id))
+    }
+
     pub fn read(exe: &[u8]) -> Result<Self> {
         let mut windows = [0u8; 36];
         windows[..12].copy_from_slice(slice(exe, data_offset(0x473890)?, 12)?);

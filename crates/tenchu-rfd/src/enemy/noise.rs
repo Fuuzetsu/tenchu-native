@@ -128,7 +128,15 @@ impl<S> Host<S> {
             _ => self.rng.next() & 3,
         };
         let index = voice.wrapping_mul(4).wrapping_add(variant as u32);
-        let sound = ram.read::<u16>(voices.wrapping_add(index.wrapping_mul(2)))?;
+        let sound = self
+            .audio
+            .fighter_voice(
+                &self.files.profiles,
+                ram.read(kind)?,
+                ram.read(actor + 915)?,
+                index as usize,
+            )
+            .unwrap_or(ram.read::<u16>(voices.wrapping_add(index.wrapping_mul(2)))?);
         if sound == 0xffff {
             return Ok(0xffff);
         }

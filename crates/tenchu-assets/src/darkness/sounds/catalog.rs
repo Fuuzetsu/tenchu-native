@@ -4,7 +4,7 @@ use crate::{Result, text, u32_le};
 /// The indices in the stage table include alternate banks for the same layout.
 /// Unused cutscene slots are null in the executable.
 pub struct Catalog {
-    stages: Vec<String>,
+    pub(super) stages: Vec<String>,
     indices: Vec<[u8; 93]>,
     scenes: Vec<Option<String>>,
     players: Vec<String>,

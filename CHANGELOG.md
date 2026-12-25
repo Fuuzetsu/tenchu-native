@@ -5,6 +5,17 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Return from Darkness** adds Tenrai (alternate) and Tenrai (transformed)
+  to Player model, the **Y** roster and network rooms. Update each player
+  and any standalone relay to use the new fighters online.
+- Guest fighters and custom wave bosses such as Kagura can now play
+  missing voice lines from other stages on your disc. **F1 → Player model
+  → Extra fighter and boss voices** is on by default. Each player can
+  switch it off locally. Versus movesets now use their own player voice
+  banks in story missions.
+- Restored Chimera's volley and gunfire sounds on stages that lack them.
+  The voice switch leaves weapon sounds enabled.
+
 ## 0.77.0 — 2026-12-25
 
 - **Level Studio → Projects → OBJ maps · T1 / T2 / T3** on desktop can

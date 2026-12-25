@@ -632,7 +632,12 @@ impl Runtime {
         #[cfg(not(target_arch = "wasm32"))]
         if matches!(
             item,
-            RfdVibration(_) | RfdBody(0..2) | RfdMoveset(0..2) | RfdWeapon(0..2) | RfdVoice(0..2)
+            RfdVibration(_)
+                | RfdBody(0..2)
+                | RfdMoveset(0..2)
+                | RfdWeapon(0..2)
+                | RfdVoice(0..2)
+                | RfdExtraVoices
         ) {
             return (self != Self::Darkness)
                 .then_some("Available during Return from Darkness play.");

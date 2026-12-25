@@ -1777,13 +1777,7 @@ impl<S: ReadAt> Host<S> {
                     ram,
                     op,
                     args,
-                    self.tools.tweaks.movesets[0] == Some(92)
-                        || self
-                            .loading
-                            .movesets
-                            .iter()
-                            .flatten()
-                            .any(|swap| swap.fighter == 92),
+                    crate::audio::Cast::new(&self.tools, ram.read(self.layout.stage)?),
                 );
             }
             op::InitSongs..=op::VolumeSetting | op::ListenerMode..=op::AudioTime => {

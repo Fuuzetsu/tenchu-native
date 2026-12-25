@@ -63,6 +63,8 @@ pub const FIGHTERS: &[Fighter] = &[
     Fighter::new(54, "Kunoichi (campaign)", "em03"),
     Fighter::new(62, "Animated armour", "em08"),
     Fighter::new(80, "Kenpo Bouzu (campaign)", "em23"),
+    Fighter::new(42, "Tenrai (alternate)", "bs16"),
+    Fighter::new(43, "Tenrai (transformed)", "bs17"),
 ];
 
 pub fn fighter(id: u32) -> Option<&'static Fighter> {

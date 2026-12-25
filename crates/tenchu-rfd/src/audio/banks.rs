@@ -1,11 +1,13 @@
 //! Extraction and preload requests share the game's archive queue. Each
 //! call to ready advances at most one step, including cache hits.
+mod guests;
 use super::Audio;
 use crate::{
     files::{self, Container, Files},
     host::{Memory, op},
     pool::Pool,
 };
+pub(crate) use guests::Cast;
 use std::{
     cell::RefCell,
     collections::HashMap,
@@ -62,6 +64,7 @@ pub(super) struct Samples {
     pub rows: Vec<Sample>,
     pub resident: Vec<u8>,
     pub stream: Arc<Vec<u8>>,
+    pub extra_voices: std::ops::Range<usize>,
 }
 
 #[derive(serde::Deserialize)]
@@ -208,47 +211,6 @@ impl Bank {
         }
     }
 
-    // BS18's frame events reference the stage group for the gunshot and
-    // cocking sound. A story stage may omit one or both from its EXT map.
-    fn tajima(&mut self, files: &Files<impl ReadAt>) -> Result<()> {
-        let missing: Vec<_> = [3124u16, 3129]
-            .into_iter()
-            .filter(|id| {
-                self.mapping
-                    .get(usize::from(*id - 3001))
-                    .is_none_or(|&cue| cue % 1000 == 0)
-            })
-            .collect();
-        if missing.is_empty() {
-            return Ok(());
-        }
-        let bank = files.sounds.stage(0, 10, 0)?;
-        for effect in tenchu_assets::darkness::sounds::stage_effects(
-            files.disc(),
-            bank,
-            self.japanese,
-            &missing,
-        )? {
-            let data = Arc::make_mut(&mut self.data);
-            if data.rows.len() >= 999 {
-                return Err("RFD stage sound table is full".into());
-            }
-            let start = data.resident.len();
-            data.resident.extend_from_slice(&effect.pcm);
-            data.rows.push(Sample {
-                rate: effect.rate,
-                resident: start..data.resident.len(),
-                stream: 0..0,
-            });
-            let index = usize::from(effect.id - 3001);
-            if self.mapping.len() <= index {
-                self.mapping.resize(index + 1, 0);
-            }
-            self.mapping[index] = 3000 + data.rows.len() as u16;
-        }
-        Ok(())
-    }
-
     fn loaded(&mut self, ram: &Memory<'_>, address: u32, len: u32) -> Result<u32> {
         match self.step {
             Step::Preload => {
@@ -371,7 +333,7 @@ impl Audio {
         ram: &mut Memory<'_>,
         op: u32,
         [a, b, c, language]: [u32; 4],
-        tajima: bool,
+        cast: Cast<'_>,
     ) -> Result<u32> {
         let (group, name) = match op {
             op::CommonBank => (0, "Common"),
@@ -388,13 +350,20 @@ impl Audio {
                 self.effects.stop_bank(1, now);
                 self.effects.stop_bank(2, now);
                 self.banks.player = if b == 1 { 2 } else { 1 };
-                (self.banks.player, files.sounds.player(player_index(a)))
+                let fighter = cast.players[self.banks.player - 1]
+                    .filter(|id| matches!(id, 0..=2 | 86..=105))
+                    .map_or(a, u32::from);
+                (
+                    self.banks.player,
+                    files.sounds.player(player_index(fighter)),
+                )
             }
             op::PollBank => {
                 let (group, bank) = self.banks.pending(a)?;
+                let mapping = group == STAGE && matches!(bank.step, Step::Map);
                 let ready = bank.poll(group, files, ram, pool)?;
-                if ready != 0 && group == STAGE && tajima {
-                    bank.tajima(files)?;
+                if ready != 0 && mapping {
+                    bank.supplement(files, cast)?;
                 }
                 return Ok(ready);
             }
@@ -415,6 +384,11 @@ impl Audio {
 }
 
 impl<S: ReadAt> crate::Game<S> {
+    /// Set local playback of borrowed fighter and custom wave voice cues.
+    pub fn set_extra_voices(&mut self, enabled: bool) {
+        self.host.audio.mute_extra_voices = !enabled;
+    }
+
     /// Select another player's cue table for the next voice. The original
     /// channel still owns its duration, position, gain and stop conditions.
     pub fn set_player_voice(&mut self, player: usize, id: usize) -> Result<()> {

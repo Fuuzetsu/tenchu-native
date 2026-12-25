@@ -1,5 +1,6 @@
 use super::archive::Archive;
 use crate::{ReadAt, Result, audio::stream::Clip, disc::Disc};
+use std::collections::BTreeSet;
 
 mod catalog;
 pub use catalog::Catalog;
@@ -66,49 +67,78 @@ pub struct StageEffect {
     pub pcm: Vec<u8>,
 }
 
+/// Resolve only the requested cues, in the active voice language. Prefer
+/// the Versus bank for shared effects. Some campaign actors split their
+/// recordings across several stages, so a single donor is not sufficient.
 pub fn stage_effects(
     disc: &Disc<impl ReadAt>,
-    name: &str,
+    catalog: &Catalog,
     japanese: bool,
-    ids: &[u16],
+    mut missing: BTreeSet<u16>,
 ) -> Result<Vec<StageEffect>> {
+    missing.retain(|id| (3001..4000).contains(id));
+    if missing.is_empty() {
+        return Ok(Vec::new());
+    }
     let (archive, folder) = if japanese {
         ("MEDIA/S.CON", "japan")
     } else {
         ("MEDIA/E.CON", "english")
     };
     let files = Archive::open(disc, archive)?;
-    let base = format!("{folder}/{}", name.to_ascii_lowercase());
-    let mapping = files.read(disc, &format!("{base}.ext"))?;
-    let resident = files.read(disc, &format!("{base}.mlp"))?;
-    let tail = files.find(&format!("{base}.mls"))?;
-    let samples = Sample::bank(&resident, tail.size as usize)?;
-    let mut selected = Vec::new();
-    let mut end = 0;
-    for &id in ids {
-        let offset = usize::from(id.checked_sub(3001).ok_or("Invalid RFD stage cue")?) * 2;
-        let index = mapping
-            .get(offset..offset + 2)
-            .map(|bytes| u16::from_le_bytes([bytes[0], bytes[1]]) % 1000)
-            .and_then(|n| n.checked_sub(1));
-        if let Some(sample) = index.and_then(|i| samples.get(usize::from(i))) {
-            end = end.max(sample.stream.end);
-            selected.push((id, sample));
+    let versus = catalog.stage(0, 10, 0)?;
+    let mut effects = Vec::new();
+    for name in std::iter::once(versus).chain(
+        catalog
+            .stages
+            .iter()
+            .map(String::as_str)
+            .filter(|&n| n != versus),
+    ) {
+        let base = format!("{folder}/{}", name.to_ascii_lowercase());
+        let Ok(ext) = files.find(&format!("{base}.ext")) else {
+            continue;
+        };
+        let mapping = files.prefix(disc, ext, ext.size as usize)?;
+        let selected: Vec<_> = missing
+            .iter()
+            .filter_map(|&id| {
+                let offset = usize::from(id - 3001) * 2;
+                let bytes = mapping.get(offset..offset + 2)?;
+                let cue = u16::from_le_bytes([bytes[0], bytes[1]]) % 1000;
+                Some((id, usize::from(cue.checked_sub(1)?)))
+            })
+            .collect();
+        if selected.is_empty() {
+            continue;
+        }
+        let resident = files.read(disc, &format!("{base}.mlp"))?;
+        let tail = files.find(&format!("{base}.mls"))?;
+        let samples = Sample::bank(&resident, tail.size as usize)?;
+        let end = selected
+            .iter()
+            .filter_map(|&(_, i)| samples.get(i))
+            .map(|s| s.stream.end)
+            .max()
+            .unwrap_or(0);
+        let stream = files.prefix(disc, tail, end)?;
+        for (id, index) in selected {
+            if let Some(sample) = samples.get(index) {
+                let mut pcm = resident[sample.resident.clone()].to_vec();
+                pcm.extend_from_slice(&stream[sample.stream.clone()]);
+                effects.push(StageEffect {
+                    id,
+                    rate: sample.rate,
+                    pcm,
+                });
+                missing.remove(&id);
+            }
+        }
+        if missing.is_empty() {
+            break;
         }
     }
-    let stream = files.prefix(disc, tail, end)?;
-    Ok(selected
-        .into_iter()
-        .map(|(id, sample)| {
-            let mut pcm = resident[sample.resident.clone()].to_vec();
-            pcm.extend_from_slice(&stream[sample.stream.clone()]);
-            StageEffect {
-                id,
-                rate: sample.rate,
-                pcm,
-            }
-        })
-        .collect())
+    Ok(effects)
 }
 
 fn decode(prefix: &[u8], stream: &[u8]) -> Result<Vec<Clip>> {

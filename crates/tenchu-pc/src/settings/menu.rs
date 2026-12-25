@@ -23,6 +23,7 @@ pub enum Item {
     RfdMoveset(usize),
     RfdWeapon(usize),
     RfdVoice(usize),
+    RfdExtraVoices,
     SeverDive,
     SeverArms,
     SeverSide,
@@ -1978,6 +1979,12 @@ pub fn rows_for(
                     "Player 2 voice",
                     rfd_voice(s.rfd_voices[1]),
                     voice,
+                ),
+                (
+                    Item::RfdExtraVoices,
+                    "Extra fighter and boss voices",
+                    on(s.rfd_extra_voices),
+                    "Use voice lines from other stages on your RFD disc for guest fighters and custom wave opponents. Off keeps the stage’s own voices and all weapon sounds. Applies to your audio only.",
                 ),
                 (
                     Item::RfdDeathChance,

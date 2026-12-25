@@ -184,20 +184,28 @@ RFD1-AQ9Db3VydHlhcmQgVHJpYWxkUANkZAIuATIBBWRkLgFGAQVkZHhkAjABUAEKZGQvASgBBWRklgF
   them across games, choose a different weapon model or voice, or restore
   the original body and moves independently. F8 hides cosmetic swaps
   while retaining the chosen moves.
-- The **Return from Darkness** tab offers 38 fighting styles. The original
-  20 Versus fighters are joined by the armoured swordsman, Chimera and 16
-  campaign profiles. Search for **Onikage** to see how one character can
-  have multiple sets of moves. The two numbered campaign entries share
-  his usual body, and **Onikage (alternate)** has a different model.
+- The **Return from Darkness** tab offers 40 fighting styles. The original
+  20 Versus fighters are joined by the armoured swordsman, Chimera and 18
+  campaign profiles. **Tenrai**, **Tenrai (alternate)** and **Tenrai
+  (transformed)** each have their own moves. Search for **Onikage** to
+  see all his movesets. The two numbered campaign entries share his
+  usual body, and **Onikage (alternate)** has a different model.
   Choose **Moves** to keep an explicit body selection or **Original body**
   to use the fighter's own model. An extra fighter chosen with **Y** on
   the two-player screen takes priority over F1 moves for that match.
   Campaign starts and progress still belong to the story hero.
-  Campaign profiles can have a limited set of attacks. All 35 guests use
+  Campaign profiles can have a limited set of attacks. All 37 guests use
   regular attacks near unaware guards, as in Versus. For stealth kills,
   choose **Original moves** or a hero moveset and reload. A different
   cosmetic body can stay equipped.
   The prologue and training keep their scripted moves.
+- **F1 → Player model → Extra fighter and boss voices** is on by default
+  (`rfd_extra_voices` in settings). Guest fighters and custom wave enemies
+  can use voice clips from other stages on your disc in the current voice
+  language. Turn it off to keep the stage's own voices. This setting is
+  local even online. Weapon effects, including Chimera's volley, play
+  either way. The two **Player voice** menus still let you replace
+  recordings from the player voice banks.
 - For **Clear without an alert**, hold crouch as the stage starts if you
   use Tenrai, Echigoya, Nasu, Mr. D CEO or Semimaru. Guards can spot
   these fighters standing still at the solo starting point.

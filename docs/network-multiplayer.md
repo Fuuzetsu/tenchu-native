@@ -129,13 +129,13 @@ Training and single-player campaign progression stay offline.
 - **Versus arena** supports two to nine players and starts an elimination round on the RFD village
   versus stage. Choose room capacity before hosting, then select each player's
   fighter in the lobby. All slots must be occupied to start.
-  Choose from 38 fighting styles. Duplicates are allowed. The last
+  Choose from 40 fighting styles. Duplicates are allowed. The last
   survivor wins, with a draw if everyone falls on the same tick. Use **Restart
   together** for a new round. There are no respawns or campaign objectives.
 - **Story co-op** supports two to nine players and loads an ordinary story mission with its native
   guards and events. Choose Rikimaru, Ayame or Tesshu's campaign, mission,
   layout and difficulty. Player 1 uses that mission's hero. The other players
-  can choose any of the 38 fighting styles. Any living player can open sliding
+  can choose any of the 40 fighting styles. Any living player can open sliding
   doors, use keys they carry, enter crawlspaces, start the castle lift and
   trigger traps or story regions. A revolving wall carries one player
   at a time. The next player can enter when the turn finishes. Each

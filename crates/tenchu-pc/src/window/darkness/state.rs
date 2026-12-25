@@ -113,6 +113,7 @@ impl Session {
         }
         self.stop_preview();
         self.game.restore(state.game)?;
+        self.game.set_extra_voices(self.settings.rfd_extra_voices);
         self.reports.reset();
         if recorded == Some(true) {
             self.settings.graphics = state.preferences.graphics.clone();

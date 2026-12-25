@@ -24,7 +24,7 @@ pub(super) struct Effect {
     pub playing: bool,
     pub sequence: u64,
     pub replacement: Option<super::custom::Playback>,
-    sample: usize,
+    pub(super) sample: usize,
     voice: Voice,
     packets: VecDeque<Packet>,
     offset: usize,
@@ -243,6 +243,7 @@ mod tests {
         };
         let mut effect = Effect::new(slot, 0, 0, voice, repeat, 1);
         let data = Samples {
+            extra_voices: 0..0,
             rows: vec![Sample {
                 rate: 22050,
                 resident: 0..512,

@@ -197,6 +197,7 @@ impl Session {
                 inspection: std::mem::take(&mut self.inspection),
                 paused: std::mem::take(&mut self.paused),
             }));
+            self.game.set_extra_voices(self.settings.rfd_extra_voices);
             self.controls.reserve_keyboard(false);
             self.reset_drawing = true;
             self.reset_input();
@@ -331,6 +332,8 @@ fn two_devices_share_both_split_screen_modes_and_restore_solo_games() -> Result<
     let mut custom = Mission::default();
     custom.waves.truncate(2);
     custom.waves[0].enemies = vec![Enemy::new(46); 3];
+    sessions[1].settings.rfd_extra_voices = false;
+    custom.waves[0].enemies[0] = Enemy::new(31);
     custom.waves[0].enemies[2].hp = Some(345);
     custom.waves[0].scale.hp = 200;
     custom.waves[1].enemies = vec![Enemy::new(70)];
@@ -375,7 +378,7 @@ fn two_devices_share_both_split_screen_modes_and_restore_solo_games() -> Result<
                             None => 0,
                             Some(p) => match p.cursor[slot] {
                                 None => Pad::Y,
-                                Some(0) => [Pad::LEFT, Pad::UP][slot],
+                                Some(i) if p.choices[i].id != [42, 43][slot] => Pad::LEFT,
                                 _ => Pad::A,
                             },
                         };
@@ -432,9 +435,10 @@ fn two_devices_share_both_split_screen_modes_and_restore_solo_games() -> Result<
         assert_eq!(s.players.map(|p| p.stick_speed), [2, 2]);
         if stage == 21 {
             if let Some(mission) = &waves {
-                assert_eq!(s.players.map(|p| p.model), [59, 32]);
+                assert_eq!(s.players.map(|p| p.model), [14, 13]);
                 for session in &sessions {
                     assert_eq!(session.game.wave_progress(), Some((mission, 1)));
+                    assert!(!session.game.sound_clip(3381)?.frames.is_empty());
                     assert_eq!(session.game.actors()[2].maximum, 690.);
                 }
             }
@@ -554,7 +558,7 @@ fn room_clients_restart_and_restore_offline_games(
             players: 9,
             delay: 4,
             rfd_arena: Some(tenchu_rfd::arena::Arena {
-                fighters: vec![0, 88, 89, 23, 25, 27, 35, 54, 80],
+                fighters: vec![0, 88, 89, 23, 42, 43, 35, 54, 80],
                 mission,
                 ..Default::default()
             }),

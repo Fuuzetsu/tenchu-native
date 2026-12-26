@@ -60,6 +60,7 @@ impl<S: ReadAt> Session<'_, S> {
             if color != 0 {
                 this.draw_colored_text(304, 8, data::DEBUG_TEXT, 0, color)?;
             }
+            this.restore_extra_players()?;
             this.update_extra_objective()?;
             this.update_extra_gaisen()?;
             this.update_extra_tenchu2()?;

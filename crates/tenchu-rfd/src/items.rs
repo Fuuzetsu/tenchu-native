@@ -35,6 +35,7 @@ pub(crate) mod shadow;
 pub(crate) mod spawn;
 mod stock;
 mod tables;
+pub(crate) mod transition;
 pub(crate) mod world;
 
 pub(crate) const BAG: u32 = 1840;
@@ -55,7 +56,9 @@ struct Stock {
     count: u16,
 }
 
-#[derive(Clone, Copy, Pod, Zeroable, Debug, PartialEq, Eq)]
+#[derive(
+    Clone, Copy, Pod, Zeroable, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize,
+)]
 #[repr(C)]
 struct Slot {
     item: i16,

@@ -1,6 +1,38 @@
 use super::*;
 
 impl<S: ReadAt> Session<'_, S> {
+    pub(super) fn restore_extra_players(&mut self) -> Result<()> {
+        let task = self.ram.read::<u32>(data::MISSION)?;
+        if self.ram.read::<u16>(data::GAME_MODE)? != 3
+            || task == 0
+            || self.ram.read::<u32>(task + 40)? != 5
+        {
+            return Ok(());
+        }
+        let Some(route) = self.host.extra_route.as_mut().filter(|r| r.restore_pending) else {
+            return Ok(());
+        };
+        route.restore_pending = false;
+        let carry = route.carry.clone();
+        for player in &carry.players {
+            let actor = self.ram.read::<u32>(data::PLAYER_ACTORS + player.id * 4)?;
+            if actor == 0 {
+                continue;
+            }
+            if let Some(item) = player.restore_items(&mut self.ram, actor)? {
+                self.put(actor + 1360, item as u16)?;
+                self.change_equipment_action(actor)?;
+                crate::actors::set_action(&mut self.ram, actor, 0)?;
+                self.play_actor_animation(actor, 0, 0)?;
+            }
+            player.restore_vitals(&mut self.ram, actor, data::MISSION_STATS)?;
+            let health = self.ram.read::<f32>(actor + 72)?;
+            self.put(data::HEALTH_BEFORE_CHANGE + player.id * 4, health)?;
+            self.put(data::HEALTH_AFTER_CHANGE + player.id * 4, health)?;
+        }
+        Ok(())
+    }
+
     pub(super) fn update_extra_objective(&mut self) -> Result<()> {
         use crate::extra::mission::{Player, Vitals};
         let Some(progress) = self.host.extra.as_mut().and_then(|a| a.mission.as_mut()) else {
@@ -52,6 +84,11 @@ impl<S: ReadAt> Session<'_, S> {
         let detected = self.ram.read::<u16>(data::MISSION_STATS + 14)? != 0;
         if let Some(outcome) = progress.update(frame, &players, detected) {
             if let Some(route) = &mut self.host.extra_route {
+                route.carry = crate::extra::tenchu2::carry::Carry::read(
+                    &self.ram,
+                    data::PLAYER_ACTORS,
+                    data::MISSION_STATS,
+                )?;
                 route.finish_area(outcome)?;
             }
             let actor = self.ram.read::<u32>(data::PLAYER_ACTORS)?;
@@ -74,6 +111,15 @@ impl<S: ReadAt> Session<'_, S> {
             .clone();
         match command {
             11 => {
+                if self
+                    .host
+                    .extra_route
+                    .as_ref()
+                    .is_some_and(|route| route.hero() == 2)
+                    && self.host.tools.arena.is_none()
+                {
+                    self.put(data::MISSION_STATS + 16, 86u16)?;
+                }
                 self.start_scene_load(1, task + 80)?;
                 self.reset_lights()?;
                 self.start_body_contacts()?;

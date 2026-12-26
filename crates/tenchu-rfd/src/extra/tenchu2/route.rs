@@ -28,6 +28,9 @@ pub struct Route {
     definition: Arc<Definition>,
     destination: Destination,
     phase: Phase,
+    pub(crate) carry: super::carry::Carry,
+    pub(crate) restore_pending: bool,
+    pub(crate) scene_seed: u32,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -68,6 +71,9 @@ impl Route {
             }),
             destination: Destination::Sequence(start, catalog.campaign.sequences[start]),
             phase: Phase::Awaiting,
+            carry: Default::default(),
+            restore_pending: false,
+            scene_seed: 0x1234,
         })
     }
 
@@ -88,6 +94,16 @@ impl Route {
 
     pub(crate) fn enter(&mut self) {
         self.phase = Phase::Playing;
+        self.restore_pending = matches!(
+            self.destination,
+            Destination::Sequence(
+                _,
+                Sequence {
+                    kind: Kind::Gameplay(_),
+                    ..
+                }
+            )
+        );
     }
 
     pub(crate) fn cleanup(&mut self) -> bool {
@@ -119,6 +135,9 @@ impl Route {
         let start = self.definition.start;
         self.destination = Destination::Sequence(start, self.definition.campaign.sequences[start]);
         self.phase = Phase::Awaiting;
+        self.carry = Default::default();
+        self.restore_pending = false;
+        self.scene_seed = 0x1234;
     }
 
     pub fn finish_area(&mut self, outcome: Outcome) -> Result<Destination> {
@@ -200,7 +219,10 @@ impl Route {
     pub(crate) fn capture<C: Capture>(&self, out: &mut C) -> std::result::Result<(), C::Error> {
         out.shared_arc(&self.definition, true)?;
         out.value(&self.destination)?;
-        out.value(&self.phase)
+        out.value(&self.phase)?;
+        out.value(&self.carry)?;
+        out.value(&self.restore_pending)?;
+        out.value(&self.scene_seed)
     }
 }
 

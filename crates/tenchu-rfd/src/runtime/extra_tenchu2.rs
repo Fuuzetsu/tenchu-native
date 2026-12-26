@@ -19,6 +19,7 @@ impl<S: ReadAt> Session<'_, S> {
         };
         if director.update(self.ram.read(data::FRAME_TIMERS + 8)?)? && director.finished() {
             if let Some(route) = &mut self.host.extra_route {
+                route.scene_seed = director.state.random.seed;
                 route.advance(false)?;
             }
             let actor = self.ram.read::<u32>(data::PLAYER_ACTORS)?;

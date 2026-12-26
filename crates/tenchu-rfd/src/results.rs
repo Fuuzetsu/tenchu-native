@@ -37,7 +37,7 @@ mod versus;
 pub(crate) use bridge::{Screen, request};
 
 #[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable, Default)]
+#[derive(Clone, Copy, Pod, Zeroable, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Stats {
     time: u32,
     pub(crate) funds: u32,

@@ -1,6 +1,7 @@
 use tenchu_assets::{Result, disc::Disc};
 mod actors;
 mod animation;
+mod carry;
 mod gaisen;
 mod maps;
 mod mission;

@@ -141,7 +141,12 @@ impl<S: tenchu_assets::ReadAt> crate::Game<S> {
             .as_ref()
             .and_then(tenchu2::Route::next);
         let dialogue = dialogue::Playback::new(scene.dialogue.take().unwrap_or_default());
-        let director = tenchu2::Director::new(scene, next, 0x1234);
+        let seed = self
+            .host
+            .extra_route
+            .as_ref()
+            .map_or(0x1234, |route| route.scene_seed);
+        let director = tenchu2::Director::new(scene, next, seed);
         self.launch_extra_stage(map, hero, difficulty)?;
         self.host.extra.as_mut().unwrap().tenchu2 = Some(director);
         self.host.extra.as_mut().unwrap().dialogue = dialogue;

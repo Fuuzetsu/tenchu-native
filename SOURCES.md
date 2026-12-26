@@ -234,6 +234,15 @@ selected source graph and stops at its mission boundary, requesting each area,
 scene or presentation from the frontend only after native cleanup. No source
 gameplay world or controller runs in the RFD scene bridge.
 
+Area transitions retain owned copies of the RFD player's health, item wheel,
+equipped item and mission statistics. Restoring equipment uses the existing
+native attachment and motion handlers from `actors/player/loadout.rs`; wheel
+selection and transient pickup state are rebuilt for the new area. Native
+health gauges are synchronized without replaying damage or equipment costs.
+T2 Tatsumaru routes select the RFD playable profile 86 while retaining a valid
+retail campaign selector. The source scene RNG is retained across event rows.
+These are optional mission adapters, not imported T2 gameplay state.
+
 Full checkpoint replay exposed unordered archive metadata in `Files::capture`:
 restoring a HashMap could reorder the same open containers and their encoded
 directories. The six container types now use an ordered map, preserving their

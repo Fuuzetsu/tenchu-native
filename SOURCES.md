@@ -150,6 +150,12 @@ stage release path. T2 map 6 exceeds the single-mesh limit after adding timber
 details; its fixture checks preservation of every visible triangle and release
 of both area slots and their native texture bindings.
 
+Extra-stage checkpoint capture reuses the existing immutable shared-resource
+encoding for `Arc<Prepared>`. Consecutive captures retain one encoded map while
+native task/RAM state remains mutable. The large T2 construction fixture checks
+resource identity and restore/replay continuation through the native checkpoint
+codec. This does not establish extra-stage multiplayer or ordinary-play parity.
+
 ## PlayStation 2 (2026-12-26)
 
 The PS2 frontend shares the Vita port's mission flow, original game

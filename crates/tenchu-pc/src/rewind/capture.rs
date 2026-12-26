@@ -205,6 +205,79 @@ mod tests {
     use crate::rewind::History;
 
     #[test]
+    #[ignore = "requires T2/RFD discs; extra geometry sharing and native checkpoint replay"]
+    fn extra_stage_geometry_is_shared_across_native_checkpoints() -> Result<()> {
+        use tenchu_assets::tenchu2::{layout::Layout, registry::Registry};
+        use tenchu_rfd::{Game, Pad, campaign, extra::Prepared, fixtures};
+        let source_path = std::path::PathBuf::from(std::env::var_os("TENCHU2_DISC").unwrap());
+        let path = std::path::PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let source = crate::source::open_disc(&source_path)?;
+        let preview = tenchu_rfd::extra::source::tenchu2_preview(
+            &source,
+            &Layout::load(&source, 189)?,
+            &Registry::load(&source)?,
+        )?;
+        let mut game = Game::open(
+            crate::source::open_disc(&path)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        game.advance_to_title()?;
+        game.start_extra_stage(preview.map, campaign::Hero::Rikimaru, 1)?;
+        fixtures::wait_for_mission(
+            &mut game,
+            campaign::Mission {
+                stage: 31,
+                difficulty: 1,
+                ..Default::default()
+            },
+        )?;
+        for _ in 0..30 {
+            game.tick([Some(Pad::default()), None, None, None])?;
+        }
+        let mut recorder = Recorder::default();
+        recorder.begin();
+        game.capture(&mut recorder)?;
+        let saved = recorder.finish()?;
+        let before = *game.state();
+        let geometry = recorder
+            .cache
+            .iter()
+            .find(|entry| entry.value.is::<Arc<Prepared>>())
+            .ok_or("Prepared geometry was serialized as mutable state")?
+            .bytes
+            .clone();
+        let pad = [
+            Some(Pad {
+                left: [0, 24000],
+                ..Default::default()
+            }),
+            None,
+            None,
+            None,
+        ];
+        for _ in 0..8 {
+            game.tick(pad)?;
+            recorder.begin();
+            game.capture(&mut recorder)?;
+            let snapshot = recorder.finish()?;
+            assert!(snapshot.segments.iter().any(|segment| {
+                segment
+                    .resource()
+                    .is_some_and(|bytes| Arc::ptr_eq(bytes, &geometry))
+            }));
+        }
+        let future = *game.state();
+        game.restore(saved.decode()?)?;
+        assert_eq!(*game.state(), before);
+        for _ in 0..8 {
+            game.tick(pad)?;
+        }
+        assert_eq!(*game.state(), future);
+        Ok(())
+    }
+
+    #[test]
     fn texture_expiry_and_identical_writes_keep_the_encoded_memory_page() {
         let mut recorder = Recorder::default();
         let pixels = Arc::new(vec![3u8; 128]);

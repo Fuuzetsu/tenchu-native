@@ -20,6 +20,18 @@ pub(crate) struct Active {
     pub meshes: u32,
 }
 
+pub(crate) fn capture<C: tenchu_assets::checkpoint::Capture>(
+    active: &Option<Active>,
+    out: &mut C,
+) -> Result<(), C::Error> {
+    out.value(&active.is_some())?;
+    if let Some(active) = active {
+        out.shared_arc(&active.map, true)?;
+        out.value(&active.meshes)?;
+    }
+    Ok(())
+}
+
 impl<S: tenchu_assets::ReadAt> crate::Game<S> {
     /// Launch a prepared map with native RFD controls and combat.
     pub fn start_extra_stage(

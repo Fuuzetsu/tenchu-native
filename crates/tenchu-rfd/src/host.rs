@@ -170,6 +170,7 @@ impl Memory<'_> {
 
 macro_rules! simulation {
     (@capture $host:ident, $out:ident, collision) => { $host.collision.capture($out) };
+    (@capture $host:ident, $out:ident, extra) => { crate::extra::capture(&$host.extra, $out) };
     (@capture $host:ident, $out:ident, $field:ident) => { $out.value(&$host.$field) };
     ($($vis:vis $field:ident: $ty:ty,)*) => {
         pub struct Host<S> {

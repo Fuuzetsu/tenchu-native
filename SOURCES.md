@@ -188,8 +188,7 @@ for the source death sequence before stage-31 cleanup. Immutable source scene
 resources use the existing checkpoint capture codec. The T2-hosted Gaisen
 director and its isolated route fixtures were reviewed as behavior references;
 no T2 World, controller or physics machinery was imported into RFD.
-This bridge does not yet render the authored skeleton animations,
-scene props or effects. S1/S2/ARROW remain explicit special cast identities.
+Scene props and effects are still pending. S1/S2/ARROW remain explicit special cast identities.
 It does not establish finished cutscene presentation or ordinary-play parity.
 
 The T1 dialogue/subtitle adapter uses the existing source `audio::Catalog`,
@@ -203,6 +202,22 @@ The fractional voice cursor advances with active native mission ticks and is
 captured with the owned source director. Pause, restore and GPU pixel checks
 are distinct from complete scene or ordinary-play verification. No decoded
 audio, font atlas or generated image is included in Git.
+
+Native scene pose sampling follows `model/motion.cpp`, `model_motion.h` and
+`stage/actor_animation.cpp` in the same read-only RFD reference. Common motions
+use the replacement actor's own animation directory and V2 banks; action choices
+come from this port's verified patrol, movement, air, hit and combo handlers.
+Sampling follows the source clip's progress without running native animation
+events, combat or a second root displacement. Weapon visibility follows the
+source scene's drawn state. The existing PC PlayStation-to-S4 pose conversion
+is shared in `tenchu-rfd/src/retarget.rs`; bespoke choreography uses source joint
+rotations on the RFD mesh, retaining native bone lengths and bind transforms.
+The source pelvis height scales to the replacement body's proportions.
+Original-animation fallbacks remain provisional until the per-scene replacement
+and visual review is complete; this is not a claim that all available RFD
+scene assets have been exhausted. Native skin, clothing and weapon assets
+remain disc-backed. The full 41-motion CAD inventory uses the read-only
+`tenchu-decomp/tools/motion_catalog.py` parser and supplied local disc data.
 
 Full checkpoint replay exposed unordered archive metadata in `Files::capture`:
 restoring a HashMap could reorder the same open containers and their encoded

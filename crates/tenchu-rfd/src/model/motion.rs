@@ -6,6 +6,7 @@ use super::{
 };
 mod actor;
 mod bank;
+pub(crate) mod cinematic;
 pub(crate) mod death;
 mod rig;
 pub(crate) mod styles;

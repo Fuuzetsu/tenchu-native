@@ -322,23 +322,7 @@ fn continuous(value: Vec3, previous: Vec3) -> Vec3 {
     }
 }
 
-pub(crate) fn world_transforms(rig: &Rig, frame: &motions::Frame) -> [Mat4; 31] {
-    fn visit(i: usize, rig: &Rig, frame: &motions::Frame, out: &mut [Option<Mat4>; 31]) -> Mat4 {
-        if let Some(matrix) = out[i] {
-            return matrix;
-        }
-        let parent = rig.parents[i].map_or(Mat4::IDENTITY, |p| visit(p, rig, frame, out));
-        let matrix = parent
-            * Mat4::from_rotation_translation(
-                Quat::from_array(frame.rotations[i]).normalize(),
-                Vec3::from(frame.translations[i]),
-            );
-        out[i] = Some(matrix);
-        matrix
-    }
-    let mut out = [None; 31];
-    std::array::from_fn(|i| visit(i, rig, frame, &mut out))
-}
+pub(crate) use tenchu_rfd::retarget::world_transforms;
 
 pub fn include(library: &mut Library, styles: &[Style]) -> Result<()> {
     let mut bodies = Vec::new();

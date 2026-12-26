@@ -111,35 +111,7 @@ fn sample_time(
     }
 }
 
-fn local_rotations(rig: &Rig, frame: &motions::Frame, pose: [Quat; 15]) -> [[i16; 4]; 31] {
-    let native = world_transforms(rig, frame).map(|world| Quat::from_mat4(&world).normalize());
-    let globals: [Quat; 31] = std::array::from_fn(|joint| {
-        // S4's pelvis and spine are siblings beneath the motion root. All
-        // intermediate joints must follow the same PS1 part as their parent;
-        // retaining an RFD spine/clavicle rotation mixes two different poses.
-        let mut link = Some(joint);
-        while let Some(j) = link {
-            let owner = if j == 1 {
-                Some(0)
-            } else {
-                ANCHORS.iter().position(|&anchor| anchor == j)
-            };
-            if let Some(i) = owner {
-                let bind = Mat4::from_cols_array(&rig.inverse_bind[joint]);
-                return pose[i]
-                    * Quat::from_mat3(&rest_rotation(i))
-                    * Quat::from_mat4(&bind).normalize().conjugate();
-            }
-            link = rig.parents[j];
-        }
-        native[joint]
-    });
-    std::array::from_fn(|joint| {
-        let parent = rig.parents[joint].map_or(Quat::IDENTITY, |j| globals[j]);
-        let [x, y, z, w] = (parent.conjugate() * globals[joint]).normalize().to_array();
-        [-x, y, -z, w].map(|v| (v * 30000.).round() as i16)
-    })
-}
+use tenchu_rfd::retarget::local_rotations;
 
 #[cfg(test)]
 mod tests {

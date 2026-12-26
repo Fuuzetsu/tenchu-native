@@ -237,6 +237,10 @@ impl Capture {
         Ok(())
     }
 
+    pub(crate) fn options(&mut self, options: crate::gpu::Options) {
+        self.renderer.configure(&self.device, [640, 480], options);
+    }
+
     fn compare_bars(&mut self, game: &Game<Source>) -> Result<()> {
         use crate::gpu::Options;
         let original = self.capture("letterbox");

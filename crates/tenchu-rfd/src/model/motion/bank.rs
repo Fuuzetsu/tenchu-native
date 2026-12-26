@@ -26,7 +26,7 @@ impl Playback {
         Ok(())
     }
 
-    fn clear_blend(&mut self) {
+    pub(super) fn clear_blend(&mut self) {
         self.blend_enabled = 0;
         self.blending = 0;
         self.blend_frames = 0;

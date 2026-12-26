@@ -106,6 +106,10 @@ pub struct Pose {
 }
 
 impl Pose {
+    pub fn root_height(&self) -> i16 {
+        self.root_height
+    }
+
     pub fn new(parts: &[Part]) -> Result<Self> {
         let mut parents = Vec::new();
         for part in parts {

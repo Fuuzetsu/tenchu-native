@@ -54,6 +54,7 @@ mod pool;
 mod rain;
 mod random;
 mod results;
+pub mod retarget;
 mod revolving;
 mod river;
 mod scenery;

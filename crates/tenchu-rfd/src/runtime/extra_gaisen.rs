@@ -180,6 +180,24 @@ impl<S: ReadAt> Session<'_, S> {
             }
         }
         if presenting {
+            if let Some(index) = index {
+                let director = self.host.extra.as_ref().unwrap().gaisen.as_ref().unwrap();
+                let original = director.source.roster.get(director.bindings[index].source);
+                crate::actors::visibility(
+                    &mut self.ram,
+                    actor + 160,
+                    original.attribute & tenchu_core::ids::ATTR_WEAPON_DRAWN != 0,
+                    false,
+                )?;
+                crate::model::motion::cinematic::apply(
+                    &mut self.ram,
+                    &self.host.files.rig,
+                    data::MODEL_RESOURCES,
+                    actor,
+                    &director.source,
+                    director.bindings[index].source,
+                )?;
+            }
             self.draw_actor_model(actor + 160, 3)?;
             return Ok(true);
         }

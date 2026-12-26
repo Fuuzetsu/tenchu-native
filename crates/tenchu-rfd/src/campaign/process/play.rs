@@ -107,6 +107,12 @@ impl<S: ReadAt> Mission<'_, '_, S> {
         let w = self.w;
         let address = self.flow.player + 760;
         let mut requests = self.ram.read::<u16>(address)?;
+        if w.stage == u32::from(crate::extra::STAGE)
+            && requests & (FAILED | RESTART | ITEMS | RESOLVE) == FAILED
+        {
+            requests |= RESOLVE;
+            self.ram.write(address, bytes_of(&requests))?;
+        }
         // The player, pits and enemy manager signal a campaign failure on a
         // single viewport. Multiplayer objectives own the verdict and retry.
         if requests & (FAILED | RESTART | ITEMS | RESOLVE) == FAILED

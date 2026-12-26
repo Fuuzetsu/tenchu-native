@@ -8,6 +8,7 @@ pub struct Surface {
     pub uv: [[f32; 2]; 3],
     pub flags: u32,
     pub texture: String,
+    pub visible: bool,
 }
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
@@ -67,7 +68,8 @@ impl Prepared {
                 return Err("Degenerate extra-stage surface".into());
             }
         }
-        for group in self.surfaces.chunks(20_000) {
+        let visible: Vec<_> = self.surfaces.iter().filter(|s| s.visible).collect();
+        for group in visible.chunks(20_000) {
             let mut counts = std::collections::BTreeMap::<&str, usize>::new();
             for face in group {
                 *counts.entry(&face.texture).or_default() += 1;
@@ -85,7 +87,7 @@ impl Prepared {
             .flat_map(|s| s.points)
             .map(|p| p[1])
             .fold(self.start[1], f32::max)
-            + 4096.
+            + super::VOID_DEPTH
     }
 
     pub(crate) fn collision(&self) -> Vec<u8> {

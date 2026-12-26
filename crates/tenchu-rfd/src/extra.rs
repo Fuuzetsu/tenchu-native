@@ -9,6 +9,8 @@ pub use actors::{Actor, Animal, Waypoint};
 pub use prepared::{Prepared, Surface};
 
 pub(crate) const STAGE: u8 = 31;
+pub(crate) const VOID_DEPTH: f32 = 4096.;
+pub(crate) const FALL_DEPTH: f32 = 1024.;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Active {

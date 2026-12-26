@@ -12,7 +12,7 @@ pub(crate) fn install<S: ReadAt>(
     ram.write(mesh, bytes_of(&device))?;
     ram.write(mesh + 0x18c, b"NONE\0")?;
     let mut groups: Vec<Vec<&crate::extra::Surface>> = Vec::new();
-    for face in &map.surfaces {
+    for face in map.surfaces.iter().filter(|s| s.visible) {
         if groups.last().is_none_or(|g| g.len() == 20_000) {
             groups.push(Vec::new());
         }

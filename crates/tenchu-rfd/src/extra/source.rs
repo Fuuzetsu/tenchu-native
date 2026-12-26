@@ -12,8 +12,10 @@ use tenchu_assets::{
 
 mod population;
 mod terrain;
+mod walls;
 pub use population::{Population, gaisen_population, tenchu2_population};
 pub use terrain::{gaisen_surfaces, tenchu2_surfaces};
+pub use walls::architecture_walls;
 
 pub struct GaisenMap {
     pub stage: Stage,
@@ -23,6 +25,14 @@ pub struct GaisenMap {
 }
 
 impl GaisenMap {
+    pub fn geometry(
+        &self,
+        game: &GameAssets<impl ReadAt>,
+    ) -> Result<Vec<tenchu_assets::model::Part>> {
+        tenchu_assets::model::archive(
+            &game.asset(&format!("STAGE/{}/MAP.MAD", self.stage.directory))?,
+        )
+    }
     pub fn load(game: &GameAssets<impl ReadAt>, id: usize) -> Result<Self> {
         let stage = game
             .stages()?

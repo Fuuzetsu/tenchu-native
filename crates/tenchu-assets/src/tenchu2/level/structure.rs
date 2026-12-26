@@ -13,12 +13,17 @@ use crate::{
 /// The source map's collision and object definitions without its textures or models.
 /// Sequence selection also chooses the alternate MCD and interactive object tables.
 pub struct Structure {
+    map: usize,
     pub grid: Grid,
     pub objects: Objects,
     pub collision: Collision,
 }
 
 impl Structure {
+    /// Geometry for collision/authoring, without loading source textures.
+    pub fn geometry(&self, disc: &Disc<impl ReadAt>) -> Result<Vec<crate::model::Part>> {
+        map_geometry(&Volume::open(disc)?, self.map, &self.grid)
+    }
     pub fn load(
         disc: &Disc<impl ReadAt>,
         map: usize,
@@ -53,6 +58,7 @@ impl Structure {
         };
         Ok((
             Self {
+                map,
                 grid: Grid::parse(&read("map.msd")?, map)?,
                 objects: Objects::parse(&read(layout)?, variant, count)?,
                 collision: Collision::parse(&read(collision)?)?,
@@ -60,4 +66,37 @@ impl Structure {
             archive,
         ))
     }
+}
+
+pub(super) fn map_geometry(
+    volume: &Volume<'_, impl ReadAt>,
+    id: usize,
+    grid: &Grid,
+) -> Result<Vec<crate::model::Part>> {
+    let directory = directory(id);
+    let read = |name: &str| volume.read(&directory, name);
+    let mut map = Vec::new();
+    for (index, cell) in grid.cells.iter().enumerate() {
+        if cell.is_none() {
+            continue;
+        }
+        let center = grid.center(index);
+        let mut position = [0; 3];
+        for axis in 0..3 {
+            position[axis] = (center[axis] * 100)
+                .try_into()
+                .map_err(|_| "Tenchu 2 map exceeds world bounds")?;
+        }
+        let geometry = crate::tenchu2::model::scenery(&read(&format!("map{index:04}.mdl"))?)?;
+        map.push(crate::model::Part {
+            parent: -1000,
+            child: -1,
+            position,
+            geometry: vec![geometry],
+        });
+    }
+    if map.is_empty() {
+        return Err("Tenchu 2 map has no geometry".into());
+    }
+    Ok(map)
 }

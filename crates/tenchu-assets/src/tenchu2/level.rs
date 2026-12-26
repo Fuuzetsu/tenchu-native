@@ -121,32 +121,11 @@ impl Level {
                 grid,
                 objects: scene,
                 collision,
+                ..
             },
             archive,
         ) = Structure::read(&volume, id, variant, sequence)?;
-        let mut map = Vec::new();
-        for (index, cell) in grid.cells.iter().enumerate() {
-            if cell.is_none() {
-                continue;
-            }
-            let center = grid.center(index);
-            let mut position = [0; 3];
-            for axis in 0..3 {
-                position[axis] = (center[axis] * 100)
-                    .try_into()
-                    .map_err(|_| "Tenchu 2 map exceeds world bounds")?;
-            }
-            let geometry = model::scenery(&read(&format!("map{index:04}.mdl"))?)?;
-            map.push(Part {
-                parent: -1000,
-                child: -1,
-                position,
-                geometry: vec![geometry],
-            });
-        }
-        if map.is_empty() {
-            return Err("Tenchu 2 map has no geometry".into());
-        }
+        let mut map = structure::map_geometry(&volume, id, &grid)?;
         let mut vram = Vram::default();
         upload_textures(&read("mapTEX.arc")?, &mut vram)?;
         let background = background::Background::load(&volume, id, sequence, flags, &mut vram)?;

@@ -1,17 +1,15 @@
 use tenchu_assets::{Result, disc::Disc};
 mod actors;
 mod maps;
+mod traversal;
 
-#[test]
-#[ignore = "requires a user-supplied Xbox disc"]
-fn native_extra_stage_uses_rfd_player_and_collision() -> Result<()> {
+fn floor() -> super::Prepared {
     use super::{Prepared, Surface};
-    use crate::{Game, Pad, campaign::Hero, fixtures::EndMovies};
     let a = [-1000., 0., 1000.];
     let b = [1000., 0., 1000.];
     let c = [-1000., 0., -1000.];
     let d = [1000., 0., -1000.];
-    let map = Prepared {
+    Prepared {
         name: "Native extra-stage fixture".into(),
         start: [0., -10., 0., 0.],
         surfaces: [[a, b, c], [c, b, d]]
@@ -20,12 +18,20 @@ fn native_extra_stage_uses_rfd_player_and_collision() -> Result<()> {
                 uv: [[0., 0.], [1., 0.], [0., 1.]],
                 flags: 0x20000,
                 texture: String::new(),
+                visible: true,
             })
             .to_vec(),
         animals: Vec::new(),
         texture_groups: Vec::new(),
         actors: Vec::new(),
-    };
+    }
+}
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn native_extra_stage_uses_rfd_player_and_collision() -> Result<()> {
+    use crate::{Game, Pad, campaign::Hero, fixtures::EndMovies};
+    let map = floor();
     let mut game = Game::open(disc("TENCHU_RFD_DISC")?, None, Box::new(EndMovies))?;
     game.advance_to_title()?;
     game.start_extra_stage(map, Hero::Rikimaru, 1)?;

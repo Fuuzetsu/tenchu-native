@@ -90,6 +90,8 @@ fn gaisen_floors_and_rosters_launch_in_native_rfd_for_every_layout() -> Result<(
             }
         }
         let p = start.map(|v| v as f32 / 10.);
+        let mut surfaces = source::gaisen_surfaces(&map.terrain, "")?;
+        surfaces.extend(source::architecture_walls(&map.geometry(&game)?)?);
         eprintln!("T1 {} authored scene start {start:?}", stage.id);
         for variant in 1..=3 {
             let layout = tenchu_assets::stage::Layout::load(&game, &stage, variant)?;
@@ -110,7 +112,7 @@ fn gaisen_floors_and_rosters_launch_in_native_rfd_for_every_layout() -> Result<(
                     p[2],
                     facing as f32 * std::f32::consts::TAU / 4096.,
                 ],
-                surfaces: source::gaisen_surfaces(&map.terrain, "")?,
+                surfaces: surfaces.clone(),
                 animals: population.animals,
                 texture_groups: Vec::new(),
                 actors: population.actors,
@@ -135,6 +137,8 @@ fn tenchu2_floors_and_rosters_launch_in_native_rfd_for_every_map_variant() -> Re
     for layout in Layout::available(&disc)? {
         let map = source::tenchu2_gameplay(&disc, &layout)?;
         let p = layout.start.map(|v| v as f32 / 10.);
+        let mut surfaces = source::tenchu2_surfaces(&map.collision, "");
+        surfaces.extend(source::architecture_walls(&map.geometry(&disc)?)?);
         let population = source::tenchu2_population(&layout, &registry)?;
         assert_eq!(
             population.actors.len() + population.animals.len() + population.special.len(),
@@ -157,7 +161,7 @@ fn tenchu2_floors_and_rosters_launch_in_native_rfd_for_every_map_variant() -> Re
                 p[2],
                 f32::from(layout.facing) * std::f32::consts::TAU / 4096.,
             ],
-            surfaces: source::tenchu2_surfaces(&map.collision, ""),
+            surfaces,
             animals: population.animals,
             texture_groups: Vec::new(),
             actors: population.actors,

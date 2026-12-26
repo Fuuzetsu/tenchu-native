@@ -84,6 +84,18 @@ they must be implemented before a completed mission can be offered.
 The expanded map fixtures check native resource loading, floor contact and
 roster allocation, and remain distinct from playable-mission validation.
 
+`extra/source/walls.rs` uses opaque vertical source map panels as invisible
+collision blueprints, with both collision windings and authored openings.
+It does not submit PS1 scenery or textures to the renderer. World transforms
+and quad ordering follow the existing Gaisen/T2 map renderers. T2's shared
+`Structure::geometry` factors the original grid-to-MDL load out of `Level`;
+both callers retain the same authored cell positions and model records.
+The extra-stage below-map boundary uses RFD's existing pit/death tasks and
+resolves failure through ordinary cleanup, without a retail stage-31 scene.
+Owned-disc checks cover all 33 T1 layouts and 56 T2 gameplay variants with
+these collision panels, plus isolated doorway and pit-cleanup fixtures.
+They do not establish visible remakes, complete missions or ordinary play.
+
 ## PlayStation 2 (2026-12-26)
 
 The PS2 frontend shares the Vita port's mission flow, original game

@@ -47,6 +47,7 @@ fn native_extra_stage_loads_rfd_guards_civilians_and_patrols() -> Result<()> {
                     uv: [[0., 0.], [1., 0.], [0., 1.]],
                     flags: 0x20000,
                     texture: "tochi13".into(),
+                    visible: true,
                 })
                 .into(),
             animals: vec![crate::extra::Animal {

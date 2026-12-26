@@ -25,6 +25,7 @@ mod enemy;
 pub use enemy::sight::{SightField, SightResult, Sighting};
 mod events;
 pub use events::{EventRegion, EventState};
+pub mod extra;
 mod failure;
 mod files;
 #[cfg(any(test, feature = "fixtures"))]

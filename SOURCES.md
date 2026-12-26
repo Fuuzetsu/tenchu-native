@@ -1,5 +1,29 @@
 # Source provenance
 
+## RFD extra-mission source inventory (2026-12-26)
+
+`tenchu-rfd/src/extra/catalog.rs` uses the existing disc readers rather than
+embedding mission tables or assets. Gaisen stage identities, starts and
+layout numbering follow `WORLD.C` (`CreateStage`) in tenchu-decomp
+`78c1d9725` and tenchu-decomp-glitch-research `05b3cf5a0`. The authored
+`IE_1`–`IE_3` files retain their source enemy and pickup records; random
+selection is not a fourth authored layout. Both heroes' CAD sequence
+identities come from the player's disc. The viewer at `677cdc1` was also
+reviewed for the existing source-coordinate convention; no viewer code
+or TAS ownership machinery was imported.
+
+Tenchu 2 graph traversal follows `src/game.exe/campaign.c`,
+`campaign_data.c` and `include/sequence.h` in the read-only
+`tenchu-2-decomp` `3d23f71`. Follow explicit success and failure links,
+including appended rows 252–257 and the ending movies after the results.
+Independent mission boundaries are the next mission start, rather than
+the first results row. The unused E88 row at 152 has no incoming links;
+the JP disc has its CAB but lacks the scene's ARC and StoryMapTable entry.
+The final zero record at 258 is not an ending. Both remain in the inventory
+as unassigned rows instead of being inserted into a mission.
+The catalog and its disc-backed parser checks do not establish playable
+RFD missions or ordinary-play equivalence.
+
 ## PlayStation 2 (2026-12-26)
 
 The PS2 frontend shares the Vita port's mission flow, original game

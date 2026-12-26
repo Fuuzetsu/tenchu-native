@@ -49,6 +49,17 @@ pub struct Layout {
 }
 
 impl Layout {
+    /// Read one authored layout (1–3), without loading models or choosing a random layout.
+    pub fn load(game: &GameAssets<impl ReadAt>, stage: &Stage, layout: usize) -> Result<Self> {
+        if !(1..=3).contains(&layout) {
+            return Err("An authored Gaisen layout must be 1–3".into());
+        }
+        Self::parse(
+            layout - 1,
+            game.asset(&format!("STAGE/{}/IE_{layout}", stage.directory))?,
+        )
+    }
+
     fn parse(index: usize, layout: Vec<u8>) -> Result<Self> {
         slice(&layout, 0, 7000)?;
         let mut pickups = Vec::new();

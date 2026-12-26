@@ -3,6 +3,7 @@
 
 mod actors;
 pub mod catalog;
+pub mod mission;
 mod prepared;
 pub mod scenery;
 pub mod source;
@@ -18,6 +19,7 @@ pub(crate) const FACES_PER_MESH: usize = 120_000;
 pub(crate) struct Active {
     pub map: std::sync::Arc<Prepared>,
     pub meshes: u32,
+    pub mission: Option<mission::Progress>,
 }
 
 pub(crate) fn capture<C: tenchu_assets::checkpoint::Capture>(
@@ -28,6 +30,7 @@ pub(crate) fn capture<C: tenchu_assets::checkpoint::Capture>(
     if let Some(active) = active {
         out.shared_arc(&active.map, true)?;
         out.value(&active.meshes)?;
+        out.value(&active.mission)?;
     }
     Ok(())
 }
@@ -53,8 +56,28 @@ impl<S: tenchu_assets::ReadAt> crate::Game<S> {
                 .count()
                 .div_ceil(FACES_PER_MESH) as u32,
             map: map.into(),
+            mission: None,
         });
         Ok(())
+    }
+
+    pub fn start_extra_tenchu2_mission(
+        &mut self,
+        map: Prepared,
+        campaign: &tenchu_assets::tenchu2::campaign::Campaign,
+        sequence: usize,
+        hero: crate::campaign::Hero,
+        difficulty: u8,
+    ) -> tenchu_assets::Result<()> {
+        let mission = mission::Mission::tenchu2(campaign, sequence, &map)?;
+        let actors = map.actors.len();
+        self.start_extra_stage(map, hero, difficulty)?;
+        self.host.extra.as_mut().unwrap().mission = Some(mission::Progress::new(mission, actors));
+        Ok(())
+    }
+
+    pub fn extra_mission_outcome(&self) -> Option<mission::Outcome> {
+        self.host.extra.as_ref()?.mission.as_ref()?.outcome
     }
 }
 

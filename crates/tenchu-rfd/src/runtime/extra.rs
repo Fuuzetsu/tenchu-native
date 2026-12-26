@@ -1,6 +1,66 @@
 use super::*;
 
 impl<S: ReadAt> Session<'_, S> {
+    pub(super) fn update_extra_objective(&mut self) -> Result<()> {
+        use crate::extra::mission::{Player, Vitals};
+        let Some(progress) = self.host.extra.as_mut().and_then(|a| a.mission.as_mut()) else {
+            return Ok(());
+        };
+        let task = self.ram.read::<u32>(data::MISSION)?;
+        if self.ram.read::<u16>(data::GAME_MODE)? != 3
+            || task == 0
+            || self.ram.read::<u32>(task + 40)? != 5
+        {
+            return Ok(());
+        }
+        for (index, vitals) in progress.actors.iter_mut().enumerate() {
+            let actor = self
+                .ram
+                .read::<u32>(data::STAGE_ACTORS + index as u32 * 4)?;
+            if actor != 0 && self.ram.read::<u32>(actor + 816)? != 0 {
+                let maximum = self.ram.read::<f32>(actor + 80)?;
+                if maximum > 0. {
+                    *vitals = Some(Vitals {
+                        health: self.ram.read(actor + 72)?,
+                        maximum,
+                    });
+                }
+            }
+        }
+        let count = self
+            .host
+            .tools
+            .arena
+            .as_ref()
+            .map_or(2, |a| a.config.fighters.len());
+        let mut players = Vec::new();
+        for slot in 0..count {
+            let id = crate::arena::id(slot) as u32;
+            let actor = self.ram.read::<u32>(data::PLAYER_ACTORS + id * 4)?;
+            if actor != 0 {
+                players.push(Player {
+                    position: self.ram.read(actor + 272)?,
+                    vitals: Vitals {
+                        health: self.ram.read(actor + 72)?,
+                        maximum: self.ram.read(actor + 80)?,
+                    },
+                    busy: self.ram.read::<u32>(actor + 800)? & 0x8c4896d4 != 0,
+                });
+            }
+        }
+        let frame = self.ram.read::<u32>(data::FRAME_TIMERS + 8)?;
+        let detected = self.ram.read::<u16>(data::MISSION_STATS + 14)? != 0;
+        if let Some(outcome) = progress.update(frame, &players, detected) {
+            let actor = self.ram.read::<u32>(data::PLAYER_ACTORS)?;
+            let requests = self.ram.read::<u16>(actor + 760)?;
+            self.put(
+                actor + 760,
+                requests | if outcome.success() { 2u16 } else { 1 },
+            )?;
+        }
+        Ok(())
+    }
+
     pub(super) fn extra_mission_command(&mut self, command: u32, task: u32) -> Result<Option<u32>> {
         let map = self
             .host

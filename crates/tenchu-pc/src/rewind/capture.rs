@@ -207,6 +207,7 @@ mod tests {
     #[test]
     #[ignore = "requires T2/RFD discs; extra geometry sharing and native checkpoint replay"]
     fn extra_stage_geometry_is_shared_across_native_checkpoints() -> Result<()> {
+        use sha2::Digest;
         use tenchu_assets::tenchu2::{layout::Layout, registry::Registry};
         use tenchu_rfd::{Game, Pad, campaign, extra::Prepared, fixtures};
         let source_path = std::path::PathBuf::from(std::env::var_os("TENCHU2_DISC").unwrap());
@@ -223,7 +224,13 @@ mod tests {
             Box::new(fixtures::EndMovies),
         )?;
         game.advance_to_title()?;
-        game.start_extra_stage(preview.map, campaign::Hero::Rikimaru, 1)?;
+        game.start_extra_tenchu2_mission(
+            preview.map,
+            &tenchu_assets::tenchu2::campaign::Campaign::load(&source)?,
+            189,
+            campaign::Hero::Rikimaru,
+            1,
+        )?;
         fixtures::wait_for_mission(
             &mut game,
             campaign::Mission {
@@ -268,12 +275,21 @@ mod tests {
             }));
         }
         let future = *game.state();
+        recorder.begin();
+        game.capture(&mut recorder)?;
+        let future_hash = sha2::Sha256::digest(recorder.finish()?.bytes()?);
         game.restore(saved.decode()?)?;
         assert_eq!(*game.state(), before);
         for _ in 0..8 {
             game.tick(pad)?;
         }
         assert_eq!(*game.state(), future);
+        recorder.begin();
+        game.capture(&mut recorder)?;
+        assert_eq!(
+            sha2::Sha256::digest(recorder.finish()?.bytes()?),
+            future_hash
+        );
         Ok(())
     }
 

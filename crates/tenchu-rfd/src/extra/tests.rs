@@ -1,6 +1,7 @@
 use tenchu_assets::{Result, disc::Disc};
 mod actors;
 mod maps;
+mod mission;
 mod scenery;
 mod traversal;
 

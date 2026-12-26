@@ -156,11 +156,25 @@ native task/RAM state remains mutable. The large T2 construction fixture checks
 resource identity and restore/replay continuation through the native checkpoint
 codec. This does not establish extra-stage multiplayer or ordinary-play parity.
 
+The extra-stage T2 objective adapter follows `mission.c` in the read-only
+`tenchu-2-decomp` at `3d23f71` and the existing scalar T2 mission implementation.
+It keeps authored success/failure links, last-match actor targets, the first
+target's player fallback, source population groups and signed region tests.
+Replacement combat uses native RFD health, including a strict native half-health
+threshold. A missing/unloaded native actor is not a defeated target. Observed
+deaths remain available after the native roster releases their tasks.
+The native mission timer polls once per two active 60 Hz ticks; paused or repeated
+timer callbacks cannot advance an objective. Shared spatial checks consider
+living native players, while pending outcomes wait for their active actions.
+Native sighting counts feed the source reach/kill-quota detection precedence.
+The optional entry currently ends through stage-31 cleanup; retained source
+scene links are not yet played. It is not a finished mission or menu selection.
+
 Full checkpoint replay exposed unordered archive metadata in `Files::capture`:
 restoring a HashMap could reorder the same open containers and their encoded
 directories. The six container types now use an ordered map, preserving their
 contents and native access while making checkpoint bytes stable. The regression
-checks full retail checkpoint capture, restoration and replay.
+checks both a retail RFD mission and the large extra map with active objectives.
 The retail comparison also exposed the same ordering issue in weather tasks.
 Task-address registries now serialize their entries in ascending address order;
 native task scheduling, runtime lookup and update order are unchanged.

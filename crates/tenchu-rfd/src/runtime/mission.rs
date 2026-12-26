@@ -60,6 +60,7 @@ impl<S: ReadAt> Session<'_, S> {
             if color != 0 {
                 this.draw_colored_text(304, 8, data::DEBUG_TEXT, 0, color)?;
             }
+            this.update_extra_objective()?;
             Ok(())
         })
     }

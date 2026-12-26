@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.81.0 — 2026-12-26
+
 - **PlayStation 2** gets an experimental Shinobi Gaisen homebrew build.
   Supply your own SLPS-019.01 Track 1 BIN, choose either hero and play
   training or any of the ten missions. Includes equipment, stereo sound

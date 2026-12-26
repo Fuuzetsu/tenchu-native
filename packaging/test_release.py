@@ -61,6 +61,7 @@ class ReleaseTests(unittest.TestCase):
                 self.assertIn("(https://github.com/owner/project/releases/tag/artwork-v1)", notes)
                 self.assertIn(f"(https://github.com/owner/project/blob/{revision}/docs/vita.md)", notes)
                 self.assertIn(f"(https://github.com/owner/project/blob/{revision}/docs/ps2.md)", notes)
+                self.assertIn(f"(https://github.com/owner/project/blob/{revision}/docs/ps4.md)", notes)
                 self.assertIn(f"(https://github.com/owner/project/blob/{revision}/docs/ps5.md)", notes)
 
     def test_separate_tenchu2_pack_is_linked_and_validated(self):
@@ -109,6 +110,21 @@ class ReleaseTests(unittest.TestCase):
                         archive.writestr("tenchu/build-info.json", info)
                         for file in (release.CONSOLE_FILES - {"tenchu/build-info.json"}) | {"tenchu/licenses/libretro-MIT"}:
                             archive.writestr(file, b"notice")
+                    elif name == "tenchu-ps4.zip":
+                        content = b"IV0000-TNCH00004_00-TENCHUNATIVE0000"
+                        program = bytearray(128)
+                        program[:4] = b"\x4f\x15\x3d\x1d"
+                        struct.pack_into("<QH", program, 16, len(program), 1)
+                        program[64:72] = b"\x7fELF\2\1\1\x09"
+                        struct.pack_into("<HHI", program, 80, 0xfe10, 62, 1)
+                        members = {
+                            "tenchu/build-info.json": info,
+                            "tenchu/TNCH00004/eboot.bin": program,
+                            "tenchu/tenchu.pkg": b"\x7fCNT" + bytes(60) + content,
+                            "tenchu/TNCH00004/sce_sys/param.sfo": b"\0PSF...TNCH00004\0" + content + b"\0",
+                        }
+                        for file in release.PS4_FILES:
+                            archive.writestr(file, members.get(file, b"notice"))
                     elif name == "tenchu-ps2.zip":
                         archive.writestr("tenchu/build-info.json", info)
                         elf = bytearray(128)
@@ -180,6 +196,28 @@ class ReleaseTests(unittest.TestCase):
             archive.writestr("assets/build-info.json", "{}")
         with self.assertRaisesRegex(ValueError, "Incomplete"):
             release.metadata(path, "build-info.json")
+
+    def test_ps4_rejects_mismatched_packages_and_private_files(self):
+        self.archives()
+        path = next(self.root.glob("artifacts/*/tenchu-ps4.zip"))
+        with zipfile.ZipFile(path) as archive:
+            files = {name: archive.read(name) for name in archive.namelist()}
+        program = "tenchu/TNCH00004/eboot.bin"
+        pkg = "tenchu/tenchu.pkg"
+        for key, value, message in [
+            (pkg, files[pkg].replace(b"TNCH00004", b"TNCH00001"), "content ID"),
+            (program, files[program][:-1], "SELF"),
+            (program, files[program].replace(b"ELF", b"bad"), "x86-64"),
+            ("tenchu/TNCH00004/sce_sys/param.sfo", b"bad", "SFO"),
+            ("tenchu/gaisen.bin", b"disc", "unexpected PS4"),
+            ("tenchu/progress.sav", b"save", "unexpected PS4"),
+        ]:
+            with self.subTest(key=key):
+                with zipfile.ZipFile(path, "w") as archive:
+                    for name, data in (files | {key: value}).items():
+                        archive.writestr(name, data)
+                with self.assertRaisesRegex(ValueError, message):
+                    release.metadata(path, "build-info.json")
 
     def test_ps5_rejects_host_core_or_user_files(self):
         self.archives()

@@ -40,6 +40,10 @@ def generate(source, destination):
     png("web/icon-192.png", 192)
     png("web/icon-512.png", 512)
 
+    ps4 = Image.new("RGBA", (512, 512), "#f5f2e9")
+    ps4.alpha_composite(render(512))
+    ps4.convert("RGB").save(destination / "ps4.png", optimize=True)
+
     vita = destination / "vita"
     live = vita / "livearea/contents"
     live.mkdir(parents=True)

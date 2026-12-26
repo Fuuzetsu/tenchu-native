@@ -10,7 +10,7 @@ let
   target = "x86_64-sony-ps5";
   rust = import ../console-rust.nix {
     inherit pkgs src target;
-    spec = ./. + "/${target}.json";
+    spec = ../x86_64-sony.json;
     crate = "tenchu-ps5";
   };
   archive =

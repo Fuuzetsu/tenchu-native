@@ -9,12 +9,11 @@ use tenchu_console::{
     campaign::Campaign,
     menu::Menu,
     render::Frame,
-    storage::{Source, Track},
+    storage::{Checkpoints, Source, Track},
 };
 use tenchu_core::{
     TICKS_PER_SECOND,
     input::{CROSS, SELECT},
-    progress::save::Save,
 };
 
 // Keep the EE boundary to at most four 32-bit arguments, with no floating
@@ -42,41 +41,13 @@ impl Source for Bin {
     }
 }
 
-fn read(backup: bool) -> Result<Option<Save>> {
-    let mut bytes = vec![0; Save::default().encode().len() + 1];
-    let n = unsafe { ps2_load(backup.into(), bytes.as_mut_ptr(), bytes.len()) };
-    match n {
-        0 => Ok(None),
-        ..0 => Err("Cannot read progress".into()),
-        _ => Save::decode(&bytes[..n as usize]).map(Some),
+impl Checkpoints for Bin {
+    fn read_bytes(&self, backup: bool, bytes: &mut [u8]) -> i32 {
+        unsafe { ps2_load(backup.into(), bytes.as_mut_ptr(), bytes.len()) }
     }
-}
-
-fn load() -> Result<Save> {
-    match read(false) {
-        Ok(Some(save)) => Ok(save),
-        Ok(None) => Ok(read(true)?.unwrap_or_default()),
-        Err(error) => read(true)?.ok_or(error),
+    fn write_bytes(&self, backup: bool, bytes: &[u8]) -> bool {
+        unsafe { ps2_save(backup.into(), bytes.as_ptr(), bytes.len()) == 0 }
     }
-}
-
-fn write(backup: bool, save: &Save) -> Result<()> {
-    let bytes = save.encode();
-    if unsafe { ps2_save(backup.into(), bytes.as_ptr(), bytes.len()) } != 0
-        || read(backup)?.as_ref() != Some(save)
-    {
-        return Err("Cannot save progress. Check free space and write access.".into());
-    }
-    Ok(())
-}
-
-fn persist(save: &Save) -> Result<()> {
-    // host: does not implement atomic rename. Keep a verified checkpoint
-    // while replacing the main file, including after recovery from backup.
-    if let Ok(Some(previous)) = read(false) {
-        write(true, &previous)?;
-    }
-    write(false, save)
 }
 
 struct Ps2 {
@@ -85,7 +56,7 @@ struct Ps2 {
 }
 
 fn sample() -> u16 {
-    super::controls(unsafe { ps2_pad() })
+    tenchu_console::controls(unsafe { ps2_pad() })
 }
 
 fn display(frame: &Frame) {
@@ -148,13 +119,15 @@ fn play(frame: &mut Frame, menu: &mut Menu) -> Result<()> {
         display(frame);
         assets.verify_contents()?;
     }
-    let mut campaign = Campaign::new(assets, load()?)?;
+    let mut campaign = Campaign::new(assets, Bin.load()?)?;
     menu.load(&campaign)?;
     let mut device = Ps2 {
         gs: crate::gs::Graphics::default(),
         audio: Audio::new(open()?),
     };
-    tenchu_console::play(&mut device, &mut campaign, frame, menu, persist)
+    tenchu_console::play(&mut device, &mut campaign, frame, menu, |save| {
+        Bin.persist(save)
+    })
 }
 
 #[unsafe(no_mangle)]

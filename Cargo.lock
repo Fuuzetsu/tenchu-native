@@ -3415,6 +3415,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tenchu-ps4"
+version = "0.82.1"
+dependencies = [
+ "tenchu-assets",
+ "tenchu-console",
+ "tenchu-core",
+]
+
+[[package]]
 name = "tenchu-ps5"
 version = "0.82.1"
 dependencies = [

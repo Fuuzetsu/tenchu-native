@@ -15,7 +15,7 @@ game you want to play. The launcher remembers your selection on desktop.
 Keep PlayStation **.cue** files with their referenced **.bin** files.
 No PlayStation BIOS is needed. Original game data is not included.
 The browser and experimental homebrew builds for [PlayStation Vita](docs/vita.md),
-[PlayStation 2](docs/ps2.md) and [PlayStation 5](docs/ps5.md) support
+[PlayStation 2](docs/ps2.md), [PlayStation 4](docs/ps4.md) and [PlayStation 5](docs/ps5.md) support
 Shinobi Gaisen. The console builds open directly at mission selection.
 
 On desktop and Android, Shinobi Gaisen includes all ten missions, training, the original menus,
@@ -53,6 +53,7 @@ automatically in their previous directories. [Upgrade details](docs/install.md#t
 | Android ARM64 (9+) | `tenchu-android-arm64.apk` | Install the APK, then import your disc folder and optional HD pack. [Android guide](docs/android.md). |
 | PlayStation Vita (experimental) | `tenchu-vita.vpk` | Install the VPK and copy Gaisen Track 1 to `ux0:data/tenchu/gaisen.bin`. [Vita guide](docs/vita.md). |
 | PlayStation 2 (experimental) | `tenchu-ps2.zip` | Extract to FAT32 USB, add Gaisen Track 1 as `tenchu/gaisen.bin` and launch `tenchu/tenchu.elf`. [PS2 guide](docs/ps2.md). |
+| PlayStation 4 (experimental) | `tenchu-ps4.zip` | Use the standalone homebrew PKG or shadPS4 folder. Add Gaisen Track 1 at `/data/tenchu/gaisen.bin`. [PS4 guide](docs/ps4.md). |
 | PlayStation 5 (experimental) | `tenchu-ps5.zip` | Install the core in PS5 RetroArch and load your raw Gaisen Track 1 as `tenchu.gaisen`. [PS5 guide](docs/ps5.md). |
 | Browser | `tenchu-wasm32.tar.gz` | Prepare your disc assets and serve the folder; see below. |
 | Apple Silicon Mac | Build from source below | A real Mac runtime test is still needed. |

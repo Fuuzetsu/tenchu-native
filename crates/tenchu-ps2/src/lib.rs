@@ -4,6 +4,9 @@ mod gs;
 mod platform;
 
 #[cfg(any(test, all(target_arch = "mips", target_vendor = "sony")))]
+mod page;
+
+#[cfg(any(test, all(target_arch = "mips", target_vendor = "sony")))]
 fn controls(state: u32) -> u16 {
     use tenchu_core::input::{DOWN, LEFT, RIGHT, UP};
 

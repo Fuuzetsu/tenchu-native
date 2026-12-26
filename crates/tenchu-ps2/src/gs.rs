@@ -43,7 +43,7 @@ pub struct Graphics {
     pages: Vec<u16>,
     palettes: Vec<u16>,
     direct: Option<u16>,
-    staging: Vec<u16>,
+    staging: Box<crate::page::Page>,
     texture: Option<Texture>,
     blend: u8,
 }
@@ -156,26 +156,10 @@ impl Graphics {
             PAGES + (self.pages.len() - 1) as u32 * 256
         };
         self.flush();
-        let x = usize::from(page & 15) * 64;
-        let y = usize::from(page & 16) * 16;
-        let pitch = if mode >= 2 { 256 } else { 128 };
-        self.staging.resize(65536, 0);
-        for (v, row) in self.staging.chunks_exact_mut(pitch).take(256).enumerate() {
-            let src = &vram.words[(v + y) * 1024..][..1024];
-            if mode == 0 {
-                for (&word, dst) in src[x..x + 64].iter().zip(row.chunks_exact_mut(2)) {
-                    dst[0] = (word & 15) | ((word & 240) << 4);
-                    dst[1] = ((word >> 8) & 15) | ((word >> 4) & 0xf00);
-                }
-            } else {
-                let count = pitch.min(1024 - x);
-                row[..count].copy_from_slice(&src[x..x + count]);
-                row[count..].copy_from_slice(&src[..pitch - count]);
-            }
-        }
+        let data = self.staging.load(page, vram);
         unsafe {
             ps2_upload(
-                self.staging.as_ptr().cast(),
+                data.as_ptr().cast(),
                 block,
                 256,
                 if mode >= 2 { 2 } else { 0x13 },

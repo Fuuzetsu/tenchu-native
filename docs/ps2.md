@@ -72,11 +72,11 @@ Mission loading and launcher time are excluded.
 
 | Measurement | Result |
 | --- | ---: |
-| Elapsed emulated time | 1,143.92 s |
+| Elapsed emulated time | about 1,144 s |
 | Game ticks | 34,304 (29.99/s) |
-| Frames submitted | 32,066 (28.03/s) |
-| Slowest mission average | 26.11 fps (mission 5) |
-| Fastest mission average | 29.98 fps (mission 2) |
+| Frames submitted | about 32,100 (28.0/s) |
+| Slowest mission average | 26.1 fps (mission 5) |
+| Fastest mission average | 30.0 fps (mission 2) |
 
 These are averages on the emulated EE clock. Wall-clock speed depends
 on the host. Busy scenes can show fewer frames, and a full audio queue

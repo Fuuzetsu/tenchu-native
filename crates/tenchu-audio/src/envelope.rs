@@ -31,6 +31,12 @@ impl Envelope {
         self.phase == Phase::Sustain && self.level == 0 && self.adsr[1] & 0x4000 != 0
     }
 
+    // All seven sustain-rate bits set stops the ADSR counter. This is the
+    // normal level hold for effects on Gaisen's original banks.
+    pub fn held(&self) -> bool {
+        self.phase == Phase::Sustain && self.adsr[1] & 0x1fc0 == 0x1fc0
+    }
+
     pub fn tick(&mut self) {
         let [a, s] = self.adsr.map(u32::from);
         let (shift, step, decreasing, exponential, all_bits) = match self.phase {

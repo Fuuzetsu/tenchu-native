@@ -99,29 +99,7 @@ impl Source {
             Self::Gaisen => &crate::ui::ITEMS,
             #[cfg(not(target_arch = "wasm32"))]
             Self::Darkness => &darkness::ITEMS,
-            Self::Tenchu2 => &[
-                "Grappling hook",
-                "Healing potion",
-                "Antidote",
-                "Unused",
-                "Shuriken",
-                "Caltrops",
-                "Grenade",
-                "Mine",
-                "Poison dart",
-                "Fire arrow",
-                "Smoke bomb",
-                "Poisoned rice",
-                "Coloured rice",
-                "Invisibility",
-                "Confusion powder",
-                "Rice ball",
-                "Teleport",
-                "Fire breath",
-                "Sleeping bomb",
-                "Ninja armour",
-                "Resurrection leaf",
-            ],
+            Self::Tenchu2 => &tenchu_core::tenchu2::equipment::NAMES,
         }
     }
 

@@ -53,7 +53,7 @@ impl Summary {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Stock {
     pub items: [Option<u8>; 21],
 }
@@ -109,12 +109,47 @@ impl Stock {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Progress {
     pub stock: [Stock; 3],
     pub records: [[Record; 11]; 3],
     pub tatsumaru_unlocked: bool,
     pub all_grand_master: bool,
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Save {
+    version: u32,
+    progress: Progress,
+}
+
+impl Progress {
+    pub fn decode(bytes: &[u8]) -> Result<Progress> {
+        let save: Save = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+        if save.version != 1 {
+            return Err(format!(
+                "Unsupported Japanese Tenchu 2 save version {}",
+                save.version
+            ));
+        }
+        if save.progress.records.iter().flatten().any(|r| r.rank > 6)
+            || save.progress.stock.iter().any(|stock| {
+                stock.items.iter().flatten().any(|&amount| amount > 99)
+                    || stock.items[1..].iter().all(Option::is_none)
+            })
+        {
+            return Err("Invalid Japanese Tenchu 2 records or supplies".into());
+        }
+        Ok(save.progress)
+    }
+
+    pub fn encode(&self) -> Result<Vec<u8>> {
+        serde_json::to_vec_pretty(&Save {
+            version: 1,
+            progress: self.clone(),
+        })
+        .map_err(|e| e.to_string())
+    }
 }
 
 impl Default for Progress {

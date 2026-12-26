@@ -50,8 +50,18 @@ pub struct Frame {
 impl Default for Frame {
     fn default() -> Self {
         Self {
+            depth: vec![0.; WIDTH * HEIGHT],
+            ..Self::menu()
+        }
+    }
+}
+
+impl Frame {
+    // The PS2 uses the software framebuffer only for launcher screens.
+    pub fn menu() -> Self {
+        Self {
             pixels: vec![0; WIDTH * HEIGHT],
-            depth: vec![0.0; WIDTH * HEIGHT],
+            depth: Vec::new(),
             translucent: Vec::new(),
         }
     }
@@ -84,7 +94,8 @@ impl Frame {
 impl Surface for Frame {
     fn clear(&mut self) {
         self.pixels.fill(0xff000000);
-        self.depth.fill(0.0);
+        self.depth.clear();
+        self.depth.resize(WIDTH * HEIGHT, 0.0);
     }
 
     fn translucent(&mut self) -> &mut Vec<Triangle> {

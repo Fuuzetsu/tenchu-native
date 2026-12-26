@@ -1,4 +1,5 @@
 // GIF packed A+D packets. Register layouts follow PS2SDK gs_gp.h.
+use crate::cache::{self, Slots};
 use glam::Vec2;
 use tenchu_assets::{Result, model::Texture, texture::Vram};
 use tenchu_console::{
@@ -40,9 +41,10 @@ pub struct Graphics {
     commands: Vec<Quad>,
     translucent: Vec<Triangle>,
     revision: Option<u64>,
-    pages: Vec<u16>,
-    palettes: Vec<u16>,
-    direct: Option<u16>,
+    source: usize,
+    pages: Slots<18, (usize, u16)>,
+    palettes: Slots<128, (usize, u16)>,
+    direct: Option<(usize, u16)>,
     staging: Box<crate::page::Page>,
     texture: Option<Texture>,
     blend: u8,
@@ -79,13 +81,33 @@ impl Graphics {
             self.pages.clear();
             self.palettes.clear();
             self.direct = None;
-            self.revision = Some(revision);
         }
         render::draw(self, game)?;
+        self.present();
+
+        // The next game update applies these VRAM copies before drawing.
+        // A missed copy, a glyph upload, or any other revision change
+        // still invalidates the whole cache at the start of draw.
+        let moves = &game.effects.texture_moves;
+        for movement in moves {
+            self.pages.discard(|(_, page)| cache::page(movement, page));
+            self.palettes
+                .discard(|(_, palette)| cache::palette(movement, palette));
+            if self
+                .direct
+                .is_some_and(|(_, page)| cache::page(movement, page))
+            {
+                self.direct = None;
+            }
+        }
+        self.revision = Some(revision.wrapping_add(moves.len() as u64));
+        Ok(())
+    }
+
+    pub fn present(&mut self) {
         self.reg(0x61, 0); // FINISH
         self.flush();
         unsafe { ps2_present() };
-        Ok(())
     }
 
     fn reg(&mut self, register: u64, value: u64) {
@@ -108,14 +130,11 @@ impl Graphics {
     }
 
     fn palette(&mut self, palette: u16, vram: &Vram) -> u32 {
-        if let Some(slot) = self.palettes.iter().position(|&id| id == palette) {
-            return PALETTES + slot as u32 * 4;
+        let (slot, present) = self.palettes.lookup((self.source, palette));
+        let block = PALETTES + slot * 4;
+        if present {
+            return block;
         }
-        if self.palettes.len() == 128 {
-            self.palettes.clear();
-        }
-        let block = PALETTES + self.palettes.len() as u32 * 4;
-        self.palettes.push(palette);
         self.flush();
         let row = usize::from((palette >> 6) & 511) * 1024;
         let start = usize::from(palette & 63) * 16;
@@ -140,20 +159,18 @@ impl Graphics {
     fn page(&mut self, page: u16, vram: &Vram) -> u32 {
         let mode = page >> 7;
         let block = if mode >= 2 {
-            if self.direct == Some(page) {
+            if self.direct == Some((self.source, page)) {
                 return DIRECT;
             }
-            self.direct = Some(page);
+            self.direct = Some((self.source, page));
             DIRECT
         } else {
-            if let Some(slot) = self.pages.iter().position(|&p| p == page) {
-                return PAGES + slot as u32 * 256;
+            let (slot, present) = self.pages.lookup((self.source, page));
+            let block = PAGES + slot * 256;
+            if present {
+                return block;
             }
-            if self.pages.len() == 18 {
-                self.pages.clear();
-            }
-            self.pages.push(page);
-            PAGES + (self.pages.len() - 1) as u32 * 256
+            block
         };
         self.flush();
         let data = self.staging.load(page, vram);
@@ -169,6 +186,13 @@ impl Graphics {
     }
 
     fn bind(&mut self, texture: Texture, vram: &Vram) {
+        // The immutable level, item, character and HUD banks in Tenchu 2
+        // can use the same PS1 addresses for entirely different textures.
+        // A mission owns both its banks and this cache for their lifetime.
+        if cfg!(feature = "tenchu2") && self.source != vram.words.as_ptr() as usize {
+            self.source = vram.words.as_ptr() as usize;
+            self.texture = None;
+        }
         if Some(texture) == self.texture {
             return;
         }

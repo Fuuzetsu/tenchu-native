@@ -2,6 +2,30 @@ use super::{input, progress::Stock};
 use serde::{Deserialize, Serialize};
 use tenchu_assets::tenchu2::equipment::Rules;
 
+pub const NAMES: [&str; 21] = [
+    "Grappling hook",
+    "Healing potion",
+    "Antidote",
+    "Unused",
+    "Shuriken",
+    "Caltrops",
+    "Grenade",
+    "Mine",
+    "Poison dart",
+    "Fire arrow",
+    "Smoke bomb",
+    "Poisoned rice",
+    "Coloured rice",
+    "Invisibility",
+    "Confusion powder",
+    "Rice ball",
+    "Teleport",
+    "Fire breath",
+    "Sleeping bomb",
+    "Ninja armour",
+    "Resurrection leaf",
+];
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Slot {
     pub item: usize,

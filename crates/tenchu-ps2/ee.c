@@ -1,6 +1,7 @@
 // PS2SDK owns the IOP modules and the only open disc handle. No background
 // thread calls Rust, even while the IOP is playing a block of stereo samples.
 #include <audsrv.h>
+#include <dirent.h>
 #include <dma.h>
 #include <draw.h>
 #include <errno.h>
@@ -14,6 +15,7 @@
 #include <sifrpc.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include <timer.h>
 
 #define IRX(name) extern unsigned char name[], name##_end[]
@@ -30,7 +32,8 @@ static int start_module(void *module, void *end) {
 }
 
 static FILE *disc;
-static int host;
+static int host, benchmark, sequel;
+static const char *track;
 
 static FILE *open_data(const char *name, const char *mode) {
     char path[64];
@@ -38,17 +41,26 @@ static FILE *open_data(const char *name, const char *mode) {
     return fopen(path, mode);
 }
 
-int ps2_open(void) {
+int ps2_open(int second) {
+    sequel = second;
+    track = sequel ? "tenchu2.bin" : "gaisen.bin";
     if (disc)
         fclose(disc);
     for (int i = 0; i < (host ? 1 : 300); ++i) {
-        disc = open_data("gaisen.bin", "rb");
+        disc = open_data(track, "rb");
         if (disc)
             break;
         graph_wait_vsync();
     }
     if (!disc || fseek(disc, 0, SEEK_END))
         return -1;
+    if (host && !benchmark) {
+        FILE *marker = open_data("benchmark.txt", "rb");
+        if (marker) {
+            fclose(marker);
+            benchmark = 1;
+        }
+    }
     return ftell(disc);
 }
 
@@ -58,12 +70,39 @@ int ps2_read(unsigned offset, void *dst, unsigned size) {
     return fread(dst, 1, size, disc) == size ? 0 : -1;
 }
 
-static const char *checkpoint(int backup) { return backup ? "progress.bak" : "progress.sav"; }
+static const char *checkpoint(int backup) {
+    if (sequel)
+        return backup ? "tenchu2.bak" : "tenchu2.sav";
+    return backup ? "progress.bak" : "progress.sav";
+}
+
+// PCSX2 reports EIO for both a missing host file and a denied open.
+// Only start fresh if we can list the disc directory and the save is absent.
+static int missing_checkpoint(int backup) {
+    if (errno == ENOENT)
+        return 1;
+    if (!host || errno != EIO)
+        return 0;
+    DIR *dir = opendir("host:");
+    if (!dir)
+        return 0;
+    int found_disc = 0;
+    struct dirent *entry;
+    errno = 0;
+    while ((entry = readdir(dir))) {
+        if (!strcasecmp(entry->d_name, checkpoint(backup)))
+            break;
+        if (!strcasecmp(entry->d_name, track))
+            found_disc = 1;
+    }
+    int missing = found_disc && !entry && !errno;
+    return closedir(dir) == 0 && missing;
+}
 
 int ps2_load(int backup, void *dst, unsigned capacity) {
     FILE *file = open_data(checkpoint(backup), "rb");
     if (!file)
-        return errno == ENOENT ? 0 : -1;
+        return missing_checkpoint(backup) ? 0 : -1;
     int n = fread(dst, 1, capacity, file);
     if (!n || ferror(file))
         n = -1;
@@ -72,6 +111,11 @@ int ps2_load(int backup, void *dst, unsigned capacity) {
 }
 
 int ps2_save(int backup, const void *src, unsigned size) {
+    if (host) {
+        FILE *old = open_data(checkpoint(backup), "rb");
+        if (old ? fclose(old) != 0 : !missing_checkpoint(backup))
+            return -1;
+    }
     FILE *file = open_data(checkpoint(backup), "wb");
     if (!file)
         return -1;
@@ -84,6 +128,57 @@ static qword_t packet[64] __attribute__((aligned(64)));
 static unsigned scanout[LINES][PITCH] __attribute__((aligned(64)));
 static int buffers[2], front;
 static int streaming;
+
+// Opt-in host diagnostics. No filesystem traffic while playing. The first
+// audio tick starts the clock, and a menu ends the continuous interval.
+struct Second {
+    unsigned ticks, frames, gap_us, upload_bytes;
+};
+enum { LIMIT = 1200, LIMIT_US = LIMIT * 1000000 };
+static struct Second seconds[LIMIT];
+static unsigned long long start, last;
+static unsigned elapsed;
+
+static void measure(int frame) {
+    unsigned long long now = GetTimerSystemTime();
+    if (!start)
+        start = last = now;
+    unsigned long long us = (now - start) * 125 / 18432;
+    if (us >= LIMIT_US) {
+        elapsed = LIMIT_US - 1;
+        return;
+    }
+    elapsed = us;
+    struct Second *row = &seconds[elapsed / 1000000];
+    if (frame) {
+        unsigned gap = (now - last) * 125 / 18432;
+        if (gap > row->gap_us)
+            row->gap_us = gap;
+        last = now;
+        row->frames++;
+    } else {
+        row->ticks++;
+    }
+}
+
+static void report(void) {
+    if (!start)
+        return;
+    FILE *file = open_data("performance.csv", "wb");
+    if (file) {
+        fprintf(file, "second,duration_us,ticks,frames,max_gap_us,upload_bytes\n");
+        for (unsigned i = 0; i <= elapsed / 1000000; i++) {
+            const struct Second *row = &seconds[i];
+            unsigned duration = elapsed - 1000000 * i;
+            fprintf(file, "%u,%u,%u,%u,%u,%u\n", i, duration < 1000000 ? duration : 1000000,
+                    row->ticks, row->frames, row->gap_us, row->upload_bytes);
+        }
+        fclose(file);
+    }
+    start = 0;
+    elapsed = 0;
+    memset(seconds, 0, sizeof(seconds));
+}
 
 static void start_video(void) {
     dma_channel_initialize(DMA_CHANNEL_GIF, NULL, 0);
@@ -100,6 +195,7 @@ void ps2_show(const unsigned *pixels) {
         audsrv_stop_audio();
         streaming = 0;
     }
+    report();
     for (int y = 0; y < LINES; y++)
         for (int x = 0; x < PITCH; ++x)
             scanout[y][x] = pixels[(y * HEIGHT / LINES) * WIDTH + x * WIDTH / PITCH];
@@ -159,6 +255,8 @@ static void start_sound(void) {
 }
 
 void ps2_audio(const void *data, unsigned bytes) {
+    if (benchmark)
+        measure(0);
     if (!sound)
         return;
     // audsrv resumes on submission and limits the write to available space.
@@ -177,7 +275,10 @@ int main(int argc, char **argv) {
         while (!SifIopSync()) {
         }
         sceSifInitRpc(0);
-        sbv_patch_enable_lmb();
+    }
+    // The ROM loader may need buffer support for the sound modules too.
+    sbv_patch_enable_lmb();
+    if (!host) {
         START(usbd);
         START(usbhdfsd);
     }
@@ -200,6 +301,8 @@ void ps2_packet(void *commands, unsigned count) {
 
 void ps2_upload(void *data, unsigned block, unsigned size, unsigned format) {
     unsigned bytes = size * size * (format == GS_PSM_8 ? 1 : format == GS_PSM_16 ? 2 : 4);
+    if (start && elapsed < LIMIT_US - 1)
+        seconds[elapsed / 1000000].upload_bytes += bytes;
     SyncDCache(data, (char *)data + bytes);
     qword_t *q =
         draw_texture_transfer(packet, data, size, size, format, block * 64, size < 64 ? 64 : size);
@@ -212,4 +315,6 @@ void ps2_present(void) {
     draw_wait_finish();
     front ^= 1;
     graph_set_framebuffer_filtered(buffers[front], PITCH, GS_PSM_32, 0, 0);
+    if (benchmark)
+        measure(1);
 }

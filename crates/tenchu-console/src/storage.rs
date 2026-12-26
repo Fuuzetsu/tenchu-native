@@ -76,23 +76,54 @@ impl<F: Source> ReadAt for Track<F> {
     }
 }
 
+pub trait Checkpoint: Default + PartialEq {
+    fn capacity() -> usize;
+    fn bytes(&self) -> Result<Vec<u8>>;
+    fn parse(data: &[u8]) -> Result<Self>;
+}
+
+impl Checkpoint for Save {
+    fn capacity() -> usize {
+        Self::default().encode().len()
+    }
+    fn bytes(&self) -> Result<Vec<u8>> {
+        Ok(self.encode())
+    }
+    fn parse(data: &[u8]) -> Result<Self> {
+        Self::decode(data)
+    }
+}
+
+impl Checkpoint for tenchu_core::tenchu2::progress::Progress {
+    fn capacity() -> usize {
+        16384
+    }
+    fn bytes(&self) -> Result<Vec<u8>> {
+        self.encode()
+    }
+    fn parse(data: &[u8]) -> Result<Self> {
+        Self::decode(data)
+    }
+}
+
 // Some console filesystems cannot replace a file atomically. Keep one
 // verified checkpoint intact even when recovering from an interrupted write.
-pub trait Checkpoints {
+pub trait Checkpoints<T: Checkpoint = Save> {
     // Zero means missing, a negative value indicates a read error.
     fn read_bytes(&self, backup: bool, bytes: &mut [u8]) -> i32;
     fn write_bytes(&self, backup: bool, bytes: &[u8]) -> bool;
 
-    fn read(&self, backup: bool) -> Result<Option<Save>> {
-        let mut bytes = vec![0; Save::default().encode().len() + 1];
+    fn read(&self, backup: bool) -> Result<Option<T>> {
+        let mut bytes = vec![0; T::capacity() + 1];
         match self.read_bytes(backup, &mut bytes) {
             0 => Ok(None),
             ..0 => Err("Cannot read progress".into()),
-            n => Save::decode(&bytes[..n as usize]).map(Some),
+            n if n as usize > T::capacity() => Err("Progress file too large".into()),
+            n => T::parse(&bytes[..n as usize]).map(Some),
         }
     }
 
-    fn load(&self) -> Result<Save> {
+    fn load(&self) -> Result<T> {
         match self.read(false) {
             Ok(Some(save)) => Ok(save),
             Ok(None) => Ok(self.read(true)?.unwrap_or_default()),
@@ -100,9 +131,9 @@ pub trait Checkpoints {
         }
     }
 
-    fn persist(&self, save: &Save) -> Result<()> {
-        let write = |backup, save: &Save| {
-            if !self.write_bytes(backup, &save.encode())
+    fn persist(&self, save: &T) -> Result<()> {
+        let write = |backup, save: &T| {
+            if !self.write_bytes(backup, &save.bytes()?)
                 || self.read(backup)?.as_ref() != Some(save)
             {
                 return Err("Cannot save progress. Check free space and write access.".to_string());

@@ -1,25 +1,20 @@
 use tenchu_assets::{
     Result,
     disc::{Disc, SectorFormat},
-    game::GameAssets,
 };
 use tenchu_console::{
     Device,
     audio::{Audio, Command, RATE},
-    campaign::Campaign,
     menu::Menu,
     render::Frame,
     storage::{Checkpoints, Source, Track},
 };
-use tenchu_core::{
-    TICKS_PER_SECOND,
-    input::{CROSS, SELECT},
-};
+use tenchu_core::{TICKS_PER_SECOND, input::CROSS};
 
 // Keep the EE boundary to at most four 32-bit arguments, with no floating
 // point or wide returns. See the o32 to n32 stack adapter in packaging/ps2.
 unsafe extern "C" {
-    fn ps2_open() -> i32;
+    fn ps2_open(second: i32) -> i32;
     fn ps2_read(offset: u32, dest: *mut u8, size: usize) -> i32;
     fn ps2_load(backup: i32, dest: *mut u8, size: usize) -> i32;
     fn ps2_save(backup: i32, src: *const u8, size: usize) -> i32;
@@ -41,7 +36,14 @@ impl Source for Bin {
     }
 }
 
-impl Checkpoints for Bin {
+#[cfg(feature = "tenchu2")]
+mod sequel;
+#[cfg(not(feature = "tenchu2"))]
+use tenchu_core::progress::save::Save as Checkpoint;
+#[cfg(feature = "tenchu2")]
+use {sequel::play, tenchu_core::tenchu2::progress::Progress as Checkpoint};
+
+impl Checkpoints<Checkpoint> for Bin {
     fn read_bytes(&self, backup: bool, bytes: &mut [u8]) -> i32 {
         unsafe { ps2_load(backup.into(), bytes.as_mut_ptr(), bytes.len()) }
     }
@@ -98,8 +100,12 @@ impl Device for Ps2 {
     }
 }
 
+#[cfg(not(feature = "tenchu2"))]
 fn play(frame: &mut Frame, menu: &mut Menu) -> Result<()> {
-    let length = unsafe { ps2_open() };
+    use tenchu_assets::game::GameAssets;
+    use tenchu_console::campaign::Campaign;
+    use tenchu_core::input::SELECT;
+    let length = unsafe { ps2_open(0) };
     if length <= 0 {
         return Err("Place gaisen.bin in mass:/tenchu/ or on the emulator's host: drive.".into());
     }
@@ -132,7 +138,7 @@ fn play(frame: &mut Frame, menu: &mut Menu) -> Result<()> {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn tenchu_main() -> ! {
-    let mut frame = Frame::default();
+    let mut frame = Frame::menu();
     let mut menu = Menu::new([
         "Left stick or D-pad   Move       L2 / R2   Items",
         "L1   Look       R1   Crouch       Hold Select   Map",
@@ -141,7 +147,13 @@ pub extern "C" fn tenchu_main() -> ! {
         menu.message(
             &mut frame,
             "Tenchu Native",
+            #[cfg(feature = "tenchu2")]
+            "Checking Tenchu 2 (SLPS-030.40)...",
+            #[cfg(not(feature = "tenchu2"))]
             "Checking Shinobi Gaisen (SLPS-019.01)...",
+            #[cfg(feature = "tenchu2")]
+            "PlayStation 2   /   Japanese edition",
+            #[cfg(not(feature = "tenchu2"))]
             "PlayStation 2   /   Hold Select for full verification",
         );
         display(&frame);

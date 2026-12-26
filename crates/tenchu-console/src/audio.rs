@@ -111,6 +111,15 @@ impl<S: ReadAt> Audio<S> {
         Ok(())
     }
 
+    pub fn effect(&mut self, sound: tenchu_core::tenchu2::audio::Sound) {
+        self.mixer.play_at(
+            usize::from(sound.slot),
+            i16::from(sound.id),
+            sound.volume,
+            sound.note,
+        );
+    }
+
     pub fn fill(&mut self, output: &mut [[i16; 2]]) -> Result<()> {
         let mut effects = [[0.0; 2]; 256];
         for block in output.chunks_mut(effects.len()) {

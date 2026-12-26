@@ -1,6 +1,9 @@
 use super::*;
 impl<S: ReadAt> Session<'_, S> {
     pub(super) fn tick(&mut self, actor: u32, remote: bool, redraw: bool) -> Result<()> {
+        if self.extra_gaisen_actor(actor)? {
+            return Ok(());
+        }
         self.with_frame(96, |this, frame_base| {
             let scene = frame_base;
             this.init_enemy_tick_frame(scene)?;

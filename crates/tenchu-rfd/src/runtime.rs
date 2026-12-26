@@ -170,6 +170,7 @@ mod enemy;
 mod enemy_tick;
 mod events;
 mod extra;
+mod extra_gaisen;
 mod failure;
 mod files;
 mod film;

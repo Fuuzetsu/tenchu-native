@@ -579,6 +579,7 @@ impl<S: ReadAt> Session<'_, S> {
     }
 
     pub(super) fn project_view(&mut self, camera: u32, state: u32, index: i32) -> Result<()> {
+        self.extra_gaisen_camera(camera)?;
         self.with_frame(32, |this, frame_base| {
             let view = frame_base;
             this.put(

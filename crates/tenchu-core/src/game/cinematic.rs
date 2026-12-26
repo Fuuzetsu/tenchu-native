@@ -17,6 +17,18 @@ struct Controlled {
     next: i16,
 }
 
+/// Observations from another gameplay engine hosting the authored scenes.
+pub struct Observation {
+    pub position: Position,
+    pub rotation: [i16; 3],
+    pub health: i16,
+    pub status: ActorState,
+    pub suspended: bool,
+    pub armed: bool,
+    pub death_frame: i16,
+    pub death_finished: bool,
+}
+
 #[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Cinematic {
     pub active: bool,
@@ -32,6 +44,9 @@ pub struct Cinematic {
     pub tanka: [bool; 6],
     pub tanka_shade: [u8; 6],
     pub sprites: Vec<crate::hud::Sprite>,
+    /// Actor commands executed during the current logic tick, including scenes
+    /// that place actors and return without a wait.
+    pub changed_actors: Vec<usize>,
     cursor: usize,
     actors: [Option<Controlled>; 5],
     target: usize,
@@ -42,6 +57,73 @@ pub struct Cinematic {
 }
 
 impl Game {
+    pub fn observe_cinematic_actor(&mut self, id: usize, observation: Observation) -> Result<()> {
+        if self.cinematic.active {
+            return Err("Cannot replace observations during an authored scene".into());
+        }
+        let actor = self
+            .roster
+            .actors
+            .get_mut(id)
+            .and_then(Option::as_mut)
+            .ok_or("Missing cinematic observation actor")?;
+        actor.position = observation.position;
+        actor.previous = observation.position;
+        actor.rotation = observation.rotation;
+        actor.velocity = [0; 3];
+        actor.health = observation.health;
+        if observation.suspended {
+            actor.attribute |= ATTR_SUSPEND;
+        } else {
+            actor.attribute &= !ATTR_SUSPEND;
+        }
+        let ctx = Context {
+            mission: &mut self.mission,
+            math: &self.math,
+            body: &self.body,
+            cursor: &mut self.cursor,
+            random: &mut self.random,
+            effects: &mut self.effects,
+            scene: &mut self.scene,
+            collision: &mut self.collision,
+            camera: &mut self.camera,
+            drawing: &mut self.drawing,
+        };
+        actor.equip(&ctx, observation.armed);
+        let dead = observation.status == ActorState::Dead;
+        if actor.status != ActorState::Dead || !dead {
+            actor.status = ActorState::Normal;
+            actor.motion.loops = 0;
+            actor.enter(
+                &ctx,
+                if dead {
+                    MOT_DEAD
+                } else if observation.armed {
+                    MOT_ENGAGE_STANCE
+                } else {
+                    MOT_NORMAL
+                },
+                false,
+            );
+        }
+        actor.status = observation.status;
+        if dead {
+            actor.motion.loops = if observation.death_finished { -1 } else { 0 };
+            let duration =
+                ctx.mission.clips[actor.motion.clip.ok_or("Missing source death clip")?].duration;
+            actor.motion.count = if observation.death_finished {
+                duration
+            } else {
+                observation.death_frame.clamp(0, duration)
+            };
+        } else {
+            actor.motion.loops = 0;
+            actor.motion.count = 0;
+        }
+        ctx.scene.update(actor.root_model, actor.root(ctx.math));
+        Ok(())
+    }
+
     pub(super) fn begin_cinematic(&mut self, sequence: i16) -> Result<bool> {
         let Some((cursor, music)) = self.mission.scripts.cutscenes.sequence(sequence) else {
             return Ok(false);
@@ -104,6 +186,9 @@ impl Game {
         let Some(id) = self.roster.find(kind) else {
             return Ok(false);
         };
+        if !self.cinematic.changed_actors.contains(&id) {
+            self.cinematic.changed_actors.push(id);
+        }
         let player_y = self.player().position.y;
         let actor = self.roster.get_mut(id);
         let mut ctx = Context {

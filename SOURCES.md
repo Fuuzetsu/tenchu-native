@@ -170,6 +170,28 @@ Native sighting counts feed the source reach/kill-quota detection precedence.
 The optional entry currently ends through stage-31 cleanup; retained source
 scene links are not yet played. It is not a finished mission or menu selection.
 
+The extra-stage T1 director reuses the existing scalar `Game::step_cinematic`,
+`game/events.rs` and CAD interpreter, following the read-only Gaisen WORLD.C
+and game_types.h references above. Its completed source roster supplies the
+bindings; placement-file slots are not actor IDs. Native RFD actors retain
+their combat, health and patrols. Source events observe proportional health,
+native positions, sightings, kill statistics and actual native death-animation
+progress at 30 Hz. Grounded event Y uses the
+nearby native support plane: RFD's animated body anchor can sit above an exact
+source trigger-cell boundary, without moving the native actor or its collision.
+Scene actor commands also report zero-wait placements, which must be transferred before the next
+observation. Hidden story actors keep their source no-floor sentinel until
+activation; only the native loading anchor uses the authored story height.
+During a scene, the native bridge holds actor updates, applies authored roots
+and cameras, and resumes RFD actions afterward. Native failure requests wait
+for the source death sequence before stage-31 cleanup. Immutable source scene
+resources use the existing checkpoint capture codec. The T2-hosted Gaisen
+director and its isolated route fixtures were reviewed as behavior references;
+no T2 World, controller or physics machinery was imported into RFD.
+This bridge does not yet render the authored skeleton animations, dialogue,
+scene props or effects. S1/S2/ARROW remain explicit special cast identities.
+It does not establish finished cutscene presentation or ordinary-play parity.
+
 Full checkpoint replay exposed unordered archive metadata in `Files::capture`:
 restoring a HashMap could reorder the same open containers and their encoded
 directories. The six container types now use an ordered map, preserving their

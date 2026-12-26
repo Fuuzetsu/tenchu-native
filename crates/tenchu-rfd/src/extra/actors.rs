@@ -66,7 +66,15 @@ impl Actor {
                         .all(|v| v.is_finite() && v.abs() <= 300_000.)
             })
         {
-            return Err("Invalid extra-stage actor or patrol".into());
+            return Err(format!(
+                "Invalid extra-stage actor {:#x} in slot {}: native kind {}, response {}, start {:?}, {} waypoints",
+                self.source_kind,
+                self.source_slot,
+                self.kind,
+                self.response,
+                self.start,
+                self.patrol.len()
+            ));
         }
         Ok(())
     }

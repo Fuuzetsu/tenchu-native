@@ -3,6 +3,7 @@
 
 mod actors;
 pub mod catalog;
+pub(crate) mod gaisen;
 pub mod mission;
 mod prepared;
 pub mod scenery;
@@ -20,6 +21,7 @@ pub(crate) struct Active {
     pub map: std::sync::Arc<Prepared>,
     pub meshes: u32,
     pub mission: Option<mission::Progress>,
+    pub gaisen: Option<gaisen::Director>,
 }
 
 pub(crate) fn capture<C: tenchu_assets::checkpoint::Capture>(
@@ -31,6 +33,10 @@ pub(crate) fn capture<C: tenchu_assets::checkpoint::Capture>(
         out.shared_arc(&active.map, true)?;
         out.value(&active.meshes)?;
         out.value(&active.mission)?;
+        out.value(&active.gaisen.is_some())?;
+        if let Some(director) = &active.gaisen {
+            director.capture(out)?;
+        }
     }
     Ok(())
 }
@@ -57,6 +63,7 @@ impl<S: tenchu_assets::ReadAt> crate::Game<S> {
                 .div_ceil(FACES_PER_MESH) as u32,
             map: map.into(),
             mission: None,
+            gaisen: None,
         });
         Ok(())
     }
@@ -78,6 +85,23 @@ impl<S: tenchu_assets::ReadAt> crate::Game<S> {
 
     pub fn extra_mission_outcome(&self) -> Option<mission::Outcome> {
         self.host.extra.as_ref()?.mission.as_ref()?.outcome
+    }
+
+    pub fn start_extra_gaisen_mission(
+        &mut self,
+        mut map: Prepared,
+        source: tenchu_core::game::Game,
+        hero: crate::campaign::Hero,
+        difficulty: u8,
+    ) -> tenchu_assets::Result<()> {
+        let director = gaisen::Director::new(source, &mut map)?;
+        self.start_extra_stage(map, hero, difficulty)?;
+        self.host.extra.as_mut().unwrap().gaisen = Some(director);
+        Ok(())
+    }
+
+    pub fn extra_gaisen_director(&self) -> Option<&tenchu_core::game::Game> {
+        Some(&self.host.extra.as_ref()?.gaisen.as_ref()?.source)
     }
 }
 

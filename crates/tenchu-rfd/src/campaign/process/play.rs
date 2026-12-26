@@ -107,6 +107,20 @@ impl<S: ReadAt> Mission<'_, '_, S> {
         let w = self.w;
         let address = self.flow.player + 760;
         let mut requests = self.ram.read::<u16>(address)?;
+        if requests & (FAILED | RESTART | ITEMS) == FAILED
+            && self
+                .host
+                .extra
+                .as_ref()
+                .and_then(|a| a.gaisen.as_ref())
+                .is_some_and(|d| {
+                    d.source.events.outcome == tenchu_core::game::events::Outcome::Running
+                })
+        {
+            // Authored T1 defeat scenes and their death wait own the handoff.
+            // Keep the native request available to the observation bridge.
+            return Ok(0);
+        }
         if w.stage == u32::from(crate::extra::STAGE)
             && requests & (FAILED | RESTART | ITEMS | RESOLVE) == FAILED
         {

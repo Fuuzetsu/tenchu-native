@@ -63,6 +63,9 @@ impl<S: ReadAt> Session<'_, S> {
     }
 
     pub(super) fn player_tick(&mut self, data: u32, mode: u32, redraw: bool) -> Result<()> {
+        if self.extra_gaisen_actor(data)? {
+            return Ok(());
+        }
         self.with_frame(64, |this, frame_base| {
             let actor: u32 = data;
             let id: u32 = this.ram.read::<u8>(actor + 915)? as u32;

@@ -331,6 +331,83 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires T1/RFD discs; full native checkpoint continuation inside a source scene"]
+    fn rfd_gaisen_scene_checkpoint_replays_the_director_and_native_models() -> Result<()> {
+        use sha2::Digest;
+        use tenchu_assets::{
+            executable::Executable, game::GameAssets, script::Language, stage::MissionAssets,
+        };
+        use tenchu_rfd::{
+            Game, Pad, campaign,
+            extra::{Prepared, source},
+            fixtures,
+        };
+        let t1 = std::path::PathBuf::from(std::env::var_os("TENCHU_DISC").unwrap());
+        let rfd = std::path::PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let assets = GameAssets::open(crate::source::open_disc(&t1)?)?;
+        let map = source::GaisenMap::load(&assets, 1)?;
+        let source = tenchu_core::game::Game::new(
+            MissionAssets::load_localized(&assets, 1, 0, 1, Language::English)?,
+            &Executable::new(&assets.executable)?,
+            0,
+            0x1234,
+        )?;
+        let mut game = Game::open(
+            crate::source::open_disc(&rfd)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        game.advance_to_title()?;
+        game.start_extra_gaisen_mission(
+            Prepared {
+                name: "T1 director checkpoint fixture".into(),
+                start: [0.; 4],
+                surfaces: source::gaisen_surfaces(&map.terrain, "")?,
+                texture_groups: Vec::new(),
+                textures: Vec::new(),
+                actors: Vec::new(),
+                animals: Vec::new(),
+            },
+            source,
+            campaign::Hero::Rikimaru,
+            1,
+        )?;
+        let input = [Some(Pad::default()), None, None, None];
+        for _ in 0..2400 {
+            game.tick(input)?;
+            if game
+                .extra_gaisen_director()
+                .is_some_and(|d| d.cinematic.active && d.cinematic.elapsed >= 30)
+            {
+                break;
+            }
+        }
+        assert!(game.extra_gaisen_director().unwrap().cinematic.active);
+        let mut recorder = Recorder::default();
+        recorder.begin();
+        game.capture(&mut recorder)?;
+        let saved = recorder.finish()?;
+        for _ in 0..16 {
+            game.tick(input)?;
+        }
+        let expected = *game.state();
+        let source_tick = game.extra_gaisen_director().unwrap().tick;
+        recorder.begin();
+        game.capture(&mut recorder)?;
+        let digest = sha2::Sha256::digest(recorder.finish()?.bytes()?);
+        game.restore(saved.decode()?)?;
+        for _ in 0..16 {
+            game.tick(input)?;
+        }
+        assert_eq!(*game.state(), expected);
+        assert_eq!(game.extra_gaisen_director().unwrap().tick, source_tick);
+        recorder.begin();
+        game.capture(&mut recorder)?;
+        assert_eq!(sha2::Sha256::digest(recorder.finish()?.bytes()?), digest);
+        Ok(())
+    }
+
+    #[test]
     fn texture_expiry_and_identical_writes_keep_the_encoded_memory_page() {
         let mut recorder = Recorder::default();
         let pixels = Arc::new(vec![3u8; 128]);

@@ -61,6 +61,7 @@ impl<S: ReadAt> Session<'_, S> {
                 this.draw_colored_text(304, 8, data::DEBUG_TEXT, 0, color)?;
             }
             this.update_extra_objective()?;
+            this.update_extra_gaisen()?;
             Ok(())
         })
     }

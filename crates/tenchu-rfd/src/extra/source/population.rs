@@ -197,6 +197,65 @@ pub fn gaisen_population(layout: &stage::Layout) -> Result<Population> {
     Ok(population)
 }
 
+/// Story setup can reuse a layout actor or append another actor. Bind the
+/// completed roster, whose IDs are independent of placement file records.
+pub fn gaisen_cast(game: &tenchu_core::game::Game) -> Result<Population> {
+    let mut population = Population::default();
+    for &id in &game.roster.order {
+        if id == game.player_id {
+            continue;
+        }
+        let actor = game.roster.get(id);
+        let kind = actor.script_kind.unwrap_or(actor.kind);
+        if matches!(kind, 0xa6..=0xa8) {
+            population.special.push((
+                id,
+                kind,
+                match kind {
+                    0xa6 => "S1",
+                    0xa7 => "S2",
+                    _ => "ARROW",
+                }
+                .into(),
+            ));
+            continue;
+        }
+        let patrol = actor.patrol.as_ref().map_or_else(Vec::new, |patrol| {
+            patrol
+                .points
+                .iter()
+                .take_while(|p| p.pad != 0xffff)
+                .map(|p| Waypoint {
+                    position: p.position.map(|v| v as f32 / 10.),
+                    turn: 0,
+                    wait: 0,
+                })
+                .collect()
+        });
+        let mut position = actor.position.to_array();
+        if position[1] == tenchu_core::terrain::NONE && actor.health < 0 {
+            // Hidden story actors may begin over no source floor. The source
+            // keeps that sentinel until Activate places them. Native loading
+            // needs a finite anchor, so retain the authored story height.
+            position[1] = game
+                .mission
+                .story
+                .iter()
+                .find(|s| s.kind == kind)
+                .ok_or("Hidden Gaisen actor has no authored placement")?
+                .position[1];
+        }
+        population.insert(
+            id,
+            kind,
+            start(position, actor.rotation[1]),
+            patrol,
+            gaisen(kind)?,
+        );
+    }
+    Ok(population)
+}
+
 pub fn tenchu2_population(
     layout: &tenchu2::layout::Layout,
     registry: &tenchu2::registry::Registry,

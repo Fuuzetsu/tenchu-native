@@ -226,7 +226,9 @@ impl Game {
         self.begin_update(input, step, false)
     }
 
-    pub(crate) fn step_cinematic(&mut self, input: u16) -> Result<bool> {
+    /// Advance authored events and scenes, without running ordinary gameplay.
+    /// Hosts supply their actor observations before calling this at 30 Hz.
+    pub fn step_cinematic(&mut self, input: u16) -> Result<bool> {
         let active = self.cinematic.active;
         let updated = self.begin_update(input, crate::drawing::Step::Normal, true)?;
         if updated {
@@ -246,6 +248,7 @@ impl Game {
         self.camera.initial_pitch = navigation.aim_pitch.map(|pitch| pitch.clamp(-910, 910));
         self.drawing.step = step;
         self.tick += 1;
+        self.cinematic.changed_actors.clear();
         self.music.clear();
         for movement in self.effects.texture_moves.drain(..).rev() {
             self.mission

@@ -1,11 +1,12 @@
 use tenchu_assets::{Result, disc::Disc};
 mod actors;
+mod gaisen;
 mod maps;
 mod mission;
 mod scenery;
 mod traversal;
 
-fn floor() -> super::Prepared {
+pub(super) fn floor() -> super::Prepared {
     use super::{Prepared, Surface};
     let a = [-1000., 0., 1000.];
     let b = [1000., 0., 1000.];

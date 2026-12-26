@@ -8,17 +8,15 @@ pub(crate) fn install<S: ReadAt>(
     mesh: u32,
     device: u32,
     map: &Prepared,
+    surfaces: &[&crate::extra::Surface],
 ) -> Result<()> {
+    if surfaces.len() > crate::extra::FACES_PER_MESH {
+        return Err("Extra-stage area exceeds native mesh capacity".into());
+    }
     ram.write(mesh, bytes_of(&device))?;
     ram.write(mesh + 0x18c, b"NONE\0")?;
-    let mut groups: Vec<Vec<&crate::extra::Surface>> = Vec::new();
-    for face in map.surfaces.iter().filter(|s| s.visible) {
-        if groups.last().is_none_or(|g| g.len() == 20_000) {
-            groups.push(Vec::new());
-        }
-        groups.last_mut().unwrap().push(face);
-    }
-    for (group, mut faces) in groups.into_iter().enumerate() {
+    for (group, faces) in surfaces.chunks(20_000).enumerate() {
+        let mut faces = faces.to_vec();
         // Drawing can group by material; collision retains source ordering.
         faces.sort_by(|a, b| a.texture.cmp(&b.texture));
         let mut vertices = Vec::<u8>::new();
@@ -41,6 +39,7 @@ pub(crate) fn install<S: ReadAt>(
                     start_vertex: (vertices.len() / 24) as i32,
                     texture: parts.len() as i32,
                     name,
+                    cutout: i32::from(map.texture(&face.texture).is_some_and(|t| t.cutout)),
                     low: [f32::INFINITY; 3],
                     high: [f32::NEG_INFINITY; 3],
                     ..Part::zeroed()

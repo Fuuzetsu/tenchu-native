@@ -7,55 +7,7 @@ use tenchu_assets::{
     texture::{Region, Vram, face_region},
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Material {
-    Soil,
-    Grass,
-    Wood,
-    Plaster,
-    Roof,
-    Stone,
-    Paper,
-    Water,
-}
-
-impl Material {
-    fn parse(name: &str) -> Result<Self> {
-        Ok(match name {
-            "soil" => Self::Soil,
-            "grass" => Self::Grass,
-            "wood" => Self::Wood,
-            "plaster" => Self::Plaster,
-            "roof" => Self::Roof,
-            "stone" => Self::Stone,
-            "paper" => Self::Paper,
-            "water" => Self::Water,
-            _ => return Err("Unknown RFD remake material".into()),
-        })
-    }
-    pub fn texture(self) -> &'static str {
-        match self {
-            Self::Soil => "tochi13",
-            Self::Grass => "tochi41",
-            Self::Wood => "ita",
-            Self::Plaster => "tutikabe",
-            Self::Roof => "kawara",
-            Self::Stone => "gake23",
-            Self::Paper => "shouji",
-            Self::Water => "st00suimen",
-        }
-    }
-    pub fn uv(self, uv: [f32; 2]) -> [f32; 2] {
-        let bounds = match self {
-            Self::Wood => [0.02, 0.28, 0.98, 0.98],
-            Self::Roof => [0.002, 0.004, 0.496, 0.996],
-            Self::Paper => [0.004, 0.004, 0.23, 0.49],
-            Self::Plaster => [0.004, 0.008, 0.996, 0.48],
-            _ => [0., 0., 1., 1.],
-        };
-        std::array::from_fn(|axis| bounds[axis] + uv[axis] * (bounds[axis + 2] - bounds[axis]))
-    }
-}
+use super::palette::Material;
 
 pub struct Materials {
     regions: BTreeMap<Region, Option<Material>>,
@@ -64,11 +16,16 @@ pub struct Materials {
 
 impl Materials {
     pub fn gaisen() -> Result<Self> {
+        Self::read(include_str!("gaisen_materials.tsv"))
+    }
+
+    pub fn tenchu2() -> Result<Self> {
+        Self::read(include_str!("tenchu2_materials.tsv"))
+    }
+
+    fn read(source: &'static str) -> Result<Self> {
         let mut recipes = BTreeMap::new();
-        for line in include_str!("gaisen_materials.tsv")
-            .lines()
-            .filter(|s| !s.starts_with('#'))
-        {
+        for line in source.lines().filter(|s| !s.starts_with('#')) {
             let (id, name) = line.split_once('\t').ok_or("Invalid RFD material recipe")?;
             if recipes.insert(id, Material::parse(name)?).is_some() {
                 return Err("Duplicate RFD material recipe".into());

@@ -8,7 +8,6 @@ use tenchu_rfd::{
 #[test]
 #[ignore = "requires T1/RFD discs and GPU; construction review, not mission completion"]
 fn gaisen_rfd_construction_review() -> Result<()> {
-    use crate::debug::inspection::Scene;
     use tenchu_assets::{darkness::props::Library, game::GameAssets};
     use tenchu_rfd::extra::source::GaisenMap;
     let t1_path = PathBuf::from(std::env::var_os("TENCHU_DISC").unwrap());
@@ -17,6 +16,54 @@ fn gaisen_rfd_construction_review() -> Result<()> {
     let disc = crate::source::open_disc(&rfd_path)?;
     let library = Library::open(&disc)?;
     let mut gpu = drawing_on(wgpu::Backends::VULKAN)?;
+    for id in 0..11 {
+        let preview = GaisenMap::load(&source, id)?.preview(&source, &disc, &library, 0, 1)?;
+        eprintln!("T1 {id}: unfinished props {:?}", preview.missing_props);
+        construction_review(
+            &mut gpu,
+            preview.map,
+            &format!("extra-t1-{id}-construction"),
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires T2/RFD discs and GPU; construction review, not mission completion"]
+fn tenchu2_rfd_construction_review() -> Result<()> {
+    use tenchu_assets::tenchu2::{layout::Layout, registry::Registry};
+    let path = PathBuf::from(std::env::var_os("TENCHU2_DISC").unwrap());
+    let disc = crate::source::open_disc(&path)?;
+    let registry = Registry::load(&disc)?;
+    let mut gpu = drawing_on(wgpu::Backends::VULKAN)?;
+    for layout in Layout::available(&disc)? {
+        let preview = tenchu_rfd::extra::source::tenchu2_preview(&disc, &layout, &registry)?;
+        eprintln!(
+            "T2 {} map {}: unfinished props {}; special actors {:?}",
+            layout.sequence,
+            layout.map,
+            preview.missing_props.len(),
+            preview.special_actors
+        );
+        construction_review(
+            &mut gpu,
+            preview.map,
+            &format!(
+                "extra-t2-{}-map{}-construction",
+                layout.sequence, layout.map
+            ),
+        )?;
+    }
+    Ok(())
+}
+
+fn construction_review(
+    gpu: &mut Drawing,
+    map: tenchu_rfd::extra::Prepared,
+    name: &str,
+) -> Result<()> {
+    use crate::debug::inspection::Scene;
+    gpu.reset();
     let image = gpu.texture([1280, 720]);
     let mut settings = Settings {
         show_hud: false,
@@ -26,68 +73,50 @@ fn gaisen_rfd_construction_review() -> Result<()> {
     settings.graphics.post.enabled = false;
     settings.graphics.rfd_stencil_shadows = false;
     settings.graphics.shading = false;
-    for id in 0..11 {
-        gpu.reset();
-        let preview = GaisenMap::load(&source, id)?.preview(&source, &disc, &library, 0, 1)?;
-        eprintln!("T1 {id}: unfinished props {:?}", preview.missing_props);
-        let mut game = Game::open(
-            crate::source::open_disc(&rfd_path)?,
-            None,
-            Box::new(fixtures::EndMovies),
-        )?;
-        game.advance_to_title()?;
-        game.start_extra_stage(preview.map, Hero::Rikimaru, 1)?;
-        fixtures::wait_for_mission(
-            &mut game,
-            Mission {
-                stage: 31,
-                difficulty: 1,
-                ..Default::default()
-            },
-        )?;
-        for _ in 0..60 {
-            game.tick([Some(Pad::default()), None, None, None])?;
-        }
-        let mut camera = game.camera().ok_or("No extra-stage camera")?;
-        camera.yaw = game.state().players[0].heading;
-        camera.pitch = -0.25;
-        camera.fov = 60.;
-        camera.position =
-            Vec3::from(game.state().players[0].position) - Vec3::Y * 80. - camera.forward() * 650.;
-        gpu.draw(
-            &game,
-            &image,
-            &Default::default(),
-            &settings,
-            &Debug::default(),
-            None,
-        )?;
-        if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
-            crate::capture::read_image(
-                &gpu.device,
-                &gpu.queue,
-                &image,
-                &PathBuf::from(dir).join(format!("extra-t1-{id}-construction.png")),
-            )?;
-        }
-        gpu.draw(
-            &game,
-            &image,
-            &Default::default(),
-            &settings,
-            &Debug::default(),
-            inspection::projection(&game, camera),
-        )?;
-        if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
-            crate::capture::read_image(
-                &gpu.device,
-                &gpu.queue,
-                &image,
-                &PathBuf::from(dir).join(format!("extra-t1-{id}-construction-wide.png")),
-            )?;
-        }
-        assert!(game.state().players[0].health > 0.);
+    let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+    let mut game = Game::open(
+        crate::source::open_disc(&path)?,
+        None,
+        Box::new(fixtures::EndMovies),
+    )?;
+    game.advance_to_title()?;
+    game.start_extra_stage(map, Hero::Rikimaru, 1)?;
+    fixtures::wait_for_mission(
+        &mut game,
+        Mission {
+            stage: 31,
+            difficulty: 1,
+            ..Default::default()
+        },
+    )?;
+    for _ in 0..60 {
+        game.tick([Some(Pad::default()), None, None, None])?;
     }
+    let mut camera = game.camera().ok_or("No extra-stage camera")?;
+    camera.yaw = game.state().players[0].heading;
+    camera.pitch = -0.25;
+    camera.fov = 60.;
+    camera.position =
+        Vec3::from(game.state().players[0].position) - Vec3::Y * 80. - camera.forward() * 650.;
+    for (suffix, projection) in [("", None), ("-wide", inspection::projection(&game, camera))] {
+        gpu.draw(
+            &game,
+            &image,
+            &Default::default(),
+            &settings,
+            &Debug::default(),
+            projection,
+        )?;
+        if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+            crate::capture::read_image(
+                &gpu.device,
+                &gpu.queue,
+                &image,
+                &PathBuf::from(dir).join(format!("{name}{suffix}.png")),
+            )?;
+        }
+    }
+    assert!(game.state().players[0].health > 0.);
     Ok(())
 }
 

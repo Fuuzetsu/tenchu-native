@@ -12,6 +12,7 @@ use tenchu_assets::{
 pub struct Preview {
     pub map: Prepared,
     pub missing_props: BTreeSet<String>,
+    pub special_actors: Vec<(usize, i16, String)>,
 }
 
 impl GaisenMap {
@@ -63,9 +64,11 @@ impl GaisenMap {
         }
         surfaces.extend(architecture_walls(&geometry)?);
         let mut palette = scenery::Palette::default();
-        let mut architecture = scenery::architecture(&geometry, &vram)?;
-        palette.bind(&mut architecture, "st00_a00.con");
-        surfaces.extend(architecture);
+        surfaces.extend(scenery::gaisen_architecture(
+            &geometry,
+            &vram,
+            &mut palette,
+        )?);
         let source = tenchu_assets::stage::Layout::load(game, &self.stage, usize::from(variant))?;
         let population = gaisen_population(&source)?;
         if !population.special.is_empty() {
@@ -126,8 +129,64 @@ impl GaisenMap {
                 animals: population.animals,
             },
             missing_props,
+            special_actors: population.special,
         })
     }
+}
+
+pub fn tenchu2_preview(
+    disc: &Disc<impl ReadAt>,
+    layout: &tenchu2::layout::Layout,
+    registry: &tenchu2::registry::Registry,
+) -> Result<Preview> {
+    let level = tenchu2::level::Level::japanese_sequence(disc, layout, false)?;
+    let mut surfaces = tenchu2_surfaces(&level.collision, "");
+    for surface in &mut surfaces {
+        surface.visible = false;
+    }
+    surfaces.extend(architecture_walls(&level.map)?);
+    let mut palette = scenery::Palette::default();
+    surfaces.extend(scenery::tenchu2_architecture(
+        &level.map,
+        &level.vram,
+        &mut palette,
+    )?);
+    let population = tenchu2_population(layout, registry)?;
+    let mut missing_props = BTreeSet::new();
+    for object in &level.scene.statics {
+        missing_props.insert(format!("map {} static {:?}", layout.map, object.kind));
+    }
+    for object in &level.scene.dynamic {
+        missing_props.insert(format!(
+            "map {} dynamic {} model {:?}",
+            layout.map, object.kind, object.model
+        ));
+    }
+    if layout.map == 22 {
+        missing_props.insert("map 22 architectural statue".into());
+    }
+    let [x, y, z] = layout.start.map(|v| v as f32 / 10.);
+    Ok(Preview {
+        map: Prepared {
+            name: format!(
+                "T2 sequence {} · map {} · construction preview",
+                layout.sequence, layout.map
+            ),
+            start: [
+                x,
+                y,
+                z,
+                f32::from(layout.facing) * std::f32::consts::TAU / 4096.,
+            ],
+            surfaces,
+            texture_groups: Vec::new(),
+            textures: palette.textures,
+            actors: population.actors,
+            animals: population.animals,
+        },
+        missing_props,
+        special_actors: population.special,
+    })
 }
 
 fn bounds(points: impl Iterator<Item = Vec3>) -> (Vec3, Vec3) {

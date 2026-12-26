@@ -248,7 +248,10 @@ impl<S: ReadAt> Session<'_, S> {
         {
             if self.ram.read::<i32>(data::STAGE_ACTIVE)? != 0 {
                 self.reset_area_draws()?;
-                self.submit_model_node(data::AREA_DRAW_NODES, 0)?;
+                let meshes = self.host.extra.as_ref().unwrap().meshes;
+                for index in 0..meshes {
+                    self.submit_model_node(data::AREA_DRAW_NODES + index * 107800, 0)?;
+                }
             }
             return Ok(());
         }

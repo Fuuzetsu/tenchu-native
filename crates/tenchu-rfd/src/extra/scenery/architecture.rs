@@ -1,4 +1,4 @@
-use super::materials::{Material, Materials};
+use super::{Palette, materials::Materials, palette::Material};
 use crate::extra::Surface;
 use glam::Vec3;
 use std::collections::BTreeSet;
@@ -6,8 +6,28 @@ use tenchu_assets::{Result, model::Part, texture::Vram};
 
 /// Architectural surfaces and timber details in RFD's material palette.
 /// Source geometry supplies the layout; collision is prepared independently.
-pub fn architecture(parts: &[Part], vram: &Vram) -> Result<Vec<Surface>> {
-    let mut materials = Materials::gaisen()?;
+pub fn gaisen_architecture(
+    parts: &[Part],
+    vram: &Vram,
+    palette: &mut Palette,
+) -> Result<Vec<Surface>> {
+    architecture(parts, vram, palette, Materials::gaisen()?)
+}
+
+pub fn tenchu2_architecture(
+    parts: &[Part],
+    vram: &Vram,
+    palette: &mut Palette,
+) -> Result<Vec<Surface>> {
+    architecture(parts, vram, palette, Materials::tenchu2()?)
+}
+
+fn architecture(
+    parts: &[Part],
+    vram: &Vram,
+    palette: &mut Palette,
+    mut materials: Materials,
+) -> Result<Vec<Surface>> {
     let mut out = Vec::new();
     let mut beams = BTreeSet::new();
     for part in parts {
@@ -51,7 +71,7 @@ pub fn architecture(parts: &[Part], vram: &Vram) -> Result<Vec<Surface>> {
                         uv: triangle.map(|i| uv[i]),
                         colors: [0xffff_ffff; 3],
                         flags: 0,
-                        texture: material.texture().into(),
+                        texture: palette.texture(material.path(), material.cutout()),
                         visible: true,
                     });
                     if face.double_sided {
@@ -73,7 +93,7 @@ pub fn architecture(parts: &[Part], vram: &Vram) -> Result<Vec<Surface>> {
                             ];
                             key.sort_unstable();
                             if beams.insert(key) && points[a].distance(points[b]) > 30. {
-                                beam(&mut out, points[a], points[b], normal);
+                                beam(&mut out, points[a], points[b], normal, palette);
                             }
                         }
                     }
@@ -84,7 +104,7 @@ pub fn architecture(parts: &[Part], vram: &Vram) -> Result<Vec<Surface>> {
     Ok(out)
 }
 
-fn beam(out: &mut Vec<Surface>, a: Vec3, b: Vec3, normal: Vec3) {
+fn beam(out: &mut Vec<Surface>, a: Vec3, b: Vec3, normal: Vec3, palette: &mut Palette) {
     let side = normal.cross((b - a).normalize()) * 3.;
     let depth = normal * 2.;
     let points = [
@@ -112,7 +132,7 @@ fn beam(out: &mut Vec<Surface>, a: Vec3, b: Vec3, normal: Vec3) {
                 uv: t.map(|i| Material::Wood.uv([[0., 0.], [1., 0.], [0., 1.], [1., 1.]][i])),
                 colors: [0xffff_ffff; 3],
                 flags: 0,
-                texture: Material::Wood.texture().into(),
+                texture: palette.texture(Material::Wood.path(), false),
                 visible: true,
             });
         }

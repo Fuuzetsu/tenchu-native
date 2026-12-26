@@ -2,6 +2,116 @@ use super::*;
 use tenchu_assets::darkness::props::Library;
 
 #[test]
+#[ignore = "requires T2/RFD discs; multiple native area meshes and cleanup fixture"]
+fn large_tenchu2_construction_uses_multiple_native_area_slots() -> Result<()> {
+    use crate::{Game, Pad, campaign, fixtures};
+    use tenchu_assets::tenchu2::{layout::Layout, registry::Registry};
+    let source = disc("TENCHU2_DISC")?;
+    let layout = Layout::load(&source, 189)?;
+    let preview =
+        crate::extra::source::tenchu2_preview(&source, &layout, &Registry::load(&source)?)?;
+    let visible = preview.map.surfaces.iter().filter(|s| s.visible).count();
+    assert!(visible > crate::extra::FACES_PER_MESH);
+    let textures = preview.map.textures.clone();
+    let mut game = Game::open(
+        disc("TENCHU_RFD_DISC")?,
+        None,
+        Box::new(fixtures::EndMovies),
+    )?;
+    game.advance_to_title()?;
+    game.start_extra_stage(preview.map, campaign::Hero::Rikimaru, 1)?;
+    fixtures::wait_for_mission(
+        &mut game,
+        campaign::Mission {
+            stage: 31,
+            difficulty: 1,
+            ..Default::default()
+        },
+    )?;
+    assert_eq!(game.host.extra.as_ref().unwrap().meshes, 2);
+    let mut buffers = Vec::new();
+    let mut vertices = 0;
+    for index in 0..2 {
+        let mesh = 469056 + index * 153632;
+        let ram = game.runtime.memory();
+        assert_eq!(ram.read::<u32>(mesh + 4)?, 1);
+        let groups = ram.read::<u32>(mesh + 0x1bc)?;
+        for group in 0..groups {
+            vertices += ram.read::<u32>(mesh + 0x2524 + group * 4)?;
+            for slot in [mesh + 0x1c8 + group * 4, mesh + 0x1e0 + group * 4] {
+                let buffer = ram.read::<u32>(slot)?;
+                assert_ne!(buffer, 0);
+                assert_eq!(ram.read::<u32>(buffer)?, 1);
+                buffers.push(slot);
+            }
+        }
+    }
+    assert_eq!(vertices as usize, visible * 3);
+    for _ in 0..60 {
+        game.tick([Some(Pad::default()), None, None, None])?;
+    }
+    assert!(game.state().players[0].health > 0.);
+    let mut ram = game.runtime.memory();
+    let player = ram.read::<u32>(game.host.layout.players)?;
+    ram.write(player + 760, &2u16.to_le_bytes())?;
+    for _ in 0..1200 {
+        game.tick([Some(Pad::default()), None, None, None])?;
+        if game.state().mode == 1 && game.state().title_phase == 1 {
+            break;
+        }
+    }
+    assert_eq!(game.state().mode, 1);
+    assert!(!game.take_save_change());
+    for texture in textures {
+        assert_eq!(game.host.files.texture(&texture.path), 0);
+    }
+    for index in 0..2 {
+        assert_eq!(
+            game.runtime
+                .memory()
+                .read::<u32>(469056 + index * 153632 + 4)?,
+            0
+        );
+    }
+    for slot in buffers {
+        assert_eq!(game.runtime.memory().read::<u32>(slot)?, 0);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires T2 disc; construction coverage, not complete missions"]
+fn tenchu2_construction_previews_keep_unfinished_coverage_explicit() -> Result<()> {
+    use tenchu_assets::tenchu2::{layout::Layout, registry::Registry};
+    let disc = disc("TENCHU2_DISC")?;
+    let registry = Registry::load(&disc)?;
+    let mut errors = Vec::new();
+    for layout in Layout::available(&disc)? {
+        match crate::extra::source::tenchu2_preview(&disc, &layout, &registry) {
+            Ok(preview) => {
+                eprintln!(
+                    "T2 {} map {}: {} visible planes, {} native materials; unfinished {:?}; special actors {:?}",
+                    layout.sequence,
+                    layout.map,
+                    preview.map.surfaces.iter().filter(|s| s.visible).count(),
+                    preview.map.textures.len(),
+                    preview.missing_props,
+                    preview.special_actors
+                );
+                if let Err(e) = preview.map.validate() {
+                    errors.push(format!("T2 {} map {}: {e}", layout.sequence, layout.map));
+                }
+            }
+            Err(e) => errors.push(format!("T2 {} map {}: {e}", layout.sequence, layout.map)),
+        }
+    }
+    if !errors.is_empty() {
+        return Err(errors.join("\n"));
+    }
+    Ok(())
+}
+
+#[test]
 #[ignore = "requires T1 disc; optional source-material images for private scenery review"]
 fn gaisen_source_material_inventory() -> Result<()> {
     use tenchu_assets::{pixels::image_id, texture::face_region};
@@ -138,10 +248,12 @@ fn native_props_draw_with_their_rfd_materials_without_changing_collision() -> Re
         crate::extra::Texture {
             key: "prop_barrel".into(),
             path: "mapobj00.con/taru.dds".into(),
+            cutout: false,
         },
         crate::extra::Texture {
             key: "area_barrel".into(),
             path: "st00_a00.con/taru.dds".into(),
+            cutout: false,
         },
     ];
     map.surfaces[0].texture = "prop_barrel".into();

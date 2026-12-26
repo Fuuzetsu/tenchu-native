@@ -4,7 +4,8 @@ use glam::{Mat4, Vec3};
 use tenchu_assets::{Result, darkness::props::Mesh};
 mod architecture;
 mod materials;
-pub use architecture::architecture;
+mod palette;
+pub use architecture::{gaisen_architecture, tenchu2_architecture};
 
 #[derive(Default)]
 pub struct Palette {
@@ -12,20 +13,29 @@ pub struct Palette {
 }
 
 impl Palette {
+    pub fn texture(&mut self, path: &str, cutout: bool) -> String {
+        let index = if let Some(index) = self
+            .textures
+            .iter()
+            .position(|t| t.path == path && t.cutout == cutout)
+        {
+            index
+        } else {
+            let index = self.textures.len();
+            self.textures.push(super::Texture {
+                key: format!("extra{index}"),
+                path: path.into(),
+                cutout,
+            });
+            index
+        };
+        self.textures[index].key.clone()
+    }
+
     pub fn bind(&mut self, surfaces: &mut [Surface], group: &str) {
         for surface in surfaces.iter_mut().filter(|s| !s.texture.is_empty()) {
             let path = format!("{group}/{}.dds", surface.texture);
-            let index = if let Some(index) = self.textures.iter().position(|t| t.path == path) {
-                index
-            } else {
-                let index = self.textures.len();
-                self.textures.push(super::Texture {
-                    key: format!("extra{index}"),
-                    path,
-                });
-                index
-            };
-            surface.texture.clone_from(&self.textures[index].key);
+            surface.texture = self.texture(&path, false);
         }
     }
 }

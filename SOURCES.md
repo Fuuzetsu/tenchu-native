@@ -131,6 +131,25 @@ basename for RFD's material effects and Modern water/foliage recognition.
 The owned-disc fixture checks distinct source pixels, draw
 bindings and release, alongside the unchanged retail basename binding.
 
+The T2 construction view uses the existing sequence-aware `Level` loader for
+its collision, architecture and source material identities. The provisional
+table covers 1,845 architecture identities reviewed from the local JP disc
+catalog. A wider native palette separates masonry, rock, bark, snow, foliage,
+tatami, cloth, rope and other materials, with explicit atlas crops and native
+alpha-test settings. T1 assignments also use the existing semantic authoring
+notes and private source-image review. These tables contain identities and
+RFD member names, not source or generated pixels. Map 22's architectural statue
+still has a provisional stone surface and is reported as unfinished alongside
+the unreplaced static/dynamic props and special actors. Construction coverage
+does not establish complete scenery, hazards, objectives or cutscenes.
+
+Extra backgrounds split across the existing eight native area mesh/draw slots
+when they exceed one six-group mesh. Their native per-group vertex, index and
+material limits remain unchanged. All area buffers use the ordinary native
+stage release path. T2 map 6 exceeds the single-mesh limit after adding timber
+details; its fixture checks preservation of every visible triangle and release
+of both area slots and their native texture bindings.
+
 ## PlayStation 2 (2026-12-26)
 
 The PS2 frontend shares the Vita port's mission flow, original game

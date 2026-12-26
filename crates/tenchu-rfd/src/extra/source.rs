@@ -15,7 +15,7 @@ mod preview;
 mod terrain;
 mod walls;
 pub use population::{Population, gaisen_population, tenchu2_population};
-pub use preview::Preview;
+pub use preview::{Preview, tenchu2_preview};
 pub use terrain::{gaisen_surfaces, tenchu2_surfaces};
 pub use walls::architecture_walls;
 

@@ -17,6 +17,7 @@ pub struct Texture {
     pub key: String,
     /// Exact member of the user's RFD T.CON, including its container prefix.
     pub path: String,
+    pub cutout: bool,
 }
 
 impl Texture {
@@ -85,7 +86,11 @@ impl Prepared {
         }
         let collision = self.surfaces.iter().filter(|s| s.flags != 0).count();
         let visible = self.surfaces.iter().filter(|s| s.visible).count();
-        if collision == 0 || collision > 120_000 || visible == 0 || visible > 120_000 {
+        if collision == 0
+            || collision > 120_000
+            || visible == 0
+            || visible > 8 * super::FACES_PER_MESH
+        {
             return Err("Invalid extra-stage surface count".into());
         }
         for face in &self.surfaces {

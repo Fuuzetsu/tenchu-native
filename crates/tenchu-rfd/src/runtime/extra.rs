@@ -33,17 +33,23 @@ impl<S: ReadAt> Session<'_, S> {
                     self.host.terrain.extra_stage(map.void_height());
                     self.put(data::HEIGHT_MAP_SPACING, 20f32)?;
                     self.put(data::MAP_READY, 1u16)?;
-                    self.init_stage_mesh(data::AREA_MESHES)?;
                     let device = self.ram.read(data::GRAPHICS_DEVICE)?;
-                    crate::model::stage::extra::install(
-                        self.host,
-                        &mut self.ram,
-                        data::AREA_MESHES,
-                        device,
-                        &map,
-                    )?;
-                    self.put(data::AREA_DRAW_MESHES, data::AREA_MESHES)?;
-                    self.init_stage_draw(data::AREA_DRAW_NODES, data::AREA_MESHES, 0)?;
+                    let visible: Vec<_> = map.surfaces.iter().filter(|s| s.visible).collect();
+                    for (index, faces) in visible.chunks(crate::extra::FACES_PER_MESH).enumerate() {
+                        let index = index as u32;
+                        let mesh = data::AREA_MESHES + index * 153632;
+                        self.init_stage_mesh(mesh)?;
+                        crate::model::stage::extra::install(
+                            self.host,
+                            &mut self.ram,
+                            mesh,
+                            device,
+                            &map,
+                            faces,
+                        )?;
+                        self.put(data::AREA_DRAW_MESHES + index * 4, mesh)?;
+                        self.init_stage_draw(data::AREA_DRAW_NODES + index * 107800, mesh, 0)?;
+                    }
                     self.put(data::DRAW_STAGE_MODEL, call::ANIMATE_STAGE_MODEL)?;
                     self.put(data::STAGE_LOAD_STEP, 1u32)?;
                     self.put(data::CAMERA_STEP, 0u8)?;

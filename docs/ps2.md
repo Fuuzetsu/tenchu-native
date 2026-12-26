@@ -31,6 +31,14 @@ drive. For the Play! libretro core tested on Linux, this is
 setting. Other emulators need to launch the ELF via `host:` or `host0:`
 and support file reads and writes through `host:`.
 
+In PCSX2, enable host filesystem access for this trusted homebrew and
+put `gaisen.bin` beside the ELF in its own writable folder. A failed
+open on this device can give the same error for an absent file and a
+permission problem. The port checks the directory before creating a
+save. If you see **Cannot read progress**, back up `progress.sav` and
+`progress.bak` and check their permissions. The compatibility checks
+simulated PCSX2's file errors in Play!. Full PCSX2 testing is pending.
+
 The launcher checks `MAIN.EXE` on startup. Hold **Select** during startup
 to check the complete base artwork too. Allow extra time for the scan.
 If the track is missing, put it in place and press **Cross** to retry.

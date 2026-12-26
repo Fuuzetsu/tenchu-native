@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- PS2 homebrew checks the host directory when an emulator reports a
+  missing save as an I/O error. This allows a fresh start while protecting
+  unreadable saves. Host launches also initialize the ROM module loader
+  for the embedded sound drivers.
+
 ## 0.83.0 — 2026-12-26
 
 - **PlayStation 4** gets an experimental standalone Shinobi Gaisen

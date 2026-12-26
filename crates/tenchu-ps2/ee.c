@@ -1,6 +1,7 @@
 // PS2SDK owns the IOP modules and the only open disc handle. No background
 // thread calls Rust, even while the IOP is playing a block of stereo samples.
 #include <audsrv.h>
+#include <dirent.h>
 #include <dma.h>
 #include <draw.h>
 #include <errno.h>
@@ -14,6 +15,7 @@
 #include <sifrpc.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include <timer.h>
 
 #define IRX(name) extern unsigned char name[], name##_end[]
@@ -60,10 +62,33 @@ int ps2_read(unsigned offset, void *dst, unsigned size) {
 
 static const char *checkpoint(int backup) { return backup ? "progress.bak" : "progress.sav"; }
 
+// PCSX2 reports EIO for both a missing host file and a denied open.
+// Only start fresh if we can list the disc directory and the save is absent.
+static int missing_checkpoint(int backup) {
+    if (errno == ENOENT)
+        return 1;
+    if (!host || errno != EIO)
+        return 0;
+    DIR *dir = opendir("host:");
+    if (!dir)
+        return 0;
+    int found_disc = 0;
+    struct dirent *entry;
+    errno = 0;
+    while ((entry = readdir(dir))) {
+        if (!strcasecmp(entry->d_name, checkpoint(backup)))
+            break;
+        if (!strcasecmp(entry->d_name, "gaisen.bin"))
+            found_disc = 1;
+    }
+    int missing = found_disc && !entry && !errno;
+    return closedir(dir) == 0 && missing;
+}
+
 int ps2_load(int backup, void *dst, unsigned capacity) {
     FILE *file = open_data(checkpoint(backup), "rb");
     if (!file)
-        return errno == ENOENT ? 0 : -1;
+        return missing_checkpoint(backup) ? 0 : -1;
     int n = fread(dst, 1, capacity, file);
     if (!n || ferror(file))
         n = -1;
@@ -72,6 +97,11 @@ int ps2_load(int backup, void *dst, unsigned capacity) {
 }
 
 int ps2_save(int backup, const void *src, unsigned size) {
+    if (host) {
+        FILE *old = open_data(checkpoint(backup), "rb");
+        if (old ? fclose(old) != 0 : !missing_checkpoint(backup))
+            return -1;
+    }
     FILE *file = open_data(checkpoint(backup), "wb");
     if (!file)
         return -1;
@@ -177,7 +207,10 @@ int main(int argc, char **argv) {
         while (!SifIopSync()) {
         }
         sceSifInitRpc(0);
-        sbv_patch_enable_lmb();
+    }
+    // The ROM loader may need buffer support for the sound modules too.
+    sbv_patch_enable_lmb();
+    if (!host) {
         START(usbd);
         START(usbhdfsd);
     }

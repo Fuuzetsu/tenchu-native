@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.80.0 — 2026-12-25
+
 - **PlayStation Vita** gets an experimental homebrew build of Shinobi
   Gaisen. Install `tenchu-vita.vpk` and supply your own Japanese
   SLPS-019.01 Track 1 BIN. Choose training or any of the ten missions,

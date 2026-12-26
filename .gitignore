@@ -15,6 +15,8 @@ __pycache__/
 *.[iI][sS][oO]
 *.[cC][uU][eE]
 *.[bB][iI][nN]
+*.[gG][aA][iI][sS][eE][nN]
+*.[sS][rR][mM]
 !/crates/tenchu-assets/data/japanese-font/glyphs.bin
 *.[eE][xX][eE]
 *.[vV][oO][lL]

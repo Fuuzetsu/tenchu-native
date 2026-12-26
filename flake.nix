@@ -205,6 +205,12 @@
             nixpkgsRevision = nixpkgs.rev;
             notices = (distribution pkgs).notices;
           };
+          ps5 = import ./packaging/ps5 {
+            inherit pkgs version revision;
+            src = source pkgs.lib;
+            nixpkgsRevision = nixpkgs.rev;
+            notices = (distribution pkgs).notices;
+          };
           vita = import ./packaging/vita.nix {
             inherit pkgs version revision;
             src = source pkgs.lib;
@@ -400,7 +406,12 @@
               '';
         }
         // pkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
-          inherit (self.packages.x86_64-linux) windows vita ps2;
+          inherit (self.packages.x86_64-linux)
+            windows
+            vita
+            ps2
+            ps5
+            ;
         }
       );
       formatter = eachSystem (pkgs: pkgs.nixfmt);

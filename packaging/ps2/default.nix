@@ -35,24 +35,11 @@ let
     };
   newlib = notice "COPYING.NEWLIB" "f3afe48e4bc6ed8466a42e9dacb6be1d8f9cbf5aac15cb8e474a5ccde8b40ef6";
   libgloss = notice "COPYING.LIBGLOSS" "4ef33c7bdd57f5fa8fbe3bdc0200245ab91c564c2ef530d95bbe7fd4070757cd";
-  vendor = pkgs.rustPlatform.importCargoLock { lockFile = ../../Cargo.lock; };
-  std = pkgs.rustPlatform.rustLibSrc;
-  # Use std's existing single-threaded fallback implementations. File I/O,
-  # time and all peripherals are supplied separately by PS2SDK.
-  sources = pkgs.runCommand "ps2-rust-src" { } ''
-    mkdir "$out"
-    for path in ${std}/*; do
-      if [[ $(basename "$path") != std ]]; then ln -s "$path" "$out/"; fi
-    done
-    cp -R ${std}/std "$out/std"
-    chmod -R u+w "$out/std"
-    cd "$out/std/src/sys"
-    for module in alloc thread_local random io/error; do
-      substituteInPlace "$module/mod.rs" --replace-fail 'target_os = "vexos"' 'target_os = "none"'
-    done
-    # Reuse std's single-threaded, fixed-region dlmalloc backend.
-    substituteInPlace ../../Cargo.toml --replace-fail ', target_os = "vexos", all' ', target_os = "none", all'
-  '';
+  rust = import ../console-rust.nix {
+    inherit pkgs src target;
+    spec = ./. + "/${target}.json";
+    crate = "tenchu-ps2";
+  };
   name = "tenchu-ps2";
   info = pkgs.writeText "build-info.json" (
     builtins.toJSON {
@@ -64,6 +51,7 @@ let
 in
 pkgs.runCommandCC "tenchu-ps2-${version}"
   {
+    env = rust.env;
     nativeBuildInputs = with pkgs; [
       cargo
       rustc
@@ -72,39 +60,19 @@ pkgs.runCommandCC "tenchu-ps2-${version}"
       python3
     ];
     PS2SDK = "${sdk}/ps2sdk";
-    RUSTC_BOOTSTRAP = "1";
-    RUSTC_BOOTSTRAP_SYNTHETIC_TARGET = "1";
-    __CARGO_TESTS_ONLY_SRC_ROOT = sources;
-    CARGO_PROFILE_RELEASE_PANIC = "abort";
-    CARGO_PROFILE_RELEASE_LTO = "fat";
-    CARGO_PROFILE_RELEASE_CODEGEN_UNITS = "1";
     # There is one EE thread. The R5900 has no LL/SC instructions.
     CARGO_TARGET_MIPSEL_SONY_PS2_RUSTFLAGS = "-Cpasses=lower-atomic";
   }
   ''
     export PATH="${sdk}/ee/bin:$PATH"
-    export CARGO_HOME="$PWD/.cargo"
-    mkdir -p "$CARGO_HOME" deps
-    for crate in ${vendor}/*-* ${std}/vendor/*; do
-      if [[ -d "$crate" && ! -e deps/$(basename "$crate") ]]; then ln -s "$crate" deps/; fi
-    done
-    cat > "$CARGO_HOME/config.toml" <<CFG
-    [source.crates-io]
-    replace-with = "vendored"
-    [source.vendored]
-    directory = "$PWD/deps"
-    CFG
-    cp -R ${src}/. .
-    args=(--frozen --release -Zbuild-std=std,panic_abort -Zjson-target-spec --target ${./.}/${target}.json -p tenchu-ps2)
-    cargo clippy "''${args[@]}" -- -D warnings
-    cargo build "''${args[@]}"
+    ${rust.build}
     mkdir -p tenchu/licenses/{hd-font,japanese-font} "$out"
     bash ${./.}/link.sh target/${target}/release/libtenchu_ps2.a crates/tenchu-ps2/ee.c tenchu/tenchu.elf
     mips64r5900el-ps2-elf-strip -s tenchu/tenchu.elf
     cp ${info} tenchu/build-info.json
     cp ${../../docs/ps2.md} tenchu/README.md
     cp LICENSE COPYING.md ${notices}/rust.html tenchu/licenses/
-    cp ${std}/vendor/dlmalloc-*/LICENSE-MIT tenchu/licenses/dlmalloc-MIT
+    cp ${rust.std}/vendor/dlmalloc-*/LICENSE-MIT tenchu/licenses/dlmalloc-MIT
     cp "$PS2SDK/LICENSE" tenchu/licenses/PS2SDK
     cp "$PS2SDK/AUTHORS2004.md" tenchu/licenses/
     cp ${newlib} tenchu/licenses/COPYING.NEWLIB

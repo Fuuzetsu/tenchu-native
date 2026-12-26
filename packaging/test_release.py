@@ -61,6 +61,7 @@ class ReleaseTests(unittest.TestCase):
                 self.assertIn("(https://github.com/owner/project/releases/tag/artwork-v1)", notes)
                 self.assertIn(f"(https://github.com/owner/project/blob/{revision}/docs/vita.md)", notes)
                 self.assertIn(f"(https://github.com/owner/project/blob/{revision}/docs/ps2.md)", notes)
+                self.assertIn(f"(https://github.com/owner/project/blob/{revision}/docs/ps5.md)", notes)
 
     def test_separate_tenchu2_pack_is_linked_and_validated(self):
         directory = self.root / "artwork/tenchu2"
@@ -98,7 +99,17 @@ class ReleaseTests(unittest.TestCase):
             info = json.dumps({"revision": "commit", "version": "0.1.0", "nixpkgsRevision": "pinned"}).encode()
             if name.endswith((".zip", ".apk", ".vpk")):
                 with zipfile.ZipFile(path, "w") as archive:
-                    if name == "tenchu-ps2.zip":
+                    if name == "tenchu-ps5.zip":
+                        core = bytearray(64)
+                        core[:8] = b"\x7fELF\2\1\1\x09"
+                        struct.pack_into("<HHI", core, 16, 3, 62, 1)
+                        core.extend(b"libkernel_web.sprx\0retro_run\0retro_load_game\0retro_get_memory_data\0")
+                        archive.writestr("cores/tenchu_libretro.so", core)
+                        archive.writestr("info/tenchu_libretro.info", b'supported_extensions = "gaisen"\n')
+                        archive.writestr("tenchu/build-info.json", info)
+                        for file in (release.CONSOLE_FILES - {"tenchu/build-info.json"}) | {"tenchu/licenses/libretro-MIT"}:
+                            archive.writestr(file, b"notice")
+                    elif name == "tenchu-ps2.zip":
                         archive.writestr("tenchu/build-info.json", info)
                         elf = bytearray(128)
                         elf[:7] = b"\x7fELF\1\1\1"
@@ -169,6 +180,24 @@ class ReleaseTests(unittest.TestCase):
             archive.writestr("assets/build-info.json", "{}")
         with self.assertRaisesRegex(ValueError, "Incomplete"):
             release.metadata(path, "build-info.json")
+
+    def test_ps5_rejects_host_core_or_user_files(self):
+        self.archives()
+        path = next(self.root.glob("artifacts/*/tenchu-ps5.zip"))
+        with zipfile.ZipFile(path) as archive:
+            files = {name: archive.read(name) for name in archive.namelist()}
+        for key, value, message in [
+            ("cores/tenchu_libretro.so", b"\x7fELF\2\1\1\0" + bytes(128), "FreeBSD"),
+            ("info/tenchu_libretro.info", b"", "association"),
+            ("content/tenchu.gaisen", b"disc", "unexpected PS5"),
+            ("savefiles/tenchu.srm", b"save", "unexpected PS5"),
+        ]:
+            with self.subTest(key=key):
+                with zipfile.ZipFile(path, "w") as archive:
+                    for name, data in (files | {key: value}).items():
+                        archive.writestr(name, data)
+                with self.assertRaisesRegex(ValueError, message):
+                    release.metadata(path, "build-info.json")
 
     def test_ps2_rejects_unbootable_programs_and_unexpected_data(self):
         self.archives()

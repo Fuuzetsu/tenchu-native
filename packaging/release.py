@@ -22,6 +22,7 @@ ARCHIVES = (
     "tenchu-android-arm64.apk",
     "tenchu-vita.vpk",
     "tenchu-ps2.zip",
+    "tenchu-ps5.zip",
     "tenchu-dependency-sources.tar.gz",
 )
 VERSION = r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-(?:alpha|beta|rc)\.[1-9][0-9]*)?"
@@ -94,6 +95,10 @@ def release_notes(root, ref):
         "For **PlayStation 2** homebrew (experimental, Gaisen only), extract `tenchu-ps2.zip` "
         "to a FAT32 USB drive and put your raw Track 1 BIN in `tenchu/gaisen.bin`. "
         "[PS2 setup, emulator paths and controls](docs/ps2.md).\n\n"
+        "For **PlayStation 5** homebrew, use the experimental Shinobi Gaisen core in "
+        "`tenchu-ps5.zip` with PS5 RetroArch. Copy your raw Track 1 as `tenchu.gaisen`. "
+        "Tested with the PS5 loader on Linux. Hardware testing is pending. "
+        "[PS5 setup and controls](docs/ps5.md).\n\n"
         "SHA256SUMS verifies the downloads. Dependency sources are an optional separate download.\n"
         f"\nFor optional Gaisen artwork, download `tenchu-hd.tar.zst` from the separate {label(artwork[0])} release "
         "and place it beside the executable/launcher. Reuse it across game updates; "
@@ -136,14 +141,38 @@ def verify_vita(bundle):
             raise ValueError("Invalid Vita executable")
 
 
-PS2_FILES = {
-    "tenchu/tenchu.elf", "tenchu/README.md", "tenchu/build-info.json",
+CONSOLE_FILES = {
+    "tenchu/README.md", "tenchu/build-info.json",
     *(f"tenchu/licenses/{file}" for file in (
-        "LICENSE", "COPYING.md", "rust.html", "PS2SDK", "AUTHORS2004.md",
-        "COPYING.NEWLIB", "COPYING.LIBGLOSS", "dlmalloc-MIT",
+        "LICENSE", "COPYING.md", "rust.html", "dlmalloc-MIT",
         "hd-font/OFL-1.1.txt", "hd-font/README.md", "japanese-font/OFL-1.1.txt", "japanese-font/README.md",
     )),
 }
+PS2_FILES = CONSOLE_FILES | {
+    "tenchu/tenchu.elf", "tenchu/licenses/PS2SDK", "tenchu/licenses/AUTHORS2004.md",
+    "tenchu/licenses/COPYING.NEWLIB", "tenchu/licenses/COPYING.LIBGLOSS",
+}
+PS5_FILES = CONSOLE_FILES | {
+    "cores/tenchu_libretro.so", "info/tenchu_libretro.info", "tenchu/licenses/libretro-MIT",
+}
+
+
+def verify_ps5(bundle):
+    files = bundle.namelist()
+    if set(files) != PS5_FILES or len(files) != len(PS5_FILES):
+        raise ValueError("Incomplete or unexpected PS5 package contents")
+    info = bundle.read("info/tenchu_libretro.info")
+    if b'supported_extensions = "gaisen"' not in info.splitlines():
+        raise ValueError("Missing PS5 Gaisen association")
+    # The Nix build runs the frontend's complete ABI checker and core loader.
+    # Catch a desktop library or unrelated module substituted during assembly.
+    elf = bundle.read("cores/tenchu_libretro.so")
+    if (len(elf) < 64 or elf[:8] != b"\x7fELF\2\1\1\x09"
+            or struct.unpack_from("<HHI", elf, 16) != (3, 62, 1)):
+        raise ValueError("Expected a PS5 FreeBSD x86-64 shared core")
+    for symbol in (b"libkernel_web.sprx", b"retro_load_game", b"retro_run", b"retro_get_memory_data"):
+        if symbol + b"\0" not in elf:
+            raise ValueError(f"Missing PS5 core binding {symbol!r}")
 
 
 def verify_ps2(bundle):
@@ -179,6 +208,8 @@ def metadata(archive, filename):
                 verify_vita(bundle)
             elif archive.name == "tenchu-ps2.zip":
                 verify_ps2(bundle)
+            elif archive.name == "tenchu-ps5.zip":
+                verify_ps5(bundle)
             paths = [n for n in bundle.namelist() if n.count("/") == 1 and n.endswith(f"/{filename}")]
             if len(paths) != 1:
                 raise ValueError(f"Missing or ambiguous {filename} in {archive.name}")

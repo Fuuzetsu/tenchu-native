@@ -27,6 +27,14 @@ ZIP carries the SDK license and author list, Newlib, libgloss, dlmalloc,
 Rust dependency and font notices. The SDK and build inputs are pinned in
 [`packaging/ps2/default.nix`](packaging/ps2/default.nix).
 
+The PlayStation 5 core uses the libretro API header (MIT), Rust, dlmalloc
+and the same fonts. The ZIP includes their notices. The build uses the
+[PS5 RetroArch](https://github.com/mihawk-99/PS5_RetroArch) linker script,
+ABI checker and loader for testing, and links against import declarations
+from [ps5-payload-dev/sdk](https://github.com/ps5-payload-dev/sdk). The
+frontend, loader and SDK are separate tools. See the pinned inputs in
+[`packaging/ps5/default.nix`](packaging/ps5/default.nix).
+
 The vendored gilrs 0.11.2 carries its MIT/Apache-2.0 licenses and the targeted
 upstream vibration-worker shutdown fix. See [vendor/gilrs/PORT-PATCH.md](vendor/gilrs/PORT-PATCH.md)
 for the source checksum, exact upstream commit and local changes. SDL's zlib

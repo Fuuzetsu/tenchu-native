@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **PlayStation 5** gets an experimental Shinobi Gaisen core for PS5
+  RetroArch. Use your own SLPS-019.01 Track 1 to play training and all
+  ten missions with either hero, equipment, stereo sound and progress
+  saves. Tested through the PS5 frontend's loader on Linux. Physical
+  PS5 testing is pending. [Setup and controls](docs/ps5.md).
+
 ## 0.81.0 — 2026-12-26
 
 - **PlayStation 2** gets an experimental Shinobi Gaisen homebrew build.

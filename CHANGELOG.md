@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.82.1 — 2026-12-26
+
 - Fixed held D-pad, stick, keyboard and touch inputs cutting out in
   Tenchu 2 when launched directly or from Return from Darkness.
 - Fixed SDL controllers losing their connection when switching games

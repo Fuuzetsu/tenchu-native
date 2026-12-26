@@ -1,10 +1,7 @@
-use crate::{
-    audio::Command,
-    storage::{self, Track},
-};
-use std::{path::Path, sync::Arc};
+use crate::audio::Command;
+use std::sync::Arc;
 use tenchu_assets::{
-    Result,
+    ReadAt, Result,
     audio::{bank::Bank, catalog::Catalog},
     executable::Executable,
     game::{GameAssets, Stage},
@@ -27,8 +24,8 @@ pub enum Screen {
     Defeat,
 }
 
-pub struct Campaign {
-    pub assets: GameAssets<Track>,
+pub struct Campaign<S> {
+    pub assets: GameAssets<S>,
     pub save: Save,
     pub screen: Screen,
     pub cursor: usize,
@@ -38,8 +35,8 @@ pub struct Campaign {
     catalog: Catalog,
 }
 
-impl Campaign {
-    pub fn new(assets: GameAssets<Track>, save: Save) -> Result<Self> {
+impl<S: ReadAt> Campaign<S> {
+    pub fn new(assets: GameAssets<S>, save: Save) -> Result<Self> {
         let stages = assets.stages()?;
         let shop = Shop::load(&Executable::new(&assets.executable)?)?;
         let catalog = Catalog::load(&assets.executable, save.selection.language)?;
@@ -83,7 +80,7 @@ impl Campaign {
         self.screen = Screen::Inventory(items);
     }
 
-    pub fn launch(&mut self, dir: &Path) -> Result<Arc<Bank>> {
+    pub fn launch(&mut self, persist: impl FnOnce(&Save) -> Result<()>) -> Result<Arc<Bank>> {
         let Screen::Inventory(items) = &self.screen else {
             return Err("Choose equipment first".into());
         };
@@ -111,7 +108,7 @@ impl Campaign {
         let bank = Arc::new(Bank::load(&self.assets, stage, hero, sel.language)?);
         self.catalog = Catalog::load(&self.assets.executable, sel.language)?;
         self.save.selection.layout = game.mission.layout_index as u8;
-        storage::write_save(dir, &self.save)?;
+        persist(&self.save)?;
         self.save.progress.stock[usize::from(sel.character)] = stock;
         self.game = Some(Box::new(game));
         self.screen = Screen::Playing;
@@ -215,7 +212,12 @@ impl Campaign {
         false
     }
 
-    pub fn tick(&mut self, held: u16, dir: &Path, mut send: impl FnMut(Command)) -> Result<()> {
+    pub fn tick(
+        &mut self,
+        held: u16,
+        persist: impl FnOnce(&Save) -> Result<()>,
+        mut send: impl FnMut(Command),
+    ) -> Result<()> {
         if !matches!(self.screen, Screen::Playing) {
             return Ok(());
         }
@@ -253,6 +255,6 @@ impl Campaign {
             self.select_mission(order + 1);
         }
         send(Command::Stop);
-        storage::write_save(dir, &self.save)
+        persist(&self.save)
     }
 }

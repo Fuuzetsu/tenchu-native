@@ -1,12 +1,3 @@
-pub mod audio;
-pub mod campaign;
-pub mod menu;
-pub mod render;
-pub mod storage;
-
-pub const WIDTH: usize = 360;
-pub const HEIGHT: usize = 270;
-
 use tenchu_core::input::*;
 
 pub fn controls(buttons: u32, [lx, ly, rx, _]: [u8; 4]) -> u16 {

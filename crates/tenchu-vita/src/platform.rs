@@ -3,25 +3,21 @@ use std::{
     path::Path,
     ptr, slice,
     sync::mpsc::{self, Receiver, Sender},
-    time::Duration,
 };
 use tenchu_assets::{
     Result,
     disc::{Disc, SectorFormat},
 };
-use tenchu_core::{
-    clock::GameClock,
-    input::{CROSS, START},
-};
-use tenchu_vita::{
+use tenchu_console::{
     HEIGHT, WIDTH,
     audio::{Audio, Command, RATE},
-    campaign::{Campaign, Screen},
-    controls,
+    campaign::Campaign,
     menu::Menu,
     render::Frame,
     storage::{self, Track},
 };
+use tenchu_core::input::CROSS;
+use tenchu_vita::controls;
 
 const ROOT: &str = "ux0:data/tenchu";
 const BIN: &str = "ux0:data/tenchu/gaisen.bin";
@@ -137,10 +133,6 @@ fn sample() -> u16 {
     }
 }
 
-fn time() -> u64 {
-    unsafe { sceKernelGetProcessTimeWide() }
-}
-
 fn output(disc: Disc<Track>, receiver: Receiver<Command>) {
     let mut audio = Audio::new(disc);
     let mut samples = [[0i16; 2]; 1024];
@@ -195,85 +187,35 @@ fn play(video: &mut Video, frame: &mut Frame, menu: &mut Menu) -> Result<()> {
     assets.verify_contents()?;
     let mut campaign = Campaign::new(assets, storage::read_save(dir)?)?;
     menu.load(&campaign)?;
-    let audio = start_audio()?;
-    let send = |cmd| {
-        let _ = audio.send(cmd);
+    let mut device = Vita {
+        video,
+        audio: start_audio()?,
     };
-    let mut previous = sample();
-    let mut clock = GameClock::default();
-    let mut last = time();
-    let mut redraw = true;
-    let mut latched = 0;
-    let mut suppress = 0;
-    loop {
-        let now = time();
-        let held = sample();
-        let pressed = held & !previous;
-        previous = held;
-        suppress &= held;
-        let playing = matches!(campaign.screen, Screen::Playing);
-        if pressed != 0 {
-            let paused = matches!(campaign.screen, Screen::Paused);
-            if campaign.menu(pressed) {
-                menu.message(
-                    frame,
-                    "Loading mission",
-                    &campaign.stage().name,
-                    "Reading the disc",
-                );
-                video.show(frame);
-                send(Command::Bank(campaign.launch(dir)?));
-            }
-            let active = matches!(campaign.screen, Screen::Playing);
-            if playing != active {
-                if active {
-                    send(Command::Pause(false));
-                    clock.discard_host_backlog();
-                    last = time();
-                    // A held menu confirmation should not become a jump.
-                    suppress = held;
-                    latched = 0;
-                    continue;
-                }
-                send(Command::Pause(true));
-            } else if paused && campaign.game.is_none() {
-                send(Command::Stop);
-            }
-            redraw = true;
-        }
-        if matches!(campaign.screen, Screen::Playing) {
-            latched |= pressed;
-            let elapsed = now.saturating_sub(last);
-            last = now;
-            // A system suspend must not become hours of unattended play.
-            if elapsed < 1_000_000 {
-                clock.elapse(Duration::from_micros(elapsed));
-            }
-            if clock.step().is_none() {
-                vblank();
-                continue;
-            }
-            loop {
-                campaign.tick((held | latched) & !(START | suppress), dir, send)?;
-                latched = 0;
-                if campaign.game.is_none() || clock.step().is_none() {
-                    break;
-                }
-            }
-            if let Some(game) = &campaign.game {
-                frame.draw(game)?;
-                video.show(frame);
-                continue;
-            }
-            redraw = true;
-        }
-        if redraw {
-            menu.draw(frame, &campaign);
-            video.show(frame);
-            redraw = false;
-        } else {
-            vblank();
-        }
+    tenchu_console::play(&mut device, &mut campaign, frame, menu, |save| {
+        storage::write_save(dir, save)
+    })
+}
+
+struct Vita<'a> {
+    video: &'a mut Video,
+    audio: Sender<Command>,
+}
+
+impl tenchu_console::Device for Vita<'_> {
+    fn sample(&self) -> u16 {
+        sample()
+    }
+    fn time(&self) -> u64 {
+        unsafe { sceKernelGetProcessTimeWide() }
+    }
+    fn wait(&self) {
+        vblank();
+    }
+    fn show(&mut self, frame: &Frame) {
+        self.video.show(frame);
+    }
+    fn send(&mut self, command: Command) {
+        let _ = self.audio.send(command);
     }
 }
 

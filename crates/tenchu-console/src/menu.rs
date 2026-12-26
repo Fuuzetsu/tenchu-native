@@ -5,7 +5,7 @@ use crate::{
 };
 use ab_glyph::{Font, FontRef, ScaleFont, point};
 use tenchu_assets::{
-    Result,
+    ReadAt, Result,
     frontend::Image,
     shop::{ITEM_NAMES, RANKS},
     texture::rgba8,
@@ -36,7 +36,7 @@ impl Default for Menu {
 }
 
 impl Menu {
-    pub fn load(&mut self, campaign: &Campaign) -> Result<()> {
+    pub fn load(&mut self, campaign: &Campaign<impl ReadAt>) -> Result<()> {
         let images = Image::archive(&campaign.assets.asset("DEMO/OPEN/TITLE.ARC")?)?;
         let source = images.first().ok_or("Missing title background")?;
         let [w, h] = source.size;
@@ -84,7 +84,7 @@ impl Menu {
         c
     }
 
-    pub fn draw(&self, frame: &mut Frame, campaign: &Campaign) {
+    pub fn draw(&self, frame: &mut Frame, campaign: &Campaign<impl ReadAt>) {
         let sel = campaign.save.selection;
         let stage = campaign.stage();
         let hero = ["Rikimaru", "Ayame"][usize::from(sel.character)];
@@ -237,7 +237,7 @@ impl Canvas<'_> {
         self.text(218, y, 17.0, PAPER, value);
     }
 
-    fn inventory(&mut self, campaign: &Campaign, items: &Loadout) {
+    fn inventory(&mut self, campaign: &Campaign<impl ReadAt>, items: &Loadout) {
         let available: Vec<_> = campaign
             .shop
             .order

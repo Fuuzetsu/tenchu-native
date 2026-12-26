@@ -4,16 +4,16 @@ use std::{
     path::PathBuf,
 };
 use tenchu_assets::{Result, disc::Disc};
-use tenchu_core::{
-    input::{CIRCLE, CROSS, START},
-    progress::save::Save,
-};
-use tenchu_vita::{
+use tenchu_console::{
     HEIGHT, WIDTH,
     audio::{Audio, Command},
     campaign::{Campaign, Screen},
     render::Frame,
     storage::{self, Track},
+};
+use tenchu_core::{
+    input::{CIRCLE, CROSS, START},
+    progress::save::Save,
 };
 fn capture(name: &str, frame: &Frame) {
     if let Some(dir) = env::var_os("TENCHU_VITA_FRAMES") {
@@ -46,11 +46,17 @@ fn both_heroes_render_all_mission_openings() -> Result<()> {
             campaign.save.selection.layout = 0;
             campaign.menu(CROSS);
             assert!(campaign.menu(CROSS));
-            audio.command(Command::Bank(campaign.launch(&dir)?))?;
+            audio.command(Command::Bank(
+                campaign.launch(|save| storage::write_save(&dir, save))?,
+            ))?;
             assert_eq!(storage::read_save(&dir)?.selection, campaign.save.selection);
             let mut samples = [[0; 2]; 1600];
             for _ in 0..120 {
-                campaign.tick(0, &dir, |command| audio.command(command).unwrap())?;
+                campaign.tick(
+                    0,
+                    |save| storage::write_save(&dir, save),
+                    |command| audio.command(command).unwrap(),
+                )?;
                 audio.fill(&mut samples)?;
                 heard |= samples.iter().any(|s| *s != [0, 0]);
             }

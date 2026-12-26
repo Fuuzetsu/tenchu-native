@@ -6,11 +6,9 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
-ab_glyph = "0.2.32"
-glam.workspace = true
+tenchu-console.workspace = true
 tenchu-assets.workspace = true
 tenchu-core.workspace = true
-tenchu-audio.workspace = true
 
 [dev-dependencies]
 png.workspace = true

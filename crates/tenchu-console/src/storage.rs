@@ -7,13 +7,13 @@ use std::{
 use tenchu_assets::{ReadAt, Result, check_span, disc::Disc, game::GameAssets};
 use tenchu_core::progress::save::Save;
 
-pub struct Track {
+pub struct Track<F = File> {
     length: u64,
-    reader: RefCell<Reader>,
+    reader: RefCell<Reader<F>>,
 }
 
-struct Reader {
-    file: File,
+struct Reader<F> {
+    file: F,
     base: u64,
     data: Vec<u8>,
 }
@@ -22,18 +22,36 @@ impl Track {
     pub fn open(path: &Path) -> Result<Self> {
         let mut file = File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let length = file.seek(SeekFrom::End(0)).map_err(|e| e.to_string())?;
-        Ok(Self {
+        Ok(Self::buffered(file, length))
+    }
+}
+
+pub trait Source {
+    fn read_block(&mut self, offset: u64, dest: &mut [u8]) -> Result<()>;
+}
+
+impl Source for File {
+    fn read_block(&mut self, offset: u64, dest: &mut [u8]) -> Result<()> {
+        self.seek(SeekFrom::Start(offset))
+            .and_then(|_| self.read_exact(dest))
+            .map_err(|e| e.to_string())
+    }
+}
+
+impl<F: Source> Track<F> {
+    pub fn buffered(file: F, length: u64) -> Self {
+        Self {
             length,
             reader: RefCell::new(Reader {
                 file,
                 base: length,
                 data: vec![0; 64 * 1024],
             }),
-        })
+        }
     }
 }
 
-impl ReadAt for Track {
+impl<F: Source> ReadAt for Track<F> {
     fn byte_len(&self) -> u64 {
         self.length
     }
@@ -45,9 +63,7 @@ impl ReadAt for Track {
             if offset < *base || offset - *base >= data.len() as u64 {
                 let count = (self.length - offset).min(data.len() as u64) as usize;
                 *base = self.length;
-                file.seek(SeekFrom::Start(offset))
-                    .and_then(|_| file.read_exact(&mut data[..count]))
-                    .map_err(|e| e.to_string())?;
+                file.read_block(offset, &mut data[..count])?;
                 *base = offset;
             }
             let start = (offset - *base) as usize;

@@ -3327,6 +3327,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tenchu-console"
+version = "0.80.0"
+dependencies = [
+ "ab_glyph",
+ "glam",
+ "tenchu-assets",
+ "tenchu-audio",
+ "tenchu-core",
+]
+
+[[package]]
 name = "tenchu-core"
 version = "0.80.0"
 dependencies = [
@@ -3415,11 +3426,9 @@ dependencies = [
 name = "tenchu-vita"
 version = "0.80.0"
 dependencies = [
- "ab_glyph",
- "glam",
  "png 0.17.16",
  "tenchu-assets",
- "tenchu-audio",
+ "tenchu-console",
  "tenchu-core",
 ]
 

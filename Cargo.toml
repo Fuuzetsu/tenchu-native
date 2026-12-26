@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/tenchu-assets", "crates/tenchu-audio", "crates/tenchu-core", "crates/tenchu-rfd", "crates/tenchu-pc", "crates/tenchu-vita"]
+members = ["crates/tenchu-assets", "crates/tenchu-audio", "crates/tenchu-core", "crates/tenchu-rfd", "crates/tenchu-pc", "crates/tenchu-console", "crates/tenchu-vita"]
 resolver = "3"
 exclude = ["vendor/gilrs", "vendor/winit", "vendor/ggrs"]
 
@@ -10,6 +10,7 @@ publish = false
 license = "MIT"
 
 [workspace.dependencies]
+tenchu-console = { path = "crates/tenchu-console" }
 tenchu-assets = { path = "crates/tenchu-assets" }
 tenchu-audio = { path = "crates/tenchu-audio" }
 tenchu-core = { path = "crates/tenchu-core" }

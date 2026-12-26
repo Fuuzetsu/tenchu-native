@@ -19,6 +19,8 @@ __pycache__/
 *.[eE][xX][eE]
 *.[vV][oO][lL]
 *.[vV][pP][kK]
+*.[eE][lL][fF]
+*.[iI][rR][xX]
 *.trace
 *.State
 *.tstate

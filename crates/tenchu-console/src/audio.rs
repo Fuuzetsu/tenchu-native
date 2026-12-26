@@ -20,8 +20,8 @@ pub enum Command {
     Stop,
 }
 
-// Keep just one XA sector of decoded audio. The reader and mixer live on
-// the output thread with their own file handle, independent of game ticks.
+// Keep just one XA sector of decoded audio. The reader and mixer live on the
+// Vita audio thread or on the PS2 main thread with a separate read cache.
 struct Playback {
     track: Track,
     stream: Stream,
@@ -112,19 +112,28 @@ impl<S: ReadAt> Audio<S> {
     }
 
     pub fn fill(&mut self, output: &mut [[i16; 2]]) -> Result<()> {
-        for frame in output {
-            let fx = self.mixer.frame();
-            let mut music = [0.0; 2];
-            if !self.mixer.paused
-                && let Some(playback) = &mut self.track
-            {
-                match playback.next(&self.disc)? {
-                    Some(sample) => music = sample,
-                    None => self.track = None,
-                }
+        let mut effects = [[0.0; 2]; 256];
+        for block in output.chunks_mut(effects.len()) {
+            let effects = &mut effects[..block.len()];
+            if cfg!(all(target_arch = "mips", target_vendor = "sony")) {
+                self.mixer.render_bank(effects);
+            } else {
+                self.mixer.render(effects);
             }
-            *frame =
-                std::array::from_fn(|i| (fx[i] * 32768.0 + music[i] * self.mixer.volume) as i16);
+            for (frame, fx) in block.iter_mut().zip(effects) {
+                let mut music = [0.0; 2];
+                if !self.mixer.paused
+                    && let Some(playback) = &mut self.track
+                {
+                    match playback.next(&self.disc)? {
+                        Some(sample) => music = sample,
+                        None => self.track = None,
+                    }
+                }
+                *frame = std::array::from_fn(|i| {
+                    (fx[i] * 32768.0 + music[i] * self.mixer.volume) as i16
+                });
+            }
         }
         Ok(())
     }

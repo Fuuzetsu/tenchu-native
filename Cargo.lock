@@ -3405,6 +3405,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tenchu-ps2"
+version = "0.80.0"
+dependencies = [
+ "glam",
+ "tenchu-assets",
+ "tenchu-console",
+ "tenchu-core",
+]
+
+[[package]]
 name = "tenchu-rfd"
 version = "0.80.0"
 dependencies = [

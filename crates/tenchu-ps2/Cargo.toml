@@ -1,0 +1,15 @@
+[package]
+name = "tenchu-ps2"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+glam.workspace = true
+tenchu-assets.workspace = true
+tenchu-console.workspace = true
+tenchu-core.workspace = true

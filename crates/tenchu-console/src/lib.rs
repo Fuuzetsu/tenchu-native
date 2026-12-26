@@ -22,6 +22,12 @@ pub trait Device {
     fn show(&mut self, frame: &Frame);
     fn send(&mut self, command: Command);
 
+    fn draw(&mut self, frame: &mut Frame, game: &tenchu_core::game::Game) -> Result<()> {
+        frame.draw(game)?;
+        self.show(frame);
+        Ok(())
+    }
+
     // The Vita drains commands on its audio thread. Single-threaded devices
     // produce one tick's worth of sound here, even on catch-up updates.
     fn audio_tick(&mut self) -> Result<()> {
@@ -101,8 +107,7 @@ pub fn play(
                 }
             }
             if let Some(game) = &campaign.game {
-                frame.draw(game)?;
-                device.show(frame);
+                device.draw(frame, game)?;
                 continue;
             }
             redraw = true;

@@ -21,21 +21,21 @@ const INK: [u8; 3] = [14, 17, 24];
 pub struct Menu {
     font: FontRef<'static>,
     backdrop: Vec<u32>,
+    controls: [&'static str; 2],
 }
 
-impl Default for Menu {
-    fn default() -> Self {
+impl Menu {
+    pub fn new(controls: [&'static str; 2]) -> Self {
         Self {
             font: FontRef::try_from_slice(include_bytes!(
                 "../../tenchu-pc/data/hd-font/TenchuUISans-Regular.ttf"
             ))
             .unwrap(),
             backdrop: vec![u32::from_le_bytes([14, 17, 24, 255]); WIDTH * HEIGHT],
+            controls,
         }
     }
-}
 
-impl Menu {
     pub fn load(&mut self, campaign: &Campaign<impl ReadAt>) -> Result<()> {
         let images = Image::archive(&campaign.assets.asset("DEMO/OPEN/TITLE.ARC")?)?;
         let source = images.first().ok_or("Missing title background")?;
@@ -145,20 +145,8 @@ impl Menu {
                 {
                     c.row(101 + 26 * i, i == cursor, label, "");
                 }
-                c.text(
-                    19,
-                    193,
-                    15.0,
-                    PAPER,
-                    "Left stick or D-pad   Move       Right stick   Items",
-                );
-                c.text(
-                    19,
-                    214,
-                    15.0,
-                    PAPER,
-                    "L   Look       R   Crouch       Hold Select   Map",
-                );
+                c.text(19, 193, 15.0, PAPER, self.controls[0]);
+                c.text(19, 214, 15.0, PAPER, self.controls[1]);
                 c.footer("X   Choose                                Start   Resume");
             }
             Screen::Defeat => self.message(

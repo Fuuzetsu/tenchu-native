@@ -1,0 +1,16 @@
+{
+  "arch": "mips",
+  "singlethread": true,
+  "cpu": "mips2",
+  "data-layout": "e-m:m-p:32:32-i8:8:32-i16:16:32-i64:64-n32-S64",
+  "features": "+single-float,-fp64,+noabicalls",
+  "llvm-abiname": "o32",
+  "llvm-args": ["-mno-check-zero-division", "-disable-mips-delay-filler"],
+  "llvm-target": "mipsel-unknown-none",
+  "max-atomic-width": 32,
+  "panic-strategy": "abort",
+  "relocation-model": "static",
+  "target-pointer-width": 32,
+  "vendor": "sony",
+  "os": "none"
+}

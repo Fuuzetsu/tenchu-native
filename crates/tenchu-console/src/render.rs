@@ -14,8 +14,32 @@ use tenchu_core::{
     projection::{DEPTH_CUE, DISTANCE},
 };
 
-pub use raster::Frame;
-use raster::{Triangle, Vertex};
+pub use raster::{Frame, Triangle, Vertex};
+
+pub trait Surface {
+    fn clear(&mut self);
+    fn translucent(&mut self) -> &mut Vec<Triangle>;
+    fn triangle(&mut self, triangle: Triangle, vram: &Vram);
+    fn line(&mut self, points: [Vec2; 2], z: f32, color: [u8; 3], mode: u8);
+    fn band(&mut self, top: usize, bottom: usize, color: [u8; 3], mode: u8);
+}
+
+struct Scene<'a, S> {
+    surface: &'a mut S,
+    translucent: Vec<Triangle>,
+}
+
+pub fn draw(surface: &mut impl Surface, game: &Game) -> Result<()> {
+    let translucent = std::mem::take(surface.translucent());
+    let mut scene = Scene {
+        surface,
+        translucent,
+    };
+    let result = scene.draw(game);
+    scene.translucent.clear();
+    *scene.surface.translucent() = scene.translucent;
+    result
+}
 
 const SCALE: f32 = WIDTH as f32 / 320.0;
 const CENTRE: Vec2 = vec2(WIDTH as f32 * 0.5, HEIGHT as f32 * 0.5);
@@ -25,9 +49,9 @@ fn screen(xy: [i16; 2]) -> Vec2 {
     Vec2::from(xy.map(f32::from)) * SCALE + CENTRE
 }
 
-impl Frame {
-    pub fn draw(&mut self, game: &Game) -> Result<()> {
-        self.clear();
+impl<S: Surface> Scene<'_, S> {
+    fn draw(&mut self, game: &Game) -> Result<()> {
+        self.surface.clear();
         let mission = &game.mission;
         let view = game.rendered_view;
         let vram = &mission.vram;
@@ -99,18 +123,16 @@ impl Frame {
             }
         }
         self.effects(game);
-        let mut translucent = std::mem::take(&mut self.translucent);
-        translucent.sort_by_key(|t| {
+        self.translucent.sort_by_key(|t| {
             t.vertices
                 .iter()
                 .map(|v| v.position.z)
                 .sum::<f32>()
                 .to_bits()
         });
-        for triangle in translucent.drain(..) {
-            self.triangle(triangle, vram);
+        for triangle in self.translucent.drain(..) {
+            self.surface.triangle(triangle, vram);
         }
-        self.translucent = translucent;
         self.interface(game);
         Ok(())
     }
@@ -200,7 +222,7 @@ impl Frame {
 
     fn submit(&mut self, triangle: Triangle, vram: &Vram) {
         if triangle.blend == 0 {
-            self.triangle(triangle, vram);
+            self.surface.triangle(triangle, vram);
         } else {
             self.translucent.push(triangle);
         }
@@ -235,7 +257,7 @@ impl Frame {
                 blend: sprite.blend,
             };
             if z >= 1.0 {
-                self.triangle(triangle, vram);
+                self.surface.triangle(triangle, vram);
             } else {
                 self.submit(triangle, vram);
             }
@@ -246,7 +268,7 @@ impl Frame {
         let mission = &game.mission;
         for wire in &game.effects.wires {
             for &(points, depth) in &wire.lines {
-                self.line(
+                self.surface.line(
                     points.map(screen),
                     1.0 / (16.0 * f32::from(depth.max(1))),
                     [80, 72, 56],
@@ -255,7 +277,7 @@ impl Frame {
             }
         }
         for line in &game.effects.lines {
-            self.line(
+            self.surface.line(
                 line.points.map(screen),
                 1.0 / (16.0 * f32::from(line.depth.max(1))),
                 line.color,
@@ -284,7 +306,7 @@ impl Frame {
             } else {
                 let a = screen(drawing.xy);
                 let b = a + Vec2::from(drawing.scale.map(|n| n as f32)) * SCALE;
-                self.line([a, b], q, drawing.color, blend);
+                self.surface.line([a, b], q, drawing.color, blend);
             }
         }
         let trails = game
@@ -325,11 +347,11 @@ impl Frame {
     fn interface(&mut self, game: &Game) {
         if game.cinematic.frame {
             let bar = (SCALE * 30.0).round() as usize;
-            self.band(0, bar, [1; 3], 0);
-            self.band(HEIGHT - bar, HEIGHT, [1; 3], 0);
+            self.surface.band(0, bar, [1; 3], 0);
+            self.surface.band(HEIGHT - bar, HEIGHT, [1; 3], 0);
         }
         if let Some(shade) = game.hud.map.dim {
-            self.band(0, HEIGHT, [shade; 3], 3);
+            self.surface.band(0, HEIGHT, [shade; 3], 3);
         }
         for sprite in game
             .items
@@ -341,10 +363,11 @@ impl Frame {
             self.sprite(sprite, 256.0 - f32::from(sprite.depth), &game.mission.vram);
         }
         for line in &game.hud.map.lines {
-            self.line(line.points.map(screen), 257.0, line.color, 0);
+            self.surface
+                .line(line.points.map(screen), 257.0, line.color, 0);
         }
         for &(_, color) in &game.effects.fades {
-            self.band(0, HEIGHT, color, 2);
+            self.surface.band(0, HEIGHT, color, 2);
         }
     }
 }

@@ -227,7 +227,10 @@ pub fn run() {
         scePowerSetArmClockFrequency(444);
         sceCtrlSetSamplingMode(1);
     }
-    let mut menu = Menu::default();
+    let mut menu = Menu::new([
+        "Left stick or D-pad   Move       Right stick   Items",
+        "L   Look       R   Crouch       Hold Select   Map",
+    ]);
     let mut frame = Frame::default();
     loop {
         menu.message(

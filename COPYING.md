@@ -21,6 +21,12 @@ MIT-licensed Vita patches). It includes that library's source and notices,
 the Newlib, libgloss and Vita header notices, and
 [relinking instructions](docs/vita.md#build-from-source).
 
+The PlayStation 2 ELF uses [PS2SDK](https://github.com/ps2dev/ps2sdk)
+(Academic Free License 2.0), including its USB and audio modules. The
+ZIP carries the SDK license and author list, Newlib, libgloss, dlmalloc,
+Rust dependency and font notices. The SDK and build inputs are pinned in
+[`packaging/ps2/default.nix`](packaging/ps2/default.nix).
+
 The vendored gilrs 0.11.2 carries its MIT/Apache-2.0 licenses and the targeted
 upstream vibration-worker shutdown fix. See [vendor/gilrs/PORT-PATCH.md](vendor/gilrs/PORT-PATCH.md)
 for the source checksum, exact upstream commit and local changes. SDL's zlib

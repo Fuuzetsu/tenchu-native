@@ -199,6 +199,12 @@
         }
         // pkgs.lib.optionalAttrs (windows != null) {
           inherit windows;
+          ps2 = import ./packaging/ps2 {
+            inherit pkgs version revision;
+            src = source pkgs.lib;
+            nixpkgsRevision = nixpkgs.rev;
+            notices = (distribution pkgs).notices;
+          };
           vita = import ./packaging/vita.nix {
             inherit pkgs version revision;
             src = source pkgs.lib;
@@ -343,6 +349,7 @@
                 actionlint ${./.github/workflows/build.yml} ${./.github/workflows/cache-gc.yml}
                 shellcheck ${./packaging/tenchu-linux.sh}
                 shellcheck ${./packaging/publish.sh}
+                shellcheck ${./packaging/ps2/link.sh}
                 shellcheck ${./release.sh}
                 shellcheck ${./tools/build-android.sh}
                 cp -R ${./packaging} packaging
@@ -393,7 +400,7 @@
               '';
         }
         // pkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
-          inherit (self.packages.x86_64-linux) windows vita;
+          inherit (self.packages.x86_64-linux) windows vita ps2;
         }
       );
       formatter = eachSystem (pkgs: pkgs.nixfmt);

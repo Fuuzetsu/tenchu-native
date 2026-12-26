@@ -1,9 +1,9 @@
-use super::{HEIGHT, WIDTH};
+use super::{HEIGHT, Surface, WIDTH};
 use glam::{Vec2, Vec3};
 use tenchu_assets::{model::Texture, texture::Vram};
 
 #[derive(Clone, Copy, Default)]
-pub(super) struct Vertex {
+pub struct Vertex {
     pub position: Vec3,
     pub uv: Vec2,
     pub color: Vec3,
@@ -35,7 +35,7 @@ impl Vertex {
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct Triangle {
+pub struct Triangle {
     pub vertices: [Vertex; 3],
     pub texture: Option<Texture>,
     pub blend: u8,
@@ -44,7 +44,7 @@ pub(super) struct Triangle {
 pub struct Frame {
     pub pixels: Vec<u32>,
     depth: Vec<f32>,
-    pub(super) translucent: Vec<Triangle>,
+    translucent: Vec<Triangle>,
 }
 
 impl Default for Frame {
@@ -76,19 +76,28 @@ fn blend(old: u32, rgb: [u8; 3], mode: u8) -> u32 {
 }
 
 impl Frame {
-    pub(super) fn clear(&mut self) {
+    pub fn draw(&mut self, game: &tenchu_core::game::Game) -> tenchu_assets::Result<()> {
+        super::draw(self, game)
+    }
+}
+
+impl Surface for Frame {
+    fn clear(&mut self) {
         self.pixels.fill(0xff000000);
         self.depth.fill(0.0);
-        self.translucent.clear();
     }
 
-    pub(super) fn band(&mut self, top: usize, bottom: usize, rgb: [u8; 3], mode: u8) {
+    fn translucent(&mut self) -> &mut Vec<Triangle> {
+        &mut self.translucent
+    }
+
+    fn band(&mut self, top: usize, bottom: usize, rgb: [u8; 3], mode: u8) {
         for p in &mut self.pixels[top * WIDTH..bottom * WIDTH] {
             *p = blend(*p, rgb, mode);
         }
     }
 
-    pub(super) fn line(&mut self, [a, b]: [Vec2; 2], z: f32, color: [u8; 3], mode: u8) {
+    fn line(&mut self, [a, b]: [Vec2; 2], z: f32, color: [u8; 3], mode: u8) {
         let d = b - a;
         let n = d.abs().max_element().max(1.0) as i32;
         let delta = d / n as f32;
@@ -105,7 +114,7 @@ impl Frame {
 
     // Pixel centres, top and left edges inclusive. Depth stores 1/z and the
     // texture coordinates are u/z, v/z until a fragment passes the depth test.
-    pub(super) fn triangle(&mut self, mut triangle: Triangle, vram: &Vram) {
+    fn triangle(&mut self, mut triangle: Triangle, vram: &Vram) {
         let [a, b, c] = &mut triangle.vertices;
         if a.position.y > b.position.y {
             std::mem::swap(a, b);

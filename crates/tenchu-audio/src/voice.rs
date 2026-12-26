@@ -109,23 +109,64 @@ impl Voice {
             self.position =
                 start as f64 + (self.position - length as f64) % (length - start) as f64;
         }
+        let frame =
+            self.sample_frame(ticks, self.position as usize, self.position.fract() as f32)?;
+        self.position += self.step;
+        Some(frame)
+    }
+
+    fn sample_frame(&mut self, ticks: u64, index: usize, fraction: f32) -> Option<[f32; 2]> {
+        let sample = &self.bank.samples[self.sample];
+        let length = sample.frames.len();
         for _ in 0..ticks {
             self.envelope.tick();
         }
         if self.envelope.finished() {
             return None;
         }
-        let index = self.position as usize;
         let next = if index + 1 < length {
             index + 1
         } else {
             sample.loop_start.unwrap_or(index).min(length - 1)
         };
-        let fraction = self.position.fract() as f32;
         let a = f32::from(sample.frames[index]);
         let b = f32::from(sample.frames[next]);
         let value = (a + (b - a) * fraction) * self.envelope.volume() / 32768.0;
-        self.position += self.step;
         Some(self.volume.map(|v| value * v))
+    }
+
+    // Process an entire block per active voice. A 32.32 phase accumulator
+    // avoids software double-precision operations on every EE sample.
+    pub(super) fn add_block(&mut self, output: &mut [[f32; 2]], mut clock: u32) -> bool {
+        const ONE: f64 = 4294967296.0;
+        let mut phase = (self.position * ONE) as u64;
+        let step = (self.step * ONE).round() as u64;
+        let sample = &self.bank.samples[self.sample];
+        let end = (sample.frames.len() as u64) << 32;
+        let repeat = sample.loop_start.map(|start| (start as u64) << 32);
+        for frame in output {
+            if phase >= end {
+                let Some(start) = repeat.filter(|&start| start < end) else {
+                    return false;
+                };
+                phase = start + (phase - end) % (end - start);
+            }
+            clock += 44100;
+            let tick = clock >= 48000;
+            if tick {
+                clock -= 48000;
+            }
+            let fraction = (phase as u32) as f32 * (1.0 / 4294967296.0);
+            let Some(sample) = self.sample_frame(u64::from(tick), (phase >> 32) as usize, fraction)
+            else {
+                return false;
+            };
+            for i in 0..2 {
+                frame[i] += sample[i];
+            }
+            phase += step;
+        }
+        self.position = phase as f64 / ONE;
+        true
     }
 }

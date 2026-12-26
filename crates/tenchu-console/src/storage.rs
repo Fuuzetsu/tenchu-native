@@ -97,10 +97,11 @@ pub fn write_save(dir: &Path, save: &Save) -> Result<()> {
     let backup = dir.join("progress.bak");
     let write = || -> std::io::Result<()> {
         use std::io::Write;
-        let mut file = File::create(&temp)?;
-        file.write_all(&save.encode())?;
-        file.flush()?;
-        drop(file);
+        {
+            let mut file = File::create(&temp)?;
+            file.write_all(&save.encode())?;
+            file.flush()?;
+        }
         // Vita rename cannot replace an existing file. Keep the previous
         // checkpoint readable even if power is lost between the two moves.
         if path.try_exists()? {

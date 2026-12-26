@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/tenchu-assets", "crates/tenchu-audio", "crates/tenchu-core", "crates/tenchu-rfd", "crates/tenchu-pc", "crates/tenchu-console", "crates/tenchu-vita"]
+members = ["crates/tenchu-assets", "crates/tenchu-audio", "crates/tenchu-core", "crates/tenchu-rfd", "crates/tenchu-pc", "crates/tenchu-console", "crates/tenchu-vita", "crates/tenchu-ps2"]
 resolver = "3"
 exclude = ["vendor/gilrs", "vendor/winit", "vendor/ggrs"]
 

@@ -1,5 +1,21 @@
 # Source provenance
 
+## PlayStation 2 (2026-12-26)
+
+The PS2 frontend shares the Vita port's mission flow, original game
+state, projection, visibility, poses, HUD and XA playback. The projection
+and depth cue use the same Gaisen references recorded below. The GS
+backend takes the same clipped triangles as the Vita rasterizer and
+uploads indexed pages and palettes from the player's PS1 VRAM image.
+
+The device boundary and GIF packets follow the [PS2SDK](https://github.com/ps2dev/ps2sdk)
+headers for libpad, audsrv, graph, draw, DMA and `gs_gp.h` shipped with
+[PS2DEV 2.0.0](https://github.com/ps2dev/ps2dev/releases/tag/v2.0.0).
+`packaging/ps2` adapts the pinned Rust standard library's single-threaded
+backends, bridges o32 to the SDK's n32 ABI and adapts LLVM instructions
+using the R5900 assembler as reference. The ELF embeds PS2SDK's usbd,
+usbhdfsd, libsd and audsrv modules.
+
 ## PlayStation Vita (2026-12-26)
 
 The handheld frontend uses this project's scalar Gaisen simulation, asset

@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **PlayStation 2** gets an experimental Shinobi Gaisen homebrew build.
+  Supply your own SLPS-019.01 Track 1 BIN, choose either hero and play
+  training or any of the ten missions. Includes equipment, stereo sound
+  and progress saves. Tested in Play! with emulated storage. Physical
+  consoles and USB performance remain unverified. [PS2 guide](docs/ps2.md).
+
 ## 0.80.0 — 2026-12-25
 
 - **PlayStation Vita** gets an experimental homebrew build of Shinobi

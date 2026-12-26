@@ -971,6 +971,27 @@ impl Mixer {
         output.map(|v| (v * self.volume).clamp(-1.0, 1.0))
     }
 
+    /// Mix only the original 48 kHz console bank. The console streams XA
+    /// separately, with no replacement clips, previews or ambient layers.
+    pub fn render_bank(&mut self, output: &mut [[f32; 2]]) {
+        assert_eq!(self.rate, 48_000);
+        output.fill([0.0; 2]);
+        if self.paused {
+            return;
+        }
+        for slot in &mut self.voices {
+            if let Some(Effect::Source(voice)) = slot
+                && !voice.add_block(output, self.envelope_clock as u32)
+            {
+                *slot = None;
+            }
+        }
+        self.envelope_clock = (self.envelope_clock + output.len() as u64 * 44100) % 48000;
+        for frame in output {
+            *frame = frame.map(|v| (v * self.effects_volume * self.volume).clamp(-1.0, 1.0));
+        }
+    }
+
     pub fn render(&mut self, output: &mut [[f32; 2]]) {
         self.refresh_library();
         for frame in output {

@@ -10,6 +10,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   ten missions with either hero, equipment, stereo sound and progress
   saves. Tested through the PS5 frontend's loader on Linux. Physical
   PS5 testing is pending. [Setup and controls](docs/ps5.md).
+- Release downloads now include both MIT notices for the file dialog
+  library and use a consistent order for Rust dependency notices, so
+  rebuilding the console ZIPs on different machines gives stable checksums.
 
 ## 0.81.0 — 2026-12-26
 

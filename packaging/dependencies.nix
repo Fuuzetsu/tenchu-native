@@ -163,7 +163,8 @@ in
     buildPhase = ''
       mkdir notices
       cargo-about generate --frozen --workspace --fail --config ${./about.toml} \
-        ${./about.hbs} -o notices/rust.html
+        --format json -o about.json
+      python3 ${./rust_notices.py} about.json > notices/rust.html
       python3 ${./dependency-notices.py} ${manifest} notices/native
     '';
     installPhase = ''

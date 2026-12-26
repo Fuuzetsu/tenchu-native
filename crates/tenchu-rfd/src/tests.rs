@@ -146,7 +146,7 @@ fn story(ayame: bool) -> Result<()> {
 }
 
 #[cfg(feature = "gpu")]
-struct Capture {
+pub(crate) struct Capture {
     ayame: bool,
     path: std::path::PathBuf,
     device: wgpu::Device,
@@ -156,7 +156,7 @@ struct Capture {
 }
 #[cfg(feature = "gpu")]
 impl Capture {
-    fn new(path: std::path::PathBuf, ayame: bool) -> Self {
+    pub(crate) fn new(path: std::path::PathBuf, ayame: bool) -> Self {
         let instance = wgpu::Instance::default();
         let adapter = pollster::block_on(instance.request_adapter(&Default::default())).unwrap();
         let (device, queue) =
@@ -219,7 +219,7 @@ impl Capture {
         Ok(())
     }
 
-    fn render(&mut self, game: &Game<Source>) -> Result<()> {
+    pub(crate) fn render(&mut self, game: &Game<Source>) -> Result<()> {
         let mut encoder = self.device.create_command_encoder(&Default::default());
         let view = self.target.create_view(&Default::default());
         let tick = game.state().total;
@@ -360,7 +360,7 @@ impl Capture {
         Ok(())
     }
 
-    fn capture(&self, name: &str) -> Vec<u8> {
+    pub(crate) fn capture(&self, name: &str) -> Vec<u8> {
         let dest = self.device.create_buffer(&wgpu::BufferDescriptor {
             label: None,
             size: 640 * 480 * 4,

@@ -2,13 +2,16 @@
 //! Catalog coverage is separate from playable RFD mission support.
 
 mod actors;
+pub(crate) mod captions;
 pub mod catalog;
+mod dialogue;
 pub(crate) mod gaisen;
 pub mod mission;
 mod prepared;
 pub mod scenery;
 pub mod source;
 pub use actors::{Actor, Animal, Waypoint};
+pub use dialogue::Dialogue;
 pub use prepared::{Prepared, Surface, Texture};
 
 pub(crate) const STAGE: u8 = 31;
@@ -22,6 +25,8 @@ pub(crate) struct Active {
     pub meshes: u32,
     pub mission: Option<mission::Progress>,
     pub gaisen: Option<gaisen::Director>,
+    pub dialogue: dialogue::Playback,
+    pub subtitles: crate::graphics::subtitles::Subtitles,
 }
 
 pub(crate) fn capture<C: tenchu_assets::checkpoint::Capture>(
@@ -37,6 +42,8 @@ pub(crate) fn capture<C: tenchu_assets::checkpoint::Capture>(
         if let Some(director) = &active.gaisen {
             director.capture(out)?;
         }
+        active.dialogue.capture(out)?;
+        out.value(&active.subtitles)?;
     }
     Ok(())
 }
@@ -64,6 +71,8 @@ impl<S: tenchu_assets::ReadAt> crate::Game<S> {
             map: map.into(),
             mission: None,
             gaisen: None,
+            dialogue: Default::default(),
+            subtitles: Default::default(),
         });
         Ok(())
     }
@@ -102,6 +111,19 @@ impl<S: tenchu_assets::ReadAt> crate::Game<S> {
 
     pub fn extra_gaisen_director(&self) -> Option<&tenchu_core::game::Game> {
         Some(&self.host.extra.as_ref()?.gaisen.as_ref()?.source)
+    }
+
+    pub fn set_extra_dialogue(&mut self, dialogue: Dialogue) -> tenchu_assets::Result<()> {
+        let active = self
+            .host
+            .extra
+            .as_mut()
+            .ok_or("No extra mission is prepared")?;
+        if active.gaisen.as_ref().is_none_or(|d| d.source.tick != 0) {
+            return Err("Prepare T1 dialogue before the mission starts".into());
+        }
+        active.dialogue = dialogue::Playback::new(dialogue);
+        Ok(())
     }
 }
 

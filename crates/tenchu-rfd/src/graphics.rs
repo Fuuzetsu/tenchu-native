@@ -8,6 +8,7 @@ pub(crate) use effects::Pass as EffectPass;
 pub(crate) mod hud;
 pub(crate) mod packet;
 pub(crate) mod queue;
+pub(crate) mod subtitles;
 pub(crate) mod text;
 use crate::{
     host::{Memory, op},

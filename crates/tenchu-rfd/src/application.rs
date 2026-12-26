@@ -228,8 +228,33 @@ impl<S: ReadAt> Game<S> {
                 .invoke(&mut self.host, Operation::Movie, command, 0)?;
         }
         self.run_console()?;
+        self.runtime.extra_presentation(&mut self.host)?;
         let state = self.host.inspect(&self.runtime.memory())?;
         self.host.audio.mix_tick(&self.host.files, &state)?;
+        if let Some(extra) = &mut self.host.extra
+            && let Some(director) = &extra.gaisen
+        {
+            extra
+                .dialogue
+                .synchronize(director.source.tick, &director.source.music);
+            let volume = self.host.audio.effects_volume();
+            if extra
+                .dialogue
+                .mix(state.mission_time, &mut self.host.audio.output, volume)
+            {
+                for (output, music) in self
+                    .host
+                    .audio
+                    .output
+                    .iter_mut()
+                    .zip(self.host.audio.music.iter_mut())
+                {
+                    output[0] -= music[0];
+                    output[1] -= music[1];
+                    *music = [0.; 2];
+                }
+            }
+        }
         Ok(state)
     }
 }

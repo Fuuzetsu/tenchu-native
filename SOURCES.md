@@ -188,9 +188,21 @@ for the source death sequence before stage-31 cleanup. Immutable source scene
 resources use the existing checkpoint capture codec. The T2-hosted Gaisen
 director and its isolated route fixtures were reviewed as behavior references;
 no T2 World, controller or physics machinery was imported into RFD.
-This bridge does not yet render the authored skeleton animations, dialogue,
+This bridge does not yet render the authored skeleton animations,
 scene props or effects. S1/S2/ARROW remain explicit special cast identities.
 It does not establish finished cutscene presentation or ordinary-play parity.
+
+The T1 dialogue/subtitle adapter uses the existing source `audio::Catalog`,
+`audio::Stream` and cinematic text interpreter, including localized XA tracks
+and Japanese/Tanka bitmap glyphs from the supplied disc. The caption canvas
+contains only the source text sprites, with their original opaque nonzero
+texels and color modulation. Native RFD draws that canvas after its ordinary
+world pass, below the paused menu, with the original letterbox and additive
+screen fades. Repeating source music is excluded from the dialogue bank.
+The fractional voice cursor advances with active native mission ticks and is
+captured with the owned source director. Pause, restore and GPU pixel checks
+are distinct from complete scene or ordinary-play verification. No decoded
+audio, font atlas or generated image is included in Git.
 
 Full checkpoint replay exposed unordered archive metadata in `Files::capture`:
 restoring a HashMap could reorder the same open containers and their encoded

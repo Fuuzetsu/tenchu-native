@@ -163,7 +163,11 @@ impl<S: ReadAt> Session<'_, S> {
                     self.launch_dashboard(7)?;
                 }
                 3 => {
-                    self.host.extra = None;
+                    if let Some(mut extra) = self.host.extra.take() {
+                        extra
+                            .subtitles
+                            .release(&mut self.host.graphics, &mut self.ram)?;
+                    }
                     self.reset_inventory(0)?;
                     self.reset_inventory(1)?;
                     self.request(

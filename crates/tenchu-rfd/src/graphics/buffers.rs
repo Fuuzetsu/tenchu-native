@@ -134,7 +134,7 @@ impl Graphics {
         Ok(count)
     }
 
-    fn target(
+    pub(super) fn target(
         &mut self,
         ram: &mut Memory<'_>,
         [width, height]: [u32; 2],

@@ -352,6 +352,7 @@ mod tests {
             0,
             0x1234,
         )?;
+        let dialogue = tenchu_rfd::extra::Dialogue::gaisen(&assets, &source)?;
         let mut game = Game::open(
             crate::source::open_disc(&rfd)?,
             None,
@@ -372,12 +373,13 @@ mod tests {
             campaign::Hero::Rikimaru,
             1,
         )?;
+        game.set_extra_dialogue(dialogue)?;
         let input = [Some(Pad::default()), None, None, None];
         for _ in 0..2400 {
             game.tick(input)?;
             if game
                 .extra_gaisen_director()
-                .is_some_and(|d| d.cinematic.active && d.cinematic.elapsed >= 30)
+                .is_some_and(|d| d.cinematic.active && !d.cinematic.sprites.is_empty())
             {
                 break;
             }

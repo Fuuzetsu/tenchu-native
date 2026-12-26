@@ -7,6 +7,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import tarfile
 import tomllib
 import zipfile
@@ -20,6 +21,7 @@ ARCHIVES = (
     "tenchu-wasm32.tar.gz",
     "tenchu-android-arm64.apk",
     "tenchu-vita.vpk",
+    "tenchu-ps2.zip",
     "tenchu-dependency-sources.tar.gz",
 )
 VERSION = r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-(?:alpha|beta|rc)\.[1-9][0-9]*)?"
@@ -89,6 +91,9 @@ def release_notes(root, ref):
         "Video export and browser preparation need FFmpeg.\n\n"
         "On **PlayStation Vita** (experimental, Gaisen only), install `tenchu-vita.vpk` and copy "
         "your raw Track 1 BIN to `ux0:data/tenchu/gaisen.bin`. [Vita setup and controls](docs/vita.md).\n\n"
+        "For **PlayStation 2** homebrew (experimental, Gaisen only), extract `tenchu-ps2.zip` "
+        "to a FAT32 USB drive and put your raw Track 1 BIN in `tenchu/gaisen.bin`. "
+        "[PS2 setup, emulator paths and controls](docs/ps2.md).\n\n"
         "SHA256SUMS verifies the downloads. Dependency sources are an optional separate download.\n"
         f"\nFor optional Gaisen artwork, download `tenchu-hd.tar.zst` from the separate {label(artwork[0])} release "
         "and place it beside the executable/launcher. Reuse it across game updates; "
@@ -131,11 +136,49 @@ def verify_vita(bundle):
             raise ValueError("Invalid Vita executable")
 
 
+PS2_FILES = {
+    "tenchu/tenchu.elf", "tenchu/README.md", "tenchu/build-info.json",
+    *(f"tenchu/licenses/{file}" for file in (
+        "LICENSE", "COPYING.md", "rust.html", "PS2SDK", "AUTHORS2004.md",
+        "COPYING.NEWLIB", "COPYING.LIBGLOSS", "dlmalloc-MIT",
+        "hd-font/OFL-1.1.txt", "hd-font/README.md", "japanese-font/OFL-1.1.txt", "japanese-font/README.md",
+    )),
+}
+
+
+def verify_ps2(bundle):
+    files = bundle.namelist()
+    if set(files) != PS2_FILES or len(files) != len(PS2_FILES):
+        raise ValueError("Incomplete or unexpected PS2 package contents")
+    elf = bundle.read("tenchu/tenchu.elf")
+    if (len(elf) < 52 or elf[:7] != b"\x7fELF\1\1\1"
+            or struct.unpack_from("<HHI", elf, 16) != (2, 8, 1)):
+        raise ValueError("Expected a little-endian MIPS ELF32 executable for PS2")
+    entry, table, _, flags, _, size, count = struct.unpack_from("<4I3H", elf, 24)
+    if flags & 0x00FF0000 != 0x00920000 or size != 32 or table + size * count > len(elf):
+        raise ValueError("Invalid R5900 ELF header")
+    executable = False
+    for index in range(count):
+        kind, offset, address, _, length, memory, flags, _ = struct.unpack_from("<8I", elf, table + index * size)
+        if kind != 1:  # PT_LOAD
+            continue
+        # Leave space for the SDK's stack at the top of EE memory.
+        if (address < 0x100000 or address + memory > 0x1E80000
+                or length > memory or offset + length > len(elf)):
+            raise ValueError("Invalid PS2 load segment")
+        if flags & 1 and address <= entry < address + length:
+            executable = True
+    if not executable:
+        raise ValueError("Missing PS2 executable entry point")
+
+
 def metadata(archive, filename):
     if archive.suffix in (".zip", ".apk", ".vpk"):
         with zipfile.ZipFile(archive) as bundle:
             if archive.suffix == ".vpk":
                 verify_vita(bundle)
+            elif archive.name == "tenchu-ps2.zip":
+                verify_ps2(bundle)
             paths = [n for n in bundle.namelist() if n.count("/") == 1 and n.endswith(f"/{filename}")]
             if len(paths) != 1:
                 raise ValueError(f"Missing or ambiguous {filename} in {archive.name}")

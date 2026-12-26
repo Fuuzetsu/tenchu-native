@@ -1,6 +1,7 @@
 # Install, update and enable HD artwork
 
 For **PlayStation Vita** homebrew, follow the [VPK and disc setup guide](vita.md).
+For **PlayStation 2** homebrew, see [USB and emulator setup](ps2.md).
 Vita supports Shinobi Gaisen with the raw Track 1 BIN and uses its own launcher.
 
 ## First run

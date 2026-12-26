@@ -1,8 +1,9 @@
 # Releasing
 
 The workflow builds Linux x86-64, Linux ARM64, Windows x86-64, WASM, Android
-ARM64 and PlayStation Vita. Releases contain four platform archives,
-`tenchu-android-arm64.apk`, `tenchu-vita.vpk`, a dependency-source archive
+ARM64, PlayStation Vita and PlayStation 2. Releases contain four desktop
+and browser archives, `tenchu-android-arm64.apk`, `tenchu-vita.vpk`,
+`tenchu-ps2.zip`, a dependency-source archive
 and `SHA256SUMS`. Each package has `build-info.json` (under `assets/` in
 the APK and VPK) identifying its version, commit and Nixpkgs
 revision; native `tenchu-native --version` also identifies its build.
@@ -64,6 +65,19 @@ For [disc-backed tests and installation](vita.md), keep the track outside
 Git. Test the packaged application with a missing track and a valid track,
 check equipment, a mission, pause and save reload. Report emulator and
 hardware coverage separately.
+
+## PlayStation 2
+
+The x86-64 Linux job runs `nix build .#ps2`. The publisher checks the
+ZIP file list, R5900 ELF header, entry point and load ranges. Keep the
+player's BIN, saves, firmware and comparison recordings outside the ZIP.
+Rebuild the same commit with `nix build .#ps2 --rebuild` to check reproducibility.
+
+Follow the [PS2 guide](ps2.md) to boot the unpacked ELF. Test missing
+track recovery, equipment, a mission, pause and save reload. Compare
+existing Gaisen retail captures when changing the target, engine or
+timing. Record game ticks and presentation rate separately. Identify the
+emulator and storage backend used and report physical USB tests separately.
 
 ## Android signing
 

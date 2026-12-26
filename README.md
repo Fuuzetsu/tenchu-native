@@ -14,8 +14,9 @@ game you want to play. The launcher remembers your selection on desktop.
 
 Keep PlayStation **.cue** files with their referenced **.bin** files.
 No PlayStation BIOS is needed. Original game data is not included.
-The browser and [experimental PlayStation Vita build](docs/vita.md) support
-Shinobi Gaisen. Vita opens directly at mission selection.
+The browser and experimental homebrew builds for [PlayStation Vita](docs/vita.md)
+and [PlayStation 2](docs/ps2.md) support Shinobi Gaisen. Both consoles
+open directly at mission selection.
 
 On desktop and Android, Shinobi Gaisen includes all ten missions, training, the original menus,
 endings and the mission editor. Japanese Tenchu 2 has its own native
@@ -51,6 +52,7 @@ automatically in their previous directories. [Upgrade details](docs/install.md#t
 | Linux ARM64 | `tenchu-linux-aarch64.tar.gz` | Same as Linux above. |
 | Android ARM64 (9+) | `tenchu-android-arm64.apk` | Install the APK, then import your disc folder and optional HD pack. [Android guide](docs/android.md). |
 | PlayStation Vita (experimental) | `tenchu-vita.vpk` | Install the VPK and copy Gaisen Track 1 to `ux0:data/tenchu/gaisen.bin`. [Vita guide](docs/vita.md). |
+| PlayStation 2 (experimental) | `tenchu-ps2.zip` | Extract to FAT32 USB, add Gaisen Track 1 as `tenchu/gaisen.bin` and launch `tenchu/tenchu.elf`. [PS2 guide](docs/ps2.md). |
 | Browser | `tenchu-wasm32.tar.gz` | Prepare your disc assets and serve the folder; see below. |
 | Apple Silicon Mac | Build from source below | A real Mac runtime test is still needed. |
 

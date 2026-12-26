@@ -56,6 +56,9 @@ jobs:
           - target: vita
             runner: ubuntu-24.04
             package: vita
+          - target: ps2
+            runner: ubuntu-24.04
+            package: ps2
           - target: dependency-sources
             runner: ubuntu-24.04
             package: dependency-sources-archive

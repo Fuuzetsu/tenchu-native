@@ -3,6 +3,7 @@ import io
 import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tarfile
@@ -59,6 +60,7 @@ class ReleaseTests(unittest.TestCase):
                 self.assertIn(f"(https://github.com/owner/project/blob/{revision}/docs/rfd.md#start-the-xbox-game)", notes)
                 self.assertIn("(https://github.com/owner/project/releases/tag/artwork-v1)", notes)
                 self.assertIn(f"(https://github.com/owner/project/blob/{revision}/docs/vita.md)", notes)
+                self.assertIn(f"(https://github.com/owner/project/blob/{revision}/docs/ps2.md)", notes)
 
     def test_separate_tenchu2_pack_is_linked_and_validated(self):
         directory = self.root / "artwork/tenchu2"
@@ -96,7 +98,17 @@ class ReleaseTests(unittest.TestCase):
             info = json.dumps({"revision": "commit", "version": "0.1.0", "nixpkgsRevision": "pinned"}).encode()
             if name.endswith((".zip", ".apk", ".vpk")):
                 with zipfile.ZipFile(path, "w") as archive:
-                    archive.writestr("bundle/build-info.json" if name.endswith(".zip") else "assets/build-info.json", info)
+                    if name == "tenchu-ps2.zip":
+                        archive.writestr("tenchu/build-info.json", info)
+                        elf = bytearray(128)
+                        elf[:7] = b"\x7fELF\1\1\1"
+                        struct.pack_into("<HH5I3H", elf, 16, 2, 8, 1, 0x100000, 52, 0, 0x20920025, 52, 32, 1)
+                        struct.pack_into("<8I", elf, 52, 1, 96, 0x100000, 0x100000, 32, 2048, 7, 16)
+                        archive.writestr("tenchu/tenchu.elf", elf)
+                        for file in release.PS2_FILES - {"tenchu/build-info.json", "tenchu/tenchu.elf"}:
+                            archive.writestr(file, b"notice")
+                    else:
+                        archive.writestr("bundle/build-info.json" if name.endswith(".zip") else "assets/build-info.json", info)
                     if name.endswith(".vpk"):
                         archive.writestr("eboot.bin", b"SCE\0")
                         archive.writestr("sce_sys/param.sfo", b"\0PSF...TNCH00001\0")
@@ -156,6 +168,28 @@ class ReleaseTests(unittest.TestCase):
         with zipfile.ZipFile(path, "w") as archive:
             archive.writestr("assets/build-info.json", "{}")
         with self.assertRaisesRegex(ValueError, "Incomplete"):
+            release.metadata(path, "build-info.json")
+
+    def test_ps2_rejects_unbootable_programs_and_unexpected_data(self):
+        self.archives()
+        path = next(self.root.glob("artifacts/*/tenchu-ps2.zip"))
+        with zipfile.ZipFile(path) as archive:
+            files = {name: archive.read(name) for name in archive.namelist()}
+        for field, value, message in [
+            (18, 62, "MIPS"), (36, 0, "R5900"), (24, 0x100100, "entry point"),
+            (52 + 16, 4096, "load segment"), (52 + 20, 0x2000000, "load segment"),
+        ]:
+            with self.subTest(field=field):
+                elf = bytearray(files["tenchu/tenchu.elf"])
+                struct.pack_into("<I", elf, field, value)
+                with zipfile.ZipFile(path, "w") as archive:
+                    for name, data in files.items():
+                        archive.writestr(name, elf if name.endswith(".elf") else data)
+                with self.assertRaisesRegex(ValueError, message):
+                    release.metadata(path, "build-info.json")
+        with zipfile.ZipFile(path, "a") as archive:
+            archive.writestr("tenchu/gaisen.bin", b"disc")
+        with self.assertRaisesRegex(ValueError, "unexpected PS2"):
             release.metadata(path, "build-info.json")
 
     def test_missing_library_source_prevents_publication(self):

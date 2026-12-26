@@ -32,7 +32,7 @@ static int start_module(void *module, void *end) {
 }
 
 static FILE *disc;
-static int host;
+static int host, benchmark;
 
 static FILE *open_data(const char *name, const char *mode) {
     char path[64];
@@ -51,6 +51,13 @@ int ps2_open(void) {
     }
     if (!disc || fseek(disc, 0, SEEK_END))
         return -1;
+    if (host && !benchmark) {
+        FILE *marker = open_data("benchmark.txt", "rb");
+        if (marker) {
+            fclose(marker);
+            benchmark = 1;
+        }
+    }
     return ftell(disc);
 }
 
@@ -115,6 +122,57 @@ static unsigned scanout[LINES][PITCH] __attribute__((aligned(64)));
 static int buffers[2], front;
 static int streaming;
 
+// Opt-in host diagnostics. No filesystem traffic while playing. The first
+// audio tick starts the clock, and a menu ends the continuous interval.
+struct Second {
+    unsigned ticks, frames, gap_us, upload_bytes;
+};
+enum { LIMIT = 1200, LIMIT_US = LIMIT * 1000000 };
+static struct Second seconds[LIMIT];
+static unsigned long long start, last;
+static unsigned elapsed;
+
+static void measure(int frame) {
+    unsigned long long now = GetTimerSystemTime();
+    if (!start)
+        start = last = now;
+    unsigned long long us = (now - start) * 125 / 18432;
+    if (us >= LIMIT_US) {
+        elapsed = LIMIT_US - 1;
+        return;
+    }
+    elapsed = us;
+    struct Second *row = &seconds[elapsed / 1000000];
+    if (frame) {
+        unsigned gap = (now - last) * 125 / 18432;
+        if (gap > row->gap_us)
+            row->gap_us = gap;
+        last = now;
+        row->frames++;
+    } else {
+        row->ticks++;
+    }
+}
+
+static void report(void) {
+    if (!start)
+        return;
+    FILE *file = open_data("performance.csv", "wb");
+    if (file) {
+        fprintf(file, "second,duration_us,ticks,frames,max_gap_us,upload_bytes\n");
+        for (unsigned i = 0; i <= elapsed / 1000000; i++) {
+            const struct Second *row = &seconds[i];
+            unsigned duration = elapsed - 1000000 * i;
+            fprintf(file, "%u,%u,%u,%u,%u,%u\n", i, duration < 1000000 ? duration : 1000000,
+                    row->ticks, row->frames, row->gap_us, row->upload_bytes);
+        }
+        fclose(file);
+    }
+    start = 0;
+    elapsed = 0;
+    memset(seconds, 0, sizeof(seconds));
+}
+
 static void start_video(void) {
     dma_channel_initialize(DMA_CHANNEL_GIF, NULL, 0);
     dma_channel_fast_waits(DMA_CHANNEL_GIF);
@@ -130,6 +188,7 @@ void ps2_show(const unsigned *pixels) {
         audsrv_stop_audio();
         streaming = 0;
     }
+    report();
     for (int y = 0; y < LINES; y++)
         for (int x = 0; x < PITCH; ++x)
             scanout[y][x] = pixels[(y * HEIGHT / LINES) * WIDTH + x * WIDTH / PITCH];
@@ -189,6 +248,8 @@ static void start_sound(void) {
 }
 
 void ps2_audio(const void *data, unsigned bytes) {
+    if (benchmark)
+        measure(0);
     if (!sound)
         return;
     // audsrv resumes on submission and limits the write to available space.
@@ -233,6 +294,8 @@ void ps2_packet(void *commands, unsigned count) {
 
 void ps2_upload(void *data, unsigned block, unsigned size, unsigned format) {
     unsigned bytes = size * size * (format == GS_PSM_8 ? 1 : format == GS_PSM_16 ? 2 : 4);
+    if (start && elapsed < LIMIT_US - 1)
+        seconds[elapsed / 1000000].upload_bytes += bytes;
     SyncDCache(data, (char *)data + bytes);
     qword_t *q =
         draw_texture_transfer(packet, data, size, size, format, block * 64, size < 64 ? 64 : size);
@@ -245,4 +308,6 @@ void ps2_present(void) {
     draw_wait_finish();
     front ^= 1;
     graph_set_framebuffer_filtered(buffers[front], PITCH, GS_PSM_32, 0, 0);
+    if (benchmark)
+        measure(1);
 }

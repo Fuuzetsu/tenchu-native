@@ -746,31 +746,39 @@ fn custom_clips_overlap_pan_pause_and_clear_without_replacing_music() {
 
 #[test]
 fn console_blocks_follow_the_scalar_bank_across_loops_pause_and_pitch_changes() {
-    for start in [None, Some(0), Some(70)] {
-        let mut source = bank(start);
-        Arc::get_mut(&mut source).unwrap().programs[0]
-            .as_mut()
-            .unwrap()
-            .tones[0]
-            .fine = 23;
-        let mut scalar = Mixer::new(48000);
-        let mut blocks = Mixer::new(48000);
-        for m in [&mut scalar, &mut blocks] {
-            m.set_bank(source.clone());
-            m.play_note(0, 99, 41, 39);
-        }
-        for n in [113, 193, 11, 1600, 4096] {
+    for adsr in [
+        [0x000f, 0x1fc0],
+        [0x80ff, 0xdfff],
+        [0x800f, 0x4300],
+        [0x00ff, 0x9f80],
+    ] {
+        for start in [None, Some(0), Some(70)] {
+            let mut source = bank(start);
+            let tone = &mut Arc::get_mut(&mut source).unwrap().programs[0]
+                .as_mut()
+                .unwrap()
+                .tones[0];
+            tone.fine = 23;
+            tone.adsr = adsr;
+            let mut scalar = Mixer::new(48000);
+            let mut blocks = Mixer::new(48000);
             for m in [&mut scalar, &mut blocks] {
-                m.paused = n == 193;
-                if n == 11 {
-                    m.play_note(0, 75, 86, 27);
-                }
+                m.set_bank(source.clone());
+                m.play_note(0, 99, 41, 39);
             }
-            let mut frames = vec![[0.0; 2]; n];
-            blocks.render_bank(&mut frames);
-            for frame in frames {
-                for (actual, expected) in frame.into_iter().zip(scalar.frame()) {
-                    assert!((actual - expected).abs() < 1.0 / 32768.0);
+            for n in [113, 193, 11, 1600, 4096] {
+                for m in [&mut scalar, &mut blocks] {
+                    m.paused = n == 193;
+                    if n == 11 {
+                        m.play_note(0, 75, 86, 27);
+                    }
+                }
+                let mut frames = vec![[0.0; 2]; n];
+                blocks.render_bank(&mut frames);
+                for frame in frames {
+                    for (actual, expected) in frame.into_iter().zip(scalar.frame()) {
+                        assert!((actual - expected).abs() < 1.0 / 32768.0);
+                    }
                 }
             }
         }

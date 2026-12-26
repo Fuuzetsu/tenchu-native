@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Reduced PS2 frame drops in busy Shinobi Gaisen scenes by keeping
+  unaffected textures on the GS and skipping redundant sound envelope
+  calculations. Added [optional emulator timing logs](docs/ps2.md#reporting-slowdowns).
+
 - PS2 homebrew checks the host directory when an emulator reports a
   missing save as an I/O error. This allows a fresh start while protecting
   unreadable saves. Host launches also initialize the ROM module loader

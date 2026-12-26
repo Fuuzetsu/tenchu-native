@@ -1,4 +1,5 @@
 // GIF packed A+D packets. Register layouts follow PS2SDK gs_gp.h.
+use crate::cache::{self, Slots};
 use glam::Vec2;
 use tenchu_assets::{Result, model::Texture, texture::Vram};
 use tenchu_console::{
@@ -40,8 +41,8 @@ pub struct Graphics {
     commands: Vec<Quad>,
     translucent: Vec<Triangle>,
     revision: Option<u64>,
-    pages: Vec<u16>,
-    palettes: Vec<u16>,
+    pages: Slots<18>,
+    palettes: Slots<128>,
     direct: Option<u16>,
     staging: Box<crate::page::Page>,
     texture: Option<Texture>,
@@ -79,12 +80,25 @@ impl Graphics {
             self.pages.clear();
             self.palettes.clear();
             self.direct = None;
-            self.revision = Some(revision);
         }
         render::draw(self, game)?;
         self.reg(0x61, 0); // FINISH
         self.flush();
         unsafe { ps2_present() };
+
+        // The next game update applies these VRAM copies before drawing.
+        // A missed copy, a glyph upload, or any other revision change
+        // still invalidates the whole cache at the start of draw.
+        let moves = &game.effects.texture_moves;
+        for movement in moves {
+            self.pages.discard(|page| cache::page(movement, page));
+            self.palettes
+                .discard(|palette| cache::palette(movement, palette));
+            if self.direct.is_some_and(|page| cache::page(movement, page)) {
+                self.direct = None;
+            }
+        }
+        self.revision = Some(revision.wrapping_add(moves.len() as u64));
         Ok(())
     }
 
@@ -108,14 +122,11 @@ impl Graphics {
     }
 
     fn palette(&mut self, palette: u16, vram: &Vram) -> u32 {
-        if let Some(slot) = self.palettes.iter().position(|&id| id == palette) {
-            return PALETTES + slot as u32 * 4;
+        let (slot, present) = self.palettes.lookup(palette);
+        let block = PALETTES + slot * 4;
+        if present {
+            return block;
         }
-        if self.palettes.len() == 128 {
-            self.palettes.clear();
-        }
-        let block = PALETTES + self.palettes.len() as u32 * 4;
-        self.palettes.push(palette);
         self.flush();
         let row = usize::from((palette >> 6) & 511) * 1024;
         let start = usize::from(palette & 63) * 16;
@@ -146,14 +157,12 @@ impl Graphics {
             self.direct = Some(page);
             DIRECT
         } else {
-            if let Some(slot) = self.pages.iter().position(|&p| p == page) {
-                return PAGES + slot as u32 * 256;
+            let (slot, present) = self.pages.lookup(page);
+            let block = PAGES + slot * 256;
+            if present {
+                return block;
             }
-            if self.pages.len() == 18 {
-                self.pages.clear();
-            }
-            self.pages.push(page);
-            PAGES + (self.pages.len() - 1) as u32 * 256
+            block
         };
         self.flush();
         let data = self.staging.load(page, vram);

@@ -78,17 +78,31 @@ retail clock and RNG using the recording's draw-skip and swap schedule.
 The run included audio mixing, GS drawing and the extra cinematic ticks.
 Mission loading and launcher time are excluded.
 
-| Measurement | Result |
-| --- | ---: |
-| Elapsed emulated time | about 1,144 s |
-| Game ticks | 34,304 (29.99/s) |
-| Frames submitted | about 32,100 (28.0/s) |
-| Slowest mission average | 26.1 fps (mission 5) |
-| Fastest mission average | 30.0 fps (mission 2) |
+| Measurement | v0.83.0 | Cached textures | Cache and audio changes |
+| --- | ---: | ---: | ---: |
+| Elapsed emulated seconds | 1,143.92 | 1,143.89 | 1,143.87 |
+| Logic ticks | 34,304 | 34,304 | 34,304 |
+| Frames submitted | 32,089 | 33,228 | 34,304 |
+| Average frames per second | 28.05 | 29.05 | 29.99 |
+| Fewest frames in a full second | 5 | 6 | 29 |
+| Seconds with fewer than 26 frames | 168 | 71 | 0 |
+| Seconds with fewer than 10 frames | 18 | 16 | 0 |
+| 99th percentile frame gap | 87.2 ms | 76.4 ms | 47.3 ms |
+| Longest frame gap | 219.4 ms | 218.9 ms | 68.5 ms |
 
-These are averages on the emulated EE clock. Wall-clock speed depends
-on the host. Busy scenes can show fewer frames, and a full audio queue
-can cut sound short. Live play runs 30 logic ticks per second independently
+Each pass covers 1,139 full, non-overlapping seconds starting at each
+mission's first update. Frame gaps use GS submission times on the emulated
+EE clock. The slowest second in v0.83.0 began 148 seconds into mission 5.
+Texture uploads in mission 1 fell from 535 to 38 KiB per frame with the
+cache change alone. The other large cost was mixing sound effects. Once a
+voice reaches a stationary sustain level, the mixer can skip its envelope
+calculation while continuing to play every sample. No voices were removed.
+
+These are replay results on Play! with an unthrottled host and no display
+readback. A submission is not a guarantee that every frame reached the
+screen. PCSX2 and real hardware timings remain unverified. Wall-clock
+speed depends on the host. Busy scenes can show fewer frames, and a full
+audio queue can cut sound short. Live play runs 30 logic ticks per second independently
 of drawing. The GS renders at 512×448 with depth testing and indexed
 textures. Blending and rasterization can differ from the original
 PlayStation. Console speed, USB streaming and physical controller
@@ -97,6 +111,23 @@ compatibility still need hardware testing.
 The launcher goes straight to mission selection. This version omits the
 original title menus, movies, endings, mission editor, Trials, network
 play, graphics presets, HD packs, Tenchu 2 and Return from Darkness.
+
+## Reporting slowdowns
+
+For a local measurement, put an empty `benchmark.txt` beside the ELF
+on `host:` before boot. Play the slow section and pause with **Start**.
+Copy `performance.csv` before pausing again. Going back to a menu replaces
+the file with the first 20 minutes of the latest uninterrupted play interval.
+Remove the marker and restart to disable logging. The port keeps counters
+in memory and only writes the file on return to a menu.
+
+Each row gives elapsed second, duration in microseconds, logic ticks,
+submitted frames, longest gap in microseconds and texture upload bytes.
+Use rows of 1,000,000 microseconds for FPS. Include the mission, character,
+location, emulator version, speed percentage, EE cycle and skip settings,
+renderer, host CPU and GPU with the CSV. A low emulator speed percentage
+can make the game slow even when it submits 30 frames per emulated second.
+Keep the disc, BIOS and save files private.
 
 ## Build from source
 

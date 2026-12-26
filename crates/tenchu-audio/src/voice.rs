@@ -1,6 +1,6 @@
 use super::envelope::Envelope;
 use std::sync::Arc;
-use tenchu_assets::audio::{bank::Bank, stream::Clip};
+use tenchu_assets::audio::{adpcm::Sample, bank::Bank, stream::Clip};
 
 /// Render a source voice with its pitch, gains and envelope. Only looping samples
 /// are limited to the cue window; unusable or excessively long voices return None.
@@ -109,29 +109,16 @@ impl Voice {
             self.position =
                 start as f64 + (self.position - length as f64) % (length - start) as f64;
         }
-        let frame =
-            self.sample_frame(ticks, self.position as usize, self.position.fract() as f32)?;
-        self.position += self.step;
-        Some(frame)
-    }
-
-    fn sample_frame(&mut self, ticks: u64, index: usize, fraction: f32) -> Option<[f32; 2]> {
-        let sample = &self.bank.samples[self.sample];
-        let length = sample.frames.len();
         for _ in 0..ticks {
             self.envelope.tick();
         }
         if self.envelope.finished() {
             return None;
         }
-        let next = if index + 1 < length {
-            index + 1
-        } else {
-            sample.loop_start.unwrap_or(index).min(length - 1)
-        };
-        let a = f32::from(sample.frames[index]);
-        let b = f32::from(sample.frames[next]);
-        let value = (a + (b - a) * fraction) * self.envelope.volume() / 32768.0;
+        let value = interpolate(sample, self.position as usize, self.position.fract() as f32)
+            * self.envelope.volume()
+            / 32768.0;
+        self.position += self.step;
         Some(self.volume.map(|v| value * v))
     }
 
@@ -144,6 +131,7 @@ impl Voice {
         let sample = &self.bank.samples[self.sample];
         let end = (sample.frames.len() as u64) << 32;
         let repeat = sample.loop_start.map(|start| (start as u64) << 32);
+        let mut held = self.envelope.held();
         for frame in output {
             if phase >= end {
                 let Some(start) = repeat.filter(|&start| start < end) else {
@@ -151,22 +139,39 @@ impl Voice {
                 };
                 phase = start + (phase - end) % (end - start);
             }
-            clock += 44100;
-            let tick = clock >= 48000;
-            if tick {
-                clock -= 48000;
+            if !held {
+                clock += 44100;
+                if clock >= 48000 {
+                    clock -= 48000;
+                    self.envelope.tick();
+                    if self.envelope.finished() {
+                        return false;
+                    }
+                    held = self.envelope.held();
+                }
             }
             let fraction = (phase as u32) as f32 * (1.0 / 4294967296.0);
-            let Some(sample) = self.sample_frame(u64::from(tick), (phase >> 32) as usize, fraction)
-            else {
-                return false;
-            };
-            for i in 0..2 {
-                frame[i] += sample[i];
-            }
+            let value = interpolate(sample, (phase >> 32) as usize, fraction)
+                * self.envelope.volume()
+                / 32768.0;
+            frame[0] += self.volume[0] * value;
+            frame[1] += self.volume[1] * value;
             phase += step;
         }
         self.position = phase as f64 / ONE;
         true
     }
+}
+
+#[inline]
+fn interpolate(sample: &Sample, index: usize, fraction: f32) -> f32 {
+    let length = sample.frames.len();
+    let next = if index + 1 < length {
+        index + 1
+    } else {
+        sample.loop_start.unwrap_or(index).min(length - 1)
+    };
+    let a = f32::from(sample.frames[index]);
+    let b = f32::from(sample.frames[next]);
+    a + (b - a) * fraction
 }

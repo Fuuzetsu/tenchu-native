@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.83.0 — 2026-12-26
+
 - **PlayStation 4** gets an experimental standalone Shinobi Gaisen
   homebrew app and a shadPS4 folder. Supply your own SLPS-019.01 Track 1
   for training and all ten missions with either character, stereo sound

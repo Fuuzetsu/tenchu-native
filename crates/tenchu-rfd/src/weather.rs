@@ -33,6 +33,7 @@ pub(crate) struct World<'a> {
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Weather {
+    #[serde(serialize_with = "crate::checkpoint::ordered_tasks")]
     tasks: HashMap<u32, Layer>,
     previous: tracks::Pose,
     pub(crate) bubble_height: f32,

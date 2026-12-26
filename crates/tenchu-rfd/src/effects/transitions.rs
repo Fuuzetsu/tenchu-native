@@ -11,7 +11,9 @@ use std::collections::HashMap;
 use tenchu_assets::Result;
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
-pub(crate) struct Transitions(HashMap<u32, Effect>);
+pub(crate) struct Transitions(
+    #[serde(serialize_with = "crate::checkpoint::ordered_tasks")] HashMap<u32, Effect>,
+);
 
 #[derive(serde::Serialize, serde::Deserialize)]
 enum Effect {

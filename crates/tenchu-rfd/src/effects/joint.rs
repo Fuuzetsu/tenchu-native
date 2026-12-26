@@ -142,7 +142,9 @@ impl Mist {
 }
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
-pub(crate) struct Overlays(HashMap<u32, Mist>);
+pub(crate) struct Overlays(
+    #[serde(serialize_with = "crate::checkpoint::ordered_tasks")] HashMap<u32, Mist>,
+);
 
 impl Overlays {
     pub fn start(&mut self, task: u32) {

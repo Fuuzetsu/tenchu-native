@@ -23,6 +23,7 @@ use tenchu_assets::Result;
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Wrath {
+    #[serde(serialize_with = "crate::checkpoint::ordered_tasks")]
     casts: HashMap<u32, Cast>,
     active: i16,
 }

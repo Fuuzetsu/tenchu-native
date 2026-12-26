@@ -119,6 +119,7 @@ enum Effect {
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Skills {
+    #[serde(serialize_with = "crate::checkpoint::ordered_tasks")]
     effects: HashMap<u32, (u32, Effect)>,
 }
 

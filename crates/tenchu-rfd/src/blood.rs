@@ -28,6 +28,7 @@ pub(crate) struct Blood {
     pub wounds: Vec<Wound>,
     cut_flags: Option<u16>,
     serial: u32,
+    #[serde(serialize_with = "crate::checkpoint::ordered_tasks")]
     effects: std::collections::HashMap<u32, Effect>,
 }
 

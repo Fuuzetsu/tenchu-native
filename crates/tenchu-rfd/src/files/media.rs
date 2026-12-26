@@ -13,7 +13,9 @@ use tenchu_assets::{
 const DIRECTORY_READ: u32 = 0x81400;
 pub(super) const CHUNK: u32 = 2 * 1024 * 1024;
 
-#[derive(Clone, Copy, Hash, Eq, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Hash, Eq, PartialEq, Ord, PartialOrd, Debug, serde::Serialize, serde::Deserialize,
+)]
 pub(crate) enum Container {
     Geometry,
     Textures,

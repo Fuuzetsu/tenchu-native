@@ -61,6 +61,7 @@ impl Source {
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Cascades {
+    #[serde(serialize_with = "crate::checkpoint::ordered_tasks")]
     tasks: HashMap<u32, Water>,
 }
 

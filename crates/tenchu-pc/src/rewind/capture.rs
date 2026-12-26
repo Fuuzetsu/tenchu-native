@@ -278,6 +278,43 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires RFD disc; retail mission checkpoint encoding and replay"]
+    fn rfd_retail_checkpoint_replay_keeps_metadata_encoding_stable() -> Result<()> {
+        use sha2::Digest;
+        use tenchu_rfd::{Game, Pad, campaign, fixtures};
+        let path = std::path::PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let mut game = Game::open(
+            crate::source::open_disc(&path)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        game.advance_to_title()?;
+        game.start_mission(campaign::Mission::default())?;
+        fixtures::wait_for_mission(&mut game, campaign::Mission::default())?;
+        let mut recorder = Recorder::default();
+        recorder.begin();
+        game.capture(&mut recorder)?;
+        let saved = recorder.finish()?;
+        let input = [Some(Pad::default()), None, None, None];
+        for _ in 0..8 {
+            game.tick(input)?;
+        }
+        recorder.begin();
+        game.capture(&mut recorder)?;
+        let expected = sha2::Sha256::digest(recorder.finish()?.bytes()?);
+        let expected_state = *game.state();
+        game.restore(saved.decode()?)?;
+        for _ in 0..8 {
+            game.tick(input)?;
+        }
+        assert_eq!(*game.state(), expected_state);
+        recorder.begin();
+        game.capture(&mut recorder)?;
+        assert_eq!(sha2::Sha256::digest(recorder.finish()?.bytes()?), expected);
+        Ok(())
+    }
+
+    #[test]
     fn texture_expiry_and_identical_writes_keep_the_encoded_memory_page() {
         let mut recorder = Recorder::default();
         let pixels = Arc::new(vec![3u8; 128]);

@@ -156,6 +156,15 @@ native task/RAM state remains mutable. The large T2 construction fixture checks
 resource identity and restore/replay continuation through the native checkpoint
 codec. This does not establish extra-stage multiplayer or ordinary-play parity.
 
+Full checkpoint replay exposed unordered archive metadata in `Files::capture`:
+restoring a HashMap could reorder the same open containers and their encoded
+directories. The six container types now use an ordered map, preserving their
+contents and native access while making checkpoint bytes stable. The regression
+checks full retail checkpoint capture, restoration and replay.
+The retail comparison also exposed the same ordering issue in weather tasks.
+Task-address registries now serialize their entries in ascending address order;
+native task scheduling, runtime lookup and update order are unchanged.
+
 ## PlayStation 2 (2026-12-26)
 
 The PS2 frontend shares the Vita port's mission flow, original game

@@ -13,7 +13,9 @@ use std::collections::HashMap;
 use tenchu_assets::Result;
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
-pub(crate) struct Sprites(HashMap<u32, Emitter>);
+pub(crate) struct Sprites(
+    #[serde(serialize_with = "crate::checkpoint::ordered_tasks")] HashMap<u32, Emitter>,
+);
 
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Emitter {

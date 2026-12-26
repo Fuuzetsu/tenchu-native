@@ -15,6 +15,7 @@ use tenchu_assets::Result;
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Trails {
+    #[serde(serialize_with = "crate::checkpoint::ordered_tasks")]
     tasks: HashMap<u32, Trail>,
     point: Option<[f32; 4]>,
     previous: [f32; 4],

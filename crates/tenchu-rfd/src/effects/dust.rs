@@ -10,7 +10,9 @@ use std::collections::HashMap;
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Dust {
+    #[serde(serialize_with = "crate::checkpoint::ordered_tasks")]
     clouds: HashMap<u32, Cloud>,
+    #[serde(serialize_with = "crate::checkpoint::ordered_tasks")]
     blades: HashMap<u32, blade::Blade>,
 }
 

@@ -11,6 +11,7 @@ use tenchu_assets::darkness::animals::{Kind, Spawn};
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Animals {
+    #[serde(serialize_with = "crate::checkpoint::ordered_tasks")]
     tasks: HashMap<u32, Animal>,
 }
 

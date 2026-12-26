@@ -15,6 +15,7 @@ use tenchu_assets::Result;
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Manager {
     slots: [u32; 10],
+    #[serde(serialize_with = "crate::checkpoint::ordered_tasks")]
     effects: HashMap<u32, Fire>,
 }
 

@@ -12,6 +12,7 @@ use tenchu_assets::{Result, darkness::rain::Rain};
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Storms {
+    #[serde(serialize_with = "crate::checkpoint::ordered_tasks")]
     tasks: HashMap<u32, Task>,
     stop: bool,
 }

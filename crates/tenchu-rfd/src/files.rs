@@ -7,7 +7,10 @@ pub(crate) use queue::MapRead;
 
 use crate::host::Memory;
 use sha2::{Digest, Sha256};
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::Arc,
+};
 use tenchu_assets::{
     ReadAt, Result, darkness,
     disc::{Disc, Entry},
@@ -20,7 +23,7 @@ pub struct Files<S> {
     disc: Disc<S>,
     pub(crate) executable_sha256: String,
     queue: queue::Queue,
-    archives: HashMap<Container, media::Archive>,
+    archives: BTreeMap<Container, media::Archive>,
     textures: textures::Cache,
     stages: Vec<darkness::collision::StageData>,
     pub animals: darkness::animals::Animals,
@@ -147,7 +150,7 @@ impl<S: ReadAt> Files<S> {
             disc,
             executable_sha256: format!("{:x}", Sha256::digest(&exe)),
             queue: Default::default(),
-            archives: HashMap::new(),
+            archives: BTreeMap::new(),
             textures: textures::Cache::new(&exe)?,
             stages,
             animals: darkness::animals::Animals::read(&exe)?,
@@ -354,7 +357,7 @@ pub(crate) struct Resources {
     styles: [crate::model::motion::styles::PlayerStyle; crate::arena::SLOTS],
     stealth: Option<u32>,
     queue: queue::Queue,
-    archives: HashMap<Container, media::Archive>,
+    archives: BTreeMap<Container, media::Archive>,
     textures: textures::Cache,
     cache: HashMap<String, crate::checkpoint::Bytes>,
 }

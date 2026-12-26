@@ -224,6 +224,7 @@ impl Award {
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Overlay {
+    #[serde(serialize_with = "crate::checkpoint::ordered_tasks")]
     fragments: HashMap<u32, Fragments>,
 }
 

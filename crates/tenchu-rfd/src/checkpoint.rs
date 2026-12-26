@@ -8,6 +8,20 @@ use tenchu_assets::{ReadAt, Result, checkpoint::Capture};
 const LAYOUT: &[u8; 32] = include_bytes!(concat!(env!("OUT_DIR"), "/layout.bin"));
 pub(crate) const PAGE: usize = 16384;
 
+pub(crate) fn ordered_tasks<T: serde::Serialize, S: serde::Serializer>(
+    tasks: &std::collections::HashMap<u32, T>,
+    serializer: S,
+) -> std::result::Result<S::Ok, S::Error> {
+    use serde::ser::SerializeMap;
+    let mut entries: Vec<_> = tasks.iter().collect();
+    entries.sort_unstable_by_key(|&(id, _)| *id);
+    let mut map = serializer.serialize_map(Some(entries.len()))?;
+    for (id, value) in entries {
+        map.serialize_entry(id, value)?;
+    }
+    map.end()
+}
+
 #[derive(Deserialize)]
 pub struct Snapshot {
     layout: [u8; 32],

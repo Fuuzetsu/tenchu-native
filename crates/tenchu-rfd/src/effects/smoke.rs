@@ -12,6 +12,7 @@ use tenchu_assets::Result;
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Smoke {
+    #[serde(serialize_with = "crate::checkpoint::ordered_tasks")]
     active: HashMap<u32, Emitter>,
 }
 

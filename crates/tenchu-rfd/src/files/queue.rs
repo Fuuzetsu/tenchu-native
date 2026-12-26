@@ -15,6 +15,7 @@ pub(super) struct Queue {
     head: Option<(u32, u32)>,
     waiting: VecDeque<(u32, Transfer)>,
     resources: [Option<(u32, Signal)>; 8],
+    #[serde(serialize_with = "crate::checkpoint::ordered_tasks")]
     tasks: HashMap<u32, FileRead>,
 }
 

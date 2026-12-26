@@ -17,8 +17,11 @@ use tenchu_assets::Result;
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Charms {
+    #[serde(serialize_with = "crate::checkpoint::ordered_tasks")]
     falling: HashMap<u32, Box<Falling>>,
+    #[serde(serialize_with = "crate::checkpoint::ordered_tasks")]
     flying: HashMap<u32, Box<flight::Seal>>,
+    #[serde(serialize_with = "crate::checkpoint::ordered_tasks")]
     spheres: HashMap<u32, Box<sphere::Sphere>>,
 }
 

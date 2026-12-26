@@ -11,6 +11,7 @@ use tenchu_assets::Result;
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Lightning {
+    #[serde(serialize_with = "crate::checkpoint::ordered_tasks")]
     tasks: HashMap<u32, Bolt>,
     active: Option<u32>,
 }

@@ -5,6 +5,14 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.83.0 — 2026-12-26
+
+- **PlayStation 4** gets an experimental standalone Shinobi Gaisen
+  homebrew app and a shadPS4 folder. Supply your own SLPS-019.01 Track 1
+  for training and all ten missions with either character, stereo sound
+  and progress saves. Tested in shadPS4. Physical PS4 testing and PS5
+  backward compatibility are pending. [PS4 setup and controls](docs/ps4.md).
+
 ## 0.82.1 — 2026-12-26
 
 - Fixed held D-pad, stick, keyboard and touch inputs cutting out in

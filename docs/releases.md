@@ -1,9 +1,9 @@
 # Releasing
 
 The workflow builds Linux x86-64, Linux ARM64, Windows x86-64, WASM, Android
-ARM64, PlayStation Vita, PlayStation 2 and PlayStation 5. Releases contain four desktop
+ARM64, PlayStation Vita, PlayStation 2, PlayStation 4 and PlayStation 5. Releases contain four desktop
 and browser archives, `tenchu-android-arm64.apk`, `tenchu-vita.vpk`,
-`tenchu-ps2.zip`, `tenchu-ps5.zip`, a dependency-source archive
+`tenchu-ps2.zip`, `tenchu-ps4.zip`, `tenchu-ps5.zip`, a dependency-source archive
 and `SHA256SUMS`. Each package has `build-info.json` (under `assets/` in
 the APK and VPK) identifying its version, commit and Nixpkgs
 revision; native `tenchu-native --version` also identifies its build.
@@ -79,6 +79,18 @@ existing Gaisen retail captures when changing the target, engine or
 timing. Record game ticks and presentation rate separately. Identify the
 emulator and storage backend used and report physical USB tests separately.
 
+## PlayStation 4
+
+On x86-64 Linux, run `nix build .#ps4` and `nix build .#ps4 --rebuild`.
+Keep title ID `TNCH00004` and the PKG content ID stable. The build
+compares the packaged and unpacked executable. The publisher checks
+the ZIP file list, PKG content ID, SFO and x86-64 SELF header.
+
+Follow the [PS4 guide](ps4.md) to boot the unpacked build in shadPS4.
+Check missing-track retry, equipment, play, pause, audio and a cold
+save reload. Use the retail recordings for gameplay changes. Report
+physical PS4 tests and PS5 compatibility separately from emulator tests.
+
 ## PlayStation 5
 
 On x86-64 Linux, `nix build .#ps5` links a PS5 RetroArch shared core,
@@ -137,7 +149,7 @@ The command promotes the Unreleased notes to a section dated in UTC, updates the
 Cargo version and lockfile, runs `nix flake check` and evaluates all supported systems.
 It then commits the preparation, creates an annotated tag and pushes `master`
 and the tag together. GitHub builds Linux x86-64/ARM64, Windows, WASM, the signed Android APK,
-the Vita VPK, PS2 and PS5 ZIPs and the dependency-source archive and performs the portable startup checks. The script
+the Vita VPK, PS2, PS4 and PS5 ZIPs and the dependency-source archive and performs the portable startup checks. The script
 waits for both the tagged and HEAD workflows, downloads the release, and verifies
 its checksums, GitHub digests, build identities and library/source inventories.
 It checks each referenced HD pack is already published with the expected hash;

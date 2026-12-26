@@ -205,6 +205,13 @@
             nixpkgsRevision = nixpkgs.rev;
             notices = (distribution pkgs).notices;
           };
+          ps4 = import ./packaging/ps4 {
+            inherit pkgs version revision;
+            src = source pkgs.lib;
+            icons = icons pkgs;
+            nixpkgsRevision = nixpkgs.rev;
+            notices = (distribution pkgs).notices;
+          };
           ps5 = import ./packaging/ps5 {
             inherit pkgs version revision;
             src = source pkgs.lib;
@@ -356,6 +363,7 @@
                 shellcheck ${./packaging/tenchu-linux.sh}
                 shellcheck ${./packaging/publish.sh}
                 shellcheck ${./packaging/ps2/link.sh}
+                shellcheck ${./packaging/ps4/package.sh}
                 shellcheck ${./release.sh}
                 shellcheck ${./tools/build-android.sh}
                 cp -R ${./packaging} packaging
@@ -410,6 +418,7 @@
             windows
             vita
             ps2
+            ps4
             ps5
             ;
         }

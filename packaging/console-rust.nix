@@ -1,4 +1,4 @@
-# Both single-threaded targets provide their own device and file APIs.
+# The single-threaded consoles provide their own device and file APIs.
 {
   pkgs,
   src,

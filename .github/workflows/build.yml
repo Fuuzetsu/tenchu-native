@@ -59,6 +59,9 @@ jobs:
           - target: ps2
             runner: ubuntu-24.04
             package: ps2
+          - target: ps4
+            runner: ubuntu-24.04
+            package: ps4
           - target: ps5
             runner: ubuntu-24.04
             package: ps5

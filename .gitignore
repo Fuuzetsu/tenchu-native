@@ -21,6 +21,9 @@ __pycache__/
 *.[eE][xX][eE]
 *.[vV][oO][lL]
 *.[vV][pP][kK]
+*.[pP][kK][gG]
+*.[sS][aA][vV]
+progress.bak
 *.[eE][lL][fF]
 *.[iI][rR][xX]
 *.trace

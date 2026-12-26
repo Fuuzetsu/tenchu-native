@@ -1,10 +1,10 @@
 [workspace]
-members = ["crates/tenchu-assets", "crates/tenchu-audio", "crates/tenchu-core", "crates/tenchu-rfd", "crates/tenchu-pc", "crates/tenchu-console", "crates/tenchu-vita", "crates/tenchu-ps2", "crates/tenchu-ps5"]
+members = ["crates/tenchu-assets", "crates/tenchu-audio", "crates/tenchu-core", "crates/tenchu-rfd", "crates/tenchu-pc", "crates/tenchu-console", "crates/tenchu-vita", "crates/tenchu-ps2", "crates/tenchu-ps4", "crates/tenchu-ps5"]
 resolver = "3"
 exclude = ["vendor/gilrs", "vendor/winit", "vendor/ggrs"]
 
 [workspace.package]
-version = "0.82.1"
+version = "0.83.0"
 edition = "2024"
 publish = false
 license = "MIT"

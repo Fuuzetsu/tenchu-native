@@ -27,6 +27,14 @@ ZIP carries the SDK license and author list, Newlib, libgloss, dlmalloc,
 Rust dependency and font notices. The SDK and build inputs are pinned in
 [`packaging/ps2/default.nix`](packaging/ps2/default.nix).
 
+The PlayStation 4 application uses the
+[OpenOrbis toolchain](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain)
+and [LibOrbisPkg](https://github.com/OpenOrbis/LibOrbisPkg) as build tools.
+Its startup code and C library come from [OpenOrbis musl](https://github.com/OpenOrbis/musl).
+The ZIP includes the musl, dlmalloc, Rust dependency and font notices.
+The toolchain and console system libraries are not distributed. See
+[the pinned inputs](packaging/ps4/default.nix).
+
 The PlayStation 5 core uses the libretro API header (MIT), Rust, dlmalloc
 and the same fonts. The ZIP includes their notices. The build uses the
 [PS5 RetroArch](https://github.com/mihawk-99/PS5_RetroArch) linker script,

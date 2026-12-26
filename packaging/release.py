@@ -22,6 +22,7 @@ ARCHIVES = (
     "tenchu-android-arm64.apk",
     "tenchu-vita.vpk",
     "tenchu-ps2.zip",
+    "tenchu-ps4.zip",
     "tenchu-ps5.zip",
     "tenchu-dependency-sources.tar.gz",
 )
@@ -95,6 +96,9 @@ def release_notes(root, ref):
         "For **PlayStation 2** homebrew (experimental, Gaisen only), extract `tenchu-ps2.zip` "
         "to a FAT32 USB drive and put your raw Track 1 BIN in `tenchu/gaisen.bin`. "
         "[PS2 setup, emulator paths and controls](docs/ps2.md).\n\n"
+        "For **PlayStation 4** homebrew (experimental, Gaisen only), extract `tenchu-ps4.zip`. "
+        "Use the standalone PKG or the included shadPS4 folder. Supply your own Track 1 BIN. "
+        "[PS4 setup and controls](docs/ps4.md).\n\n"
         "For **PlayStation 5** homebrew, use the experimental Shinobi Gaisen core in "
         "`tenchu-ps5.zip` with PS5 RetroArch. Copy your raw Track 1 as `tenchu.gaisen`. "
         "Tested with the PS5 loader on Linux. Hardware testing is pending. "
@@ -152,9 +156,36 @@ PS2_FILES = CONSOLE_FILES | {
     "tenchu/tenchu.elf", "tenchu/licenses/PS2SDK", "tenchu/licenses/AUTHORS2004.md",
     "tenchu/licenses/COPYING.NEWLIB", "tenchu/licenses/COPYING.LIBGLOSS",
 }
+PS4_FILES = CONSOLE_FILES | {
+    "tenchu/tenchu.pkg", "tenchu/TNCH00004/eboot.bin", "tenchu/TNCH00004/sce_sys/param.sfo",
+    "tenchu/TNCH00004/sce_sys/icon0.png", "tenchu/licenses/musl-COPYRIGHT",
+}
 PS5_FILES = CONSOLE_FILES | {
     "cores/tenchu_libretro.so", "info/tenchu_libretro.info", "tenchu/licenses/libretro-MIT",
 }
+
+
+def verify_ps4(bundle):
+    files = bundle.namelist()
+    if set(files) != PS4_FILES or len(files) != len(PS4_FILES):
+        raise ValueError("Incomplete or unexpected PS4 package contents")
+    content = b"IV0000-TNCH00004_00-TENCHUNATIVE0000"
+    with bundle.open("tenchu/tenchu.pkg") as file:
+        header = file.read(0x80)
+    if not header.startswith(b"\x7fCNT") or header[0x40:0x40 + len(content)] != content:
+        raise ValueError("Wrong PS4 PKG or content ID")
+    sfo = bundle.read("tenchu/TNCH00004/sce_sys/param.sfo")
+    if not sfo.startswith(b"\0PSF") or content + b"\0" not in sfo or b"TNCH00004\0" not in sfo:
+        raise ValueError("Wrong PS4 title ID or SFO")
+    # The SELF header and segment descriptors precede the executable ELF.
+    program = bundle.read("tenchu/TNCH00004/eboot.bin")
+    if (len(program) < 32 or program[:4] != b"\x4f\x15\x3d\x1d"
+            or struct.unpack_from("<Q", program, 16)[0] != len(program)):
+        raise ValueError("Invalid PS4 SELF or size")
+    offset = 32 + 32 * struct.unpack_from("<H", program, 24)[0]
+    if (offset + 64 > len(program) or program[offset:offset + 8] != b"\x7fELF\2\1\1\x09"
+            or struct.unpack_from("<HHI", program, offset + 16) != (0xfe10, 62, 1)):
+        raise ValueError("Expected a PS4 x86-64 executable")
 
 
 def verify_ps5(bundle):
@@ -208,6 +239,8 @@ def metadata(archive, filename):
                 verify_vita(bundle)
             elif archive.name == "tenchu-ps2.zip":
                 verify_ps2(bundle)
+            elif archive.name == "tenchu-ps4.zip":
+                verify_ps4(bundle)
             elif archive.name == "tenchu-ps5.zip":
                 verify_ps5(bundle)
             paths = [n for n in bundle.namelist() if n.count("/") == 1 and n.endswith(f"/{filename}")]

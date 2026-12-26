@@ -971,6 +971,7 @@ impl Application {
         assert!(self.session.title());
         let view = self.view.as_mut().unwrap();
         let session = &mut self.session;
+        session.controls.check_connection();
         let time = &mut CpuFrame::default();
         view.draw(session, time).unwrap();
         let tick = session.game.state().total;

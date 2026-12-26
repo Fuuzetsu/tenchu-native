@@ -275,6 +275,17 @@ impl Controls {
         })
     }
 
+    #[cfg(all(test, target_os = "linux"))]
+    pub(crate) fn check_connection(&mut self) {
+        self.poll(true);
+        assert!(
+            self.backend_available(),
+            "{:?} connection failed: {:?}",
+            self.backend,
+            self.backend_error
+        );
+    }
+
     fn backend_available(&self) -> bool {
         #[cfg(any(target_os = "android", test))]
         if self.android.is_some() {

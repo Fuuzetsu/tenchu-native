@@ -52,6 +52,19 @@ fn motion(state: &Arc<Mutex<State>>, values: [f32; 12]) {
     assert!(state.lock().unwrap().motion(7, JOYSTICK, Some(values)));
 }
 
+#[cfg(target_os = "linux")]
+impl Controls {
+    pub(crate) fn android_test_pad() -> (Self, impl Fn(f32, f32)) {
+        let (controls, state) = pad();
+        (controls, move |hat_y, left_y| {
+            let mut axes = [0.; 12];
+            axes[7] = hat_y;
+            axes[1] = left_y;
+            motion(&state, axes);
+        })
+    }
+}
+
 #[test]
 fn android_controller_buttons_preserve_short_taps_bindings_and_menu_positions() {
     let (mut controls, state) = pad();

@@ -888,6 +888,7 @@ impl Application {
             let rewind_cpu = std::mem::take(&mut self.rewind.cpu).as_secs_f32() * 1000.0;
             timing.rewind += rewind_cpu;
             timing.prepare = (prepare.elapsed().as_secs_f32() * 1000.0 - rewind_cpu).max(0.0);
+            let panel_was_open = self.menu.panel.open;
             let action = view.draw(
                 &mut self.session,
                 &mut self.menu,
@@ -1002,7 +1003,9 @@ impl Application {
                 self.controls.clear();
                 self.paused = false;
             }
-            if !self.menu.panel.open {
+            if !self.menu.panel.open
+                && (panel_was_open || self.controls.editor.open || self.presets.open)
+            {
                 self.controls.close_editor();
                 self.presets.open = false;
             }
@@ -1508,9 +1511,48 @@ impl Application {
         assert!(matches!(self.session.content, Content::Title(_)));
         assert!(self.view.is_some(), "{:?}", self.error);
         self.redraw().unwrap();
+        self.controls.check_connection();
+        self.check_held_movement();
         self.open_room().unwrap();
         self.redraw().unwrap();
         assert!(self.network.as_ref().is_some_and(|room| room.active()));
+    }
+
+    #[cfg(all(test, target_os = "linux"))]
+    fn check_held_movement(&mut self) {
+        use tenchu_core::tenchu2::input::{DOWN, UP};
+
+        self.session.run.sequence = 1;
+        self.session.load_current().unwrap();
+        assert!(matches!(self.session.content, Content::Gameplay(_)));
+        self.redraw().unwrap();
+
+        let (pad, movement) = Controls::android_test_pad();
+        let original = std::mem::replace(&mut self.controls, pad);
+        let frame = |app: &mut Self, expected| {
+            let before = app.session.content.tick();
+            app.last = Instant::now() - std::time::Duration::from_millis(34);
+            app.redraw().unwrap();
+            assert!(app.session.content.tick() > before);
+            assert_eq!(app.session.previous_buttons, expected);
+        };
+        for (hat, stick, expected) in [(-1., 0., UP), (1., 0., DOWN), (0., -1., UP)] {
+            movement(hat, stick);
+            for _ in 0..3 {
+                frame(self, expected);
+            }
+            movement(0., 0.);
+            frame(self, 0);
+        }
+        self.menu.panel.open = true;
+        movement(1., 0.);
+        self.redraw().unwrap();
+        self.menu.back(&mut self.controls, &mut self.presets);
+        frame(self, 0);
+        movement(0., 0.);
+        movement(1., 0.);
+        frame(self, DOWN);
+        self.controls = original;
     }
 
     fn new(

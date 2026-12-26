@@ -32,7 +32,7 @@ fn titles_switch_through_import_and_remembered_disc() {
     });
     app.apply_tenchu2(Event::Close).unwrap();
     assert!(app.frontend_visible());
-    app.frontend_action(Action::Left);
+    app.frontend_action(Action::Right);
     app.tenchu2.path = std::env::var("TENCHU2_DISC").unwrap();
     app.apply_tenchu2(Event::Connect).unwrap();
     assert!(matches!(
@@ -56,13 +56,13 @@ fn titles_switch_through_import_and_remembered_disc() {
         app.frontend.as_ref().unwrap().page,
         crate::frontend::Page::Title
     );
-    app.controls.key(KeyCode::ArrowLeft, true);
-    app.frontend_action(Action::Left);
+    app.controls.key(KeyCode::ArrowRight, true);
+    app.frontend_action(Action::Right);
     assert!(matches!(
         app.native_tenchu2.as_ref().unwrap().playback.content,
         Content::Title(_)
     ));
-    assert!(!app.controls.held(KeyCode::ArrowLeft));
+    assert!(!app.controls.held(KeyCode::ArrowRight));
     assert_eq!(app.campaign.saved.as_ref().unwrap().encode(), gaisen_save);
     assert_eq!(std::fs::read(save).ok(), progress);
     let disc = app.tenchu2.japanese_disc().unwrap().to_owned();

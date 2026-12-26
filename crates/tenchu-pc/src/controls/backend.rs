@@ -181,6 +181,7 @@ pub(super) struct Device {
 
 impl Controls {
     pub(super) fn start_backend(&mut self, kind: Kind) {
+        self.connect_on_poll = false;
         self.controller_history.driver(self.driver_details());
         self.controller_history.devices(self.devices());
         self.stop_rumble();

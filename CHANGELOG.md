@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fixed held D-pad, stick, keyboard and touch inputs cutting out in
+  Tenchu 2 when launched directly or from Return from Darkness.
+- Fixed SDL controllers losing their connection when switching games
+  from a desktop title screen.
+
 ## 0.82.0 — 2026-12-26
 
 - **PlayStation 5** gets an experimental Shinobi Gaisen core for PS5

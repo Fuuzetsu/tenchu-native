@@ -275,6 +275,7 @@ mod tests {
                 match &mut self.current {
                     Current::Gaisen(app) => {
                         assert!(app.view.is_some(), "{:?}", app.error);
+                        app.controls.check_connection();
                         assert_eq!(target, Destination::Gaisen);
                         assert!(
                             app.frontend
@@ -340,6 +341,11 @@ mod tests {
         .map(|file| file.path().unwrap());
         let before = saves.each_ref().map(|p| std::fs::read(p).ok());
         crate::tenchu2::menu::connect(std::env::var_os("TENCHU2_JP_DISC").unwrap().as_ref())?;
+        let mut events = EventLoop::builder()
+            .with_any_thread(true)
+            .build()
+            .map_err(|e| e.to_string())?;
+        crate::startup::chooser::check_dialog(&mut events)?;
         let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
         let app = darkness::Application::new(
             path.clone(),
@@ -347,11 +353,6 @@ mod tests {
             false,
             true,
         )?;
-        let mut events = EventLoop::builder()
-            .with_any_thread(true)
-            .build()
-            .map_err(|e| e.to_string())?;
-        crate::startup::chooser::check_dialog(&mut events)?;
         let mut titles = Titles {
             current: Current::Darkness(Box::new(app)),
             proxy: events.create_proxy(),

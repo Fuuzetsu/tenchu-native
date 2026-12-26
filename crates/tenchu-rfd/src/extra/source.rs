@@ -10,7 +10,9 @@ use tenchu_assets::{
     terrain::AreaMap,
 };
 
+mod population;
 mod terrain;
+pub use population::{Population, gaisen_population, tenchu2_population};
 pub use terrain::{gaisen_surfaces, tenchu2_surfaces};
 
 pub struct GaisenMap {

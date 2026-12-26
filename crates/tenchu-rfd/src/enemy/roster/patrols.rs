@@ -1,6 +1,7 @@
 //! Bind the two possible patrol scripts for each placement before
 //! starting the roster. The archive always reads whole sectors.
 use crate::host::{Host, Memory};
+use crate::{enemy::target::Command, extra::Actor};
 use bytemuck::{Pod, Zeroable, bytes_of};
 use tenchu_assets::{
     ReadAt, Result,
@@ -9,6 +10,50 @@ use tenchu_assets::{
         mission::{Guard, Patrols},
     },
 };
+
+fn extra_script(actor: &Actor) -> Vec<Command> {
+    if actor.patrol.is_empty() {
+        return Vec::new();
+    }
+    let mut script = Vec::new();
+    for point in &actor.patrol {
+        script.push(Command {
+            action: 5,
+            flags: 1,
+            x: (point.position[0] / 10.).round() as i16,
+            z: (point.position[1] / 10.).round() as i16,
+            ..Default::default()
+        });
+        if point.turn != 0 {
+            for _ in 0..if point.turn == 2 { 2 } else { 1 } {
+                script.push(Command {
+                    action: if point.turn == -1 { 4 } else { 3 },
+                    ..Default::default()
+                });
+            }
+        }
+        if point.wait != 0 {
+            script.push(Command {
+                action: 1,
+                frames: point.wait as i16,
+                ..Default::default()
+            });
+        }
+    }
+    script.push(Command {
+        action: 5,
+        flags: 1,
+        x: (actor.start[0] / 10.).round() as i16,
+        z: (actor.start[2] / 10.).round() as i16,
+        ..Default::default()
+    });
+    script.push(Command {
+        action: 38,
+        flags: 2,
+        ..Default::default()
+    });
+    script
+}
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -61,6 +106,59 @@ fn fixed(ram: &mut Memory<'_>, base: u32, guards: &[Guard]) -> Result<u32> {
 }
 
 impl<S: ReadAt> Host<S> {
+    pub(crate) fn load_extra_patrols(&mut self, ram: &mut Memory<'_>, address: u32) -> Result<()> {
+        let map = self
+            .extra
+            .as_ref()
+            .ok_or("Missing extra-stage patrols")?
+            .map
+            .clone();
+        let scripts: Vec<_> = map.actors.iter().map(extra_script).collect();
+        let bytes = 16
+            + 64 * map.actors.len()
+            + scripts
+                .iter()
+                .map(|s| s.len() * size_of::<Command>())
+                .sum::<usize>();
+        let buffer = self.pool.buffer(ram, bytes as u32)?;
+        ram.write(buffer, bytemuck::cast_slice(&[map.actors.len() as u16, 0]))?;
+        let placements = buffer + 16;
+        let mut script_at = placements + map.actors.len() as u32 * 64;
+        for (index, (actor, script)) in map.actors.iter().zip(scripts).enumerate() {
+            let pair = if script.is_empty() {
+                0
+            } else {
+                let pair = self.pool.buffer(ram, 8)?;
+                ram.write(pair, bytes_of(&[script_at, 0]))?;
+                ram.write(script_at, bytemuck::cast_slice(&script))?;
+                script_at += (script.len() * size_of::<Command>()) as u32;
+                pair
+            };
+            let [x, y, z, yaw] = actor.start;
+            let placement = super::Placement {
+                profile: [actor.kind, actor.response],
+                heading: (yaw.to_degrees().rem_euclid(360.)).round() as i16,
+                radius: 1000.,
+                position: [x, y, z, 1.],
+                difficulty: 7,
+                home: [(x / 10.).round() as i16, (z / 10.).round() as i16],
+                scripts: pair,
+                ..Zeroable::zeroed()
+            };
+            ram.write(placements + index as u32 * 64, bytes_of(&placement))?;
+        }
+        ram.write(
+            address,
+            bytes_of(&Bank {
+                buffer,
+                header: buffer,
+                scripts: 0,
+                bindings: 0,
+                placements,
+            }),
+        )
+    }
+
     fn bind_patrols(&mut self, ram: &mut Memory<'_>, bank: &mut Bank, size: u32) -> Result<()> {
         let data = ram.bytes(bank.buffer, size as usize)?;
         let table = Patrols::read(&data)?;

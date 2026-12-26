@@ -27,25 +27,46 @@ impl<S: ReadAt> Session<'_, S> {
                 self.start_scene_load(23, task + 80)?;
             }
             14 => {
-                self.clear_view_boxes()?;
-                self.init_area_loading()?;
-                self.host.terrain.extra_stage(map.void_height());
-                self.put(data::HEIGHT_MAP_SPACING, 20f32)?;
-                self.put(data::MAP_READY, 1u16)?;
-                self.init_stage_mesh(data::AREA_MESHES)?;
-                let device = self.ram.read(data::GRAPHICS_DEVICE)?;
-                crate::model::stage::extra::install(
-                    self.host,
-                    &mut self.ram,
-                    data::AREA_MESHES,
-                    device,
-                    &map,
-                )?;
-                self.put(data::AREA_DRAW_MESHES, data::AREA_MESHES)?;
-                self.init_stage_draw(data::AREA_DRAW_NODES, data::AREA_MESHES, 0)?;
-                self.put(data::DRAW_STAGE_MODEL, call::ANIMATE_STAGE_MODEL)?;
-                self.put(data::STAGE_LOAD_STEP, 1u32)?;
-                return Ok(Some(1));
+                if self.ram.read::<u32>(data::STAGE_LOAD_STEP)? == 0 {
+                    self.clear_view_boxes()?;
+                    self.init_area_loading()?;
+                    self.host.terrain.extra_stage(map.void_height());
+                    self.put(data::HEIGHT_MAP_SPACING, 20f32)?;
+                    self.put(data::MAP_READY, 1u16)?;
+                    self.init_stage_mesh(data::AREA_MESHES)?;
+                    let device = self.ram.read(data::GRAPHICS_DEVICE)?;
+                    crate::model::stage::extra::install(
+                        self.host,
+                        &mut self.ram,
+                        data::AREA_MESHES,
+                        device,
+                        &map,
+                    )?;
+                    self.put(data::AREA_DRAW_MESHES, data::AREA_MESHES)?;
+                    self.init_stage_draw(data::AREA_DRAW_NODES, data::AREA_MESHES, 0)?;
+                    self.put(data::DRAW_STAGE_MODEL, call::ANIMATE_STAGE_MODEL)?;
+                    self.put(data::STAGE_LOAD_STEP, 1u32)?;
+                    self.put(data::CAMERA_STEP, 0u8)?;
+                }
+                return self.with_frame(16, |this, actors| {
+                    this.put(
+                        actors,
+                        [
+                            u32::from(this.ram.read::<u16>(data::MISSION_STATS + 16)?),
+                            u32::from(this.ram.read::<u16>(data::MISSION_STATS + 44)?),
+                            this.ram.read::<u32>(data::GAME_FLAGS)? & 0x4000000,
+                        ],
+                    )?;
+                    let ready = crate::camera::load(
+                        this.host,
+                        &mut this.ram,
+                        data::CAMERA_STEP,
+                        data::MAP_READY,
+                        u32::from(crate::extra::STAGE),
+                        actors,
+                    )?;
+                    Ok(Some(ready))
+                });
             }
             15 => {
                 let result = self.request(
@@ -76,6 +97,8 @@ impl<S: ReadAt> Session<'_, S> {
                 self.set_stage_active(1)?;
                 self.set_environment(0)?;
                 self.start_item_manager()?;
+                self.init_enemies(i32::from(crate::extra::STAGE))?;
+                self.start_stage_animals(i32::from(crate::extra::STAGE))?;
                 self.create_blood_marks()?;
                 self.create_burning_manager()?;
                 self.init_puppets()?;

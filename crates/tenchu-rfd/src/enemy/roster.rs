@@ -75,7 +75,16 @@ impl<S> Host<S> {
         ram.write(setup.pending, &[0; 4])?;
         let rosters = &self.files.objectives.rosters;
         ram.write(setup.counts, cast_slice(&rosters.story))?;
-        let count = rosters.count(setup.stage, setup.hero as u16, setup.layout as u16)?;
+        let count = if setup.stage == u32::from(crate::extra::STAGE) {
+            self.extra
+                .as_ref()
+                .ok_or("Missing extra-stage roster")?
+                .map
+                .actors
+                .len() as u32
+        } else {
+            rosters.count(setup.stage, setup.hero as u16, setup.layout as u16)?
+        };
         if let Some(challenge) = &mut self.tools.challenge {
             challenge.apply(ram, setup.placements, count, setup.stage)?;
         }

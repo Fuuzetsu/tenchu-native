@@ -1,4 +1,5 @@
 use tenchu_assets::{Result, disc::Disc};
+mod actors;
 mod maps;
 
 #[test]
@@ -21,7 +22,9 @@ fn native_extra_stage_uses_rfd_player_and_collision() -> Result<()> {
                 texture: String::new(),
             })
             .to_vec(),
+        animals: Vec::new(),
         texture_groups: Vec::new(),
+        actors: Vec::new(),
     };
     let mut game = Game::open(disc("TENCHU_RFD_DISC")?, None, Box::new(EndMovies))?;
     game.advance_to_title()?;

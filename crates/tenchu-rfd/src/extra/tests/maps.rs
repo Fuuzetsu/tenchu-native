@@ -14,6 +14,7 @@ fn launch(map: Prepared) -> Result<()> {
     let name = map.name.clone();
     let start = map.start;
     let faces = map.surfaces.len();
+    let actors = map.actors.len();
     let mut game = Game::open(
         disc("TENCHU_RFD_DISC")?,
         None,
@@ -29,8 +30,14 @@ fn launch(map: Prepared) -> Result<()> {
             ..Default::default()
         },
     )?;
+    assert_eq!(
+        game.runtime.memory().read::<u16>(2_586_640 + 704)?,
+        actors as u16,
+        "{name}: roster was not allocated"
+    );
     for _ in 0..60 {
-        game.tick([Some(Pad::default()), None, None, None])?;
+        game.tick([Some(Pad::default()), None, None, None])
+            .map_err(|e| format!("{name}: {e}"))?;
     }
     let p = game.state().players[0];
     eprintln!(
@@ -54,8 +61,8 @@ fn launch(map: Prepared) -> Result<()> {
 }
 
 #[test]
-#[ignore = "requires T1 and RFD discs; isolated floor conversion, not complete missions"]
-fn gaisen_floors_launch_in_native_rfd_for_every_map() -> Result<()> {
+#[ignore = "requires T1 and RFD discs; isolated floor/roster conversion, not complete missions"]
+fn gaisen_floors_and_rosters_launch_in_native_rfd_for_every_layout() -> Result<()> {
     let game = GameAssets::open(disc("TENCHU_DISC")?)?;
     let mut failures = Vec::new();
     for stage in game.stages()? {
@@ -84,19 +91,33 @@ fn gaisen_floors_launch_in_native_rfd_for_every_map() -> Result<()> {
         }
         let p = start.map(|v| v as f32 / 10.);
         eprintln!("T1 {} authored scene start {start:?}", stage.id);
-        let result = launch(Prepared {
-            name: format!("T1 {} {} floor fixture", stage.id, stage.name),
-            start: [
-                p[0],
-                p[1],
-                p[2],
-                facing as f32 * std::f32::consts::TAU / 4096.,
-            ],
-            surfaces: source::gaisen_surfaces(&map.terrain, "")?,
-            texture_groups: Vec::new(),
-        });
-        if let Err(e) = result {
-            failures.push(e);
+        for variant in 1..=3 {
+            let layout = tenchu_assets::stage::Layout::load(&game, &stage, variant)?;
+            let population = source::gaisen_population(&layout)?;
+            assert!(population.special.is_empty());
+            assert_eq!(
+                population.actors.len() + population.animals.len(),
+                layout.enemies.len()
+            );
+            let result = launch(Prepared {
+                name: format!(
+                    "T1 {} {} layout {variant} floor/roster fixture",
+                    stage.id, stage.name
+                ),
+                start: [
+                    p[0],
+                    p[1],
+                    p[2],
+                    facing as f32 * std::f32::consts::TAU / 4096.,
+                ],
+                surfaces: source::gaisen_surfaces(&map.terrain, "")?,
+                animals: population.animals,
+                texture_groups: Vec::new(),
+                actors: population.actors,
+            });
+            if let Err(e) = result {
+                failures.push(e);
+            }
         }
     }
     if !failures.is_empty() {
@@ -106,13 +127,25 @@ fn gaisen_floors_launch_in_native_rfd_for_every_map() -> Result<()> {
 }
 
 #[test]
-#[ignore = "requires T2 and RFD discs; isolated floor conversion, not complete missions"]
-fn tenchu2_floors_launch_in_native_rfd_for_every_map_variant() -> Result<()> {
+#[ignore = "requires T2 and RFD discs; isolated floor/roster conversion, not complete missions"]
+fn tenchu2_floors_and_rosters_launch_in_native_rfd_for_every_map_variant() -> Result<()> {
     let disc = disc("TENCHU2_DISC")?;
+    let registry = tenchu_assets::tenchu2::registry::Registry::load(&disc)?;
     let mut failures = Vec::new();
     for layout in Layout::available(&disc)? {
         let map = source::tenchu2_gameplay(&disc, &layout)?;
         let p = layout.start.map(|v| v as f32 / 10.);
+        let population = source::tenchu2_population(&layout, &registry)?;
+        assert_eq!(
+            population.actors.len() + population.animals.len() + population.special.len(),
+            layout.actors.len()
+        );
+        for special in &population.special {
+            eprintln!(
+                "T2 sequence {} special actor retained separately: {special:?}",
+                layout.sequence
+            );
+        }
         let result = launch(Prepared {
             name: format!(
                 "T2 sequence {} map {} floor fixture",
@@ -125,7 +158,9 @@ fn tenchu2_floors_launch_in_native_rfd_for_every_map_variant() -> Result<()> {
                 f32::from(layout.facing) * std::f32::consts::TAU / 4096.,
             ],
             surfaces: source::tenchu2_surfaces(&map.collision, ""),
+            animals: population.animals,
             texture_groups: Vec::new(),
+            actors: population.actors,
         });
         if let Err(e) = result {
             failures.push(e);

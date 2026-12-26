@@ -26,6 +26,7 @@ pub struct Resources {
     training: [List; 2],
     multiplayer: Vec<List>,
     characters: BTreeMap<u32, List>,
+    actors: Vec<List>,
     pub swap: [[List; 2]; 2],
     pub pairs: [[i16; 2]; 6],
     pause: Vec<u32>,
@@ -123,6 +124,37 @@ impl Resources {
             }
             slots.sort_unstable();
         }
+        let actors = profiles
+            .directory
+            .iter()
+            .enumerate()
+            .map(|(id, address)| {
+                let actor = &profiles.actors[address];
+                let mut slots = vec![[u16::from(actor.identity[1]), 0]];
+                if let Some(profile) = crate::darkness::waves::PROFILES
+                    .iter()
+                    .find(|p| usize::from(p.kind) == id)
+                {
+                    for &slot in profile.slots {
+                        if !slots.iter().any(|v| v[0] == slot) {
+                            slots.push([slot, 0]);
+                        }
+                    }
+                }
+                for row in profiles.animations[&actor.animations].chunks_exact(6) {
+                    let bank = u16_le(row, 2)?;
+                    if matches!(bank, 84..=90 | 101) || slots.iter().any(|v| v[0] == bank) {
+                        continue;
+                    }
+                    if usize::from(bank) >= MODEL_SLOTS {
+                        return Err("Invalid RFD actor motion bank".into());
+                    }
+                    slots.push([bank, BORROWED_MOTION]);
+                }
+                slots.sort_unstable();
+                Ok(slots)
+            })
+            .collect::<Result<Vec<_>>>()?;
         let sounds = slice(data, data_offset(0x4db398)?, 93)?.try_into().unwrap();
         Ok(Self {
             catalog: Models::read(data)?,
@@ -135,6 +167,7 @@ impl Resources {
             sounds,
             pairs,
             characters,
+            actors,
             pause,
             multiplayer,
         })
@@ -154,6 +187,12 @@ impl Resources {
         self.characters
             .get(&character)
             .unwrap_or(&self.characters[&0])
+    }
+
+    pub fn actor(&self, kind: u8) -> Result<&List> {
+        self.actors
+            .get(usize::from(kind))
+            .ok_or_else(|| "Invalid RFD actor resource type".into())
     }
 
     pub fn multiplayer(&self, stage: u32) -> Result<&List> {

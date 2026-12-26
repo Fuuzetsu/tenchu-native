@@ -86,7 +86,19 @@ impl Animals {
         routes: &Routes,
         [stage, layout, callback, _]: [u32; 4],
     ) -> Result<u32> {
-        for spawn in routes.stage(stage, layout != 0) {
+        self.start_custom(ram, tasks, pool, routes.stage(stage, layout != 0), callback)?;
+        Ok(0)
+    }
+
+    pub(crate) fn start_custom(
+        &mut self,
+        ram: &mut Memory<'_>,
+        tasks: &mut Tasks,
+        pool: &mut Pool,
+        spawns: &[tenchu_assets::darkness::animals::Spawn],
+        callback: u32,
+    ) -> Result<()> {
+        for spawn in spawns {
             let id = tasks.schedule(
                 ram,
                 pool,
@@ -101,7 +113,7 @@ impl Animals {
             )?;
             self.tasks.insert(id, Animal::new(spawn.clone()));
         }
-        Ok(0)
+        Ok(())
     }
 
     pub(crate) fn beetle(&self) -> Option<Vec3> {

@@ -777,6 +777,21 @@ impl<S: ReadAt> Host<S> {
                 );
             }
             op::StartAnimals => {
+                if a == u32::from(crate::extra::STAGE) {
+                    let map = &self
+                        .extra
+                        .as_ref()
+                        .ok_or("Missing extra-stage animals")?
+                        .map;
+                    let spawns = map
+                        .animals
+                        .iter()
+                        .map(|a| a.spawn(&self.files.animals))
+                        .collect::<Result<Vec<_>>>()?;
+                    self.animals
+                        .start_custom(ram, &mut self.tasks, &mut self.pool, &spawns, c)?;
+                    return Ok(0);
+                }
                 return self.animals.start(
                     ram,
                     &mut self.tasks,

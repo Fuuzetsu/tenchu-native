@@ -91,6 +91,13 @@ impl Animals {
         };
         &self.stages[index]
     }
+
+    pub fn template(&self, kind: Kind) -> Option<&Spawn> {
+        self.stages
+            .iter()
+            .flatten()
+            .find(|spawn| spawn.kind == kind)
+    }
 }
 
 fn route(data: &[u8], start: usize) -> Result<Vec<Command>> {

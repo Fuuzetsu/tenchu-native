@@ -17,10 +17,32 @@ pub struct Prepared {
     pub surfaces: Vec<Surface>,
     /// Texture containers from the user's RFD disc.
     pub texture_groups: Vec<String>,
+    pub actors: Vec<super::Actor>,
+    pub animals: Vec<super::Animal>,
 }
 
 impl Prepared {
     pub(crate) fn validate(&self) -> Result<()> {
+        if self.actors.len() > 120 || self.animals.len() > 40 {
+            return Err("Too many extra-stage actors".into());
+        }
+        let mut slots = std::collections::BTreeSet::new();
+        for actor in &self.actors {
+            actor.validate()?;
+            if !slots.insert(actor.source_slot) {
+                return Err("Duplicate extra-stage source actor slot".into());
+            }
+        }
+        for animal in &self.animals {
+            if !slots.insert(animal.source_slot)
+                || !animal
+                    .start
+                    .iter()
+                    .all(|v| v.is_finite() && v.abs() <= 300_000.)
+            {
+                return Err("Invalid extra-stage animal placement".into());
+            }
+        }
         if self.name.is_empty() || !self.start.iter().all(|v| v.is_finite()) {
             return Err("Invalid extra-stage name or start".into());
         }

@@ -11,6 +11,19 @@ impl<S: ReadAt> Loader<'_, '_, S> {
                 active.merged.clear();
                 self.host.files.rig.styles[0].prepare(None);
                 active.add_fighter(self.host.files.resources.fighter(self.src.models.layout));
+                let map = &self
+                    .host
+                    .extra
+                    .as_ref()
+                    .ok_or("Missing extra-stage map")?
+                    .map;
+                for actor in &map.actors {
+                    active.add_fighter(self.host.files.resources.actor(actor.kind)?);
+                }
+                for animal in &map.animals {
+                    let spawn = animal.spawn(&self.host.files.animals)?;
+                    active.add_fighter(&[[u16::from(spawn.model), 0]]);
+                }
                 self.load.phase = 1;
             }
             1 => {

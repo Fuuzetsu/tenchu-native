@@ -61,6 +61,29 @@ not ordinary-play verification or complete missions. Gaisen fixture entry
 positions follow the opening CAD's final explicit hero placement; Cross the
 Checkpoint's boot position is outside its intended walkable floor.
 
+The native extra-stage actor path uses RFD's existing roster, model loader,
+response dispatch, patrol interpreter and ambient-animal tasks. Its placement
+and command encoding follows `enemy_data.h`, `enemy_command.cpp`,
+`enemy_spawn.cpp` and `enemy_responses.cpp` in the read-only
+`tenchu-3-decomp` at `f01592e`. No reference repository was modified.
+Actor resource requests use DEFAULT.XBE profiles and animation-bank references;
+weapon dependencies reuse the verified RFD custom-wave lists. Unlike the
+playable-fighter lookup, the actor lookup rejects unknown type IDs.
+
+`extra/source/population.rs` records explicit remake choices, not original
+character identities: T1/T2 source slots and kinds remain separate from the
+selected RFD actor/response IDs. The choices use the local RFD model catalog,
+T1 `game_types.h` in `78c1d9725` and T2's disc-backed actor registry. The
+names and source roles still need visual review as part of complete missions.
+Authored patrol points reuse `tenchu-core/src/actor/patrol.rs` and
+`tenchu-core/src/tenchu2/ai/patrol.rs` as references; each route returns home.
+T2 source pauses use 30 Hz ticks and native RFD pauses use 60 Hz ticks.
+Cat/rodent replacements use templates from RFD's own animal tables. T2 shark
+and chicken records are retained separately as unresolved special actors;
+they must be implemented before a completed mission can be offered.
+The expanded map fixtures check native resource loading, floor contact and
+roster allocation, and remain distinct from playable-mission validation.
+
 ## PlayStation 2 (2026-12-26)
 
 The PS2 frontend shares the Vita port's mission flow, original game

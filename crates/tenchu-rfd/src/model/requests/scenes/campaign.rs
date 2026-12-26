@@ -114,6 +114,7 @@ impl<S: ReadAt> Loader<'_, '_, S> {
             17..=19 => self.load.phase += 1,
             20 => {
                 if stage == u32::from(crate::extra::STAGE) {
+                    self.host.load_extra_patrols(self.ram, s.enemies)?;
                     self.load.phase = 21;
                     return Ok(false);
                 }

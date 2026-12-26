@@ -157,10 +157,14 @@ pub(crate) fn load(
     let (handle, offset, size) = match current {
         0..=2 => (
             &mut banks.event,
-            *data
-                .events
-                .get(stage as usize)
-                .ok_or("RFD camera stage out of range")?,
+            if stage == u32::from(crate::extra::STAGE) {
+                -1
+            } else {
+                *data
+                    .events
+                    .get(stage as usize)
+                    .ok_or("RFD camera stage out of range")?
+            },
             0x1800,
         ),
         3..=5 => (&mut banks.players[2], data.shots[3], 0x3000),

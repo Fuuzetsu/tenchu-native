@@ -3,7 +3,7 @@
 use crate::extra::{Actor, Animal, Waypoint};
 use tenchu_assets::{Result, darkness::animals::Kind, stage, tenchu2};
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Population {
     pub actors: Vec<Actor>,
     pub animals: Vec<Animal>,
@@ -69,13 +69,17 @@ fn gaisen(kind: i16) -> Result<Replacement> {
 }
 
 fn tenchu2(actor: &tenchu2::registry::Actor) -> Result<Replacement> {
-    let weapon = actor.weapon as u16 >> 12;
+    tenchu2_model(&actor.model, actor.weapon)
+}
+
+fn tenchu2_model(model: &str, weapon: i16) -> Result<Replacement> {
+    let weapon = weapon as u16 >> 12;
     let samurai = match weapon {
         4 => (47, 24),
         2 => (48, 25),
         _ => (46, 23),
     };
-    let pair = match actor.model.as_str() {
+    let pair = match model {
         "rikimaru" | "rikia" | "riki2" | "rikia2" | "riki3" | "rikia3" => (0, 55),
         "ayame" | "ayamea" => (1, 56),
         "tatumaru" | "tatu2" | "tatu2_m" | "tatua" | "tatua_m" => (24, 7),
@@ -132,10 +136,7 @@ fn tenchu2(actor: &tenchu2::registry::Actor) -> Result<Replacement> {
         "urano" => (44, 16),
         "yorojyu" => (4, 2),
         _ => {
-            return Err(format!(
-                "Unmapped T2 actor {} ({})",
-                actor.kind, actor.model
-            ));
+            return Err(format!("Unmapped T2 actor model {model}"));
         }
     };
     Ok(Replacement::Actor(pair.0, pair.1))
@@ -172,6 +173,100 @@ impl Population {
 fn start(position: [i32; 3], yaw: i16) -> [f32; 4] {
     let [x, y, z] = position.map(|v| v as f32 / 10.);
     [x, y, z, f32::from(yaw) * std::f32::consts::TAU / 4096.]
+}
+
+/// Scene model IDs belong to EVENT.BIN, not to the gameplay actor directory.
+/// Keep unsupported props and animal rigs explicit for their separate adapters.
+pub fn tenchu2_scene_population(
+    resources: &tenchu2::story::Resources,
+    registry: &tenchu2::registry::Registry,
+) -> Result<Population> {
+    let mut population = Population::default();
+    for (slot, animation) in resources.script.actors.iter().enumerate() {
+        let Some(model) = resources.models.get(&animation.model) else {
+            population
+                .special
+                .push((slot, animation.model, "scene effect".into()));
+            continue;
+        };
+        let name = model.name.to_ascii_lowercase();
+        if !(0..106).contains(&animation.model)
+            || model.parts.len() < 15
+            || matches!(
+                name.as_str(),
+                "cat"
+                    | "crow"
+                    | "horse"
+                    | "horse2"
+                    | "inu"
+                    | "kaeru"
+                    | "kamadoma"
+                    | "kuma"
+                    | "kutinawa"
+                    | "namekuzi"
+                    | "ninken"
+                    | "ninnbato"
+                    | "niwatori"
+                    | "onb_kiku"
+                    | "same"
+                    | "saru"
+                    | "taka"
+                    | "tora"
+                    | "wolf"
+                    | "yuki"
+            )
+        {
+            population
+                .special
+                .push((slot, animation.model, model.name.clone()));
+            continue;
+        }
+        let alias = match name.as_str() {
+            "busi2b" => "busi2",
+            "eki2" | "eki3" => "eki1",
+            "genbu2" => "genbu",
+            "hannya2" => "hannya",
+            "kagami3" => "kagami",
+            "ko_ayame" => "ayame",
+            "mati_o2" | "mati_o3" => "mati_o",
+            "motohid2" => "motohide",
+            "mura2" | "mura3" | "murab" | "murac" => "mura1",
+            "toda2" => "toda",
+            "zikei2" | "zikei3" => "zikei",
+            other => other,
+        };
+        let weapon = registry
+            .actors
+            .iter()
+            .find(|actor| actor.model.eq_ignore_ascii_case(alias))
+            .map_or(0, |actor| actor.weapon);
+        let replacement = match alias {
+            "jyubee" | "seki" => Replacement::Actor(4, 2),
+            "kiku" => Replacement::Actor(3, 2),
+            "matushin" | "matushi2" | "matushi3" => Replacement::Actor(5, 2),
+            "kamisi1" | "kamisi2" => Replacement::Actor(18, 2),
+            "mati_m" => Replacement::Actor(7, 2),
+            _ => match tenchu2_model(alias, weapon) {
+                Ok(replacement) => replacement,
+                Err(_) => {
+                    population
+                        .special
+                        .push((slot, animation.model, model.name.clone()));
+                    continue;
+                }
+            },
+        };
+        let height = tenchu_core::motion::Pose::new(&model.parts)?.root_height();
+        let [x, y, z] = animation.origin;
+        population.insert(
+            slot,
+            animation.model,
+            start([x, y - i32::from(height), z], 0),
+            Vec::new(),
+            replacement,
+        );
+    }
+    Ok(population)
 }
 
 pub fn gaisen_population(layout: &stage::Layout) -> Result<Population> {

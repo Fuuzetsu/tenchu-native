@@ -65,39 +65,11 @@ impl Subtitles {
         graphics: &mut Graphics,
         ram: &mut Memory<'_>,
         game: &tenchu_core::game::Game,
-        mut device: Device,
+        device: Device,
         paused: bool,
     ) -> Result<()> {
         self.update(graphics, ram, game)?;
-        device.viewport = [0, 0, 640, 480];
-        device.target = 0;
-        for (id, value) in [
-            (64, 0),
-            (143, 0),
-            (59, 1),
-            (60, 1),
-            (147, 0),
-            (62, 0x302),
-            (63, 0x303),
-            (74, 0x8006),
-        ] {
-            device.render[id] = value;
-        }
-        for (id, value) in [(16, 6), (18, 2), (19, 0), (12, 4), (14, 2), (15, 0)] {
-            device.stage[0][id] = value;
-        }
-        // Keep pause UI above the held scene; gameplay gauges are not part of
-        // the authored shot. Native drawing and its queue flush have finished.
-        let ui = graphics
-            .frame
-            .commands
-            .iter()
-            .position(|c| matches!(c, super::Command::Draw(d) if d.queue_slot.is_some()))
-            .unwrap_or(graphics.frame.commands.len());
-        let mut menu = graphics.frame.commands.split_off(ui);
-        if !paused {
-            menu.retain(|c| !matches!(c, super::Command::Draw(d) if d.queue_slot.is_some()));
-        }
+        let (mut device, mut menu) = begin(graphics, device, paused);
         for &(_, color) in &game.effects.fades {
             rectangle(
                 graphics,
@@ -130,6 +102,78 @@ impl Subtitles {
         graphics.frame.commands.append(&mut menu);
         Ok(())
     }
+}
+
+fn begin(
+    graphics: &mut Graphics,
+    mut device: Device,
+    paused: bool,
+) -> (Device, Vec<super::Command>) {
+    device.viewport = [0, 0, 640, 480];
+    device.target = 0;
+    for (id, value) in [
+        (64, 0),
+        (143, 0),
+        (59, 1),
+        (60, 1),
+        (147, 0),
+        (62, 0x302),
+        (63, 0x303),
+        (74, 0x8006),
+    ] {
+        device.render[id] = value;
+    }
+    for (id, value) in [(16, 6), (18, 2), (19, 0), (12, 4), (14, 2), (15, 0)] {
+        device.stage[0][id] = value;
+    }
+    // Keep pause UI above the held scene; gameplay gauges are not part of
+    // the authored shot. Native drawing and its queue flush have finished.
+    let ui = graphics
+        .frame
+        .commands
+        .iter()
+        .position(|c| matches!(c, super::Command::Draw(d) if d.queue_slot.is_some()))
+        .unwrap_or(graphics.frame.commands.len());
+    let mut menu = graphics.frame.commands.split_off(ui);
+    if !paused {
+        menu.retain(|c| !matches!(c, super::Command::Draw(d) if d.queue_slot.is_some()));
+    }
+    (device, menu)
+}
+
+pub(crate) fn tenchu2(
+    graphics: &mut Graphics,
+    device: Device,
+    frame: &tenchu_core::tenchu2::story::PresentationFrame,
+    paused: bool,
+) {
+    let (mut device, mut menu) = begin(graphics, device, paused);
+    for overlay in frame.overlays.iter().rev() {
+        let [r, g, b] = overlay.rgb.map(|v| v.clamp(0, 255) as u32);
+        device.render[74] = if overlay.subtract { 0x800b } else { 0x8006 };
+        rectangle(
+            graphics,
+            &mut device,
+            [0., 0., 640., 480.],
+            0xff000000 | (r << 16) | (g << 8) | b,
+            true,
+            false,
+        );
+    }
+    device.render[74] = 0x8006;
+    let edge = 104. + f32::from(frame.letterbox_offset);
+    for centre in [-edge, edge] {
+        let y = (120. + centre) * 2.;
+        rectangle(
+            graphics,
+            &mut device,
+            [0., y - 32., 640., y + 32.],
+            0xff000000,
+            false,
+            true,
+        );
+    }
+    graphics.frame.commands.append(&mut menu);
 }
 
 fn rectangle(

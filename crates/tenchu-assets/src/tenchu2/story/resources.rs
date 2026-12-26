@@ -9,12 +9,14 @@ use crate::{
 };
 use std::collections::BTreeMap;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Model {
     pub name: String,
     pub parts: Vec<Part>,
     pub vram: Vram,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Resources {
     pub edition: Edition,
     pub area: usize,
@@ -30,12 +32,14 @@ pub struct Resources {
     pub pictures: Vec<Picture>,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Sprite {
     pub name: String,
     pub size: i16,
     pub texture: Option<(Vram, crate::texture::Image)>,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Picture {
     pub size: [u16; 2],
     pub rgba: Vec<u8>,
@@ -63,6 +67,7 @@ impl Picture {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Attachment {
     pub actor: usize,
     pub slot: usize,

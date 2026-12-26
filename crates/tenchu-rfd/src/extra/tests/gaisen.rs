@@ -89,6 +89,12 @@ fn native_gaisen_director_runs_all_hero_openings() -> Result<()> {
                         game.state()
                     ));
                 };
+                if director.presenting
+                    && director.source.tick > 1
+                    && director.source.tick.is_multiple_of(30)
+                {
+                    super::assert_scene_view(&game, director.source.camera.position.to_array());
+                }
                 if director.source.tick > 1
                     && !director.presenting
                     && !director.source.cinematic.active

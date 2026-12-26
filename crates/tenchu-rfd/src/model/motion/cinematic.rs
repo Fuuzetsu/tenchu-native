@@ -221,47 +221,110 @@ pub(crate) fn apply(
         if !sample_native(ram, resources, actor, 0, 0., &mut state, bones)? {
             return Err("Missing native reference pose for scene choreography".into());
         }
-        let (native, mut frame) = skeleton(ram, mesh, bones)?;
-        let matrices = source_pose.matrices(&source.math, Default::default());
-        if matrices.len() < 15 {
-            return Err("Nonhuman source scene actor needs a separate replacement".into());
-        }
-        let pose = std::array::from_fn(|i| {
-            let rows = matrices[i]
-                .rotation
-                .map(|r| r.map(|v| f32::from(v) / 4096.));
-            Quat::from_mat3(&Mat3::from_cols_array_2d(&rows).transpose()).normalize()
-        });
-        let rotations = crate::retarget::local_rotations(&native, &frame, pose);
-        frame.translations = native.translations;
-        frame.rotations = rotations.map(|q| {
-            let [x, y, z, w] = q.map(|v| f32::from(v) / 30000.);
-            [-x, y, -z, w]
-        });
-        let worlds = crate::retarget::world_transforms(&native, &frame);
-        let skeleton = ram.read::<u32>(mesh + 0x938)?;
-        for (i, bone) in bones.iter_mut().enumerate() {
-            let d: Description = ram.read(skeleton + i as u32 * 224)?;
-            let joint = d.joint as usize;
-            if joint == 20 {
-                pelvis = i;
-            }
-            bone.rotation = unpack(rotations[joint]);
-            let [x, y, z] = frame.translations[joint];
-            bone.position = [x, -y, z, 0.].map(|v| (v * 32.) as i16);
-            bone.transform = flip_y(worlds[joint].to_cols_array_2d());
-        }
-        let height = Mat4::from_cols_array(&native.inverse_bind[20])
-            .inverse()
-            .w_axis
-            .y;
-        let source_height = f32::from(source_pose.root_height());
-        if source_height == 0. {
-            return Err("Source cinematic actor has no pelvis height".into());
-        }
-        target[1] = -(source_pose.translation[0].y as f32) * height / source_height;
+        (pelvis, target[1]) = retarget_source(
+            ram,
+            mesh,
+            bones,
+            source_pose,
+            &source.math,
+            std::array::from_fn(|i| i),
+        )?;
         Sample::Choreography(original.motion.action)
     };
+    finish(ram, rig, actor, mesh, bones, pelvis, target)?;
+    Ok(sample)
+}
+
+fn retarget_source(
+    ram: &Memory<'_>,
+    mesh: u32,
+    bones: &mut [Bone],
+    source_pose: &tenchu_core::motion::Pose,
+    math: &tenchu_core::math::Math,
+    indices: [usize; 15],
+) -> Result<(usize, f32)> {
+    let (native, mut frame) = skeleton(ram, mesh, bones)?;
+    let matrices = source_pose.matrices(math, Default::default());
+    if indices.iter().any(|&i| i >= matrices.len()) {
+        return Err("Nonhuman source scene actor needs a separate replacement".into());
+    }
+    let pose = std::array::from_fn(|i| {
+        let rows = matrices[indices[i]]
+            .rotation
+            .map(|r| r.map(|v| f32::from(v) / 4096.));
+        Quat::from_mat3(&Mat3::from_cols_array_2d(&rows).transpose()).normalize()
+    });
+    let rotations = crate::retarget::local_rotations(&native, &frame, pose);
+    frame.translations = native.translations;
+    frame.rotations = rotations.map(|q| {
+        let [x, y, z, w] = q.map(|v| f32::from(v) / 30000.);
+        [-x, y, -z, w]
+    });
+    let worlds = crate::retarget::world_transforms(&native, &frame);
+    let mut pelvis = 0;
+    let skeleton = ram.read::<u32>(mesh + 0x938)?;
+    for (i, bone) in bones.iter_mut().enumerate() {
+        let d: Description = ram.read(skeleton + i as u32 * 224)?;
+        let joint = d.joint as usize;
+        if joint == 20 {
+            pelvis = i;
+        }
+        bone.rotation = unpack(rotations[joint]);
+        let [x, y, z] = frame.translations[joint];
+        bone.position = [x, -y, z, 0.].map(|v| (v * 32.) as i16);
+        bone.transform = flip_y(worlds[joint].to_cols_array_2d());
+    }
+    let height = Mat4::from_cols_array(&native.inverse_bind[20])
+        .inverse()
+        .w_axis
+        .y;
+    let source_height = f32::from(source_pose.root_height());
+    if source_height == 0. {
+        return Err("Source cinematic actor has no pelvis height".into());
+    }
+    Ok((
+        pelvis,
+        -(source_pose.translation[0].y as f32) * height / source_height,
+    ))
+}
+
+pub(crate) fn tenchu2(
+    ram: &mut Memory<'_>,
+    rig: &Rig,
+    resources: u32,
+    actor: u32,
+    pose: &tenchu_core::motion::Pose,
+    math: &tenchu_core::math::Math,
+) -> Result<()> {
+    let mesh = ram.read::<u32>(actor + 160 + 384)?;
+    let mut state: Playback = ram.read(mesh + 0x1890)?;
+    if state.bones != 31 {
+        return Err("Unsupported native T2 cinematic rig".into());
+    }
+    let mut storage: [Bone; 35] = ram.read(mesh + 0x940)?;
+    let bones = &mut storage[..31];
+    for bone in &mut *bones {
+        bone.adjustment = [0, 0, 0, 30000];
+        bone.blend = 1;
+        bone.translate = 1;
+    }
+    if !sample_native(ram, resources, actor, 0, 0., &mut state, bones)? {
+        return Err("Missing native reference pose for T2 scene".into());
+    }
+    let (pelvis, height) =
+        retarget_source(ram, mesh, bones, pose, math, tenchu_assets::tenchu2::BONES)?;
+    finish(ram, rig, actor, mesh, bones, pelvis, [0., height, 0.])
+}
+
+fn finish(
+    ram: &mut Memory<'_>,
+    rig: &Rig,
+    actor: u32,
+    mesh: u32,
+    bones: &mut [Bone],
+    pelvis: usize,
+    target: [f32; 3],
+) -> Result<()> {
     // The director owns the authored path; native clip locomotion must not
     // add a second horizontal displacement to the same scene actor.
     let delta = Vec3::from_array(target) - Vec3::from_slice(&bones[pelvis].transform[3]);
@@ -271,12 +334,13 @@ pub(crate) fn apply(
         }
     }
     write_pose(ram, mesh, bones)?;
+    let model = actor + 160;
     let world = placement(ram.read(model + 112)?, ram.read(model + 128)?, true);
     ram.write(mesh + 16, bytes_of(&world))?;
     ram.write(model + 288, bytes_of(&step::placement(ram, model, false)?))?;
     local_pose(ram, model, mesh, rig)?;
     bounds_model(ram, model)?;
-    Ok(sample)
+    Ok(())
 }
 
 use super::super::bounds as bounds_model;

@@ -685,6 +685,30 @@ impl View {
         let start = Instant::now();
         let input = self.state.take_egui_input(win);
         let output = self.context.run(input, |ctx| {
+            if session.settings.rfd_subtitles != tenchu_assets::darkness::events::Subtitles::Off
+                && session.game.state().flags & 0x80000000 == 0
+                && let Some(caption) = session.game.extra_tenchu2_caption()
+            {
+                let [x, y, width, height] =
+                    viewport(size, widescreen(&session.game, &session.settings));
+                let scale = ctx.pixels_per_point();
+                let rect = egui::Rect::from_min_size(
+                    egui::pos2(x, y) / scale,
+                    egui::vec2(width, height) / scale,
+                );
+                crate::fonts::paint(
+                    ctx,
+                    rect,
+                    &[crate::fonts::Text {
+                        position: egui::pos2(0., 90.),
+                        text: caption.to_owned(),
+                        color: egui::Color32::WHITE,
+                        size: 14.,
+                        width: 300.,
+                        align: crate::fonts::Align::Center,
+                    }],
+                );
+            }
             session.wave_hud(ctx);
             session.fighter_picker(ctx);
             if session.multiplayer.active() {

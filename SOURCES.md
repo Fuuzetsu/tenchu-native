@@ -219,6 +219,21 @@ scene assets have been exhausted. Native skin, clothing and weapon assets
 remain disc-backed. The full 41-motion CAD inventory uses the read-only
 `tenchu-decomp/tools/motion_catalog.py` parser and supplied local disc data.
 
+The T2 extra-scene bridge reuses the scalar `tenchu2::story::Playback`, source
+motion spline tables, presentation commands and decoded dialogue from the
+supplied disc. Event model identities follow `src/game/event.bin/story_model_names.c`
+and `include/story_resource.h` in the read-only `tenchu-2-decomp` reference
+at `3d23f71`. Scene IDs are distinct from the gameplay actor directory. Humanoid
+choreography uses the shared pose converter, T2's verified joint permutation and
+native RFD meshes and bone lengths. Unmapped props, animals and effects remain
+explicit; the cast inventory is not a finished replacement or visual audit.
+Native scene projection converts the source fixed-point camera, including roll,
+to RFD's render matrices at the presentation boundary. Source scene updates run
+at their nominal rate independently of draw cadence. The mission route owns the
+selected source graph and stops at its mission boundary, requesting each area,
+scene or presentation from the frontend only after native cleanup. No source
+gameplay world or controller runs in the RFD scene bridge.
+
 Full checkpoint replay exposed unordered archive metadata in `Files::capture`:
 restoring a HashMap could reorder the same open containers and their encoded
 directories. The six container types now use an ordered map, preserving their

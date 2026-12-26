@@ -8,7 +8,7 @@ pub use faces::Patch;
 mod commands;
 pub use commands::{Command, EffectKind, TimedCommand};
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Key {
     pub value: [i16; 3],
     pub flags: u16,
@@ -28,6 +28,7 @@ impl Key {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Animation {
     pub model: i16,
     pub texture_model: i16,
@@ -37,6 +38,7 @@ pub struct Animation {
     pub joints: Vec<Vec<Key>>,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Script {
     pub duration: i32,
     pub area: Option<usize>,
@@ -50,13 +52,14 @@ pub struct Script {
     pub audio: [u8; 8],
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct Expression {
     pub frame: i16,
     pub model: i16,
     pub channels: [u8; 2],
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Weapon {
     pub actor: usize,
     pub part: usize,

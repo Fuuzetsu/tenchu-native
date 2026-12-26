@@ -172,6 +172,7 @@ mod events;
 mod extra;
 mod extra_gaisen;
 mod extra_presentation;
+mod extra_tenchu2;
 mod failure;
 mod files;
 mod film;

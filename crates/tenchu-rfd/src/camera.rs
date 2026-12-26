@@ -238,6 +238,11 @@ pub struct PlayerView {
 impl<S: ReadAt> crate::Game<S> {
     /// Display coordinates after shot selection, clipping and orbit controls.
     pub fn player_view(&self) -> Option<PlayerView> {
+        if self.host.extra.as_ref().is_some_and(|extra| {
+            extra.tenchu2.is_some() || extra.gaisen.as_ref().is_some_and(|d| d.presenting)
+        }) {
+            return None;
+        }
         let view = self.host.camera_banks.view?;
         if !self.state.playing()
             || self.state.flags & 0x0400_0000 != 0

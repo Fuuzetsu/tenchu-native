@@ -1,13 +1,13 @@
 use super::Edition;
 use crate::{Result, i16_le, slice, u32_le};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TimedCommand {
     pub frame: i16,
     pub command: Command,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Command {
     Effect {
         kind: EffectKind,
@@ -49,7 +49,7 @@ pub enum Command {
     ClearCaption,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum EffectKind {
     Sparks,
     Blood,

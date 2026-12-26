@@ -71,6 +71,7 @@ impl<S: ReadAt> Session<'_, S> {
     }
 
     pub(super) fn draw_model_frame(&mut self) -> Result<()> {
+        self.sync_extra_views()?;
         self.with_frame(288, |this, frame_base| {
             if (this.ram.read::<u32>(data::DISPLAY_FLAGS)? & 64) != 0 {
                 this.sprintf(

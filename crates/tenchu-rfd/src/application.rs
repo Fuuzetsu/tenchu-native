@@ -95,6 +95,33 @@ impl Viewport {
     }
 }
 
+pub(crate) fn extra_view(
+    ram: &mut Memory<'_>,
+    screens: u32,
+    outputs: [[u32; 2]; 2],
+    source: tenchu_core::math::Matrix,
+    split: bool,
+) -> Result<()> {
+    let mut view = crate::math::IDENTITY;
+    let signs = [1., -1., 1.];
+    for column in 0..3 {
+        for row in 0..3 {
+            view[column][row] =
+                f32::from(source.rotation[row][column]) / 4096. * signs[column] * signs[row];
+        }
+        view[3][column] = source.translation[column] as f32 / 10. * signs[column];
+    }
+    for (i, [matrix, projection]) in outputs.into_iter().enumerate() {
+        let screen = if split { i + 1 } else { 0 };
+        let mut viewport: Viewport = ram.read(screens + (screen * size_of::<Viewport>()) as u32)?;
+        viewport.focal = f32::from(tenchu_core::projection::DISTANCE) * 2.;
+        let (lens, _) = viewport.matrices(if split { 160. } else { 320. });
+        ram.write(matrix, bytes_of(&view))?;
+        ram.write(projection, bytes_of(&lens))?;
+    }
+    Ok(())
+}
+
 impl Application {
     fn views(&self, ram: &mut Memory<'_>, split: bool) -> Result<()> {
         let half = if split { 160. } else { 320. };
@@ -231,12 +258,24 @@ impl<S: ReadAt> Game<S> {
         self.runtime.extra_presentation(&mut self.host)?;
         let state = self.host.inspect(&self.runtime.memory())?;
         self.host.audio.mix_tick(&self.host.files, &state)?;
-        if let Some(extra) = &mut self.host.extra
-            && let Some(director) = &extra.gaisen
-        {
-            extra
-                .dialogue
-                .synchronize(director.source.tick, &director.source.music);
+        if let Some(extra) = &mut self.host.extra {
+            if let Some(director) = &extra.gaisen {
+                extra
+                    .dialogue
+                    .synchronize(director.source.tick, &director.source.music);
+            } else if let Some(director) = &extra.tenchu2 {
+                let frame = director.state.frame;
+                if frame >= 0 {
+                    let cues: &[Option<i16>] = if director.state.ending.is_some() {
+                        &[None]
+                    } else if frame == 0 {
+                        &[Some(0)]
+                    } else {
+                        &[]
+                    };
+                    extra.dialogue.synchronize(frame as u64 + 1, cues);
+                }
+            }
             let volume = self.host.audio.effects_volume();
             if extra
                 .dialogue

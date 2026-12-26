@@ -63,7 +63,8 @@ impl<S: ReadAt> Session<'_, S> {
     }
 
     pub(super) fn player_tick(&mut self, data: u32, mode: u32, redraw: bool) -> Result<()> {
-        if self.extra_gaisen_actor(data)? {
+        if self.extra_gaisen_actor(data)? || self.extra_tenchu2_actor(data)? {
+            self.update_stage(data)?;
             return Ok(());
         }
         self.with_frame(64, |this, frame_base| {

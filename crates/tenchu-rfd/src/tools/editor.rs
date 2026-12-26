@@ -169,7 +169,11 @@ impl<S: ReadAt> Game<S> {
             ram.write(l.difficulty, &[difficulty])?;
             ram.write(t + 44, bytes_of(&10i32))?;
             ram.write(t + 56, bytes_of(&100i32))?;
-            return self.refresh_edit(true);
+            self.refresh_edit(true)?;
+            if stage != crate::extra::STAGE {
+                self.host.extra_route = None;
+            }
+            return Ok(());
         }
         Err("Wait for the RFD title prompt.".into())
     }

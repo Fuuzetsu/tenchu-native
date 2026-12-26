@@ -62,6 +62,7 @@ impl<S: ReadAt> Session<'_, S> {
             }
             this.update_extra_objective()?;
             this.update_extra_gaisen()?;
+            this.update_extra_tenchu2()?;
             Ok(())
         })
     }
@@ -163,6 +164,14 @@ impl<S: ReadAt> Session<'_, S> {
                     self.launch_dashboard(7)?;
                 }
                 3 => {
+                    if self
+                        .host
+                        .extra_route
+                        .as_mut()
+                        .is_some_and(|route| !route.cleanup())
+                    {
+                        self.host.extra_route = None;
+                    }
                     if let Some(mut extra) = self.host.extra.take() {
                         extra
                             .subtitles

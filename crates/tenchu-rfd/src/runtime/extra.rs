@@ -51,6 +51,9 @@ impl<S: ReadAt> Session<'_, S> {
         let frame = self.ram.read::<u32>(data::FRAME_TIMERS + 8)?;
         let detected = self.ram.read::<u16>(data::MISSION_STATS + 14)? != 0;
         if let Some(outcome) = progress.update(frame, &players, detected) {
+            if let Some(route) = &mut self.host.extra_route {
+                route.finish_area(outcome)?;
+            }
             let actor = self.ram.read::<u32>(data::PLAYER_ACTORS)?;
             let requests = self.ram.read::<u16>(actor + 760)?;
             self.put(

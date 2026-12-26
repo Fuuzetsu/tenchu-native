@@ -9,9 +9,10 @@ use tenchu_assets::{
     ReadAt, Result,
     audio::{
         catalog::Catalog,
-        stream::{Clip, Stream},
+        stream::{Clip, Stream, Track},
     },
     checkpoint::Capture,
+    disc::Disc,
     game::GameAssets,
     script::Command,
 };
@@ -46,24 +47,43 @@ impl Dialogue {
             let Some(track) = catalog.event(cue).filter(|t| !t.repeat) else {
                 continue;
             };
-            let mut stream = Stream::open(&assets.disc, track)?;
-            let mut clip = Clip {
-                rate: 0,
-                frames: Vec::new(),
-            };
-            while let Some(part) = stream.next(&assets.disc)? {
-                if clip.rate != 0 && clip.rate != part.rate {
-                    return Err(format!("Scene voice {cue} changes sample rate"));
-                }
-                clip.rate = part.rate;
-                clip.frames.extend(part.frames);
-            }
+            let clip = decode(&assets.disc, track)?;
             if !clip.frames.is_empty() {
                 clips.insert(cue, clip);
             }
         }
         Ok(Self { clips })
     }
+
+    pub fn tenchu2(
+        disc: &Disc<impl ReadAt>,
+        resources: &tenchu_assets::tenchu2::story::Resources,
+    ) -> Result<Self> {
+        let mut clips = BTreeMap::new();
+        if let Some(track) = resources.audio.as_ref().filter(|track| !track.repeat) {
+            let clip = decode(disc, track)?;
+            if !clip.frames.is_empty() {
+                clips.insert(0, clip);
+            }
+        }
+        Ok(Self { clips })
+    }
+}
+
+fn decode(disc: &Disc<impl ReadAt>, track: &Track) -> Result<Clip> {
+    let mut stream = Stream::open(disc, track)?;
+    let mut clip = Clip {
+        rate: 0,
+        frames: Vec::new(),
+    };
+    while let Some(part) = stream.next(disc)? {
+        if clip.rate != 0 && clip.rate != part.rate {
+            return Err("Scene voice changes sample rate".into());
+        }
+        clip.rate = part.rate;
+        clip.frames.extend(part.frames);
+    }
+    Ok(clip)
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -135,6 +155,69 @@ impl Playback {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "requires T2/RFD discs; native scene voice and paused sample cursor"]
+    fn tenchu2_scene_dialogue_plays_and_pauses_in_native_rfd() -> Result<()> {
+        use crate::{
+            Game, Pad,
+            campaign::Hero,
+            extra::{
+                source, tenchu2,
+                tests::{disc, floor},
+            },
+            fixtures::EndMovies,
+        };
+        let disc2 = disc("TENCHU2_DISC")?;
+        let scene = tenchu2::Scene::load(&disc2, 0, 201)?;
+        assert!(!scene.dialogue.as_ref().unwrap().clips.is_empty());
+        let mut map = floor();
+        map.surfaces = source::tenchu2_surfaces(&scene.level.collision, "");
+        let mut game = Game::open(disc("TENCHU_RFD_DISC")?, None, Box::new(EndMovies))?;
+        game.advance_to_title()?;
+        game.start_extra_tenchu2_scene(map, scene, Hero::Rikimaru, 1)?;
+        let input = [Some(Pad::default()), None, None, None];
+        let mut heard = false;
+        for _ in 0..2400 {
+            game.tick(input)?;
+            let voice = &game.host.extra.as_ref().unwrap().dialogue;
+            heard |= voice.cue.is_some()
+                && voice.phase > 0
+                && game.samples().iter().flatten().any(|v| v.abs() > 0.0001);
+            if heard {
+                break;
+            }
+        }
+        assert!(heard, "T2 scene voice never reached native audio");
+        game.tick([
+            Some(Pad {
+                buttons: Pad::START,
+                ..Default::default()
+            }),
+            None,
+            None,
+            None,
+        ])?;
+        let phase = game.host.extra.as_ref().unwrap().dialogue.phase;
+        for _ in 0..20 {
+            game.tick(input)?;
+        }
+        assert_eq!(game.host.extra.as_ref().unwrap().dialogue.phase, phase);
+        game.tick([
+            Some(Pad {
+                buttons: Pad::A,
+                ..Default::default()
+            }),
+            None,
+            None,
+            None,
+        ])?;
+        for _ in 0..4 {
+            game.tick(input)?;
+        }
+        assert!(game.host.extra.as_ref().unwrap().dialogue.phase > phase);
+        Ok(())
+    }
 
     #[test]
     #[ignore = "requires T1 disc; decode every mission's four localized dialogue banks"]

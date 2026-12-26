@@ -410,6 +410,76 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires T2/RFD discs; full checkpoint continuation with a pending mission route"]
+    fn rfd_tenchu2_scene_checkpoint_replays_cast_voice_and_route() -> Result<()> {
+        use sha2::Digest;
+        use tenchu_rfd::{
+            Game, Pad, campaign,
+            extra::{Prepared, catalog, source, tenchu2},
+            fixtures,
+        };
+        let t2 = std::path::PathBuf::from(std::env::var_os("TENCHU2_DISC").unwrap());
+        let rfd = std::path::PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+        let disc = crate::source::open_disc(&t2)?;
+        let catalog = catalog::Tenchu2::load(&disc)?;
+        let route = tenchu2::Route::new(&catalog, 0, 0, None)?;
+        let tenchu2::Destination::Sequence(id, row) = route.destination() else {
+            panic!("T2 mission must start with a sequence");
+        };
+        let scene = tenchu2::Scene::load(&disc, id, row.resource)?;
+        let map = Prepared {
+            name: "T2 scene checkpoint fixture".into(),
+            start: [0.; 4],
+            surfaces: source::tenchu2_surfaces(&scene.level.collision, ""),
+            texture_groups: Vec::new(),
+            textures: Vec::new(),
+            actors: Vec::new(),
+            animals: Vec::new(),
+        };
+        let mut game = Game::open(
+            crate::source::open_disc(&rfd)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        game.advance_to_title()?;
+        game.start_extra_tenchu2_route(route)?;
+        game.start_extra_tenchu2_scene(map, scene, campaign::Hero::Rikimaru, 1)?;
+        let input = [Some(Pad::default()), None, None, None];
+        for _ in 0..2400 {
+            game.tick(input)?;
+            if game
+                .extra_tenchu2_scene()
+                .is_some_and(|(_, state)| state.frame >= 120)
+            {
+                break;
+            }
+        }
+        assert!(game.extra_tenchu2_scene().unwrap().1.frame >= 120);
+        let mut recorder = Recorder::default();
+        recorder.begin();
+        game.capture(&mut recorder)?;
+        let saved = recorder.finish()?;
+        for _ in 0..16 {
+            game.tick(input)?;
+        }
+        let expected = *game.state();
+        let source_frame = game.extra_tenchu2_scene().unwrap().1.frame;
+        recorder.begin();
+        game.capture(&mut recorder)?;
+        let digest = sha2::Sha256::digest(recorder.finish()?.bytes()?);
+        game.restore(saved.decode()?)?;
+        for _ in 0..16 {
+            game.tick(input)?;
+        }
+        assert_eq!(*game.state(), expected);
+        assert_eq!(game.extra_tenchu2_scene().unwrap().1.frame, source_frame);
+        recorder.begin();
+        game.capture(&mut recorder)?;
+        assert_eq!(sha2::Sha256::digest(recorder.finish()?.bytes()?), digest);
+        Ok(())
+    }
+
+    #[test]
     fn texture_expiry_and_identical_writes_keep_the_encoded_memory_page() {
         let mut recorder = Recorder::default();
         let pixels = Arc::new(vec![3u8; 128]);

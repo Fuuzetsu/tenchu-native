@@ -5,7 +5,26 @@ mod gaisen;
 mod maps;
 mod mission;
 mod scenery;
+mod tenchu2;
 mod traversal;
+
+pub(super) fn assert_scene_view(game: &crate::Game<crate::tests::Source>, eye: [i32; 3]) {
+    let draw = game
+        .frame()
+        .commands
+        .iter()
+        .find_map(|c| match c {
+            crate::Command::Draw(d) if d.layer == crate::EffectLayer::OpaqueStage => Some(d),
+            _ => None,
+        })
+        .expect("Scene must keep submitting its native stage geometry");
+    let [x, y, z] = eye.map(|v| v as f32 / 10.);
+    let view = glam::Mat4::from_cols_array_2d(&draw.device.transforms[0]);
+    assert!(
+        view.transform_point3(glam::Vec3::new(x, -y, z)).length() < 1.,
+        "Authored scene camera did not reach the stage draw matrices"
+    );
+}
 
 pub(super) fn floor() -> super::Prepared {
     use super::{Prepared, Surface};

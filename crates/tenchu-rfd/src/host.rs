@@ -171,6 +171,7 @@ impl Memory<'_> {
 macro_rules! simulation {
     (@capture $host:ident, $out:ident, collision) => { $host.collision.capture($out) };
     (@capture $host:ident, $out:ident, extra) => { crate::extra::capture(&$host.extra, $out) };
+    (@capture $host:ident, $out:ident, extra_route) => { crate::extra::tenchu2::capture(&$host.extra_route, $out) };
     (@capture $host:ident, $out:ident, $field:ident) => { $out.value(&$host.$field) };
     ($($vis:vis $field:ident: $ty:ty,)*) => {
         pub struct Host<S> {
@@ -248,6 +249,7 @@ simulation! {
     pub(crate) timing: crate::campaign::process::tempo::Timing,
     pub terrain: crate::terrain::Terrain,
     pub(crate) extra: Option<crate::extra::Active>,
+    pub(crate) extra_route: Option<crate::extra::tenchu2::Route>,
     pub(crate) rivers: crate::river::Rivers,
     skills: crate::effects::skill::Skills,
     pub(crate) wrath: crate::effects::wrath::Wrath,
@@ -342,6 +344,7 @@ impl<S: ReadAt> Host<S> {
             timing: Default::default(),
             terrain: Default::default(),
             extra: None,
+            extra_route: None,
             rivers: Default::default(),
             skills: Default::default(),
             wrath: Default::default(),

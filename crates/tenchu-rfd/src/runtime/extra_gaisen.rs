@@ -24,7 +24,8 @@ impl<S: ReadAt> Session<'_, S> {
         let mut director = self.host.extra.as_mut().unwrap().gaisen.take().unwrap();
         let result = self.advance_extra_gaisen(&mut director);
         self.host.extra.as_mut().unwrap().gaisen = Some(director);
-        result
+        result?;
+        self.sync_extra_views()
     }
 
     fn advance_extra_gaisen(&mut self, director: &mut Director) -> Result<()> {

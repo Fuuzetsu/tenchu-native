@@ -10,6 +10,7 @@ pub mod mission;
 mod prepared;
 pub mod scenery;
 pub mod source;
+pub mod tenchu2;
 pub use actors::{Actor, Animal, Waypoint};
 pub use dialogue::Dialogue;
 pub use prepared::{Prepared, Surface, Texture};
@@ -25,6 +26,7 @@ pub(crate) struct Active {
     pub meshes: u32,
     pub mission: Option<mission::Progress>,
     pub gaisen: Option<gaisen::Director>,
+    pub tenchu2: Option<tenchu2::Director>,
     pub dialogue: dialogue::Playback,
     pub subtitles: crate::graphics::subtitles::Subtitles,
 }
@@ -42,6 +44,10 @@ pub(crate) fn capture<C: tenchu_assets::checkpoint::Capture>(
         if let Some(director) = &active.gaisen {
             director.capture(out)?;
         }
+        out.value(&active.tenchu2.is_some())?;
+        if let Some(director) = &active.tenchu2 {
+            director.capture(out)?;
+        }
         active.dialogue.capture(out)?;
         out.value(&active.subtitles)?;
     }
@@ -51,6 +57,17 @@ pub(crate) fn capture<C: tenchu_assets::checkpoint::Capture>(
 impl<S: tenchu_assets::ReadAt> crate::Game<S> {
     /// Launch a prepared map with native RFD controls and combat.
     pub fn start_extra_stage(
+        &mut self,
+        map: Prepared,
+        hero: crate::campaign::Hero,
+        difficulty: u8,
+    ) -> tenchu_assets::Result<()> {
+        self.launch_extra_stage(map, hero, difficulty)?;
+        self.host.extra_route = None;
+        Ok(())
+    }
+
+    fn launch_extra_stage(
         &mut self,
         map: Prepared,
         hero: crate::campaign::Hero,
@@ -71,6 +88,7 @@ impl<S: tenchu_assets::ReadAt> crate::Game<S> {
             map: map.into(),
             mission: None,
             gaisen: None,
+            tenchu2: None,
             dialogue: Default::default(),
             subtitles: Default::default(),
         });
@@ -86,14 +104,99 @@ impl<S: tenchu_assets::ReadAt> crate::Game<S> {
         difficulty: u8,
     ) -> tenchu_assets::Result<()> {
         let mission = mission::Mission::tenchu2(campaign, sequence, &map)?;
+        if let Some(route) = &self.host.extra_route {
+            route.validate_entry(sequence)?;
+        }
         let actors = map.actors.len();
-        self.start_extra_stage(map, hero, difficulty)?;
+        self.launch_extra_stage(map, hero, difficulty)?;
         self.host.extra.as_mut().unwrap().mission = Some(mission::Progress::new(mission, actors));
+        if let Some(route) = &mut self.host.extra_route {
+            route.enter();
+        }
         Ok(())
     }
 
     pub fn extra_mission_outcome(&self) -> Option<mission::Outcome> {
         self.host.extra.as_ref()?.mission.as_ref()?.outcome
+    }
+
+    pub fn start_extra_tenchu2_scene(
+        &mut self,
+        mut map: Prepared,
+        mut scene: tenchu2::Scene,
+        hero: crate::campaign::Hero,
+        difficulty: u8,
+    ) -> tenchu_assets::Result<()> {
+        if let Some(route) = &self.host.extra_route {
+            route.validate_entry(scene.sequence)?;
+        }
+        map.actors = scene.cast.actors.clone();
+        map.animals = scene.cast.animals.clone();
+        if let Some(actor) = map.actors.first() {
+            map.start = actor.start;
+        }
+        let next = self
+            .host
+            .extra_route
+            .as_ref()
+            .and_then(tenchu2::Route::next);
+        let dialogue = dialogue::Playback::new(scene.dialogue.take().unwrap_or_default());
+        let director = tenchu2::Director::new(scene, next, 0x1234);
+        self.launch_extra_stage(map, hero, difficulty)?;
+        self.host.extra.as_mut().unwrap().tenchu2 = Some(director);
+        self.host.extra.as_mut().unwrap().dialogue = dialogue;
+        if let Some(route) = &mut self.host.extra_route {
+            route.enter();
+        }
+        Ok(())
+    }
+
+    pub fn extra_tenchu2_scene(
+        &self,
+    ) -> Option<(&tenchu2::Scene, &tenchu_core::tenchu2::story::Playback)> {
+        let director = self.host.extra.as_ref()?.tenchu2.as_ref()?;
+        Some((&director.scene, &director.state))
+    }
+
+    pub fn extra_tenchu2_caption(&self) -> Option<&str> {
+        let (scene, state) = self.extra_tenchu2_scene()?;
+        match &scene.resources.script.commands[state.overlay.caption?].command {
+            tenchu_assets::tenchu2::story::Command::Caption { text, .. } => Some(text),
+            _ => None,
+        }
+    }
+
+    pub fn start_extra_tenchu2_route(
+        &mut self,
+        route: tenchu2::Route,
+    ) -> tenchu_assets::Result<()> {
+        if self.state.mode != 1 || self.state.title_phase != 1 || self.host.extra.is_some() {
+            return Err("Wait for the RFD title prompt before starting an extra mission".into());
+        }
+        self.host.extra_route = Some(route);
+        Ok(())
+    }
+
+    pub fn extra_tenchu2_request(&self) -> Option<tenchu2::Destination> {
+        if self.state.mode != 1 || self.state.title_phase != 1 {
+            return None;
+        }
+        self.host.extra_route.as_ref()?.request()
+    }
+
+    /// Complete an introduction, movie or results screen supplied by the host.
+    pub fn advance_extra_tenchu2_presentation(&mut self) -> tenchu_assets::Result<()> {
+        use tenchu_assets::tenchu2::campaign::Kind;
+        let Some(tenchu2::Destination::Sequence(_, row)) = self.extra_tenchu2_request() else {
+            return Err("No T2 presentation is pending".into());
+        };
+        if !matches!(row.kind, Kind::Introduction | Kind::Movie | Kind::Results) {
+            return Err("This T2 sequence must run in the native stage".into());
+        }
+        let route = self.host.extra_route.as_mut().unwrap();
+        route.advance(false)?;
+        route.cleanup();
+        Ok(())
     }
 
     pub fn start_extra_gaisen_mission(

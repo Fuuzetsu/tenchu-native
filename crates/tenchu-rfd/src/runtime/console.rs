@@ -38,6 +38,7 @@ impl<S: ReadAt> Session<'_, S> {
         self.update_primary_view(self.ram.read::<u32>(data::PRIMARY_CAMERA)?)?;
         self.update_secondary_view(self.ram.read::<u32>(data::SECONDARY_CAMERA)?)?;
         self.save_model_projection()?;
+        self.sync_extra_views()?;
         self.put(
             data::IO,
             [

@@ -110,6 +110,18 @@ project's `model::flip_y` and `model::placement`. Extra-stage BGM submission
 performs the same conversion at the rendering boundary. No exported mesh,
 texture or disc data is included in Git.
 
+The provisional Gaisen construction view identifies source materials through
+the existing `tenchu-pc/src/visuals/catalog.rs` texture-region rules, now shared
+in `tenchu-assets/src/texture/region.rs`. Source pixels identify the authored
+material only; rendered pixels come from the user's RFD texture containers.
+Initial material assignments use the local campaign art inventory and its
+semantic authoring notes. They remain subject to visual review; they are not
+an assertion that every architectural component has been rebuilt. Invisible
+source materials stay invisible. New timber details use RFD's wood palette;
+barrels and pots reuse native I.CON meshes. Construction views report each
+unreplaced prop explicitly. They have no mission objectives or cutscene
+playback, and do not establish a completed mission or a playable release.
+
 ## PlayStation 2 (2026-12-26)
 
 The PS2 frontend shares the Vita port's mission flow, original game

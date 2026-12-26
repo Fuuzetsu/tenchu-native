@@ -6,6 +6,92 @@ use tenchu_rfd::{
 };
 
 #[test]
+#[ignore = "requires T1/RFD discs and GPU; construction review, not mission completion"]
+fn gaisen_rfd_construction_review() -> Result<()> {
+    use crate::debug::inspection::Scene;
+    use tenchu_assets::{darkness::props::Library, game::GameAssets};
+    use tenchu_rfd::extra::source::GaisenMap;
+    let t1_path = PathBuf::from(std::env::var_os("TENCHU_DISC").unwrap());
+    let rfd_path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+    let source = GameAssets::open(crate::source::open_disc(&t1_path)?)?;
+    let disc = crate::source::open_disc(&rfd_path)?;
+    let library = Library::open(&disc)?;
+    let mut gpu = drawing_on(wgpu::Backends::VULKAN)?;
+    let image = gpu.texture([1280, 720]);
+    let mut settings = Settings {
+        show_hud: false,
+        ..Default::default()
+    };
+    settings.graphics.asset_pack = false;
+    settings.graphics.post.enabled = false;
+    settings.graphics.rfd_stencil_shadows = false;
+    settings.graphics.shading = false;
+    for id in 0..11 {
+        gpu.reset();
+        let preview = GaisenMap::load(&source, id)?.preview(&source, &disc, &library, 0, 1)?;
+        eprintln!("T1 {id}: unfinished props {:?}", preview.missing_props);
+        let mut game = Game::open(
+            crate::source::open_disc(&rfd_path)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        game.advance_to_title()?;
+        game.start_extra_stage(preview.map, Hero::Rikimaru, 1)?;
+        fixtures::wait_for_mission(
+            &mut game,
+            Mission {
+                stage: 31,
+                difficulty: 1,
+                ..Default::default()
+            },
+        )?;
+        for _ in 0..60 {
+            game.tick([Some(Pad::default()), None, None, None])?;
+        }
+        let mut camera = game.camera().ok_or("No extra-stage camera")?;
+        camera.yaw = game.state().players[0].heading;
+        camera.pitch = -0.25;
+        camera.fov = 60.;
+        camera.position =
+            Vec3::from(game.state().players[0].position) - Vec3::Y * 80. - camera.forward() * 650.;
+        gpu.draw(
+            &game,
+            &image,
+            &Default::default(),
+            &settings,
+            &Debug::default(),
+            None,
+        )?;
+        if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+            crate::capture::read_image(
+                &gpu.device,
+                &gpu.queue,
+                &image,
+                &PathBuf::from(dir).join(format!("extra-t1-{id}-construction.png")),
+            )?;
+        }
+        gpu.draw(
+            &game,
+            &image,
+            &Default::default(),
+            &settings,
+            &Debug::default(),
+            inspection::projection(&game, camera),
+        )?;
+        if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+            crate::capture::read_image(
+                &gpu.device,
+                &gpu.queue,
+                &image,
+                &PathBuf::from(dir).join(format!("extra-t1-{id}-construction-wide.png")),
+            )?;
+        }
+        assert!(game.state().players[0].health > 0.);
+    }
+    Ok(())
+}
+
+#[test]
 #[ignore = "requires RFD disc and GPU; extra-stage height/material regression with optional captures"]
 fn extra_scenery_uses_native_materials_and_the_rendering_height_convention() -> Result<()> {
     use crate::debug::inspection::Scene;

@@ -2,6 +2,86 @@ use super::*;
 use tenchu_assets::darkness::props::Library;
 
 #[test]
+#[ignore = "requires T1 disc; optional source-material images for private scenery review"]
+fn gaisen_source_material_inventory() -> Result<()> {
+    use tenchu_assets::{pixels::image_id, texture::face_region};
+    let game = tenchu_assets::game::GameAssets::open(disc("TENCHU_DISC")?)?;
+    let mut written = std::collections::BTreeSet::new();
+    for stage in game.stages()? {
+        let map = crate::extra::source::GaisenMap::load(&game, stage.id)?;
+        let vram = map.textures(&game)?;
+        for part in map.geometry(&game)? {
+            for geometry in &part.geometry {
+                for face in geometry.faces.iter().take_while(|f| f.flags & 1 != 0) {
+                    let Some(region) = face_region(&vram, face) else {
+                        continue;
+                    };
+                    let pixels = region.original_pixels(&vram);
+                    if pixels.chunks_exact(4).all(|p| p[3] == 0) {
+                        continue;
+                    }
+                    let id = image_id([region.rect[2], region.rect[3]], &pixels);
+                    if !written.insert(id.clone()) {
+                        continue;
+                    }
+                    eprintln!("T1 {} {id} {}x{}", stage.id, region.rect[2], region.rect[3]);
+                    if let Some(directory) = std::env::var_os("TENCHU_EXTRA_MATERIALS") {
+                        let file = std::fs::File::create(
+                            std::path::PathBuf::from(directory).join(format!("{id}.png")),
+                        )
+                        .map_err(|e| e.to_string())?;
+                        let mut encoder = png::Encoder::new(
+                            file,
+                            u32::from(region.rect[2]),
+                            u32::from(region.rect[3]),
+                        );
+                        encoder.set_color(png::ColorType::Rgba);
+                        encoder.set_depth(png::BitDepth::Eight);
+                        encoder
+                            .write_header()
+                            .map_err(|e| e.to_string())?
+                            .write_image_data(&pixels)
+                            .map_err(|e| e.to_string())?;
+                    }
+                }
+            }
+        }
+    }
+    assert!(written.len() > 600);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires T1/RFD discs; construction palette coverage, not complete missions"]
+fn gaisen_construction_previews_keep_unfinished_prop_coverage_explicit() -> Result<()> {
+    let game = tenchu_assets::game::GameAssets::open(disc("TENCHU_DISC")?)?;
+    let rfd = disc("TENCHU_RFD_DISC")?;
+    let library = Library::open(&rfd)?;
+    let mut errors = Vec::new();
+    for stage in game.stages()? {
+        let map = crate::extra::source::GaisenMap::load(&game, stage.id)?;
+        match map.preview(&game, &rfd, &library, 0, 1) {
+            Ok(preview) => {
+                eprintln!(
+                    "T1 {}: {} visible planes; unresolved props {:?}",
+                    stage.id,
+                    preview.map.surfaces.iter().filter(|s| s.visible).count(),
+                    preview.missing_props
+                );
+                if let Err(e) = preview.map.validate() {
+                    errors.push(format!("T1 {}: {e}", stage.id));
+                }
+            }
+            Err(e) => errors.push(format!("T1 {}: {e}", stage.id)),
+        }
+    }
+    if !errors.is_empty() {
+        return Err(errors.join("\n"));
+    }
+    Ok(())
+}
+
+#[test]
 #[ignore = "requires RFD disc; validates the native prop palette used for remakes"]
 fn native_scenery_library_preserves_all_disc_meshes() -> Result<()> {
     let disc = disc("TENCHU_RFD_DISC")?;

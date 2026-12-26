@@ -2,6 +2,9 @@
 use super::Surface;
 use glam::{Mat4, Vec3};
 use tenchu_assets::{Result, darkness::props::Mesh};
+mod architecture;
+mod materials;
+pub use architecture::architecture;
 
 pub fn prop(mesh: &Mesh, transform: Mat4) -> Result<Vec<Surface>> {
     if !transform.is_finite() || transform.determinant() <= 0. {

@@ -1,4 +1,6 @@
 use crate::{Result, relative, slice, u16_le, u32_le};
+mod region;
+pub use region::{FaceTexture, Region, face_region, face_texture};
 
 /// Scale2x compares all four channels, including the original alpha class.
 /// A second pass produces Scale4x. The native size borrows the source.

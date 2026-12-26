@@ -6,6 +6,7 @@ use tenchu_assets::Result;
 pub struct Surface {
     pub points: [[f32; 3]; 3],
     pub uv: [[f32; 2]; 3],
+    pub colors: [u32; 3],
     pub flags: u32,
     pub texture: String,
     pub visible: bool,
@@ -47,7 +48,9 @@ impl Prepared {
         if self.name.is_empty() || !self.start.iter().all(|v| v.is_finite()) {
             return Err("Invalid extra-stage name or start".into());
         }
-        if self.surfaces.is_empty() || self.surfaces.len() > 120_000 {
+        let collision = self.surfaces.iter().filter(|s| s.flags != 0).count();
+        let visible = self.surfaces.iter().filter(|s| s.visible).count();
+        if collision == 0 || collision > 120_000 || visible == 0 || visible > 120_000 {
             return Err("Invalid extra-stage surface count".into());
         }
         for face in &self.surfaces {
@@ -84,6 +87,7 @@ impl Prepared {
     pub(crate) fn void_height(&self) -> f32 {
         self.surfaces
             .iter()
+            .filter(|s| s.flags != 0)
             .flat_map(|s| s.points)
             .map(|p| p[1])
             .fold(self.start[1], f32::max)
@@ -93,11 +97,12 @@ impl Prepared {
     pub(crate) fn collision(&self) -> Vec<u8> {
         // Keep the authored order. The native collision walker returns the first
         // acceptable face, and its group pointers also live in the game's RAM.
-        let count = self.surfaces.len().div_ceil(128);
+        let surfaces: Vec<_> = self.surfaces.iter().filter(|s| s.flags != 0).collect();
+        let count = surfaces.len().div_ceil(128);
         let mut bytes = vec![0u8; (64 + count * 4).next_multiple_of(16)];
         bytes[..2].copy_from_slice(&(count as u16).to_le_bytes());
         bytes[4..8].copy_from_slice(&64u32.to_le_bytes());
-        for (index, faces) in self.surfaces.chunks(128).enumerate() {
+        for (index, faces) in surfaces.chunks(128).enumerate() {
             let base = bytes.len();
             bytes[64 + index * 4..68 + index * 4].copy_from_slice(&(base as u32).to_le_bytes());
             bytes.resize(base + 80, 0);

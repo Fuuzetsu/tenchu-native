@@ -6,6 +6,117 @@ use tenchu_rfd::{
 };
 
 #[test]
+#[ignore = "requires RFD disc and GPU; extra-stage height/material regression with optional captures"]
+fn extra_scenery_uses_native_materials_and_the_rendering_height_convention() -> Result<()> {
+    use crate::debug::inspection::Scene;
+    use tenchu_assets::darkness::props::Library;
+    use tenchu_rfd::extra::{Prepared, Surface, scenery};
+    let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+    let disc = crate::source::open_disc(&path)?;
+    let library = Library::open(&disc)?;
+    let mut gpu = drawing_on(wgpu::Backends::VULKAN)?;
+    let image = gpu.texture([800, 600]);
+    let mut settings = Settings {
+        show_hud: false,
+        ..Default::default()
+    };
+    settings.graphics.asset_pack = false;
+    settings.graphics.post.enabled = false;
+    settings.graphics.rfd_stencil_shadows = false;
+    settings.graphics.shading = false;
+    let mut captures = Vec::new();
+    for height in [0., -400.] {
+        gpu.reset();
+        let a = [-1000., height, 1000.];
+        let b = [1000., height, 1000.];
+        let c = [-1000., height, -1000.];
+        let d = [1000., height, -1000.];
+        let mut map = Prepared {
+            name: "RFD scenery height fixture".into(),
+            start: [0., height - 1., 0., 0.],
+            surfaces: [[a, b, c], [c, b, d]]
+                .map(|points| Surface {
+                    points,
+                    uv: points.map(|p| [p[0] / 100., p[2] / 100.]),
+                    colors: [0xffff_ffff; 3],
+                    flags: 0x20000,
+                    texture: "tochi13".into(),
+                    visible: true,
+                })
+                .into(),
+            texture_groups: vec!["mapobj00.con".into(), "st00_a00.con".into()],
+            actors: Vec::new(),
+            animals: Vec::new(),
+        };
+        for (id, x) in [(107, -180.), (110, 180.)] {
+            map.surfaces.extend(scenery::prop(
+                &library.load(&disc, id)?,
+                glam::Mat4::from_translation(Vec3::new(x, height, -300.)),
+            )?);
+        }
+        let mut game = Game::open(
+            crate::source::open_disc(&path)?,
+            None,
+            Box::new(fixtures::EndMovies),
+        )?;
+        game.advance_to_title()?;
+        game.start_extra_stage(map, Hero::Rikimaru, 1)?;
+        fixtures::wait_for_mission(
+            &mut game,
+            Mission {
+                stage: 31,
+                difficulty: 1,
+                ..Default::default()
+            },
+        )?;
+        for _ in 0..60 {
+            game.tick([Some(Pad::default()), None, None, None])?;
+        }
+        let mut camera = game.camera().ok_or("No extra-stage camera")?;
+        camera.yaw = 0.;
+        camera.pitch = -0.3;
+        camera.fov = 50.;
+        camera.position = Vec3::new(0., height - 80., -240.) - camera.forward() * 850.;
+        gpu.draw(
+            &game,
+            &image,
+            &Default::default(),
+            &settings,
+            &Debug::default(),
+            inspection::projection(&game, camera),
+        )?;
+        if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+            crate::capture::read_image(
+                &gpu.device,
+                &gpu.queue,
+                &image,
+                &PathBuf::from(dir).join(format!("extra-scenery-height-{}.png", height as i32)),
+            )?;
+        }
+        captures.push(crate::capture::read_pixels(
+            &gpu.device,
+            &gpu.queue,
+            &image,
+        )?);
+    }
+    let changed = captures[0]
+        .chunks_exact(4)
+        .zip(captures[1].chunks_exact(4))
+        .filter(|(a, b)| {
+            a.iter()
+                .zip(b.iter())
+                .take(3)
+                .any(|(&a, &b)| a.abs_diff(b) > 8)
+        })
+        .count();
+    assert!(
+        changed < 800 * 600 / 20,
+        "Vertical translation changed {changed} pixels"
+    );
+    Ok(())
+}
+
+#[test]
 #[ignore = "requires a user-supplied Xbox disc and GPU; optional TENCHU_RFD_FRAMES captures"]
 fn paper_lantern_transmits_light_but_the_player_still_casts_a_shadow() -> Result<()> {
     let mut game = artwork_mission(Mission {

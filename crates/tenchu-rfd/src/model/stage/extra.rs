@@ -52,8 +52,11 @@ pub(crate) fn install<S: ReadAt>(
                 }
             }
             for (i, point) in face.points.iter().enumerate() {
-                vertices.extend_from_slice(bytemuck::bytes_of(point));
-                vertices.extend_from_slice(&0xffff_ffffu32.to_le_bytes());
+                // Collision and actor state use positive-down Y; native BGM
+                // vertex buffers and the rendering camera use positive-up Y.
+                let point = [point[0], -point[1], point[2]];
+                vertices.extend_from_slice(bytemuck::bytes_of(&point));
+                vertices.extend_from_slice(&face.colors[i].to_le_bytes());
                 vertices.extend_from_slice(bytemuck::bytes_of(&face.uv[i]));
                 for (axis, &value) in point.iter().enumerate() {
                     part.low[axis] = part.low[axis].min(value);

@@ -1,6 +1,7 @@
 use tenchu_assets::{Result, disc::Disc};
 mod actors;
 mod maps;
+mod scenery;
 mod traversal;
 
 fn floor() -> super::Prepared {
@@ -16,6 +17,7 @@ fn floor() -> super::Prepared {
             .map(|points| Surface {
                 points,
                 uv: [[0., 0.], [1., 0.], [0., 1.]],
+                colors: [0xffff_ffff; 3],
                 flags: 0x20000,
                 texture: String::new(),
                 visible: true,

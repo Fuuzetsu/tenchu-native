@@ -96,6 +96,20 @@ Owned-disc checks cover all 33 T1 layouts and 56 T2 gameplay variants with
 these collision panels, plus isolated doorway and pit-cleanup fixtures.
 They do not establish visible remakes, complete missions or ordinary play.
 
+`darkness/props.rs` shares I.CON section decoding with the native legacy model
+loader. It follows `model/legacy_mesh.cpp`, `legacy_draw.cpp`,
+`legacy_files.cpp`, `results/flower.cpp` and the item-room callers in the
+read-only RFD reference `f01592e`. The catalog retains the native paths,
+normal/color formats, material texture indirection, triangle ranges and
+packed vertex colors. Cloth `.nu` files remain a distinct resource type.
+The owned-disc palette check covers all 498 distinct legacy mesh paths.
+`extra/scenery.rs` places these RFD meshes into the remake's static scenery;
+source collision remains separate. Native local mesh vertices use positive-up
+Y, while gameplay placements and collision use positive-down Y, as in this
+project's `model::flip_y` and `model::placement`. Extra-stage BGM submission
+performs the same conversion at the rendering boundary. No exported mesh,
+texture or disc data is included in Git.
+
 ## PlayStation 2 (2026-12-26)
 
 The PS2 frontend shares the Vita port's mission flow, original game

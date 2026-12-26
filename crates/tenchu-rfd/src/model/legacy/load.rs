@@ -4,6 +4,7 @@ use super::*;
 use crate::files::Files;
 use std::mem::offset_of;
 use tenchu_assets::ReadAt;
+use tenchu_assets::darkness::props::Sections;
 
 const SIZE: u32 = size_of::<Model>() as u32;
 const FILE_COUNT: u32 = 543;
@@ -22,22 +23,6 @@ pub(crate) struct Cache {
     stage_count: u32,
 }
 
-fn section(data: &[u8], at: &mut usize, stride: usize) -> Result<(usize, i32)> {
-    let count = u32::from_le_bytes(
-        data.get(*at..*at + 4)
-            .ok_or("Missing RFD mesh count")?
-            .try_into()
-            .unwrap(),
-    );
-    let start = *at + 4;
-    *at = (count as usize)
-        .checked_mul(stride)
-        .and_then(|bytes| start.checked_add(bytes))
-        .filter(|&end| end <= data.len())
-        .ok_or("Truncated RFD mesh section")?;
-    Ok((start, count as i32))
-}
-
 impl Model {
     fn parse<S: ReadAt>(
         &mut self,
@@ -53,18 +38,14 @@ impl Model {
         };
         (self.stride, self.format) = if normals { (32, 0x112) } else { (24, 0x142) };
         let data = ram.bytes(base, size as usize)?;
-        let mut at = 0;
-        let (v, vertices) = section(&data, &mut at, self.stride as usize)?;
-        let (i, indices) = section(&data, &mut at, 2)?;
-        let stride = if normals { 120 } else { 56 };
-        let (materials, count) = section(&data, &mut at, stride)?;
-        if count > 16 {
-            return Err("Too many RFD prop materials".into());
-        }
-        self.vertex_count = vertices;
-        self.index_count = indices;
-        self.count = count;
-        for (j, record) in data[materials..at].chunks_exact(stride).enumerate() {
+        let sections = Sections::parse(&data, normals)?;
+        self.vertex_count = sections.vertex_count() as i32;
+        self.index_count = (sections.indices.len() / 2) as i32;
+        self.count = sections.material_count() as i32;
+        for (j, record) in data[sections.materials.clone()]
+            .chunks_exact(sections.material_stride())
+            .enumerate()
+        {
             let material = &mut self.materials[j];
             let bytes = bytemuck::bytes_of_mut(material);
             bytes[..52].copy_from_slice(&record[..52]);
@@ -84,13 +65,13 @@ impl Model {
                 .map_err(|_| "Invalid RFD prop texture name")?;
             self.textures[j] = files.texture(&format!("{name}.dds"));
         }
-        self.texture_count = count;
+        self.texture_count = self.count;
         self.owns_buffers = 1;
         Ok([
-            base + v as u32,
-            base + i as u32,
-            vertices as u32 * self.stride,
-            indices as u32 * 2,
+            base + sections.vertices.start as u32,
+            base + sections.indices.start as u32,
+            sections.vertices.len() as u32,
+            sections.indices.len() as u32,
         ])
     }
 }
@@ -253,15 +234,4 @@ pub(crate) fn request<S: ReadAt>(
         }
         _ => unreachable!(),
     }
-}
-
-#[test]
-fn section_rejects_truncated_and_overflowing_meshes() {
-    let mut file = [0; 28];
-    file[..4].copy_from_slice(&1u32.to_le_bytes());
-    assert_eq!(section(&file, &mut 0, 24).unwrap(), (4, 1));
-    assert!(section(&file, &mut 0, 32).is_err());
-    assert!(section(&file[..3], &mut 0, 24).is_err());
-    file[..4].fill(255);
-    assert!(section(&file, &mut 0, 120).is_err());
 }

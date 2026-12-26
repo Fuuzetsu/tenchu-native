@@ -21,6 +21,21 @@ pub struct Names {
     pub props: Vec<u32>,
 }
 
+impl Names {
+    pub fn prop(&self, id: usize) -> Result<&str> {
+        let offset = *self.props.get(id).ok_or("Invalid RFD prop ID")? as usize;
+        let data = self
+            .strings
+            .get(offset..)
+            .ok_or("Invalid RFD prop path offset")?;
+        let end = data
+            .iter()
+            .position(|&b| b == 0)
+            .ok_or("Unterminated RFD prop path")?;
+        std::str::from_utf8(&data[..end]).map_err(|_| "Invalid RFD prop path".into())
+    }
+}
+
 fn names(exe: &[u8]) -> Result<Names> {
     let mut strings = vec![0];
     let mut seen = BTreeMap::new();
@@ -103,7 +118,7 @@ fn stage(exe: &[u8], address: u32) -> Result<Vec<u32>> {
 }
 
 impl Models {
-    pub(super) fn read(exe: &[u8]) -> Result<Self> {
+    pub(crate) fn read(exe: &[u8]) -> Result<Self> {
         let mut normals = [0; 7];
         let at = data_offset(0x4594ec)?;
         for (i, v) in normals.iter_mut().enumerate() {

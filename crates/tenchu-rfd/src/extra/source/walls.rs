@@ -50,6 +50,7 @@ pub fn architecture_walls(parts: &[Part]) -> Result<Vec<Surface>> {
                         out.push(Surface {
                             points: winding.map(|i| points[i]),
                             uv: [[0.; 2]; 3],
+                            colors: [0xffff_ffff; 3],
                             flags: 0x40000,
                             texture: String::new(),
                             visible: false,

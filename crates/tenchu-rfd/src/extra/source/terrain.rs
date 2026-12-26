@@ -52,6 +52,7 @@ fn surfaces(node: Node, t2: bool, texture: &str, out: &mut Vec<Surface>) {
             out.push(Surface {
                 points,
                 uv: points.map(|p| [p[0] / 100., p[2] / 100.]),
+                colors: [0xffff_ffff; 3],
                 flags: 0x20000,
                 texture: texture.to_owned(),
                 visible: true,

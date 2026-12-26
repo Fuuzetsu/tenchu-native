@@ -4,6 +4,7 @@
 mod actors;
 pub mod catalog;
 mod prepared;
+pub mod scenery;
 pub mod source;
 pub use actors::{Actor, Animal, Waypoint};
 pub use prepared::{Prepared, Surface};

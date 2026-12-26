@@ -45,6 +45,7 @@ fn native_extra_stage_loads_rfd_guards_civilians_and_patrols() -> Result<()> {
                 .map(|points| Surface {
                     points,
                     uv: [[0., 0.], [1., 0.], [0., 1.]],
+                    colors: [0xffff_ffff; 3],
                     flags: 0x20000,
                     texture: "tochi13".into(),
                     visible: true,

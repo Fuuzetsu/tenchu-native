@@ -32,6 +32,7 @@ pub mod night;
 pub mod objectives;
 pub mod ordnance;
 pub mod paintings;
+pub mod props;
 pub mod rain;
 pub mod reconstruction;
 pub mod scene;

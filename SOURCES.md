@@ -122,6 +122,15 @@ barrels and pots reuse native I.CON meshes. Construction views report each
 unreplaced prop explicitly. They have no mission objectives or cutscene
 playback, and do not establish a completed mission or a playable release.
 
+Extra scenery's explicit texture bindings retain the full T.CON member path.
+Native RFD areas can use different images with the same basename (for example,
+`mapobj00.con/taru.dds` and `st00_a00.con/taru.dds`). These bindings use the
+existing archive read/upload/release operations but stay outside the retail
+shared-name overlay table. Draw parts and image metadata keep the native
+basename for RFD's material effects and Modern water/foliage recognition.
+The owned-disc fixture checks distinct source pixels, draw
+bindings and release, alongside the unchanged retail basename binding.
+
 ## PlayStation 2 (2026-12-26)
 
 The PS2 frontend shares the Vita port's mission flow, original game

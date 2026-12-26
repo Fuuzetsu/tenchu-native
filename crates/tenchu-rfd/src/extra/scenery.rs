@@ -6,6 +6,30 @@ mod architecture;
 mod materials;
 pub use architecture::architecture;
 
+#[derive(Default)]
+pub struct Palette {
+    pub textures: Vec<super::Texture>,
+}
+
+impl Palette {
+    pub fn bind(&mut self, surfaces: &mut [Surface], group: &str) {
+        for surface in surfaces.iter_mut().filter(|s| !s.texture.is_empty()) {
+            let path = format!("{group}/{}.dds", surface.texture);
+            let index = if let Some(index) = self.textures.iter().position(|t| t.path == path) {
+                index
+            } else {
+                let index = self.textures.len();
+                self.textures.push(super::Texture {
+                    key: format!("extra{index}"),
+                    path,
+                });
+                index
+            };
+            surface.texture.clone_from(&self.textures[index].key);
+        }
+    }
+}
+
 pub fn prop(mesh: &Mesh, transform: Mat4) -> Result<Vec<Surface>> {
     if !transform.is_finite() || transform.determinant() <= 0. {
         return Err("Invalid RFD scenery transform".into());

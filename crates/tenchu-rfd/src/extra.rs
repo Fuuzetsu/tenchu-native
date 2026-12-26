@@ -7,7 +7,7 @@ mod prepared;
 pub mod scenery;
 pub mod source;
 pub use actors::{Actor, Animal, Waypoint};
-pub use prepared::{Prepared, Surface};
+pub use prepared::{Prepared, Surface, Texture};
 
 pub(crate) const STAGE: u8 = 31;
 pub(crate) const VOID_DEPTH: f32 = 4096.;

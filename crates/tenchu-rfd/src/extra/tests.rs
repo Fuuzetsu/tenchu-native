@@ -25,6 +25,7 @@ fn floor() -> super::Prepared {
             .to_vec(),
         animals: Vec::new(),
         texture_groups: Vec::new(),
+        textures: Vec::new(),
         actors: Vec::new(),
     }
 }

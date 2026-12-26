@@ -13,18 +13,53 @@ pub struct Surface {
 }
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
+pub struct Texture {
+    pub key: String,
+    /// Exact member of the user's RFD T.CON, including its container prefix.
+    pub path: String,
+}
+
+impl Texture {
+    pub(crate) fn name(&self) -> &str {
+        let name = self.path.rsplit('/').next().unwrap_or("");
+        name.strip_suffix(".dds").unwrap_or(name)
+    }
+}
+
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Prepared {
     pub name: String,
     pub start: [f32; 4],
     pub surfaces: Vec<Surface>,
     /// Texture containers from the user's RFD disc.
     pub texture_groups: Vec<String>,
+    pub textures: Vec<Texture>,
     pub actors: Vec<super::Actor>,
     pub animals: Vec<super::Animal>,
 }
 
 impl Prepared {
     pub(crate) fn validate(&self) -> Result<()> {
+        let mut keys = std::collections::BTreeSet::new();
+        for texture in &self.textures {
+            let parts: Vec<_> = texture.path.split('/').collect();
+            if texture.key.is_empty()
+                || texture.key.len() >= 32
+                || !texture.key.is_ascii()
+                || texture.key.as_bytes().contains(&0)
+                || !keys.insert(&texture.key)
+                || parts.len() != 2
+                || !parts[0].ends_with(".con")
+                || !parts[1].ends_with(".dds")
+                || !texture.path.is_ascii()
+                || texture.path.contains(['\\', '\0'])
+                || parts.iter().any(|p| p.is_empty() || p.contains(".."))
+                || texture.name().is_empty()
+                || texture.name().len() >= 32
+            {
+                return Err("Invalid extra-stage texture binding".into());
+            }
+        }
         if self.actors.len() > 120 || self.animals.len() > 40 {
             return Err("Too many extra-stage actors".into());
         }
@@ -82,6 +117,10 @@ impl Prepared {
             }
         }
         Ok(())
+    }
+
+    pub(crate) fn texture(&self, key: &str) -> Option<&Texture> {
+        self.textures.iter().find(|t| t.key == key)
     }
 
     pub(crate) fn void_height(&self) -> f32 {

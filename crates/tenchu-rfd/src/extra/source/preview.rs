@@ -62,7 +62,10 @@ impl GaisenMap {
             surface.visible = false;
         }
         surfaces.extend(architecture_walls(&geometry)?);
-        surfaces.extend(scenery::architecture(&geometry, &vram)?);
+        let mut palette = scenery::Palette::default();
+        let mut architecture = scenery::architecture(&geometry, &vram)?;
+        palette.bind(&mut architecture, "st00_a00.con");
+        surfaces.extend(architecture);
         let source = tenchu_assets::stage::Layout::load(game, &self.stage, usize::from(variant))?;
         let population = gaisen_population(&source)?;
         if !population.special.is_empty() {
@@ -105,7 +108,9 @@ impl GaisenMap {
             ) * Mat4::from_translation((high + low) * 0.5)
                 * Mat4::from_scale(scale)
                 * Mat4::from_translation(-(native_high + native_low) * 0.5);
-            surfaces.extend(scenery::prop(&mesh, transform)?);
+            let mut prop = scenery::prop(&mesh, transform)?;
+            palette.bind(&mut prop, "mapobj00.con");
+            surfaces.extend(prop);
         }
         Ok(Preview {
             map: Prepared {
@@ -115,7 +120,8 @@ impl GaisenMap {
                 ),
                 start: self.entry(game, hero)?,
                 surfaces,
-                texture_groups: vec!["mapobj00.con".into(), "st00_a00.con".into()],
+                texture_groups: Vec::new(),
+                textures: palette.textures,
                 actors: population.actors,
                 animals: population.animals,
             },

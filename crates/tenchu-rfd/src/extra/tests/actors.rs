@@ -58,6 +58,7 @@ fn native_extra_stage_loads_rfd_guards_civilians_and_patrols() -> Result<()> {
                 start: [0., 0., -800., 0.],
             }],
             texture_groups: vec!["st00_a00.con".into()],
+            textures: Vec::new(),
             actors,
         },
         campaign::Hero::Rikimaru,

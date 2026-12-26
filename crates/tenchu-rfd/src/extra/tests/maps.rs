@@ -115,6 +115,7 @@ fn gaisen_floors_and_rosters_launch_in_native_rfd_for_every_layout() -> Result<(
                 surfaces: surfaces.clone(),
                 animals: population.animals,
                 texture_groups: Vec::new(),
+                textures: Vec::new(),
                 actors: population.actors,
             });
             if let Err(e) = result {
@@ -164,6 +165,7 @@ fn tenchu2_floors_and_rosters_launch_in_native_rfd_for_every_map_variant() -> Re
             surfaces,
             animals: population.animals,
             texture_groups: Vec::new(),
+            textures: Vec::new(),
             actors: population.actors,
         });
         if let Err(e) = result {

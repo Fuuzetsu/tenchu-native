@@ -134,6 +134,18 @@ fn native_props_draw_with_their_rfd_materials_without_changing_collision() -> Re
     for surface in &mut map.surfaces {
         surface.texture = "tochi13".into();
     }
+    map.textures = vec![
+        crate::extra::Texture {
+            key: "prop_barrel".into(),
+            path: "mapobj00.con/taru.dds".into(),
+        },
+        crate::extra::Texture {
+            key: "area_barrel".into(),
+            path: "st00_a00.con/taru.dds".into(),
+        },
+    ];
+    map.surfaces[0].texture = "prop_barrel".into();
+    map.surfaces[1].texture = "area_barrel".into();
     let collision = map.collision();
     for (id, position) in [(107, [-180., 0., -350.]), (110, [180., 0., -350.])] {
         map.surfaces.extend(crate::extra::scenery::prop(
@@ -145,7 +157,10 @@ fn native_props_draw_with_their_rfd_materials_without_changing_collision() -> Re
     let names: std::collections::BTreeSet<_> = map
         .surfaces
         .iter()
-        .map(|s| format!("{}.dds", s.texture))
+        .map(|s| {
+            map.texture(&s.texture)
+                .map_or_else(|| format!("{}.dds", s.texture), |t| t.path.clone())
+        })
         .collect();
     assert!(map.surfaces.len() > 100);
     let mut game = Game::open(disc, None, Box::new(fixtures::EndMovies))?;
@@ -166,8 +181,35 @@ fn native_props_draw_with_their_rfd_materials_without_changing_collision() -> Re
             "Missing native scenery texture {name}"
         );
     }
+    let mut ids = Vec::new();
+    for path in ["mapobj00.con/taru.dds", "st00_a00.con/taru.dds", "taru.dds"] {
+        let address = game.host.files.texture(path);
+        ids.push(crate::Device::texture(&game.runtime.memory(), address)?);
+    }
+    let images: std::collections::BTreeMap<_, _> = game
+        .textures()
+        .map(|(id, t)| (id, (t.name.clone(), t.artwork_id())))
+        .collect();
+    let prop = &images[&ids[0]];
+    let area = &images[&ids[1]];
+    assert_ne!(ids[0], ids[1]);
+    assert_eq!(prop.0.as_deref(), Some("taru.dds"));
+    assert_eq!(area.0.as_deref(), Some("taru.dds"));
+    assert_ne!(
+        prop.1, area.1,
+        "These two native barrel textures have different pixels"
+    );
+    assert_eq!(
+        prop.1, images[&ids[2]].1,
+        "The retail basename still belongs to the first loaded group"
+    );
     for _ in 0..60 {
         game.tick([Some(Pad::default()), None, None, None])?;
+    }
+    for &id in &ids[..2] {
+        assert!(game.frame().commands.iter().any(|c| matches!(c,
+            crate::Command::Draw(d) if d.layer == crate::EffectLayer::OpaqueStage && d.device.textures[0] == id
+        )), "A scoped material did not reach the native stage renderer");
     }
     assert!(
         game.frame()

@@ -24,13 +24,18 @@ pub(crate) fn install<S: ReadAt>(
         let mut vertices = Vec::<u8>::new();
         let mut indices = Vec::<u16>::new();
         let mut parts = Vec::<Part>::new();
+        let mut keys = Vec::<&str>::new();
         for face in faces {
-            let new_part = parts
-                .last()
-                .is_none_or(|p| label(&p.name) != face.texture.as_bytes() || p.vertices >= 30_000);
+            let new_part = parts.last().is_none_or(|p| {
+                keys.last().copied() != Some(face.texture.as_str()) || p.vertices >= 30_000
+            });
             if new_part {
                 let mut name = [0; 32];
-                name[..face.texture.len()].copy_from_slice(face.texture.as_bytes());
+                let native = map
+                    .texture(&face.texture)
+                    .map_or(face.texture.as_str(), |t| t.name());
+                name[..native.len()].copy_from_slice(native.as_bytes());
+                keys.push(&face.texture);
                 parts.push(Part {
                     first: indices.len() as i32,
                     start_vertex: (vertices.len() / 24) as i32,
@@ -91,11 +96,13 @@ pub(crate) fn install<S: ReadAt>(
                 mesh + PARTS + index * size_of::<Part>() as u32,
                 bytes_of(part),
             )?;
-            let texture = host.files.texture(&format!(
-                "{}.dds",
-                std::str::from_utf8(label(&part.name))
-                    .map_err(|_| "Invalid extra-stage texture name")?
-            ));
+            let path = map
+                .texture(keys[i])
+                .map_or_else(|| format!("{}.dds", keys[i]), |t| t.path.clone());
+            let texture = host.files.texture(&path);
+            if map.texture(keys[i]).is_some() && texture == 0 {
+                return Err(format!("Extra-stage texture was not loaded: {path}"));
+            }
             ram.write(mesh + TEXTURES + index * 4, bytes_of(&texture))?;
             if texture != 0 {
                 let format = ram.read::<u32>(texture + 16)?;

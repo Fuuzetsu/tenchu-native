@@ -131,6 +131,7 @@ fn extra_scenery_uses_native_materials_and_the_rendering_height_convention() -> 
                 })
                 .into(),
             texture_groups: vec!["mapobj00.con".into(), "st00_a00.con".into()],
+            textures: Vec::new(),
             actors: Vec::new(),
             animals: Vec::new(),
         };

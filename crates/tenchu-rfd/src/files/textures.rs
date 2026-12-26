@@ -297,6 +297,44 @@ impl<S: ReadAt> Files<S> {
 }
 
 impl<S: ReadAt> Host<S> {
+    /// Extra scenery can combine native areas whose basename textures differ.
+    /// Keep these bindings outside the retail shared-name/overlay table.
+    pub(crate) fn load_scoped_texture(&mut self, ram: &mut Memory<'_>, path: &str) -> Result<bool> {
+        if self.files.textures.find(path).is_some() {
+            self.files.textures.retain(path)?;
+            return Ok(true);
+        }
+        let Some((data, size)) = self.files.poll_entry(ram, &mut self.pool, TEXTURES, path)? else {
+            return Ok(false);
+        };
+        let result = self.graphics.upload(ram, data, size, Some(leaf(path)));
+        self.pool.release(data);
+        let address = result?;
+        let (slot, _) = match self.files.textures.retain(path) {
+            Ok(slot) => slot,
+            Err(error) => {
+                self.graphics.release(ram, address)?;
+                return Err(error);
+            }
+        };
+        self.files.textures.slots[slot as usize]
+            .as_mut()
+            .unwrap()
+            .address = address;
+        Ok(true)
+    }
+
+    pub(crate) fn release_scoped_texture(
+        &mut self,
+        ram: &mut Memory<'_>,
+        path: &str,
+    ) -> Result<()> {
+        if let Some((_, address)) = self.files.textures.release(path) {
+            self.graphics.release(ram, address)?;
+        }
+        Ok(())
+    }
+
     pub(crate) fn load_group(
         &mut self,
         ram: &mut Memory<'_>,

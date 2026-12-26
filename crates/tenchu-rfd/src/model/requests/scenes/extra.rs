@@ -49,9 +49,25 @@ impl<S: ReadAt> Loader<'_, '_, S> {
                     }
                 } else {
                     self.load.phase = 3;
+                    self.load.index = 0;
                 }
             }
-            3 => return Ok(true),
+            3 => {
+                let map = self
+                    .host
+                    .extra
+                    .as_ref()
+                    .ok_or("Missing extra-stage map")?
+                    .map
+                    .clone();
+                if let Some(texture) = map.textures.get(self.load.index as usize) {
+                    if self.host.load_scoped_texture(self.ram, &texture.path)? {
+                        self.load.index += 1;
+                    }
+                } else {
+                    return Ok(true);
+                }
+            }
             _ => return Err("Invalid extra-stage resource phase".into()),
         }
         Ok(false)
@@ -75,6 +91,9 @@ impl<S: ReadAt> Loader<'_, '_, S> {
             .clone();
         for group in &map.texture_groups {
             self.host.release_group(self.ram, group)?;
+        }
+        for texture in &map.textures {
+            self.host.release_scoped_texture(self.ram, &texture.path)?;
         }
         Ok(())
     }

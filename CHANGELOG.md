@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.82.0 — 2026-12-26
+
 - **PlayStation 5** gets an experimental Shinobi Gaisen core for PS5
   RetroArch. Use your own SLPS-019.01 Track 1 to play training and all
   ten missions with either hero, equipment, stereo sound and progress

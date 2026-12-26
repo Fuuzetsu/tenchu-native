@@ -188,6 +188,19 @@
       packages = eachSystem (
         pkgs:
         let
+          ps2Build =
+            tenchu2:
+            import ./packaging/ps2 {
+              inherit
+                pkgs
+                version
+                revision
+                tenchu2
+                ;
+              src = source pkgs.lib;
+              nixpkgsRevision = nixpkgs.rev;
+              notices = (distribution pkgs).notices;
+            };
           windows =
             if pkgs.stdenv.hostPlatform.system == "x86_64-linux" then native pkgs.pkgsCross.mingwW64 else null;
         in
@@ -199,12 +212,8 @@
         }
         // pkgs.lib.optionalAttrs (windows != null) {
           inherit windows;
-          ps2 = import ./packaging/ps2 {
-            inherit pkgs version revision;
-            src = source pkgs.lib;
-            nixpkgsRevision = nixpkgs.rev;
-            notices = (distribution pkgs).notices;
-          };
+          ps2 = ps2Build false;
+          ps2-tenchu2 = ps2Build true;
           ps4 = import ./packaging/ps4 {
             inherit pkgs version revision;
             src = source pkgs.lib;

@@ -1,4 +1,5 @@
 mod raster;
+pub mod sequel;
 
 use crate::{HEIGHT, WIDTH};
 use glam::{Vec2, Vec3, vec2};
@@ -65,7 +66,7 @@ impl<S: Surface> Scene<'_, S> {
                         .iter()
                         .map(|&v| Vec3::from(mv.transform(v).to_array().map(|n| n as f32))),
                 );
-                self.mesh(mesh, &positions, vram);
+                self.mesh(mesh, &positions, vram, None);
             }
         };
         for id in game
@@ -123,6 +124,12 @@ impl<S: Surface> Scene<'_, S> {
             }
         }
         self.effects(game);
+        self.flush(vram);
+        self.interface(game);
+        Ok(())
+    }
+
+    fn flush(&mut self, vram: &Vram) {
         self.translucent.sort_by_key(|t| {
             t.vertices
                 .iter()
@@ -133,12 +140,19 @@ impl<S: Surface> Scene<'_, S> {
         for triangle in self.translucent.drain(..) {
             self.surface.triangle(triangle, vram);
         }
-        self.interface(game);
-        Ok(())
     }
 
-    fn mesh(&mut self, mesh: &Geometry, positions: &[Vec3], vram: &Vram) {
+    fn mesh(
+        &mut self,
+        mesh: &Geometry,
+        positions: &[Vec3],
+        vram: &Vram,
+        palette: Option<&sequel::Palette>,
+    ) {
         for face in mesh.faces.iter().take_while(|face| face.flags & 1 != 0) {
+            if palette.is_some_and(|p| p.outside(face)) {
+                continue;
+            }
             let blend = if face.translucent {
                 face.texture.map_or(1, |t| ((t.page >> 5) & 3) as u8 + 1)
             } else {
@@ -150,7 +164,11 @@ impl<S: Surface> Scene<'_, S> {
                 Vertex {
                     position,
                     uv: Vec2::from(corner.uv.map(f32::from)) + Vec2::splat(0.5),
-                    color: Vec3::from(corner.color.map(f32::from)),
+                    color: Vec3::from(
+                        palette
+                            .map_or(corner.color, |p| p.color(corner.color[0], position.z))
+                            .map(f32::from),
+                    ),
                 }
             };
             let [a, b, c] = [0, 1, 2].map(vertex);
@@ -162,6 +180,7 @@ impl<S: Surface> Scene<'_, S> {
                         blend,
                     },
                     face.double_sided,
+                    palette.is_some(),
                     vram,
                 )
             };
@@ -172,7 +191,7 @@ impl<S: Surface> Scene<'_, S> {
         }
     }
 
-    fn clip(&mut self, triangle: Triangle, double_sided: bool, vram: &Vram) {
+    fn clip(&mut self, triangle: Triangle, double_sided: bool, sequel: bool, vram: &Vram) {
         let mut poly = [Vertex::default(); 4];
         let mut count = 0;
         let mut prev = triangle.vertices[2];
@@ -190,9 +209,13 @@ impl<S: Surface> Scene<'_, S> {
         }
         for v in &mut poly[..count] {
             let q = v.position.z.recip();
-            let xy = v.position.truncate() * (f32::from(DISTANCE) * SCALE * q) + CENTRE;
+            let distance = if sequel { 300.0 } else { f32::from(DISTANCE) };
+            let xy = v.position.truncate() * (distance * SCALE * q) + CENTRE;
             v.position = xy.extend(q);
             v.uv *= q;
+            if sequel {
+                continue;
+            }
             let fog = (DEPTH_CUE[0] as f32 * f32::from(DISTANCE) / 256.0 * q
                 + DEPTH_CUE[1] as f32 / 16_777_216.0)
                 .clamp(0.0, 1.0);

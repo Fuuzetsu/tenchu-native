@@ -5,6 +5,7 @@
   revision,
   nixpkgsRevision,
   notices,
+  tenchu2 ? false,
 }:
 let
   sdk = pkgs.stdenvNoCC.mkDerivation {
@@ -39,8 +40,10 @@ let
     inherit pkgs src target;
     spec = ./. + "/${target}.json";
     crate = "tenchu-ps2";
+    features = pkgs.lib.optional tenchu2 "tenchu2";
   };
-  name = "tenchu-ps2";
+  name = if tenchu2 then "tenchu2-ps2" else "tenchu-ps2";
+  elf = if tenchu2 then "tenchu2.elf" else "tenchu.elf";
   info = pkgs.writeText "build-info.json" (
     builtins.toJSON {
       inherit version revision nixpkgsRevision;
@@ -49,7 +52,7 @@ let
   );
   target = "mipsel-sony-ps2";
 in
-pkgs.runCommandCC "tenchu-ps2-${version}"
+pkgs.runCommandCC "${name}-${version}"
   {
     env = rust.env;
     nativeBuildInputs = with pkgs; [
@@ -67,8 +70,8 @@ pkgs.runCommandCC "tenchu-ps2-${version}"
     export PATH="${sdk}/ee/bin:$PATH"
     ${rust.build}
     mkdir -p tenchu/licenses/{hd-font,japanese-font} "$out"
-    bash ${./.}/link.sh target/${target}/release/libtenchu_ps2.a crates/tenchu-ps2/ee.c tenchu/tenchu.elf
-    mips64r5900el-ps2-elf-strip -s tenchu/tenchu.elf
+    bash ${./.}/link.sh target/${target}/release/libtenchu_ps2.a crates/tenchu-ps2/ee.c tenchu/${elf}
+    mips64r5900el-ps2-elf-strip -s tenchu/${elf}
     cp ${info} tenchu/build-info.json
     cp ${../../docs/ps2.md} tenchu/README.md
     cp LICENSE COPYING.md ${notices}/rust.html tenchu/licenses/

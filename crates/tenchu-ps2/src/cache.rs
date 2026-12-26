@@ -3,18 +3,18 @@
 use tenchu_core::effects::TextureMove;
 
 #[derive(Default)]
-pub struct Slots<const LIMIT: usize> {
-    entries: Vec<Option<u16>>,
+pub struct Slots<const LIMIT: usize, K = u16> {
+    entries: Vec<Option<K>>,
     next: usize,
 }
 
-impl<const LIMIT: usize> Slots<LIMIT> {
+impl<const LIMIT: usize, K: Copy + Eq> Slots<LIMIT, K> {
     pub fn clear(&mut self) {
         self.entries.clear();
         self.next = 0;
     }
 
-    pub fn lookup(&mut self, key: u16) -> (u32, bool) {
+    pub fn lookup(&mut self, key: K) -> (u32, bool) {
         if let Some(slot) = self.entries.iter().position(|&entry| entry == Some(key)) {
             return (slot as u32, true);
         }
@@ -32,7 +32,7 @@ impl<const LIMIT: usize> Slots<LIMIT> {
         (slot as u32, false)
     }
 
-    pub fn discard(&mut self, dirty: impl Fn(u16) -> bool) {
+    pub fn discard(&mut self, dirty: impl Fn(K) -> bool) {
         for slot in &mut self.entries {
             if slot.is_some_and(&dirty) {
                 *slot = None;

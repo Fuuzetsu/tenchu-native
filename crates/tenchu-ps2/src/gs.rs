@@ -41,9 +41,10 @@ pub struct Graphics {
     commands: Vec<Quad>,
     translucent: Vec<Triangle>,
     revision: Option<u64>,
-    pages: Slots<18>,
-    palettes: Slots<128>,
-    direct: Option<u16>,
+    source: usize,
+    pages: Slots<18, (usize, u16)>,
+    palettes: Slots<128, (usize, u16)>,
+    direct: Option<(usize, u16)>,
     staging: Box<crate::page::Page>,
     texture: Option<Texture>,
     blend: u8,
@@ -82,24 +83,31 @@ impl Graphics {
             self.direct = None;
         }
         render::draw(self, game)?;
-        self.reg(0x61, 0); // FINISH
-        self.flush();
-        unsafe { ps2_present() };
+        self.present();
 
         // The next game update applies these VRAM copies before drawing.
         // A missed copy, a glyph upload, or any other revision change
         // still invalidates the whole cache at the start of draw.
         let moves = &game.effects.texture_moves;
         for movement in moves {
-            self.pages.discard(|page| cache::page(movement, page));
+            self.pages.discard(|(_, page)| cache::page(movement, page));
             self.palettes
-                .discard(|palette| cache::palette(movement, palette));
-            if self.direct.is_some_and(|page| cache::page(movement, page)) {
+                .discard(|(_, palette)| cache::palette(movement, palette));
+            if self
+                .direct
+                .is_some_and(|(_, page)| cache::page(movement, page))
+            {
                 self.direct = None;
             }
         }
         self.revision = Some(revision.wrapping_add(moves.len() as u64));
         Ok(())
+    }
+
+    pub fn present(&mut self) {
+        self.reg(0x61, 0); // FINISH
+        self.flush();
+        unsafe { ps2_present() };
     }
 
     fn reg(&mut self, register: u64, value: u64) {
@@ -122,7 +130,7 @@ impl Graphics {
     }
 
     fn palette(&mut self, palette: u16, vram: &Vram) -> u32 {
-        let (slot, present) = self.palettes.lookup(palette);
+        let (slot, present) = self.palettes.lookup((self.source, palette));
         let block = PALETTES + slot * 4;
         if present {
             return block;
@@ -151,13 +159,13 @@ impl Graphics {
     fn page(&mut self, page: u16, vram: &Vram) -> u32 {
         let mode = page >> 7;
         let block = if mode >= 2 {
-            if self.direct == Some(page) {
+            if self.direct == Some((self.source, page)) {
                 return DIRECT;
             }
-            self.direct = Some(page);
+            self.direct = Some((self.source, page));
             DIRECT
         } else {
-            let (slot, present) = self.pages.lookup(page);
+            let (slot, present) = self.pages.lookup((self.source, page));
             let block = PAGES + slot * 256;
             if present {
                 return block;
@@ -178,6 +186,13 @@ impl Graphics {
     }
 
     fn bind(&mut self, texture: Texture, vram: &Vram) {
+        // The immutable level, item, character and HUD banks in Tenchu 2
+        // can use the same PS1 addresses for entirely different textures.
+        // A mission owns both its banks and this cache for their lifetime.
+        if cfg!(feature = "tenchu2") && self.source != vram.words.as_ptr() as usize {
+            self.source = vram.words.as_ptr() as usize;
+            self.texture = None;
+        }
         if Some(texture) == self.texture {
             return;
         }

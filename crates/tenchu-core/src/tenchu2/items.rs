@@ -49,6 +49,58 @@ pub struct Entry {
     pub slot: u8,
 }
 
+impl Entry {
+    /// Resolve the model and world transform without changing the item.
+    pub fn drawing(&self, scene: &mut Scene, math: &Math) -> Result<Option<(u8, Matrix)>> {
+        use arrow::Phase;
+        let (id, transform, rotation) = match &self.state {
+            State::Pickup(p) => (p.item, p.transform, [0; 3]),
+            State::Projectile(p) => (p.model(), p.transform, p.rotation),
+            State::Grenade(g) if g.visible => (6, g.transform, [0; 3]),
+            State::Mine(m) => (7, m.transform, [0; 3]),
+            State::Smoke(smoke) => (10, smoke.transform, [0; 3]),
+            State::SleepBomb(b) => (18, b.transform, [0; 3]),
+            State::Rice(r) => (11, r.transform, [0; 3]),
+            State::Spear(s) => (24, s.transform, [0; 3]),
+            State::Resurrection(r) => (20, r.transform, [0; 3]),
+            State::Marker(m) => (
+                32 + m.color,
+                Matrix {
+                    translation: m.position,
+                    ..Default::default()
+                },
+                [0; 3],
+            ),
+            State::Caltrop(c) => (
+                5,
+                Matrix {
+                    translation: c.flight.position,
+                    ..Default::default()
+                },
+                [0; 3],
+            ),
+            State::Arrow(a) if !matches!(a.phase, Phase::Exploding(_)) || a.flame => {
+                let transform = if let Phase::Embedded {
+                    parent: Some(joint),
+                    ..
+                } = a.phase
+                {
+                    scene.world(joint)?.compose(&a.transform)
+                } else {
+                    a.transform
+                };
+                (a.model(), transform, a.rotation)
+            }
+            _ => return Ok(None),
+        };
+        let transform = transform.compose(&Matrix {
+            rotation: math.rotate_yxz(rotation),
+            ..Default::default()
+        });
+        Ok(Some((id, transform)))
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum State {
     Grapple(grapple::Grapple),

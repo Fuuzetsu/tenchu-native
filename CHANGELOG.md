@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- A [separate PS2 test build for Japanese Tenchu 2](docs/ps2.md#tenchu-2-test-build)
+  is available from source with `nix build .#ps2-tenchu2`. It supports
+  single-player area selection, equipment, combat, sound and records.
+  Story scenes and movies are skipped.
+
 - Reduced PS2 frame drops in busy Shinobi Gaisen scenes by keeping
   unaffected textures on the GS and skipping redundant sound envelope
   calculations. Added [optional emulator timing logs](docs/ps2.md#reporting-slowdowns).

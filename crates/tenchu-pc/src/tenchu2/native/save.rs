@@ -7,12 +7,6 @@ pub struct SaveFile {
     path: PathBuf,
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
-struct Save {
-    version: u32,
-    progress: Progress,
-}
-
 impl SaveFile {
     pub fn new() -> Result<Self> {
         Ok(Self {
@@ -36,31 +30,11 @@ impl SaveFile {
     }
 
     pub(crate) fn decode(bytes: &[u8]) -> Result<Progress> {
-        let save: Save = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
-        if save.version != 1 {
-            return Err(format!(
-                "Unsupported Japanese Tenchu 2 save version {}",
-                save.version
-            ));
-        }
-        if save.progress.records.iter().flatten().any(|r| r.rank > 6)
-            || save.progress.stock.iter().any(|stock| {
-                stock.items.iter().flatten().any(|&amount| amount > 99)
-                    || stock.items[1..].iter().all(Option::is_none)
-            })
-        {
-            return Err("Invalid Japanese Tenchu 2 records or supplies".into());
-        }
-        Ok(save.progress)
+        Progress::decode(bytes)
     }
 
     pub fn write(&self, progress: &Progress) -> Result<()> {
-        let bytes = serde_json::to_vec_pretty(&Save {
-            version: 1,
-            progress: progress.clone(),
-        })
-        .map_err(|e| e.to_string())?;
-        storage::atomic_write(&self.path, &bytes)
+        storage::atomic_write(&self.path, &progress.encode()?)
     }
 }
 

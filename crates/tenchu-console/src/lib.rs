@@ -2,6 +2,7 @@ pub mod audio;
 pub mod campaign;
 pub mod menu;
 pub mod render;
+pub mod sequel;
 pub mod storage;
 
 pub const WIDTH: usize = 360;

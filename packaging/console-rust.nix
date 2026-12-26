@@ -5,6 +5,7 @@
   target,
   spec,
   crate,
+  features ? [ ],
 }:
 let
   vendor = pkgs.rustPlatform.importCargoLock { lockFile = ../Cargo.lock; };
@@ -51,6 +52,9 @@ in
     cp -R ${src}/. .
     cp ${spec} ${target}.json
     args=(--frozen --release -Zbuild-std=std,panic_abort -Zjson-target-spec --target "$PWD/${target}.json" -p ${crate})
+    ${pkgs.lib.optionalString (
+      features != [ ]
+    ) "args+=(--features ${pkgs.lib.concatStringsSep "," features})"}
     cargo clippy "''${args[@]}" -- -D warnings
     cargo build "''${args[@]}"
   '';

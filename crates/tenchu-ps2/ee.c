@@ -32,7 +32,8 @@ static int start_module(void *module, void *end) {
 }
 
 static FILE *disc;
-static int host, benchmark;
+static int host, benchmark, sequel;
+static const char *track;
 
 static FILE *open_data(const char *name, const char *mode) {
     char path[64];
@@ -40,11 +41,13 @@ static FILE *open_data(const char *name, const char *mode) {
     return fopen(path, mode);
 }
 
-int ps2_open(void) {
+int ps2_open(int second) {
+    sequel = second;
+    track = sequel ? "tenchu2.bin" : "gaisen.bin";
     if (disc)
         fclose(disc);
     for (int i = 0; i < (host ? 1 : 300); ++i) {
-        disc = open_data("gaisen.bin", "rb");
+        disc = open_data(track, "rb");
         if (disc)
             break;
         graph_wait_vsync();
@@ -67,7 +70,11 @@ int ps2_read(unsigned offset, void *dst, unsigned size) {
     return fread(dst, 1, size, disc) == size ? 0 : -1;
 }
 
-static const char *checkpoint(int backup) { return backup ? "progress.bak" : "progress.sav"; }
+static const char *checkpoint(int backup) {
+    if (sequel)
+        return backup ? "tenchu2.bak" : "tenchu2.sav";
+    return backup ? "progress.bak" : "progress.sav";
+}
 
 // PCSX2 reports EIO for both a missing host file and a denied open.
 // Only start fresh if we can list the disc directory and the save is absent.
@@ -85,7 +92,7 @@ static int missing_checkpoint(int backup) {
     while ((entry = readdir(dir))) {
         if (!strcasecmp(entry->d_name, checkpoint(backup)))
             break;
-        if (!strcasecmp(entry->d_name, "gaisen.bin"))
+        if (!strcasecmp(entry->d_name, track))
             found_disc = 1;
     }
     int missing = found_disc && !entry && !errno;

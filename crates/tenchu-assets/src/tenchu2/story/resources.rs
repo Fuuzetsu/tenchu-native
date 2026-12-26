@@ -152,16 +152,7 @@ impl Resources {
                 repeat: script.audio[2] != 0,
             })
         };
-        let area = match script.area {
-            Some(area) => area,
-            None if edition == Edition::Japan => crate::slice(&module, 0x6f98, 142 * 4)?
-                .chunks_exact(4)
-                .find(|row| u16_le(row, 0) == Ok(event))
-                .and_then(|row| usize::try_from(i16_le(row, 2).ok()?).ok())
-                .filter(|&area| area < 24)
-                .ok_or("Missing Tenchu 2 story area")?,
-            None => return Err("Missing European story area".into()),
-        };
+        let area = script.map_from(&module, edition, event)?;
         let textures = volume.read(r"o:\cdimage\game\cab\event", &format!("E{event}.ARC"))?;
         let count = u32_le(&textures, 0)? as usize;
         if count > 32 {

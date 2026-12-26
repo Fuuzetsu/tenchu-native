@@ -6,8 +6,10 @@ mod checkpoint;
 pub mod grid;
 pub mod objects;
 mod shading;
+mod structure;
 use objects::{Objects, Variant};
 pub use shading::Shading;
+pub use structure::Structure;
 
 #[derive(Clone, serde::Serialize, serde::Deserialize, PartialEq)]
 pub struct Level {
@@ -114,8 +116,14 @@ impl Level {
         let directory = directory(id);
         let shading = Shading::load(&volume, &directory)?;
         let read = |name: &str| volume.read(&directory, name);
-        let msd = read("map.msd")?;
-        let grid = grid::Grid::parse(&msd, id)?;
+        let (
+            Structure {
+                grid,
+                objects: scene,
+                collision,
+            },
+            archive,
+        ) = Structure::read(&volume, id, variant, sequence)?;
         let mut map = Vec::new();
         for (index, cell) in grid.cells.iter().enumerate() {
             if cell.is_none() {
@@ -143,12 +151,7 @@ impl Level {
         upload_textures(&read("mapTEX.arc")?, &mut vram)?;
         let background = background::Background::load(&volume, id, sequence, flags, &mut vram)?;
         initialize_water(id, &mut vram)?;
-        let (layout, archive) = variant.files();
-        let archive = read(archive)?;
-        let count = u32_le(&archive, 0)? as usize;
-        if count > 1024 {
-            return Err("Excessive Tenchu 2 object count".into());
-        }
+        let count = scene.bounds.len();
         let mut objects = Vec::new();
         let mut object_sizes = Vec::new();
         for i in 0..count {
@@ -168,7 +171,6 @@ impl Level {
             });
         }
         model::resolve_transparency(map.iter_mut().chain(&mut objects), &vram);
-        let scene = Objects::parse(&read(layout)?, variant, objects.len())?;
         let mut stumps = std::collections::BTreeMap::new();
         for object in scene.dynamic.iter().filter(|o| o.kind == 14) {
             let model = object.model.ok_or("Missing Tenchu 2 tree model")?;
@@ -182,11 +184,6 @@ impl Level {
             }
         }
         model::resolve_transparency(stumps.values_mut(), &vram);
-        let collision = match sequence {
-            Some(179 | 216) => "map2.mcd",
-            Some(245) => "map3.mcd",
-            _ => "map.mcd",
-        };
         Ok(Self {
             id,
             gaisen: None,
@@ -199,7 +196,7 @@ impl Level {
             stumps,
             scene,
             vram,
-            collision: super::collision::Collision::parse(&read(collision)?)?,
+            collision,
             background,
             shading,
         })

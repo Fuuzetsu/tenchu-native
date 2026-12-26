@@ -24,6 +24,23 @@ as unassigned rows instead of being inserted into a mission.
 The catalog and its disc-backed parser checks do not establish playable
 RFD missions or ordinary-play equivalence.
 
+`extra/source.rs` reads source terrain and fixed placements independently of
+PS1 character and rendering resources. Gaisen's shared `stage::Construction`
+reader retains the original `STAGE.CON` record indices, clone references,
+selected ACM file and fixed actors/items, following `WORLD.C` in the two
+T1 references above. The pirate mission also retains `BALMER.ACM` for its
+boss arena. The original Gaisen mission loader uses the same parser.
+T2's shared `level::Structure` reader follows `terrain_init.c` and
+`map_object_load.c` in `tenchu-2-decomp` `3d23f71`: sequences 179/216 use
+`map2.mcd`, 245 uses `map3.mcd`, and each gameplay/event sequence keeps its
+own OSD/OBJ variant, bounds, interactive objects and trigger links. The
+original T2 level loader uses the same selection and parsing. These are
+inputs to the RFD remakes, not converted RFD geometry or a playable map.
+The scene-only path resolves `Script::area` and the existing Japanese
+StoryMapTable fallback before reading scenery, without loading scene actor
+meshes or textures. All 146 reachable event occurrences retain their source
+sequence context, including the five uses of shared event resources.
+
 ## PlayStation 2 (2026-12-26)
 
 The PS2 frontend shares the Vita port's mission flow, original game

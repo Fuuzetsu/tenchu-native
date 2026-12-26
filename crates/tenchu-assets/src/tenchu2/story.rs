@@ -63,6 +63,28 @@ pub struct Weapon {
 }
 
 impl Script {
+    /// Resolve the scene's map without loading its actor models or textures.
+    pub fn map(&self, disc: &Disc<impl ReadAt>, event: u16) -> Result<usize> {
+        if let Some(area) = self.area {
+            return Ok(area);
+        }
+        let volume = Volume::open(disc)?;
+        self.map_from(&volume.game_module()?, volume.edition, event)
+    }
+
+    fn map_from(&self, module: &[u8], edition: Edition, event: u16) -> Result<usize> {
+        match self.area {
+            Some(area) => Ok(area),
+            None if edition == Edition::Japan => crate::slice(module, 0x6f98, 142 * 4)?
+                .chunks_exact(4)
+                .find(|row| u16_le(row, 0) == Ok(event))
+                .and_then(|row| usize::try_from(i16_le(row, 2).ok()?).ok())
+                .filter(|&area| area < 24)
+                .ok_or_else(|| "Missing Tenchu 2 story area".into()),
+            None => Err("Missing European story area".into()),
+        }
+    }
+
     pub fn load(disc: &Disc<impl ReadAt>, event: u16) -> Result<Self> {
         let volume = Volume::open(disc)?;
         let cab = volume.read(r"o:\cdimage\game\cab\event", &format!("E{event}.CAB"))?;

@@ -1,4 +1,5 @@
 mod checkpoint;
+mod construction;
 use crate::{
     ReadAt, Result,
     executable::{Character, Executable, MotionRegistration, StoryActor},
@@ -8,10 +9,10 @@ use crate::{
     motion::{self, Clip},
     slice,
     terrain::AreaMap,
-    text,
     texture::Vram,
     u32_le,
 };
+pub use construction::Construction;
 use std::{collections::BTreeMap, sync::Arc};
 
 pub mod imports;
@@ -238,62 +239,9 @@ impl MissionAssets {
             return Err("Unexpected parented map geometry".into());
         }
         let objects = model::archive(&asset("OBJECTS.MAD")?)?;
-        let construction = asset("STAGE.CON")?;
-        if !construction.len().is_multiple_of(32) {
-            return Err("Partial CON record".into());
-        }
-        let mut originals = BTreeMap::new();
-        let mut object = 0;
-        let mut area = "STAGE.ACM".to_string();
-        let mut placements = Vec::new();
-        let mut object_names = Vec::new();
-        let mut construction_actors = Vec::new();
-        let mut construction_pickups = Vec::new();
-        for (i, row) in construction.chunks_exact(32).enumerate() {
-            match i16_le(row, 0)? {
-                0 => area = format!("{}.ACM", text(&row[4..16])?),
-                2 => {
-                    let name = text(&row[4..16])?;
-                    let part = if name.is_empty() {
-                        *originals
-                            .get(&(i16_le(row, 2)? as usize))
-                            .ok_or("Invalid CON clone")?
-                    } else {
-                        let index = object;
-                        object_names.push(name.to_owned());
-                        originals.insert(i, index);
-                        object += 1;
-                        index
-                    };
-                    if part >= objects.len() {
-                        return Err("CON object outside MAD archive".into());
-                    }
-                    placements.push(Placement {
-                        part,
-                        cloned: name.is_empty(),
-                        position: point(row, 16)?,
-                        facing: u32_le(row, 28)? as i32,
-                    });
-                }
-                3 => construction_actors.push(Enemy {
-                    slot: i,
-                    kind: i16_le(row, 2)?,
-                    think: 0,
-                    position: point(row, 16)?,
-                    facing: u32_le(row, 28)? as i16,
-                    patrol: Vec::new(),
-                }),
-                4 => construction_pickups.push((
-                    i,
-                    Pickup {
-                        kind: i16_le(row, 2)? as usize,
-                        position: point(row, 16)?,
-                    },
-                )),
-                _ => {}
-            }
-        }
-        let terrain = AreaMap::parse(asset(&area)?)?;
+        let construction = Construction::load(game, &stage)?;
+        construction.validate_models(objects.len())?;
+        let terrain = AreaMap::parse(asset(&construction.area)?)?;
         let balma_terrain = (id == 4)
             .then(|| AreaMap::parse(asset("BALMER.ACM")?))
             .transpose()?;
@@ -364,7 +312,7 @@ impl MissionAssets {
         for kind in std::iter::once(character)
             .chain([0xa9, disguise])
             .chain(reinforcements)
-            .chain(construction_actors.iter().map(|e| e.kind))
+            .chain(construction.actors.iter().map(|e| e.kind))
             .chain(
                 layouts
                     .iter()
@@ -412,7 +360,7 @@ impl MissionAssets {
         };
         Ok(Self {
             trial: None,
-            misc: crate::misc::Misc::load(game, &construction, &mut vram)?,
+            misc: crate::misc::Misc::load(game, &construction.data, &mut vram)?,
             map_image: vram.upload_tim(&asset("CHIZU.TIM")?)?,
             map_placement: crate::hud::MapPlacement::load(&exe, id)?,
             font,
@@ -421,8 +369,8 @@ impl MissionAssets {
             stage,
             map: map.into(),
             objects: objects.into(),
-            object_names,
-            placements,
+            object_names: construction.object_names,
+            placements: construction.placements,
             terrain,
             balma_terrain,
             vram,
@@ -440,14 +388,14 @@ impl MissionAssets {
             death_events: exe.death_events()?,
             common_models: common_models.into(),
             enemies: initial_layout.enemies,
-            construction_actors,
-            construction_pickups,
+            construction_actors: construction.actors,
+            construction_pickups: construction.pickups,
             pickups: initial_layout.pickups,
             disguise,
             reinforcements,
             reinforcement_overrides: [None; 2],
             story,
-            construction,
+            construction: construction.data,
             layout: initial_layout.data,
             layout_index: initial_layout.index,
             random_layouts: (layout == 0).then_some(layouts),

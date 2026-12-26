@@ -140,6 +140,12 @@ impl<S: ReadAt> Session<'_, S> {
     }
 
     pub(super) fn mission_command(&mut self, command: u32, task: u32) -> Result<u32> {
+        if self.host.extra.is_some()
+            && self.ram.read::<i16>(data::CURRENT_STAGE)? == i16::from(crate::extra::STAGE)
+            && let Some(result) = self.extra_mission_command(command, task)?
+        {
+            return Ok(result);
+        }
         let m: u32 = task;
         let mut result: u32 = 0;
         'switch: {
@@ -155,6 +161,7 @@ impl<S: ReadAt> Session<'_, S> {
                     self.launch_dashboard(7)?;
                 }
                 3 => {
+                    self.host.extra = None;
                     self.reset_inventory(0)?;
                     self.reset_inventory(1)?;
                     self.request(

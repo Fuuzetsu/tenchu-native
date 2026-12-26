@@ -1,0 +1,138 @@
+use super::*;
+use crate::{
+    Game, Pad, campaign,
+    extra::{Prepared, source},
+    fixtures,
+};
+use tenchu_assets::{
+    game::GameAssets,
+    script::{ActorCommand, Command, Language, Scripts},
+    tenchu2::layout::Layout,
+};
+
+fn launch(map: Prepared) -> Result<()> {
+    let name = map.name.clone();
+    let start = map.start;
+    let faces = map.surfaces.len();
+    let mut game = Game::open(
+        disc("TENCHU_RFD_DISC")?,
+        None,
+        Box::new(fixtures::EndMovies),
+    )?;
+    game.advance_to_title()?;
+    game.start_extra_stage(map, campaign::Hero::Rikimaru, 1)?;
+    fixtures::wait_for_mission(
+        &mut game,
+        campaign::Mission {
+            stage: 31,
+            difficulty: 1,
+            ..Default::default()
+        },
+    )?;
+    for _ in 0..60 {
+        game.tick([Some(Pad::default()), None, None, None])?;
+    }
+    let p = game.state().players[0];
+    eprintln!(
+        "{name}: {faces} planes; start {start:?}; native position {:?}, health {}",
+        p.position, p.health
+    );
+    if (p.position[1] - start[1]).abs() > 250. || p.health <= 0. {
+        return Err(format!(
+            "{name}: source start has not settled on its intended floor: {p:?}"
+        ));
+    }
+    if !game
+        .frame()
+        .commands
+        .iter()
+        .any(|c| matches!(c, crate::Command::Draw(d) if d.layer == crate::EffectLayer::OpaqueStage))
+    {
+        return Err(format!("{name}: no native geometry submission"));
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires T1 and RFD discs; isolated floor conversion, not complete missions"]
+fn gaisen_floors_launch_in_native_rfd_for_every_map() -> Result<()> {
+    let game = GameAssets::open(disc("TENCHU_DISC")?)?;
+    let mut failures = Vec::new();
+    for stage in game.stages()? {
+        let map = source::GaisenMap::load(&game, stage.id)?;
+        // Test the authored scene's placement, since the boot position can be
+        // outside the playable floor (notably Cross the Checkpoint).
+        let scripts = Scripts::load(&game, stage.id, 0, Language::English)?;
+        let mut start = stage.start;
+        let mut facing = stage.facing;
+        if let Some(event) = scripts.events.iter().find(|e| e.id == 0)
+            && let Some((index, _)) = scripts.cutscenes.sequence(i16::from(event.sequence))
+        {
+            for command in &scripts.cutscenes.commands[index + 1..] {
+                match command {
+                    Command::Wait { until: 0 } | Command::Sequence { .. } => break,
+                    Command::Actor {
+                        id: 0,
+                        action: ActorCommand::Activate { placement: Some(p) },
+                    } => {
+                        start = p.position.map(|v| i32::from(v) * 1000);
+                        facing = i32::from(p.yaw);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        let p = start.map(|v| v as f32 / 10.);
+        eprintln!("T1 {} authored scene start {start:?}", stage.id);
+        let result = launch(Prepared {
+            name: format!("T1 {} {} floor fixture", stage.id, stage.name),
+            start: [
+                p[0],
+                p[1],
+                p[2],
+                facing as f32 * std::f32::consts::TAU / 4096.,
+            ],
+            surfaces: source::gaisen_surfaces(&map.terrain, "")?,
+            texture_groups: Vec::new(),
+        });
+        if let Err(e) = result {
+            failures.push(e);
+        }
+    }
+    if !failures.is_empty() {
+        return Err(failures.join("\n"));
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires T2 and RFD discs; isolated floor conversion, not complete missions"]
+fn tenchu2_floors_launch_in_native_rfd_for_every_map_variant() -> Result<()> {
+    let disc = disc("TENCHU2_DISC")?;
+    let mut failures = Vec::new();
+    for layout in Layout::available(&disc)? {
+        let map = source::tenchu2_gameplay(&disc, &layout)?;
+        let p = layout.start.map(|v| v as f32 / 10.);
+        let result = launch(Prepared {
+            name: format!(
+                "T2 sequence {} map {} floor fixture",
+                layout.sequence, layout.map
+            ),
+            start: [
+                p[0],
+                p[1],
+                p[2],
+                f32::from(layout.facing) * std::f32::consts::TAU / 4096.,
+            ],
+            surfaces: source::tenchu2_surfaces(&map.collision, ""),
+            texture_groups: Vec::new(),
+        });
+        if let Err(e) = result {
+            failures.push(e);
+        }
+    }
+    if !failures.is_empty() {
+        return Err(failures.join("\n"));
+    }
+    Ok(())
+}

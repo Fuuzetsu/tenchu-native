@@ -1,5 +1,6 @@
 //! Stage strips are submitted in file order. One visible transparent
 //! section defers the rest of the mesh, including subsequent groups.
+pub(crate) mod extra;
 #[cfg(feature = "gpu")]
 pub(crate) mod foliage;
 pub(crate) mod load;

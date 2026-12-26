@@ -41,6 +41,26 @@ StoryMapTable fallback before reading scenery, without loading scene actor
 meshes or textures. All 146 reachable event occurrences retain their source
 sequence context, including the five uses of shared event resources.
 
+`extra::Prepared` and `runtime/extra.rs` install new geometry into the native
+RFD runtime using a separate stage identity, BOH groups, background strip
+buffers and the normal PLAY tasks. Collision headers and draw batches reuse
+the existing `collision/archive.rs` and `model/stage` implementations. The
+footstep palette is the retail mansion palette, with no shared mission events
+or archive span. The extra path releases its own resources without awarding
+retail campaign progress. This is an engine entry point, not completed missions.
+
+`extra/source/terrain.rs` converts walkable ACM/MCD footprints, slopes and
+4-by-4 masks into native floor planes. The coordinate and slope conversion
+reuse this project's `tenchu-core::terrain::node_level`, T2 terrain query,
+`tenchu-pc/src/debug/terrain.rs` and `tenchu2/native/inspection/surfaces.rs`.
+Game coordinates divide by ten; ACM/MCD node coordinates are already native
+RFD units, with positive-down Y. Blocked footprints are excluded from these
+floor fixtures; walls, pits, scenery and objects still require the remake.
+Owned-disc fixtures cover native loading, collision, drawing and release,
+not ordinary-play verification or complete missions. Gaisen fixture entry
+positions follow the opening CAD's final explicit hero placement; Cross the
+Checkpoint's boot position is outside its intended walkable floor.
+
 ## PlayStation 2 (2026-12-26)
 
 The PS2 frontend shares the Vita port's mission flow, original game

@@ -295,16 +295,24 @@ impl<S: ReadAt> Host<S> {
             self.loading.movesets[player as usize].map_or(character, |swap| swap.original);
         match resume {
             ANCHOR => {
-                let at = self.files.objectives.starts.lookup(
-                    s.stage,
-                    self.tools
-                        .arena
+                let at = if s.stage == u32::from(crate::extra::STAGE) {
+                    self.extra
                         .as_ref()
-                        .and_then(|a| a.config.mission)
-                        .map_or(original, |m| m.hero as u8),
-                    s.split() || campaign::multiplayer(s.stage),
-                    player.min(1),
-                )?;
+                        .ok_or("Missing extra-stage map")?
+                        .map
+                        .start
+                } else {
+                    self.files.objectives.starts.lookup(
+                        s.stage,
+                        self.tools
+                            .arena
+                            .as_ref()
+                            .and_then(|a| a.config.mission)
+                            .map_or(original, |m| m.hero as u8),
+                        s.split() || campaign::multiplayer(s.stage),
+                        player.min(1),
+                    )?
+                };
                 set_start(ram, a, at)?;
                 self.finish_body(ram, a, world, &s, 4)?;
                 Ok(0)

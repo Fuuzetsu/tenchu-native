@@ -237,7 +237,10 @@ pub(crate) fn close<S: ReadAt>(host: &mut Host<S>, ram: &mut Memory<'_>, mesh: u
     }
     #[cfg(feature = "gpu")]
     host.scenery.foliage.release(mesh);
-    host.release_group(ram, &ram.string(mesh + 0x8c)?)?;
+    let group = ram.string(mesh + 0x8c)?;
+    if !group.is_empty() {
+        host.release_group(ram, &group)?;
+    }
     let last = ram.read::<u32>(mesh + 0x2520)?;
     if last >= 6 {
         return Err("Invalid RFD stage group count".into());

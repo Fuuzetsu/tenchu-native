@@ -243,6 +243,15 @@ impl<S: ReadAt> Session<'_, S> {
     }
 
     pub(super) fn update_stage(&mut self, actor: u32) -> Result<()> {
+        if self.host.extra.is_some()
+            && self.ram.read::<i16>(data::CURRENT_STAGE)? == i16::from(crate::extra::STAGE)
+        {
+            if self.ram.read::<i32>(data::STAGE_ACTIVE)? != 0 {
+                self.reset_area_draws()?;
+                self.submit_model_node(data::AREA_DRAW_NODES, 0)?;
+            }
+            return Ok(());
+        }
         let id: u32 = self.request(
             op::StageFocus,
             [

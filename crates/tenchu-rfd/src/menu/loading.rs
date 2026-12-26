@@ -255,7 +255,7 @@ pub(crate) fn update(
         Tasks::destroy(ram, task)?;
         return Ok(0);
     }
-    if game & 0x4000000 == 0 && stage <= 9 || stage >= 29 {
+    if game & 0x4000000 == 0 && stage <= 9 || matches!(stage, 29 | 30) {
         loading.map(&mut graphics.queue)?;
     } else {
         loading.fullscreen(graphics, stage, indicator)?;

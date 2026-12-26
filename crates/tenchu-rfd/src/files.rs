@@ -134,9 +134,15 @@ impl<S: ReadAt> Files<S> {
         let exe = verified_executable(&disc)?;
         let profiles = darkness::motions::profiles::Profiles::read(&exe)?;
         let resources = darkness::layout::resources::Resources::read(&exe, &profiles)?;
-        let stages = (0..31)
+        let mut stages = (0..31)
             .map(|id| darkness::collision::stage_data(&exe, id))
-            .collect::<Result<_>>()?;
+            .collect::<Result<Vec<_>>>()?;
+        // Extra maps use the mansion's native surface/footstep palette, with
+        // their own collision allocation and no retail archive span.
+        let mut extra = stages[0];
+        extra.offset = 0;
+        extra.size = 0;
+        stages.push(extra);
         Ok(Self {
             disc,
             executable_sha256: format!("{:x}", Sha256::digest(&exe)),

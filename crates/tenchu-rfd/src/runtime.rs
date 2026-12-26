@@ -169,6 +169,7 @@ mod dust;
 mod enemy;
 mod enemy_tick;
 mod events;
+mod extra;
 mod failure;
 mod files;
 mod film;

@@ -1,6 +1,7 @@
 //! The global loader, mid-mission replacements and menu screens share
 //! the same task format. The ready byte belongs to the waiting task.
 mod campaign;
+mod extra;
 mod menus;
 
 use super::*;
@@ -59,6 +60,7 @@ fn scene(stage: u32) -> u32 {
         21 => 16,
         26 => 17,
         29 | 30 => stage - 8,
+        31 => 23,
         _ => 2,
     }
 }
@@ -183,6 +185,7 @@ impl<S: ReadAt> Loader<'_, '_, S> {
             18 => self.selection(),
             19 => self.preview(),
             20 => self.model(80, 80, OMIT_MOTION),
+            23 => self.extra_stage(),
             _ => Err("Unknown RFD scene".into()),
         }
     }
@@ -205,6 +208,7 @@ impl<S: ReadAt> Loader<'_, '_, S> {
                 Ok(())
             }
             20 => self.drop_slots([80]),
+            23 => self.release_extra_stage(),
             _ => Err("Unknown RFD scene release".into()),
         }
     }

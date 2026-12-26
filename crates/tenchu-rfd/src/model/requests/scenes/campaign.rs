@@ -81,7 +81,7 @@ impl<S: ReadAt> Loader<'_, '_, S> {
             2 => self.texture("always1_E.con")?,
             3 => {
                 self.ram.write(s.message, &[0xff, 0xfe])?;
-                if !split && stage <= 9 || stage >= 29 {
+                if !split && stage <= 9 || matches!(stage, 29 | 30) {
                     let offset = self.host.files.resources.message(
                         stage,
                         s.models.layout,
@@ -95,7 +95,7 @@ impl<S: ReadAt> Loader<'_, '_, S> {
             }
             4 => {
                 if self.group("always2_E.con")? {
-                    self.load.phase = if !split && (stage <= 9 || stage >= 29) {
+                    self.load.phase = if !split && (stage <= 9 || matches!(stage, 29 | 30)) {
                         5
                     } else if (20..=25).contains(&stage) {
                         6
@@ -113,6 +113,10 @@ impl<S: ReadAt> Loader<'_, '_, S> {
             i @ 10..=16 => self.slot(74 + u32::from(i), 0)?,
             17..=19 => self.load.phase += 1,
             20 => {
+                if stage == u32::from(crate::extra::STAGE) {
+                    self.load.phase = 21;
+                    return Ok(false);
+                }
                 let ready = self.host.load_patrols(
                     self.ram,
                     s.enemies,

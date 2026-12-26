@@ -1,0 +1,89 @@
+use super::*;
+
+impl<S: ReadAt> Session<'_, S> {
+    pub(super) fn extra_mission_command(&mut self, command: u32, task: u32) -> Result<Option<u32>> {
+        let map = self
+            .host
+            .extra
+            .as_ref()
+            .ok_or("Missing extra-stage map")?
+            .map
+            .clone();
+        match command {
+            11 => {
+                self.start_scene_load(1, task + 80)?;
+                self.reset_lights()?;
+                self.start_body_contacts()?;
+                self.reset_noticeable_items()?;
+                self.reset_fallen_actors()?;
+                self.host.collision.load(map.collision().len() as u32);
+            }
+            12 => {
+                self.open_loading_screen(task + 84, u32::from(crate::extra::STAGE))?;
+            }
+            13 => {
+                self.reset_stage()?;
+                self.put(task + 80, 0u8)?;
+                self.start_scene_load(23, task + 80)?;
+            }
+            14 => {
+                self.clear_view_boxes()?;
+                self.init_area_loading()?;
+                self.host.terrain.extra_stage(map.void_height());
+                self.put(data::HEIGHT_MAP_SPACING, 20f32)?;
+                self.put(data::MAP_READY, 1u16)?;
+                self.init_stage_mesh(data::AREA_MESHES)?;
+                let device = self.ram.read(data::GRAPHICS_DEVICE)?;
+                crate::model::stage::extra::install(
+                    self.host,
+                    &mut self.ram,
+                    data::AREA_MESHES,
+                    device,
+                    &map,
+                )?;
+                self.put(data::AREA_DRAW_MESHES, data::AREA_MESHES)?;
+                self.init_stage_draw(data::AREA_DRAW_NODES, data::AREA_MESHES, 0)?;
+                self.put(data::DRAW_STAGE_MODEL, call::ANIMATE_STAGE_MODEL)?;
+                self.put(data::STAGE_LOAD_STEP, 1u32)?;
+                return Ok(Some(1));
+            }
+            15 => {
+                let result = self.request(
+                    op::LoadCollision,
+                    [
+                        self.ram.read(data::COLLISION_DATA)?,
+                        u32::from(self.ram.read::<u8>(data::COLLISION_READY)?),
+                        data::COLLISION_GROUPS,
+                        data::COLLISION_GROUP_COUNT,
+                    ],
+                )?;
+                if result == 1 {
+                    let bytes = map.collision();
+                    let base = self.host.pool.buffer(&mut self.ram, bytes.len() as u32)?;
+                    self.ram.write(base, &bytes)?;
+                    self.put(data::COLLISION_DATA, base)?;
+                    self.put(data::COLLISION_READY, 1u8)?;
+                }
+                return Ok(Some(u32::from(result == 2)));
+            }
+            16 | 29 | 30 => {}
+            19 => {
+                self.init_weapon_effects()?;
+                self.load_stage_lighting(0)?;
+            }
+            20 => return Ok(Some(1)),
+            28 => {
+                self.set_stage_active(1)?;
+                self.set_environment(0)?;
+                self.start_item_manager()?;
+                self.create_blood_marks()?;
+                self.create_burning_manager()?;
+                self.init_puppets()?;
+                self.create_stealth_gauge(0)?;
+                self.start_footprints()?;
+            }
+            _ => return Ok(None),
+        }
+        Ok(Some(0))
+    }
+}

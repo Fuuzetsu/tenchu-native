@@ -1,0 +1,68 @@
+use super::*;
+
+impl<S: ReadAt> Loader<'_, '_, S> {
+    pub(super) fn extra_stage(&mut self) -> Result<bool> {
+        match self.load.phase {
+            0 => {
+                let active = &mut self.host.loading;
+                active.movesets = Default::default();
+                active.execution = None;
+                active.unarmed = false;
+                active.merged.clear();
+                self.host.files.rig.styles[0].prepare(None);
+                active.add_fighter(self.host.files.resources.fighter(self.src.models.layout));
+                self.load.phase = 1;
+            }
+            1 => {
+                let request = self
+                    .host
+                    .loading
+                    .merged
+                    .get(self.load.index as usize)
+                    .copied();
+                self.list(request)?;
+            }
+            2 => {
+                let map = self
+                    .host
+                    .extra
+                    .as_ref()
+                    .ok_or("Missing extra-stage map")?
+                    .map
+                    .clone();
+                if let Some(group) = map.texture_groups.get(self.load.index as usize) {
+                    if self.group(group)? {
+                        self.load.index += 1;
+                    }
+                } else {
+                    self.load.phase = 3;
+                }
+            }
+            3 => return Ok(true),
+            _ => return Err("Invalid extra-stage resource phase".into()),
+        }
+        Ok(false)
+    }
+
+    pub(super) fn release_extra_stage(&mut self) -> Result<()> {
+        let slots: Vec<_> = self
+            .host
+            .loading
+            .merged
+            .iter()
+            .map(|r| u32::from(r[0]))
+            .collect();
+        self.drop_slots(slots)?;
+        let map = self
+            .host
+            .extra
+            .as_ref()
+            .ok_or("Missing extra-stage map")?
+            .map
+            .clone();
+        for group in &map.texture_groups {
+            self.host.release_group(self.ram, group)?;
+        }
+        Ok(())
+    }
+}

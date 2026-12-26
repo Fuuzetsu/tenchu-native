@@ -63,7 +63,9 @@ impl<S: ReadAt> Mission<'_, '_, S> {
                     0 => {
                         self.ram.write(w.common, &[0; 2])?;
                         bits(self.ram, w.clock.flags, 0, LOADING)?;
-                        if self.host.files.resources.preload(w.stage, w.layout)? {
+                        if w.stage != u32::from(crate::extra::STAGE)
+                            && self.host.files.resources.preload(w.stage, w.layout)?
+                        {
                             return Ok(STAGE_AUDIO);
                         }
                         self.flow.phase = 10;

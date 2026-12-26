@@ -10,6 +10,9 @@ use tenchu_assets::{
     terrain::AreaMap,
 };
 
+mod terrain;
+pub use terrain::{gaisen_surfaces, tenchu2_surfaces};
+
 pub struct GaisenMap {
     pub stage: Stage,
     pub construction: Construction,

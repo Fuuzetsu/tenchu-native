@@ -5,6 +5,10 @@ impl<S: ReadAt> Mission<'_, '_, S> {
         let w = self.w;
         match service {
             op::FinishMission => {
+                if w.stage == u32::from(crate::extra::STAGE) {
+                    self.next(callback(op::ExitMission))?;
+                    return Ok(0);
+                }
                 let callback = match (w.stage, w.layout) {
                     (0, 2) | (9, 1) => callback(op::ShowCredits),
                     (17, _) => callback(op::PlayEnding),

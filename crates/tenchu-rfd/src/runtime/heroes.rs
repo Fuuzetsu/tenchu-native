@@ -118,7 +118,11 @@ impl<S: ReadAt> Session<'_, S> {
                             .as_ref()
                             .is_none_or(|a| a.config.mission.is_some() && slot == 0)
                         {
-                            this.create_clear_event()?;
+                            if this.ram.read::<i16>(data::CURRENT_STAGE)?
+                                != i16::from(crate::extra::STAGE)
+                            {
+                                this.create_clear_event()?;
+                            }
                             this.create_death_manager()?;
                         }
                     }

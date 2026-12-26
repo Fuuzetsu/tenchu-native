@@ -26,7 +26,7 @@ impl<S: ReadAt> Mission<'_, '_, S> {
     fn save(&mut self) -> Result<bool> {
         self.flow.retries = 0;
         let w = self.w;
-        if w.stage == 28
+        if matches!(w.stage, 28 | 31)
             || matches!(self.ram.read::<u16>(w.clock.mode)?, 12 | 13)
             || self
                 .ram

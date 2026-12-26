@@ -1,4 +1,99 @@
 use tenchu_assets::{Result, disc::Disc};
+mod maps;
+
+#[test]
+#[ignore = "requires a user-supplied Xbox disc"]
+fn native_extra_stage_uses_rfd_player_and_collision() -> Result<()> {
+    use super::{Prepared, Surface};
+    use crate::{Game, Pad, campaign::Hero, fixtures::EndMovies};
+    let a = [-1000., 0., 1000.];
+    let b = [1000., 0., 1000.];
+    let c = [-1000., 0., -1000.];
+    let d = [1000., 0., -1000.];
+    let map = Prepared {
+        name: "Native extra-stage fixture".into(),
+        start: [0., -10., 0., 0.],
+        surfaces: [[a, b, c], [c, b, d]]
+            .map(|points| Surface {
+                points,
+                uv: [[0., 0.], [1., 0.], [0., 1.]],
+                flags: 0x20000,
+                texture: String::new(),
+            })
+            .to_vec(),
+        texture_groups: Vec::new(),
+    };
+    let mut game = Game::open(disc("TENCHU_RFD_DISC")?, None, Box::new(EndMovies))?;
+    game.advance_to_title()?;
+    game.start_extra_stage(map, Hero::Rikimaru, 1)?;
+    let input = [Some(Pad::default()), None, None, None];
+    for tick in 0..2400 {
+        game.tick(input)
+            .map_err(|e| format!("extra stage tick {tick}: {e}; {:?}", game.state()))?;
+        if game.state().mode == 3 && game.state().phase == 5 && game.state().players[0].maximum > 0.
+        {
+            break;
+        }
+    }
+    assert_eq!(game.state().stage, 31);
+    assert_eq!(
+        (game.state().mode, game.state().phase),
+        (3, 5),
+        "{:?}",
+        game.state()
+    );
+    for _ in 0..120 {
+        game.tick(input)?;
+    }
+    let player = game.state().players[0];
+    assert!(player.position[1].abs() < 2., "{player:?}");
+    assert_eq!(player.health, player.maximum);
+    assert!(player.maximum > 0.);
+    assert!(
+        game.frame().commands.iter().any(|c| matches!(c,
+            crate::Command::Draw(d) if d.layer == crate::EffectLayer::OpaqueStage && !d.culled
+        )),
+        "Extra geometry must reach the native stage draw queue"
+    );
+    let walking = [
+        Some(Pad {
+            left: [0, 20_000],
+            ..Pad::default()
+        }),
+        None,
+        None,
+        None,
+    ];
+    for _ in 0..45 {
+        game.tick(walking)?;
+    }
+    let after = game.state().players[0];
+    assert!(
+        (after.position[0] - player.position[0]).hypot(after.position[2] - player.position[2])
+            > 50.,
+        "{after:?}"
+    );
+    assert!(after.position[1].abs() < 2., "{after:?}");
+    assert!(!game.take_save_change());
+    // An isolated objective signal must release the custom resources without
+    // writing a retail mission result or starting the next campaign stage.
+    let mut ram = game.runtime.memory();
+    let actor = ram.read::<u32>(game.host.layout.players)?;
+    ram.write(actor + 760, &2u16.to_le_bytes())?;
+    for _ in 0..1200 {
+        game.tick(input)?;
+        assert!(!game.take_save_change());
+        if game.state().mode == 1 && game.state().title_phase == 1 {
+            break;
+        }
+    }
+    assert_eq!(game.state().mode, 1, "{:?}", game.state());
+    assert!(game.host.extra.is_none());
+    game.start_mission(crate::campaign::Mission::default())?;
+    crate::fixtures::wait_for_mission(&mut game, crate::campaign::Mission::default())?;
+    assert!(game.host.extra.is_none());
+    Ok(())
+}
 
 pub(super) fn disc(variable: &str) -> Result<Disc<crate::tests::Source>> {
     let path = std::path::PathBuf::from(

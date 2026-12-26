@@ -23,6 +23,11 @@ fn opening(stage: u32, layout: u32) -> Result<usize> {
 impl<S: ReadAt> Mission<'_, '_, S> {
     pub(super) fn begin_intro(&mut self) -> Result<()> {
         let w = self.w;
+        if w.stage == u32::from(crate::extra::STAGE) {
+            self.host.timing.track = None;
+            self.host.graphics.overlay.fade.start(60, FROM_BLACK);
+            return self.ram.write(w.controller, &[0; 2]);
+        }
         let intro = self.host.files.regions.intros[opening(w.stage, w.layout)?];
         self.host.timing.track = intro.track;
         if intro.fade {

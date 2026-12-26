@@ -83,6 +83,7 @@ enum { WIDTH = 360, HEIGHT = 270, PITCH = 512, LINES = 448 };
 static qword_t packet[64] __attribute__((aligned(64)));
 static unsigned scanout[LINES][PITCH] __attribute__((aligned(64)));
 static int buffers[2], front;
+static int streaming;
 
 static void start_video(void) {
     dma_channel_initialize(DMA_CHANNEL_GIF, NULL, 0);
@@ -93,6 +94,12 @@ static void start_video(void) {
 }
 
 void ps2_show(const unsigned *pixels) {
+    // Menus don't produce ticks. The IOP would loop the last PCM buffer
+    // until the next mission or resume, even after the mixer paused.
+    if (streaming) {
+        audsrv_stop_audio();
+        streaming = 0;
+    }
     for (int y = 0; y < LINES; y++)
         for (int x = 0; x < PITCH; ++x)
             scanout[y][x] = pixels[(y * HEIGHT / LINES) * WIDTH + x * WIDTH / PITCH];
@@ -154,10 +161,9 @@ static void start_sound(void) {
 void ps2_audio(const void *data, unsigned bytes) {
     if (!sound)
         return;
-    // A slow/absent SPU must never block the simulation.
-    int space = audsrv_available();
-    if (space > 0)
-        audsrv_play_audio(data, space < (int)bytes ? space : (int)bytes);
+    // audsrv resumes on submission and limits the write to available space.
+    audsrv_play_audio(data, bytes);
+    streaming = 1;
 }
 
 extern void tenchu_main(void) __attribute__((noreturn));

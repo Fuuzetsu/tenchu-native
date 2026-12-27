@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Return from Darkness** adds **F1 → Camera → Always load all areas**.
+  Explore the whole stage with the free camera, even while paused. The
+  setting is off by default and leaves gameplay and room triggers unchanged.
+
 - RFD checkpoints retain a stable order for archive and task metadata, avoiding
   spurious differences when comparing replay snapshots.
 

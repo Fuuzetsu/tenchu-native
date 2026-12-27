@@ -249,6 +249,14 @@ RFD1-AQ9Db3VydHlhcmQgVHJpYWxkUANkZAIuATIBBWRkLgFGAQVkZHhkAjABUAEKZGQvASgBBWRklgF
 - **Experiment** changes supplies and protection. Use **Enemy behavior** for
   optional guard changes. **F2** opens the free camera. Try the collision,
   enemy sight, event and sound overlays with the actor inspector.
+- Turn on **F1 → Camera → Always load all areas** to explore beyond the
+  player’s room with **F2**. You can also pause with **F3**
+  and toggle the checkbox without moving the camera.
+  The renderer keeps the stage scenery in memory and gives the active room
+  priority where surfaces overlap. Enemies, moving props, triggers and
+  collision still follow the player. For long views, try turning fog off.
+  The checkbox starts off, stays saved across presets and uses extra memory
+  when enabled. **F8** temporarily restores normal room visibility.
 - **Visual assets** controls sharp text and [HD artwork downloads and local packs](rfd-artwork.md).
   See [sound packs](sound-packs.md) for music, effects and voice overrides.
   The disc supplies the originals when no override is installed.

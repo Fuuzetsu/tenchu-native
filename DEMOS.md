@@ -5,6 +5,11 @@ to compare four scenes from your Xbox disc. For an interactive comparison,
 start Bamboo Forest from **F6**, choose Modern High or Ultra and toggle
 **F8**. The current campaign file stays unchanged during practice.
 
+To explore Echigoya, pause with **F3** near the start, press **F2** and fly
+toward the mansion. Toggle **F1 → Camera → Always load all areas** without
+moving Rikimaru. The distant rooms appear even while the game is paused.
+This optional setting works with any preset.
+
 For an artwork comparison, install the [RFD HD pack](docs/rfd-artwork.md)
 in **F1 → Visual assets**. Start Rikimaru’s Echigoya mission. Pause with
 **F3** and toggle **Replacement artwork** while looking at the walls,

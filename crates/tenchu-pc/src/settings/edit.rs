@@ -306,6 +306,7 @@ impl Item {
             Self::LiveDeathScene => &mut settings.live_death_scene,
             Self::RfdFastLoading => &mut settings.rfd_fast_loading,
             Self::RfdWidescreen => &mut settings.rfd_widescreen,
+            Self::RfdAllAreas => &mut settings.rfd_all_areas,
             Self::RfdUnlockMultiplayer => &mut settings.rfd_unlock_multiplayer,
             Self::ShopLighting => &mut settings.graphics.shop_lighting,
             Self::Fullscreen => &mut settings.fullscreen,

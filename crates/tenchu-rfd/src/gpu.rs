@@ -167,6 +167,7 @@ pub struct Renderer {
     coatings: BTreeMap<usize, WeaponCoating>,
     submerged: Vec<usize>,
     doors: doors::Doors,
+    backdrop: crate::model::stage::backdrop::Backdrop,
     sky: Option<sky::Drawing>,
 }
 
@@ -227,6 +228,7 @@ impl Renderer {
             coatings: BTreeMap::new(),
             submerged: Vec::new(),
             doors: Default::default(),
+            backdrop: Default::default(),
             sky: None,
             pipelines: HashMap::new(),
             images: HashMap::from([(0, back), (WHITE, white)]),
@@ -359,9 +361,15 @@ impl Renderer {
         world_end: usize,
         particle_atlas: Option<u32>,
     ) -> Result<()> {
+        let changed = self.backdrop.prepare(game, self.options.all_areas)?;
         let resources = &game.host.graphics.textures;
-        self.images
-            .retain(|k, _| *k == WHITE || *k == 0 || resources.contains_key(k));
+        let texture = |id: &u32| resources.get(id).or_else(|| self.backdrop.textures.get(id));
+        self.images.retain(|k, _| {
+            *k == WHITE
+                || *k == 0
+                || resources.contains_key(k)
+                || (!changed && self.backdrop.textures.contains_key(k))
+        });
         let mut upload = |t: &crate::Texture| {
             let mut image = Image::from_texture(
                 device,
@@ -388,7 +396,20 @@ impl Renderer {
             }
         }
         self.batch.clear();
-        self.doors = doors::Doors::for_frame(&game.frame().commands, self.options.distant_doors);
+        let draws = game
+            .frame()
+            .commands
+            .iter()
+            .enumerate()
+            .filter_map(|(i, cmd)| {
+                let Command::Draw(draw) = cmd else {
+                    return None;
+                };
+                Some((i, draw.as_ref()))
+            })
+            .flat_map(|(i, d)| self.backdrop.draws(Some(i), d));
+        self.doors =
+            doors::Doors::for_frame(draws.clone().map(|(_, d)| d), self.options.distant_doors);
         self.batch
             .models
             .begin(self.options.models, game.characters());
@@ -402,8 +423,7 @@ impl Renderer {
             );
         }
         let alignment = device.limits().min_uniform_buffer_offset_alignment as usize;
-        for (index, cmd) in game.frame().commands.iter().enumerate() {
-            let Command::Draw(draw) = cmd else { continue };
+        for (index, draw) in draws {
             if self.doors.skip(draw) {
                 continue;
             }
@@ -415,15 +435,15 @@ impl Renderer {
             let draw = rope.as_deref().unwrap_or(draw);
             let resting = draw.resting_eyes(self.options.recover_eyes);
             let draw = resting.as_ref().unwrap_or(draw);
-            let samples = if draw.device.target == 0 && index < world_end {
+            let samples = if draw.device.target == 0 && index.is_none_or(|i| i < world_end) {
                 self.options.samples
             } else {
                 1
             };
             let lights = self.lighting.as_ref();
-            let water = lights.and_then(|l| l.water.surfaces.get(&index));
+            let water = index.and_then(|i| lights?.water.surfaces.get(&i));
             let mut key = Key::from_draw(draw, samples, lights.is_some_and(|l| l.enabled))?;
-            let vegetation = self.vegetation.get(&index).filter(|_| {
+            let vegetation = index.and_then(|i| self.vegetation.get(&i)).filter(|_| {
                 draw.layer == crate::EffectLayer::OpaqueStage
                     && draw.primitive == 6
                     && key.shader == 0x142
@@ -490,7 +510,7 @@ impl Renderer {
                 let image = match self.images.entry(id) {
                     Entry::Occupied(slot) => slot.into_mut(),
                     Entry::Vacant(slot) => {
-                        let source = resources.get(&id).ok_or_else(|| {
+                        let source = texture(&id).ok_or_else(|| {
                             format!(
                                 "Unknown RFD sampler {id} shader {:x} stage {:?}",
                                 state.shader,
@@ -516,7 +536,7 @@ impl Renderer {
             let [(color, filter), (overlay, _)] = bindings;
             // Captured scene color already includes scene exposure. Applying it
             // again feeds brightness back through every overlapping heat card.
-            if resources.get(&color).is_some_and(|t| t.format == 0x12) {
+            if texture(&color).is_some_and(|t| t.format == 0x12) {
                 options.exposure = 1.;
             }
             if options.surface_detail != 0
@@ -529,7 +549,7 @@ impl Renderer {
                 && overlay == WHITE
                 && scale[..2] == [1.; 2]
                 && state.transforms[1][2][3] == 1.
-                && let Some(texture) = resources.get(&color)
+                && let Some(texture) = texture(&color)
                 && let Some(sampler) = self.images.get_mut(&color).unwrap().relief(
                     device,
                     queue,
@@ -570,8 +590,7 @@ impl Renderer {
                 )
                 .emitter(
                     key.shader == 0x142
-                        && resources
-                            .get(&color)
+                        && texture(&color)
                             .and_then(|t| t.name.as_deref())
                             .is_some_and(|name| name.eq_ignore_ascii_case("choutin2.dds")),
                 )
@@ -594,6 +613,35 @@ impl Renderer {
             &mut self.batch,
         );
         Ok(())
+    }
+
+    fn hidden(&self, d: &Draw, index: Option<usize>, has_sky: bool) -> bool {
+        let id = d.device.target;
+        // The collection scroll uses the same texture as the per-player HUD.
+        let hud = d.layer == crate::EffectLayer::AlertHud
+            || (d.layer != crate::EffectLayer::SplitStatus
+                && matches!(d.queue_slot, Some(1 | 3 | 8 | 25..=27)));
+        (id == 0
+            && d.device.viewport[2] == 320
+            && self
+                .options
+                .single_view
+                .is_some_and(|view| d.device.viewport[0] != u32::from(view) * 320))
+            || (d.culled && self.options.camera.is_none() && !self.options.all_areas)
+            || (self.original_bodies && d.layer == crate::EffectLayer::Outfit)
+            || (!self.original_bodies && d.layer == crate::EffectLayer::OriginalBody)
+            || d.layer == crate::EffectLayer::OriginalPatrolBody
+            || (d.background && self.sky.is_some() && has_sky && id == 0)
+            || (self.options.replace_weather && d.layer == crate::EffectLayer::Precipitation)
+            || (self.options.replace_gunfire && d.layer == crate::EffectLayer::Gunfire)
+            || (self.options.replace_splashes && d.layer == crate::EffectLayer::WaterContact)
+            || (self.options.replace_tracks && d.layer == crate::EffectLayer::Tracks)
+            || self.options.blood.style(d.layer) == Some(BloodStyle::Off)
+            || index.is_some_and(|i| self.submerged.binary_search(&i).is_ok())
+            || (self.options.hide_cinematic_bars && d.letterbox)
+            || (self.options.single_view.is_some() && d.layer == crate::EffectLayer::SplitDivider)
+            || (self.options.hide_hud && d.layer == crate::EffectLayer::SplitStatus)
+            || ((self.options.hide_hud || self.options.single_view.is_some()) && hud)
     }
 
     fn scene(
@@ -678,60 +726,38 @@ impl Renderer {
                 if d.device.target != id || stencil_shade(d) != shade {
                     break;
                 }
-                let index = commands.len() - remaining.len();
+                let index = overlay
+                    .is_none()
+                    .then_some(commands.len() - remaining.len());
                 remaining = &remaining[1..];
-                if self.doors.skip(d) {
-                    continue;
-                }
-                let record = records.next().unwrap();
-                if skip_shade
-                    || (id == 0
-                        && d.device.viewport[2] == 320
-                        && self
-                            .options
-                            .single_view
-                            .is_some_and(|view| d.device.viewport[0] != u32::from(view) * 320))
-                    || (d.culled && self.options.camera.is_none())
-                    || (self.original_bodies && d.layer == crate::EffectLayer::Outfit)
-                    || (!self.original_bodies && d.layer == crate::EffectLayer::OriginalBody)
-                    || d.layer == crate::EffectLayer::OriginalPatrolBody
-                    || (d.background && self.sky.is_some() && sky_start.is_some() && id == 0)
-                    || (self.options.replace_weather
-                        && d.layer == crate::EffectLayer::Precipitation)
-                    || (self.options.replace_gunfire && d.layer == crate::EffectLayer::Gunfire)
-                    || (self.options.replace_splashes
-                        && d.layer == crate::EffectLayer::WaterContact)
-                    || (self.options.replace_tracks && d.layer == crate::EffectLayer::Tracks)
-                    || self.options.blood.style(d.layer) == Some(BloodStyle::Off)
-                    || (overlay.is_none() && self.submerged.binary_search(&index).is_ok())
-                    || record.indices.is_empty()
-                    || (self.options.hide_cinematic_bars && d.letterbox)
-                    || (self.options.single_view.is_some()
-                        && d.layer == crate::EffectLayer::SplitDivider)
-                    || (self.options.hide_hud && d.layer == crate::EffectLayer::SplitStatus)
-                    || ((self.options.hide_hud || self.options.single_view.is_some())
-                        && d.layer == crate::EffectLayer::AlertHud)
-                    // The collection scroll uses the same texture as the per-player HUD.
-                    || ((self.options.hide_hud || self.options.single_view.is_some())
-                        && d.layer != crate::EffectLayer::SplitStatus
-                        && matches!(d.queue_slot, Some(1 | 3 | 8 | 25..=27)))
-                {
-                    continue;
-                }
-                let buffers = self.buffers.as_ref().unwrap();
-                pass.set_pipeline(&self.pipelines[&record.pipeline]);
-                if record.pipeline.lit {
-                    pass.set_bind_group(3, &self.lighting.as_ref().unwrap().bindings, &[]);
-                }
-                let viewport =
-                    if id == 0 && self.options.single_view.is_some() && record.viewport[2] == 320 {
+                for (index, d) in self.backdrop.draws(index, d) {
+                    if self.doors.skip(d) {
+                        continue;
+                    }
+                    let record = records.next().unwrap();
+                    if skip_shade
+                        || record.indices.is_empty()
+                        || self.hidden(d, index, sky_start.is_some())
+                    {
+                        continue;
+                    }
+                    let buffers = self.buffers.as_ref().unwrap();
+                    pass.set_pipeline(&self.pipelines[&record.pipeline]);
+                    if record.pipeline.lit {
+                        pass.set_bind_group(3, &self.lighting.as_ref().unwrap().bindings, &[]);
+                    }
+                    let viewport = if id == 0
+                        && self.options.single_view.is_some()
+                        && record.viewport[2] == 320
+                    {
                         [0, 0, 640, 480]
                     } else {
                         record.viewport
                     };
-                let [x, y, w, h] = scaled_viewport(viewport, self.size);
-                pass.set_viewport(x, y, w, h, record.depth[0], record.depth[1]);
-                record.draw(&mut pass, buffers, &self.images, None);
+                    let [x, y, w, h] = scaled_viewport(viewport, self.size);
+                    pass.set_viewport(x, y, w, h, record.depth[0], record.depth[1]);
+                    record.draw(&mut pass, buffers, &self.images, None);
+                }
             }
         }
         Ok(())

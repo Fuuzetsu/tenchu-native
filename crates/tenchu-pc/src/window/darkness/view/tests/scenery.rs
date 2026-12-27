@@ -691,3 +691,102 @@ fn estate_rain_and_daylight_stay_out_of_the_paper_room() -> Result<()> {
     assert!(brightness(&rain) * 2 < brightness(&exposed));
     Ok(())
 }
+
+#[test]
+fn all_areas_is_a_saved_rfd_camera_choice() {
+    use crate::settings::{
+        menu::{Item, Page, rows_for},
+        runtime::Runtime,
+    };
+    let mut settings = Settings::default();
+    let checkbox = |runtime, settings: &Settings| {
+        rows_for(runtime, Page::Camera, settings, &Debug::default(), false)
+            .into_iter()
+            .find(|r| r.item == Item::RfdAllAreas)
+    };
+    assert!(checkbox(Runtime::Gaisen, &settings).is_none());
+    assert!(checkbox(Runtime::Tenchu2, &settings).is_none());
+    let row = checkbox(Runtime::Darkness, &settings).unwrap();
+    assert_eq!(row.value, "Off");
+    assert_eq!(Runtime::Darkness.unavailable(row.item), None);
+    assert!(row.item.change_setting(&mut settings, 1));
+    for preset in [MODERN_HIGH, MODERN_ULTRA] {
+        settings.set_visual_preset(preset);
+        assert_eq!(checkbox(Runtime::Darkness, &settings).unwrap().value, "On");
+    }
+    let mut restored: Settings =
+        serde_json::from_slice(&serde_json::to_vec(&settings).unwrap()).unwrap();
+    assert!(restored.rfd_all_areas);
+    assert!(row.item.reset_setting(&mut restored));
+    assert!(!restored.rfd_all_areas);
+}
+
+#[test]
+#[ignore = "requires an Xbox disc and GPU, optional TENCHU_RFD_FRAMES"]
+fn all_areas_fills_a_distant_free_camera_view_while_paused() -> Result<()> {
+    let mut game = artwork_mission(Mission::default())?;
+    for _ in 0..6 {
+        game.tick([Some(Pad::default()), None, None, None])?;
+    }
+    let state = *game.state();
+    let camera = inspection::projection(
+        &game,
+        crate::debug::camera::Camera {
+            position: Vec3::new(16150., -680., -5250.),
+            yaw: 0.,
+            pitch: 0.,
+            fov: 57.,
+        },
+    )
+    .unwrap();
+    let mut gpu = drawing()?;
+    let image = gpu.texture([640, 480]);
+    let mut draw = |name: &str, enabled: bool, retro: bool| -> Result<Vec<u8>> {
+        let settings = Settings {
+            show_hud: false,
+            rfd_all_areas: enabled,
+            retro,
+            ..Default::default()
+        };
+        gpu.draw(
+            &game,
+            &image,
+            &Default::default(),
+            &settings,
+            &Debug::default(),
+            Some(camera),
+        )?;
+        if let Some(dir) = std::env::var_os("TENCHU_RFD_FRAMES") {
+            crate::capture::read_image(
+                &gpu.device,
+                &gpu.queue,
+                &image,
+                &PathBuf::from(dir).join(format!("rfd-all-areas-{name}.png")),
+            )?;
+        }
+        crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)
+    };
+    let off = draw("off", false, false)?;
+    let on = draw("on", true, false)?;
+    let changed = off
+        .chunks_exact(640 * 4)
+        .zip(on.chunks_exact(640 * 4))
+        .map(|(a, b)| {
+            a[320 * 4..]
+                .chunks_exact(4)
+                .zip(b[320 * 4..].chunks_exact(4))
+                .filter(|(a, b)| a != b)
+                .count()
+        })
+        .sum::<usize>();
+    assert!(
+        changed > 320 * 240,
+        "only {changed} changed pixels in the unloaded half of the room"
+    );
+    let original = draw("original", false, true)?;
+    assert!(draw("retro", true, true)? == original);
+    assert!(draw("restored", true, false)? == on);
+    assert!(draw("off-again", false, false)? == off);
+    assert_eq!(game.state(), &state);
+    Ok(())
+}

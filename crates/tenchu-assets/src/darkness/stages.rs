@@ -2,6 +2,7 @@ use super::{float, texture};
 use crate::{ReadAt, Result, disc::Disc, slice, u32_le};
 
 mod xbox;
+pub use xbox::{BackgroundGroup, Backgrounds};
 
 const SIGNATURE: &[u8] = b"Activision PS2 MDL V.00";
 

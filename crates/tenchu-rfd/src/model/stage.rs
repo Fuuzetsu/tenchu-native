@@ -1,5 +1,7 @@
 //! Stage strips are submitted in file order. One visible transparent
 //! section defers the rest of the mesh, including subsequent groups.
+#[cfg(feature = "gpu")]
+pub(crate) mod backdrop;
 pub(crate) mod extra;
 #[cfg(feature = "gpu")]
 pub(crate) mod foliage;
@@ -127,6 +129,13 @@ fn texture(ram: &Memory<'_>, mesh: u32, index: u32) -> Result<u32> {
 }
 
 impl Part {
+    fn texture_name<'a>(&'a self, animated: &'a [u8]) -> Option<&'a [u8]> {
+        match label(&self.name) {
+            b"0kusa_anim" | b"zsusuki" | b"yajirusi" => (animated != b"NONE").then_some(animated),
+            name => Some(name),
+        }
+    }
+
     fn draw(&self, graphics: &mut Graphics, ram: &Memory<'_>, state: &Device) -> Result<()> {
         if self.first < 0 || self.indices < 2 {
             return Err("Invalid RFD stage strip".into());

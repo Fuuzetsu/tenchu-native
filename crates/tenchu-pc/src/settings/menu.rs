@@ -320,6 +320,7 @@ pub enum Item {
     ReinforcementLimit,
     RfdFastLoading,
     RfdWidescreen,
+    RfdAllAreas,
     RfdUnlockMultiplayer,
     CutsceneSpeed,
     Screenshot,
@@ -3212,6 +3213,14 @@ pub fn rows_for(
             ]
         }
     };
+    if xbox && page == Page::Camera {
+        entries.insert(1, (
+            Item::RfdAllAreas,
+            "Always load all areas",
+            on(s.rfd_all_areas),
+            "Keep the whole stage visible as you fly away from the player. Uses extra memory. Enemies, moving props, collision and triggers still follow the player. F8 restores normal scenery.",
+        ));
+    }
     if xbox && page == Page::Graphics {
         entries.push((
             Item::RfdWidescreen,

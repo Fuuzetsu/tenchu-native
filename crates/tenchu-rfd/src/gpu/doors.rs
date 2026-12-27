@@ -1,7 +1,7 @@
 //! A stage can register sliding panels for rooms it has not drawn.
 //! Keep the two halves of each door together and check for the surrounding
 //! structure in this viewport before adding them to the color and shadow passes.
-use crate::{Command, Draw, EffectLayer};
+use crate::{Draw, EffectLayer};
 use glam::{Mat4, Vec3};
 use std::collections::BTreeMap;
 
@@ -27,16 +27,17 @@ impl Doors {
         matches!(draw.layer, EffectLayer::DistantDoor(slot) if self.0[view(draw)] & (1<<slot) == 0)
     }
 
-    pub(super) fn for_frame(commands: &[Command], enabled: bool) -> Self {
+    pub(super) fn for_frame<'a>(
+        draws: impl Iterator<Item = &'a Draw> + Clone,
+        enabled: bool,
+    ) -> Self {
         let mut visible = Self::default();
         if !enabled {
             return visible;
         }
         let mut bounds = BTreeMap::new();
-        for cmd in commands {
-            if let Command::Draw(d) = cmd
-                && let EffectLayer::DistantDoor(slot) = d.layer
-            {
+        for d in draws.clone() {
+            if let EffectLayer::DistantDoor(slot) = d.layer {
                 let world = Mat4::from_cols_array_2d(&d.device.transforms[6]);
                 let (low, high) = bounds
                     .entry((view(d), slot))
@@ -51,8 +52,7 @@ impl Doors {
         if bounds.is_empty() {
             return visible;
         }
-        for cmd in commands {
-            let Command::Draw(d) = cmd else { continue };
+        for d in draws {
             if d.device.shader != 0x142
                 || d.device.target != 0
                 || d.primitive != 6

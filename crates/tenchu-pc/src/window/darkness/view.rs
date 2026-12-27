@@ -184,7 +184,7 @@ impl Drawing {
         let view = in_stage.then(|| game.frame().primary_view()).flatten();
         let distant_doors = !settings.retro
             && g.distant_doors
-            && (!g.fog || g.fog_distance > 100 || camera.is_some());
+            && (settings.rfd_all_areas || !g.fog || g.fog_distance > 100 || camera.is_some());
         let pose = environment.poses.sample(game, settings);
         let selected = self.player_view.filter(|&player| {
             player < game.arena_players().map_or(2, <[_]>::len)
@@ -253,6 +253,7 @@ impl Drawing {
             replace_splashes: view.is_some() && g.effects.splashes,
             replace_gunfire: view.is_some() && g.effects.gunfire,
             distant_doors,
+            all_areas: settings.rfd_all_areas && !settings.retro,
             sharp_text: effective.sharp_text,
             models: tenchu_rfd::gpu::ModelOptions {
                 smooth: g.smooth_models,

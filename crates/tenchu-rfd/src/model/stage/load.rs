@@ -171,13 +171,7 @@ impl Loader {
                 for j in 0..count {
                     let i = self.group * STRIDE + j;
                     let part: Part = ram.read(mesh + PARTS + i * size_of::<Part>() as u32)?;
-                    let name = match label(&part.name) {
-                        b"0kusa_anim" | b"zsusuki" | b"yajirusi" => {
-                            (animated != b"NONE").then_some(animated)
-                        }
-                        name => Some(name),
-                    };
-                    if let Some(name) = name {
+                    if let Some(name) = part.texture_name(animated) {
                         let name = std::str::from_utf8(name)
                             .map_err(|_| "Invalid RFD stage texture name")?;
                         texture = host.files.texture(&format!("{name}.dds"));

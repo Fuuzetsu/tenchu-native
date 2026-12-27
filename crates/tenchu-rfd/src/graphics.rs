@@ -151,6 +151,15 @@ impl Draw {
             })
     }
 
+    pub(crate) fn rebase(indices: &mut [u16]) -> Result<(u16, u16)> {
+        let first = *indices.iter().min().ok_or("Empty RFD draw")?;
+        let last = *indices.iter().max().unwrap();
+        for i in indices {
+            *i -= first;
+        }
+        Ok((first, last))
+    }
+
     fn read(
         ram: &Memory<'_>,
         device: Device,
@@ -181,11 +190,7 @@ impl Draw {
                 .map(|b| u16::from_le_bytes([b[0], b[1]]))
                 .collect()
         };
-        let first = *indices.iter().min().ok_or("Empty RFD draw")?;
-        let last = *indices.iter().max().unwrap();
-        for i in &mut indices {
-            *i -= first;
-        }
+        let (first, last) = Self::rebase(&mut indices)?;
         let mut streams: [Vec<u8>; 3] = Default::default();
         let active = match device.shader {
             0x1003 => 3,

@@ -18,7 +18,7 @@ impl Runtime {
                     "Sharpen the disc fonts used for subtitles and menu text, plus health, Ki, item counts, mission times and scores. Keeps the original positioning and colors. F8 restores the original edges."
                 }
                 Item::DistantDoors => {
-                    "Show loaded sliding doors outside the active area with the free camera, extended fog distance or fog off. The panels follow the current opening. Locks, collision and room activation keep their original behavior."
+                    "Show loaded sliding doors outside the active area with the free camera, Always load all areas, extended fog distance or fog off. The panels follow the current opening. Locks, collision and room activation keep their original behavior."
                 }
                 Item::Rewind => {
                     "Ctrl+F12 plays the recording backward or pauses it. Seek in either direction. F3 resumes here and discards later frames."
@@ -269,7 +269,7 @@ impl Runtime {
                     "Label active sources and shadow candidates. With dynamic lighting off, show the loaded sources for inspection."
                 }
                 Item::FocusLight => {
-                    "Move the first camera next to the nearest room light in view and show source labels. If none are in view, use the nearest loaded light. The game still culls scenery from its own camera."
+                    "Move the first camera next to the nearest room light in view and show source labels. If none are in view, use the nearest loaded light. Enable Always load all areas on the Camera page to see distant rooms."
                 }
                 Item::ShadowPreview => {
                     "Light the player with a movable light and low ambient. Turns off Xbox stencil shadows to isolate modern cast shadows."
@@ -442,7 +442,7 @@ impl Runtime {
                 }
                 Item::Trail => "Trace player one's path across the last 600 recorded positions.",
                 Item::FreeCamera => {
-                    "F2 releases the first camera. Move with WASD, Q and E, hold Shift for speed, and drag with the right mouse button to look. The game still culls geometry from its own camera."
+                    "F2 releases the first camera. Move with WASD, Q and E, hold Shift for speed, and drag with the right mouse button to look. Enable Always load all areas to see scenery beyond the player’s room."
                 }
                 Item::Actor => {
                     "Select either player or a loaded mission actor. Use left and right to cycle or click an actor with the free camera."
@@ -667,11 +667,11 @@ impl Runtime {
                 | SheathedSpeed | SheathedVisibility | SheathedDamage | SheathedOneHit
                 | StaySheathed => None,
                 CircleAction | GuardControls | BackSpecial | CameraRelative | AlignAim
-                | RfdFastLoading | RfdWidescreen | RfdUnlockMultiplayer | RfdDeathChance
-                | RfdStealthHead(0..6) | AnalogWalking | WalkThreshold | StrictCorpseSight
-                | IndependentAttacks | QuickShurikenDodge | AttackAssist | MultiTargetAttacks
-                | DetectionDamage | DetectionDamageLimit | Randomizer | ContactScatter
-                | ContactSparks | SparkDensity | ContactSplashes | Gunfire => None,
+                | RfdFastLoading | RfdWidescreen | RfdAllAreas | RfdUnlockMultiplayer
+                | RfdDeathChance | RfdStealthHead(0..6) | AnalogWalking | WalkThreshold
+                | StrictCorpseSight | IndependentAttacks | QuickShurikenDodge | AttackAssist
+                | MultiTargetAttacks | DetectionDamage | DetectionDamageLimit | Randomizer
+                | ContactScatter | ContactSparks | SparkDensity | ContactSplashes | Gunfire => None,
                 EnemyExecutions
                 | ExecutionRange
                 | ExecutionVariants
@@ -860,6 +860,7 @@ impl Runtime {
             item,
             RfdFastLoading
                 | RfdWidescreen
+                | RfdAllAreas
                 | RfdUnlockMultiplayer
                 | RfdDeathChance
                 | RfdStealthHead(_)

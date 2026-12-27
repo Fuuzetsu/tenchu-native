@@ -11082,6 +11082,16 @@ and directional shadow passes remain occluders. Original presets retain retail
 tracks and lighting. The capture fixtures are isolated presentation checks,
 not ordinary-play parity validation.
 
+## RFD all-area camera (2026-12-27)
+
+Reviewed `tenchu-3-decomp` at `f01592e`, in particular
+`src/stage/area_files.cpp`, `area_tables.cpp` and `stage3_areas.cpp`.
+No code was imported. The renderer reads the current stage's executable
+geometry list and the disc's G.CON and T.CON archives. It excludes scene
+swaps to other maps and leaves Gohda Castle's two flashing layers to the
+live room callback. In both Echigoya and Limestone Caverns, adjacent meshes
+share triangles. Live geometry wins equal-depth comparisons.
+
 ## RFD seeded PlayStation patrol bodies (2026-12-23)
 
 Reuses the port's connected-disc character library, PlayStation-to-S4 outfit

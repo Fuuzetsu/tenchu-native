@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.84.0 — 2026-12-27
+
 - **Return from Darkness** adds **F1 → Camera → Always load all areas**.
   Explore the whole stage with the free camera, even while paused. The
   setting is off by default and leaves gameplay and room triggers unchanged.

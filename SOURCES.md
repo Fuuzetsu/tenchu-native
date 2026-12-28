@@ -11175,3 +11175,11 @@ Only actors registered to the optional wave roster bypass its holy-blade
 damage-bit requirement. A native contact-dispatch fixture verifies immunity
 without wave ownership, ordinary melee damage with ownership, defeat and the
 wave verdict. Story encounters and item/projectile resistance are unchanged.
+
+RFD network story loading now prepares the authored mission without supplying
+cutscene-skip inputs. Opening playback runs through the existing synchronized
+input stream; partner placement runs once after the original introduction.
+The explicit `start_arena` fixture still advances to gameplay for isolated
+arena tests. This changes optional room setup, not the source event scripts or
+single-player campaign. The relay fixture watches the first Rikimaru opening
+on two peers, compares states, restarts and restores the offline games.

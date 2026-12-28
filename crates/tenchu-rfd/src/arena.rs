@@ -47,6 +47,8 @@ pub(crate) struct Active {
     pub players: Vec<Player>,
     pub cameras: Vec<Option<Camera>>,
     pub ready: bool,
+    #[serde(default)]
+    pub intro: bool,
     pub outcome: Outcome,
 }
 
@@ -70,7 +72,8 @@ impl<S: ReadAt> Game<S> {
             .flatten()
     }
 
-    pub fn start_arena(&mut self, config: Arena) -> Result<()> {
+    /// Prepare a shared room without consuming its story introduction.
+    pub fn prepare_arena(&mut self, config: Arena) -> Result<()> {
         config.validate()?;
         let mission = config.mission;
         if mission.is_some() {
@@ -84,11 +87,25 @@ impl<S: ReadAt> Game<S> {
             cameras: vec![None; config.fighters.len()],
             config,
             ready: false,
+            intro: mission.is_some(),
             outcome: Outcome::Playing,
         });
         if let Some(mission) = mission {
             self.start_mission(mission)?;
+            for _ in 0..120 {
+                self.tick([Some(Pad::default()), Some(Pad::default()), None, None])?;
+                if self.state.mode != 1 {
+                    return Ok(());
+                }
+            }
+            return Err("RFD story room did not leave the title screen".into());
         }
+        Ok(())
+    }
+
+    pub fn start_arena(&mut self, config: Arena) -> Result<()> {
+        let mission = config.mission;
+        self.prepare_arena(config)?;
         for tick in 0..6000 {
             let buttons = match (tick % 20, self.state.mode) {
                 (0, 1) => Pad::A,
@@ -96,37 +113,12 @@ impl<S: ReadAt> Game<S> {
                 (0, 2 | 5 | 8 | 10) => Pad::START,
                 _ => 0,
             };
-            self.tick([
-                Some(Pad {
-                    buttons,
-                    ..Default::default()
-                }),
-                Some(Pad::default()),
-                None,
-                None,
-            ])?;
+            let mut pads = vec![Pad::default(); self.host.input.arena.len()];
+            pads[0].buttons = buttons;
+            self.tick_arena(&pads)?;
             if self.host.tools.arena.as_ref().is_some_and(|a| a.ready)
-                && (mission.is_none() || self.state.mission_time >= 90)
+                && (mission.is_none() || self.state.mission_time >= 150)
             {
-                if let Some(mission) = mission {
-                    // Opening events can place every PLAY task at the hero's
-                    // mark. Join the partners after the native introduction.
-                    let anchor = self.state.players[0].position;
-                    let count = self.host.input.arena.len();
-                    for slot in 1..count {
-                        let player = id(slot) as u32;
-                        let [x, y, z, yaw] =
-                            start(&mut self.host, mission.stage.into(), player, Some(anchor))?;
-                        let mut ram = self.runtime.memory();
-                        let actor = ram.read::<u32>(self.host.layout.players + player * 4)?;
-                        crate::actors::position::place(&mut ram, actor, [x, y, z])?;
-                        ram.write(actor + 292, bytemuck::bytes_of(&yaw))?;
-                        ram.write(actor + 1188, bytemuck::bytes_of(&yaw))?;
-                    }
-                    for _ in 0..60 {
-                        self.tick([Some(Pad::default()), Some(Pad::default()), None, None])?;
-                    }
-                }
                 return Ok(());
             }
         }
@@ -134,6 +126,30 @@ impl<S: ReadAt> Game<S> {
             "RFD arena did not finish loading: {:?}",
             self.state
         ))
+    }
+
+    fn join_story_partners(&mut self) -> Result<()> {
+        let mission = self
+            .host
+            .tools
+            .arena
+            .as_ref()
+            .unwrap()
+            .config
+            .mission
+            .unwrap();
+        // Opening events can place every PLAY task at the hero's mark.
+        let anchor = self.state.players[0].position;
+        for slot in 1..self.host.input.arena.len() {
+            let player = id(slot) as u32;
+            let [x, y, z, yaw] = start(&mut self.host, mission.stage.into(), player, Some(anchor))?;
+            let mut ram = self.runtime.memory();
+            let actor = ram.read::<u32>(self.host.layout.players + player * 4)?;
+            crate::actors::position::place(&mut ram, actor, [x, y, z])?;
+            ram.write(actor + 292, bytemuck::bytes_of(&yaw))?;
+            ram.write(actor + 1188, bytemuck::bytes_of(&yaw))?;
+        }
+        Ok(())
     }
 
     pub fn tick_arena(&mut self, pads: &[Pad]) -> Result<()> {
@@ -157,6 +173,17 @@ impl<S: ReadAt> Game<S> {
             None,
             None,
         ])?;
+        if self
+            .host
+            .tools
+            .arena
+            .as_ref()
+            .is_some_and(|a| a.intro && a.ready)
+            && self.state.mission_time >= 90
+        {
+            self.join_story_partners()?;
+            self.host.tools.arena.as_mut().unwrap().intro = false;
+        }
         let leader_request = {
             let ram = self.runtime.memory();
             let actor = ram.read::<u32>(self.host.layout.players)?;
@@ -168,7 +195,7 @@ impl<S: ReadAt> Game<S> {
         };
         let active = self.host.tools.arena.as_mut().unwrap();
         if active.config.mission.is_some() {
-            if active.outcome == Outcome::Playing {
+            if !active.intro && active.outcome == Outcome::Playing {
                 active.outcome = if leader_request & 2 != 0 {
                     Outcome::Complete
                 } else if leader_request & 1 != 0 {

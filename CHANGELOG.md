@@ -12,6 +12,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - RFD's Headless Giant can be defeated with ordinary melee attacks in custom
   waves. Its original story encounter still requires the enchanted weapon.
 
+- RFD network story rooms play their opening scenes together instead of
+  skipping them during room loading. Partners join their gameplay positions
+  after the introduction.
+
 ## 0.84.0 — 2026-12-27
 
 - **Return from Darkness** adds **F1 → Camera → Always load all areas**.

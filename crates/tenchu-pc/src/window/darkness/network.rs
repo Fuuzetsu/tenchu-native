@@ -41,7 +41,11 @@ fn load(
         hash.update(crate::netplay::protocol::encode(mission)?);
         game.start_waves(mission.clone(), None)?;
     } else if let Some(arena) = &configuration.rfd_arena {
-        game.start_arena(arena.clone())?;
+        if arena.mission.is_some() {
+            game.prepare_arena(arena.clone())?;
+        } else {
+            game.start_arena(arena.clone())?;
+        }
     } else if let Some(stage) = configuration.rfd_coop_stage()? {
         game.advance_to_coop(stage)?;
         // The suggested row is menu state, outside the gameplay checksum.
@@ -537,6 +541,33 @@ fn nine_clients_share_arena_inputs_restart_and_restore_offline_games() -> Result
 }
 
 #[test]
+#[ignore = "requires an Xbox disc; room loading must retain the story opening"]
+fn story_room_load_starts_before_the_opening() -> Result<()> {
+    let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
+    let config = crate::netplay::protocol::Configuration {
+        players: 2,
+        rfd_arena: Some(tenchu_rfd::arena::Arena {
+            fighters: vec![0, 1],
+            mission: Some(Default::default()),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let (game, _) = load(&path, &config)?;
+    eprintln!(
+        "Story room loaded at mode {}, mission time {}",
+        game.state().mode,
+        game.state().mission_time
+    );
+    assert_eq!(
+        game.state().mode,
+        2,
+        "The room must start at mission loading, before the opening"
+    );
+    Ok(())
+}
+
+#[test]
 #[ignore = "requires an Xbox disc; real relay clients on a normal story stage"]
 fn story_room_clients_restart_and_restore_offline_games() -> Result<()> {
     room_clients_restart_and_restore_offline_games(Some(Default::default()))
@@ -548,17 +579,18 @@ fn room_clients_restart_and_restore_offline_games(
 ) -> Result<()> {
     use crate::netplay::{protocol::Configuration, tests::group};
     let path = PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
-    let mut sessions: Vec<_> = (0..9)
+    let count = if mission.is_some() { 2 } else { 9 };
+    let mut sessions: Vec<_> = (0..count)
         .map(|_| Session::new(path.clone(), crate::source::open_disc(&path)?, false, true))
         .collect::<Result<_>>()?;
     let solo: Vec<_> = sessions.iter().map(|s| checksum(&s.game)).collect();
     let (_relay, clients) = group(
         Title::Darkness,
         Configuration {
-            players: 9,
+            players: count as u16,
             delay: 4,
             rfd_arena: Some(tenchu_rfd::arena::Arena {
-                fighters: vec![0, 88, 89, 23, 42, 43, 35, 54, 80],
+                fighters: [0, 88, 89, 23, 42, 43, 35, 54, 80][..count].to_vec(),
                 mission,
                 ..Default::default()
             }),
@@ -581,37 +613,75 @@ fn room_clients_restart_and_restore_offline_games(
             .as_mut()
             .unwrap()
             .launch(None)?;
-        let deadline = Instant::now() + Duration::from_secs(120);
-        let mut frames = [0; 9];
-        while frames.iter().any(|&frame| frame < 240) {
+        let deadline = Instant::now() + Duration::from_secs(300);
+        let mut frames = vec![0; count];
+        let mut opening = vec![0; count];
+        let mut finish = if mission.is_none() { Some(240) } else { None };
+        while finish.is_none_or(|end| frames.iter().any(|&frame| frame < end)) {
             assert!(Instant::now() < deadline, "round {round}: {frames:?}");
             for (slot, session) in sessions.iter_mut().enumerate() {
-                let elapsed = if frames[slot] >= 240 {
+                let elapsed = if finish.is_some_and(|end| frames[slot] >= end) {
                     Duration::ZERO
                 } else {
                     Duration::from_nanos(16_666_667)
                 };
-                let pad = Pad {
-                    left: [8000 + slot as i16 * 1000, 24000],
-                    right: [slot as i16 * 1000, 0],
-                    ..Default::default()
+                let state = *session.game.state();
+                let pad = if finish.is_some() {
+                    Pad {
+                        left: [8000 + slot as i16 * 1000, 24000],
+                        right: [slot as i16 * 1000, 0],
+                        ..Default::default()
+                    }
+                } else {
+                    Pad {
+                        buttons: if slot == 0
+                            && state.mode == 5
+                            && state.mission_flags & 0x20 != 0
+                            && frames[slot] % 20 == 0
+                        {
+                            Pad::A
+                        } else {
+                            0
+                        },
+                        ..Default::default()
+                    }
                 };
                 session.network_tick(elapsed, pad)?;
                 if let Some(pair) = &session.multiplayer.client.as_ref().unwrap().pair {
+                    if pair.frame() != frames[slot]
+                        && state.mode == 5
+                        && state.mission_flags & 0x20 == 0
+                    {
+                        opening[slot] += 1;
+                    }
                     frames[slot] = pair.frame();
                 }
             }
+            if finish.is_none()
+                && sessions
+                    .iter()
+                    .all(|s| s.game.state().mode == 3 && s.game.state().mission_time >= 150)
+            {
+                finish = Some(frames.iter().max().unwrap() + 240);
+            }
             std::thread::sleep(Duration::from_millis(1));
+        }
+        if mission.is_some() {
+            assert!(
+                opening.iter().all(|&ticks| ticks > 60),
+                "opening ticks {opening:?}"
+            );
+            eprintln!("Story room round {round}: opening ticks {opening:?}, matched at {frames:?}");
         }
         let reference = checksum(&sessions[0].game);
         for (slot, session) in sessions.iter().enumerate() {
             assert_eq!(session.network_view(), Some(slot));
             assert_eq!(checksum(&session.game), reference, "client {slot}");
             let players = session.game.arena_players().unwrap();
-            assert_eq!(players.len(), 9);
+            assert_eq!(players.len(), count);
             assert!(players.iter().all(|p| p.stick_speed > 0));
         }
-        sessions[4].room_action(Event::Lobby);
+        sessions[count / 2].room_action(Event::Lobby);
         while sessions.iter().any(|s| s.offline.is_some()) {
             assert!(Instant::now() < deadline);
             for session in &mut sessions {
@@ -643,8 +713,8 @@ fn room_clients_restart_and_restore_offline_games(
         }
         std::thread::sleep(Duration::from_millis(1));
     }
-    sessions[8].room_action(Event::Leave);
-    assert!(sessions[8].multiplayer.client.is_none());
+    sessions[count - 1].room_action(Event::Leave);
+    assert!(sessions[count - 1].multiplayer.client.is_none());
     while sessions.iter().any(|s| s.offline.is_some()) {
         assert!(Instant::now() < deadline);
         for session in &mut sessions {

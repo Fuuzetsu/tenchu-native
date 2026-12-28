@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Android text fields in Return from Darkness and native Tenchu 2 now open
+  the native editor, restoring paste of scanned multiplayer invite codes,
+  editing names and chat, and copying room codes.
+
 ## 0.84.2 — 2026-12-28
 
 - RFD no longer draws a persistent oversized orange glow across the view

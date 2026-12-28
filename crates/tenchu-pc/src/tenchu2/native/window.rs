@@ -172,72 +172,75 @@ impl View {
         let phase = Instant::now();
         menu.sync_campaign(session);
         let mut action = preferences::Action::default();
-        let output = self
-            .context
-            .run(self.state.take_egui_input(&self.window), |ctx| {
-                menu.title_tools(ctx, matches!(session.content, Content::Title(_)), false);
-                self.drawing.paint(&session.content, ctx);
-                if !menu.panel.open && !menu.modal_open() {
-                    session.action = session
-                        .controls(ctx, state.settings.menu_buttons(), self.switch_games)
-                        .or(session.action);
-                    session.content.inspect(
-                        ctx,
-                        &session.run,
-                        &mut menu.diagnostics,
-                        state.paused,
-                        error,
-                        menu.tools.debug.photo_mode,
-                    );
-                }
-                menu.cutscene_controls(ctx, session.content.cutscene());
-                if !menu.panel.open && !menu.modal_open() {
-                    session.death_controls(ctx, menu.tools.debug.photo_mode);
-                }
-                if state.settings.show_performance && !menu.tools.debug.photo_mode {
-                    self.performance.show(
-                        ctx,
-                        &mut state.settings.show_performance,
-                        menu.panel.open,
-                        self.renderer.timings.is_some(),
-                        false,
-                    );
-                }
-                action = menu.show(ctx, state);
-                #[cfg(not(target_os = "android"))]
-                {
-                    action.randomizer = menu.show_randomizer(ctx, session);
-                }
-                let mode = if menu.panel.open
-                    || menu.modal_open()
-                    || menu.diagnostics
-                    || !matches!(session.content, Content::Gameplay(_))
-                {
-                    crate::touch::Mode::Menus
-                } else if menu.tools.debug.camera.is_some() {
-                    crate::touch::Mode::FreeCamera
-                } else if *state.paused {
-                    crate::touch::Mode::Paused
-                } else {
-                    crate::touch::Mode::Gameplay
-                };
-                if menu.panel.touch_controls {
-                    self.touch.suspend();
-                } else {
-                    self.touch
-                        .layout(ctx.screen_rect(), state.settings.touch, mode, false, false);
-                }
-                state.controls.touch(self.touch.sample());
-                self.touch.paint(ctx, state.settings.touch);
-                if state.settings.show_fps && !menu.tools.debug.photo_mode {
-                    egui::Area::new("native-fps".into())
-                        .anchor(egui::Align2::RIGHT_TOP, [-12.0, 12.0])
-                        .show(ctx, |ui| {
-                            ui.label(format!("{fps:.0} FPS"));
-                        });
-                }
-            });
+        let input = self.state.take_egui_input(&self.window);
+        #[cfg(target_os = "android")]
+        let (input, edited) = crate::android::text_input(&self.context, input);
+        let output = self.context.run(input, |ctx| {
+            menu.title_tools(ctx, matches!(session.content, Content::Title(_)), false);
+            self.drawing.paint(&session.content, ctx);
+            if !menu.panel.open && !menu.modal_open() {
+                session.action = session
+                    .controls(ctx, state.settings.menu_buttons(), self.switch_games)
+                    .or(session.action);
+                session.content.inspect(
+                    ctx,
+                    &session.run,
+                    &mut menu.diagnostics,
+                    state.paused,
+                    error,
+                    menu.tools.debug.photo_mode,
+                );
+            }
+            menu.cutscene_controls(ctx, session.content.cutscene());
+            if !menu.panel.open && !menu.modal_open() {
+                session.death_controls(ctx, menu.tools.debug.photo_mode);
+            }
+            if state.settings.show_performance && !menu.tools.debug.photo_mode {
+                self.performance.show(
+                    ctx,
+                    &mut state.settings.show_performance,
+                    menu.panel.open,
+                    self.renderer.timings.is_some(),
+                    false,
+                );
+            }
+            action = menu.show(ctx, state);
+            #[cfg(not(target_os = "android"))]
+            {
+                action.randomizer = menu.show_randomizer(ctx, session);
+            }
+            let mode = if menu.panel.open
+                || menu.modal_open()
+                || menu.diagnostics
+                || !matches!(session.content, Content::Gameplay(_))
+            {
+                crate::touch::Mode::Menus
+            } else if menu.tools.debug.camera.is_some() {
+                crate::touch::Mode::FreeCamera
+            } else if *state.paused {
+                crate::touch::Mode::Paused
+            } else {
+                crate::touch::Mode::Gameplay
+            };
+            if menu.panel.touch_controls {
+                self.touch.suspend();
+            } else {
+                self.touch
+                    .layout(ctx.screen_rect(), state.settings.touch, mode, false, false);
+            }
+            state.controls.touch(self.touch.sample());
+            self.touch.paint(ctx, state.settings.touch);
+            if state.settings.show_fps && !menu.tools.debug.photo_mode {
+                egui::Area::new("native-fps".into())
+                    .anchor(egui::Align2::RIGHT_TOP, [-12.0, 12.0])
+                    .show(ctx, |ui| {
+                        ui.label(format!("{fps:.0} FPS"));
+                    });
+            }
+        });
         let pixels_per_point = output.pixels_per_point;
+        #[cfg(target_os = "android")]
+        let output = crate::android::text_output(&self.context, output, edited);
         let jobs = self.prepare_overlay(output);
         timing.overlay += phase.elapsed().as_secs_f32() * 1000.0;
         let phase = Instant::now();
@@ -482,11 +485,14 @@ impl Application {
             output: self.audio.as_ref(),
         };
         online.advance(&mut view.renderer, &mut frame)?;
-        let output = view
-            .context
-            .run(view.state.take_egui_input(&view.window), |ctx| {
-                online.show(ctx, || view.state.clipboard_text(), &mut frame);
-            });
+        let input = view.state.take_egui_input(&view.window);
+        #[cfg(target_os = "android")]
+        let (input, edited) = crate::android::text_input(&view.context, input);
+        let output = view.context.run(input, |ctx| {
+            online.show(ctx, || view.state.clipboard_text(), &mut frame);
+        });
+        #[cfg(target_os = "android")]
+        let output = crate::android::text_output(&view.context, output, edited);
         let target = surface.texture.create_view(&Default::default());
         online.draw(&mut view.renderer, &target)?;
         let pixels_per_point = output.pixels_per_point;

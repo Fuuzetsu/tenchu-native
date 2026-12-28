@@ -513,14 +513,17 @@ static TEXT_EDITOR: std::sync::Mutex<TextEditor> = std::sync::Mutex::new(TextEdi
     result: None,
 });
 
-pub fn text_events(ctx: &egui::Context) -> Option<Vec<egui::Event>> {
+pub fn text_input(ctx: &egui::Context, mut input: egui::RawInput) -> (egui::RawInput, bool) {
     let mut editor = TEXT_EDITOR.lock().unwrap();
-    let text = editor.result.take()?;
+    let Some(text) = editor.result.take() else {
+        return (input, false);
+    };
     editor.active = false;
     if let Some(id) = editor.focus.take() {
         ctx.memory_mut(|m| m.request_focus(id));
     }
-    let mut events = Vec::new();
+    input.focused = true;
+    let events = &mut input.events;
     if let Some(text) = text {
         for pressed in [true, false] {
             events.push(egui::Event::Key {
@@ -547,10 +550,23 @@ pub fn text_events(ctx: &egui::Context) -> Option<Vec<egui::Event>> {
         }
         events.push(egui::Event::Paste(text));
     }
-    Some(events)
+    (input, true)
 }
 
-pub fn platform_output(ctx: &egui::Context, output: &mut egui::PlatformOutput) {
+pub fn text_output(
+    ctx: &egui::Context,
+    mut frame: egui::FullOutput,
+    edited: bool,
+) -> egui::FullOutput {
+    let output = &mut frame.platform_output;
+    if edited {
+        ctx.memory_mut(|m| {
+            if let Some(id) = m.focused() {
+                m.surrender_focus(id);
+            }
+        });
+        output.ime = None;
+    }
     let mut editor = TEXT_EDITOR.lock().unwrap();
     let text = if output.ime.take().is_some() && !editor.active {
         output
@@ -567,7 +583,7 @@ pub fn platform_output(ctx: &egui::Context, output: &mut egui::PlatformOutput) {
     }
     drop(editor);
     if text.is_none() && output.commands.is_empty() {
-        return;
+        return frame;
     }
     let result = activity(|env, activity| {
         if let Some(value) = text {
@@ -596,6 +612,7 @@ pub fn platform_output(ctx: &egui::Context, output: &mut egui::PlatformOutput) {
         TEXT_EDITOR.lock().unwrap().active = false;
         eprintln!("Android text input: {error}");
     }
+    frame
 }
 
 #[unsafe(no_mangle)]

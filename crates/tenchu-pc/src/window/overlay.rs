@@ -158,15 +158,10 @@ impl Overlay {
         self.opaque = extras.frontend.is_some()
             || extras.launcher.is_some()
             || extras.trial.as_ref().is_some_and(|(e, _, _)| e.open);
-        let mut input = self.state.take_egui_input(window);
+        let input = self.state.take_egui_input(window);
         #[cfg(target_os = "android")]
-        let edited = if let Some(events) = crate::android::text_events(&self.context) {
-            input.events.extend(events);
-            input.focused = true;
-            true
-        } else {
-            false
-        };
+        let (input, edited) = crate::android::text_input(&self.context, input);
+        let mut input = input;
         #[cfg(target_arch = "wasm32")]
         let edited = if let Some(events) = crate::web::text::events(&self.context) {
             input.events.extend(events);
@@ -416,6 +411,8 @@ impl Overlay {
                 edits.push(Edit::Change(crate::settings::menu::Item::Performance, 1));
             }
         });
+        #[cfg(target_os = "android")]
+        let output = crate::android::text_output(&self.context, output, edited);
         #[cfg(target_arch = "wasm32")]
         {
             crate::web::clipboard_editing(self.editing());
@@ -426,21 +423,12 @@ impl Overlay {
             }
         }
         let platform_output = output.platform_output;
-        #[cfg(any(target_os = "android", target_arch = "wasm32"))]
+        #[cfg(target_arch = "wasm32")]
         let platform_output = {
             let mut output = platform_output;
             if edited {
-                #[cfg(target_os = "android")]
-                self.context.memory_mut(|m| {
-                    if let Some(id) = m.focused() {
-                        m.surrender_focus(id);
-                    }
-                });
                 output.ime = None;
             }
-            #[cfg(target_os = "android")]
-            crate::android::platform_output(&self.context, &mut output);
-            #[cfg(target_arch = "wasm32")]
             crate::web::text::output(&self.context, &mut output);
             output
         };
@@ -481,7 +469,10 @@ impl Overlay {
         renderer: &Renderer,
         mut ui: impl FnMut(&egui::Context, &mut egui_winit::State),
     ) {
-        let mut input = self.state.take_egui_input(window);
+        let input = self.state.take_egui_input(window);
+        #[cfg(target_os = "android")]
+        let (input, edited) = crate::android::text_input(&self.context, input);
+        let mut input = input;
         let [width, height] = renderer.size();
         let scale = window.scale_factor() as f32 * self.context.zoom_factor();
         input.screen_rect = Some(egui::Rect::from_min_size(
@@ -489,6 +480,8 @@ impl Overlay {
             egui::vec2(width as f32, height as f32) / scale,
         ));
         let output = self.context.run(input, |ctx| ui(ctx, &mut self.state));
+        #[cfg(target_os = "android")]
+        let output = crate::android::text_output(&self.context, output, edited);
         self.state
             .handle_platform_output(window, output.platform_output);
         self.finish_output(

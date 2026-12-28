@@ -685,6 +685,8 @@ impl View {
         time.draw.submit += ms(start);
         let start = Instant::now();
         let input = self.state.take_egui_input(win);
+        #[cfg(target_os = "android")]
+        let (input, edited) = crate::android::text_input(&self.context, input);
         let output = self.context.run(input, |ctx| {
             if session.settings.rfd_subtitles != tenchu_assets::darkness::events::Subtitles::Off
                 && session.game.state().flags & 0x80000000 == 0
@@ -725,6 +727,8 @@ impl View {
             }
             session.show_touch(ctx);
         });
+        #[cfg(target_os = "android")]
+        let output = crate::android::text_output(&self.context, output, edited);
         if std::mem::take(&mut session.reports.requested) {
             let renderer = crate::diagnostics::display(
                 &self.adapter,

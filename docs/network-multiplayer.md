@@ -26,8 +26,9 @@ Pick a name in the network panel.
    Friends on the same network should use the LAN invite. **Show QR code**
    lets a phone camera read the same text.
 3. Guests can click **Paste & join** on desktop or paste the text into
-   **Join a friend** and choose **Join by code**. Only the host needs to
-   accept incoming TCP connections.
+   **Join a friend** and choose **Join by code**. On Android, tap the invite
+   field, paste into the native editor and tap **Apply**, then **Join by code**.
+   Only the host needs to accept incoming TCP connections.
 4. In Tenchu 2 or RFD, wait for both players and select **Start together**.
    In Gaisen, pick a mission or arena mode and select **Start mission for
    everyone**. Anyone in the room can start the game.

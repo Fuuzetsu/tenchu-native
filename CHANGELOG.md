@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.84.2 — 2026-12-28
+
 - RFD no longer draws a persistent oversized orange glow across the view
   when display interpolation is enabled, including near the first waterway's
   fire. The fix applies with or without flame heat shimmer.

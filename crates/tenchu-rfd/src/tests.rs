@@ -2,6 +2,7 @@ mod arena;
 mod movesets;
 mod progression;
 mod reference;
+mod starts;
 
 use super::*;
 use std::{

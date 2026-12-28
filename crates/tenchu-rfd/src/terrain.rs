@@ -40,7 +40,7 @@ pub(crate) struct Grids {
 }
 impl Terrain {
     pub(crate) fn extra_stage(&mut self, void_height: f32) {
-        self.selector = Some(255);
+        self.selector = Some(crate::extra::STAGE);
         self.scene = Default::default();
         self.maps[0] = Some(Ground {
             origin: [-320_000., 320_000.],

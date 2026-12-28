@@ -11160,3 +11160,11 @@ owned converted data without allocating source graphics resources. This follows
 the existing challenge placement eligibility; it does not change the heap limit,
 native resource allocation or gameplay rules. Full T1, T2 and mixed pools were
 checked on stages 3 and 8, including checkpoint continuation.
+
+The December 28 RFD floor regression used selector 255 for both imported
+terrain and generic retail maps. Imported void detection now uses its reserved
+stage 31 selector; the retail fall-zone predicates and authored starts are
+unchanged. Disc-backed checks cover both reported castle starts, all layouts,
+fresh/post-multiplayer launches, solo multiplayer maps and custom-wave retry,
+alongside the existing imported-stage pit fixture. These are isolated checks,
+not a new ordinary-play comparison or evidence about the reported online crash.

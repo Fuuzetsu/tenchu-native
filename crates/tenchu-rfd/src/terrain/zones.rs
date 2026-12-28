@@ -49,7 +49,7 @@ impl Terrain {
         p: [f32; 3],
         layer: i32,
     ) -> bool {
-        if self.selector == Some(255) {
+        if self.selector == Some(crate::extra::STAGE) {
             return self.maps[0].as_ref().is_some_and(|map| {
                 p[1] > map.heights[0] - crate::extra::VOID_DEPTH + crate::extra::FALL_DEPTH
             });

@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- RFD retail stages use their original fall zones again. This fixes embedded
+  castle starts for Rikimaru and Ayame and repeated falling deaths in solo
+  multiplayer/custom waves, including retries.
+
 ## 0.84.0 — 2026-12-27
 
 - **Return from Darkness** adds **F1 → Camera → Always load all areas**.

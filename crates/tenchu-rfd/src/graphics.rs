@@ -100,6 +100,7 @@ pub enum EffectLayer {
     SplitDivider,
     SplitStatus,
     AlertHud,
+    CameraRelative,
 }
 
 impl EffectLayer {

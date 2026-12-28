@@ -830,6 +830,7 @@ fn present_mode(vsync: bool) -> wgpu::PresentMode {
 #[cfg(test)]
 mod tests {
     mod effects;
+    mod fire;
     mod imports;
     mod network;
     mod patrols;

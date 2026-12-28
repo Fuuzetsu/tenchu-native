@@ -11183,3 +11183,20 @@ The explicit `start_arena` fixture still advances to gameplay for isolated
 arena tests. This changes optional room setup, not the source event scripts or
 single-player campaign. The relay fixture watches the first Rikimaru opening
 on two peers, compares states, restarts and restores the offline games.
+
+## RFD camera-relative eye glow (2026-12-28)
+
+Read-only `tenchu-3-decomp` f01592ee `src/stage/eye_draw.cpp` appends the
+inverse-view matrix before changing its translation for the two eye visibility
+tests. The grouped quads therefore remain at the original camera origin;
+the following individual halos use world positions. Preserve this source
+packet order and arithmetic. Tag only the grouped packet as camera-relative
+so alternate/interpolated views retain its native near-plane clipping rather
+than bringing an oversized orange sprite into the scene. World-space eye
+trails, halos, fire and capture effects retain their existing transforms.
+
+The owned-disc GPU fixture advances actual display history while moving the
+camera along Rikimaru's first waterway. The earlier fire probes did not advance
+that history. The new fixture checks Original, interpolated Original, Modern
+High/Ultra and zero heat shimmer; evidence remains outside Git. These are
+isolated presentation checks, not ordinary-play retail replay validation.

@@ -474,6 +474,75 @@ fn custom_waves_damage_and_retry() -> Result<()> {
 }
 
 #[test]
+#[ignore = "requires TENCHU_RFD_DISC; reported five-round start and rematch"]
+fn custom_waves_move_on_the_floor_before_and_after_retry() -> Result<()> {
+    let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+    let mission = crate::waves::Mission::default();
+    assert_eq!(
+        mission.waves[0]
+            .enemies
+            .iter()
+            .map(|e| e.kind)
+            .collect::<Vec<_>>(),
+        [33, 44]
+    );
+    game.start_waves(mission.clone(), Some((Hero::Rikimaru, 1)))?;
+    fixtures::wait_for_mission(
+        &mut game,
+        Mission {
+            stage: 21,
+            ..Default::default()
+        },
+    )?;
+    for round in 0..2 {
+        let event = task(&session(&mut game), &[call::UPDATE_CLEAR_EVENT]);
+        for _ in 0..700 {
+            if session(&mut game).ram.read::<i16>(event + 68)? == 7 {
+                break;
+            }
+            solo_tick(&mut game, 0)?;
+        }
+        assert_eq!(session(&mut game).ram.read::<i16>(event + 68)?, 7);
+        let start = game.state().players[0].position;
+        let mut previous = start;
+        let mut distance = 0.;
+        for tick in 0..120 {
+            game.tick([
+                Some(Pad {
+                    left: [[0, 30000], [30000, 0], [0, -30000], [-30000, 0]][tick / 30],
+                    ..Default::default()
+                }),
+                None,
+                None,
+                None,
+            ])?;
+            let p = game.state().players[0];
+            distance += ((p.position[0] - previous[0]).powi(2)
+                + (p.position[2] - previous[2]).powi(2))
+            .sqrt();
+            previous = p.position;
+            assert!(p.health > 0., "round {round}, tick {tick}: {p:?}");
+            assert!(
+                p.position[1] < start[1] + 10.,
+                "round {round}, tick {tick}: {start:?} -> {:?}",
+                p.position
+            );
+        }
+        eprintln!(
+            "custom-wave round {round}: horizontal travel {distance}, player {:?}",
+            game.state().players[0].position
+        );
+        assert!(distance > 100., "round {round}: {distance}");
+        assert_eq!(game.wave_progress(), Some((&mission, 1)));
+        if round == 0 {
+            game.defeat_player()?;
+            verdict(&mut game, -1, Pad::A)?;
+        }
+    }
+    Ok(())
+}
+
+#[test]
 #[ignore = "requires TENCHU_RFD_DISC; custom boss damage through native contact dispatch"]
 fn custom_headless_giant_takes_regular_hits() -> Result<()> {
     use crate::waves::{self, Enemy};

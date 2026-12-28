@@ -101,7 +101,7 @@ impl Eyes {
         depth
     }
 
-    fn draw(&self, view: &mut View, eye: Vec3, id: u16) {
+    fn draw(&self, view: &mut View, eye: Vec3, id: u16) -> std::ops::Range<usize> {
         let tint = if id == 31 { 0xff0000 } else { 0xff6014 };
         let color = 0x20000000 | tint;
         let depth = self.trails(view, tint);
@@ -130,6 +130,9 @@ impl Eyes {
         }
         view.words.push(count);
         view.words[start] = (view.words.len() - start) as u32;
+        // eye_draw.cpp copies the inverse view before changing its translation
+        // for the visibility checks. These quads stay at the camera origin.
+        let camera_relative = start..view.words.len();
 
         // The reference leaves the halo color unset if both eyes clip.
         // Its observed alpha in that case is zero.
@@ -143,6 +146,7 @@ impl Eyes {
                 view.billboard(p, Vertex::square(1.5 * factor, uv), color, Material::Add(6));
             }
         }
+        camera_relative
     }
 }
 
@@ -197,7 +201,12 @@ pub(crate) fn request<S>(
     for half in 0..=frame.split as usize {
         let mut view = frame.view(ram, half)?;
         let [x, y, z, _] = frame.eye(ram, half)?;
-        eyes.draw(&mut view, Vec3::new(x, y, z), id);
+        let camera_relative = eyes.draw(&mut view, Vec3::new(x, y, z), id);
+        let base = frame.cursors(ram)?[half];
+        host.graphics.effects.push((
+            base + camera_relative.start as u32 * 4..base + camera_relative.end as u32 * 4,
+            crate::EffectLayer::CameraRelative,
+        ));
         frame.append(ram, &view)?;
     }
     Ok(0)

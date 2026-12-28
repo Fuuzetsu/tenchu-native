@@ -48,7 +48,10 @@ pub(super) fn geometry(
     let matrix = |i: usize| Mat4::from_cols_array_2d(&state.transforms[i]);
     let mut constants = state.constants;
     let mut projection = matrix(1) * matrix(0) * matrix(6);
-    let camera = if options.single_view.is_some() {
+    // Preserve the authored near-plane clipping of camera-relative batches.
+    let camera = if draw.layer == crate::EffectLayer::CameraRelative {
+        None
+    } else if options.single_view.is_some() {
         options.camera
     } else {
         match state.viewport[0] {

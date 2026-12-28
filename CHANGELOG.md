@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.84.1 — 2026-12-28
+
 - RFD retail stages use their original fall zones again. This fixes embedded
   castle starts for Rikimaru and Ayame and repeated falling deaths in solo
   multiplayer/custom waves, including retries.

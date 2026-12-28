@@ -567,7 +567,13 @@ impl<S> Contact<'_, '_, S> {
     }
 
     fn guard_limit(&mut self, boss: bool) -> Result<Hit> {
-        if boss && self.bits & 0x800 == 0 {
+        let custom = self
+            .host
+            .tools
+            .waves
+            .as_ref()
+            .is_some_and(|waves| waves.contains(self.actor));
+        if boss && self.bits & 0x800 == 0 && !custom {
             return Ok(ShowHealth);
         }
         if !boss && let Some(hit) = self.guard_pair(false)? {

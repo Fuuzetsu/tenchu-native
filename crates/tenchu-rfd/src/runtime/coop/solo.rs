@@ -474,6 +474,57 @@ fn custom_waves_damage_and_retry() -> Result<()> {
 }
 
 #[test]
+#[ignore = "requires TENCHU_RFD_DISC; custom boss damage through native contact dispatch"]
+fn custom_headless_giant_takes_regular_hits() -> Result<()> {
+    use crate::waves::{self, Enemy};
+    let mut game = Game::open(disc()?, None, Box::new(fixtures::EndMovies))?;
+    let mut mission = waves::Mission::default();
+    mission.waves.truncate(1);
+    mission.waves[0].enemies = vec![Enemy::new(37)];
+    game.start_waves(mission, Some((Hero::Rikimaru, 1)))?;
+    fixtures::wait_for_mission(
+        &mut game,
+        Mission {
+            stage: 21,
+            ..Default::default()
+        },
+    )?;
+    for _ in 0..360 {
+        solo_tick(&mut game, 0)?;
+    }
+    fn strike(game: &mut Game<Source>, amount: f32) -> Result<f32> {
+        let mut s = session(game);
+        let giant = s.ram.read::<u32>(data::STAGE_ACTORS)?;
+        let player = s.ram.read::<u32>(data::PLAYER_ACTORS)?;
+        assert_eq!(s.ram.read::<u8>(s.ram.read::<u32>(giant + 816)?)?, 37);
+        // A landed sword contact, with no enchanted-weapon damage bit.
+        s.put(player + 76, amount)?;
+        s.put(player + 148, 0u32)?;
+        s.put(player + 152, 1u16)?;
+        s.put(giant + 138, 1u8)?;
+        s.put(giant + 144, player)?;
+        s.put(giant + 948, -1i32)?;
+        s.put(giant + 796, s.ram.read::<u32>(giant + 796)? & !0x2000)?;
+        s.put(giant + 800, 0u32)?;
+        s.put(giant + 808, 23u32)?;
+        s.put(giant + 824, 0u32)?;
+        s.check_actor_damage(giant)?;
+        s.ram.read(giant + 72)
+    }
+    // Without custom-wave ownership the source holy-blade rule still applies.
+    let waves = game.host.tools.waves.take();
+    assert_eq!(strike(&mut game, 20.)?, 200.);
+    game.host.tools.waves = waves;
+    let health = strike(&mut game, 20.)?;
+    assert!(
+        health > 0. && health < 200.,
+        "ordinary melee left {health}/200 HP"
+    );
+    assert!(strike(&mut game, 1000.)? < 1.);
+    verdict(&mut game, 1, Pad::B)
+}
+
+#[test]
 #[ignore = "requires TENCHU_RFD_DISC"]
 fn custom_waves_poison() -> Result<()> {
     use crate::waves::{self, Enemy};

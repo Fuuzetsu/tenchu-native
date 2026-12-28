@@ -11168,3 +11168,10 @@ unchanged. Disc-backed checks cover both reported castle starts, all layouts,
 fresh/post-multiplayer launches, solo multiplayer maps and custom-wave retry,
 alongside the existing imported-stage pit fixture. These are isolated checks,
 not a new ordinary-play comparison or evidence about the reported online crash.
+
+Custom-wave Headless Giant damage retains the reaction and guard arithmetic
+from read-only `tenchu-3-decomp/src/stage/guard_damage.cpp::bs11Damage`.
+Only actors registered to the optional wave roster bypass its holy-blade
+damage-bit requirement. A native contact-dispatch fixture verifies immunity
+without wave ownership, ordinary melee damage with ownership, defeat and the
+wave verdict. Story encounters and item/projectile resistance are unchanged.

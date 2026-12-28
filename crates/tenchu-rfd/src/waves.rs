@@ -83,6 +83,10 @@ impl Active {
         Some((wave, &wave.enemies[slot]))
     }
 
+    pub fn contains(&self, actor: u32) -> bool {
+        self.member(actor).is_some()
+    }
+
     pub fn health(&self, actor: u32, base: f32) -> f32 {
         let Some((wave, enemy)) = self.member(actor) else {
             return base;

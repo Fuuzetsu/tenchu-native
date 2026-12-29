@@ -9,7 +9,9 @@ use sha2::{Digest, Sha256};
 
 pub mod collision;
 pub mod input;
+pub mod motion;
 pub mod player;
+pub mod sequence;
 mod stage;
 pub use stage::{BackgroundBlock, GroundBank, Stage, stage_number};
 

@@ -1,5 +1,25 @@
 # Source provenance
 
+## Kurenai character banks (2026-12-29)
+
+The supplied tenchu-kurenai-decomp `7ad678e` provides `charctbl`
+at 0x2b4a90, `include/{model_loading,model_file,model_data,model_bones,
+motion_data,motion_sequence,game_character}.h`, the model load task and
+skin initializer, `src/motion/{directory,select,execute}.c`, and
+`src/character/{sequence,sequence_events}.c`. The Rust loader reads the
+81 resource slots in ARC/CHARA.BIN. Slots can share byte ranges. Across
+the slots the user image contains 129 KMDs skeletons, 1,841 clip entries,
+1,808 present sequences and 9,289 commands. Each TgMT index includes
+both directory words. Single-sample KMTv records encode -1 and 1 in
+the length fields. The 27-key rows use a different layout from the
+earlier games in `darkness/motions/ps2.rs`. The table contains 64-bit
+sequence masks. Opcode 51 inherits the preceding command length within
+a call. All four occurrences on the Japanese disc advance by eight bytes.
+
+Audit counts skeletons and timed records and resolves both player motion
+lists. Optional meshes, model packets, textures, skin deformation, TgKP
+accessories and execution of the decoded commands remain separate work.
+
 ## Kurenai standing player collision (2026-12-29)
 
 The reference is tenchu-kurenai-decomp `7ad678e`, supplied by the user.

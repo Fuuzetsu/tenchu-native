@@ -1,5 +1,53 @@
-use tenchu_assets::{ReadAt, Result, disc::Disc};
+use tenchu_assets::{
+    ReadAt, Result,
+    disc::Disc,
+    kurenai::{motion::SLOTS, player::Hero},
+};
 use tenchu_kurenai::{Assets, ground::Ground};
+
+#[derive(Default, Debug)]
+struct ArchiveCounts {
+    rigs: usize,
+    clips: usize,
+    sequences: usize,
+    commands: usize,
+}
+
+fn check_archive(assets: &Assets<impl ReadAt>) -> Result<ArchiveCounts> {
+    let mut counts = ArchiveCounts::default();
+    let mut lengths = [0; SLOTS as usize];
+    for slot in 0..SLOTS {
+        counts.rigs += assets
+            .rigs(slot)
+            .map_err(|error| format!("Character model {slot}: {error}"))?
+            .iter()
+            .flatten()
+            .count();
+        if let Some(bank) = assets
+            .motions(slot)
+            .map_err(|error| format!("Motion bank {slot}: {error}"))?
+        {
+            lengths[slot as usize] = bank.clips.len();
+            counts.clips += bank.clips.len();
+            for sequence in bank.clips.iter().filter_map(|clip| clip.sequence.as_ref()) {
+                counts.sequences += 1;
+                counts.commands += sequence.commands.len();
+            }
+        }
+    }
+    for hero in [Hero::Ayame, Hero::Rin] {
+        for motion in assets.player(hero)?.motions.into_iter().flatten() {
+            if motion.id < 2
+                || lengths
+                    .get(motion.resource as usize)
+                    .is_none_or(|&n| usize::from(motion.id) - 2 >= n)
+            {
+                return Err(format!("Invalid {hero:?} motion {motion:?}"));
+            }
+        }
+    }
+    Ok(counts)
+}
 
 pub fn audit(disc: Disc<impl ReadAt>) -> Result<()> {
     let assets = Assets::open(disc)?;
@@ -12,10 +60,12 @@ pub fn audit(disc: Disc<impl ReadAt>) -> Result<()> {
         input.commands.iter().map(Vec::len).sum::<usize>(),
         jumps.len()
     );
-    for hero in [
-        tenchu_assets::kurenai::player::Hero::Ayame,
-        tenchu_assets::kurenai::player::Hero::Rin,
-    ] {
+    let archive = check_archive(&assets)?;
+    println!(
+        "Character slots contain {} rigs, {} motion entries, {} sequences, {} timed commands",
+        archive.rigs, archive.clips, archive.sequences, archive.commands
+    );
+    for hero in [Hero::Ayame, Hero::Rin] {
         let data = assets.player(hero)?;
         println!(
             "{hero:?}  model {}, weapon {}, {} motions",
@@ -126,8 +176,42 @@ mod tests {
     }
     #[test]
     #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_motion_banks() {
+        use tenchu_assets::kurenai::sequence::Event;
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+        let counts = check_archive(&assets).unwrap();
+        assert_eq!(
+            (counts.rigs, counts.clips, counts.sequences, counts.commands),
+            (129, 1841, 1808, 9289)
+        );
+        for (hero, end, footstep, root) in [
+            (Hero::Ayame, 30, 9, [0, -2898, -126, 32]),
+            (Hero::Rin, 26, 3, [-59, -2992, -65, 32]),
+        ] {
+            let definition = assets.player(hero).unwrap();
+            let rig = assets.rigs(definition.model).unwrap()[0].take().unwrap();
+            assert_eq!(rig.parents[2], Some(23));
+            let run = definition.motions[1].unwrap();
+            let bank = assets.motions(run.resource).unwrap().unwrap();
+            let clip = bank.clip(run.id).unwrap();
+            assert_eq!(clip.end, end);
+            assert_eq!(clip.frames[0][2], root);
+            let events = &clip.sequence.as_ref().unwrap().commands;
+            let step = events
+                .iter()
+                .find(|cmd| matches!(cmd.event, Event::Foot { .. }))
+                .unwrap();
+            assert_eq!(
+                (step.frame, step.event),
+                (footstep, Event::Foot { kind: 1, bone: 3 })
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
     fn kurenai_disc_standing() {
-        use tenchu_assets::kurenai::player::Hero;
         use tenchu_kurenai::character::Character;
         let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
         let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
@@ -189,7 +273,6 @@ mod tests {
     #[test]
     #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
     fn kurenai_disc_controls() {
-        use tenchu_assets::kurenai::player::Hero;
         use tenchu_kurenai::input::{
             CommandHistory, Context, DOWN, Pad, Pads, PlayerInput, SQUARE, START, UP,
         };

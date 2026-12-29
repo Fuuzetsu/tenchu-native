@@ -110,7 +110,7 @@ impl Director {
                 0x37 => g.requests.push(Request::FadeMusic),
                 0x38 => g.sound(Music::Once(arg as u8)),
                 0x39 => g.requests.push(Request::StopMusic),
-                0x36 => {
+                0x36 if m.mode != GameMode::Preview || !(10..=25).contains(&(arg as u16)) => {
                     let mut music = arg as u8;
                     if m.mode == GameMode::AllMissions && matches!(music, 22 | 23) {
                         music = if hero == Hero::Ayame { 22 } else { 23 };
@@ -118,11 +118,12 @@ impl Director {
                     g.requests.push(Request::LoopMusic(music));
                 }
                 0x41 => g.cutscene_status |= 4,
-                0x42 => {
+                0x42 if m.mode != GameMode::Preview => {
                     m.evaluation.stage_clear_ticks = m.stage_ticks;
                     g.cutscene_status = 9;
                     g.hidden = true;
                 }
+                0x36 | 0x42 => (),
                 0x67 => {
                     g.cutscene_status &= !0x80;
                     g.sound(Event::StopVoice(17));

@@ -380,15 +380,9 @@ impl Graphics {
             || world.projection_for(index),
             |v| Projection::player(v, self.options.focal),
         );
-        let cut = world.story.as_ref().map_or(0, |s| s.director.playback.cut);
-        let visible = stage.scene.visible_in_cut(
-            &world.streaming.resident,
-            &world.stage,
-            player,
-            game.cutscene_status,
-            game.judgment,
-            cut,
-        );
+        let visible = stage
+            .scene
+            .visible_mask(&world.streaming.resident, world.background_mask(player));
         let fog = world.display.fog.current;
         let [x, y, z, w] = clip(view.matrix);
         let [r, g, b] = fog.color.map(|c| f32::from(c) / 255.);

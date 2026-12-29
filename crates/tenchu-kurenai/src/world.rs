@@ -1,5 +1,6 @@
 //! Game tasks from player activation onwards, with stage and character data resident.
 mod display;
+mod playhouse;
 use crate::{
     Assets, Stage,
     camera::Camera,
@@ -14,6 +15,7 @@ use crate::{
     tutorial::{self, Tutorial},
 };
 pub use display::Display;
+pub use playhouse::Playhouse;
 use tenchu_assets::{
     ReadAt, Result,
     kurenai::{items::ItemMap, player::Hero},
@@ -67,12 +69,15 @@ impl World {
         mission.equip_loadout(&data.items, &mut player.actor, costume);
         let placements = Some((assets.item_map(episode, pattern)?, rack.clone()));
         let costumes = mission.costumes;
-        let story =
-            if episode < 18 && matches!(mission.mode, GameMode::Story | GameMode::AllMissions) {
-                Some(Story::load(assets, &mut mission, costumes)?)
-            } else {
-                None
-            };
+        let story = if episode < 18
+            && matches!(
+                mission.mode,
+                GameMode::Story | GameMode::AllMissions | GameMode::Preview
+            ) {
+            Some(Story::load(assets, &mut mission, costumes)?)
+        } else {
+            None
+        };
         let mut streaming = Streaming::new(assets, &stage)?;
         let objects =
             crate::objects::Objects::new(assets, &mut stage, &mut streaming, &mut mission)?;
@@ -461,9 +466,30 @@ impl World {
             tutorial.late(m, player, timer);
         }
         display.hud.queue(m, roster);
-        if let Some(p) = partner.as_deref_mut() {
+        if let Some(p) = partner {
             p.hud.queue(m, roster);
         }
+        self.finish_display(timer);
+        Ok(())
+    }
+
+    fn finish_display(&mut self, timer: &mut impl FnMut() -> u16) {
+        let Self {
+            camera,
+            story,
+            stage,
+            display,
+            objects,
+            streaming,
+            mission: m,
+            player,
+            partner,
+            roster,
+            phase,
+            ..
+        } = self;
+        let partner = partner.as_deref_mut();
+        let paused = m.game.paused;
         m.tick_clash_flash(paused, false);
         if !paused {
             display.fog.advance();
@@ -557,18 +583,22 @@ impl World {
                 }
             }
         }
-        if *phase == Phase::Running {
-            let visibility = streaming.layout.visibility(
-                stage,
-                player.actor.position.into(),
-                m.game.cutscene_status,
-                m.game.judgment,
-                objects.cut,
-            );
+        if *phase == Phase::Running || m.mode == GameMode::Preview {
             let mask = if alpha == 128 {
                 0
+            } else if m.mode == GameMode::Preview {
+                playhouse::background_mask(stage.episode, story.as_ref())
             } else {
-                visibility.background
+                streaming
+                    .layout
+                    .visibility(
+                        stage,
+                        player.actor.position.into(),
+                        m.game.cutscene_status,
+                        m.game.judgment,
+                        objects.cut,
+                    )
+                    .background
             };
             streaming
                 .animations
@@ -577,6 +607,5 @@ impl World {
                 });
         }
         m.total_count = m.total_count.wrapping_add(1);
-        Ok(())
     }
 }

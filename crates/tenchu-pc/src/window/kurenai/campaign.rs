@@ -24,7 +24,7 @@ use tenchu_kurenai::{
     random::Random,
     results::{Destination, Results, RoundChoice, RoundResult},
     save::{Loadout, Save, mission_number},
-    world::World,
+    world::{Playhouse, World},
 };
 
 pub(super) type Disc = Assets<DiscSource>;
@@ -62,6 +62,7 @@ pub(super) struct Campaign {
     pub(super) coop: bool,
     process: Process,
     movie: Option<Sequence>,
+    playhouse: Option<Box<Playhouse>>,
     pub disconnected: bool,
     round_dirty: bool,
     art: Option<Art>,
@@ -97,6 +98,7 @@ impl Campaign {
             process: Process::Menu(Box::new(Menu::title(false))),
             art: None,
             movie: None,
+            playhouse: None,
             disconnected: false,
             round_dirty: false,
             random: Random::default(),
@@ -159,7 +161,7 @@ impl Campaign {
         {
             let id = usize::from(request.hero == Hero::Ayame);
             let saved = &self.save.game.characters[id];
-            world.enable_coop(&self.assets, saved.selected_costume as u8)?;
+            world.enable_coop(&self.assets, self.save.game.costumes()[id])?;
             let partner = world.partner.as_deref_mut().unwrap();
             partner.player.actor.abilities = tenchu_kurenai::player::unlocked_abilities(
                 partner.data.definition.hero,
@@ -177,6 +179,7 @@ impl Campaign {
         }));
         self.art = None;
         self.movie = None;
+        self.playhouse = None;
         Ok(())
     }
 
@@ -219,11 +222,12 @@ impl Campaign {
     }
 
     pub fn playing_movie(&self) -> bool {
-        self.movie.is_some()
+        self.movie.is_some() || self.playhouse.is_some()
     }
 
     pub fn main_menu(&mut self) -> Result<()> {
         self.movie = None;
+        self.playhouse = None;
         self.round_dirty = false;
         self.audio.end_world();
         self.audio.music(Music::Stop);
@@ -251,11 +255,16 @@ impl Campaign {
     }
 
     pub fn at_title(&self) -> bool {
-        self.movie.is_none() && self.process.page() == Some(Page::Title)
+        !self.playing_movie() && self.process.page() == Some(Page::Title)
     }
 
     pub fn diagnostic(&self) -> serde_json::Value {
         use serde_json::json;
+        if let Some(p) = &self.playhouse {
+            let d = &p.world.story.as_ref().unwrap().director;
+            return json!({"gallery":true, "episode":p.world.stage.episode, "scene":d.scene,
+                "cut":d.playback.cut, "frame":d.playback.frame});
+        }
         if let Some(sequence) = &self.movie {
             return json!({"movie":sequence.part.number(),"frame":sequence.movie.as_ref().map(|m|m.frame())});
         }
@@ -280,6 +289,9 @@ impl Campaign {
 
     pub fn caption(&self) -> String {
         let title = "Tenchu Native · Kurenai";
+        if self.playhouse.is_some() {
+            return format!("{title} · Gallery · Start to skip");
+        }
         if self.movie.is_some() {
             return format!("{title} · Movie · Start to skip");
         }
@@ -382,7 +394,12 @@ impl Campaign {
                 code.try_into()
                     .map_err(|_| "Invalid Kurenai gallery movie")?,
             )),
-            Action::Cutscene(_) => self.audio.music(Music::Stop),
+            Action::Cutscene(unlock) => {
+                let p = Playhouse::load(&self.assets, &self.save, unlock, held, self.random)?;
+                self.audio.music(Music::Stop);
+                self.audio.begin_world(&self.assets, &p.world)?;
+                self.playhouse = Some(Box::new(p));
+            }
         }
         Ok(())
     }
@@ -497,6 +514,18 @@ impl Campaign {
                 self.movie = None;
             }
             return Ok(pcm);
+        }
+        if let Some(p) = &mut self.playhouse {
+            let done = p.tick(&self.assets, port, timer)?;
+            self.audio.world(&self.assets, &mut p.world, timer)?;
+            let flags = p.world.mission.game.flags;
+            if done {
+                self.random = p.world.mission.random;
+                self.audio.end_world();
+                self.audio.music(Music::Stop);
+                self.playhouse = None;
+            }
+            return self.audio.tick_with_flags(&self.assets, false, flags);
         }
         let connected = !std::mem::take(&mut self.disconnected);
         let mut paused = false;
@@ -618,6 +647,18 @@ impl Campaign {
             graphics.movie(sequence, target);
             return Ok(());
         }
+        if let Some(p) = &self.playhouse {
+            return graphics.play(
+                &self.assets,
+                &p.world,
+                super::graphics::Interface {
+                    pause: &Pause::default(),
+                    subtitles: self.save.settings.subtitles,
+                    result: None,
+                },
+                target,
+            );
+        }
         match &self.process {
             Process::Game(run) => graphics.play(
                 &self.assets,
@@ -737,6 +778,53 @@ mod tests {
         assert_eq!(std::fs::read(&file).unwrap(), before);
         std::fs::remove_dir_all(root).unwrap();
     }
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_gallery_resume() -> Result<()> {
+        use tenchu_kurenai::input::L2;
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let file = std::env::temp_dir()
+            .join(format!("tenchu-krn-gallery-{}", std::process::id()))
+            .join(CARD_FILE);
+        let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+        let mut c = Campaign::open(assets, Storage::at(file.clone()), None, true)?;
+        c.action(Action::Gallery, 0)?;
+        c.load_art()?;
+        let page = c.process.page();
+        assert!(matches!(page, Some(Page::Gallery(_))));
+        let mut pads = [Port::default(), Port::default()];
+        c.save.game.characters[1].selected_costume = 2;
+        for (id, stock, archive) in [(0, -1, 8), (0, 0, 7), (13, 0, 2)] {
+            c.save.game.characters[0].stock[34] = stock;
+            c.save.game.characters[1].stock[35] = stock;
+            let save = c.save.clone();
+            c.action(Action::Cutscene(id), L2)?;
+            let w = &c.playhouse.as_ref().unwrap().world;
+            assert_eq!(w.display.player_archive, archive);
+            assert!(w.partner.is_none());
+            for i in 0..160 {
+                pads[0].digital.held = if i % 2 == 0 { START } else { 0 };
+                pads[0].released = if i % 2 == 0 { 0 } else { START };
+                c.tick(&mut pads, &mut || 7)?;
+                if !c.playing_movie() {
+                    break;
+                }
+            }
+            assert!(!c.playing_movie());
+            assert_eq!(c.process.page(), page);
+            assert_eq!(c.save, save);
+            assert!(!file.exists());
+        }
+        let r = Request {
+            hero: Hero::Ayame,
+            episode: 1,
+            ..Default::default()
+        };
+        c.start(r, c.save.loadout(r.hero))?;
+        assert_eq!(c.world().unwrap().partner.as_ref().unwrap().archive(), 8);
+        Ok(())
+    }
+
     #[test]
     #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
     fn kurenai_disc_tutorial_return_paths() -> Result<()> {

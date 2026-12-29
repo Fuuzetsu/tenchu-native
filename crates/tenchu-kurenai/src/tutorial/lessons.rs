@@ -9,7 +9,7 @@ use glam::Vec3;
 use tenchu_assets::Result;
 
 // Distinct from stage breakables (0x2000000 + group) and markers.
-const TARGET: usize = 0x2200000;
+const TARGET: usize = 0x2200002;
 
 fn kill_all(roster: &mut Roster) -> bool {
     for i in 0..roster.slot_count() {

@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai's gallery now replays unlocked in-engine scenes with their
+  original camera, cast and stage. Hold L2 to preview armor once acquired.
+  Rin's alternate outfits now use the correct models in co-op.
+
 - Kurenai's gallery opens the artwork, movie, rankings, abilities,
   costume and Survival pages. Gallery movies return to the same page.
   Gun smoke, muzzle flashes, clash sparks and firecracker effects are visible in play.

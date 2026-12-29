@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai Playhouse (2026-12-29)
+
+The gallery's in-engine scenes follow tenchu-kurenai-decomp 8ba3a03
+src/cutscene/{select_control,select_loading,select_display,museum_read,
+museum_control,read_sound,read_stage_sound,character_commands,system_commands}.c.
+Use the first row with the requested unlock in SLPS-25384 CSelEpisodeTbl
+at 0x34d7d0. CSelEpiPlayer at 0x34e030 agrees with Hero::for_episode for
+episodes 0–17. Read gallery scenery sets through their bank lists. Use
+the episode 7/8 scene 6 list for Episode08Sel01_2Tbl and the special
+episode 16/17 visibility masks during the fourth indexed scene. Museum
+playback shares the director, actors and display updates. Loading is
+synchronous and the release counter does not model disc or BGM latency.
+
 ## Kurenai Extras, gallery and rankings (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/menu/extras_*.c,

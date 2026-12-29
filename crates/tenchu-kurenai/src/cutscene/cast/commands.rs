@@ -1,5 +1,8 @@
 use super::{Body, Track, props::point};
-use crate::{cutscene::Director, mission::Mission};
+use crate::{
+    cutscene::Director,
+    mission::{GameMode, Mission},
+};
 use glam::Vec3;
 use tenchu_assets::{
     Result,
@@ -41,6 +44,7 @@ impl Track {
             body.set_equipment(body.resource >= 5);
         }
         self.restoring = true;
+        let arg = if m.mode == GameMode::Preview { 1 } else { arg };
         match arg {
             3 => self.warp = self.saved,
             0 | 2 => {

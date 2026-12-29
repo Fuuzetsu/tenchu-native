@@ -3,8 +3,10 @@ use super::{Assets, ReadAt, Result, float, motion::SLOTS};
 use crate::{i16_le, slice, u16_le, u32_le};
 mod cast;
 mod commands;
+mod selection;
 pub use cast::{Member, PropDefinition};
 pub use commands::{Command, Payload};
+pub use selection::Selection;
 
 pub const TRACKS: usize = 16;
 

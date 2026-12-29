@@ -187,6 +187,10 @@ impl Scenery {
         let mask = self
             .visibility(stage, player, status, judgment, cut)
             .background;
+        self.visible_mask(resident, mask)
+    }
+
+    pub fn visible_mask(&self, resident: &Residency, mask: u32) -> impl Iterator<Item = usize> {
         self.layout
             .visible_models(resident, mask)
             .map(|model| usize::from(model.index))

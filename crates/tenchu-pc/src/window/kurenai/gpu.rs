@@ -3,6 +3,9 @@ mod edges;
 use edges::Plane;
 #[path = "paint.rs"]
 mod paint;
+#[path = "water.rs"]
+mod water;
+pub(super) use water::water_material;
 #[path = "weather_surface.rs"]
 mod weather_surface;
 use super::geometry::{Mesh, Vertex};
@@ -328,6 +331,8 @@ pub(crate) struct Gpu {
     pub(super) mipmaps: bool,
     pub(super) relief_maps: bool,
     pub(super) use_relief: bool,
+    waves: Option<water::Waves>,
+    use_water: bool,
     pipelines: Pipelines,
     edges: edges::Selection,
     targets: Option<Targets>,
@@ -453,6 +458,8 @@ impl Gpu {
             mipmaps: false,
             relief_maps: false,
             use_relief: false,
+            waves: None,
+            use_water: false,
             paint: None,
             images,
             textures: Vec::new(),
@@ -848,6 +855,8 @@ impl Gpu {
             mipmaps: false,
             relief_maps: false,
             use_relief: false,
+            waves: None,
+            use_water: false,
             paint: None,
             images: self.images.clone(),
             textures: vec![self.textures[0].clone()],
@@ -2009,6 +2018,12 @@ impl Gpu {
             if let Some(weather) = weather.filter(|_| batch.mode == Mode::Opaque) {
                 pass.set_bind_group(2, height.unwrap_or(&texture.binding), &[]);
                 weather.bind(pass, height.is_some());
+                pass.draw_indexed(batch.indices.clone(), 0, 0..1);
+            } else if self.use_water
+                && batch.water
+                && let Some(waves) = &self.waves
+            {
+                waves.bind(pass, batch.mode);
                 pass.draw_indexed(batch.indices.clone(), 0, 0..1);
             } else if batch.mode == Mode::Opaque
                 && let Some(height) = height

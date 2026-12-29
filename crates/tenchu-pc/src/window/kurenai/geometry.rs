@@ -27,6 +27,7 @@ pub(super) struct Batch {
     pub mode: Mode,
     pub fringe: bool,
     pub full_alpha: bool,
+    pub water: bool,
     pub clamp: bool,
     pub indices: Range<u32>,
 }
@@ -140,6 +141,7 @@ impl Mesh {
         for (index, chunk) in scene.chunks.iter_mut().enumerate() {
             let start = mesh.batches.len();
             for batch in std::mem::take(&mut chunk.batches) {
+                let first = mesh.batches.len();
                 mesh.scenery_batch(
                     base,
                     &batch,
@@ -147,6 +149,13 @@ impl Mesh {
                     Vec3::ZERO,
                     !(8..=11).contains(&chunk.material),
                 );
+                if let Some(id) = batch.texture
+                    && super::gpu::water_material(chunk, &batch, &scene.texture_names[id])
+                {
+                    for draw in &mut mesh.batches[first..] {
+                        draw.water = true;
+                    }
+                }
             }
             if let Some(target) = materials.texture(index) {
                 for batch in &mut mesh.batches[start..] {
@@ -293,6 +302,7 @@ impl Mesh {
                 clamp,
                 fringe: false,
                 full_alpha: false,
+                water: false,
             });
         }
     }
@@ -360,6 +370,7 @@ impl Mesh {
                 clamp: false,
                 fringe,
                 full_alpha: false,
+                water: false,
                 indices: start..start + 3,
             });
         }
@@ -399,6 +410,7 @@ impl Mesh {
             clamp: false,
             fringe: false,
             full_alpha: false,
+            water: false,
             indices: start..start + 6,
         });
     }
@@ -467,6 +479,7 @@ impl Mesh {
                 clamp,
                 fringe: false,
                 full_alpha: false,
+                water: false,
                 indices: start..end,
             });
         }
@@ -570,6 +583,7 @@ impl Mesh {
             clamp: false,
             fringe: false,
             full_alpha: false,
+            water: false,
             indices: start..self.indices.len() as u32,
         });
     }

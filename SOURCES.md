@@ -1,5 +1,31 @@
 # Source provenance
 
+## Kurenai optional water reflections (2026-12-30)
+
+Verified SLPS-25384 SMP textures, alpha equations, animation flags,
+world geometry and UVs against tenchu-kurenai-decomp 8ba3a03
+src/stage/background_stream.c and src/model/background_{animation,
+display,texture_animation,water}.c. The 39 stage rows select 15
+framebuffer-wave batches, nine scrolling cloud reflections over water
+and 52 additional translucent liquid batches. The named surfaces
+include the unflagged episode 3 and 4 variant of the framebuffer model
+used in episodes 22, 33 and 34. Exclude the multiplicative caustic
+sheets, nearby spray and flares, and the base underneath m0anime.
+Matching uses the original material identity even with local artwork.
+Episode 18 has no stage.
+
+F1 Modern water uses the shared renderer’s ripple gradients and
+Fresnel shading in millimetres. Apply the extra sky and key highlights
+to the source color, then use the same PS2 additive or ordinary alpha
+equation, cutoff and depth state. Keep the existing framebuffer water
+mask, scanlines and final composite. Reflective water also samples
+active point lights and the local debug lamp. These are highlights,
+without an extra mirrored scene or new shadow passes. The additional
+flow clock uses the saved stage weather field. Original, F8, zero
+reflection strength and menus keep their source appearance. The
+existing Modern presets retain their water settings. The shared water
+and waterfalls demo clips remain on their original missions.
+
 ## Kurenai optional hook detail (2026-12-30)
 
 SLPS-25384 WorldItem at base 0x2710 selects the hook resource (JP

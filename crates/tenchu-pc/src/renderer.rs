@@ -26,6 +26,11 @@ pub(crate) mod sun;
 pub mod timing;
 mod wet_lighting;
 
+pub(crate) const WATER_SHADER: &str = concat!(
+    include_str!("renderer/waves.wgsl"),
+    include_str!("renderer/water.wgsl"),
+);
+
 #[cfg(test)]
 mod benchmark;
 #[cfg(test)]

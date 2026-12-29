@@ -291,7 +291,7 @@ impl Options {
             ),
             materials::shader(device),
             include_str!("relief.wgsl"),
-            include_str!("water.wgsl"),
+            super::WATER_SHADER,
             include_str!("weapons.wgsl"),
             tenchu_assets::FOLIAGE_SHADER,
             if gl {

@@ -406,6 +406,25 @@ fn kurenai_disc_water_and_monzen() -> Result<()> {
             review(&graphics, &format!("{episode}-{}-on", chunk.file))?;
             graphics.draw(&assets, &world, &target)?;
             assert_eq!(changed(&with, &pixels(&graphics)?), 0);
+            graphics.options.water.enabled = true;
+            graphics.options.water.reflections = 100;
+            graphics.draw(&assets, &world, &target)?;
+            let modern = pixels(&graphics)?;
+            let count = changed(&with, &modern);
+            assert!(count > 100, "{wet:?} -> {count} shaded water pixels");
+            review(&graphics, &format!("{episode}-{}-waves", chunk.file))?;
+            graphics.options.water.reflective = true;
+            graphics.draw(&assets, &world, &target)?;
+            let reflective = pixels(&graphics)?;
+            assert!(changed(&modern, &reflective) > 100);
+            review(&graphics, &format!("{episode}-{}-reflective", chunk.file))?;
+            graphics.options.water.ripples = 0;
+            graphics.draw(&assets, &world, &target)?;
+            assert!(changed(&reflective, &pixels(&graphics)?) > 100);
+            graphics.options.water.reflections = 0;
+            graphics.draw(&assets, &world, &target)?;
+            assert!(with == pixels(&graphics)?);
+            graphics.options.water = Default::default();
             assert_eq!(rng, world.mission.random);
             let stream = &mut world.streaming;
             stream.animations.tick(
@@ -472,6 +491,8 @@ fn kurenai_disc_water_and_monzen() -> Result<()> {
     let count = changed(&still, &warped);
     assert!(count > 100, "{count} changed Monzen pixels");
     assert_eq!(changed(&warped, &render(&mut graphics, true)?), 0);
+    graphics.options.water.enabled = true;
+    assert!(warped == render(&mut graphics, true)?);
     assert_eq!(result.random, rng);
     let old = preview.water.to_vec();
     // Isolate the display-list clients of the random stream. The

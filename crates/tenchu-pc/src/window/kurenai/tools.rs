@@ -846,6 +846,7 @@ impl Session {
             exposure: f32::from(g.exposure) / 100.,
             post: g.post,
             weather: g.weather.clone(),
+            water: g.water.clone(),
             blood: g.blood,
             effects: g.effects.clone(),
             grapple: g.models.grapple,

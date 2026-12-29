@@ -38,6 +38,9 @@ mod overlay;
 #[cfg(test)]
 #[path = "screen_tests.rs"]
 mod screen_tests;
+#[cfg(test)]
+#[path = "water_tests.rs"]
+mod water_tests;
 #[path = "weather.rs"]
 mod weather;
 #[cfg(test)]
@@ -75,6 +78,7 @@ pub(super) struct Options {
     pub exposure: f32,
     pub post: crate::settings::Post,
     pub weather: crate::settings::Weather,
+    pub water: crate::settings::Water,
     pub blood: crate::settings::Blood,
     pub effects: crate::settings::Effects,
     pub grapple: bool,
@@ -109,6 +113,7 @@ impl Default for Options {
             exposure: 1.,
             post: Default::default(),
             weather: Default::default(),
+            water: Default::default(),
             blood: Default::default(),
             effects: Default::default(),
             grapple: false,
@@ -668,7 +673,19 @@ impl Graphics {
             } else {
                 fog.color.map(|c| f32::from(c) / 255.)
             };
-        let [rx, ry, rz] = if self.gpu.use_relief || stage.weather.uses_projection() {
+        let water = self.gpu.water(
+            &self.options,
+            world,
+            index,
+            draw_scene
+                && self.options.water.enabled
+                && visible.iter().any(|&i| {
+                    scenery.batches[chunks[i].clone()]
+                        .iter()
+                        .any(|b| b.water && !b.indices.is_empty())
+                }),
+        );
+        let [rx, ry, rz] = if self.gpu.use_relief || stage.weather.uses_projection() || water {
             // The VU clipper supplies fan vertices in GS coordinates.
             // Undo XYW projection to recover their eye-relative positions.
             let axis = |[x, y, _, w]: [f32; 4]| glam::Vec3::new(x, y, w);

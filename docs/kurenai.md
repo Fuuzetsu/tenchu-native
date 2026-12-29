@@ -231,6 +231,13 @@ gameplay and the Japanese disc’s stealth shots. Each hero has a separate
 transition in co-op. Modern High and Ultra enable the effect. Original
 and F8 use the disc’s cuts. Movement, detection and timing are unchanged.
 
+Turn on **F1 → Water → Modern water** with textures and shading enabled
+to add surface ripples and sky highlights. **Reflective water** also picks
+up light from nearby lamps. Adjust **Ripple strength**, **Reflection
+strength** and **Visual flow** independently. Zero reflection strength or
+**F8** restores the original water. These effects leave swimming, collision
+and the timing of the disc’s animated textures unchanged.
+
 Choose **F1 → Weather** to keep the disc weather, clear precipitation,
 or try rain, snow, a storm, a blizzard or changing weather. Adjust
 amount, direction, wind strength, distance and detail. Both views follow

@@ -206,7 +206,7 @@ fn shader(gl: bool) -> String {
     super::shelter::shader(
         gl,
         true,
-        include_str!("../water.wgsl"),
+        crate::renderer::WATER_SHADER,
         include_str!("darkness.wgsl"),
     )
 }

@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s **F1 → Water** controls add optional ripples, sky highlights
+  and reflections from local lights. Each camera gets its own view.
+
 - During Kurenai’s pursuit mission, grabbing the target as player two now
   delays the event camera just as it does for player one.
 

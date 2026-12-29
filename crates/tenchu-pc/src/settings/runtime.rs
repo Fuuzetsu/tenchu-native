@@ -33,6 +33,7 @@ impl Runtime {
                 Page::General,
                 Page::Graphics,
                 Page::ImageEffects,
+                Page::Water,
                 Page::Weather,
                 Page::Assets,
                 Page::Lighting,
@@ -85,6 +86,21 @@ impl Runtime {
                 }
                 Item::BloodAmount => {
                     "Set the opacity of hit spray, floor marks and pools. Zero hides all three. This does not change damage or the Bleeding option."
+                }
+                Item::Water => {
+                    "Add waves and highlights to stage water. Requires textures and shading. Original animated textures, framebuffer ripples and menu water retain their timing."
+                }
+                Item::WaterReflective => {
+                    "Add stronger glancing reflections of the night sky and highlights from nearby lights. Requires Modern water. Scene objects keep their original appearance."
+                }
+                Item::WaterRipples => {
+                    "Control the strength of extra wave normals on stage water. Distant detail fades to reduce shimmer. Zero leaves a smooth surface."
+                }
+                Item::WaterReflections => {
+                    "Set the strength of extra sky and light reflections. Zero restores the original water pass."
+                }
+                Item::WaterFlow => {
+                    "Set the speed of added ripples. Zero freezes them while original texture animation and scanlines continue."
                 }
                 Item::Weather => {
                     "Original keeps PS2 weather. Clear hides rain, splashes and lightning. Optional weather can add rain, wind and thunder. Random starts clear and follows the forecast. Leaves, mist, scene sounds and gameplay keep their original behavior."
@@ -1051,6 +1067,7 @@ impl Runtime {
         if self == Self::Kurenai {
             return match item {
                 GrappleDetail | ContactSparks | SparkDensity | Gunfire => None,
+                Water | WaterReflective | WaterRipples | WaterReflections | WaterFlow => None,
                 BloodPreset | BloodHit | BloodGround | BloodDeath | BloodAmount
                 | BloodDeathSize => None,
                 Weather | WeatherAmount | WeatherWind | WeatherHeading | WeatherQuality

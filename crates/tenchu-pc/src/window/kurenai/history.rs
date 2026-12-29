@@ -414,11 +414,15 @@ mod tests {
         use crate::settings::WeatherMode;
         s.settings.graphics.weather.mode = WeatherMode::Snowstorm;
         s.settings.graphics.weather.heading = 315;
+        s.settings.graphics.water.enabled = true;
+        s.settings.graphics.water.flow = 17;
         let snapshot = s
             .campaign
             .checkpoint(&s.pads, &s.settings, &mut Recorder::default())?;
         s.settings.graphics.weather.mode = WeatherMode::Rain;
         s.settings.graphics.weather.heading = 20;
+        s.settings.graphics.water.enabled = false;
+        s.settings.graphics.water.flow = 43;
         s.settings.kurenai_widescreen = true;
         s.settings.sharp_text = true;
         s.settings.kurenai_hud_size = 85;
@@ -429,6 +433,8 @@ mod tests {
         assert_eq!(s.options().samples, 4);
         assert_eq!(s.options().weather.mode, WeatherMode::Rain);
         assert_eq!(s.options().weather.heading, 20);
+        assert!(!s.options().water.enabled);
+        assert_eq!(s.options().water.flow, 43);
         assert_eq!((s.options().filtering, s.options().magnification), (5, 2));
         assert!(s.settings.kurenai_widescreen && s.settings.sharp_text);
         assert_eq!(s.settings.kurenai_hud_size, 85);
@@ -438,6 +444,8 @@ mod tests {
         assert_eq!(s.options().samples, 1);
         assert_eq!(s.options().weather.mode, WeatherMode::Snowstorm);
         assert_eq!(s.options().weather.heading, 315);
+        assert!(s.options().water.enabled);
+        assert_eq!(s.options().water.flow, 17);
         assert_eq!((s.options().filtering, s.options().magnification), (0, 0));
 
         for _ in 0..65 {

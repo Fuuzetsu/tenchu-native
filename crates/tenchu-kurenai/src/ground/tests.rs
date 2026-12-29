@@ -117,3 +117,53 @@ fn overlapping_bank_boundaries_preserve_branch_order() {
     assert_eq!(index(16, 9000.0, 0.0), 2);
     assert_eq!(index(17, 19000.0, 0.0), 1);
 }
+
+#[test]
+fn altitude_selects_the_first_isolated_corner_and_clamps_extrapolation() {
+    let ground = Ground {
+        episode: 0,
+        banks: &[grid([0.0, 100.0, 200.0, 0.0])],
+    };
+    let p = Vec3::new(115.0, 0.0, -205.0);
+    let sample = ground.player_altitude(p);
+    assert_eq!(
+        sample.height,
+        Height {
+            y: 50.0,
+            attribute: Some(8)
+        }
+    );
+    assert!(sample.steep_normal.unwrap().y < 0.0);
+    let above = ground.player_altitude(p - Vec3::Y);
+    assert_eq!(above.height.y, 125.0);
+    assert_eq!(above.steep_normal, None);
+    assert_eq!(
+        ground
+            .player_altitude(Vec3::new(105.0, 0.0, -215.0))
+            .height
+            .y,
+        0.0
+    );
+    assert_eq!(ground.player_altitude(Vec3::ZERO).height.attribute, None);
+}
+
+#[test]
+fn altitude_at_sixty_and_inclusive_eye_steps() {
+    let ground = Ground {
+        episode: 0,
+        banks: &[grid([0.0, 0.0, 0.0, 60.0])],
+    };
+    let p = Vec3::new(105.0, -20.0, -205.0);
+    assert_eq!(
+        ground.player_altitude(p + Vec3::Y * 20.0).steep_normal,
+        None
+    );
+    assert_eq!(
+        ground.player_eyes(p, Vec3::Y, 19.0),
+        (false, p + Vec3::Y * 20.0)
+    );
+    assert_eq!(
+        ground.player_eyes(p, Vec3::Y, 20.0),
+        (true, p + Vec3::Y * 20.0)
+    );
+}

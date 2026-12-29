@@ -1,4 +1,5 @@
 //! Stage ground queries. Y increases downwards and grid rows run toward -Z.
+use crate::math::normalized;
 use glam::Vec3;
 use tenchu_assets::kurenai::{GroundBank, Stage};
 
@@ -18,6 +19,26 @@ pub struct Height {
 pub struct Quad {
     pub vertices: [Vec3; 4],
     pub attribute: i8,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Altitude {
+    pub height: Height,
+    pub steep_normal: Option<Vec3>,
+}
+
+fn triangle_height(position: Vec3, [a, b, c]: [Vec3; 3]) -> f32 {
+    let ac = a - c;
+    let bc = b - c;
+    let determinant = ac.z * bc.x - ac.x * bc.z;
+    if determinant == 0.0 {
+        position.y
+    } else {
+        -(((position.x - c.x) * (ac.y * bc.z - ac.z * bc.y)
+            + (position.z - c.z) * (ac.x * bc.y - ac.y * bc.x))
+            / determinant
+            - c.y)
+    }
 }
 
 struct Cell<'a> {
@@ -83,21 +104,71 @@ impl<'a> Ground<'a> {
                 attribute: None,
             };
         }
-        let ac = a - c;
-        let bc = b - c;
-        let determinant = ac.z * bc.x - ac.x * bc.z;
-        let y = if determinant == 0.0 {
-            cell.local.y
-        } else {
-            -(((cell.local.x - c.x) * (ac.y * bc.z - ac.z * bc.y)
-                + (cell.local.z - c.z) * (ac.x * bc.y - ac.y * bc.x))
-                / determinant
-                - c.y)
-        };
         Height {
-            y,
+            y: triangle_height(cell.local, [a, b, c]),
             attribute: Some(attribute),
         }
+    }
+
+    fn grid_size(&self) -> f32 {
+        // Each ground bank load overwrites the same global.
+        self.banks.last().unwrap().spacing
+    }
+
+    pub fn player_altitude(&self, position: Vec3) -> Altitude {
+        let Some(Quad {
+            vertices: [a, b, c, d],
+            attribute,
+        }) = self.quad(position)
+        else {
+            return Altitude {
+                height: Height {
+                    y: 1.0,
+                    attribute: None,
+                },
+                steep_normal: None,
+            };
+        };
+        let minimum = a.y.min(b.y).min(c.y).min(d.y);
+        let maximum = a.y.max(b.y).max(c.y).max(d.y);
+        let threshold = 1.72 * self.grid_size();
+        let mut face = [a, b, c];
+        let mut steep_normal = None;
+        if position.y >= minimum && minimum - maximum < -threshold.max(60.0) {
+            let isolated = |v: Vec3, l: Vec3, r: Vec3| {
+                (l.y - v.y).abs() > threshold && (r.y - v.y).abs() > threshold
+            };
+            if isolated(b, a, d) {
+                face = [b, a, d];
+            } else if isolated(c, a, d) {
+                face = [c, a, d];
+            } else if isolated(d, b, c) {
+                face = [d, b, c];
+            }
+            let [p, q, r] = face;
+            let normal = (p - q).cross(r - q);
+            steep_normal = Some(normalized(if normal.y > 0.0 { -normal } else { normal }));
+        }
+        Altitude {
+            height: Height {
+                y: triangle_height(position, face).clamp(minimum, maximum),
+                attribute: Some(attribute),
+            },
+            steep_normal,
+        }
+    }
+
+    pub fn player_eyes(&self, origin: Vec3, direction: Vec3, distance: f32) -> (bool, Vec3) {
+        let size = self.grid_size();
+        let step = direction * size;
+        let mut p = origin;
+        for _ in 0..=(distance / size) as i32 {
+            if self.height(p).y <= p.y {
+                return (true, p);
+            }
+            p += step;
+        }
+        (false, p)
     }
 
     pub fn triangle(&self, position: Vec3) -> Option<[Vec3; 3]> {
@@ -155,15 +226,6 @@ pub enum Trace {
 pub enum Diagonal {
     Fixed,
     Adaptive,
-}
-
-fn normalized(v: Vec3) -> Vec3 {
-    let length = v.length();
-    if length == 0.0 {
-        Vec3::ZERO
-    } else {
-        v * (1.0 / length)
-    }
 }
 
 impl Quad {

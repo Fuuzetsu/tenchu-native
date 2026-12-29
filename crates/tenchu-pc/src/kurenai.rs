@@ -32,10 +32,11 @@ pub fn audit(disc: Disc<impl ReadAt>) -> Result<()> {
         let height = Ground::new(&stage).height(start.into());
         let events: Vec<_> = stage.events.iter().map(|grid| grid.raw(start)).collect();
         println!(
-            "Episode {episode:02}  {}  {} initial blocks, {} ground banks, start {start:?}, floor {}, events {events:?}",
+            "Episode {episode:02}  {}  {} initial blocks, {} ground banks, {} collision groups, start {start:?}, floor {}, events {events:?}",
             stage.background,
             stage.initial.len(),
             stage.ground.len(),
+            stage.groups.len(),
             height.y
         );
     }
@@ -62,9 +63,12 @@ mod tests {
             }
             let stage = result.unwrap();
             assert!(!stage.initial.is_empty());
+            assert_eq!(stage.groups.is_empty(), episode == 19);
             let ground = Ground::new(&stage);
             let start = Vec3::from(stage.start.position);
             let height = ground.height(start);
+            let altitude = ground.player_altitude(start);
+            assert_eq!(altitude.height.attribute.is_some(), episode != 19);
             if episode == 19 {
                 assert_eq!(height.attribute, None);
             } else if episode == 32 {
@@ -87,6 +91,11 @@ mod tests {
             if episode == 0 {
                 assert_eq!(stage.start.position, [2730.0, -1509.0, -7698.0]);
                 assert_eq!(height.y, -1508.0);
+                assert_eq!(altitude.height.y, -1508.0);
+                assert_eq!(
+                    tenchu_kurenai::collision::player_hit_point(&stage, start, 30.0),
+                    Some(-1.0)
+                );
                 assert_eq!(height.attribute, Some(1));
             }
             if episode == 16 {
@@ -94,11 +103,57 @@ mod tests {
                 assert_eq!(stage.events[1].raw(start.into()), 70);
                 assert_eq!(stage.ground.len(), 3);
             }
+            if matches!(episode, 5 | 11 | 15) {
+                let degenerates = stage
+                    .groups
+                    .iter()
+                    .flat_map(|g| &g.faces)
+                    .filter(|face| face.normal_squared.is_nan())
+                    .count();
+                assert_eq!(
+                    degenerates,
+                    match episode {
+                        5 => 2,
+                        11 => 10,
+                        _ => 16,
+                    }
+                );
+            }
             maps.insert(stage.background);
         }
         assert_eq!(maps.len(), 17);
         assert_eq!(assets.start(99).unwrap(), assets.start(19).unwrap());
     }
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_wall() {
+        use tenchu_kurenai::collision::{Query, Search};
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+        let groups = assets.collision(0).unwrap();
+        assert_eq!(groups.len(), 306);
+        assert_eq!(groups.iter().map(|g| g.faces.len()).sum::<usize>(), 3461);
+        let query = Query {
+            mask: 0x40000,
+            exclude: 0,
+            player: true,
+        };
+        let start = Vec3::new(520.0, -2090.0, -9775.0);
+        let hit = query.search(
+            &groups,
+            start,
+            Vec3::Z * 5.0,
+            Search::Nearest { radius: 10.0 },
+        );
+        let contact = hit.line.unwrap();
+        assert_eq!(hit.near, Some(contact));
+        assert_eq!((contact.group, contact.face), (0, 0));
+        assert_eq!(contact.distance, 3.2919922);
+        assert_eq!(contact.position.z, -9772.708);
+        assert!((contact.normal(&groups) + Vec3::Z).length() < 1e-6);
+        assert_eq!(contact.surface(&groups).flags, 0x740030);
+    }
+
     #[test]
     #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
     fn kurenai_disc_controls() {

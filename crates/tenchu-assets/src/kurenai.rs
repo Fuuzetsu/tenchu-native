@@ -7,10 +7,11 @@ use crate::{
 };
 use sha2::{Digest, Sha256};
 
+pub mod collision;
 pub mod input;
 pub mod player;
 mod stage;
-pub use stage::{BackgroundBlock, GroundBank, Stage};
+pub use stage::{BackgroundBlock, GroundBank, Stage, stage_number};
 
 pub const EXECUTABLE: &str = "b9d169af53426566862111b8d73e06c68ff1d310c7320cc4c9a69348490683d4";
 

@@ -1,3 +1,4 @@
+use glam::Vec3;
 use std::f32::consts::{PI, TAU};
 use std::sync::LazyLock;
 
@@ -42,6 +43,15 @@ pub fn sin_cos(angle: f32) -> (f32, f32) {
     const SCALE: f32 = (360.0 / std::f64::consts::PI) as f32;
     let index = (SCALE * angle) as i32;
     (sample(index), sample(index + 180))
+}
+
+pub(crate) fn normalized(v: Vec3) -> Vec3 {
+    let length = v.length();
+    if length == 0.0 {
+        Vec3::ZERO
+    } else {
+        v * (1.0 / length)
+    }
 }
 
 #[cfg(test)]

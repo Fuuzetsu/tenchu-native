@@ -27,7 +27,7 @@ pub struct Collision {
     pub selector: ground::Selector,
 }
 
-fn point(data: &[u8], at: usize) -> Result<[f32; 3]> {
+pub(crate) fn point(data: &[u8], at: usize) -> Result<[f32; 3]> {
     Ok([float(data, at)?, float(data, at + 4)?, float(data, at + 8)?])
 }
 
@@ -156,9 +156,10 @@ pub fn groups(data: &[u8]) -> Result<Vec<Group<'_>>> {
         return Err("Invalid collision object count".into());
     }
     let table = u32_le(data, 4)? as usize;
+    let offsets = slice(data, table, count * 4)?;
     let mut groups = Vec::with_capacity(count);
-    for index in 0..count {
-        let at = u32_le(data, table + index * 4)? as usize;
+    for row in offsets.chunks_exact(4) {
+        let at = u32_le(row, 0)? as usize;
         let header = slice(data, at, 0x50)?;
         let count = usize::from(u16_le(header, 0)?);
         groups.push(Group {

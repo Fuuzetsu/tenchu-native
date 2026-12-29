@@ -1,5 +1,35 @@
 # Source provenance
 
+## Kurenai background object collision and player ground (2026-12-29)
+
+The user-supplied tenchu-kurenai-decomp at `7ad678e` provides
+`src/game/{selection,direct}.c`, the BOH layouts in
+`include/background_collision*.h`, and the archive control, data and load
+code in `src/collision/background_archive_*.c`. The loader shares the
+checked RFD group directory reader, then decodes the Kurenai face
+coefficients and bounding spheres. The selected archives have flat
+directories. The port rejects a nonzero spatial tree root. Episode 19 has
+a background entry but no stage selection. Episode 20 selects BOH bank 8.
+The original archives have 28 repeated-vertex triangles with a specific
+NaN coefficient pattern (2 in bank 2, 10 in bank 5, 16 in bank 7). Keep
+the bits and directory indices intact. Host float comparisons reject
+their projections. PS2 behavior on those faces remains unverified.
+
+The queries follow `src/collision/background_{bounds,group_search,
+query_eye,query_nearest,query_wrappers,face,copy,results,plane,ball}.c`,
+`background_{intersections,contact_query}.inl`,
+`include/{background_intersection_helpers,ps2_normalize}.h` and the
+VU0 BOH routines in `src/vu/resident.vsm`. Rust preserves packed plane
+coefficients, the one-normal offset, separate line and perpendicular
+contacts, query-specific edge margins, directory ordering and the
+recomputed result normal. Rounding near thresholds still needs comparison
+on PS2. Group movement and destruction depend on the stage object updates.
+
+Player floor height, ground sight steps and the overhead hit probe follow
+`src/character/{ground_altitude,ground_probe}.c`, using the final loaded
+grid spacing from `src/stage/ground_read.c`. The player uses a different
+steep-cell test and material corner from the general height query.
+
 ## Kurenai player data, input and random streams (2026-12-29)
 
 Reference is the user-supplied tenchu-kurenai-decomp `924c6d4`. The Rust

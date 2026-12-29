@@ -1,4 +1,4 @@
-use super::{Assets, Start};
+use super::{Assets, Start, collision::Group};
 use crate::{
     ReadAt, Result,
     darkness::{self, collision::Area, float},
@@ -13,6 +13,26 @@ pub struct Stage {
     pub initial: Vec<BackgroundBlock>,
     pub ground: Vec<GroundBank>,
     pub events: Vec<Area>,
+    pub groups: Vec<Group>,
+}
+
+pub fn stage_number(episode: u8) -> Option<u8> {
+    Some(match episode {
+        0..=2 => 0,
+        3..=14 => (episode - 1) / 2,
+        15..=17 => 7,
+        20 => 8,
+        21 | 23 | 24 | 35 => 21,
+        22 | 33 | 34 => 20,
+        25 => 22,
+        26 | 27 | 36 => 23,
+        28 | 37 => 24,
+        29 | 38 => 25,
+        30 | 31 | 39 => 26,
+        32 => 50,
+        99 => 19,
+        _ => return None,
+    })
 }
 
 #[derive(Debug)]
@@ -123,6 +143,11 @@ impl<S: ReadAt> Assets<S> {
             initial,
             ground,
             events,
+            // Slot 19 has a background row but no gameGetStageNumber mapping.
+            groups: match stage_number(episode) {
+                Some(stage) => self.collision(stage)?,
+                None => Vec::new(),
+            },
         })
     }
 

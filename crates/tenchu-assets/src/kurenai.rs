@@ -11,6 +11,7 @@ pub mod collision;
 mod crawl;
 pub use crawl::CrawlRegion;
 pub mod input;
+pub mod items;
 pub mod motion;
 pub mod player;
 pub mod sequence;

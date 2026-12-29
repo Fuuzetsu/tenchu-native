@@ -53,6 +53,7 @@ pub struct Character {
     pub guard: Guard,
     pub damage: crate::mission::Damage,
     pub strike: crate::combat::Strike,
+    pub inventory: crate::items::Inventory,
     pub category: i16,
     pub definition: u16,
     pub collision_class: i8,
@@ -83,7 +84,13 @@ pub struct Character {
 impl Character {
     pub fn player(start: Start, definition: &PlayerDefinition) -> Self {
         let position = start.position.into();
+        let mut inventory = crate::items::Inventory::default();
+        inventory.equipped = match definition.hero {
+            tenchu_assets::kurenai::player::Hero::Ayame => 0x2762,
+            tenchu_assets::kurenai::player::Hero::Rin => 0x2763,
+        };
         Self {
+            inventory,
             position,
             stage_position: position,
             previous_stage_position: position,

@@ -86,7 +86,10 @@ impl Character {
         rates: &EnemyRates,
         timer: &mut impl FnMut() -> u16,
     ) -> bool {
-        if (mission.survival && (1000..9000).contains(&self.category)) || self.flags & 0x8000 == 0 {
+        if (mission.mode == crate::mission::GameMode::Survival
+            && (1000..9000).contains(&self.category))
+            || self.flags & 0x8000 == 0
+        {
             return false;
         }
         if self.flags & 0x20 != 0 {

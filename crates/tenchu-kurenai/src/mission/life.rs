@@ -269,7 +269,7 @@ impl Mission {
         let stealth = c.flags & 0x8000 == 0
             && self.pending_precaution < 16
             && flags & 0x20 == 0
-            && c.stealth_category(self.survival) != 0;
+            && c.stealth_category(self.mode == super::GameMode::Survival) != 0;
         let cause = self.damage_cause(c, source, damage, stealth);
         let owned = cause
             .owner

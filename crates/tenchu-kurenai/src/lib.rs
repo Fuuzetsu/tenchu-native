@@ -6,6 +6,7 @@ pub mod collision;
 pub mod combat;
 pub mod ground;
 pub mod input;
+pub mod items;
 pub mod math;
 pub mod mission;
 pub mod motion;

@@ -1,5 +1,22 @@
 # Source provenance
 
+## Kurenai carried items and racks (2026-12-29)
+
+Source: supplied `tenchu-kurenai-decomp` at `8ba3a03`,
+`include/{game_flow,carried_items,item_inventory,save}.h`,
+`src/items/{acquired,carry_counts,carry_initialize,carry_presets,carry_remove,
+player_use,enemy_use,rack,rack_return}.c`, `src/game/costume.c`,
+`src/character/player_initialize.c`, `src/survival/items.c`,
+`src/tutorial/lesson_data.c` and `src/boss_practice/control.c`.
+Load the 111 item definitions and starting selections from SLPS-25384.
+Preserve byte arithmetic, slot shifting including the stale tail, double
+armor selection, first matching restriction, deferred stage actions and
+the omission of slot zero on rack return. The invalid missing-item enemy
+search stops with an error at the end of the seven slots, as does returning
+an empty list to the rack. No out-of-bounds reads into unrelated state.
+Stock conversion is separate from persistent files. The menu, in-game
+cursor, item actors and attachment of knuckle models remain to be wired.
+
 ## Kurenai guard and light damage actions (2026-12-29)
 
 Ported from the supplied `tenchu-kurenai-decomp` at `8ba3a03`,

@@ -21,10 +21,24 @@ pub struct Health {
     pub status: u32,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(i16)]
+pub enum GameMode {
+    #[default]
+    Story = 0,
+    AllMissions = 1,
+    BossPractice = 2,
+    Survival = 3,
+    Tutorial = 4,
+    Direct = 5,
+    Preview = 6,
+}
+
 pub struct Mission {
     pub episode: i16,
     pub difficulty: i16,
-    pub survival: bool,
+    pub mode: GameMode,
+    pub selection: crate::items::Selection,
     pub in_cutscene: bool,
     pub voice_cooldown: [i16; 12],
     pub pending_precaution: u8,
@@ -46,7 +60,8 @@ impl Mission {
         Self {
             episode,
             difficulty,
-            survival: false,
+            mode: GameMode::Story,
+            selection: crate::items::Selection::default(),
             in_cutscene: false,
             voice_cooldown: [0; 12],
             pending_precaution: 0,

@@ -436,7 +436,7 @@ fn kurenai_disc_guard_chance() {
         );
         assert_eq!(c.guard.boost, 60);
         c.flags |= 0x20;
-        m.survival = true;
+        m.mode = tenchu_kurenai::mission::GameMode::Survival;
         assert_eq!(
             c.guard_response(&attack, 0, &mut m, &data.rates, &mut || panic!()),
             0

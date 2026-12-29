@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now uses the PS2 launch directions for thrown caltrops.
+  The random draw still occurs before each caltrop is initialized.
+
 - In Kurenai co-op, either hero can recover from the episode 14 rear
   hold after a rescue even if the attacker leaves during the release.
 

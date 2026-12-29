@@ -3,6 +3,51 @@ use tenchu_kurenai::input::TRIANGLE;
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_caltrop_scatter_heading() {
+    fixture(|stage, data, _, control| {
+        let launch = |count, choice| {
+            let mut player = Player::new(data, stage.start).unwrap();
+            let mut m = Mission::new(0, 1);
+            m.register_player(&mut player.actor);
+            player.actor.change_action(0x61);
+            player.item.code = 0x2714;
+            for tick in 0..40 {
+                player
+                    .tick(data, stage, &Port::default(), control, &mut m, &mut || 0)
+                    .unwrap();
+                if tick == 0 {
+                    let mut expected = m.random;
+                    assert_eq!(expected.integer(3, count), choice);
+                    let mut reads = 0;
+                    m.tick_items(stage, data, &mut player, &mut || {
+                        reads += 1;
+                        count
+                    });
+                    assert_eq!(reads, 1);
+                    assert_eq!(m.random, expected);
+                } else {
+                    m.tick_items(stage, data, &mut player, &mut || 0);
+                }
+                if m.combat.spikes.len() == 4 {
+                    let velocities: [Vec3; 4] = std::array::from_fn(|i| {
+                        m.items.item(m.combat.spikes[i].id).unwrap().body.velocity
+                    });
+                    if velocities.iter().all(|v| v.with_y(0.).length() > 1.) {
+                        return velocities;
+                    }
+                }
+            }
+            panic!("Caltrops did not launch");
+        };
+
+        let normal = launch(0, 0);
+        assert_eq!(launch(0x8000, 1), normal);
+        assert_eq!(launch(0xffff, 2), normal);
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_caltrops() {
     fixture(|stage, data, mut player, control| {
         let mut m = Mission::new(0, 1);

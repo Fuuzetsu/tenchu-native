@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai caltrop launch headings (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03
+`include/game_item.h`, `src/item/{caltrop_manager,create_child,create,
+manager,initialize,held,caltrop}.c` and the supplied JP SLPS-25384 ELF.
+MakibisiMasterRun samples one random heading and stores it in the child
+at `0x2742f8`. NinguInit clears that same field (offset `0x5d8`) with
+zero at `0x22c63c` on the held path. MakibisiMove reads it at
+`0x273a28` for the normal throw. Mode 5 drops keep their caller's angle.
+
 ## Kurenai rescue from a rear hold (2026-12-30)
 
 In `src/character/bs04_hold.c` (supplied 8ba3a030), victim steps

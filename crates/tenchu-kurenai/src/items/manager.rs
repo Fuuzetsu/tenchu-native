@@ -871,6 +871,10 @@ impl Mission {
                 }
             } else if item.state == State::Initialize {
                 if !manager.model_loading {
+                    // NinguInit clears MakibisiMasterRun's angle before the child can launch.
+                    if item.mode != 5 {
+                        item.drop_facing = 0.;
+                    }
                     item.state = match item.code {
                         _ if item.mode == 5 => item.initialize_drop(owner, &data.items)?,
                         spear::CODE => State::Spear(Default::default()),

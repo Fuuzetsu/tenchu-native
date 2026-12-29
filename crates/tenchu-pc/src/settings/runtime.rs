@@ -300,8 +300,11 @@ impl Runtime {
                 Item::HideCinematicBars => {
                     "Hide the letterbox bars on in-engine Kurenai story scenes."
                 }
+                Item::Upscale => {
+                    "Apply Scale2x or Scale4x to disc textures in the scene. Local PNGs take priority. Higher scales use more video memory. F8 restores disc textures."
+                }
                 Item::AssetPack => {
-                    "Use local artwork for scenery, models, skies and particle effects. Unmatched textures and the HUD keep their disc images. F8 temporarily restores the original artwork."
+                    "Use local artwork for scenery, models, skies and particle effects. The HUD keeps its disc images. F8 temporarily restores the original artwork."
                 }
                 Item::ReloadAssets => {
                     "Reload pack.json and local PNGs from TENCHU_KURENAI_ASSET_PACK or assets/hd-kurenai. The last working pack stays active if a file fails to load."
@@ -982,9 +985,8 @@ impl Runtime {
                 | ActorIdle | AnalogWalking | WalkThreshold | Bleeding | BleedingDetails
                 | BleedChance | BleedSeconds | BleedDamage | BandageLoadout | Bandages
                 | UseBandage | MedicineBleeding | Magnification | Antialiasing | ResetTweaks
-                | GameplayPreset | AssetPack | ReloadAssets | SurfaceDetail | SurfaceStrength => {
-                    None
-                }
+                | GameplayPreset | AssetPack | ReloadAssets | Upscale | SurfaceDetail
+                | SurfaceStrength => None,
                 _ => Some("This setting is unavailable in Kurenai."),
             };
         }

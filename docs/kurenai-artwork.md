@@ -56,6 +56,15 @@ Toggle **Replacement artwork** to compare only the pack. **F8**
 temporarily restores the original artwork along with the other retro
 display settings. Changing graphics presets keeps your pack choice.
 
+## Texture reconstruction
+
+**Scale2x** and **Scale4x** smooth edges on scene textures without
+changing files. The game first looks for your replacement PNG by the
+original image ID. It reconstructs the disc texture only when there is
+no matching replacement. Disabling the pack keeps the selected scale.
+**F8** disables both. On devices with a smaller texture limit, a large
+image can fall back to Scale2x or its original size.
+
 ## Coverage
 
 The Japanese disc export lists 4,066 entries for 1,981 distinct textures.

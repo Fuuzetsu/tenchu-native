@@ -84,12 +84,12 @@ mod tests {
                 rgba: painted.repeat(17 * 9),
             },
         );
-        gpu.set_artwork(Some(pack.clone()));
+        gpu.set_artwork(Some(pack.clone()), 1);
         let base = gpu.upload_world(&[image], &[]);
         let mut blade = Blade::new(&mut gpu);
         for (x, range) in [(-4, 0..8), (112, 112..124), (250, 250..256), (290, 0..0)] {
             for (art, plain) in [(None, native), (Some(&pack), painted), (None, native)] {
-                assert!(!gpu.select_artwork(art));
+                assert!(!gpu.select_artwork(art, 1));
                 let [r, g, b, _] = plain.map(|c| c.saturating_mul(2));
                 let bright = [r, g, b, 255];
                 blade.pending = false;

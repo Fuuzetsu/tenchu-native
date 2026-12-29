@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai supports **Scale2x** and **Scale4x** under **F1 → Visual
+  assets → Texture reconstruction** in both cameras. Local PNGs
+  keep their own resolution. F8 restores the original textures.
+
 - Kurenai now uses the PS2 camera angle for directional attacks.
   This corrects combo selection on steep views. Rolling off a roof
   no longer catches an edge a tick early, and airborne boss counters

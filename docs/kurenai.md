@@ -503,6 +503,11 @@ private.
 
 ## Local artwork
 
+In **F1 → Visual assets**, set **Texture reconstruction** to **Scale2x**
+or **Scale4x** to smooth stair-steps in scene textures. This works
+without a texture pack. Larger scales use more video memory. Local
+replacement images take priority. **F8** restores the disc textures.
+
 On desktop, open **F1 → Visual assets** to load or reload a local
 texture pack. The [Kurenai artwork guide](kurenai-artwork.md)
 covers exporting a catalog from your Japanese disc, replacing a

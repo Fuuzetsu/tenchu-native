@@ -5,28 +5,42 @@ use crate::window::kurenai::artwork::Images;
 use std::{collections::BTreeMap, sync::Arc};
 use tenchu_assets::pixels::{Image, image_id};
 
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+enum Source {
+    Local(usize),
+    Disc(String),
+}
+
 pub(super) struct Cache {
-    art: Arc<Images>,
+    art: Option<Arc<Images>>,
+    scale: u16,
     enabled: bool,
     by_page: Vec<Option<Material>>,
-    uploaded: BTreeMap<(usize, bool, bool), Material>,
+    uploaded: BTreeMap<(Source, bool, bool), Material>,
 }
 
 impl Gpu {
-    // Disable in place on F8 or a pack toggle. A new pack or successful
-    // reload needs one pass through the decoded material sources.
-    pub fn select_artwork(&mut self, requested: Option<&Arc<Images>>) -> bool {
-        if let Some(cache) = &mut self.paint {
-            cache.enabled = requested.is_some();
-            requested.is_some_and(|pack| !Arc::ptr_eq(pack, &cache.art))
-        } else {
-            requested.is_some()
-        }
+    // F8 only switches bindings. Changing the requested reconstruction
+    // or the active pack requires another pass through the original pages.
+    pub fn select_artwork(&mut self, requested: Option<&Arc<Images>>, scale: u16) -> bool {
+        let enabled = requested.is_some() || scale > 1;
+        let Some(cache) = &mut self.paint else {
+            return enabled;
+        };
+        cache.enabled = enabled;
+        enabled
+            && (cache.scale != scale
+                || match (requested, cache.art.as_ref()) {
+                    (Some(a), Some(b)) => !Arc::ptr_eq(a, b),
+                    (None, None) => false,
+                    _ => true,
+                })
     }
 
-    pub fn set_artwork(&mut self, pack: Option<Arc<Images>>) {
-        self.paint = pack.map(|art| Cache {
-            art,
+    pub fn set_artwork(&mut self, pack: Option<Arc<Images>>, scale: u16) {
+        self.paint = (pack.is_some() || scale > 1).then(|| Cache {
+            art: pack,
+            scale,
             enabled: true,
             by_page: Vec::new(),
             uploaded: BTreeMap::new(),
@@ -72,23 +86,42 @@ impl Gpu {
 
     fn replace(&mut self, page: usize, source: &Image, alpha_weighted: bool) -> bool {
         let cache = self.paint.as_ref().unwrap();
-        let id = image_id(source.size.map(|x| x as u16), &source.rgba);
-        let Some(image) = cache.art.textures.get(&id) else {
-            return false;
-        };
         let limit = self.device.limits().max_texture_dimension_2d;
-        if !image.size.iter().all(|&n| (1..=limit).contains(&n)) {
+        if source.size.contains(&0) {
             return false;
         }
-        // The pack loader shares each distinct PNG in an Arc. Several
-        // parts of a stage can use it under different original IDs.
+        let id = image_id(source.size.map(|x| x as u16), &source.rgba);
+        let local = cache
+            .art
+            .as_ref()
+            .and_then(|pack| pack.textures.get(&id))
+            .filter(|image| image.size.iter().all(|&n| (1..=limit).contains(&n)));
+        // The pack shares PNGs between IDs. Repeated disc textures
+        // across geometry banks also share their reconstructed binding.
+        let dim = source.size[0].max(source.size[1]);
+        let scale = match cache.scale {
+            4 if dim <= limit / 4 => 4,
+            2 | 4 if dim <= limit / 2 => 2,
+            _ => 1,
+        };
+        let key = if let Some(image) = local {
+            Source::Local(Arc::as_ptr(image).addr())
+        } else if scale > 1 {
+            Source::Disc(id)
+        } else {
+            return false;
+        };
         let relief = self.textures.get(page).is_some_and(|m| m.height.is_some());
-        let key = (
-            Arc::as_ptr(image).addr(),
-            self.mipmaps && alpha_weighted,
-            relief,
-        );
+        let key = (key, self.mipmaps && alpha_weighted, relief);
         let material = cache.uploaded.get(&key).cloned().unwrap_or_else(|| {
+            let scaled;
+            let image = match local {
+                Some(image) => image.as_ref(),
+                None => {
+                    scaled = source.upscale(scale);
+                    &scaled
+                }
+            };
             self.create_material(image, self.mipmaps, alpha_weighted, relief)
                 .0
         });

@@ -46,7 +46,7 @@ fn kurenai_local_artwork_controls_and_failed_reload() -> Result<()> {
     .into_iter()
     .map(|row| row.item)
     .collect::<Vec<_>>();
-    assert!(items == [Item::AssetPack, Item::ReloadAssets]);
+    assert!(items == [Item::AssetPack, Item::ReloadAssets, Item::Upscale]);
     let root = folder("pack");
     let red = swatch([255, 0, 0]);
     let path = format!("textures/{}.png", original_id(&red));
@@ -193,7 +193,8 @@ fn kurenai_disc_artwork_both_views() -> Result<()> {
     graphics.options.fog = None;
     graphics.options.filtering = 6;
     let target = graphics.gpu.capture_target([1024, 384]);
-    let mut render = |artwork, tag: &str| -> Result<Vec<u8>> {
+    let mut render = |artwork, scale, tag: &str| -> Result<Vec<u8>> {
+        graphics.options.upscale = scale;
         graphics.artwork = artwork;
         graphics.draw(&assets, &world, &target)?;
         if !tag.is_empty()
@@ -215,33 +216,53 @@ fn kurenai_disc_artwork_both_views() -> Result<()> {
             .filter(|(i, p)| i / 512 % 2 == view && p[..3] == color)
             .count()
     };
-    let original = render(None, "disc")?;
+    let original = render(None, 1, "disc")?;
+    let twice = render(None, 2, "2x")?;
+    let four = render(None, 4, "4x")?;
+    for view in 0..2 {
+        let changes = |a: &[u8], b: &[u8]| {
+            a.chunks_exact(4)
+                .zip(b.chunks_exact(4))
+                .enumerate()
+                .filter(|(i, (a, b))| i / 512 % 2 == view && a[..3] != b[..3])
+                .count()
+        };
+        assert!(changes(&original, &twice) > 100);
+        assert!(changes(&twice, &four) > 100);
+    }
+    assert!(render(None, 1, "")? == original);
+    assert!(render(None, 4, "")? == four);
     let mut library = Library::default();
     let mut settings = Settings::default();
     save_pack(&root, &overrides);
     library.load(Some(&root))?;
-    let painted = render(library.active(&settings), "heroes")?;
+    let painted = render(library.active(&settings), 1, "heroes")?;
     assert!(count(&painted, colors[1], 0) > 100);
     assert!(count(&painted, colors[0], 1) > 100);
+    let mixed = render(library.active(&settings), 2, "mixed")?;
+    assert!(mixed != painted && mixed != twice);
+    assert!(count(&mixed, colors[1], 0) > 100);
+    assert!(count(&mixed, colors[0], 1) > 100);
+    assert!(render(None, 2, "")? == twice);
     settings.retro = true;
-    assert!(render(library.active(&settings), "")? == original);
+    assert!(render(library.active(&settings), 1, "")? == original);
     settings.retro = false;
-    assert!(render(library.active(&settings), "")? == painted);
+    assert!(render(library.active(&settings), 1, "")? == painted);
     let scene = assets.scenery(&world.stage)?;
     for page in &scene.textures {
         overrides.insert(original_id(page), files[2].clone());
     }
     save_pack(&root, &overrides);
     library.load(Some(&root))?;
-    let stage = render(library.active(&settings), "stage")?;
+    let stage = render(library.active(&settings), 1, "stage")?;
     for view in 0..2 {
         assert!(count(&stage, colors[2], view) > 1000);
     }
     fs::write(root.join(&files[2]), b"bad image").unwrap();
     assert!(library.load(Some(&root)).is_err());
-    assert!(render(library.active(&settings), "")? == stage);
+    assert!(render(library.active(&settings), 1, "")? == stage);
     settings.graphics.asset_pack = false;
-    assert!(render(library.active(&settings), "")? == original);
+    assert!(render(library.active(&settings), 1, "")? == original);
     fs::remove_dir_all(root).unwrap();
     Ok(())
 }

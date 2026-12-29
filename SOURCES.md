@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai texture reconstruction (2026-12-30)
+
+Reuse `tenchu-assets/src/texture.rs` through `pixels::Image::upscale`.
+As in `tenchu-rfd/src/gpu/resources.rs`, local PNGs match against
+the original pixels before reconstruction, with the adapter texture
+limit checked at each scale. Kurenai scene aliases protect shared
+GTEX UI pages. The original binding stays available to the F8 comparison.
+The shared Reconstruction demo already cycles Scale2x and Scale4x.
+As for RFD, the Modern presets leave the additional memory cost opt-in.
+
 ## Kurenai pitched camera attack directions (2026-12-30)
 
 The supplied 8ba3a030 `src/system/frame.c` calls `camSetTarget` before

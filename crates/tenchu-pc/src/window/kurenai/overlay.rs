@@ -223,7 +223,7 @@ fn kurenai_disc_effect_art_and_ui_share_a_page() -> tenchu_assets::Result<()> {
             .unwrap();
         Gpu::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
     })?;
-    gpu.set_artwork(Some(pack.clone()));
+    gpu.set_artwork(Some(pack.clone()), 1);
     let overlay = Overlay::new(&mut gpu, textures, 0, &env);
     let mut mesh = Mesh::default();
     let scene = overlay.pages[&page].scene;
@@ -242,7 +242,7 @@ fn kurenai_disc_effect_art_and_ui_share_a_page() -> tenchu_assets::Result<()> {
     mesh.upload(&gpu);
     let target = gpu.capture_target([128, 64]);
     let mut render = |pack| {
-        assert!(!gpu.select_artwork(pack));
+        assert!(!gpu.select_artwork(pack, 1));
         gpu.draw(
             &target,
             &gpu::SCREEN,

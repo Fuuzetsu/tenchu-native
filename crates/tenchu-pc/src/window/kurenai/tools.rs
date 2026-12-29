@@ -844,6 +844,7 @@ impl Session {
             post: g.post,
             textures: g.textures,
             samples: g.samples,
+            upscale: g.upscale,
             surface_detail: g.surface_detail,
             surface_strength: g.surface_strength,
             filtering: g.filtering(),
@@ -963,6 +964,9 @@ mod tests {
         s.apply_edit(Edit::Change(Item::Antialiasing, 1))?;
         assert_eq!(s.options().samples, 4);
         assert_eq!(s.store.load()?.graphics.samples, 4);
+        s.apply_edit(Edit::Change(Item::Upscale, 1))?;
+        assert_eq!(s.options().upscale, 2);
+        assert_eq!(s.store.load()?.graphics.upscale, 2);
         s.apply_edit(Edit::Change(Item::SurfaceDetail, 1))?;
         s.apply_edit(Edit::Change(Item::SurfaceStrength, 1))?;
         assert_eq!(s.options().surface_detail, 1);
@@ -970,6 +974,7 @@ mod tests {
         assert_eq!(depth, s.store.load()?.graphics.surface_strength);
         s.settings.retro = true;
         assert_eq!(s.options().samples, 1);
+        assert_eq!(s.options().upscale, 1);
         assert_eq!(s.options().surface_detail, 0);
         s.settings.retro = false;
         assert_eq!(s.options().samples, 4);

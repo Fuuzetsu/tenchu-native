@@ -74,6 +74,7 @@ pub(super) struct Options {
     pub samples: u32,
     pub filtering: u16,
     pub magnification: u16,
+    pub upscale: u16,
     pub surface_detail: u16,
     pub surface_strength: u16,
     pub shading: bool,
@@ -103,6 +104,7 @@ impl Default for Options {
             samples: 1,
             filtering: 0,
             magnification: 0,
+            upscale: 1,
             surface_detail: 0,
             surface_strength: 0,
             shading: true,
@@ -298,10 +300,13 @@ impl Graphics {
         target: &wgpu::Texture,
     ) -> Result<()> {
         self.gpu.set_samples(1);
-        let different_art = self.gpu.select_artwork(self.artwork.as_ref());
+        let different_art = self
+            .gpu
+            .select_artwork(self.artwork.as_ref(), self.options.upscale);
         if different_art || !matches!(&self.scene, Scene::Menu(p) if p.screen == art.screen) {
             self.gpu.release_scene();
-            self.gpu.set_artwork(self.artwork.clone());
+            self.gpu
+                .set_artwork(self.artwork.clone(), self.options.upscale);
             let base = self.gpu.upload(&art.pages);
             self.scene = Scene::Menu(Box::new(Pages {
                 screen: art.screen,
@@ -484,7 +489,9 @@ impl Graphics {
             && self.options.textures
             && self.options.shading;
         let new_scene = !matches!(&self.scene, Scene::Stage(s) if s.episode == world.stage.episode && s.heroes == heroes);
-        let different_art = self.gpu.select_artwork(self.artwork.as_ref());
+        let different_art = self
+            .gpu
+            .select_artwork(self.artwork.as_ref(), self.options.upscale);
         if new_scene
             || different_art
             || mipmaps && !self.gpu.mipmaps
@@ -499,7 +506,8 @@ impl Graphics {
             }
             self.gpu.mipmaps = mipmaps;
             self.gpu.relief_maps = relief;
-            self.gpu.set_artwork(self.artwork.clone());
+            self.gpu
+                .set_artwork(self.artwork.clone(), self.options.upscale);
             let areas = preview.then(|| areas::Areas::new(&scene));
             let (stage, chunks, materials) = Mesh::scenery(&mut self.gpu, &mut scene);
             let overlay = overlay::Overlay::new(

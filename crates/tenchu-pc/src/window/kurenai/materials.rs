@@ -240,7 +240,7 @@ mod tests {
                     replacement.clone(),
                 )
             });
-            gpu.set_artwork(pack.clone());
+            gpu.set_artwork(pack.clone(), 1);
             let base = gpu.upload_world(&scene.textures, &[]);
             let mut materials = Materials::new(&mut gpu, &scene, base);
             for (id, chunk) in scene.chunks.iter().enumerate() {
@@ -284,7 +284,7 @@ mod tests {
                         .into_iter()
                         .take(if pack.is_some() { 3 } else { 1 })
                     {
-                        assert!(!gpu.select_artwork(art));
+                        assert!(!gpu.select_artwork(art, 1));
                         materials.prepare(&gpu, &scene, &state, &resident, &[id]);
                         let mut encoder = gpu.device.create_command_encoder(&Default::default());
                         materials.encode(&gpu, &mut encoder);

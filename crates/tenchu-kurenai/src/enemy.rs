@@ -10,10 +10,13 @@ use tenchu_assets::{Result, kurenai::patrol::Layout};
 
 mod activity;
 mod commands;
+mod evidence;
 mod initialize;
 mod master;
 mod navigation;
+mod normal;
 mod patrol;
+mod perception;
 mod sight;
 mod talk;
 pub use talk::Talk;
@@ -42,6 +45,9 @@ pub struct State {
     pub patrol_range_squared: f32,
     pub anchor: Vec3,
     pub patrol: Patrol,
+    pub alert_range: f32,
+    pub corpse_memory: u32,
+    pub investigation_frames: i16,
     pub think_step: i16,
     pub think_time: i16,
     pub goal: Vec3,

@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai guard perception and wandering (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_decision_data.c`,
+`enemy_patrol_control.c`, `enemy_behavior_status.c`, `enemy_behavior_normal.c`,
+`enemy_wall_face.c`, `enemy_behavior_distractions.c`, `enemy_behavior_fireworks.c`,
+`enemy_detect_bodies.c`, `enemy_detect_items.c`, `enemy_look_range_checks.c`,
+`enemy_noise.c`, `enemy_look_target.c`, `enemy_sight_line.c`,
+`damage_categories.c` and `bs00_patrol_status.c`. Keep the distinction
+between patrol and free movement for the order of evidence checks, the
+32-bit corpse memory keyed by placement, the unwrapped angular difference
+and the overwritten random duration. _WallFaceCheck with no output
+position discards BOH hits. Reacting to a sighting and chasing a target
+are subsequent decision states.
+
 ## Kurenai patrol execution and conversation (2026-12-29)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `include/enemy_character.h`,

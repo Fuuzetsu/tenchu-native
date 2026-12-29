@@ -672,3 +672,91 @@ fn kurenai_disc_patrol_execution() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_guard_evidence() {
+    use glam::Vec3;
+    use tenchu_kurenai::enemy::Noise;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let origin = Vec3::from(stage.start.position);
+    for (seen, fireworks, body, script, state) in [
+        (true, true, true, true, 7),
+        (false, true, true, true, 4),
+        (false, true, true, false, 11),
+        (false, false, true, true, 11),
+        (false, false, false, true, 8),
+    ] {
+        let mut layout = assets.enemy_layout(0, 0).unwrap();
+        layout.initial = 3;
+        let row = &mut layout.placements[1];
+        row.position = (origin + Vec3::Z * 200.).extend(1.).into();
+        row.yaw_degrees = 0;
+        if !script {
+            row.routes.clear();
+        }
+        let body_position = origin + Vec3::Z * 100.;
+        layout.placements[2].position = body_position.extend(1.).into();
+        data.load_enemies(&assets, &layout).unwrap();
+        let mut p = Player::new(&data, stage.start).unwrap();
+        if !seen {
+            p.actor.action_flags |= 0x100;
+        }
+        let mut m = Mission::new(0, 1);
+        m.register_player(&mut p.actor);
+        let mut roster = Roster::make(layout, &mut m, &mut || 0).unwrap();
+        for _ in 0..2 {
+            roster
+                .initialize(&data, &stage, &mut m, |_| true, &mut || 0)
+                .unwrap();
+        }
+        if body {
+            let t = &mut roster.get_mut(2).unwrap().unit.actor;
+            t.life = 0.;
+            t.behavior_state = 0;
+            m.combat.corpses.enter(t.id);
+        }
+        m.items.fireworks_frames = i16::from(fireworks) * 300;
+        let sound = origin + Vec3::Y * 3000.;
+        m.master.noises[0] = Noise {
+            position: sound,
+            range_squared: 40000.,
+            kind: 2,
+            frames: 5,
+        };
+        m.total_count = 31;
+        m.enemy_control |= 0x40;
+        roster
+            .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+            .unwrap();
+        let e = roster.get(1).unwrap();
+        assert_eq!(
+            e.unit.actor.behavior_state, state,
+            "seen={seen} fireworks={fireworks} body={body} script={script}"
+        );
+        assert_eq!(m.enemy_control & 0x40, if script { 0x40 } else { 0 });
+        assert_eq!(
+            m.master.precaution,
+            if state == 4 { 1 } else { state as u8 }
+        );
+        match state {
+            7 => assert_eq!(e.state.alert_range, 800.),
+            11 => {
+                assert_eq!(e.state.goal, body_position);
+                assert_eq!(e.state.corpse_memory, 1 << 2);
+            }
+            8 => assert_eq!(e.state.goal, sound),
+            4 => {
+                m.total_count += 1;
+                roster
+                    .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                    .unwrap();
+                assert_eq!(roster.get(1).unwrap().state.buttons, 0x2000000);
+            }
+            _ => unreachable!(),
+        }
+    }
+}

@@ -38,9 +38,7 @@ impl Enemy {
 
     fn can_jump(&self, stage: &Stage, m: &Mission, heading: f32) -> bool {
         let c = &self.unit.actor;
-        !matches!(c.category, 5100..9000 | 9300)
-            && c.flags & 0x1000 == 0
-            && self.jump_wall(stage, m, heading)
+        !c.animal() && c.flags & 0x1000 == 0 && self.jump_wall(stage, m, heading)
     }
 
     fn check_steps(&mut self, difficulty: i16) -> bool {

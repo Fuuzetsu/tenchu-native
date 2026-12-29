@@ -130,11 +130,7 @@ impl Enemy {
             } else if buttons & 0x1000000 != 0 {
                 120
             } else if buttons & 0x10000000 != 0 {
-                if matches!(a.actor.category, 5100..9000 | 9300) {
-                    150
-                } else {
-                    140
-                }
+                if a.actor.animal() { 150 } else { 140 }
             } else if buttons & 0x200000 != 0 {
                 160
             } else {

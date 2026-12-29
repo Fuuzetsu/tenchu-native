@@ -86,7 +86,11 @@ impl Enemy {
                         }
                     }
                     self.state.placement_flags |= 0x400;
+                    if matches!(c.guard.mode, 17..=39 | 47..=54) {
+                        self.normal(roster, data, stage, player, m, timer)?;
+                    }
                 }
+                4 => self.watch_fireworks(data, m)?,
                 7 => s.behavior_history |= 7,
                 8..=16 => s.behavior_history |= 0xd,
                 17 => s.behavior_history |= 0x11,
@@ -215,7 +219,7 @@ impl Enemy {
         } else {
             self.patrol_wait(roster, player, m, timer)?;
         }
-        Ok(())
+        self.patrol_perception(roster, data, stage, player, m, timer)
     }
 
     fn patrol_wait(

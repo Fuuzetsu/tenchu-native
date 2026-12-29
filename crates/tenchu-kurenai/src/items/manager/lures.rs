@@ -1,7 +1,6 @@
 use super::{Combat, Draw, Hit, Item, Manager, Stage, Update, Vec3, flight::direction};
 use crate::{
     character::Character,
-    collision::enemy_eyes,
     math::{normalized, wrap},
     motion::Model,
 };
@@ -30,13 +29,7 @@ impl Manager {
             if distance > 640000. || delta.y.abs() >= 150. || distance >= closest {
                 continue;
             }
-            // enemyLookRangeCheck wraps each operand, leaving the difference unwrapped.
-            let angle = wrap(wrap(delta.x.atan2(delta.z)));
-            if (angle - wrap(actor.rotation.y)).abs() >= 1.3962634 {
-                continue;
-            }
-            let eye = model.bone_position(9);
-            if enemy_eyes(stage, eye, p - Vec3::Y * 30. - eye, !0x10, 0x10) {
+            if actor.sees_object(stage, model, p, 1.3962634) {
                 closest = distance;
                 position = Some(p);
             }

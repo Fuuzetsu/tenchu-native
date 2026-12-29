@@ -218,7 +218,7 @@ impl Mission {
                 if fresh {
                     self.score.stealth_kill(cause.kind);
                     self.evaluation.stealth_kills = self.evaluation.stealth_kills.wrapping_add(1);
-                    if !matches!(c.category, 5100..9000 | 9300) {
+                    if !c.animal() {
                         c.kaiden_points = self.kaiden(cause.chance, timer());
                     }
                 }

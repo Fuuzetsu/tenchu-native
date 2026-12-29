@@ -23,6 +23,12 @@ pub enum CarryError {
     Unavailable,
 }
 
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub(crate) struct PartnerItems {
+    pub rack: Rack,
+    chosen: tenchu_assets::kurenai::items::Loadout,
+}
+
 /// The rack is a working copy. Backing out of this menu or failing the
 /// mission discards the withdrawals. Results store the remaining items.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -30,6 +36,7 @@ pub struct Loadout {
     pub hero: Hero,
     pub rack: Rack,
     pub chosen: tenchu_assets::kurenai::items::Loadout,
+    pub(crate) partner: Option<Box<PartnerItems>>,
     pub remaining: i16,
     pub unlimited: bool,
     /// Active type per hero for offline quick launches. Slot 2 is armor.
@@ -47,6 +54,7 @@ impl Save {
             hero,
             rack: Rack::from_save(self.game.characters[hero as usize].stock),
             chosen,
+            partner: None,
             remaining: 7,
             unlimited: false,
             practice_costumes: [None; 2],
@@ -55,13 +63,31 @@ impl Save {
 }
 
 impl Loadout {
+    pub(crate) fn add_partner(&mut self, other: &Self) {
+        debug_assert_eq!(other.hero, self.hero.other());
+        self.partner = Some(Box::new(PartnerItems {
+            rack: other.rack.clone(),
+            chosen: other.chosen,
+        }));
+    }
+
     pub fn costume(&self, mode: GameMode, save: &Save) -> u8 {
-        if let Some(active) = self.practice_costumes[self.hero as usize] {
+        self.active_costume(mode, save, self.hero, self.chosen)
+    }
+
+    fn active_costume(
+        &self,
+        mode: GameMode,
+        save: &Save,
+        hero: Hero,
+        chosen: tenchu_assets::kurenai::items::Loadout,
+    ) -> u8 {
+        if let Some(active) = self.practice_costumes[hero as usize] {
             return active;
         }
-        let saved = save.game.characters[self.hero as usize].selected_costume;
+        let saved = save.game.characters[hero as usize].selected_costume;
         Selection {
-            chosen: self.chosen,
+            chosen,
             ..Default::default()
         }
         .costume(mode, saved as u8, 0)
@@ -92,6 +118,25 @@ impl Loadout {
         let c = &save.game.characters[self.hero as usize];
         world.player.actor.abilities = unlocked_abilities(self.hero, c.unlocks);
         Ok(world)
+    }
+
+    pub fn enable_partner(
+        &self,
+        assets: &Assets<impl ReadAt>,
+        world: &mut World,
+        save: &Save,
+    ) -> Result<()> {
+        let hero = self.hero.other();
+        let chosen = self
+            .partner
+            .as_ref()
+            .map_or_else(|| save.loadout(hero).chosen, |p| p.chosen);
+        let costume = self.active_costume(world.mission.mode, save, hero, chosen);
+        world.enable_coop_with_items(assets, costume, chosen)?;
+        let partner = world.partner.as_deref_mut().unwrap();
+        partner.player.actor.abilities =
+            unlocked_abilities(hero, save.game.characters[hero as usize].unlocks);
+        Ok(())
     }
 
     /// Item codes include the 10000 base used by carried items.

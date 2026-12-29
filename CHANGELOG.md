@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai local co-op now lets each hero choose supplies in Story
+  and All Missions. Retry restores both bags. Unused items and
+  pickups return to the right hero after a win.
+
 - Kurenai supports local replacement textures for scenery and both
   heroes under **F1 → Visual assets**. Use `export-kurenai-artwork`
   to create a catalog from your Japanese disc.

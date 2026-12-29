@@ -1,6 +1,6 @@
 use super::{
-    Arc, Campaign, Disc, GameMode, Hero, Loadout, Mission, Process, Random, Request, Result, Save,
-    World, menu,
+    Arc, Campaign, Disc, GameMode, Loadout, Mission, Process, Random, Request, Result, Save, World,
+    menu,
 };
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
@@ -15,23 +15,11 @@ pub(super) fn world(
     let mut m = Mission::new(request.episode.into(), request.difficulty);
     m.mode = request.mode;
     m.random = random;
-    let mut world = loadout.load_world(assets, request.layout, m, save)?;
-    if coop
-        && matches!(
-            request.mode,
-            tenchu_kurenai::mission::GameMode::Story
-                | tenchu_kurenai::mission::GameMode::AllMissions
-        )
-    {
-        let id = usize::from(request.hero == Hero::Rin);
-        let saved = &save.game.characters[id];
-        let costume = loadout.practice_costumes[id].unwrap_or_else(|| save.game.costumes()[id]);
-        world.enable_coop(assets, costume)?;
-        let partner = world.partner.as_deref_mut().unwrap();
-        partner.player.actor.abilities =
-            tenchu_kurenai::player::unlocked_abilities(partner.data.definition.hero, saved.unlocks);
+    let mut world = Box::new(loadout.load_world(assets, request.layout, m, save)?);
+    if coop && matches!(request.mode, GameMode::Story | GameMode::AllMissions) {
+        loadout.enable_partner(assets, &mut world, save)?;
     }
-    Ok(Box::new(world))
+    Ok(world)
 }
 
 pub(super) struct Pending {

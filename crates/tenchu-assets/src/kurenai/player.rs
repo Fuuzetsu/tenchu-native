@@ -10,6 +10,13 @@ pub enum Hero {
 }
 
 impl Hero {
+    pub fn other(self) -> Self {
+        match self {
+            Self::Ayame => Self::Rin,
+            Self::Rin => Self::Ayame,
+        }
+    }
+
     pub fn for_episode(episode: u8) -> Option<Self> {
         match episode {
             0 | 3 | 4 | 6 | 9 | 10 | 12 | 15 | 21 | 22 | 23 | 26 | 28 => Some(Self::Ayame),

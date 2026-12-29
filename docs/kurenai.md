@@ -121,7 +121,14 @@ You can also set the players at startup.
 | `--two-pads` | First controller | Second controller |
 
 Rin and Ayame play the same mission with separate cameras and HUDs.
-Player one handles the menus and story progression. Story scenes use
+Player one handles story progression. In Story and All Missions, choose
+supplies for the lead and press Start, then use either controller to pack
+the other hero’s bag. Triangle on the second page goes back to the
+first bag. Press Start again to launch. Retry restores both selections.
+After a win, each hero keeps their unused supplies and pickups. The lead
+receives the mission rewards.
+
+Story scenes use
 one shared view. Either player can open sliding doors and turn revolving
 walls. Only the player on a revolving wall gets its camera cuts. In episodes
 7 and 8, the alternate route opens if either player holds the required
@@ -340,7 +347,7 @@ Each campaign has its own Kurenai save file and five mid-mission state
 slots. Select a slot under **F1 → Simulation**. Loading pauses the game.
 Press F3 to resume. Regular campaign saves and savestates are separate.
 Older Kurenai development states and rewind clips from before
-`kurenai-jp-8` are incompatible. Regular campaign saves still load.
+`kurenai-jp-9` are incompatible. Regular campaign saves still load.
 
 Set a nonzero history length under **F1 → Simulation** before using rewind.
 The timeline lets you seek, review either direction or export a clip.

@@ -747,17 +747,20 @@ impl Campaign {
                 let last = &self.save.settings;
                 let volume = (last.effects_volume, last.music_volume, last.surround);
                 let page = menu.screen();
-                let action = menu.tick(&mut Tick {
-                    save: &mut self.save,
-                    music: self.audio.music_status(),
-                    tables: &self.tables,
-                    art: self.art.as_ref().unwrap(),
-                    port,
-                    flags: &mut self.flags,
-                    random: &mut self.random,
-                    timer,
-                    events: &mut self.events,
-                })?;
+                let action = menu.tick_with_partner(
+                    &mut Tick {
+                        save: &mut self.save,
+                        music: self.audio.music_status(),
+                        tables: &self.tables,
+                        art: self.art.as_ref().unwrap(),
+                        port,
+                        flags: &mut self.flags,
+                        random: &mut self.random,
+                        timer,
+                        events: &mut self.events,
+                    },
+                    self.coop.then_some(&*second),
+                )?;
                 self.storage
                     .service_card(menu, &mut self.save, self.backup.is_none());
                 if matches!(page, Page::Startup | Page::AutoSave)

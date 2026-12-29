@@ -158,7 +158,7 @@ enum State {
     Options(Options, Choice),
     Players(Players),
     Missions(Missions),
-    Items(Box<ItemSelect>),
+    Items(Box<ItemSelect>, Option<Box<Loadout>>),
     Round(RoundSelector),
     Gallery(Box<gallery::Gallery>),
 }
@@ -222,7 +222,7 @@ impl Menu {
     pub fn items(request: Request, save: &Save) -> Self {
         Self {
             request,
-            state: State::Items(Box::new(ItemSelect::new(save.loadout(request.hero)))),
+            state: State::Items(Box::new(ItemSelect::new(save.loadout(request.hero))), None),
         }
     }
 
@@ -272,7 +272,7 @@ impl Menu {
             State::Players(_) => Screen::Players,
             State::Options(..) => Screen::Options,
             State::Missions(_) => Screen::Missions,
-            State::Items(_) => Screen::Items,
+            State::Items(..) => Screen::Items,
             State::Round(_) if self.request.mode == GameMode::BossPractice => Screen::Practice,
             State::Round(_) => Screen::Survival,
             State::Gallery(ref page) => Screen::Gallery(page.screen()),
@@ -286,7 +286,7 @@ impl Menu {
             State::Players(page) => &page.fade,
             State::Options(page, _) => &page.fade,
             State::Missions(page) => &page.fade,
-            State::Items(page) => &page.fade,
+            State::Items(page, _) => &page.fade,
             State::Round(page) => &page.fade,
             State::Gallery(page) => &page.fade,
         }
@@ -308,7 +308,7 @@ impl Menu {
                 State::Players(page) => page.draw(&mut out, art),
                 State::Options(page, _) => page.draw(&mut out, save, art),
                 State::Missions(page) => page.draw(&mut out, &self.request, save, art),
-                State::Items(page) => items::draw(&mut out, art, page),
+                State::Items(page, _) => items::draw(&mut out, art, page),
                 State::Gallery(page) => page.draw(&mut out, save, art),
                 State::Round(page) => page.draw(&mut out, &self.request, save, art),
             }
@@ -319,11 +319,19 @@ impl Menu {
     /// Resume with this same menu after host-side actions (e.g. a movie).
     /// When a screen changes, replace Tick::art before the following update.
     pub fn tick(&mut self, tick: &mut Tick) -> Result<Option<Action>> {
+        self.tick_with_partner(tick, None)
+    }
+
+    pub fn tick_with_partner(
+        &mut self,
+        tick: &mut Tick,
+        second: Option<&Port>,
+    ) -> Result<Option<Action>> {
         tick.events.clear();
         if tick.art.screen != self.screen() {
             return Err("Missing Kurenai selector art".into());
         }
-        let action = self.advance(tick)?;
+        let action = self.advance(tick, second)?;
         tick.random.weapon_highlights(tick.timer);
         if let State::Players(page) = &mut self.state {
             page.display(tick);
@@ -331,7 +339,7 @@ impl Menu {
         Ok(action)
     }
 
-    fn advance(&mut self, tick: &mut Tick) -> Result<Option<Action>> {
+    fn advance(&mut self, tick: &mut Tick, second: Option<&Port>) -> Result<Option<Action>> {
         match &mut self.state {
             State::Card(card, fade, resume) => {
                 if resume.is_some() {
@@ -455,7 +463,7 @@ impl Menu {
                     }
                 }
             }
-            State::Items(page) => {
+            State::Items(page, lead) => {
                 match page.step {
                     12 => tick.events.push(Event::Music {
                         id: 4,
@@ -464,9 +472,20 @@ impl Menu {
                     202 => tick.events.push(Event::StopMusic),
                     _ => (),
                 }
+                // Buffered direction changes resolve four ticks after the press.
+                let input = second
+                    .filter(|p| {
+                        lead.is_some()
+                            && (p.digital.pressed
+                                | p.analog.pressed
+                                | p.digital.buffered
+                                | p.analog.buffered)
+                                != 0
+                    })
+                    .unwrap_or(tick.port);
                 let choice = page.tick(
                     &tick.tables.item_menu,
-                    tick.port,
+                    input,
                     tick.flags,
                     tick.random,
                     &mut tick.timer,
@@ -474,12 +493,27 @@ impl Menu {
                 tick.events
                     .extend(page.sounds.iter().map(|&id| Event::Sound(id.into(), 0)));
                 match choice {
-                    Some(ItemChoice::MissionSelect) => *self = Self::missions(self.request),
+                    Some(ItemChoice::MissionSelect) => {
+                        if let Some(bag) = lead.take() {
+                            **page = ItemSelect::new(*bag);
+                        } else {
+                            *self = Self::missions(self.request);
+                        }
+                    }
                     Some(ItemChoice::Play) => {
-                        return Ok(Some(Action::Play(
-                            self.request,
-                            Box::new(page.loadout.clone()),
-                        )));
+                        if let Some(mut bag) = lead.take() {
+                            bag.add_partner(&page.loadout);
+                            return Ok(Some(Action::Play(self.request, bag)));
+                        }
+                        if second.is_some() {
+                            *lead = Some(Box::new(page.loadout.clone()));
+                            **page = ItemSelect::new(tick.save.loadout(self.request.hero.other()));
+                        } else {
+                            return Ok(Some(Action::Play(
+                                self.request,
+                                Box::new(page.loadout.clone()),
+                            )));
+                        }
                     }
                     None => (),
                 }

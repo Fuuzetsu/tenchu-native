@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai local co-op equipment (2026-12-30)
+
+SLPS-25384 item select, character stock, equipment and result storage
+use one hero in the original. The second selection is a native co-op
+extension. The same grid, stock limits, armor check and return rules
+apply to each hero’s own rack. Only the lead receives rewards and rank.
+The two choices travel with the host mission request through loading,
+retry and checkpoints.
+
 ## Kurenai local replacement artwork (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/scene/character_list.c,

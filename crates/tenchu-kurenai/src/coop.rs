@@ -22,7 +22,7 @@ use glam::Vec3;
 use std::{collections::btree_map::Entry, mem::swap};
 use tenchu_assets::{
     ReadAt, Result,
-    kurenai::{Start, player::Hero, ui::Quad},
+    kurenai::{Start, ui::Quad},
 };
 
 pub const PARTNER: usize = 1;
@@ -156,13 +156,19 @@ impl World {
     /// Start the other protagonist with an independent copy of the chosen
     /// equipment. Only the lead drives episode, checkpoint and save decisions.
     pub fn enable_coop(&mut self, assets: &Assets<impl ReadAt>, costume: u8) -> Result<()> {
+        self.enable_coop_with_items(assets, costume, self.mission.selection.chosen)
+    }
+
+    pub(crate) fn enable_coop_with_items(
+        &mut self,
+        assets: &Assets<impl ReadAt>,
+        costume: u8,
+        chosen: tenchu_assets::kurenai::items::Loadout,
+    ) -> Result<()> {
         if self.partner.is_some() || self.phase() != Phase::Player {
             return Err("Kurenai co-op needs a fresh mission".into());
         }
-        let hero = match self.data.definition.hero {
-            Hero::Ayame => Hero::Rin,
-            Hero::Rin => Hero::Ayame,
-        };
+        let hero = self.data.definition.hero.other();
         let mut data = Resources::load(assets, hero)?;
         data.load_enemies(assets, &self.roster.layout)?;
         let mut player = Player::new(
@@ -194,7 +200,7 @@ impl World {
             stealth: Default::default(),
             lock_gauge: Default::default(),
             selection: Selection {
-                chosen: self.mission.selection.chosen,
+                chosen,
                 ..Default::default()
             },
             primary_pressed: 0,

@@ -76,6 +76,7 @@ pub struct Results {
     pub events: Vec<Event>,
     pub improved: bool,
     rack: Rack,
+    partner_rack: Option<Rack>,
     step: u16,
     child: i16,
     choice: Option<Destination>,
@@ -109,6 +110,7 @@ impl Results {
             mission.score.exit(mission.stage_ticks as i32);
         }
         let mut rack = loadout.rack;
+        let mut partner_rack = None;
         if matches!(mission.mode, GameMode::Story | GameMode::AllMissions) {
             if mission.game.players_removed()
                 && let Some(returned) = &world.rack
@@ -121,6 +123,17 @@ impl Results {
                     &mut world.player.actor.inventory,
                     &mut mission.selection.acquired,
                 )?;
+            }
+            if let Some(mut items) = loadout.partner {
+                let partner = world
+                    .partner
+                    .as_deref_mut()
+                    .ok_or("Missing Kurenai partner at results")?;
+                items.rack.store_remaining(
+                    &mut partner.player.actor.inventory,
+                    &mut partner.selection.acquired,
+                )?;
+                partner_rack = Some(items.rack);
             }
         }
         save.game.collect(mission);
@@ -143,6 +156,7 @@ impl Results {
             events: Vec::new(),
             improved: false,
             rack,
+            partner_rack,
             step: 0,
             child: 0,
             choice: None,
@@ -224,6 +238,9 @@ impl Results {
                 self.child = -5;
                 self.fade.alpha = 0.;
                 save.game.characters[self.hero as usize].stock = self.rack.save();
+                if let Some(rack) = &self.partner_rack {
+                    save.game.characters[self.hero.other() as usize].stock = rack.save();
+                }
                 self.step = 700;
             }
             700 => self.step = 701,

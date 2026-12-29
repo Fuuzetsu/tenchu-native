@@ -416,3 +416,98 @@ fn kurenai_disc_story_pause_returns_keep_live_unlocks_only() -> Result<()> {
     assert_eq!(c.process.page(), Some(Page::Missions));
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_item_pages_retry_state_and_returns() -> Result<()> {
+    use tenchu_kurenai::input::TRIANGLE;
+    let root = std::env::temp_dir().join(format!("tenchu-krn-bags-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let mut c = Campaign::with_disc(assets()?, Storage::at(root.join(CARD_FILE)), None, true)?;
+    open_story(&mut c, 0, 1)?;
+
+    let step = |c: &mut Campaign, controller: usize, button: u16, ticks: usize| -> Result<()> {
+        let mut ports = [Port::default(), Port::default()];
+        ports[controller].digital.pressed = button;
+        for _ in 0..ticks {
+            c.tick(&mut ports, &mut || 7)?;
+            ports[controller].digital.pressed = 0;
+        }
+        Ok(())
+    };
+    step(&mut c, 0, 0, 10)?;
+    step(&mut c, 0, CIRCLE, 1)?;
+    step(&mut c, 0, START, 80)?;
+    assert_eq!(c.process.page(), Some(Page::Items));
+    step(&mut c, 1, CIRCLE, 1)?;
+    step(&mut c, 1, TRIANGLE, 80)?;
+    step(&mut c, 0, START, 80)?;
+    assert_eq!(c.process.page(), Some(Page::Items));
+    step(&mut c, 1, CIRCLE, 1)?;
+    step(&mut c, 1, CIRCLE, 1)?;
+    step(&mut c, 1, START, 80)?;
+    wait_for_world(&mut c)?;
+    let counts = |c: &Campaign| {
+        let w = c.world().unwrap();
+        let p = w.partner.as_deref().unwrap();
+        assert_eq!(
+            (w.data.definition.hero, p.data.definition.hero),
+            (Hero::Ayame, Hero::Rin)
+        );
+        [
+            w.player.actor.inventory.count(10001),
+            p.player.actor.inventory.count(10001),
+        ]
+    };
+    assert_eq!(counts(&c), [1, 2]);
+    let use_one = |c: &mut Campaign| {
+        assert!(
+            c.world_mut()
+                .unwrap()
+                .partner
+                .as_deref_mut()
+                .unwrap()
+                .player
+                .actor
+                .inventory
+                .scatter(10001)
+        );
+    };
+    use_one(&mut c);
+    let state = c.checkpoint(
+        &Pads::default(),
+        &Default::default(),
+        &mut crate::rewind::Recorder::default(),
+    )?;
+    c.retry()?;
+    wait_for_world(&mut c)?;
+    assert_eq!(counts(&c), [1, 2]);
+    c.restore(state.decode()?, false, false)?;
+    assert_eq!(counts(&c), [1, 1]);
+    assert_eq!(c.save.game.characters[0].stock[1], 2);
+
+    let w = c.world_mut().unwrap();
+    assert!(
+        w.partner
+            .as_deref_mut()
+            .unwrap()
+            .player
+            .actor
+            .inventory
+            .add(10008, 2)
+    );
+    w.mission.game.next_episode = Some(1);
+    w.mission.score.scrolls = [1, 2, 2, 1, 3];
+    c.leave(Exit::Results)?;
+    c.load_art()?;
+    record(&mut c, 1)?;
+    let game = c.storage.load()?.unwrap().game;
+    assert_eq!(
+        [game.characters[0].stock[1], game.characters[0].stock[8]],
+        [1, 8]
+    );
+    assert_eq!(game.missions[0].rank[0][0][1], -1);
+    assert!(game.missions[0].rank[1][0][1] >= 0);
+    fs::remove_dir_all(root).unwrap();
+    Ok(())
+}

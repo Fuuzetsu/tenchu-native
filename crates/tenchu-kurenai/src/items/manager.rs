@@ -437,6 +437,7 @@ impl Item {
                 self.body.flags |= 0x200008;
             }
             State::Reflected | State::Release if self.code == 0x2742 => self.spread_blade(ctx),
+            State::Release if self.code == 0x2780 => self.paralysis_kunai(ctx),
             State::Stay if self.code == 0x2742 => self.blade_stay(ctx),
             State::Bound | State::Stay if matches!(self.code, 0x2717 | 0x276b | 0x2770) => {
                 ctx.spark(self.id, 0x69, self.body.position);

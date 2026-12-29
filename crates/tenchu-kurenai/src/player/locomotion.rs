@@ -201,8 +201,7 @@ impl Player {
         if self.try_grab(data, stage, m, timer)? {
             return Ok(());
         }
-        if held & CIRCLE != 0 && data.definition.actions[0] {
-            self.actor.change_action(0);
+        if self.try_guard(data, stage, m) {
             return Ok(());
         }
         if held & R1 != 0 {
@@ -273,9 +272,10 @@ impl Player {
         if self.try_grab(data, stage, m, timer)? {
             return Ok(());
         }
-        if held & CIRCLE != 0 && data.definition.actions[0] {
-            self.actor.change_action(0);
-        } else if held & R1 != 0 {
+        if self.try_guard(data, stage, m) {
+            return Ok(());
+        }
+        if held & R1 != 0 {
             if down & SQUARE != 0 {
                 if self.stealth_or_down(data, stage, m, timer) {
                     return Ok(());

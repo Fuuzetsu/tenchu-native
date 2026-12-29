@@ -7,7 +7,7 @@ use crate::{
     ground::Ground,
     math::{sin_cos, wrap},
 };
-use std::f32::consts::{FRAC_PI_3, FRAC_PI_6, PI};
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_3, FRAC_PI_6, PI};
 use tenchu_assets::kurenai::items::Items;
 
 #[derive(Default, Debug)]
@@ -21,8 +21,13 @@ pub(super) struct Blade {
 }
 
 impl Mission {
-    pub(crate) fn spread_shuriken(&mut self, owner: &Character, items: &Items) -> Result<usize> {
-        let id = self.items.held(owner, items, 0x2742, 7)?;
+    pub(crate) fn spread_item(
+        &mut self,
+        owner: &Character,
+        items: &Items,
+        code: i16,
+    ) -> Result<usize> {
+        let id = self.items.held(owner, items, code, 7)?;
         let task = self.items.item_mut(id).unwrap();
         task.state = State::Spread;
         task.body.flags = 2;
@@ -44,9 +49,13 @@ impl Manager {
         if self.delete_all || player.actor.action != parent.user_action {
             return true;
         }
+        let (limit, spread, frames, bone) = match parent.code {
+            0x2780 => (3, FRAC_PI_6, 20., 5),
+            _ => (8, FRAC_PI_3, 26., 7),
+        };
         let count = parent.children.len();
-        if count < 8 {
-            let Ok(id) = self.held(&player.actor, items, 0x2742, 7) else {
+        if count < limit {
+            let Ok(id) = self.held(&player.actor, items, parent.code, bone) else {
                 return false;
             };
             self.items[index].children.push(id);
@@ -66,10 +75,11 @@ impl Manager {
             child.release(&player.model);
             child.angles = player.actor.rotation;
             let jitter = random.fraction(timer()) * PI / 90.;
-            let base = FRAC_PI_3 - (i as f32 * (FRAC_PI_3 / 4.) + FRAC_PI_3 / 8.);
+            let count = limit as f32;
+            let base = spread - (i as f32 * (spread / (count * 0.5)) + spread / count);
             let angle = if i >= 4 { base - jitter } else { base + jitter };
             child.angles.y = angle;
-            child.blade.turn_step = -angle / 26.;
+            child.blade.turn_step = -angle / frames;
             child.blade.check = i % 2 == 0;
             child.blade.shared_id = attack;
             child.aim_point = aim;
@@ -228,5 +238,55 @@ impl Item {
         }
         self.shuriken_effect(ctx, 0x6b);
         self.body.flags |= 8;
+    }
+}
+
+impl Item {
+    pub(super) fn paralysis_kunai(&mut self, ctx: &mut Update) {
+        if self.step == 0 {
+            self.owner = ctx.owner.actor.damage.target;
+            let Some(target) = self.owner.and_then(|id| ctx.combat.partner(id)) else {
+                self.body.flags |= 8;
+                return;
+            };
+            let mut end = target.stage_position;
+            if self.child_index != 0 {
+                let angle = wrap(if self.child_index == 1 {
+                    FRAC_PI_2 + target.yaw
+                } else {
+                    target.yaw - FRAC_PI_2
+                });
+                let (s, c) = sin_cos(angle);
+                end.x += 30. * s;
+                end.z += 30. * c;
+            }
+            self.travel = 5.;
+            self.body.velocity = (end - self.body.position) * (1. / self.travel);
+            ctx.events.push(HitEvent::ItemEffect {
+                item: self.id,
+                kind: 0x67,
+            });
+            if self.child_index == 0 {
+                ctx.events.push(HitEvent::Sound(self.id, 0x33));
+            }
+            self.angles = super::projectile::orientation(self.body.velocity);
+            self.step = 1;
+        }
+        if self.step == 1 {
+            self.travel -= 1.;
+            if self.travel <= 0. {
+                self.body.flags |= 0x200000;
+                self.step = 3;
+            }
+            self.body.position += self.body.velocity;
+        } else if self.step == 3
+            && self
+                .owner
+                .and_then(|id| ctx.combat.partner(id))
+                .is_none_or(|c| c.action != 0x69)
+        {
+            self.body.flags |= 8;
+        }
+        self.visible = true;
     }
 }

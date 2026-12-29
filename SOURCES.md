@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai paralysis technique and kunai (2026-12-29)
+
+Adapted from tenchu-kurenai-decomp 8ba3a03 src/character/{input_checks,
+player_paralysis_check,enemy_stealth_category,attachment_assassination,
+pl00_paralysis,action_tables}.c and src/item/{spread_projectiles,
+spread_manager,held,kanasibari_kunai,definitions}.c. Preserve the guard
+fallback, victim-first wait, paired motion source, 3-child spread on
+bone 5, changed projectile owner, flight time and noise/alert exits.
+Motions and commands come from the user's disc.
+
 ## Kurenai Last Arcana reactions (2026-12-29)
 
 The paired motion selection, alternating hits, attacker check and

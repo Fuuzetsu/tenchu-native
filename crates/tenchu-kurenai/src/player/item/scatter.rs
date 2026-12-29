@@ -40,7 +40,7 @@ impl Player {
                 self.camera_action = 0;
                 self.model.flags |= 1;
                 self.change_motion(data, 0x78, self.item.blend)?;
-                self.item.held = Some(m.spread_shuriken(&self.actor, &data.items)?);
+                self.item.held = Some(m.spread_item(&self.actor, &data.items, 0x2742)?);
                 self.actor.step = 1;
             }
             1 if self.motion_end() => {

@@ -21,6 +21,7 @@ pub struct ItemUse {
     pub code: i16,
     pub(super) bow: bool,
     pub held: Option<usize>,
+    pub(super) paralysis_kunai: Option<usize>,
     pub side: u8,
     frames: i16,
     pub motion: i32,

@@ -57,6 +57,10 @@ pub enum ActorResponse {
     DisguiseEnd,
     HoldDamage(f32),
     TechniqueTarget,
+    Paralyze {
+        source: usize,
+        definition: u16,
+    },
     Assassinate {
         source: usize,
         definition: u16,
@@ -394,6 +398,20 @@ impl Mission {
                 }
             }
             Unpair { .. } => c.offset_partner = None,
+            Paralyze { source, definition } => {
+                c.damage.target = Some(c.id);
+                c.damage.source = Some(source);
+                c.action_flags2 |= 8;
+                c.damage.target_motions = Some(definition);
+                c.flags &= !0x80000400;
+                model.bone10 = Default::default();
+                c.behavior_state = 1;
+                c.behavior_step = 0;
+                c.think(6);
+                c.action_flags |= 0x40000000000;
+                self.end_poison(c);
+                c.set_action(0x69);
+            }
             Assassinate {
                 source,
                 definition,

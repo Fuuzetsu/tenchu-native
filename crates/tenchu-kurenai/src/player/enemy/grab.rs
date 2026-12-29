@@ -110,7 +110,7 @@ impl Actor {
                 stage,
                 Candidate {
                     target: &t,
-                    angle: pose.facing,
+                    angle: pose.angles.y,
                     bone: pose.bones[1].w_axis.truncate(),
                     delay: pose.grab_delay,
                     player: false,

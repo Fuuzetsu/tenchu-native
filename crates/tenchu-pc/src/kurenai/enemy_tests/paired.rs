@@ -952,3 +952,107 @@ fn kurenai_disc_last_arcana_victims() {
         assert_eq!(c.flags & 0x40, 0);
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_paralysis() {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut stage = assets.stage(0).unwrap();
+    stage.start.yaw = 0.;
+    for hero in [Hero::Ayame, Hero::Rin] {
+        let mut data = Resources::load(&assets, hero).unwrap();
+        for (distance, precaution, ability) in [
+            (-175.01, 7, 0x1000),
+            (-150., 8, 0x1000),
+            (-150., 7, 0),
+            (150., 7, 0x1000),
+        ] {
+            let (mut p, mut m, mut roster) =
+                attacking_guard(&assets, &stage, &mut data, 15, 1, distance);
+            p.actor.abilities = ability;
+            m.master.precaution = precaution;
+            let c = &mut roster.get_mut(1).unwrap().unit.actor;
+            c.flags &= !0x8000;
+            c.update_contact(&mut m.combat, false);
+            start(&data, &stage, &mut p, &mut m, &mut roster, 127);
+            assert_eq!(p.actor.action, 0);
+        }
+        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 15, 1, -160.);
+        m.master.precaution = 7;
+        p.actor.abilities = 0x1000;
+        let c = &mut roster.get_mut(1).unwrap().unit.actor;
+        c.flags &= !0x8000;
+        c.poison_flags = 3;
+        c.update_contact(&mut m.combat, false);
+        let id = c.id;
+        m.enemy_control = 1;
+        start(&data, &stage, &mut p, &mut m, &mut roster, 127);
+        assert_eq!(p.actor.action, 0x68);
+        let e = roster.get(1).unwrap();
+        assert_eq!(
+            (e.unit.actor.poison_flags, e.unit.actor.behavior_state),
+            (0, 1)
+        );
+        assert_ne!(e.state.placement_flags & 0x400, 0);
+        let release = if hero == Hero::Rin { 71 } else { 73 };
+        for tick in 0..=295 {
+            if tick == 265 {
+                if hero == Hero::Ayame {
+                    m.master.precaution = 8;
+                } else {
+                    m.master.noises[0].kind = 2;
+                    m.master.noises[0].position = roster.get(1).unwrap().unit.actor.stage_position;
+                    m.master.noises[0].range_squared = 2500.;
+                }
+            }
+            if tick > 0 {
+                m.combat.contacts(0);
+                m.hit_events.clear();
+                p.tick(
+                    &data,
+                    &stage,
+                    &Port::default(),
+                    Default::default(),
+                    &mut m,
+                    &mut || 0,
+                )
+                .unwrap();
+                roster.apply_responses(&data, &mut m, 0).unwrap();
+            }
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            m.tick_items_with_roster(&stage, &data, &mut p, Some(&mut roster), &mut || 0)
+                .unwrap();
+            let c = &roster.get(1).unwrap().unit.actor;
+            match tick {
+                0 => assert_eq!((p.actor.step, c.action, c.motion), (0, 0x69, 234)),
+                1..=3 => assert_eq!(m.items.items.len(), 1 + tick),
+                t if t == release => {
+                    assert_eq!(m.items.items.len(), 3);
+                    assert!(m.items.items.iter().all(|i| i.owner == Some(id)
+                        && i.attached_bone == 5
+                        && i.body.flags & 0x200000 == 0));
+                }
+                t if t == release + 4 => {
+                    let blades = &m.items.items;
+                    assert!(blades.iter().all(|i| i.body.flags & 0x200000 != 0));
+                    let center = blades[0].body.position;
+                    for blade in &blades[1..] {
+                        assert!((blade.body.position.distance(center) - 30.).abs() < 0.01);
+                    }
+                }
+                130..=264 => {
+                    assert_eq!((p.actor.action, c.motion, m.items.items.len()), (1, 225, 3))
+                }
+                265 => assert_eq!(c.motion, 226),
+                295 => {
+                    assert_eq!(c.action, 5);
+                    assert!(m.items.items.is_empty());
+                }
+                _ => (),
+            }
+        }
+    }
+}

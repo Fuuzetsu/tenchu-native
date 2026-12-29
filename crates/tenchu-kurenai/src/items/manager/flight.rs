@@ -62,7 +62,10 @@ impl Item {
                 self.step = 12;
                 return;
             }
-            if self.code == 0x2742 {
+            if matches!(self.code, 0x2742 | 0x2780) {
+                if self.code == 0x2780 {
+                    self.angles.x = PI;
+                }
                 self.angles.y = wrap(self.child_index as f32 * (-PI / 16.) - PI / 4.);
                 self.step = 2;
                 self.visible = true;

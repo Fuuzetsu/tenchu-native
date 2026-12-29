@@ -39,6 +39,7 @@ mod item;
 pub use item::{Grapple, ItemUse};
 mod jump;
 mod locomotion;
+mod paralysis;
 mod pickup;
 mod reaction;
 pub use reaction::Cord;
@@ -721,6 +722,7 @@ impl Player {
             0x64 => self.pull_rope(data, stage, control.view, mission)?,
             0x65 => self.substitute(data, stage, mission, timer)?,
             0x66 => self.ceiling(data)?,
+            0x68 => self.paralysis_attack(data, mission)?,
             _ => self.reaction_action(data, stage, control, mission, timer)?,
         }
         // Selecting an item calls its first step immediately, before the sequence pass.
@@ -885,7 +887,7 @@ impl Player {
                 body_bottom: data.character(&self.actor).bottom,
                 world_bounds: self.model.world_bounds,
                 rotation: self.actor.rotation,
-                facing: self.model.angles.y,
+                angles: self.model.angles,
                 grab_delay: self.offset_prohibition,
                 translation: self.model.translation,
                 bones: std::array::from_fn(|i| self.model.bone(i)),

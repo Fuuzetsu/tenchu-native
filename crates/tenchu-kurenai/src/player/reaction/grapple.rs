@@ -58,7 +58,7 @@ impl Player {
         Ok(false)
     }
 
-    fn grab_released(
+    pub(in crate::player) fn grab_released(
         &mut self,
         data: &Resources,
         m: &mut Mission,

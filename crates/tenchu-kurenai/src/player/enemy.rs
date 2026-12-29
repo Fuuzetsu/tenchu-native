@@ -8,7 +8,7 @@ use super::{Actor, Control, Resources};
 use crate::{
     Stage,
     enemy::{Enemy, Roster},
-    mission::{HitEvent, Mission},
+    mission::{ActorResponse, HitEvent, Mission},
 };
 use tenchu_assets::Result;
 
@@ -17,7 +17,10 @@ impl Actor {
         if let crate::mission::ActorResponse::Unpair { reset_camera: true } = response {
             self.camera_action = 0;
         }
-        if let crate::mission::ActorResponse::Assassinate { motion, .. } = response {
+        if matches!(
+            response,
+            ActorResponse::Assassinate { .. } | ActorResponse::Paralyze { .. }
+        ) {
             for (channel, animation) in [(1, 2), (0, 0)] {
                 self.events
                     .push(tenchu_assets::kurenai::sequence::Event::AnimateShape {
@@ -25,7 +28,10 @@ impl Actor {
                         animation,
                     });
             }
-            if let Some(id) = motion {
+            if let ActorResponse::Assassinate {
+                motion: Some(id), ..
+            } = response
+            {
                 self.move_mode = id;
                 if !matches!(id, 0xa7 | 0xaf) {
                     self.stealth_shapes();
@@ -89,6 +95,10 @@ impl Roster {
             if let HitEvent::Actor(id, response) = m.hit_events[i]
                 && let Some(e) = self.by_id_mut(id)
             {
+                if matches!(response, ActorResponse::Paralyze { .. }) {
+                    e.state.behavior_time = 0;
+                    e.state.placement_flags |= 0x400;
+                }
                 e.unit.react_to(m, response);
             } else if let HitEvent::EnemyMotion(id, motion) = m.hit_events[i]
                 && let Some(e) = self.by_id_mut(id)
@@ -258,6 +268,7 @@ impl Enemy {
             0x59 => a.win_pose(data, m, timer)?,
             0x62 => a.pickup(data, m)?,
             0x63 => self.eat(data, m, timer)?,
+            0x69 => a.paralysis_victim(data, m, self.state.noise_group)?,
             _ => a.reaction_action(data, stage, control, m, timer)?,
         }
         let a = &mut self.unit;

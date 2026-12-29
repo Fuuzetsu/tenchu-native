@@ -6,6 +6,8 @@ use tenchu_kurenai::{
 };
 
 fn advance(game: &mut Campaign, ticks: usize, pressed: u16, messages: &[usize]) -> Result<()> {
+    let page = game.process.page().unwrap();
+    assert!(matches!(page, Page::Startup | Page::AutoSave));
     let mut ports = [Port::default(), Port::default()];
     ports[0].digital.pressed = pressed;
     for _ in 0..ticks {
@@ -15,7 +17,7 @@ fn advance(game: &mut Campaign, ticks: usize, pressed: u16, messages: &[usize]) 
     let Process::Menu(menu) = &game.process else {
         panic!()
     };
-    assert_eq!(menu.screen(), Page::Startup);
+    assert_eq!(menu.screen(), page);
     let art = game.art.as_ref().unwrap();
     let expected: Vec<_> = messages
         .iter()
@@ -95,6 +97,12 @@ fn kurenai_disc_startup_retry_and_continue() -> Result<()> {
     assert_eq!(game.save, saved);
     game.save.settings.music_volume = 75;
     game.action(Action::Save, 0)?;
+    game.load_art()?;
+    advance(&mut game, 52, CIRCLE, &[19])?;
+    assert_eq!(game.storage.load()?, Some(saved.clone()));
+    advance(&mut game, 1, CIRCLE, &[19, 27])?;
+    advance(&mut game, 1, 0, &[30, 27])?;
+    advance(&mut game, 1, 0, &[25])?;
     assert_eq!(game.storage.load()?.unwrap().settings.music_volume, 75);
 
     // A checksum failure is reported after the load request. Both buttons
@@ -121,10 +129,78 @@ fn kurenai_disc_startup_retry_and_continue() -> Result<()> {
     assert!(skip.at_title());
     assert_eq!(skip.save, Save::default());
     skip.action(Action::Save, 0)?;
+    assert!(skip.at_title());
     assert_eq!(fs::read(&file).unwrap(), [1, 2, 3]);
     fs::write(&file, saved.encode()).unwrap();
     skip.action(Action::Save, 0)?;
     assert_eq!(skip.storage.load()?, Some(saved));
+    fs::remove_dir_all(root).unwrap();
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_save_dialog_suspends_the_gallery_and_movies() -> Result<()> {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Rc::new(Assets::open(crate::source::open_disc(path.as_ref())?)?);
+    let root = std::env::temp_dir().join(format!("tenchu-krn-saving-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let file = root.join(CARD_FILE);
+    let mut game = Campaign::with_disc(Rc::clone(&assets), Storage::at(file.clone()), None, false)?;
+    let mut ports = [Port::default(), Port::default()];
+    game.action(Action::Gallery, 0)?;
+    game.load_art()?;
+    let gallery = game.process.page();
+    game.action(Action::Save, 0)?;
+    game.load_art()?;
+    assert_eq!(game.process.page(), Some(Page::AutoSave));
+
+    // Cancel creating a new save. The gallery keeps its position.
+    advance(&mut game, 3, 0, &[11])?;
+    let Process::Menu(menu) = &game.process else {
+        unreachable!()
+    };
+    assert_eq!(menu.fade().remaining, 2);
+    advance(&mut game, 49, 0, &[15])?;
+    advance(&mut game, 1, CROSS, &[8, 27])?;
+    advance(&mut game, 45, CIRCLE, &[8])?;
+    advance(&mut game, 1, CIRCLE, &[10, 27])?;
+    advance(&mut game, 1, CIRCLE, &[10, 27])?;
+    game.tick(&mut ports, &mut || 0)?;
+    assert_eq!(game.process.page(), gallery);
+    assert!(!file.exists());
+
+    // Lose and recover the slot during the Game Over save confirmation.
+    game.main_menu()?;
+    game.offer_save(Some(Part::Title));
+    game.load_art()?;
+    advance(&mut game, 3, 0, &[11])?;
+    let Process::Menu(menu) = &game.process else {
+        unreachable!()
+    };
+    assert!(menu.fade().finished());
+    assert_eq!(menu.fade().alpha, 0.);
+    advance(&mut game, 4, 0, &[15])?;
+    fs::create_dir(&file).unwrap();
+    advance(&mut game, 2, 0, &[12])?;
+    advance(&mut game, 1, 0, &[12, 8])?;
+    fs::remove_dir(&file).unwrap();
+    advance(&mut game, 3, 0, &[11])?;
+    advance(&mut game, 4, 0, &[15])?;
+    advance(&mut game, 46, CIRCLE, &[15, 27])?;
+    assert!(!file.exists());
+    advance(&mut game, 1, 0, &[17, 27])?;
+    assert_eq!(game.storage.load()?, Some(game.save.clone()));
+    advance(&mut game, 2, CROSS, &[5])?;
+    game.tick(&mut ports, &mut || 0)?;
+    assert_eq!(game.process.page(), Some(Page::Title));
+    assert_eq!(game.movie.as_ref().unwrap().part, Part::Title);
+
+    let mut temp = Campaign::with_disc(assets, Storage::volatile(), None, false)?;
+    temp.main_menu()?;
+    temp.action(Action::Save, 0)?;
+    assert!(temp.at_title());
+    assert!(temp.storage.load()?.is_none());
     fs::remove_dir_all(root).unwrap();
     Ok(())
 }

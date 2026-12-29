@@ -25,7 +25,7 @@ pub enum CardReply {
 impl Menu {
     pub fn card_request(&self) -> Option<CardRequest> {
         match &self.state {
-            State::Startup(card, _) => card.request,
+            State::Card(card, ..) => card.request,
             State::Options(options, _) => options.card.as_ref()?.request,
             _ => None,
         }
@@ -34,7 +34,7 @@ impl Menu {
     /// For a successful load the host first replaces the active Save.
     pub fn card_reply(&mut self, result: CardReply) {
         let card = match &mut self.state {
-            State::Startup(card, _) => Some(card),
+            State::Card(card, ..) => Some(card),
             State::Options(options, _) => options.card.as_mut(),
             _ => None,
         };
@@ -60,8 +60,8 @@ enum Step {
     SaveInput,
     Begin,
     Wait,
-    Retry,
-    RetryInput,
+    Retry(bool),
+    RetryInput(bool),
     Result,
     ResultWait,
     Done,
@@ -127,9 +127,9 @@ impl Card {
         self.step = Step::Result;
     }
 
-    fn retry(&mut self, message: u8) {
+    fn retry(&mut self, message: u8, unavailable: bool) {
         self.message = Some(message);
-        self.step = Step::Retry;
+        self.step = Step::Retry(unavailable);
     }
 
     pub(super) fn tick(&mut self, tick: &mut Tick) -> bool {
@@ -144,9 +144,9 @@ impl Card {
             self.delay = 45;
             self.step = LoadInput;
         }
-        if self.step == Retry {
+        if let Retry(unavailable) = self.step {
             self.delay = 45;
-            self.step = RetryInput;
+            self.step = RetryInput(unavailable);
         }
         if self.step == Result {
             self.delay = 180;
@@ -175,7 +175,7 @@ impl Card {
             WaitCheck => match self.reply {
                 Some(Unavailable) => {
                     self.reply = None;
-                    self.retry(if startup { 22 } else { 12 });
+                    self.retry(if startup { 22 } else { 12 }, true);
                 }
                 Some(_) => self.step = Directory,
                 None => (),
@@ -191,20 +191,28 @@ impl Card {
                 // A damaged native file still has a directory entry. At
                 // startup the checksum failure belongs to START_WAIT_LOAD.
                 Some(Damaged) if startup => self.step = Begin,
-                Some(Empty) => self.retry(18),
-                Some(Damaged) => self.retry(24),
-                _ => self.retry(if startup { 22 } else { 12 }),
+                Some(Empty) => self.retry(18, false),
+                Some(Damaged) => self.retry(24, false),
+                _ => self.retry(if startup { 22 } else { 12 }, true),
             },
             ConfirmSave => {
                 self.message = Some(if self.overwrite { 19 } else { 15 });
                 self.delay = 45;
+                self.request = Some(CardRequest::Poll);
                 self.step = SaveInput;
             }
-            SaveInput => match self.choose(tick, true) {
-                Some(true) => self.step = Begin,
-                Some(false) => self.retry(8),
-                None => (),
-            },
+            SaveInput => {
+                let choice = self.choose(tick, true);
+                if self.reply.take() == Some(Unavailable) {
+                    self.retry(12, true);
+                } else {
+                    match choice {
+                        Some(true) => self.step = Begin,
+                        Some(false) => self.retry(8, false),
+                        None => self.request = Some(CardRequest::Poll),
+                    }
+                }
+            }
             Begin => {
                 self.request = Some(if saving {
                     self.message = Some(if self.overwrite { 30 } else { 17 });
@@ -220,37 +228,33 @@ impl Card {
             Wait => match self.reply.take() {
                 Some(Complete) if saving => self.result(if self.overwrite { 25 } else { 5 }),
                 Some(Complete) => self.result(6),
-                Some(Damaged) => self.retry(24),
-                Some(Unavailable) => self.retry(if startup { 22 } else { 12 }),
-                Some(_) if startup => self.retry(4),
-                Some(_) if saving => self.retry(if self.overwrite { 1 } else { 31 }),
-                Some(_) => self.retry(32),
+                Some(Damaged) => self.retry(24, false),
+                Some(error) if saving => {
+                    self.retry(if self.overwrite { 1 } else { 31 }, error == Unavailable)
+                }
+                Some(Unavailable) => self.retry(if startup { 22 } else { 12 }, true),
+                Some(_) if startup => self.retry(4, false),
+                Some(_) => self.retry(32, false),
                 None => (),
             },
-            RetryInput if startup => {
-                let unavailable = self.message == Some(22);
-                if !unavailable {
-                    self.secondary = Some(40);
-                }
+            RetryInput(unavailable) => {
+                self.secondary = match (self.operation, self.message) {
+                    (Operation::Startup, Some(4 | 24)) => Some(40),
+                    (Operation::Save, Some(12 | 24)) => Some(8),
+                    (Operation::Load, Some(12 | 24)) => Some(7),
+                    _ => None,
+                };
+                let poll = self.message != Some(8) || !self.overwrite;
                 let changed = self
                     .reply
                     .take()
                     .is_some_and(|reply| (reply == Unavailable) != unavailable);
-                match self.choose(tick, true) {
-                    Some(true) => self.step = Done,
-                    Some(false) => self.step = Check,
-                    None if changed => self.step = Check,
-                    None => self.request = Some(CardRequest::Poll),
-                }
-            }
-            RetryInput => {
-                if matches!(self.message, Some(12 | 24)) {
-                    self.secondary = Some(if saving { 8 } else { 7 });
-                }
-                let poll = self.message != Some(8) || !self.overwrite;
                 match self.choose(tick, poll) {
+                    Some(true) if startup => self.step = Done,
                     Some(true) => self.result(if saving { 10 } else { 9 }),
                     Some(false) => self.step = Check,
+                    None if changed => self.step = Check,
+                    None if poll => self.request = Some(CardRequest::Poll),
                     None => (),
                 }
             }
@@ -267,7 +271,7 @@ impl Card {
                 }
                 return true;
             }
-            ConfirmLoad | Retry | Result => unreachable!(),
+            ConfirmLoad | Retry(_) | Result => unreachable!(),
         }
         false
     }

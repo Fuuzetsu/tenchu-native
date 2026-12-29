@@ -150,7 +150,7 @@ pub enum Action {
 }
 
 enum State {
-    Startup(card::Card, Fade),
+    Card(card::Card, Fade, Option<Box<State>>),
     Title(Box<Title>),
     Options(Options, Choice),
     Players(Players),
@@ -169,7 +169,29 @@ impl Menu {
     pub fn startup() -> Self {
         Self {
             request: Request::default(),
-            state: State::Startup(card::Card::new(card::Operation::Startup), Fade::default()),
+            state: State::Card(
+                card::Card::new(card::Operation::Startup),
+                Fade::default(),
+                None,
+            ),
+        }
+    }
+
+    /// ProMemCardSaveOpen waits for scene 10 while the gallery or destination
+    /// menu stays idle. Resume that menu after a save or confirmed cancellation.
+    pub fn begin_save(&mut self) {
+        let mut fade = Fade::default();
+        fade.start(5, 0x20000000, 0);
+        // Only ProcessGallery keeps this fade. The other callers run
+        // ProcessScreenInit immediately, forcing scEffectFadeEnd(1).
+        if !matches!(self.state, State::Gallery(_)) {
+            fade.remaining = 0;
+            fade.mode = 0x20000001;
+        }
+        let dialog = State::Card(card::Card::new(card::Operation::Save), fade, None);
+        let previous = std::mem::replace(&mut self.state, dialog);
+        if let State::Card(_, _, resume) = &mut self.state {
+            *resume = Some(Box::new(previous));
         }
     }
 
@@ -241,7 +263,8 @@ impl Menu {
 
     pub fn screen(&self) -> Screen {
         match self.state {
-            State::Startup(..) => Screen::Startup,
+            State::Card(_, _, None) => Screen::Startup,
+            State::Card(_, _, Some(_)) => Screen::AutoSave,
             State::Title(_) => Screen::Title,
             State::Players(_) => Screen::Players,
             State::Options(..) => Screen::Options,
@@ -255,7 +278,7 @@ impl Menu {
 
     pub fn fade(&self) -> &Fade {
         match &self.state {
-            State::Startup(_, fade) => fade,
+            State::Card(_, fade, _) => fade,
             State::Title(page) => &page.fade,
             State::Players(page) => &page.fade,
             State::Options(page, _) => &page.fade,
@@ -277,7 +300,7 @@ impl Menu {
         let mut out = Vec::new();
         if art.screen == self.screen() {
             match &self.state {
-                State::Startup(card, _) => card.draw(&mut out, art),
+                State::Card(card, ..) => card.draw(&mut out, art),
                 State::Title(page) => page.draw(&mut out, save, art),
                 State::Players(page) => page.draw(&mut out, art),
                 State::Options(page, _) => page.draw(&mut out, save, art),
@@ -298,9 +321,16 @@ impl Menu {
             return Err("Missing Kurenai selector art".into());
         }
         match &mut self.state {
-            State::Startup(card, _) => {
+            State::Card(card, fade, resume) => {
+                if resume.is_some() {
+                    fade.tick(false);
+                }
                 if card.tick(tick) {
-                    *self = Self::title(false);
+                    if let Some(previous) = resume.take() {
+                        self.state = *previous;
+                    } else {
+                        *self = Self::title(false);
+                    }
                 }
             }
             State::Title(page) => {

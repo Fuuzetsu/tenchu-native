@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai between-screen save confirmations (2026-12-30)
+
+`src/process/{save,game,result,option,boss_practice,survival,tutorial}.c`
+in tenchu-kurenai-decomp 8ba3a03 gate automatic saves on the option,
+progress flags and gallery release check. The argument passed to
+`MemCardGameSave(1)` does not bypass the new-file or overwrite choice
+in `src/save/save_menu.c`. The portable menu pauses the destination
+screen while the user accepts, cancels or retries. Only the gallery
+retains the five-tick fade per `src/process/initialize.c` and
+`src/graphics/fade_control.c`. The host also delays the next movie.
+Direct runs, temporary rooms and practice seeds keep their isolated
+profiles without prompting for a campaign write.
+
 ## Kurenai protagonist names (2026-12-30)
 
 The Japanese selector's left and right name quads identify player 0 as

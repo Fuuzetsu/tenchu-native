@@ -141,17 +141,10 @@ impl Storage {
         }
     }
 
-    pub fn auto_save(
-        &self,
-        save: &mut Save,
-        tables: &tenchu_assets::kurenai::save::Tables,
-    ) -> Result<bool> {
-        if !save.settings.auto_save || self.suspend_auto_save.get() {
-            return Ok(false);
-        }
-        save.game.check_gallery(tables);
-        self.write(save)?;
-        Ok(true)
+    pub fn auto_save_enabled(&self, save: &Save) -> bool {
+        matches!(self.slot, Slot::File(_))
+            && save.settings.auto_save
+            && !self.suspend_auto_save.get()
     }
 
     pub fn write(&self, save: &mut Save) -> Result<()> {

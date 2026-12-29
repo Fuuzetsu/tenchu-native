@@ -19,6 +19,7 @@ pub use round::RoundGraphics;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Screen {
     Startup,
+    AutoSave,
     Title,
     Options,
     Players,
@@ -156,7 +157,7 @@ impl<S: ReadAt> Assets<S> {
         const RESULTS: &str = "ARC/RESULTS.BIN";
         match screen {
             Screen::Title => art.read(self, GRAPHICS, 0x2b5ee0)?,
-            Screen::Startup | Screen::Options => {
+            Screen::Startup | Screen::AutoSave | Screen::Options => {
                 if screen == Screen::Options {
                     art.read(self, "ARC/OPTION.BIN", 0x2b8940)?;
                 }

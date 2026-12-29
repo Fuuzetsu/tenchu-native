@@ -150,6 +150,12 @@ The **Sight target stance** preview changes range while keeping the
 hero's current pose. Inspect a guard for distance and visibility.
 Guards check targets on their own schedule, so an alert can follow later.
 
+The Japanese startup check runs before the company logo. If loading
+fails, retry after checking storage or continue without loading. Skipping
+a damaged file leaves it protected from automatic writes. With auto-save
+enabled, confirm the new file or overwrite prompt to keep your progress.
+Quick launches, randomizer runs and network rooms skip these writes.
+
 Each campaign has its own Kurenai save file and five mid-mission state
 slots. Select a slot under **F1 → Simulation**. Loading pauses the game.
 Press F3 to resume. Regular campaign saves and savestates are separate.

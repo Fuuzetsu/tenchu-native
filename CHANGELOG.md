@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now asks for confirmation when automatic saving creates or
+  overwrites a campaign file. Players can retry or cancel a failed write.
+
 - Corrected Rin and Ayame’s names in Kurenai’s campaign details,
   practice controls and randomizer. Existing campaign slots and seeded
   character selections keep their original in-game characters.

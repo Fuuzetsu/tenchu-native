@@ -69,7 +69,7 @@ pub(super) struct Campaign {
     backup: Option<Box<Save>>,
     pub(super) coop: bool,
     process: Process,
-    company_pending: bool,
+    after_card: Option<Part>,
     movie: Option<Sequence>,
     playhouse: Option<Box<Playhouse>>,
     pub disconnected: bool,
@@ -122,7 +122,7 @@ impl Campaign {
             coop,
             save,
             process: Process::Menu(Box::new(Menu::startup())),
-            company_pending: false,
+            after_card: None,
             art: None,
             movie: None,
             playhouse: None,
@@ -224,6 +224,7 @@ impl Campaign {
             story_after_tutorial,
         }));
         self.art = None;
+        self.after_card = None;
         self.movie = None;
         self.playhouse = None;
         Ok(())
@@ -268,9 +269,22 @@ impl Campaign {
 
     pub fn intro(&mut self) {
         if self.process.page() == Some(Page::Startup) {
-            self.company_pending = true;
+            self.after_card = Some(Part::Company);
         } else {
             self.play_movie(Part::Company);
+        }
+    }
+
+    fn offer_save(&mut self, movie: Option<Part>) {
+        if self.backup.is_none() && self.storage.auto_save_enabled(&self.save) {
+            let Process::Menu(menu) = &mut self.process else {
+                unreachable!()
+            };
+            self.save.game.check_gallery(&self.tables);
+            menu.begin_save();
+            self.after_card = movie;
+        } else if let Some(part) = movie {
+            self.play_movie(part);
         }
     }
 
@@ -284,6 +298,7 @@ impl Campaign {
     }
 
     pub fn main_menu(&mut self) -> Result<()> {
+        self.after_card = None;
         self.movie = None;
         self.playhouse = None;
         self.round_dirty = false;
@@ -426,11 +441,7 @@ impl Campaign {
     fn action(&mut self, action: Action, held: u16) -> Result<()> {
         match action {
             Action::Play(request, loadout) => self.start(request, *loadout)?,
-            Action::Save => {
-                if self.backup.is_none() {
-                    self.storage.auto_save(&mut self.save, &self.tables)?;
-                }
-            }
+            Action::Save => self.offer_save(None),
             Action::Narration(episode) => self.play_movie(Part::Narration(episode)),
             Action::TitleMovie => self.play_movie(Part::Title),
             Action::Practice => self.process = Process::Menu(Box::new(Menu::practice())),
@@ -487,14 +498,14 @@ impl Campaign {
         let Process::Game(run) = &self.process else {
             unreachable!()
         };
-        if self.round_dirty && self.backup.is_none() {
-            self.storage.auto_save(&mut self.save, &self.tables)?;
-        }
-        self.round_dirty = false;
+        let save = std::mem::take(&mut self.round_dirty);
         self.random = run.world.mission.random;
         self.audio.end_world();
         self.audio.music(Music::Stop);
         self.process = Process::Menu(Box::new(Menu::round(run.request)));
+        if save {
+            self.offer_save(None);
+        }
         self.load_art()
     }
 
@@ -537,13 +548,12 @@ impl Campaign {
             }
             Exit::GameOver => {
                 self.save.game.collect(&run.world.mission);
-                if self.backup.is_none() {
-                    self.storage.auto_save(&mut self.save, &self.tables)?;
-                }
-                self.play_movie(Part::Title);
                 Process::Menu(Box::new(Menu::title(false)))
             }
         };
+        if exit == Exit::GameOver {
+            self.offer_save(Some(Part::Title));
+        }
         Ok(())
     }
 
@@ -559,24 +569,22 @@ impl Campaign {
             hero: score.hero,
             difficulty: score.difficulty,
         };
-        if self.backup.is_none() {
-            self.storage.auto_save(&mut self.save, &self.tables)?;
-        }
-        self.process = match destination {
+        let (menu, movie) = match destination {
             Destination::NextEpisode(episode) => {
                 request.episode = episode;
                 request.hero = hero(episode)?;
-                self.play_movie(Part::Preview(episode));
-                Process::Menu(Box::new(Menu::items(request, &self.save)))
+                (
+                    Menu::items(request, &self.save),
+                    Some(Part::Preview(episode)),
+                )
             }
-            Destination::ItemSelect => Process::Menu(Box::new(Menu::items(request, &self.save))),
-            Destination::MissionSelect => Process::Menu(Box::new(Menu::missions(request))),
-            Destination::PlayerSelect => Process::Menu(Box::new(Menu::players(request))),
-            Destination::TitleMovie => {
-                self.play_movie(Part::Title);
-                Process::Menu(Box::new(Menu::title(false)))
-            }
+            Destination::ItemSelect => (Menu::items(request, &self.save), None),
+            Destination::MissionSelect => (Menu::missions(request), None),
+            Destination::PlayerSelect => (Menu::players(request), None),
+            Destination::TitleMovie => (Menu::title(false), Some(Part::Title)),
         };
+        self.process = Process::Menu(Box::new(menu));
+        self.offer_save(movie);
         Ok(())
     }
 
@@ -614,7 +622,7 @@ impl Campaign {
             Process::Menu(menu) => {
                 let last = &self.save.settings;
                 let volume = (last.effects_volume, last.music_volume, last.surround);
-                let startup = menu.screen() == Page::Startup;
+                let page = menu.screen();
                 let action = menu.tick(&mut Tick {
                     save: &mut self.save,
                     tables: &self.tables,
@@ -627,11 +635,11 @@ impl Campaign {
                 })?;
                 self.storage
                     .service_card(menu, &mut self.save, self.backup.is_none());
-                if startup
-                    && menu.screen() == Page::Title
-                    && std::mem::take(&mut self.company_pending)
+                if matches!(page, Page::Startup | Page::AutoSave)
+                    && menu.screen() != page
+                    && let Some(part) = self.after_card.take()
                 {
-                    self.play_movie(Part::Company);
+                    self.play_movie(part);
                 }
                 let s = &self.save.settings;
                 if volume != (s.effects_volume, s.music_volume, s.surround) {
@@ -674,9 +682,7 @@ impl Campaign {
                 flags = m.game.flags;
                 paused = m.game.paused;
                 if let Some(tutorial) = run.world.tutorial.as_ref().filter(|t| t.finished()) {
-                    if tutorial.apply(&mut self.save.game) && self.backup.is_none() {
-                        self.storage.auto_save(&mut self.save, &self.tables)?;
-                    }
+                    let save = tutorial.apply(&mut self.save.game);
                     self.random = m.random;
                     self.audio.end_world();
                     self.audio.music(Music::Stop);
@@ -685,6 +691,9 @@ impl Campaign {
                     } else {
                         Menu::title(true)
                     }));
+                    if save {
+                        self.offer_save(None);
+                    }
                 } else if let Some(round) = run.world.round.as_deref() {
                     if round.record_ready() && run.result.is_none() {
                         let result = RoundResult::new(round, &run.world, &mut self.save)?;
@@ -826,7 +835,9 @@ mod tests {
         for _ in 0..1600 {
             p[0].digital.pressed = CIRCLE;
             c.tick(&mut p, &mut || 7).unwrap();
-            if let Process::Menu(menu) = &c.process {
+            if let Process::Menu(menu) = &c.process
+                && menu.screen() != Page::AutoSave
+            {
                 assert_eq!(menu.request.hero, Hero::Rin);
                 assert_eq!(menu.request.episode, 1);
                 break;
@@ -1020,12 +1031,15 @@ mod tests {
         assert_eq!(results.rank, Some(0));
         assert!(results.total >= 15000 && !file.exists());
         pads[0].digital.pressed = CIRCLE;
-        for _ in 0..175 {
+        let mut prompted = false;
+        for _ in 0..200 {
             c.tick(&mut pads, &mut timer)?;
+            prompted |= c.process.page() == Some(Page::AutoSave);
             if c.process.page() == Some(Page::Survival) {
                 break;
             }
         }
+        assert!(prompted);
         assert_eq!(c.process.page(), Some(Page::Survival));
         let record = Save::decode(&std::fs::read(&file).map_err(|e| e.to_string())?)?;
         assert_eq!(record.game.survival[1], c.save.game.survival[1]);

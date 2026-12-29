@@ -1,6 +1,14 @@
 use super::{Character, Combat, Hit, Item, State, Update, Vec3};
 
 impl Item {
+    pub(super) fn drop_set(&mut self, ctx: &mut Update) {
+        self.body.flags |= 4;
+        self.pickup_body(ctx.combat, true);
+        if let Some(o) = ctx.combat.object_mut(Some(self.id)) {
+            o.strike.hits[0] = Hit::None;
+        }
+    }
+
     pub(super) fn pickup_body(&mut self, combat: &mut Combat, enabled: bool) {
         if let Some(object) = combat.object_mut(Some(self.id)) {
             object.owner = self.owner;
@@ -54,8 +62,8 @@ impl Item {
     }
 
     pub(super) fn stationary(&mut self, ctx: &mut Update) {
-        *ctx.phase = ctx.phase.wrapping_add(1);
-        self.pickup_body(ctx.combat, *ctx.phase & 3 == 0);
+        let enabled = self.hit_phase(ctx);
+        self.pickup_body(ctx.combat, enabled);
         self.visible = true;
     }
 

@@ -931,3 +931,6 @@ mod placements;
 
 #[path = "hook_tests.rs"]
 mod hook;
+
+#[path = "throw_tests.rs"]
+mod throws;

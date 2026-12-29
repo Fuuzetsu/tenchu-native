@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai thrown explosives, flash and smoke (2026-12-29)
+
+Reference: user-provided tenchu-kurenai-decomp 8ba3a03, src/character/
+item_use_{throw,throw_types,support}.c and src/item/{initialize,held,
+behavior_support,direction,physics,definitions,manager_services,drop_move,
+drop_rest,object_hit,hit_registration,bomb,bomb_fuse,bomb_move,bomb_water,
+flash,flash_move,smoke,smoke_move}.c. The Rust item manager runs the
+post-movement fuse and smoke callbacks even with no presentation. Includes
+the explosive's overwritten initial vertical speed, rotating flash cylinder
+and original hit phase counter. Wind, quake, sounds, effects and messages
+are requests. Tests run individual actions on both SLPS-25384 hero rigs
+with controlled Timer 0 samples and a contact fixture.
+
 ## Kurenai grappling hook (2026-12-29)
 
 Adapted from `tenchu-kurenai-decomp` at `8ba3a03`,

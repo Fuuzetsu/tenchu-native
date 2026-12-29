@@ -96,6 +96,25 @@ pub enum HitEvent {
     Corpse(usize),
     Sound(usize, u16),
     SimpleEffect(u16),
+    Communication {
+        sender: usize,
+        kind: u8,
+        frames: i16,
+    },
+    LoopSound {
+        item: usize,
+        channel: u8,
+    },
+    ItemEffect {
+        item: usize,
+        kind: u16,
+    },
+    Blast {
+        position: Vec3,
+        wind: [f32; 3],
+        quake: [f32; 3],
+        frames: i16,
+    },
     BearDamage(usize, usize),
 }
 

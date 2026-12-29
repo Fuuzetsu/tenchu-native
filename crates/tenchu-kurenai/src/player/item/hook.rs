@@ -27,7 +27,11 @@ impl Player {
         } else {
             0x200000000000
         };
-        self.item.held = Some(m.items.held(&self.actor, &data.items, 0x2710, 7)?);
+        let id = m.items.held(&self.actor, &data.items, 0x2710, 7)?;
+        if water {
+            m.items.item_mut(id).unwrap().mode = 9;
+        }
+        self.item.held = Some(id);
         self.item.motion = if water { 0xd1 } else { 0x81 };
         self.item.saved_motion = if water { 0xd2 } else { 0x82 };
         self.model.hold(true);

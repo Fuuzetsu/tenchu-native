@@ -1,4 +1,4 @@
-use super::{DEEP_WATER, GROUND, Item, State, Update};
+use super::{DEEP_WATER, Draw, GROUND, Item, State, Update};
 use crate::{
     math::{normalized, sin_cos, wrap},
     motion::{Model, transform},
@@ -6,7 +6,7 @@ use crate::{
 use glam::Vec3;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_6, PI};
 
-fn direction(yaw: f32) -> Vec3 {
+pub(super) fn direction(yaw: f32) -> Vec3 {
     let (s, c) = sin_cos(yaw);
     normalized(Vec3::new(-s * 2., 0., -c * 2.))
 }
@@ -28,12 +28,22 @@ impl Item {
         self.detach(model, State::Release);
     }
 
-    fn hold_medicine(&mut self, ctx: &mut Update) {
+    fn bottle(&self) -> bool {
+        matches!(
+            self.code,
+            0x2711 | 0x2712 | 0x2744 | 0x274f | 0x2750 | 0x2724
+        )
+    }
+
+    pub(super) fn held(&mut self, ctx: &mut Update) {
         let c = &ctx.owner.actor;
         if self.step == 0 {
-            self.body.flags |= 0x9000;
-            self.angles.x = FRAC_PI_2;
-            self.body.position = Vec3::Y * 5.;
+            self.body.flags |= 0x1000;
+            if self.bottle() {
+                self.body.flags |= 0x8000;
+                self.angles.x = FRAC_PI_2;
+                self.body.position = Vec3::Y * 5.;
+            }
             self.step = 1;
         } else if self.user_action != c.action || c.action_flags2 & 0x1000000 != 0 {
             self.body.flags &= !0x8000;
@@ -42,6 +52,13 @@ impl Item {
             self.bounce_count = 0;
         }
         self.visible = self.body.flags & 0x8000 == 0;
+    }
+
+    pub(super) fn move_horizontal(&mut self, ctx: &Update, dropping: bool) {
+        self.body.velocity.x = self.direction.x * self.speed;
+        self.body.velocity.z = self.direction.z * self.speed;
+        self.flight_hit(ctx, dropping);
+        self.visible = true;
     }
 
     fn flight_hit(&mut self, ctx: &Update, dropping: bool) {
@@ -54,8 +71,15 @@ impl Item {
         self.state = if hit & DEEP_WATER != 0 && (dropping || hit & GROUND != 0) {
             State::Water
         } else if hit & GROUND != 0 {
-            State::Stay
-        } else if dropping {
+            if dropping
+                && (self.code == 0x2720
+                    || matches!(self.code, 0x2715 | 0x2723) && self.body.flags & 0x400 != 0)
+            {
+                State::DropStay
+            } else {
+                State::Stay
+            }
+        } else if dropping && self.code != 0x2723 {
             State::DropBound
         } else {
             State::Bound
@@ -63,42 +87,83 @@ impl Item {
         self.step = 0;
     }
 
-    fn bottle_flight(&mut self, ctx: &mut Update) {
-        let c = &ctx.owner.actor;
+    fn drop_start(&mut self, ctx: &mut Update) {
+        self.direction = direction(self.drop_facing);
+        self.gravity = 0.5;
+        self.drag = 0.06;
+        self.bounce_count = 0;
+        self.bounce_speed = -2.;
+        match self.code {
+            0x2715 if ctx.integer(10) < 3 || !matches!(self.mode, 5 | 7) => self.light_fuse(ctx),
+            0x2715 => {
+                self.body.flags |= 0x400;
+                self.bounce_count = 3;
+            }
+            0x2723 if ctx.integer(10) < 3 => {
+                self.draw = Draw::Smoke;
+                self.frames = 0;
+            }
+            0x2723 => {
+                self.body.flags |= 0x400;
+                self.bounce_speed = -2. - ctx.fraction();
+                self.bounce_count = ctx.integer(2) as i16 + 1;
+            }
+            _ => (),
+        }
+        let (speed, vertical) = match self.mode {
+            5 => (3., -8.),
+            7 => (6., -10.),
+            _ => (4., -9.),
+        };
+        self.speed = speed;
+        self.body.velocity.y = vertical - ctx.fraction();
+    }
+
+    pub(super) fn allow_owner(&mut self, ctx: &mut Update) {
+        self.body.flags &= !0x200;
+        if let Some(o) = ctx.combat.object_mut(Some(self.id)) {
+            o.attack_filter &= !2;
+        }
+    }
+
+    pub(super) fn flight(&mut self, ctx: &mut Update) {
         let dropping = matches!(self.state, State::Drop | State::DropBound);
         if self.step == 0 {
             match self.state {
-                State::Release => {
-                    self.direction = direction(wrap(c.rotation.y - 2.7925267));
+                State::Release if self.bottle() => {
+                    self.direction = direction(wrap(ctx.owner.actor.rotation.y - 2.7925267));
                     self.speed = 7.;
                     self.body.velocity.y = 8.;
                     self.gravity = 0.5;
                     self.drag = 0.;
                     self.bounce_count = 0;
                 }
-                State::Drop => {
-                    self.direction = direction(self.drop_facing);
-                    self.speed = 4.;
-                    self.body.velocity.y = -9. - ctx.fraction();
-                    self.gravity = 0.5;
-                    self.drag = 0.06;
-                    self.bounce_count = 0;
-                    self.bounce_speed = -2.;
+                State::Release => self.bomb_launch(ctx),
+                State::Drop => self.drop_start(ctx),
+                State::Knocked => {
+                    self.direction.x *= -1.;
+                    self.direction.z *= -1.;
+                    self.speed *= 0.6;
                 }
                 _ => {
-                    self.body.flags &= !0x200;
-                    self.body.reflect(&mut self.direction);
-                    if !dropping {
-                        self.speed *= 0.4;
+                    if self.code == 0x2723 {
+                        self.body.flags &= !0x200;
+                    } else {
+                        self.allow_owner(ctx);
+                        if !dropping {
+                            self.speed *= 0.4;
+                        }
                     }
+                    self.body.reflect(&mut self.direction);
                 }
             }
-            self.step = 1;
+            self.step += 1;
         }
+        let c = &ctx.owner.actor;
         let mut delta = self.direction * self.speed;
         if self.body.flags & 0x100 == 0 {
             delta = (self.body.position + delta) - c.stage_position;
-            if dropping {
+            if dropping || !self.bottle() {
                 self.body.position.x = c.stage_position.x;
                 self.body.position.z = c.stage_position.z;
             }
@@ -110,8 +175,33 @@ impl Item {
         self.visible = true;
     }
 
-    fn bottle_water(&mut self, ctx: &mut Update) {
+    pub(super) fn drop_stay(&mut self, ctx: &mut Update) {
         if self.step == 0 {
+            let count = self.bounce_count;
+            self.bounce_count -= 1;
+            if count > 0 {
+                self.speed = ctx.fraction() * 1.5 + 4.;
+                self.body.velocity.y = self.bounce_speed;
+                self.bounce_speed *= ctx.fraction() * 0.2 + 0.5;
+                self.step = 1;
+            } else {
+                self.enter(ctx.combat);
+                self.drop_set(ctx);
+                self.step = 2;
+                self.visible = true;
+                return;
+            }
+        }
+        if self.step == 1 {
+            self.move_horizontal(ctx, true);
+        } else {
+            self.stationary(ctx);
+        }
+    }
+
+    pub(super) fn sink(&mut self, ctx: &mut Update) {
+        if self.step == 0 {
+            self.draw = Draw::None;
             self.body.flags |= 0x200000;
             self.remove(ctx.combat);
             self.speed *= 0.002;
@@ -136,7 +226,7 @@ impl Item {
         self.visible = true;
     }
 
-    fn bottle_stay(&mut self, ctx: &mut Update) {
+    pub(super) fn bottle_stay(&mut self, ctx: &mut Update) {
         if self.step == 0 {
             if self.bounce_count == 0 {
                 self.bounce_speed = -4.;
@@ -188,17 +278,5 @@ impl Item {
         };
         self.visible = self.frames % interval == 0;
         self.frames = self.frames.wrapping_add(1);
-    }
-
-    pub(super) fn medicine(&mut self, ctx: &mut Update) {
-        match self.state {
-            State::Held => self.hold_medicine(ctx),
-            State::Stay => self.bottle_stay(ctx),
-            State::Water => self.bottle_water(ctx),
-            State::Bound | State::DropBound | State::Drop | State::Release => {
-                self.bottle_flight(ctx)
-            }
-            _ => unreachable!(),
-        }
     }
 }

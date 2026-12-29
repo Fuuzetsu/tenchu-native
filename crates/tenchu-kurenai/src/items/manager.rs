@@ -2,7 +2,8 @@
 //! task runs. Even the callbacks named "draw" can change collision state.
 mod hook;
 pub use hook::{Anchor, Rope};
-mod medicine;
+mod bombs;
+mod flight;
 mod pickup;
 mod placement;
 use super::physics::{Body, DEEP_WATER, GROUND};
@@ -69,10 +70,22 @@ enum State {
     Release,
     Drop,
     DropBound,
+    DropStay,
+    Knocked,
+    Explosion,
     Bound,
     Stay,
     Water,
     Kill,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+enum Draw {
+    #[default]
+    None,
+    Dummy,
+    Fuse,
+    Smoke,
 }
 
 #[derive(Debug, Default)]
@@ -82,6 +95,9 @@ pub struct Item {
     pub stored_code: i16,
     pub stored_count: i16,
     pub code: i16,
+    pub mode: u8,
+    pub aim_point: Option<Vec3>,
+    pub effect_position: Vec3,
     pub body: Body,
     pub frames: i16,
     pub speed: f32,
@@ -100,7 +116,7 @@ pub struct Item {
     gravity: f32,
     state: State,
     step: i16,
-    delete_draw: bool,
+    draw: Draw,
 }
 
 impl Manager {
@@ -172,12 +188,28 @@ struct Update<'a> {
 }
 
 impl Update<'_> {
+    fn integer(&mut self, n: i32) -> i32 {
+        self.random.integer(n, (self.timer)())
+    }
+
     fn fraction(&mut self) -> f32 {
         self.random.fraction((self.timer)())
     }
 }
 
 impl Item {
+    fn hit_phase(&self, ctx: &mut Update) -> bool {
+        *ctx.phase = ctx.phase.wrapping_add(1);
+        if *ctx.phase & 3 == 0 {
+            return true;
+        }
+        if let Some(o) = ctx.combat.object_mut(Some(self.id)) {
+            o.body = Hit::None;
+            o.strike.hits[0] = Hit::None;
+        }
+        false
+    }
+
     fn enter(&mut self, combat: &mut Combat) {
         if self.body.flags & 0x40 != 0 {
             return;
@@ -228,8 +260,14 @@ impl Item {
         match self.state {
             State::Held if self.code == 0x2710 => self.hook(ctx),
             State::HookFlight | State::HookWait | State::HookPull => self.hook(ctx),
-            State::Held | State::Release | State::Drop | State::DropBound => self.medicine(ctx),
-            State::Stay | State::Bound | State::Water if self.code != 0x2735 => self.medicine(ctx),
+            State::Held => self.held(ctx),
+            State::Release | State::Drop | State::DropBound | State::Knocked => self.flight(ctx),
+            State::Bound if self.code != 0x2735 => self.flight(ctx),
+            State::Stay if matches!(self.code, 0x2715 | 0x2720 | 0x2723) => self.bomb_stay(ctx),
+            State::Stay if self.code != 0x2735 => self.bottle_stay(ctx),
+            State::Water if self.code != 0x2735 => self.sink(ctx),
+            State::DropStay => self.drop_stay(ctx),
+            State::Explosion => self.explosion(ctx),
             State::Stationary => self.stationary(ctx),
             State::PickingUp => self.picking_up(ctx),
             State::Expiring => self.expiring(ctx),
@@ -262,7 +300,7 @@ impl Item {
                     });
                     ctx.events.push(HitEvent::Sound(self.id, 0x3e));
                     self.frames = 90;
-                    self.delete_draw = true;
+                    self.draw = Draw::Dummy;
                     self.step = 2;
                 }
                 2 if self.frames > 75 => (),
@@ -289,6 +327,22 @@ impl Item {
             }
             State::Initialize | State::MapInit | State::Kill => unreachable!(),
         }
+        match self.draw {
+            Draw::None => (),
+            Draw::Dummy => self.dummy_delete(ctx.combat, ctx.phase),
+            Draw::Fuse => self.fuse(ctx),
+            Draw::Smoke => self.smoke(ctx),
+        }
+        if self.body.flags & 0x40 != 0
+            && let Some(o) = ctx.combat.object_mut(Some(self.id))
+        {
+            o.position = self.body.position;
+            o.velocity = self.body.velocity;
+            o.radius = self.body.radius;
+            o.owner = self.owner;
+            o.item_flags = self.body.flags;
+            o.effect_position = self.effect_position;
+        }
     }
 
     fn dummy_delete(&mut self, combat: &mut Combat, phase: &mut u8) {
@@ -297,7 +351,7 @@ impl Item {
             if self.alpha <= 10.0 {
                 self.remove(combat);
                 self.body.flags |= 8;
-                self.delete_draw = false;
+                self.draw = Draw::None;
                 return;
             }
         }
@@ -396,9 +450,6 @@ impl Mission {
                     random: &mut self.random,
                     timer,
                 });
-                if item.delete_draw {
-                    item.dummy_delete(&mut self.combat, &mut manager.hit_phase);
-                }
             }
             i += 1;
         }

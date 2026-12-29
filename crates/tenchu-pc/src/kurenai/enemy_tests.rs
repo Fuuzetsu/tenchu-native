@@ -1475,3 +1475,44 @@ fn kurenai_disc_mask_and_top() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_guard_pursuit() {
+    use glam::Vec3;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    for (mode, anchor, phase, phases, buttons) in [
+        (0, 0., 50, [120, 121, 121], [0; 3]),
+        (1, 0., 50, [51; 3], [0x1000; 3]),
+        (2, -350., 50, [51; 3], [0x1000; 3]),
+        (2, 350., 50, [110, 111, 111], [0; 3]),
+        (2, -350., 71, [110, 50, 51], [0, 0, 0x1000]),
+        (1, 0., 90, [92; 3], [0x2002; 3]),
+        (1, 0., 80, [50, 51, 51], [0x4002, 0x1000, 0x1000]),
+    ] {
+        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 24, 1, 650.);
+        m.master.precaution = 17;
+        let e = roster.get_mut(1).unwrap();
+        let c = &mut e.unit.actor;
+        c.target_distance = 650.;
+        c.behavior_step = 1;
+        e.state.placement_flags = mode << 2;
+        e.state.patrol_range_squared = 10000.;
+        e.state.anchor = c.position + Vec3::Z * anchor;
+        e.state.behavior_time = phase;
+        for i in 0..3 {
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            let e = roster.get(1).unwrap();
+            assert_eq!(
+                (e.state.behavior_time, e.state.buttons),
+                (phases[i], buttons[i]),
+                "mode {mode}, phase {phase}, tick {i}"
+            );
+        }
+    }
+}

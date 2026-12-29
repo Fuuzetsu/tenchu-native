@@ -211,6 +211,15 @@ impl Enemy {
             && (target.actor.position.y - c.stage_position.y).abs() < 220.
         {
             c.behavior_step = 10;
+        } else {
+            self.pursue(
+                roster,
+                data,
+                stage,
+                m,
+                super::pursuit::Pursuit::TARGET,
+                timer,
+            );
         }
         Ok(())
     }

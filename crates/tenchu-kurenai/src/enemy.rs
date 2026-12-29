@@ -21,6 +21,7 @@ mod navigation;
 mod normal;
 mod patrol;
 mod perception;
+mod pursuit;
 mod sight;
 mod signals;
 mod tactics;

@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai pursuit around hazards and patrol limits (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03,
+`src/character/enemy_think_precaution.c`, `enemy_decision_kill_range.c`,
+`enemy_think_kill.c`, `enemy_wall_action.c`, `enemy_escape_wall.c`,
+`enemy_utility_checks.c` and `include/enemy_character.h`. Port the
+shared caution movement routine and call it from combat outside
+attack range. Reuse existing ledge, hazard, line-of-sight, wall,
+jump, turning, and wait logic. Keep the patrol anchor angle exception,
+distinct search timers, early returns and overlapping wall registers.
+
 ## Kurenai enemy masks and spinning tops (2026-12-29)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/{em05_mask,em06_top,offset_life,damage_modifiers,damage_hit,player_death}.c`,

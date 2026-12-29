@@ -30,7 +30,15 @@ impl Runtime {
         if self == Self::Kurenai {
             return match item {
                 Item::Step => "Advance one 60 Hz update, then remain paused.",
-                Item::Actor => "Select an actor by ID for inspection, camera tracking or editing.",
+                Item::Actor => {
+                    "Choose an actor by ID, or click a body in the free camera to select it."
+                }
+                Item::ClickKill => {
+                    "Click or tap an enemy body to defeat it. This can change mission objectives. Esc cancels."
+                }
+                Item::ClickTeleport => {
+                    "Click or tap a stage surface to move player one. Esc cancels."
+                }
                 Item::KillActor => {
                     "Defeat an active enemy. The death sequence runs on the next game ticks and can affect mission objectives."
                 }
@@ -722,7 +730,8 @@ impl Runtime {
                 | Textures | Exposure | Shading | Hitboxes | Collision | CollisionOnly | Events
                 | Labels | Patrols | Xray | InspectActor | Shadows | StateSlot | SaveState
                 | Target(0..=2) | PlayerPosition | CameraPosition | ActorPosition | SnapFloor
-                | Teleport | MoveActor | KillActor | RemoveActor | LoadState | RewindHistory
+                | Teleport | MoveActor | KillActor | RemoveActor | PickTeleport
+                | PickActorPosition | ClickKill | ClickTeleport | LoadState | RewindHistory
                 | RewindSpeed | Rewind => None,
                 _ => Some("This setting is unavailable in Kurenai."),
             };

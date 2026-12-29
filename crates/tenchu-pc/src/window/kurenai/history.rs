@@ -66,6 +66,7 @@ impl Session {
         self.paused = true;
         self.debug.frame_step = false;
         self.debug.photo_mode = false;
+        self.cancel_pick();
         self.debug.return_camera();
         self.reset_input();
         Ok(())

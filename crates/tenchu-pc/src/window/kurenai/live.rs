@@ -7,6 +7,8 @@ mod inspection;
 mod network;
 #[path = "panel.rs"]
 mod panel;
+#[path = "pick.rs"]
+mod pick;
 #[path = "tools.rs"]
 mod tools;
 
@@ -274,6 +276,7 @@ impl Session {
                 (start.elapsed().as_nanos() * 15734 / 1_000_000_000) as u16
             })?;
             if previous != self.campaign.generation {
+                self.cancel_pick();
                 self.clear_history();
             }
             self.record_state();
@@ -501,8 +504,11 @@ impl ApplicationHandler for Application {
             return;
         }
         let session = &mut self.session;
+        let size = [view.config.width, view.config.height];
         if let WindowEvent::Touch(t) = &event
-            && view.panel.touch(session, t)
+            && (view.panel.touch(session, t)
+                || (t.phase == winit::event::TouchPhase::Started
+                    && session.pointer(size, [t.location.x as f32, t.location.y as f32])))
         {
             return;
         }
@@ -538,11 +544,18 @@ impl ApplicationHandler for Application {
                 Ok(())
             }
             WindowEvent::MouseInput {
-                button: winit::event::MouseButton::Left | winit::event::MouseButton::Right,
+                button:
+                    button @ (winit::event::MouseButton::Left | winit::event::MouseButton::Right),
                 state,
                 ..
             } => {
-                session.debug.looking = !session.menu_active()
+                let picked = button == winit::event::MouseButton::Left
+                    && state == ElementState::Pressed
+                    && session
+                        .cursor
+                        .is_some_and(|p| session.pointer(size, [p.x as f32, p.y as f32]));
+                session.debug.looking = !picked
+                    && !session.menu_active()
                     && state == ElementState::Pressed
                     && (session.debug.camera.is_some() || session.debug.camera_actor.is_some());
                 Ok(())

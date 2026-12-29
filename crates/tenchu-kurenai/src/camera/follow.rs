@@ -13,14 +13,26 @@ const PROBE: Query = Query {
 };
 
 pub(super) fn line(stage: &super::Stage, from: Vec3, to: Vec3) -> Option<(Vec3, bool)> {
+    trace(stage, from, to, true)
+}
+
+pub(super) fn trace(
+    stage: &super::Stage,
+    from: Vec3,
+    to: Vec3,
+    stop_at_edge: bool,
+) -> Option<(Vec3, bool)> {
     let direction = to - from;
     let object = PROBE
         .search(&stage.groups, from, direction, Search::Line)
         .line;
     let end = object.map_or(to, |hit| hit.position);
     let (point, soft) = match super::Ground::new(stage).trace(from, end, Diagonal::Fixed) {
-        Trace::Miss => (end, object?.surface(&stage.groups).flags & 0x1000000 != 0),
-        Trace::Hit { position, .. } | Trace::Exit { position, .. } => (position, false),
+        Trace::Exit { position, .. } if stop_at_edge => (position, false),
+        Trace::Hit { position, .. } => (position, false),
+        Trace::Miss | Trace::Exit { .. } => {
+            (end, object?.surface(&stage.groups).flags & 0x1000000 != 0)
+        }
     };
     Some((from + normalized(direction) * point.distance(from), soft))
 }

@@ -428,7 +428,7 @@ mod tests {
                 .unwrap();
             Graphics::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
         })?;
-        assert!(g.options.split(&w));
+        super::super::pick::check_split(&w, g.options);
         let target = g.gpu.capture_target([768, 288]);
         let read = |g: &mut Graphics| -> tenchu_assets::Result<Vec<u8>> {
             g.draw(&assets, &w, &target)?;

@@ -3229,6 +3229,14 @@ pub fn rows_for(
             "16:9 shows more of the world on each side. Keeps the HUD in proportion. Title screens, movies and F8 retro view stay at 4:3.",
         ));
     }
+    if runtime == super::runtime::Runtime::Kurenai && page == Page::Actor {
+        entries.push((
+            Item::ClickTeleport,
+            "Click to teleport",
+            on(d.click_teleport),
+            "Move player one to each selected surface.",
+        ));
+    }
     if runtime == super::runtime::Runtime::Kurenai && page == Page::Graphics {
         entries.push((
             Item::Shadows,

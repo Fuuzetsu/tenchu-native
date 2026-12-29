@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai supports clicking or tapping the stage to teleport, set a
+  destination or defeat an enemy. F2 lets you click an actor to select
+  it. Actor labels and the orbit camera now use the posed body height.
+
 - Kurenai’s F1 → Teleport / actor page can move either local player
   or an active enemy, snap to a roof or terrain, and defeat or remove
   enemies. These edits can affect mission objectives.

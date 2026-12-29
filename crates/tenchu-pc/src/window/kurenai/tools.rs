@@ -95,6 +95,9 @@ impl Session {
             self.presets.open = false;
         } else if self.menu_active() {
             self.close();
+        } else if self.cancel_pick() {
+            self.notice = None;
+            self.reset_input();
         } else if self.debug.photo_mode {
             self.debug.photo_mode = false;
             self.reset_input();
@@ -202,6 +205,7 @@ impl Session {
                         if row < 5 {
                             self.controls.reserve_keyboard(players == Players::Keyboard);
                         }
+                        self.cancel_pick();
                         self.debug.return_camera();
                         self.debug.photo_mode = false;
                         self.paused = false;
@@ -449,6 +453,7 @@ impl Session {
             }
             Edit::Campaign(id) => {
                 self.campaign.switch(&mut self.panel.campaigns, id)?;
+                self.cancel_pick();
                 self.clear_history();
                 self.pads = Default::default();
                 self.paused = false;
@@ -465,6 +470,13 @@ impl Session {
                     (i as i32 + delta).rem_euclid(list.len() as i32) as usize
                 });
                 return self.apply_edit(Edit::Preset(list[index].0));
+            }
+            Edit::Change(
+                item @ (ClickKill | PickActorPosition | ClickTeleport | PickTeleport),
+                _,
+            ) => self.arm_pick(item)?,
+            Edit::Reset(ClickKill | ClickTeleport) => {
+                self.cancel_pick();
             }
             Edit::Coordinate(axis, value) => self.debug.target[axis] = value,
             Edit::Change(
@@ -660,7 +672,9 @@ impl crate::debug::inspection::Scene for tenchu_kurenai::world::World {
                 position: a.stage_position,
                 yaw: (a.rotation.y * 4096. / std::f32::consts::TAU).round() as i16,
                 health: a.life as i16,
-                height: a.height,
+                // Kurenai stores the signed Y extent from the base to
+                // the highest joint. An unposed rig can still be below it.
+                height: (-a.height).max(0.),
                 suspended: false,
             })
     }
@@ -727,13 +741,18 @@ mod tests {
         assert!(s.options().camera.is_none());
         // Orbiting a paused mission can move the view without changing the
         // game's active camera or entering free flight.
+        s.key(Key::F4, true);
+        s.advance()?;
         let actor = &s.campaign.world().unwrap().player.actor;
-        let center = actor.stage_position - Vec3::Y * actor.height * 0.6;
+        assert!(actor.height < 0.);
+        let center = actor.stage_position + Vec3::Y * actor.height * 0.6;
+        let projection = s.campaign.world().unwrap().projection();
         s.debug.selected_actor = actor.id;
         s.apply_edit(Edit::Change(Item::FollowActor, 1))?;
         s.advance()?;
         let orbit = s.debug.follow_camera.unwrap();
         assert!(s.debug.camera.is_none());
+        assert!(orbit.position.y < center.y);
         assert!(orbit.forward().dot((center - orbit.position).normalize()) > 0.9999);
         s.orbit.mouse(60., 0., &s.settings.navigation);
         s.advance()?;
@@ -749,6 +768,20 @@ mod tests {
         assert!(s.apply_edit(Edit::Change(Item::KillActor, 1)).is_err());
         s.apply_edit(Edit::Change(Item::PlayerPosition, 1))?;
         assert_eq!(s.debug.target, from);
+        s.apply_edit(Edit::Change(Item::ClickKill, 1))?;
+        assert!(s.debug.click_kill);
+        s.back();
+        assert!(!s.debug.click_kill && s.paused);
+        s.apply_edit(Edit::Change(Item::Overhead, 1))?;
+        s.apply_edit(Edit::Change(Item::PickActorPosition, 1))?;
+        assert!(s.pointer([1280, 720], [10., 360.]));
+        assert!(s.debug.pick_actor_position && !s.panel.open);
+        assert!(s.pointer([1280, 720], [640., 360.]));
+        assert!(!s.debug.pick_actor_position && s.panel.open);
+        // The overhead ray hits the roof before it reaches the player.
+        assert_eq!(s.debug.target.to_array(), [17003, -1908, -8297]);
+        s.close();
+        s.key(Key::F2, true);
         s.apply_edit(Edit::Change(Item::Hud, 1))?;
         assert!(!s.store.load()?.show_hud);
         s.key(Key::F6, true);

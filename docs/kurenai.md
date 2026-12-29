@@ -102,6 +102,12 @@ either local player or an active enemy. Defeating a guard runs the game's
 death sequence. Removing one retires the task. Both can change objectives.
 Use F6 to experiment without saving campaign progress.
 
+In the free camera, click a body to select it. **Pick point on floor**
+copies a destination and returns to the menu. **Pick teleport destination**
+moves player one once. **Click to teleport** and **Click to kill** stay on
+until you cancel with Esc. You can also tap a target on a touchscreen
+outside the touch controls. Picks use the camera in that half of the screen.
+
 Use **F1 → Camera → Follow selected actor** for a third-person orbit.
 Choose an actor, then drag or use the right stick to orbit. Controls stay
 active during play. Walls and terrain can shorten the follow distance.

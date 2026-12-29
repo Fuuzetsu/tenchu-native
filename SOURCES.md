@@ -1,5 +1,13 @@
 # Source provenance
 
+## Kurenai pointer tools (2026-12-30)
+
+Follow the shared F1 picking flow. Derive a ray from the active projector
+and letterboxed viewport for each camera. Terrain and BOH use the camera
+line test without reporting a grid exit as a hit. Character picks use
+the signed, offset cylinders from Character::write_contact and the
+current pose. Model height is a negative Y displacement from the base.
+
 ## Kurenai actor tools (2026-12-30)
 
 The port’s optional offline tools reuse Player::warp, Enemy::warp and

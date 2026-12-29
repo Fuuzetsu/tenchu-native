@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai sky and landscape (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/stage/sky_{patterns,parameters,
+grid,canopy,vectors,color,control,texture,render,landscape}.c,
+src/math/{rotation,trig_fraction,vu_projection}.c and include/ps2_hud.h.
+Read the Japanese settings and two ST04 ranges. Recreate the subdivided
+canopy and the nine-ring dome, including color rounding, the separate
+trig implementations and per-strip direction and ClipAll tests. Sky
+geometry includes the rotation and height before projection. Host
+matrix rounding and the original preliminary dome volume check have
+no GS comparison yet. Scroll layers reference GTEX slot 0. The setting
+for episode 38 selects a panorama despite lacking a slot 1 upload.
+
 ## Kurenai menu textures and title (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/scene/{menu_loaders,texture_stream,

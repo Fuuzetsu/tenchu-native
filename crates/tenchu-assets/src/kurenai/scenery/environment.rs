@@ -1,11 +1,13 @@
 use super::{
-    Assets, Darkness, Fog, Light, Material, ModelLighting, Stage,
+    Assets, Darkness, Fog, Landscape, Light, Material, ModelLighting, Sky, Stage,
     lighting::Lighting,
     shade::{Background, Shades},
 };
 use crate::{ReadAt, Result, darkness, slice, u16_le, u32_le};
 
 pub struct Environment {
+    pub sky: Option<Sky>,
+    pub landscape: Option<Landscape>,
     lighting: Lighting,
     shades: Shades,
     pub darkness: Vec<Darkness>,
@@ -115,6 +117,8 @@ impl<S: ReadAt> Assets<S> {
         // lightInitialize disables all volumes. The retail lightSetTable
         // has no darkness entries, and SetStgLightData installs lights only.
         Ok(Environment {
+            sky: self.sky(episode)?,
+            landscape: self.landscape(episode)?,
             lighting,
             shades,
             darkness: Vec::new(),

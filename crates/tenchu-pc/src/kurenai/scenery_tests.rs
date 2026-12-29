@@ -194,3 +194,83 @@ fn kurenai_disc_scenery_environment() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_scenery_sky() {
+    use glam::{Vec2, Vec3};
+    use tenchu_kurenai::{
+        player::View,
+        scenery::{SkyState, project_sky},
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut counts = [0; 3];
+    for episode in (0..=17).chain(19..=39) {
+        let stage = assets.stage(episode).unwrap();
+        let environment = assets.environment(&stage).unwrap();
+        let eye = Vec3::new(1350., 0., -5820.);
+        let target = eye + Vec3::Z;
+        let view = View {
+            eye,
+            target,
+            ..Default::default()
+        };
+        if let Some(sky) = environment.sky {
+            match sky.mesh.indices.len() / 3 {
+                728 => counts[0] += 1,
+                340 => counts[1] += 1,
+                n => panic!("unexpected sky triangle count {n}"),
+            }
+            let frame = project_sky(&sky, view, Vec2::splat(2048.), 0.);
+            assert!(!frame.indices.is_empty(), "episode {episode}");
+            for v in &frame.vertices {
+                let [x, y, z] = v.position;
+                assert_eq!(z, 1.);
+                assert_eq!((x * 16.).fract(), 0.);
+                assert_eq!((y * 16.).fract(), 0.);
+            }
+            if episode == 0 {
+                assert_eq!(sky.mesh.vertices[3].uv, [3.75; 2]);
+                assert!(
+                    sky.mesh
+                        .vertices
+                        .iter()
+                        .any(|v| v.color == [86. / 128., 1., 1., 1.])
+                );
+                assert_eq!(sky.alpha, 0x44);
+            }
+            if episode == 3 {
+                let mut state = SkyState::default();
+                state.tick(&sky);
+                assert_eq!(state.layers(&sky)[1], Some([1., 1., 0.0005, 0.5]));
+                assert_eq!(sky.alpha, 0x48);
+            }
+            if episode == 5 {
+                assert!(!sky.visible([3350., 0., -5820.]));
+                assert!(sky.visible([3349., 0., -5820.]));
+                assert_eq!(sky.mesh.vertices[640].position, [0., -494., 0.]);
+                assert_eq!(sky.mesh.vertices[640].uv, [8. / 256., 0.]);
+            }
+        }
+        if let Some(land) = environment.landscape {
+            counts[2] += 1;
+            let quads: Vec<_> = land.quads(eye.into(), target.into(), 2048.).collect();
+            assert!(quads.iter().all(|q| q.slot == 1));
+            if episode == 1 {
+                assert_eq!(quads[0].rect, [0., 92., 500., 284.]);
+                assert!(!land.visible(eye.into(), 0., 3));
+                assert!(land.visible(eye.into(), 0., 4));
+            }
+            if episode == 11 {
+                assert!(!land.visible(eye.into(), 1.56, 0));
+                assert!(land.visible(eye.into(), std::f32::consts::FRAC_PI_2, 0));
+            }
+            if episode == 12 {
+                assert!(!land.visible(eye.into(), 0., 0));
+                assert!(land.visible([0., -590., 0.], 0., 0));
+            }
+        }
+    }
+    assert_eq!(counts, [27, 6, 21]);
+}

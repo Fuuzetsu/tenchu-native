@@ -1,5 +1,5 @@
 use super::Assets;
-use crate::{ReadAt, Result, darkness::texture, pixels::Image, u16_le, u32_le};
+use crate::{ReadAt, Result, kurenai::ui, pixels::Image, u16_le, u32_le};
 
 pub struct SceneTexture {
     pub page: u16,
@@ -12,22 +12,7 @@ pub struct SceneTexture {
 
 impl SceneTexture {
     fn decode(data: &[u8], slot: i32, alpha: u32) -> Result<Self> {
-        if u16_le(data, 26)? != 5 {
-            return Err("Unsupported Kurenai scene texture format".into());
-        }
-        let mut image = texture::ps2(data)?;
-        match alpha {
-            0 => {
-                // k2texAlphaSet clears opaque black entries.
-                for pixel in image.rgba.chunks_exact_mut(4) {
-                    if pixel[..3] == [0; 3] {
-                        pixel[3] = 0;
-                    }
-                }
-            }
-            3 => (),
-            _ => return Err(format!("Unsupported Kurenai scene alpha mode {alpha}")),
-        }
+        let image = ui::texture(data, alpha)?;
         Ok(Self {
             page: u16_le(data, 24)?,
             id: u16_le(data, 30)?,

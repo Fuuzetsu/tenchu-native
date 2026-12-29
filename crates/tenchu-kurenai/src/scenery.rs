@@ -2,6 +2,9 @@
 //! never consumes gameplay randomness.
 use tenchu_assets::kurenai::scenery::{Environment, Fog, Light};
 
+mod sky;
+pub use sky::{SkyState, project_sky};
+
 #[derive(Clone, Debug)]
 pub struct Flicker {
     slots: [Flame; 102],

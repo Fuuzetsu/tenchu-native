@@ -60,7 +60,10 @@ impl Patrol {
     }
 
     pub fn nearest(&self, row: &Placement, position: Vec3, master: &Master) -> Result<u16> {
-        let route = self.route(row)?;
+        Self::nearest_point(self.route(row)?, position, master)
+    }
+
+    pub(super) fn nearest_point(route: &Route, position: Vec3, master: &Master) -> Result<u16> {
         let mut best = 3.40282e38;
         let mut nearest = 0;
         for (i, cmd) in route.commands.iter().enumerate() {
@@ -82,6 +85,34 @@ impl Patrol {
             }
         }
         Err("Unterminated Kurenai nearest patrol search".into())
+    }
+
+    pub(super) fn set_destination(&mut self, cmd: Command, yaw: f32, goal: &mut Vec3) {
+        match cmd.code {
+            3 | 4 => {
+                self.heading = wrap(yaw + if cmd.code == 3 { FRAC_PI_2 } else { -FRAC_PI_2 });
+                self.set_turn(cmd.code == 3);
+                self.frames = cmd.frames;
+            }
+            5 | 11 => {
+                if cmd.code == 5 {
+                    self.probe = 0;
+                }
+                goal.x = 10. * f32::from(cmd.x);
+                goal.z = 10. * f32::from(cmd.z);
+                self.frames = cmd.frames;
+            }
+            8 => {
+                self.heading = wrap(f32::from(cmd.angle) * 0.017453292);
+                self.set_turn(if cmd.option == 0 {
+                    wrap(self.heading - yaw) > 0.0
+                } else {
+                    cmd.option & 1 == 0
+                });
+                self.frames = cmd.frames;
+            }
+            _ => (),
+        }
     }
 
     fn set_turn(&mut self, positive: bool) {
@@ -194,35 +225,18 @@ impl Enemy {
                     p.counter = 0;
                     c.step = 0;
                 }
-                3 | 4 => {
-                    p.heading = wrap(
-                        c.rotation.y
-                            + if p.command == 3 {
-                                FRAC_PI_2
-                            } else {
-                                -FRAC_PI_2
-                            },
+                3..=5 | 8 | 11 => {
+                    p.set_destination(
+                        Command {
+                            code: p.command,
+                            ..cmd
+                        },
+                        c.rotation.y,
+                        &mut s.goal,
                     );
-                    p.set_turn(p.command == 3);
-                    p.frames = cmd.frames;
-                }
-                5 | 11 => {
-                    if p.command == 5 {
-                        p.probe = 0;
+                    if matches!(p.command, 5 | 11) {
+                        p.wall_step = 0;
                     }
-                    s.goal.x = 10. * f32::from(cmd.x);
-                    s.goal.z = 10. * f32::from(cmd.z);
-                    p.frames = cmd.frames;
-                    p.wall_step = 0;
-                }
-                8 => {
-                    p.heading = wrap(f32::from(cmd.angle) * 0.017453292);
-                    p.set_turn(if cmd.option == 0 {
-                        wrap(p.heading - c.rotation.y) > 0.0
-                    } else {
-                        cmd.option & 1 == 0
-                    });
-                    p.frames = cmd.frames;
                 }
                 12 | 13 | 15 | 19..=22 => p.frames = 0,
                 16 | 18 | 38 | 39 => {

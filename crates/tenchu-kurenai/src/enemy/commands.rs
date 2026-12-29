@@ -20,7 +20,7 @@ impl Patrol {
         n < 0
     }
 
-    fn turn_buttons(&self, yaw: f32, speed: f32) -> Option<u32> {
+    pub(super) fn turn_buttons(&self, yaw: f32, speed: f32) -> Option<u32> {
         let remaining = wrap(self.heading - yaw);
         if self.flags & 1 != 0 {
             if remaining < 0. || wrap(self.heading - wrap(yaw + 0.66 * speed)) >= 0. {
@@ -95,6 +95,7 @@ impl Enemy {
                         self.state.placement_flags |= 0x400;
                         match c.guard.mode {
                             44 => self.reset_behavior(15),
+                            45 => self.tail_normal(roster, data, stage, player, m, timer)?,
                             1..=16 | 46 => self.boss_normal(roster, data, player, m)?,
                             17..=43 | 47..=54 => {
                                 self.normal(roster, data, stage, player, m, timer)?
@@ -104,6 +105,9 @@ impl Enemy {
                     }
                     2 | 3 => self.lured(roster, data, stage, player, m, timer)?,
                     4 => self.watch_fireworks(data, m)?,
+                    5..=14 | 17 if c.guard.mode == 45 => {
+                        self.tail_reaction(roster, data, stage, player, m, timer)?
+                    }
                     5..=13 if c.guard.mode == 44 => self.reset_behavior(15),
                     15 | 16 => self.follow(data, stage, &player.actor, m, timer),
                     5..=14 | 17 if c.guard.mode == 54 => c.behavior_state = 1,

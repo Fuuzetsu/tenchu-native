@@ -59,7 +59,12 @@ impl Enemy {
     ) -> Result<bool> {
         let c = &self.unit.actor;
         let boss = c.behavior_state != 14 && self.boss_search();
+        let tail = c.guard.mode == 45;
         if c.flags & 0x81000000 != 0 {
+            if tail {
+                self.spotted(roster, data, player, m, true)?;
+                return Ok(true);
+            }
             if self.claim_chase(roster, m) {
                 self.unit.voice(data, m, 10, timer);
                 m.alert(data, &mut self.unit.actor, 17, 5)?;
@@ -91,13 +96,16 @@ impl Enemy {
             return Ok(true);
         }
         let state = self.unit.actor.behavior_state;
-        if can_redirect
+        if (tail || can_redirect)
             && let Some(noise) = self.noise(m)
             && (state != 8 || self.state.investigation_frames == 0)
         {
             self.notify(data, m, 8, 0)?;
             self.unit.actor.flags |= 0x100;
             self.state.goal = noise.position;
+            if tail {
+                self.state.investigation_frames = 10;
+            }
             return Ok(true);
         }
         if m.master.precaution < 8 {

@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai tailing mission (2026-12-29)
+
+Added the three separate mission patrol tables at g_pBs00PT_Root
+(0x36ffc8) in SLPS-25384. Ported route handling, normal movement,
+sight, noises and failure responses from tenchu-kurenai-decomp 8ba3a03
+src/character/bs00_patrol.c and bs00_patrol_{setup,normal,status,field,
+responses,routes}.c. Reused the ordinary patrol geometry and turn checks.
+Disc fixtures exercise the three nearest searches, separate cursors,
+immediate branches and detection. Mission scripting is separate.
+
 ## Kurenai civilian AI (2026-12-29)
 
 Adapted tenchu-kurenai-decomp 8ba3a03 src/character/npc_{normal,alarm,

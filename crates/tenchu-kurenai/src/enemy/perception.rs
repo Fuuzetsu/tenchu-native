@@ -23,7 +23,7 @@ impl Enemy {
         }
     }
 
-    fn spotted(
+    pub(super) fn spotted(
         &mut self,
         roster: &Roster,
         data: &Resources,
@@ -58,14 +58,9 @@ impl Enemy {
             54 => return Ok(()),
             45 if cmd == 29 => return Ok(()),
             45 => {
-                if c.flags & 0x81000000 != 0 {
-                    self.spotted(roster, data, player, m, true)?;
-                } else if m.master.precaution > 7 {
-                    self.notify(data, m, 9, 1)?;
-                } else if !self.evidence(roster, data, stage, m)? {
-                    return Ok(());
+                if self.tail_status(roster, data, stage, player, m)? {
+                    self.state.buttons = 0;
                 }
-                self.state.buttons = 0;
                 return Ok(());
             }
             _ => (),

@@ -1988,3 +1988,96 @@ fn kurenai_disc_civilian_escape() {
     assert!(m.hit_events.contains(&HitEvent::Shape(id)));
     assert_eq!(calls, 3);
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_tail_routes() {
+    use glam::Vec3;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(3).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    for (pattern, length, nearest, branch, dest) in
+        [(0, 68, 2, 67, 65), (1, 72, 4, 71, 67), (2, 87, 5, 2, 7)]
+    {
+        let mut layout = assets.enemy_layout(3, pattern).unwrap();
+        let route = layout.tail_route.as_ref().unwrap();
+        assert_eq!(route.declared, length);
+        let point = route.commands[nearest];
+        let position = Vec3::new(10. * f32::from(point.x), -1000., 10. * f32::from(point.z));
+        layout.initial = 1;
+        layout.placements[0].position = position.extend(1.).into();
+        data.load_enemies(&assets, &layout).unwrap();
+        let mut p = Player::new(&data, stage.start).unwrap();
+        p.actor.position = position + Vec3::Z * 250.;
+        p.actor.stage_position = p.actor.position;
+        let mut m = Mission::new(3, 1);
+        m.register_player(&mut p.actor);
+        let mut roster = Roster::make(layout, &mut m, &mut || 0).unwrap();
+        for _ in 0..2 {
+            roster
+                .initialize(&data, &stage, &mut m, |_| true, &mut || 0)
+                .unwrap();
+        }
+        let e = roster.get_mut(0).unwrap();
+        e.unit.actor.flags |= 0x8000;
+        e.unit.actor.behavior_state = 13;
+        e.unit.actor.change_action(1);
+        e.state.patrol.index = 17;
+        m.master.precaution = 13;
+        m.game.judgment = 1;
+        m.total_count = 1;
+        for _ in 0..2 {
+            roster
+                .tick_enemy(0, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+        }
+        let e = roster.get_mut(0).unwrap();
+        assert_eq!(
+            (
+                e.state.mission_index,
+                e.state.mission_command,
+                e.state.patrol.frames
+            ),
+            (nearest as u16, 5, 0)
+        );
+        assert_eq!(e.state.patrol.index, 17);
+        e.state.mission_index = branch;
+        e.state.patrol.flags &= 0x7fffffff;
+        let mut calls = 0;
+        roster
+            .tick_enemy(0, &data, &stage, &mut p, &mut m, &mut || {
+                calls += 1;
+                0
+            })
+            .unwrap();
+        let e = roster.get_mut(0).unwrap();
+        assert_eq!(
+            (e.state.mission_index, e.state.patrol.index, calls),
+            (dest, 17, 2)
+        );
+        if pattern == 2 {
+            assert_eq!(
+                (e.state.goal.x, e.state.goal.z, e.state.buttons),
+                (6600., -10430., 0x1000)
+            );
+        }
+        e.unit.actor.flags |= 0x80000000;
+        roster
+            .tick_enemy(0, &data, &stage, &mut p, &mut m, &mut || 0)
+            .unwrap();
+        let e = roster.get(0).unwrap();
+        assert_eq!(
+            (
+                e.unit.actor.behavior_state,
+                e.state.buttons,
+                m.game.special_end
+            ),
+            (17, 0, false)
+        );
+        roster
+            .tick_enemy(0, &data, &stage, &mut p, &mut m, &mut || 0)
+            .unwrap();
+        assert!(m.game.special_end);
+    }
+}

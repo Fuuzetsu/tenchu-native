@@ -29,6 +29,7 @@ mod semimaru;
 mod sight;
 mod signals;
 mod tactics;
+mod tail;
 mod talk;
 pub use talk::Talk;
 mod walking;
@@ -56,6 +57,8 @@ pub struct State {
     pub patrol_range_squared: f32,
     pub anchor: Vec3,
     pub patrol: Patrol,
+    pub mission_index: u16,
+    pub mission_command: u16,
     /// Shared with the wall heading during a chase.
     pub alert_range: f32,
     pub chase_wait: i32,

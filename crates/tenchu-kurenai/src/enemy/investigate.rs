@@ -274,13 +274,16 @@ impl Enemy {
             self.state.buttons = 0x200;
             return Ok(());
         }
+        let tail = self.unit.actor.guard.mode == 45;
         if self.unit.actor.behavior_step == 0 {
             self.unit.voice(data, m, 1, timer);
             let timing = m.timing(data)?;
             self.unit.actor.item_evasion_cooldown = i32::from(timing.wait);
-            self.state.patrol.counter = 0;
+            if !tail {
+                self.state.patrol.counter = 0;
+                self.state.patrol.wall_attempts = 0;
+            }
             self.state.investigation_frames = timing.confirm;
-            self.state.patrol.wall_attempts = 0;
             self.state.patrol.probe = 0;
             self.unit.actor.behavior_step = 1;
         }
@@ -292,14 +295,22 @@ impl Enemy {
             .actor
             .position;
         if c.behavior_step == 1 {
-            if c.target_distance < def.sight_range * 0.66 || c.item_evasion_cooldown < 1 {
+            if c.target_distance < def.sight_range * 0.66
+                || c.item_evasion_cooldown < i32::from(!tail)
+            {
                 c.flags |= 0x80000000;
                 c.behavior_step = 2;
             }
         } else if matches!(c.behavior_step, 2 | 3) {
             c.flags |= 0x80000000;
             if self.state.investigation_frames <= 0 || c.behavior_step == 3 {
+                if tail {
+                    self.unit.actor.behavior_step = 3;
+                }
                 self.look_position(t, 0.1);
+                if tail && self.unit.actor.flags & 0x30000 != 0 {
+                    return Ok(());
+                }
                 self.unit.voice(data, m, 8, timer);
                 let c = &mut self.unit.actor;
                 c.behavior_state = 17;
@@ -317,12 +328,12 @@ impl Enemy {
         if c.item_evasion_cooldown > 0 && m.difficulty > 0 {
             c.item_evasion_cooldown -= 1;
         }
-        if c.flags & 0x80000000 != 0 {
+        if !tail && c.flags & 0x80000000 != 0 {
             let d = c.position - t;
             self.turn_toward(wrap(d.x.atan2(d.z)), def.turn);
             self.sighting_move(stage, m);
         }
-        if !self.change_status(roster, data, stage, player, m)? {
+        if tail || !self.change_status(roster, data, stage, player, m)? {
             if self.unit.actor.flags & 0x80000000 != 0 {
                 self.look_position(t, 0.1);
             } else {

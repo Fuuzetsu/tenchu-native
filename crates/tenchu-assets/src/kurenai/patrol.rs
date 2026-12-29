@@ -4,6 +4,7 @@ use crate::{ReadAt, Result, darkness::float, i16_le, u16_le, u32_le};
 
 #[derive(Debug, Default)]
 pub struct Layout {
+    pub tail_route: Option<Route>,
     pub talk: Option<Conversation>,
     pub initial: usize,
     pub placements: Vec<Placement>,
@@ -101,6 +102,31 @@ impl<S: ReadAt> Assets<S> {
         })
     }
 
+    fn route(&self, route: usize) -> Result<Route> {
+        let mut commands = self
+            .object(route, 20)?
+            .map(Command::parse)
+            .collect::<Result<Vec<_>>>()?;
+        let declared = commands.len();
+        // PatrolPosNearCheck follows the end flag even beyond the last
+        // declared command. Seven arrays reach other ELF data this way.
+        if !commands.iter().any(|c| c.flags & 2 != 0) {
+            loop {
+                let row = self.table(route + 20 * commands.len(), 20)?;
+                let command = Command::parse(row)?;
+                commands.push(command);
+                if command.flags & 2 != 0 {
+                    break;
+                }
+            }
+        }
+        Ok(Route {
+            address: route as u32,
+            declared,
+            commands,
+        })
+    }
+
     fn routes(&self, address: usize) -> Result<Vec<Route>> {
         let mut routes = Vec::new();
         if address != 0 {
@@ -109,28 +135,7 @@ impl<S: ReadAt> Assets<S> {
                 if route == 0 {
                     break;
                 }
-                let mut commands = self
-                    .object(route, 20)?
-                    .map(Command::parse)
-                    .collect::<Result<Vec<_>>>()?;
-                let declared = commands.len();
-                // PatrolPosNearCheck follows the end flag even beyond the last
-                // declared command. Seven arrays reach other ELF data this way.
-                if !commands.iter().any(|c| c.flags & 2 != 0) {
-                    loop {
-                        let row = self.table(route + 20 * commands.len(), 20)?;
-                        let command = Command::parse(row)?;
-                        commands.push(command);
-                        if command.flags & 2 != 0 {
-                            break;
-                        }
-                    }
-                }
-                routes.push(Route {
-                    address: route as u32,
-                    declared,
-                    commands,
-                });
+                routes.push(self.route(route)?);
             }
         }
         Ok(routes)
@@ -202,7 +207,13 @@ impl<S: ReadAt> Assets<S> {
                 .map(|row| self.placement(row))
                 .collect::<Result<_>>()?
         };
+        let tail_route = if placements.iter().any(|p| p.guard_mode == 45) {
+            Some(self.route(self.pointer(0x36ffc8 + 4 * usize::from(pattern))?)?)
+        } else {
+            None
+        };
         Ok(Layout {
+            tail_route,
             talk: self.conversation(index / 3)?,
             initial,
             placements,

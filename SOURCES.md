@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai X-ray callbacks (2026-12-30)
+
+The eight layouts reachable from `createXrayDisp` follow
+`src/character/{xray,xray_base,xray_draw,xray_layers,xray_layers_draw,
+xray_motion,xray_motion_second}.c` including mask order, atlas transforms,
+per-phase motion and cue timing. Call sites follow
+`src/character/{em06_top,player_stealth_bonus,sequence_events}.c`. Host
+rendering uses slot 7 of the active disc GTEX bank. Isolated tests cover
+the legacy type fallback, all eight lifetimes, sound cues, delayed layer,
+mask and release. Disc tests exercise the pause through actual motion data.
+
 ## Kurenai stage emitters (2026-12-30)
 
 tenchu-kurenai-decomp 8ba3a03 include/{stage_resources,stage_effects}.h

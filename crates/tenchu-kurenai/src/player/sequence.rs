@@ -88,6 +88,10 @@ impl Player {
                     mission.stealth_pause(frames, matches!(command.event, Event::PauseTrim(_)));
                     self.events.push(command.event);
                 }
+                Event::Xray(kind) => {
+                    mission.xray(data, kind);
+                    self.events.push(command.event);
+                }
                 Event::CutPlayer(..) => {
                     mission.cut_player(data);
                     self.events.push(command.event);

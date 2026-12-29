@@ -159,9 +159,11 @@ impl Player {
             10 if self.motion_event & 0x40 == 0 => {
                 c.drop_step = 11;
                 match technique {
-                    0..=5 => m
-                        .hit_events
-                        .push(HitEvent::Xray([2, 1, 5, 3, 7, 6][technique as usize])),
+                    0..=5 => {
+                        let kind = [2, 1, 5, 3, 7, 6][technique as usize];
+                        m.xray(data, i16::from(kind));
+                        m.hit_events.push(HitEvent::Xray(kind));
+                    }
                     14..=19 => {
                         m.negate(c, 30);
                         self.events.push(Event::Neate(30));
@@ -184,6 +186,7 @@ impl Player {
                 }
             }
             12 => {
+                m.xray(data, 5);
                 m.hit_events.push(HitEvent::Xray(5));
                 c.drop_step = 11;
             }

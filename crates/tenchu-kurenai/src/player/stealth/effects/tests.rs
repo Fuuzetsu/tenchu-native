@@ -91,3 +91,55 @@ fn sword_strike_and_columns_have_distinct_priorities_and_pause_ownership() {
     tick(&mut m, 0);
     assert!(draw(&m).is_empty());
 }
+
+#[test]
+fn xray_cues_delays_masks_and_release() {
+    use tenchu_assets::kurenai::stealth::{Base, Tables};
+    let tables = Tables {
+        tiles: [Default::default(); 44],
+        sequences: [[-1; 4]; 25],
+        enemies: [[0; 9]; 14],
+        xray: [Base {
+            size: [64., 64.],
+            origin: [0.5, 192.5],
+            rate: 5.,
+        }; 8],
+    };
+    for (id, lifetime, cue) in [
+        (0, 50, Some((22, 0x1e))),
+        (1, 40, Some((7, 0x20))),
+        (2, 30, Some((15, 0x10))),
+        (3, 20, Some((2, 0x1f))),
+        (4, 20, Some((7, 0x10))),
+        (5, 40, None),
+        (6, 30, Some((12, 0x24))),
+        (7, 30, Some((15, 0x11))),
+        (14, 50, Some((22, 0x1e))),
+    ] {
+        let mut game = GameControl::default();
+        let mut effect = xray::Xray::new(&tables, id);
+        for frame in 1..=lifetime {
+            assert!(effect.tick(&mut game, false));
+            let mut out = Vec::new();
+            effect.draw(&mut out);
+            if let Some((_, sound)) = cue.filter(|&(at, _)| frame == at) {
+                assert_eq!(game.requests, [Request::Audio(Sound::Sound(sound))]);
+                game.requests.clear();
+            }
+            assert!(game.requests.is_empty(), "{id} at {frame}");
+            match id {
+                3 => assert_eq!(out[0].color[0], [64, 0, 0, 128]),
+                5 => {
+                    assert_eq!(out.len(), 6);
+                    assert_eq!(out[0].uv[0], [63.5, 192.5]);
+                    assert_eq!(out[3].slot(), Some(7));
+                    assert_eq!(out[5].xy[0], [0., 208.]);
+                }
+                7 => assert_eq!(out.len(), if frame > 15 { 2 } else { 1 }),
+                _ => (),
+            }
+        }
+        assert!(!effect.tick(&mut game, false));
+        assert!(!xray::Xray::new(&tables, id).tick(&mut game, true));
+    }
+}

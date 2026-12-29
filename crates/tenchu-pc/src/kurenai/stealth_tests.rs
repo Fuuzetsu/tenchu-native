@@ -346,6 +346,10 @@ fn kurenai_disc_stealth_single() {
                         assert_eq!((c.kaiden_points, m.score.extra_stealth), (2, 5));
                     }
                 }
+                if m.hit_events.iter().any(|e| matches!(e, HitEvent::Xray(_))) {
+                    assert!(m.game.player_pauses > 0);
+                    assert!(m.game.timer_stopped);
+                }
                 effect |= match hero {
                     Hero::Ayame => m
                         .hit_events

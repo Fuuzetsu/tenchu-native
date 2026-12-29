@@ -12,6 +12,7 @@ pub(super) enum Cut {
         tile: i16,
     },
     Ranbu(Box<super::ranbu::Ranbu>),
+    Xray(Box<super::xray::Xray>),
     Slash(i16),
     Vertical(i16),
 }
@@ -42,6 +43,7 @@ impl Cut {
     ) -> bool {
         let (frames, cue) = match self {
             Self::Ranbu(r) => return r.tick(game, released, effects),
+            Self::Xray(x) => return x.tick(game, released),
             Self::Enemy { .. } if held => return false,
             Self::Enemy { frames, .. } => (frames, None),
             Self::Slash(f) => (f, Some((19, 0x1f))),
@@ -63,6 +65,7 @@ impl Cut {
         plate(out, [0, 0, 0, 255], Blend::Alpha);
         match *self {
             Self::Ranbu(ref r) => r.draw(index, out),
+            Self::Xray(ref x) => x.draw(out),
             Self::Enemy { x, y, tile, .. } => {
                 let size = if tile == 0 { 64 } else { 128 };
                 out.push(sprite(

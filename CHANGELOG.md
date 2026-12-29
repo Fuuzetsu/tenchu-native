@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now shows all eight X-ray cut-ins with their timed sound cues
+  and respects the blood setting.
+
 - Kurenai displays Ranbu portraits and action effects. Foot contact
   now produces dust and splashes according to terrain and water depth.
 

@@ -46,6 +46,7 @@ impl Player {
                 self.actor.status_delay = self.actor.status_delay.wrapping_sub(1);
                 if self.actor.status_delay < 0 {
                     if player {
+                        m.xray(data, 0);
                         m.hit_events.push(HitEvent::Xray(0));
                     }
                     self.actor.damage.source = self.actor.damage.owner;

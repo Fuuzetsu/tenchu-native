@@ -4,6 +4,7 @@ mod layer;
 mod name;
 mod ranbu;
 mod sparks;
+mod xray;
 use super::Stealth;
 use crate::{
     audio::Event as Sound,
@@ -102,6 +103,12 @@ impl Mission {
         self.game.freeze(self.pause_allowed());
         self.stealth.presentation.hidden = true;
         self.stealth.presentation.cuts.insert(0, cut);
+    }
+
+    pub(crate) fn xray(&mut self, data: &Resources, kind: i16) {
+        if kind != 3 || !self.particles.no_blood {
+            self.start_cut(Cut::Xray(Box::new(xray::Xray::new(&data.stealth, kind))));
+        }
     }
 
     pub(crate) fn cut_player(&mut self, data: &Resources) {

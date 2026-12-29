@@ -692,3 +692,172 @@ fn kurenai_disc_prologic_pitch_precedes_weapon_highlights() -> tenchu_assets::Re
     assert_ne!(audible, quiet);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_mouse_loop_uses_pre_move_pose() -> tenchu_assets::Result<()> {
+    use tenchu_assets::kurenai::player::Hero;
+    use tenchu_kurenai::{
+        audio::Audio,
+        input::{Pad, Port, TRIANGLE},
+        items::Rack,
+        mission::{GameMode, HitEvent, Mission},
+        player::Control,
+        world::World,
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut mission = Mission::new(0, 1);
+    mission.mode = GameMode::Direct;
+    let mut w = World::load(
+        &assets,
+        Hero::Rin,
+        0,
+        mission,
+        0,
+        &Rack::from_save([-1; 100]),
+    )?;
+    let mut port = Port::default();
+    for _ in 0..8 {
+        w.tick(&port, Control::default(), &mut || 0)?;
+    }
+    w.player.actor.inventory = Default::default();
+    assert!(w.player.actor.inventory.add(0x2736, 1));
+    let mut audio = Audio::load(&assets)?;
+    audio.begin_world(&assets, &w)?;
+    let mut steps = 0;
+    let mut voice = 0;
+    let mut idle = 0;
+    for tick in 0..50 {
+        port.update(Pad {
+            buttons: TRIANGLE,
+            left: if (35..42).contains(&tick) {
+                [127, 254]
+            } else {
+                [127, 127]
+            },
+            ..Default::default()
+        });
+        let mouse = |w: &World| {
+            w.mission
+                .items
+                .items
+                .iter()
+                .find(|item| item.code == 0x2736)
+                .map(|item| item.body.position)
+        };
+        let before = mouse(&w);
+        let pause = audio.tick_world(
+            &assets,
+            &mut w,
+            [&port; 2],
+            [Control::default(); 2],
+            &mut || 0,
+        )?;
+        let motor = audio.item_loops().find(|s| s.channel == 3);
+        let request = w.mission.hit_events.iter().find_map(|event| match *event {
+            HitEvent::LoopSound {
+                channel: 3,
+                position,
+                ..
+            } => Some(position),
+            _ => None,
+        });
+        if let Some(point) = request {
+            let source = motor.unwrap();
+            assert_eq!(source.sound, 0x45);
+            assert_eq!(Some(point), mouse(&w));
+            assert_ne!(Some(point), before);
+            if steps == 0 {
+                // The mouse requests channel 3 after moving. Its first
+                // point is captured directly by K2SE_GObjLoopSeOn.
+                voice = source.voice;
+                assert_eq!(source.position, point);
+                assert!(
+                    audio
+                        .ambient_clip(source.sound)?
+                        .frames
+                        .iter()
+                        .any(|s| *s != [0; 2])
+                );
+            } else {
+                assert_eq!(source.voice, voice);
+                assert_eq!(Some(source.position), before);
+            }
+            steps += 1;
+        } else if steps > 0 {
+            idle += 1;
+            assert_eq!(motor.is_some(), idle <= 2);
+        }
+        audio.tick_after_tasks(&assets, pause, w.mission.game.paused)?;
+    }
+    assert_eq!((steps, idle), (7, 8));
+    assert!(!audio.voice_in_use(voice));
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_item_loops_around_pause() -> tenchu_assets::Result<()> {
+    use tenchu_assets::kurenai::player::Hero;
+    use tenchu_kurenai::{
+        audio::Audio,
+        items::Rack,
+        mission::{HitEvent, Mission},
+        world::World,
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut w = World::load(
+        &assets,
+        Hero::Rin,
+        0,
+        Mission::new(0, 1),
+        0,
+        &Rack::from_save([-1; 100]),
+    )?;
+    let mut audio = Audio::load(&assets)?;
+    audio.begin_world(&assets, &w)?;
+    w.mission.game.requests.clear();
+    w.mission.hit_events.clear();
+    // BeeHouse (9150) requests a loop before LP_SE (9990) copies positions.
+    // The mouse (10000) requests its loop afterwards.
+    for channel in [4, 3] {
+        w.mission.hit_events.push(HitEvent::LoopSound {
+            item: 0x10000 + usize::from(channel),
+            channel,
+            position: w.player.actor.position,
+        });
+    }
+    audio.world(&assets, &mut w, &mut || 0)?;
+    audio.tick(&assets, false)?;
+    w.mission.hit_events.clear();
+    let voices: Vec<_> = audio.item_loops().map(|s| s.voice).collect();
+    assert_eq!(voices.len(), 2);
+    assert_ne!(voices[0], voices[1]);
+    // An event suspends both tasks. A system pause dispatches LP_SE only.
+    for (event, expected) in [
+        (true, vec![3, 4]),
+        (false, vec![3, 4]),
+        (false, vec![3]),
+        (false, vec![]),
+    ] {
+        w.mission.game.event_active = event;
+        w.mission.game.paused = !event;
+        audio.world(&assets, &mut w, &mut || 0)?;
+        assert_eq!(
+            audio.item_loops().map(|s| s.channel).collect::<Vec<_>>(),
+            expected
+        );
+        audio.tick(&assets, false)?;
+        assert!(voices.iter().all(|&v| audio.voice_in_use(v)));
+    }
+    // ProLogicLoopMain consumes the pending stops on resume.
+    w.mission.game.paused = false;
+    for _ in 0..4 {
+        audio.world(&assets, &mut w, &mut || 0)?;
+        audio.tick(&assets, false)?;
+    }
+    assert!(voices.iter().all(|&v| !audio.voice_in_use(v)));
+    Ok(())
+}

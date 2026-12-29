@@ -191,6 +191,7 @@ impl Audio {
 
 pub(crate) trait SoundTasks {
     fn issue(&mut self, mission: &mut Mission, timer: &mut dyn FnMut() -> u16) -> Result<()>;
+    fn item_loops(&mut self, mission: &Mission);
     fn finish(&mut self, world: &mut World, timer: &mut dyn FnMut() -> u16) -> Result<()>;
 }
 
@@ -203,6 +204,7 @@ struct Dispatch<'a, S> {
     eye: Vec3,
     requests: usize,
     hits: usize,
+    loops_ran: bool,
 }
 
 impl<'a, S> Dispatch<'a, S> {
@@ -218,6 +220,7 @@ impl<'a, S> Dispatch<'a, S> {
                 .map_or_else(|| world.projection().eye, |(eye, _)| eye),
             requests: 0,
             hits: 0,
+            loops_ran: false,
         }
     }
 }
@@ -243,8 +246,7 @@ fn item_position(
 
 impl<S: ReadAt> SoundTasks for Dispatch<'_, S> {
     fn issue(&mut self, mission: &mut Mission, timer: &mut dyn FnMut() -> u16) -> Result<()> {
-        let audio = &mut self.audio;
-        audio.events(
+        self.audio.events(
             self.assets,
             mission.game.requests[self.requests..].iter().copied(),
             &mut mission.random,
@@ -256,6 +258,12 @@ impl<S: ReadAt> SoundTasks for Dispatch<'_, S> {
         }
         let position = |id| item_position(&mission.items, &mission.combat, id);
         for &event in &mission.hit_events[self.hits..] {
+            // An assembled request list can also arrive via Audio::world.
+            // Only the bee swarm (4) precedes the loop task.
+            if matches!(event, HitEvent::LoopSound { channel: 0..=3, .. }) {
+                self.item_loops(mission);
+            }
+            let audio = &mut self.audio;
             match event {
                 HitEvent::Sound(actor, sound, point)
                 | HitEvent::ObjectLoop {
@@ -296,8 +304,19 @@ impl<S: ReadAt> SoundTasks for Dispatch<'_, S> {
         Ok(())
     }
 
+    fn item_loops(&mut self, mission: &Mission) {
+        if !self.loops_ran && !mission.game.event_active {
+            self.audio
+                .spatial
+                .items(&|id| item_position(&mission.items, &mission.combat, id));
+            self.loops_ran = true;
+        }
+    }
+
     fn finish(&mut self, world: &mut World, timer: &mut dyn FnMut() -> u16) -> Result<()> {
         self.issue(&mut world.mission, timer)?;
+        // Loop_SE_Run is its own pause handler when the item manager sleeps.
+        self.item_loops(&world.mission);
         let audio = &mut self.audio;
         let view = world
             .sound_view
@@ -341,12 +360,10 @@ impl<S: ReadAt> SoundTasks for Dispatch<'_, S> {
             }
             item_position(items, combat, id)
         };
-        // SeEvent and ProLogic belong to task group 3. Loop_SE_Run
-        // has a pause handler, but none of these tasks update inside events.
+        // SeEvent and ProLogic belong to task group 3.
         if mission.game.event_active {
             return Ok(());
         }
-        audio.spatial.items(&position);
         if !self.pause.paused {
             let listener = Listener {
                 position: player.actor.position + Vec3::Y * player.actor.height,

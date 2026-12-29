@@ -9,6 +9,36 @@ use crate::{
 use glam::{Mat4, Vec3};
 use std::f32::consts::{FRAC_PI_2, TAU};
 
+pub(super) const ITEM_SOUNDS: [u16; 5] = [0x3a, 0x42, 0x44, 0x45, 0x37];
+
+/// A looping item group's live source. The channel selects the shared
+/// sample and the voice identifies its current ProLogic task.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ItemEmitter {
+    pub channel: usize,
+    pub voice: u8,
+    pub sound: u16,
+    pub position: Vec3,
+}
+
+impl super::Audio {
+    pub fn item_loops(&self) -> impl Iterator<Item = ItemEmitter> {
+        self.spatial
+            .items
+            .iter()
+            .enumerate()
+            .filter_map(|(channel, entry)| {
+                let item = entry.as_ref().filter(|item| item.voice != 0)?;
+                Some(ItemEmitter {
+                    channel,
+                    voice: item.voice,
+                    sound: ITEM_SOUNDS[channel],
+                    position: item.point,
+                })
+            })
+    }
+}
+
 pub(super) struct Listener {
     pub position: Vec3,
     pub view: Mat4,
@@ -53,7 +83,7 @@ impl Listener {
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Spatial {
     tasks: Vec<Task>,
-    items: [Option<ItemLoop>; 5],
+    items: [Option<ItemLoop>; ITEM_SOUNDS.len()],
 }
 
 #[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
@@ -160,7 +190,7 @@ impl Spatial {
                 self.tasks.insert(
                     0,
                     Task {
-                        sound: [0x3a, 0x42, 0x44, 0x45, 0x37][group],
+                        sound: ITEM_SOUNDS[group],
                         point,
                         voice,
                         looping: Some(Loop::Item(group)),
@@ -182,6 +212,16 @@ impl Spatial {
         for group in &mut self.items {
             let Some(current) = group else { continue };
             if current.idle_frames == 3 {
+                // K2SE_LoopSeOff sets the stop byte on the current task.
+                // The item manager can request this channel again later
+                // on the same field, before ProLogicLoopMain runs.
+                if let Some(task) = self
+                    .tasks
+                    .iter_mut()
+                    .find(|t| t.voice == current.voice && t.looping.is_some())
+                {
+                    task.looping = Some(Loop::Stopping);
+                }
                 *group = None;
             } else {
                 current.point = positions(current.nearest).unwrap_or(current.point);

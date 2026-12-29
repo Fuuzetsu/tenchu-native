@@ -1,5 +1,21 @@
 # Source provenance
 
+## Kurenai item loop timing and sound inspection (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/item/{loop_sound,bee_setup,
+bee_house,manager,mechanical_mouse}.c, src/task/dispatch.c and
+src/sound/{spatial_requests,spatial_control,spatial_initialize,spatial_update}.c.
+BeeHouse runs at priority 9150, Loop_SE_Run at 9990 and the item manager
+at 10000. Capture the initial position at the request and update it at
+9990 on subsequent ticks, including the two idle fields before a mouse
+motor stops. The loop callback remains installed as its own pause handler.
+ProLogicLoopMain consumes the stop flag after a system pause.
+
+The Japanese disc fixtures use the moving 0x2736 mouse, a paired bee
+and motor request across both pause gates and an independent preview
+from the resident SOUND/SE_CM.KVB. F1 Sound triggers expose each active
+item loop's channel, common sample number, voice and copied position.
+
 ## Kurenai framebuffer sampling order (2026-12-30)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/system/frame.c,

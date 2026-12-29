@@ -48,6 +48,15 @@ impl Sounds {
                 ));
             }
         }
+        let loops: Vec<_> = audio
+            .item_loops()
+            .filter_map(|s| {
+                let [x, y] = b.project(s.position)?;
+                let center = rect.min + rect.size() * egui::vec2(x, y);
+                let label = format!("Loop {} · SE {} · voice {}", s.channel, s.sound, s.voice);
+                Some((center, label, s.sound, audio.voice_in_use(s.voice)))
+            })
+            .collect();
         let points = audio.emitters().filter_map(|(source, active)| {
             let p = Vec3::from(source.position);
             let color = if active {
@@ -70,7 +79,7 @@ impl Sounds {
             rect,
             ctx.pixels_per_point(),
             &mut self.markers,
-            points,
+            points.chain(loops),
         );
     }
 
@@ -105,6 +114,69 @@ mod tests {
     };
     use glam::Mat4;
     use tenchu_assets::Result;
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_item_loop_preview_uses_common_bank() -> Result<()> {
+        use tenchu_assets::kurenai::{audio::Bank, player::Hero};
+        use tenchu_kurenai::{
+            items::Rack,
+            mission::{HitEvent, Mission},
+        };
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let disc = Disc::open(crate::source::open_disc(path.as_ref())?)?;
+        let mut world = World::load(
+            &disc,
+            Hero::Rin,
+            0,
+            Mission::new(0, 1),
+            0,
+            &Rack::from_save([-1; 100]),
+        )?;
+        let mut audio = Audio::load(&disc)?;
+        audio.begin_world(&disc, &world)?;
+        world.mission.game.requests.clear();
+        let position = world.player.actor.position;
+        world.mission.hit_events.push(HitEvent::LoopSound {
+            item: 0x10000,
+            channel: 3,
+            position,
+        });
+        audio.world(&disc, &mut world, &mut || 0)?;
+        let motor = audio.item_loops().next().unwrap();
+        let (out, rx) = Output::recording();
+        let mut pcm = Pcm::connect(out);
+        pcm.configure(PcmMode::Paused, 100);
+        let mut sounds = Sounds::default();
+        let ctx = egui::Context::default();
+        let _ = ctx.run(Default::default(), |ctx| {
+            sounds.begin_frame(Some(&pcm), 0, true);
+            let matrix = Mat4::from_translation(0.5 * Vec3::Z) * Mat4::from_translation(-position);
+            let mut builder = Builder::new(matrix, 4. / 3., true);
+            let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400., 300.));
+            sounds.draw(ctx, rect, &mut builder, &audio, &world);
+        });
+        assert_eq!(
+            sounds.preview([200., 150.], &audio, Some(&pcm)),
+            Some("Previewing sound 69".into())
+        );
+        let clip = rx
+            .try_iter()
+            .find_map(|c| match c {
+                Command::Clip(clip, _, _, true) => Some(clip),
+                _ => None,
+            })
+            .unwrap();
+        let common = disc.sound_bank(Bank::Common)?;
+        assert!(
+            clip.frames
+                .iter()
+                .copied()
+                .eq(common.samples[68].frames.iter().map(|&s| [s; 2]))
+        );
+        assert_eq!(audio.item_loops().next(), Some(motor));
+        Ok(())
+    }
 
     #[test]
     #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]

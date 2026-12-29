@@ -620,6 +620,12 @@ impl World {
                     play.screen.tick_layers(play.cut, m.game.cutscene_status);
                 }
                 if matches!(phase, Phase::Objects | Phase::Running) {
+                    // The 9150 bee request precedes Loop_SE_Run (9990).
+                    // Ordinary item movement and requests follow it at 10000.
+                    if let Some(sound) = &mut sound {
+                        sound.issue(m, timer)?;
+                        sound.item_loops(m);
+                    }
                     m.run_items(
                         stage,
                         data,

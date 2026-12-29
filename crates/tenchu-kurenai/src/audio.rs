@@ -15,6 +15,7 @@ use tenchu_assets::{ReadAt, Result, kurenai::audio::Bank};
 
 pub use events::BankRead;
 pub(crate) use events::SoundTasks;
+pub use spatial::ItemEmitter;
 pub use stream::Status;
 
 pub const SAMPLE_RATE: u32 = 48_000;

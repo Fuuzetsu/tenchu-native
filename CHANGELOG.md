@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai updates looping item sounds before movement. F1 sound
+  markers identify the channel, effect and playing voice.
+
 - Water distortion in Kurenai now samples the finished surface in
   both views, before the moon and particle sprites are drawn.
 

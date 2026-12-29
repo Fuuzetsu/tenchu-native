@@ -20,6 +20,7 @@ pub mod motion;
 pub mod patrol;
 mod pitfall;
 pub mod player;
+pub mod scenery;
 pub mod sequence;
 pub use pitfall::Pitfall;
 mod stage;

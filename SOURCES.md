@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai background residency (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 include/stage.h and
+src/stage/{initialize,background_read,background_stream,background_memory,
+dynamic_loading}.c. Read each SMP directory from the supplied Japanese
+disc. A load skips the entire operation if its bank already holds the
+requested block. Otherwise it clears explicit model slots and installs
+all entries in file order. Preserve file identity for the two variants
+of stage 07 block 12. The logical load is synchronous and independent
+of geometry and texture decoding.
+
 ## Kurenai background load tables (2026-12-29)
 
 Translated stage initialization and model streaming data from

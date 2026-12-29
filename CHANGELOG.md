@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai quick launches now respect the saved effects volume.
+  Restoring a state preserves the episode’s music selection and
+  clash sounds. Earlier development states and recordings are
+  incompatible. Regular campaign saves still load.
+
 - **F1 → Movement** in Kurenai adds Circle and R1 stance choices
   and an optional Back + attack shortcut for Rin and Ayame’s spin
   attacks. Your in-game button layout stays intact.

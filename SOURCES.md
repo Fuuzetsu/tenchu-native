@@ -1,5 +1,22 @@
 # Source provenance
 
+## Kurenai profile gain and checkpoint audio choices (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/menu/option_controls.c,
+src/sound/{game_volume,game_initialize,game_queue,resource_load}.c,
+src/character/{enemy_clash_player,enemy_damage_helpers}.c and
+src/game/direct.c. K2SE_SetVolume queues the configured gain, and
+k2se_init discards pending EE commands on a stage bank change. Direct
+PC entry can bypass the first transfer at the title. After the initial
+bank read, queue the profile gain if the mixer still has a different
+master. In-game stage and scene changes retain the EE queue reset.
+
+The local replacement choices use the playing mission's episode and
+the clash mask for voices sharing sound 38 with guard contact. Preserve
+these two selectors in checkpoints so a fresh mixer can reapply local
+rules before the next sample. Music and effect data, paths, preferences
+and library state stay outside the snapshot.
+
 ## Kurenai movement layouts and spin shortcut (2026-12-30)
 
 Tenchu Native `tenchu-rfd/src/input.rs` supplies the Circle and guard

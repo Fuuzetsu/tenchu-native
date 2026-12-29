@@ -34,6 +34,65 @@ fn advance(game: &mut Campaign, ticks: usize, pressed: u16, messages: &[usize]) 
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_direct_start_keeps_effects_mute() -> Result<()> {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let disc = Arc::new(Disc::open(crate::source::open_disc(path.as_ref())?)?);
+    let open = |quick| {
+        let slot = Storage::volatile();
+        let mut save = Save::default();
+        save.settings.effects_volume = 0;
+        save.settings.music_volume = 0;
+        slot.write(&mut save)?;
+        Campaign::with_disc(Arc::clone(&disc), slot, quick, false)
+    };
+    let audible = |game: &mut Campaign| -> Result<bool> {
+        game.audio.event(
+            &disc,
+            audio::Event::Voice(22, 2),
+            &mut game.random,
+            &mut || 7,
+        )?;
+        Ok(game.audio.tick(&disc, false)?.iter().any(|&v| v != [0; 2]))
+    };
+    // A direct start and F6 during the startup checks both bypass the
+    // title's first sound transfer. Normal retries have already run it.
+    let mut quick = open(Some((0, 0)))?;
+    assert!(!audible(&mut quick)?);
+    quick.retry()?;
+    story_tests::wait_for_world(&mut quick)?;
+    assert!(!audible(&mut quick)?);
+    let mut f6 = open(None)?;
+    f6.launch_with_costumes(Request::default(), false, [None; 2])?;
+    assert!(!audible(&mut f6)?);
+
+    // A room's clean profile remains independent of the offline campaign.
+    let mut room = f6.for_network(Request::default(), Default::default())?;
+    assert!(audible(&mut room)?);
+    assert!(!audible(&mut f6)?);
+
+    let mut full = open(None)?;
+    for _ in 0..200 {
+        if full.at_title() {
+            break;
+        }
+        full.tick(&mut [Port::default(), Port::default()], &mut || 7)?;
+    }
+    assert!(full.at_title());
+    for episode in [0, 1] {
+        let request = Request {
+            episode,
+            hero: hero(episode)?,
+            ..Default::default()
+        };
+        full.prepare(request, full.save.loadout(request.hero))?;
+        story_tests::wait_for_world(&mut full)?;
+        assert!(!audible(&mut full)?);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_startup_before_company_logo() -> Result<()> {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Arc::new(Assets::open(crate::source::open_disc(path.as_ref())?)?);

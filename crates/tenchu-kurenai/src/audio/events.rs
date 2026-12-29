@@ -130,6 +130,9 @@ impl Audio {
         if read && episode < 40 {
             self.effects
                 .install(assets, Bank::Stage { episode, offset: 0 })?;
+            // Direct launch can bypass the title's first K2SE_CommandTrans.
+            // k2se_init just discarded its pending profile volume.
+            self.effects.sync_master(self.effects_max);
         }
         self.ambient = Ambient::default();
         self.ambient.paused = !read;

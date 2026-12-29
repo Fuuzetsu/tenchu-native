@@ -281,9 +281,18 @@ fn kurenai_disc_custom_audio_preserves_the_source_timeline() -> Result<()> {
             .hit_events
             .push(world.player.actor.sound_event(sound));
         custom.world(&assets, &mut world, &mut || 8723)?;
+        let checkpoint = audio_state(&custom)?;
         let mut disc = Audio::load(&assets)?;
-        disc.restore(&assets, audio_state(&custom)?.decode::<AudioSnapshot>()?)?;
+        disc.restore(&assets, checkpoint.decode::<AudioSnapshot>()?)?;
+        // A fresh F7 mixer receives local preferences after restoring the voices.
+        let mut resumed = Audio::load(&assets)?;
+        resumed.restore(&assets, checkpoint.decode::<AudioSnapshot>()?)?;
+        resumed.set_custom_audio(clips.clone());
         let output = custom.tick(&assets, false)?;
+        assert!(
+            resumed.tick(&assets, false)? == output,
+            "action {action:#x}, sound {sound}"
+        );
         let original = disc.tick(&assets, false)?;
         let audible: Vec<_> = output.iter().filter(|&&v| v != [0, 0]).collect();
         assert_eq!(audible.len(), 58);
@@ -568,7 +577,13 @@ fn kurenai_disc_sound_library_tracks_voices_without_recording_restores() -> Resu
         .enumerate()
     {
         match n {
-            3 => audio.restore(&assets, audio_state(&disc)?.decode()?)?,
+            3 => {
+                // F7 can enter an episode with its mission loop already playing.
+                audio = Audio::load(&assets)?;
+                audio.restore(&assets, audio_state(&disc)?.decode()?)?;
+                audio.set_sound_library(shared.clone());
+                audio.set_music_fallback(Some(clip(2000)));
+            }
             4 => install(BTreeMap::from([(kurenai::music(10), rule(10000))])),
             5 => install(BTreeMap::from([(kurenai::MISSION.into(), rule(8000))])),
             6 => audio.set_custom_audio(CustomAudio {

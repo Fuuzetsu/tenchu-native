@@ -97,7 +97,7 @@ fn open_story(c: &mut Campaign, episode: u8, difficulty: i16) -> Result<()> {
     Ok(())
 }
 
-fn wait_for_world(c: &mut Campaign) -> Result<()> {
+pub(super) fn wait_for_world(c: &mut Campaign) -> Result<()> {
     let mut ports = [Port::default(), Port::default()];
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
     while matches!(c.process, Process::Loading(_)) {

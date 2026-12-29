@@ -67,7 +67,6 @@ pub(super) struct Effects {
     pub(super) library: Option<Shared>,
     #[serde(skip)]
     pub(super) generation: Option<u64>,
-    #[serde(skip)]
     clash_voices: u32,
     #[serde(skip)]
     common: Sounds,
@@ -327,6 +326,12 @@ impl Effects {
 
     pub fn master(&mut self, volume: [u16; 2]) {
         self.ee.push(Command::Master(volume));
+    }
+
+    pub(super) fn sync_master(&mut self, volume: u16) {
+        if self.master != [volume; 2] {
+            self.master([volume; 2]);
+        }
     }
 
     pub fn pause(&mut self, id: u16, volume: u16) {
@@ -592,6 +597,7 @@ impl Effects {
             || !self.iop.valid()
             || self.timer >= 16
             || self.next > 24
+            || self.clash_voices >> 24 != 0
             || [self.player_bank, self.partner_bank]
                 .into_iter()
                 .flatten()

@@ -43,7 +43,6 @@ pub(super) struct Controller {
     pub(super) custom: [Option<Arc<Clip>>; 3],
     #[serde(skip)]
     pub(super) fallback: Option<Arc<Clip>>,
-    #[serde(skip)]
     pub(super) episode: Option<u8>,
     #[serde(skip)]
     choices: Choices,
@@ -400,7 +399,9 @@ impl Controller {
         cursor: Option<Cursor>,
         old: &mut Self,
     ) -> Result<()> {
-        if matches!(self.status, Status::Idle | Status::Ended) != cursor.is_none() {
+        if self.episode.is_some_and(|episode| episode >= 18)
+            || matches!(self.status, Status::Idle | Status::Ended) != cursor.is_none()
+        {
             return Err("Invalid Kurenai stream state".into());
         }
         let Some(cursor) = cursor else { return Ok(()) };

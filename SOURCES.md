@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai stealth cloth (2026-12-30)
+
+Rin's wall ability follows `src/character/{player_attachment,status_time,
+sequence_events}.c`, `src/particle/{stealth_cloth,stealth_cloth_calc,
+stealth_cloth_task,stealth_cloth_draw}.c`, `src/animal/movement.c`,
+`src/math/{interpolation,vu_projection}.c` and `src/model/list_display.c`.
+The owner slots, 9×9 cloth, post-release timer and four-slot clip test
+stay on the portable side. The PC host emits the subtractive strip triangles
+immediately before the model group's shadow pass.
+
 src/stage/{task,create_callbacks,light_callbacks,light_flicker,
 light_torch_entry}.c, src/tutorial/create.c and src/cutscene/select_display.c
 create the light banks after SSP setup, refresh anchors in candidate order

@@ -586,6 +586,69 @@ fn kurenai_disc_crawl_through() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_wall_cloth() {
+    use tenchu_kurenai::{
+        particles::render::{self, Blend, Primitive},
+        projection::Projection,
+    };
+    fixture(|stage, data, _, mut control| {
+        if data.definition.hero != Hero::Rin {
+            return;
+        }
+        let mut start = stage.start;
+        start.position = [4955., -1925., -1450.];
+        start.yaw = std::f32::consts::FRAC_PI_2;
+        control.view.yaw = 0.;
+        let mut player = Player::new(data, start).unwrap();
+        player.actor.abilities = unlocked_abilities(Hero::Rin, 1 << 9);
+        let mut m = Mission::new(0, 1);
+        m.register_player(&mut player.actor);
+        let mut port = Port::default();
+        let projection = Projection::player(
+            View {
+                eye: player.actor.position + Vec3::new(25., -80., 420.),
+                target: player.actor.position,
+                ..Default::default()
+            },
+            450.,
+        );
+        for tick in 0..=180 {
+            port.update(Pad {
+                buttons: R1 | if (20..110).contains(&tick) { CIRCLE } else { 0 },
+                ..Default::default()
+            });
+            player
+                .tick(data, stage, &port, control, &mut m, &mut || 0)
+                .unwrap();
+            m.tick_particles(stage, data, projection, &mut || 0);
+            let mut triangles = 0;
+            render::cloth(&m.particles, projection, |blend, primitive| {
+                assert_eq!(blend, Blend::Subtract);
+                let Primitive::Triangle(vertices) = primitive else {
+                    panic!()
+                };
+                assert!(vertices.iter().all(|p| p.position.is_finite()));
+                triangles += 1;
+            });
+            if tick == 32 {
+                assert!(player.events.contains(&Event::StealthCloth(true)));
+            }
+            // Losing the wall flag at tick 110 releases the cloth on
+            // the next status pass. Motion 229 issues its own kill later.
+            if tick == 111 || tick == 121 {
+                assert!(player.events.contains(&Event::StealthCloth(false)));
+            }
+            assert_eq!(
+                triangles,
+                if (33..172).contains(&tick) { 128 } else { 0 },
+                "tick {tick}"
+            );
+        }
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_wall_attach() {
     fixture(|stage, data, _, mut control| {
         let mut start = stage.start;

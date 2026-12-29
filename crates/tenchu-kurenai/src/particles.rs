@@ -5,6 +5,7 @@ mod arrow;
 mod blood;
 mod boss;
 mod burning;
+mod cloth;
 mod emit;
 mod explosion;
 mod fireworks;
@@ -44,6 +45,7 @@ pub struct Effects {
     pub lights: Vec<Light>,
     pub no_blood: bool,
     blood: blood::Blood,
+    cloths: Vec<cloth::Cloth>,
     pub tasks: Vec<Task>,
     pub wind: Vec3,
     pub paralysis: u8,
@@ -697,6 +699,9 @@ impl Mission {
         }
         let count = effects.tasks.len();
         for priority in [20000, 23000, 23001] {
+            if priority == 23000 {
+                effects.cloths.retain_mut(|c| c.tick(stage, ctx.combat));
+            }
             for index in (0..count).rev() {
                 let task = &mut effects.tasks[index];
                 if task.priority() != priority {

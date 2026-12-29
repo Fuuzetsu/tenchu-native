@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Rin’s camouflage cloth now appears on the wall and falls away when she
+  releases it.
+
 - Kurenai now runs ambient stage particles and light effects in missions
   and Playhouse scenes. Busy scenes can use more rewind memory per tick.
 

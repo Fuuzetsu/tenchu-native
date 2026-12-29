@@ -167,6 +167,7 @@ impl Player {
                     self.events.push(command.event);
                 }
                 Event::StealthCloth(enabled) => {
+                    mission.particles.stealth_cloth(c.id, enabled);
                     if enabled {
                         c.action_flags2 |= 0x400000000;
                     } else {

@@ -109,6 +109,7 @@ impl Player {
         if self.actor.action_flags2 & 0x400000000 != 0
             && self.actor.action_flags & 0x80000000000 == 0
         {
+            m.particles.stealth_cloth(self.actor.id, false);
             self.events.push(Event::StealthCloth(false));
         }
         if self.actor.action != 0x3b {

@@ -28,6 +28,28 @@ use tenchu_assets::{
 
 const FIRST_ID: usize = 0x2300000;
 
+pub(crate) fn height(stage: &Stage, position: Vec3, offset: f32) -> f32 {
+    let mut start = position;
+    start.y += offset;
+    let query = Query {
+        mask: 0x20000,
+        exclude: 0,
+        player: false,
+    };
+    let hits = query.search(
+        &stage.groups,
+        start,
+        Vec3::Y * (10. - position.y),
+        Search::Nearest { radius: 30. },
+    );
+    if hits.count() == 0 {
+        Ground::new(stage).height(start).y.min(0.)
+    } else {
+        // A near-only contact suppresses the ground lookup but leaves height zero.
+        hits.line.map_or(0., |h| h.position.y)
+    }
+}
+
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Animals {
     #[serde(skip)]
@@ -313,25 +335,7 @@ impl Animal {
     }
 
     fn height(&self, stage: &Stage, offset: f32) -> f32 {
-        let mut start = self.position;
-        start.y += offset;
-        let query = Query {
-            mask: 0x20000,
-            exclude: 0,
-            player: false,
-        };
-        let hits = query.search(
-            &stage.groups,
-            start,
-            Vec3::Y * (10. - self.position.y),
-            Search::Nearest { radius: 30. },
-        );
-        if hits.count() == 0 {
-            Ground::new(stage).height(start).y.min(0.)
-        } else {
-            // A near-only contact suppresses the ground lookup but leaves height zero.
-            hits.line.map_or(0., |h| h.position.y)
-        }
+        height(stage, self.position, offset)
     }
 
     fn follow_floor(&mut self, stage: &Stage, offset: f32, limit: f32) {

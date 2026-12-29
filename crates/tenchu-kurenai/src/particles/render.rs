@@ -6,6 +6,8 @@ mod animation;
 pub(super) use animation::attached_visible;
 mod arrow;
 mod burning;
+mod cloth;
+pub use cloth::cloth;
 mod explosion;
 mod fireworks;
 mod items;

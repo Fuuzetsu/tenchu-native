@@ -454,6 +454,7 @@ impl Graphics {
             if self.options.shadows {
                 stage.actors.shadows.upload(&self.gpu);
             }
+            stage.overlay.cloth(&mut self.frame, world, view);
         }
         let effects = self.frame.batches.len();
         if draw_scene {

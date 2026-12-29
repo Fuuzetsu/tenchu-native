@@ -42,6 +42,12 @@ impl Overlay {
         Self { pages, slots }
     }
 
+    pub fn cloth(&self, mesh: &mut Mesh, world: &World, view: Projection) {
+        render::cloth(&world.mission.particles, view, |blend, primitive| {
+            mesh.effect(Page::SOLID, blend, primitive);
+        });
+    }
+
     pub fn effects(&self, mesh: &mut Mesh, world: &World, view: Projection, viewer: glam::Vec3) {
         render::draw(world, view, viewer, |texture, blend, primitive| {
             let page = match texture {

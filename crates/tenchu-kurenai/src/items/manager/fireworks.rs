@@ -35,6 +35,8 @@ impl Item {
             1 => {
                 self.frames -= 1;
                 if self.frames < 0 {
+                    ctx.particles
+                        .launch(self.effect_position, ctx.random, ctx.timer);
                     ctx.events
                         .push(HitEvent::FireworkLaunch(self.effect_position));
                     ctx.combat.next_id();
@@ -72,6 +74,8 @@ impl Item {
             3 => {
                 *ctx.fireworks_frames = 300;
                 *ctx.fireworks_source = self.rocket_position;
+                ctx.particles
+                    .burst(self.rocket_position, ctx.random, ctx.timer);
                 ctx.events
                     .push(HitEvent::FireworkBurst(self.rocket_position));
                 self.remove(ctx.combat);

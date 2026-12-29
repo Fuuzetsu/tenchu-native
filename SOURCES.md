@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai fireworks (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/item/fireworks.c and
+src/particle/fireworks{,_tasks,_display,_streak}.c set the rising flare,
+smoke delays, two bursts capped at 100 sparks each, crossing textured
+strips and flat cap. The ten-frame tails retain different first-half
+color interpolation from their heads. src/math/{vu_projection,vu_vector,
+interpolation}.c supply the projection and packed-color conventions.
+When the launch flare is clipped, the EE reads uninitialized light color
+from the stack. This case omits the light pending a retail capture.
+
 ## Kurenai map layout reader (2026-12-30)
 
 Read the verified executable’s minimap_tbl at 0x3d0780, pointed-to

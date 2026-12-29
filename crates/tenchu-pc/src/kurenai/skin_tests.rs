@@ -1508,3 +1508,116 @@ fn kurenai_disc_burning_body() {
     }
     assert!(flames > 10);
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_firework_trails() {
+    use tenchu_kurenai::{
+        input::{Pad, Port, TRIANGLE},
+        items::Rack,
+        mission::{HitEvent, Mission},
+        particles::{
+            Task,
+            render::{self, Blend, Primitive, Texture},
+        },
+        player::{Control, Player, View},
+        projection::Projection,
+        world::World,
+    };
+    let mut w = World::load(
+        &assets(),
+        Hero::Ayame,
+        0,
+        Mission::new(0, 1),
+        0,
+        &Rack::from_save([-1; 100]),
+    )
+    .unwrap();
+    let mut start = w.stage.start;
+    start.position = [10570., -1900., 437.5];
+    start.yaw = 0.;
+    w.player = Player::new(&w.data, start).unwrap();
+    w.mission = Mission::new(0, 1);
+    w.mission.register_player(&mut w.player.actor);
+    w.player.actor.inventory.add(0x2745, 1);
+    let mut port = Port::default();
+    let mut updates = 0;
+    let mut layers = [0; 2];
+    let mut center = w.player.actor.position;
+    for tick in 0..410 {
+        let m = &mut w.mission;
+        m.combat.contacts(0);
+        m.hit_events.clear();
+        port.update(Pad {
+            buttons: if tick == 0 { TRIANGLE } else { 0 },
+            ..Default::default()
+        });
+        w.player
+            .tick(&w.data, &w.stage, &port, Control::default(), m, &mut || 0)
+            .unwrap();
+        let mut initial = 0;
+        m.tick_items(&w.stage, &w.data, &mut w.player, &mut || {
+            initial += 1;
+            0
+        });
+        for event in &m.hit_events {
+            match *event {
+                HitEvent::FireworkLaunch(p) => {
+                    center = p;
+                    assert_eq!(initial, 7);
+                }
+                HitEvent::FireworkBurst(p) => {
+                    center = p;
+                    assert_eq!(initial, 202);
+                }
+                _ => (),
+            }
+        }
+        let view = Projection::player(
+            View {
+                eye: center + Vec3::Z * 1500.,
+                target: center,
+                ..Default::default()
+            },
+            450.,
+        );
+        m.tick_particles(&w.stage, &w.data, view, &mut || {
+            updates += 1;
+            0
+        });
+        if tick == 209 || tick == 286 {
+            let expected = if tick == 209 { 1 } else { 2 };
+            let radius = if tick == 209 { 800. } else { 2000. };
+            assert_eq!(m.particles.lights.len(), expected);
+            assert!(m.particles.lights.iter().all(|l| l.radius == radius));
+            let capture = || {
+                let mut out = Vec::new();
+                render::draw(&w, view, w.player.actor.position, |tex, blend, prim| {
+                    if let (Texture::Page(page), Blend::Add, Primitive::Quad(q)) =
+                        (tex, blend, prim)
+                        && matches!(page, 4 | 5)
+                    {
+                        out.push((page, q));
+                    }
+                });
+                out
+            };
+            let first = capture();
+            assert_eq!(first, capture());
+            assert_eq!(
+                first.iter().filter(|(page, _)| *page == 4).count(),
+                expected
+            );
+            layers[usize::from(tick == 286)] = first.iter().filter(|(page, _)| *page == 5).count();
+        }
+    }
+    assert_eq!(layers, [3, 600]);
+    assert_eq!(updates, 4 + 8 + 12 + 16 + 15 + 400);
+    assert!(
+        !w.mission
+            .particles
+            .tasks
+            .iter()
+            .any(|task| matches!(task, Task::Firework(_)))
+    );
+}

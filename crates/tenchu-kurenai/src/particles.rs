@@ -7,6 +7,7 @@ mod boss;
 mod burning;
 mod emit;
 mod explosion;
+mod fireworks;
 mod hit;
 pub mod render;
 use crate::{
@@ -24,6 +25,7 @@ pub use animation::Particle;
 pub use arrow::{ArrowExplosion, Flare, Layer};
 pub use burning::Burning;
 pub use explosion::{Blast, Explosion};
+pub use fireworks::Firework;
 use glam::{Mat4, Vec3};
 use std::f32::consts::FRAC_PI_4;
 use tenchu_assets::kurenai::{effects::Recipe, scenery::Light};
@@ -45,6 +47,7 @@ pub enum Task {
     Arrow(ArrowExplosion),
     Explosion(Explosion),
     Burning(Burning),
+    Firework(Box<Firework>),
 }
 
 impl Task {
@@ -632,6 +635,10 @@ impl Mission {
                 }
                 let impact = match task {
                     Task::Animation(a) => a.tick(&mut ctx),
+                    Task::Firework(f) => {
+                        f.tick(&mut ctx);
+                        None
+                    }
                     Task::Burning(b) => {
                         b.tick(&mut ctx);
                         None
@@ -663,6 +670,7 @@ impl Mission {
             Task::Arrow(a) => a.remaining >= 0,
             Task::Explosion(a) => !a.done,
             Task::Burning(b) => !b.bones.is_empty(),
+            Task::Firework(f) => !f.done,
         });
         for task in effects.tasks.iter_mut().rev() {
             if let Task::Animation(a) = task {

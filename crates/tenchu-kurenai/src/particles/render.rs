@@ -6,6 +6,7 @@ mod animation;
 mod arrow;
 mod burning;
 mod explosion;
+mod fireworks;
 mod items;
 mod spline;
 
@@ -115,6 +116,7 @@ pub fn draw(
                 super::Task::Arrow(a) => draw.arrow(a),
                 super::Task::Explosion(a) => draw.explosion(a),
                 super::Task::Burning(b) => draw.burning(world, b),
+                super::Task::Firework(f) => draw.firework(f, world.mission.game.paused),
             }
         }
     }

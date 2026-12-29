@@ -430,11 +430,7 @@ impl Enemy {
 
     fn pick_player(&mut self, stage: &Stage, lead: &Player, p: &Partner, m: &Mission) -> bool {
         let actor = &self.unit.actor;
-        if !p.visible
-            || actor.guard.mode == 45
-            || m.game.event_active
-            || m.game.cutscene_status & 1 != 0
-        {
+        if !p.visible || m.game.event_active || m.game.cutscene_status & 1 != 0 {
             return false;
         }
         let heroes = [lead.actor.id, p.player.actor.id];
@@ -459,6 +455,11 @@ impl Enemy {
             if heroes.contains(&id) {
                 return id == PARTNER;
             }
+        }
+        // The episode 3 pursuit watches the lead outside an active pair.
+        // During a throw the victim must keep using its attacker's room.
+        if actor.guard.mode == 45 {
+            return false;
         }
         if let Some(hit) = m
             .combat

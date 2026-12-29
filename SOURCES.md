@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai pursuit and paired room visibility (2026-12-30)
+
+Compared 8ba3a030 `src/character/{enemy_activity,offset_selection,
+bs00_patrol_normal}.c` with the SLPS-25384 episode 3 actor list.
+In co-op the pursuit AI follows P1. During a pair its action callbacks
+run with the participating hero, preserving the ten-field visibility
+hold in `enemyIsActive` for that hero's room. A disc fixture starts
+P2's grab of the pursuit target in block 2 while P1 runs east across
+the rooftop into block 1, then checks the return to P1 pursuit.
+
 ## Kurenai optional rain and blizzard haze (2026-12-30)
 
 Use the shared renderer’s six precipitation samples along the viewing

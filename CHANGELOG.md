@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op, a grab in the pursuit mission stays active when the
+  other player crosses into a different room.
+
 - Kurenai’s **Weather mist** setting adds haze in rain and blizzards. Each
   split-screen view takes nearby shelter into account.
 

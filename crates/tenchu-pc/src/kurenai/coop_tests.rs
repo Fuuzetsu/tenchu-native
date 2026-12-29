@@ -359,14 +359,92 @@ fn kurenai_disc_coop_scene_and_pause() {
 }
 
 fn place_partner(w: &mut World, position: Vec3, yaw: f32) {
-    let unit = &mut w.partner.as_mut().unwrap().player;
+    place_hero(w, 1, position, yaw);
+}
+
+fn place_hero(w: &mut World, index: usize, position: Vec3, yaw: f32) {
+    let unit = if index == 0 {
+        &mut w.player
+    } else {
+        &mut w.partner.as_mut().unwrap().player
+    };
     unit.actor.position = position;
     unit.actor.stage_position = position;
     unit.actor.previous_stage_position = position;
     unit.actor.rotation.y = yaw;
     unit.model.set_position(position);
     unit.model.set_direction(unit.actor.rotation);
+    w.mission.combat.players.swap(0, index);
     unit.actor.update_contact(&mut w.mission.combat, true);
+    w.mission.combat.players.swap(0, index);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_pursuit_grab() {
+    use std::f32::consts::FRAC_PI_2;
+    use tenchu_kurenai::input::CIRCLE;
+
+    let mut w = load(3, false);
+    for _ in 0..12 {
+        step(&mut w, &Port::default());
+    }
+    w.mission.game.judgment = 1;
+    let guard = &w.roster.get(0).unwrap().unit.actor;
+    assert_eq!(guard.guard.mode, 45);
+    let id = guard.id;
+    let start = guard.position - Vec3::X * 64.;
+    // P1 is on the roof next to the boundary. P2 faces the pursuit target.
+    place_hero(&mut w, 0, Vec3::new(12020., -1600., -10560.), -FRAC_PI_2);
+    place_partner(&mut w, start, -FRAC_PI_2);
+    let east = |yaw: f32, buttons| {
+        let (x, y) = (yaw + FRAC_PI_2).sin_cos();
+        Pad {
+            buttons,
+            left: [(127. + 127. * x) as u8, (127. + 127. * y) as u8],
+            ..Default::default()
+        }
+    };
+    let mut ports = [Port::default(), Port::default()];
+    for t in 0..230 {
+        if t == 4 {
+            w.mission.master.precaution = 17;
+            w.mission.pending_precaution = 17;
+        }
+        ports[0].update(if (7..36).contains(&t) {
+            east(w.camera.view().yaw, 0)
+        } else {
+            Pad::default()
+        });
+        ports[1].update(if t == 4 {
+            east(w.partner.as_ref().unwrap().camera.view().yaw, CIRCLE)
+        } else {
+            Pad::default()
+        });
+        w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)
+            .unwrap();
+        let guard = &w.roster.get(0).unwrap().unit.actor;
+        let p = &w.partner.as_ref().unwrap().player.actor;
+        match t {
+            3 => assert_eq!(guard.target, Some(0)),
+            6 => assert_eq!(
+                (p.action, p.offset_partner, guard.offset_partner),
+                (0x42, Some(id), Some(1))
+            ),
+            36 => {
+                let body = guard.stage_position.into();
+                assert!(!w.stage.object_visible(w.player.actor.position.into(), body));
+                assert!(w.stage.object_visible(p.position.into(), body));
+                assert!(w.mission.combat.object(Some(id)).is_some());
+                assert_eq!((guard.action, guard.target), (0x43, Some(1)));
+            }
+            229 => {
+                assert_eq!((p.action, p.offset_partner), (1, None));
+                assert_eq!((guard.action, guard.target), (5, Some(0)));
+            }
+            _ => (),
+        }
+    }
 }
 
 #[test]
@@ -1887,21 +1965,8 @@ fn kurenai_disc_coop_boss_hold_rescue() {
             for t in 0..=hit + 60 {
                 if t == 85 {
                     let boss = &w.roster.get(slot).unwrap().unit.actor;
-                    let a = if striker == 0 {
-                        &mut w.player
-                    } else {
-                        &mut w.partner.as_mut().unwrap().player
-                    };
                     let pos = boss.position + Vec3::Z * 90.;
-                    a.actor.position = pos;
-                    a.actor.stage_position = pos;
-                    a.actor.previous_stage_position = pos;
-                    a.actor.rotation.y = 0.;
-                    a.model.set_position(pos);
-                    a.model.set_direction(a.actor.rotation);
-                    w.mission.combat.players.swap(0, striker);
-                    a.actor.update_contact(&mut w.mission.combat, true);
-                    w.mission.combat.players.swap(0, striker);
+                    place_hero(&mut w, striker, pos, 0.);
                 }
                 ports[striker].update(Pad {
                     buttons: if t == 85 { SQUARE } else { 0 },

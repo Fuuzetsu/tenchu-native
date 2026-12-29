@@ -89,7 +89,7 @@ fn legacy_pages(data: &[u8]) -> Result<Vec<Image>> {
     if table == u32::MAX {
         return Ok(Vec::new());
     }
-    textures::decode(at(data, table)?, 1).map(|t| t.0)
+    textures::decode(at(data, table)?, None).map(|t| t.0)
 }
 
 fn legacy_model(data: &[u8], slot: u16, index: u16) -> Result<Option<&[u8]>> {

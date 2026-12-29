@@ -1,7 +1,7 @@
 use super::at;
 use crate::{Result, darkness::texture, pixels::Image, slice, u16_le, u32_le};
 
-pub(super) fn decode(table: &[u8], palettes: usize) -> Result<(Vec<Image>, usize)> {
+pub(super) fn decode(table: &[u8], character: Option<u16>) -> Result<(Vec<Image>, usize)> {
     if slice(table, 0, 4)? != b"TEXx" {
         return Err("Invalid Kurenai model texture table".into());
     }
@@ -10,6 +10,13 @@ pub(super) fn decode(table: &[u8], palettes: usize) -> Result<(Vec<Image>, usize
     if !(1..=16).contains(&slots) {
         return Err("Invalid Kurenai model texture count".into());
     }
+    // k2tex2GsAuto uploads consecutive CLUTs independently of the count
+    // prepared by k2texAlphaSetNum. Episodes 16/17 select slot 12's second CLUT.
+    let (palettes, prepared) = match character {
+        Some(12) => (2, 1),
+        Some(23 | 26 | 40 | 42 | 61) => (3, 3),
+        _ => (1, 1),
+    };
     let mut textures = Vec::with_capacity(slots * palettes);
     for bank in 0..palettes {
         for i in 0..slots {
@@ -24,7 +31,7 @@ pub(super) fn decode(table: &[u8], palettes: usize) -> Result<(Vec<Image>, usize
             let mut data = slice(row, 0, size)?.to_vec();
             let colors = &mut data[palette..];
             colors.copy_from_slice(slice(row, palette + bank * 1024, 1024)?);
-            if flags & 0x40000000 == 0 {
+            if flags & 0x40000000 == 0 && (bank == 0 || size == 0x10480 && bank < prepared) {
                 for color in colors.chunks_exact_mut(4) {
                     if color[..3] == [0; 3] {
                         color[3] = 0;

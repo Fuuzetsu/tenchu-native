@@ -298,6 +298,53 @@ fn kurenai_disc_scene_lantern() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_scene_second_palette() {
+    let data = assets();
+    let mut p = Playhouse::load(&data, &Save::default(), 37, 0, Default::default()).unwrap();
+    let skin = &p.world.display.skins[&12];
+    assert_eq!(skin.texture_slots, 3);
+    let changes = (0..3).map(|i| {
+        skin.textures[i]
+            .rgba
+            .chunks_exact(4)
+            .zip(skin.textures[i + 3].rgba.chunks_exact(4))
+            .filter(|(a, b)| a != b)
+            .count()
+    });
+    assert!(changes.eq([0, 0, 272]));
+    let mut pages = Vec::new();
+    for _ in 0..2000 {
+        assert!(!p.tick(&data, &Default::default(), &mut || 7).unwrap());
+        let w = &p.world;
+        let s = w.story.as_ref().unwrap();
+        let actor = &s.cast.members[1];
+        let (cut, frame) = s.director.playback.actors;
+        if cut == 2 && matches!(frame, 1113 | 1114) {
+            assert!(actor.track.visible);
+            assert_eq!(actor.archive, 12);
+            let mut counts = [0; 6];
+            let view = w.projection();
+            tenchu_kurenai::skin::draw(
+                &w.display.skins[&12],
+                &actor.model,
+                view.eye,
+                view.focal_length,
+                |material, _| counts[material.texture.unwrap()] += 1,
+            );
+            pages.push(counts);
+            if frame == 1114 {
+                break;
+            }
+        }
+    }
+    assert_eq!(
+        pages,
+        [[1372, 844, 2077, 0, 0, 0], [0, 0, 0, 1372, 844, 2077]]
+    );
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_scene_extra_lights() {
     let data = assets();
     let mut p = Playhouse::load(&data, &Save::default(), 37, 0, Default::default()).unwrap();

@@ -825,7 +825,7 @@ alpha preparation. Use the resolved archive number and original RGBA
 data after the existing JP skin and SMP decoders. In SLPS-25384 the
 17 backgrounds contain 3,390 static and 66 animated texture slots.
 Eight playable costume archives have 32 pages. The other skins supply
-185 pages, including separately decoded alternate palettes. Menu previews
+188 pages, including separately decoded alternate palettes. Menu previews
 reuse CHARA.BIN skins while interface pages remain unchanged.
 
 Read src/model/{legacy_initialize,legacy_mapping,background_texture_animation,
@@ -846,7 +846,7 @@ pages and use upload slot 3 in episode 33 or slot 5 elsewhere for the
 dust effects. Particle 300 uses slot 9. Keep the original binding available
 when a HUD and a particle share a page. The local catalog has 33 dome,
 20 panorama, 29 moon and 246 effect references, bringing the total to
-4,063 names for 1,980 distinct decoded IDs in the Japanese release.
+4,066 names for 1,981 distinct decoded IDs in the Japanese release.
 Movies, HUD, portraits, text and live framebuffer captures stay separate.
 
 The desktop exporter shares visuals/export.rs with the RFD command.
@@ -2923,7 +2923,10 @@ skin_visibility_parameters,skin_lod,vu1_program,vu1_matrix_initialize,
 attachment_matrices,attachment_packet,skin_pass_packets}.c, src/texture/
 {alpha,tex0_palette,upload_auto}.c, src/character/weapon_modelled.c and
 src/vu/{skin,legacy}.vsm. Read the Japanese ARC/CHARA.BIN directly. Reuse
-the existing RFD K2Tx decoder for each mapped CLUT. Slot 61's third
+the existing RFD K2Tx decoder for each mapped CLUT. In episodes 16 and
+17, src/cutscene/character_commands.c opcode 0x62 selects the second
+CLUT in slot 12 at scene 2, cut 2, frame 1114. Only the first CLUT
+undergoes alpha preparation. The transfer reads both. Slot 61's third
 palette reads into adjacent file data. Six weighted batches upload an
 extra unused pair. Preserve both weights for positions, including the
 twelve nonunit sums, and use the first bone alone for normals.

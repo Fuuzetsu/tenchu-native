@@ -68,12 +68,7 @@ impl<S: ReadAt> Assets<S> {
             _ => return Err(format!("Invalid Kurenai character file {slot}")),
         }
         let parts = initial_parts(&data)?;
-        let palettes = if matches!(slot, 23 | 26 | 40 | 42 | 61) {
-            3
-        } else {
-            1
-        };
-        let (textures, slots) = textures::decode(at(&data, u32_le(&data, 0x148)?)?, palettes)?;
+        let (textures, slots) = textures::decode(at(&data, u32_le(&data, 0x148)?)?, Some(slot))?;
         let entry = |word: usize| -> Result<Option<&[u8]>> {
             let offset = u32_le(&data, word * 4)?;
             if offset == u32::MAX {

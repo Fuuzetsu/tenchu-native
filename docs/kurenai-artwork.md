@@ -58,7 +58,7 @@ display settings. Changing graphics presets keeps your pack choice.
 
 ## Coverage
 
-The Japanese disc export lists 4,063 entries for 1,980 distinct textures.
+The Japanese disc export lists 4,066 entries for 1,981 distinct textures.
 
 | Catalog source | Scene draws |
 | --- | --- |

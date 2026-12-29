@@ -87,7 +87,7 @@ fn kurenai_disc_artwork_catalog() -> Result<()> {
     let manifest = fs::read(root.join("catalog.json")).unwrap();
     let json: serde_json::Value = serde_json::from_slice(&manifest).unwrap();
     let textures = json["textures"].as_object().unwrap();
-    assert_eq!(textures.len(), 1980);
+    assert_eq!(textures.len(), 1981);
     let mut counts = BTreeMap::new();
     for (id, names) in textures {
         let file = fs::read(root.join("textures").join(format!("{id}.png"))).unwrap();
@@ -131,7 +131,7 @@ fn kurenai_disc_artwork_catalog() -> Result<()> {
             ("props", 24),
             ("cutscene", 14),
             ("costumes", 32),
-            ("cast", 185),
+            ("cast", 188),
             ("legacy", 8),
         ])
     );

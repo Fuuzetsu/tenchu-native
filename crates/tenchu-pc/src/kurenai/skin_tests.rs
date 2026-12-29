@@ -172,7 +172,7 @@ fn kurenai_disc_skin_models() {
             assert!(triangles > 0, "Empty slot {id} detail {lod}");
         }
     }
-    assert_eq!(counts, [65, 129, 806, 30, 65, 29, 217]);
+    assert_eq!(counts, [65, 129, 806, 30, 65, 29, 220]);
     assert_eq!(totals, [806764, 52872, 522403]);
 }
 

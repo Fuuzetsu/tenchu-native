@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai pitched camera attack directions (2026-12-30)
+
+The supplied 8ba3a030 `src/system/frame.c` calls `camSetTarget` before
+`camMakeMatrix`. Follow `src/camera/{aim,angles}.c` for the basis and
+unrolled Euler Y, using the same sum and difference recovery as
+`tenchu-rfd/src/camera/projection/matrix.rs`. Compare
+`src/character/{player_initialize,input_checks,player_combo_branch,
+player_rolling,player_crawl,item_use_grappling_hook}.c`. Movement
+uses the horizontal sight line, while the branch check uses the
+camera's Y angle. With the SLPS-25384 opening preset and facing 1.65,
+Square followed by stick [224,208] branches to Rin's motion 89 or
+Ayame's 91. The opposite-side [54,231] input selects motion 84.
+The fixture checks both openings and their independent walk directions.
+
 ## Kurenai airborne counters (2026-12-30)
 
 In the supplied 8ba3a030 decompilation, `src/character/guard_transition.c`

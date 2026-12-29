@@ -1,10 +1,11 @@
 //! Original view volume used by gameplay effects, independent of the host viewport.
 use crate::{
-    math::normalized,
+    math::{normalized, wrap},
     motion::{product, transform},
     player::View,
 };
 use glam::{Mat4, Vec2, Vec3, Vec4};
+use std::f32::consts::FRAC_PI_4;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Projection {
@@ -15,6 +16,56 @@ pub struct Projection {
     pub focal_length: f32,
     pub scale_y: f32,
     pub clip_x: [i32; 2],
+}
+
+fn camera_axes(eye: Vec3, target: Vec3) -> (Vec3, Vec3) {
+    let sight = normalized(target - eye);
+    let level = if 29900. < eye.y && eye.y < 30100. {
+        32500.
+    } else {
+        30000.
+    };
+    let up = if sight.x == 0. && sight.z == 0. {
+        Vec3::NEG_Z
+    } else {
+        let dot = -sight.y * (level - eye.y);
+        normalized(Vec3::new(
+            dot * sight.x,
+            level + dot * sight.y - eye.y,
+            dot * sight.z,
+        ))
+    };
+    (sight, up)
+}
+
+/// camGetMatrixAngle extracts Euler Y before camera roll is applied.
+pub(crate) fn camera_yaw(eye: Vec3, target: Vec3) -> f32 {
+    let (forward, up) = camera_axes(eye, target);
+    let up = normalized(up);
+    let right = normalized(up.cross(forward));
+    let plus = 1. + forward.x;
+    let minus = 1. - forward.x;
+    let (sin_sum, cos_sum, sin_diff, cos_diff) = if minus == 0. {
+        (right.y, up.y, 0., 1.)
+    } else if plus == 0. {
+        (0., 1., -right.y, up.y)
+    } else {
+        (
+            (up.z + right.y) / plus,
+            (up.y - right.z) / plus,
+            (up.z - right.y) / minus,
+            (up.y + right.z) / minus,
+        )
+    };
+    let sum = sin_sum.atan2(cos_sum);
+    let diff = sin_diff.atan2(cos_diff);
+    let z = wrap((sum - diff) / 2.);
+    let divisor = if (FRAC_PI_4..=3. * FRAC_PI_4).contains(&z.abs()) {
+        -up.x / z.sin()
+    } else {
+        right.x / z.cos()
+    };
+    wrap(forward.x.atan2(divisor))
 }
 
 fn roll_up(axis: Vec3, up: Vec3, roll: f32) -> Vec3 {
@@ -69,22 +120,7 @@ impl Projection {
         depth: f32,
     ) -> Self {
         let eye = view.eye;
-        let sight = normalized(view.target - eye);
-        let level = if 29900. < eye.y && eye.y < 30100. {
-            32500.
-        } else {
-            30000.
-        };
-        let up = if sight.x == 0. && sight.z == 0. {
-            Vec3::NEG_Z
-        } else {
-            let dot = -sight.y * (level - eye.y);
-            normalized(Vec3::new(
-                dot * sight.x,
-                level + dot * sight.y - eye.y,
-                dot * sight.z,
-            ))
-        };
+        let (sight, up) = camera_axes(eye, view.target);
         let up = if roll != 0. {
             roll_up(sight, up, roll)
         } else {
@@ -221,6 +257,16 @@ impl Projection {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::f32::consts::{FRAC_PI_2, FRAC_PI_6, SQRT_2};
+
+    #[test]
+    fn matrix_yaw_tracks_pitch_and_both_horizontal_poles() {
+        for side in [-1., 1.] {
+            assert_eq!(camera_yaw(Vec3::ZERO, Vec3::X * side), FRAC_PI_2 * side);
+            let target = Vec3::new(side, SQRT_2, 1.);
+            assert!((camera_yaw(Vec3::ZERO, target) - side * FRAC_PI_6).abs() < 1e-6);
+        }
+    }
 
     #[test]
     fn defocus_steps_truncate_in_stage_depth_before_host_normalization() {

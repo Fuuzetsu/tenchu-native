@@ -24,7 +24,7 @@ use crate::{
     mission::{HitEvent, Mission},
     motion::{orientation, transform},
     player::{Player, View},
-    projection::Projection,
+    projection::{Projection, camera_yaw},
 };
 use glam::{Vec2, Vec3};
 use tenchu_assets::{
@@ -170,11 +170,10 @@ impl Camera {
 
     pub fn view(&self) -> View {
         let Pair { eye, target } = self.script.as_ref().map_or(self.visible, |t| t.visible);
-        let d = target - eye;
         View {
             eye,
             target,
-            yaw: wrap(d.x.atan2(d.z)),
+            yaw: camera_yaw(eye, target),
             direct: self.direct,
         }
     }

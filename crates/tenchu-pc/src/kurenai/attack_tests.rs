@@ -3,6 +3,42 @@ use tenchu_kurenai::combat::Opponent;
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_pitched_camera_combo() {
+    fixture(|stage, data, _, mut control| {
+        let mut start = stage.start;
+        start.yaw = 1.65;
+        let reverse = if data.definition.hero == Hero::Rin {
+            89
+        } else {
+            91
+        };
+        for (stick, motion) in [([224, 208], reverse), ([54, 231], 84)] {
+            let mut player = Player::new(data, start).unwrap();
+            let camera = tenchu_kurenai::camera::Camera::new(&player, &data.camera);
+            control.view = camera.view();
+            let mut mission = Mission::new(0, 1);
+            mission.register_player(&mut player.actor);
+            let mut port = Port::default();
+            for left in [[127, 127], stick] {
+                port.update(Pad {
+                    buttons: SQUARE,
+                    left,
+                    ..Default::default()
+                });
+                player
+                    .tick(data, stage, &port, control, &mut mission, &mut || 0)
+                    .unwrap();
+            }
+            assert_eq!(player.actor.motion, motion);
+            let sight = control.view.target - control.view.eye;
+            let direction = sight.x.atan2(sight.z) - port.angle;
+            assert!((player.move_direction - direction).abs() < 1e-6);
+        }
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_combos() {
     fixture(|stage, data, _, control| {
         let ayame = data.definition.hero == Hero::Ayame;

@@ -181,14 +181,12 @@ fn kurenai_disc_partner_remote_scenery() -> Result<()> {
     w.streaming.resident = initial;
     let before = w.streaming.animations.clone();
     w.tick_coop([&Default::default(); 2], [Control::default(); 2], &mut || 7)?;
-    let scene = assets.scenery(&w.stage)?;
-    let river = scene
-        .chunks
-        .iter()
-        .find(|m| (m.file, m.model) == (3, 9))
-        .unwrap();
-    let view = super::super::material_tests::water_view(&river.batches[0]);
-    g.options.cinematic[1] = Some((view, 360.));
+    let view = tenchu_kurenai::player::View {
+        eye: Vec3::new(9740., -1390., -9190.),
+        target: Vec3::new(9130., -960., -9510.),
+        ..Default::default()
+    };
+    g.options.cinematic[1] = Some((view, 280.));
     let active = render(&mut g, &w, Some(1), "river")?;
     let active_clocks = std::mem::replace(&mut w.streaming.animations, before);
     let stale = render(&mut g, &w, Some(1), "frozen")?;

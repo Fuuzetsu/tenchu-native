@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now uses the PS2 camera angle for directional attacks.
+  This corrects combo selection on steep views. Rolling off a roof
+  no longer catches an edge a tick early, and airborne boss counters
+  no longer inherit status effects from a previous hit.
+
 - Kurenai co-op keeps water and animated textures moving in both
   rooms when the heroes separate. Interrupting a revolving wall with
   a scene or an F1 move releases its rider. Development states and

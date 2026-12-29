@@ -311,26 +311,10 @@ fn test_water(gpu: &mut Gpu) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn water_view(face: &Batch) -> tenchu_kurenai::player::View {
-    let [a, b, c] = face
-        .indices
-        .chunks_exact(3)
-        .map(|tri| std::array::from_fn(|i| Vec3::from(face.vertices[tri[i] as usize].position)))
-        .max_by_key(|&[a, b, c]| (b - a).cross(c - a).length_squared().to_bits())
-        .unwrap();
-    let aim = (a + b + c) / 3.;
-    let radius = (a - b).length().max(200.);
-    tenchu_kurenai::player::View {
-        eye: aim + Vec3::new(0., -0.65, -0.25) * radius,
-        target: aim,
-        ..Default::default()
-    }
-}
-
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
 fn kurenai_disc_water_and_monzen() -> Result<()> {
-    use tenchu_kurenai::{mission::GameMode, results::Results};
+    use tenchu_kurenai::{mission::GameMode, player::View, results::Results};
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
     let mut graphics = pollster::block_on(async {
@@ -382,7 +366,21 @@ fn kurenai_disc_water_and_monzen() -> Result<()> {
             wet.push((episode, chunk.file, chunk.model, face.indices.len() / 3));
             // Look down onto the largest triangle of each mapped wet
             // surface. Use an isolated slot with the preview mask.
-            graphics.options.camera = Some(water_view(face));
+            let [a, b, c] = face
+                .indices
+                .chunks_exact(3)
+                .map(|tri| {
+                    std::array::from_fn(|i| Vec3::from(face.vertices[tri[i] as usize].position))
+                })
+                .max_by_key(|&[a, b, c]| (b - a).cross(c - a).length_squared().to_bits())
+                .unwrap();
+            let aim = (a + b + c) / 3.;
+            let radius = (a - b).length().max(200.);
+            graphics.options.camera = Some(View {
+                eye: aim + Vec3::new(0., -0.65, -0.25) * radius,
+                target: aim,
+                ..Default::default()
+            });
             graphics.options.focal = 360.;
             let entry = scene
                 .layout

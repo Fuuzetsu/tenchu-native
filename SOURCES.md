@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai actor placements and patrols (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `include/enemy_lifecycle.h`,
+`enemy_patrol.h`, `patrol_data.h`, `src/character/enemy_selector_data.c`,
+`enemy_creation.c`, `enemy_initialize.c` and `src/patrol/`.
+Read initial counts at 0x3cffe0 and pointers at 0x3d00e0. The verified
+executable retains ELF object sizes in its symbol table at file offset
+0x38a720. Use those sizes for late spawns, null and duplicate route entries
+and scripts without an end flag. Preserve row 19's null pointer and task
+count, row 18's full test layout and the actors added after survival begins.
+
 ## Kurenai character definitions (2026-12-29)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `include/game_character.h`,

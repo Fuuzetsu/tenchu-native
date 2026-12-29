@@ -8,8 +8,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - `tenchu-native audit DISC` reads the Japanese Tenchu Kurenai PS2 disc
   (SLPS-25384) and checks episode starts, initial background file ranges,
   ground and object collision, event grids, character skeletons, animation
-  banks, timed commands, character definitions, weapon and character motion
-  references, jump parameters and controller tables. It reports five boss
+  banks, timed commands, character definitions, enemy placements and patrols,
+  motion references, jump parameters and controller tables. It reports five boss
   motion references outside their banks. Gameplay is still in development.
 
 ## 0.84.3 — 2026-12-28

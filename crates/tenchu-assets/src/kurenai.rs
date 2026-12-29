@@ -15,6 +15,7 @@ pub use crawl::CrawlRegion;
 pub mod input;
 pub mod items;
 pub mod motion;
+pub mod patrol;
 mod pitfall;
 pub mod player;
 pub mod sequence;
@@ -27,6 +28,7 @@ pub const EXECUTABLE: &str = "b9d169af53426566862111b8d73e06c68ff1d310c7320cc4c9
 pub struct Assets<S> {
     disc: Disc<S>,
     executable: Vec<u8>,
+    object_sizes: std::collections::BTreeMap<u32, u32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -44,7 +46,20 @@ impl<S: ReadAt> Assets<S> {
                 "Unsupported SLPS_253.84 ({actual}). Select the original Japanese Tenchu Kurenai disc."
             ));
         }
-        Ok(Self { disc, executable })
+        // The verified ELF retains its symbol table. Some arrays include
+        // scripted spawns beyond the initial count and have no terminator.
+        let mut object_sizes = std::collections::BTreeMap::new();
+        for symbol in crate::slice(&executable, 0x38a720, 0x28da0)?.chunks_exact(16) {
+            let size = u32_le(symbol, 8)?;
+            if symbol[12] & 15 == 1 && size != 0 {
+                object_sizes.insert(u32_le(symbol, 4)?, size);
+            }
+        }
+        Ok(Self {
+            disc,
+            executable,
+            object_sizes,
+        })
     }
 
     pub fn disc(&self) -> &Disc<S> {
@@ -53,6 +68,18 @@ impl<S: ReadAt> Assets<S> {
 
     fn table(&self, at: usize, len: usize) -> Result<&[u8]> {
         address(&self.executable, at, len)
+    }
+
+    fn object(&self, address: usize, stride: usize) -> Result<std::slice::ChunksExact<'_, u8>> {
+        let size = *self
+            .object_sizes
+            .get(&(address as u32))
+            .ok_or_else(|| format!("Missing Kurenai data symbol at {address:#x}"))?
+            as usize;
+        if !size.is_multiple_of(stride) {
+            return Err(format!("Invalid Kurenai array size {size} at {address:#x}"));
+        }
+        Ok(self.table(address, size)?.chunks_exact(stride))
     }
 
     fn pointer(&self, at: usize) -> Result<usize> {

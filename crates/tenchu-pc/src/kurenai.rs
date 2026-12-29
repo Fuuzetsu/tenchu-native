@@ -134,9 +134,14 @@ pub fn audit(disc: Disc<impl ReadAt>) -> Result<()> {
             .map_err(|error| format!("Episode {episode}: {error}"))?;
         let start = stage.start.position;
         let height = Ground::new(&stage).height(start.into());
+        let mut actors = [(0, 0); 3];
+        for (pattern, counts) in actors.iter_mut().enumerate() {
+            let layout = assets.enemy_layout(episode, pattern as u8)?;
+            *counts = (layout.initial, layout.placements.len());
+        }
         let events: Vec<_> = stage.events.iter().map(|grid| grid.raw(start)).collect();
         println!(
-            "Episode {episode:02}  {}  {} initial blocks, {} ground banks, {} collision groups, start {start:?}, floor {}, events {events:?}",
+            "Episode {episode:02}  {}  {} initial blocks, {} ground banks, {} collision groups, start {start:?}, floor {}, events {events:?}, enemy tasks and placement rows {actors:?}",
             stage.background,
             stage.initial.len(),
             stage.ground.len(),
@@ -249,6 +254,58 @@ mod tests {
         assert_eq!(maps.len(), 17);
         assert_eq!(assets.start(99).unwrap(), assets.start(19).unwrap());
     }
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_patrols() {
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+        let mut totals = [0; 4];
+        let mut active = [0; 3];
+        for episode in (0..=17).chain(20..=39) {
+            for pattern in 0..if episode < 18 { 3 } else { 1 } {
+                let layout = assets.enemy_layout(episode, pattern).unwrap();
+                totals[0] += 1;
+                totals[1] += layout.placements.len();
+                assert!(layout.initial <= layout.placements.len());
+                for p in &layout.placements {
+                    totals[2] += p.routes.len();
+                    totals[3] += p.routes.iter().map(Vec::len).sum::<usize>();
+                    for (level, count) in active.iter_mut().enumerate() {
+                        *count += usize::from(p.enabled(level as u8));
+                    }
+                }
+            }
+        }
+        assert_eq!(totals, [74, 1087, 876, 12918]);
+        assert_eq!(active, [941, 996, 1067]);
+        let start = assets.enemy_layout(0, 0).unwrap();
+        assert_eq!(start.initial, 14);
+        let guard = &start.placements[1];
+        assert_eq!(
+            (guard.selector, guard.guard_mode, guard.flags()),
+            (24, 26, 0x140007)
+        );
+        assert_eq!(guard.position, [2590., -1499., -8710., 1.]);
+        let route = &guard.routes[0];
+        assert_eq!(route.len(), 13);
+        assert_eq!(
+            (route[0].code, route[0].x, route[0].z, route[0].frames),
+            (5, 183, -877, 60)
+        );
+        assert_eq!((route[12].code, route[12].flags), (38, 2));
+        for (episode, count, rows) in [
+            (19, 1, 0),
+            (20, 1, 29),
+            (32, 0, 10),
+            (33, 0, 16),
+            (34, 2, 26),
+        ] {
+            let layout = assets.enemy_layout(episode, 0).unwrap();
+            assert_eq!((layout.initial, layout.placements.len()), (count, rows));
+        }
+        assert!(assets.enemy_layout(1, 3).is_err());
+    }
+
     #[test]
     #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
     fn kurenai_disc_character_selectors() {

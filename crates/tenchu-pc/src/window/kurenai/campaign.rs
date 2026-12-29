@@ -333,13 +333,24 @@ impl Campaign {
     }
 
     pub fn main_menu(&mut self) -> Result<()> {
+        if let Process::Game(run) = &self.process
+            && self.backup.is_none()
+        {
+            self.random = run.world.mission.random;
+            self.save.game.collect(&run.world.mission);
+            return self.title(true);
+        }
+        self.title(false)
+    }
+
+    fn title(&mut self, resume: bool) -> Result<()> {
         self.after_card = None;
         self.movie = None;
         self.playhouse = None;
         self.round_dirty = false;
         self.audio.end_world();
         self.audio.music(Music::Stop);
-        self.process = Process::Menu(Box::new(Menu::title(false)));
+        self.process = Process::Menu(Box::new(Menu::title(resume)));
         self.load_art()
     }
 
@@ -354,7 +365,7 @@ impl Campaign {
         self.save = save;
         self.storage = storage;
         self.configure_audio();
-        self.main_menu()
+        self.title(false)
     }
 
     pub fn retry(&mut self) -> Result<()> {
@@ -364,6 +375,7 @@ impl Campaign {
         }
         if let Process::Game(run) = &self.process {
             self.random = run.world.mission.random;
+            self.save.game.collect(&run.world.mission);
             self.prepare(run.request, run.loadout.clone())?;
         }
         Ok(())
@@ -854,6 +866,9 @@ impl Campaign {
 #[cfg(test)]
 #[path = "startup_tests.rs"]
 mod startup_tests;
+#[cfg(test)]
+#[path = "story_tests.rs"]
+mod story_tests;
 
 #[cfg(test)]
 mod tests {
@@ -987,7 +1002,7 @@ mod tests {
         assert!(!file.exists());
         let mut pads = [Port::default(), Port::default()];
         c.save.game.characters[1].selected_costume = 2;
-        for (id, stock, archive) in [(0, -1, 8), (0, 0, 7), (13, 0, 2)] {
+        for (id, stock, archive) in [(0, -1, 8), (0, 0, 7), (13, 0, 2), (39, 0, 2), (40, 0, 2)] {
             c.save.game.characters[0].stock[34] = stock;
             c.save.game.characters[1].stock[35] = stock;
             let save = c.save.clone();

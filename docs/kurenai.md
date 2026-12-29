@@ -32,6 +32,28 @@ Episode numbers are internal story indices from 0 to 17. Branching
 episodes can share a mission number. Layouts run from 1 to 3.
 The menus, voices and subtitles come from the Japanese disc.
 
+## Continuing Story
+
+Choose the first title entry for Story. After loading your campaign,
+Mission Select opens at the beginning. Use Left and Right to move
+between mission numbers, or Up and Down to step through individual
+episodes. If the first branch is locked, try Down to check the other
+one. L1 and R1 change the difficulty. Story picks Ayame or Rin for
+each mission.
+
+At the end of the results screens, press Circle to continue, Start to
+choose items for another try, or Triangle for Mission Select. After
+the final mission, the credits play before results. Press Cross at the
+last prompt to return to the title. Confirm the save prompt when it
+appears. The credits can be replayed from the gallery’s Movies page
+31 of 32.
+
+A rank in all 12 missions unlocks the first alternate costume for
+both characters and the final gallery picture. For Survival, earn a
+rank in each mission on Normal or Hard. Either branch counts for
+these rewards. Use the mission’s Story character and first layout
+when earning ranks in All Missions.
+
 ## Controls
 
 Use **F1 → General → Controls** to change bindings. In the Japanese menus,

@@ -1,5 +1,26 @@
 # Source provenance
 
+## Kurenai Story re-entry and gallery timing (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/process/{selection,narration}.c
+issues the narration unlock when requesting the movie. The JP
+nmovie_cnv table at 0x2b35c0 selects one flag per mission number.
+src/game/battle_control.c and src/cutscene/playback.c update live
+progress before results. src/pause/actions.c and src/process/transition.c
+keep that progress on restart and title return. src/title/transitions.c
+sets title_flag on entry to Story and src/process/movie.c resets it for
+the title movie.
+
+The branch fixtures set the conditions from src/episode/progression.c
+on two paths covering all 18 episode IDs. src/process/{game,result}.c,
+src/episode/staff_roll.c, src/menu/result_main.c and
+src/menu/{extras_unlock,extras_movie}.c govern credits, rewards,
+autosave and gallery re-entry.
+The JP movie_code_tbl at 0x36d6e0 maps gallery page 31 to stream 55.
+Scenes 3 and 4 in episodes 16 and 17 award the shared gallery scene
+38 and then 39 or 40 before the staff roll. These are direct state
+checks of the transitions, without an ordinary gameplay replay.
+
 ## Kurenai menu particles and light (2026-12-30)
 
 tenchu-kurenai-decomp 8ba3a03 src/menu/{player_select,option_back,

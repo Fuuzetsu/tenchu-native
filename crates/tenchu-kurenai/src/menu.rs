@@ -428,7 +428,6 @@ impl Menu {
                     } else {
                         *self = Self::items(self.request, tick.save);
                         if self.request.mode == GameMode::Story {
-                            tick.save.game.narration(self.request.episode);
                             return Ok(Some(Action::Narration(self.request.episode)));
                         }
                     }

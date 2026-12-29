@@ -847,7 +847,8 @@ fn kurenai_disc_first_options_to_story_loadout() {
     );
     assert_eq!(loadout.chosen[1].item, 10001);
     assert_eq!(loadout.chosen[1].count, 1);
-    assert_eq!(save.game.movies[1], 0);
+    // The host has not issued the narration movie request in this menu-only fixture.
+    assert_eq!(save.game.movies[1], -1);
     assert!(!save.settings.show_initial_options && !save.settings.show_initial_mission_select);
     assert!(maxima.iter().all(|&n| n > 8), "{maxima:?}");
     assert!(petals > 200);

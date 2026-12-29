@@ -66,7 +66,7 @@ pub enum Event {
     Quake {
         player_only: bool,
         amount: [i16; 3],
-        duration: i16,
+        horizontal_chance: i16,
     },
     Vibration {
         player_only: bool,
@@ -219,7 +219,7 @@ impl Sequence {
                 18 | 50 => Event::Quake {
                     player_only: op == 50,
                     amount: short3(raw, 4)?,
-                    duration: short(10)?,
+                    horizontal_chance: short(10)?,
                 },
                 19 | 47 => Event::Vibration {
                     player_only: op == 19,

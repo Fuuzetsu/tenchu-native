@@ -40,10 +40,17 @@ impl Player {
                         self.actor.position,
                         self.actor.rotation,
                     );
+                    m.quake.start(
+                        self.actor.position,
+                        [6., 0.35, 1.],
+                        50,
+                        &mut m.random,
+                        timer,
+                    );
                     m.hit_events.push(HitEvent::Quake {
                         position: self.actor.position,
                         quake: [6., 0.35, 1.],
-                        frames: 50,
+                        horizontal_chance: 50,
                     });
                     self.sounds.push(0x3d);
                     self.actor.step = 2;

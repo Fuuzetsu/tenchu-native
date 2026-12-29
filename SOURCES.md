@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai camera quakes (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/camera/{player_quake,view}.c,
+src/math/axis_rotation.c, src/character/sequence_events.c cases 18 and
+50, src/item/{arrow,bomb,mechanical_mouse}.c and src/particle/create_hit.c.
+A nearby request overwrites the existing shake at the point of creation.
+The fourth argument after the position is horizontal chance. Retain
+negative amplitudes near the cutoff, the calls with a random limit of one,
+the roll countdown and the priority 12000 update before the player view.
+World supplies the camera eye. Standalone missions without an active
+camera omit the task.
+
 ## Kurenai player camera (2026-12-29)
 
 Adapted tenchu-kurenai-decomp 8ba3a03 src/character/player_camera*.c,

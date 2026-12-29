@@ -15,6 +15,24 @@ pub struct Projection {
     pub clip_x: [i32; 2],
 }
 
+fn roll_up(axis: Vec3, up: Vec3, roll: f32) -> Vec3 {
+    let (s, c) = (-roll).sin_cos();
+    let v = axis * s;
+    let mut x = axis * axis.x * (1. - c);
+    let mut y = axis * axis.y * (1. - c);
+    let mut z = axis * axis.z * (1. - c);
+    x.x += c;
+    x.y -= v.z;
+    x.z += v.y;
+    y.x += v.z;
+    y.y += c;
+    y.z -= v.x;
+    z.x -= v.y;
+    z.y += v.x;
+    z.z += c;
+    x * up.x + y * up.y + z * up.z
+}
+
 impl Default for Projection {
     fn default() -> Self {
         Self::player(View::default(), 450.)
@@ -23,6 +41,10 @@ impl Default for Projection {
 
 impl Projection {
     pub fn player(view: View, focal_length: f32) -> Self {
+        Self::camera(view, focal_length, Vec2::splat(2048.), 0.)
+    }
+
+    pub(crate) fn camera(view: View, focal_length: f32, center: Vec2, roll: f32) -> Self {
         let eye = view.eye;
         let sight = normalized(view.target - eye);
         let level = if 29900. < eye.y && eye.y < 30100. {
@@ -40,6 +62,11 @@ impl Projection {
                 dot * sight.z,
             ))
         };
+        let up = if roll != 0. {
+            roll_up(sight, up, roll)
+        } else {
+            up
+        };
         let right = normalized(up.cross(sight));
         let down = normalized(sight.cross(right));
         let axes = Mat4::from_cols(right.extend(0.), down.extend(0.), sight.extend(0.), Vec4::W)
@@ -52,7 +79,7 @@ impl Projection {
         let lens = Mat4::from_cols(
             Vec4::X * focal_length,
             Vec4::Y * (focal_length * scale_y),
-            Vec4::new(2048., 2048., -max_depth * near / (far - near), 1.),
+            Vec4::new(center.x, center.y, -max_depth * near / (far - near), 1.),
             Vec4::Z * (far * near * max_depth / (far - near)),
         );
         Self {

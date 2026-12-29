@@ -179,14 +179,14 @@ pub enum HitEvent {
     Quake {
         position: Vec3,
         quake: [f32; 3],
-        frames: i16,
+        horizontal_chance: i16,
     },
     Blast {
         position: Vec3,
         quake_origin: Vec3,
         wind: [f32; 3],
         quake: [f32; 3],
-        frames: i16,
+        horizontal_chance: i16,
     },
     BearDamage(usize, usize),
 }

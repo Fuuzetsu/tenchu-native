@@ -92,6 +92,7 @@ impl World {
         let paused = m.game.paused;
         if !paused {
             // EnemyHitTask is created by gameDirectGame after its own priority has passed.
+            m.quake.eye = Some(camera.view().eye);
             if *phase != Phase::Player {
                 m.combat.contacts(m.game.flags);
             }
@@ -155,6 +156,7 @@ impl World {
             if matches!(phase, Phase::Objects | Phase::Running) {
                 m.run_items(stage, data, player, Some(roster), timer)?;
             }
+            m.quake.tick(&mut m.random, timer);
             if *phase != Phase::Player {
                 camera.tick(player, &data.camera, stage, port, m, timer)?;
             }
@@ -162,7 +164,7 @@ impl World {
                 actor.update_cord();
             }
             m.tick_area_hits(&player.actor, false);
-            m.tick_particles(stage, data, camera.projection(), timer);
+            m.tick_particles(stage, data, camera.projection(&m.quake), timer);
             if *phase == Phase::Running {
                 m.tick_stealth_indicator(player, data, stage, *show_hud);
             }

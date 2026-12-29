@@ -126,6 +126,22 @@ impl Player {
                     });
                     self.events.push(command.event);
                 }
+                Event::Quake {
+                    player_only,
+                    amount,
+                    horizontal_chance,
+                } => {
+                    if !player_only || c.control_type == 0 {
+                        mission.quake.start(
+                            c.stage_position,
+                            amount.map(|v| f32::from(v) / 100.),
+                            horizontal_chance,
+                            &mut mission.random,
+                            timer,
+                        );
+                    }
+                    self.events.push(command.event);
+                }
                 Event::Shock {
                     radius,
                     height,

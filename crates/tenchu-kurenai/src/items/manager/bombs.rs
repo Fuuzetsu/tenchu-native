@@ -84,12 +84,19 @@ impl Item {
             ctx.particles.arrow_explosion(position);
             ctx.events.push(HitEvent::GroundEffect { kind, position });
         }
+        ctx.quake.start(
+            self.body.position,
+            [6., 0.35, 1.],
+            50,
+            ctx.random,
+            ctx.timer,
+        );
         ctx.events.push(HitEvent::Blast {
             quake_origin: self.body.position,
             position,
             wind: [15., 100., 13.],
             quake: [6., 0.35, 1.],
-            frames: 50,
+            horizontal_chance: 50,
         });
         if ctx.sound_delay[0] == 0 {
             ctx.sound_delay[0] = 10;

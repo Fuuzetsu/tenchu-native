@@ -2,6 +2,8 @@
 mod aim;
 mod control;
 mod follow;
+mod quake;
+pub use quake::Quake;
 
 use crate::{
     Stage,
@@ -173,8 +175,8 @@ impl Camera {
         }
     }
 
-    pub fn projection(&self) -> Projection {
-        Projection::player(self.view(), self.focal_length)
+    pub fn projection(&self, quake: &Quake) -> Projection {
+        Projection::camera(self.view(), self.focal_length, quake.center, quake.roll)
     }
 
     pub fn tick(

@@ -123,9 +123,13 @@ fn alongside(stage: &Stage, lead: &Player, radius: f32) -> Start {
             offset,
             Search::Nearest { radius },
         );
-        if hits.line.is_some() || hits.near.is_some() {
+        if hits.line.is_some() {
             continue;
         }
+        // Nearest projects along each face normal for the full length
+        // of the step. In episode 13 it finds a wall behind both heroes
+        // even when the partner would spawn on the clear side.
+        let near = hits.near;
         let mut point = p + offset;
         let hits = floor.search(
             &stage.groups,
@@ -137,6 +141,16 @@ fn alongside(stage: &Stage, lead: &Player, radius: f32) -> Start {
             || ground.player_altitude(point).height.y,
             |hit| hit.position.y,
         );
+        if let Some(hit) = near {
+            let mut center = point - Vec3::Y * 80.;
+            if hit.distance < radius
+                || hit.normal(&stage.groups).dot(offset) <= 0.
+                || path.ball(&stage.groups, &mut center, 0., radius).is_some()
+                || ground.ball_move(center, radius, None).is_some()
+            {
+                continue;
+            }
+        }
         if (point.y - p.y).abs() <= 45. && stage.object_visible(p.into(), point.into()) {
             return Start {
                 position: point.into(),

@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai co-op separates both heroes at the entrance to episode 13
+  when a nearby wall leaves space on the other side.
+
 - Kurenai waits for a fatal grab to finish before letting F1 remove
   the victim. This prevents a crash during the throw.
 

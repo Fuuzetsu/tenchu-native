@@ -156,7 +156,7 @@ fn kurenai_disc_coop_beniya_spy() {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_startup() {
-    for ep in [0, 1, 7, 9, 14, 16] {
+    for ep in [0, 1, 7, 9, 13, 14, 16] {
         let mut w = load(ep, false);
         assert_eq!(w.phase(), Phase::Player);
         step(&mut w, &Port::default());
@@ -175,6 +175,10 @@ fn kurenai_disc_coop_startup() {
         let p = w.partner.as_ref().unwrap();
         assert!(p.visible);
         assert!((start - p.player.actor.position).length() < 150.);
+        let spacing = p.player.actor.body_radius + w.player.actor.body_radius;
+        let separation = p.player.actor.position - w.player.actor.position;
+        assert!(separation.with_y(0.).length() >= spacing, "episode {ep}");
+        assert!(separation.y.abs() <= 45., "episode {ep}");
         assert_eq!(p.player_life.maximum, p.player.actor.maximum_life);
         assert_eq!(w.mission.player_life.maximum, w.player.actor.maximum_life);
         assert!(p.player.model.matrix.is_finite());

@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai co-op placement near scenery (2026-12-30)
+
+The optional second hero uses the Japanese stage's BOH geometry and
+THIT terrain. The existing Search::Nearest projection can report a wall
+up to the full search length away, even on the opposite side of the
+starting point. SLPS-25384 episode 13 returns a wall at 98.04 units
+for all three probes. For travel away from that wall the partner
+placement now also tests the destination with the original ball checks.
+Source reference 8ba3a03 src/collision, BOH_CheckBallMove and the
+terrain ball movement code. The source single-player path is unchanged.
+
 ## Kurenai actor edits during fatal throws (2026-12-30)
 
 F1 removal is a host extension. In 8ba3a030

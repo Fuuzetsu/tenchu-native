@@ -1,4 +1,6 @@
 use super::Assets;
+#[path = "checkpoint_tests/cloth.rs"]
+mod cloth;
 #[path = "checkpoint_tests/weapons.rs"]
 mod weapons;
 use crate::rewind::{Recorder, Snapshot};

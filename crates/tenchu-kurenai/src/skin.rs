@@ -2,7 +2,7 @@
 mod attachment;
 mod cloth;
 pub use attachment::Attachments;
-pub use cloth::Fabric;
+pub use cloth::{Fabric, StageCloth};
 pub mod shadow;
 mod shapes;
 pub use shapes::Shape;

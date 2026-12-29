@@ -32,6 +32,8 @@ pub struct Loadout {
     pub chosen: tenchu_assets::kurenai::items::Loadout,
     pub remaining: i16,
     pub unlimited: bool,
+    /// Active type per hero for offline quick launches. Slot 2 is armor.
+    pub practice_costumes: [Option<u8>; 2],
 }
 
 impl Save {
@@ -47,12 +49,16 @@ impl Save {
             chosen,
             remaining: 7,
             unlimited: false,
+            practice_costumes: [None; 2],
         }
     }
 }
 
 impl Loadout {
     pub fn costume(&self, mode: GameMode, save: &Save) -> u8 {
+        if let Some(active) = self.practice_costumes[self.hero as usize] {
+            return active;
+        }
         let saved = save.game.characters[self.hero as usize].selected_costume;
         Selection {
             chosen: self.chosen,
@@ -69,6 +75,17 @@ impl Loadout {
         save: &Save,
     ) -> Result<World> {
         save.apply(&mut mission);
+        for (id, choice) in self.practice_costumes.into_iter().enumerate() {
+            if let Some(active) = choice {
+                // Supporting cast models use the gallery index, without armor.
+                mission.costumes[id] = match active {
+                    0 | 1 => active,
+                    2 => 0,
+                    3 | 4 if id == Hero::Ayame as usize => active - 1,
+                    _ => return Err("Invalid Kurenai practice costume".into()),
+                };
+            }
+        }
         mission.selection.chosen = self.chosen;
         let costume = self.costume(mission.mode, save);
         let mut world = World::load(assets, self.hero, pattern, mission, costume, &self.rack)?;

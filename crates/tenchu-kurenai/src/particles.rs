@@ -909,10 +909,7 @@ impl Mission {
             if priority == 23000
                 && let Some(scene) = scene
             {
-                effects
-                    .stage
-                    .weather
-                    .tick(&mut ctx, scene.display, scene.player);
+                effects.stage.weather.tick(&mut ctx, scene);
             }
         }
         effects.tasks.retain(|task| match task {

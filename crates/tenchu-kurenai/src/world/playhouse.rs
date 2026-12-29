@@ -36,6 +36,9 @@ pub(super) fn background_mask(episode: u8, story: Option<&Story>) -> u32 {
 
 impl World {
     pub fn background_mask(&self, player: [f32; 3]) -> u32 {
+        if self.mission.game.fade.models_hidden() {
+            return 0;
+        }
         if self.mission.mode == GameMode::Preview {
             return background_mask(self.stage.episode, self.story.as_ref());
         }
@@ -119,6 +122,7 @@ impl Playhouse {
         m.game.stage_events = 0;
         m.game.cutscene_status = 0x30;
         w.show_hud = false;
+        w.objects.mask = self.selection.areas;
         w.display.lights.clear();
         m.particles
             .stage
@@ -219,6 +223,7 @@ impl Playhouse {
                 display: &w.display,
                 player: &w.player,
                 partner_view: None,
+                partner: None,
                 cast: w.story.as_ref().map(|s| &s.cast),
             }),
             timer,

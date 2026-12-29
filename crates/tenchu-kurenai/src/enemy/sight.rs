@@ -114,7 +114,7 @@ impl Enemy {
         stance: SightStance,
     ) -> Option<Sight> {
         let c = &self.unit.actor;
-        if (m.game.fade.alpha + 0.5) as i32 == 128 || c.action_flags & 0x2000000000000 != 0 {
+        if m.game.fade.opaque() || c.action_flags & 0x2000000000000 != 0 {
             return None;
         }
         let def = data.character(c);

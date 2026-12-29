@@ -222,7 +222,14 @@ impl StageEffects {
     }
 
     pub fn weather_frames(&self, paused: bool) -> impl Iterator<Item = (u16, Vec3, &[Particle])> {
-        self.weather.frames(paused)
+        self.weather.frames(paused, false)
+    }
+
+    pub fn partner_weather_frames(
+        &self,
+        paused: bool,
+    ) -> impl Iterator<Item = (u16, Vec3, &[Particle])> {
+        self.weather.frames(paused, true)
     }
 
     pub(super) fn tick(

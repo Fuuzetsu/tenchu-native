@@ -4,6 +4,11 @@ User-visible changes are collected under **Unreleased** until a version is
 tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
+
+- Restored moving cloth in six Kurenai stages and corrected when
+  characters, scenery and enemy sight return during fades.
+- Kurenai rain, wind, leaves and lightning now follow both co-op
+  cameras, including each player’s view in network rooms.
 - Fixed background timing in Kurenai story scenes and the room change
   halfway through Playhouse entry 13.
 - Restored the wall spear trap in Kurenai episodes 9 and 10. Either
@@ -31,8 +36,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 - In Kurenai, **F1 → Vibration** now adjusts ten effects individually.
   Mid-mission states and rewind clips include the current and queued
-  pulses, weapon trails and both camera effects. Earlier Kurenai
-  development states and clips are incompatible.
+  pulses, blade trails, moving cloth and weather
+  for both cameras. Earlier development states and clips are incompatible.
   Regular campaign saves still load.
 
 - Kurenai's optical camouflage now shows the scenery behind the

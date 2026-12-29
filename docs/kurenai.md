@@ -120,8 +120,9 @@ free to enter a story scene.
 
 When players reach different rooms, each camera can show scenery
 outside player one’s loaded area. Textures in an unloaded room stay
-at their initial frame until the story loads it. Fog and blur follow
-each camera independently. This also applies in network co-op.
+at their initial frame until the story loads it. Fog, blur, rain and
+falling leaves follow each camera. Lightning strikes at the same
+time in both views. This also applies in network co-op.
 
 Both players share a defeat. On Easy, player one can press Circle to
 continue. Player two rejoins near player one, and the team incurs a
@@ -287,7 +288,7 @@ Each campaign has its own Kurenai save file and five mid-mission state
 slots. Select a slot under **F1 → Simulation**. Loading pauses the game.
 Press F3 to resume. Regular campaign saves and savestates are separate.
 Older Kurenai development states and rewind clips from before
-`kurenai-jp-5` are incompatible. Regular campaign saves still load.
+`kurenai-jp-6` are incompatible. Regular campaign saves still load.
 
 Set a nonzero history length under **F1 → Simulation** before using rewind.
 The timeline lets you seek, review either direction or export a clip.

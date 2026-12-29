@@ -24,6 +24,9 @@ mod material_tests;
 mod materials;
 #[path = "overlay.rs"]
 mod overlay;
+#[cfg(test)]
+#[path = "weather_tests.rs"]
+mod weather_tests;
 use actors::Actors;
 use geometry::{Mesh, Page};
 use gpu::Gpu;
@@ -568,7 +571,7 @@ impl Graphics {
         let captures = if draw_scene {
             stage
                 .overlay
-                .effects(&mut self.frame, world, view, player.into())
+                .effects(&mut self.frame, world, view, player.into(), index)
         } else {
             Vec::new()
         };
@@ -1132,6 +1135,31 @@ mod tests {
         light.position[0] += 20000.;
         assert_eq!(draw(&world, true, Some(light)), shadow);
         assert_eq!(draw(&world, true, None), shadow);
+        assert_eq!(world.mission.random, seed);
+
+        // Face the first SSP banner across the alley. The same dynamic
+        // geometry is submitted on every draw until the next game tick.
+        let center = Vec3::new(1072., -2635., -6470.);
+        graphics.options.camera = Some(tenchu_kurenai::player::View {
+            eye: center + Vec3::X * 240.,
+            target: center,
+            ..Default::default()
+        });
+        let mut banner = |w: &World| {
+            graphics.draw(&assets, w, &target).unwrap();
+            crate::capture::read_pixels(&graphics.gpu.device, &graphics.gpu.queue, &target).unwrap()
+        };
+        let cloth = banner(&world);
+        let entries = std::mem::take(&mut world.objects.cloth);
+        let gap = banner(&world);
+        let changed = cloth
+            .chunks_exact(4)
+            .zip(gap.chunks_exact(4))
+            .filter(|(a, b)| a[..3] != b[..3])
+            .count();
+        assert!(changed > 300, "{changed} banner pixels at {center:?}");
+        world.objects.cloth = entries;
+        assert_eq!(banner(&world), cloth);
         assert_eq!(world.mission.random, seed);
     }
 

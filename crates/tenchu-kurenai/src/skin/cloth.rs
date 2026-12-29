@@ -6,6 +6,7 @@ use crate::{
 use glam::{Mat4, Vec3};
 use tenchu_assets::kurenai::{
     motion::Rig,
+    scenery::BackgroundCloth,
     skin::{Character, Cloth, Strip},
 };
 
@@ -80,9 +81,27 @@ impl Line {
                 p += wind * (0.5 + weight * strip.wind);
                 p.y += 4. * strip.gravity;
             }
-            let origin = self.positions[i - 1];
-            self.positions[i] = origin + normalized(p - origin) * self.length;
-            self.velocities[i] = self.positions[i] - previous;
+            self.constrain(i, p);
+            weight += 0.25;
+        }
+    }
+
+    fn constrain(&mut self, i: usize, p: Vec3) {
+        let origin = self.positions[i - 1];
+        let old = self.positions[i];
+        self.positions[i] = origin + normalized(p - origin) * self.length;
+        self.velocities[i] = self.positions[i] - old;
+    }
+
+    fn background(&mut self, strip: &Strip, wind: Vec3, fraction: &mut impl FnMut() -> f32) {
+        self.velocities[0] = Vec3::from(strip.start) - self.positions[0];
+        self.positions[0] = Vec3::from(strip.start);
+        let mut weight = 0.25;
+        for i in 1..8 {
+            let mut p = self.positions[i] + self.velocities[i] * (1.25 - weight);
+            p += wind * (0.5 + weight * strip.wind + 0.3 * fraction());
+            p.y += 4. * strip.gravity;
+            self.constrain(i, p);
             weight += 0.25;
         }
     }
@@ -161,7 +180,16 @@ pub(super) fn draw(
         false,
         true,
     );
-    for (lines, pair) in fabric.panels.iter().zip(&cloth.panels).rev() {
+    draw_panels(&fabric.panels, cloth, material, emit)
+}
+
+fn draw_panels(
+    panels: &[[Line; 2]],
+    cloth: &Cloth,
+    material: Material,
+    emit: &mut impl FnMut(Material, [Vertex; 3]),
+) {
+    for (lines, pair) in panels.iter().zip(&cloth.panels).rev() {
         let l = &lines[0].positions;
         let r = &lines[1].positions;
         let mut vertices = [Vertex::default(); 16];
@@ -191,5 +219,147 @@ pub(super) fn draw(
                 ],
             );
         }
+    }
+}
+
+/// BGCLTH. Only displayed strips advance. Each one reads Timer 0
+/// seven times even when both the regional wind and all gusts are zero.
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+pub struct StageCloth {
+    entries: Vec<Backdrop>,
+    mask: u32,
+}
+
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+struct Backdrop {
+    last_update: u32,
+    panels: Vec<[Line; 2]>,
+}
+
+impl StageCloth {
+    pub(crate) fn tick(
+        &mut self,
+        data: &[BackgroundCloth],
+        mask: u32,
+        wind: &crate::wind::Wind,
+        m: &mut crate::mission::Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) {
+        self.mask = mask;
+        self.entries.resize_with(data.len(), Backdrop::default);
+        for (state, entry) in self.entries.iter_mut().zip(data) {
+            if entry.visibility & mask == 0 {
+                continue;
+            }
+            if state.panels.len() != entry.cloth.panels.len() {
+                // BGclothInitialize sets the right velocity explicitly.
+                // Freshly allocated left strips start at rest in this port.
+                state.panels = entry
+                    .cloth
+                    .panels
+                    .iter()
+                    .map(|pair| {
+                        pair.each_ref()
+                            .map(|strip| Line::new(strip, Mat4::IDENTITY))
+                    })
+                    .collect();
+            }
+            if m.game.paused || state.last_update == m.total_count {
+                continue;
+            }
+            state.last_update = m.total_count;
+            for (lines, pair) in state.panels.iter_mut().zip(&entry.cloth.panels) {
+                for (line, strip) in lines.iter_mut().zip(pair) {
+                    line.background(strip, wind.at(Vec3::from(strip.start)), &mut || {
+                        m.random.fraction(timer())
+                    });
+                }
+            }
+        }
+    }
+
+    pub fn draw(
+        &self,
+        data: &[BackgroundCloth],
+        mut emit: impl FnMut(usize, Material, [Vertex; 3]),
+    ) {
+        for (i, (state, entry)) in self.entries.iter().zip(data).enumerate() {
+            if entry.visibility & self.mask != 0 {
+                let material = Material::new(entry.cloth.texture, 0, 0x25c, false, true);
+                draw_panels(&state.panels, &entry.cloth, material, &mut |mat, tri| {
+                    emit(i, mat, tri)
+                });
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{mission::Mission, wind::Wind};
+    use tenchu_assets::pixels::Image;
+
+    #[test]
+    fn wind_moves_each_column_once_per_count_and_preserves_attachment_length() {
+        let column = |x| Strip {
+            bone: 0,
+            start: [x, 0., 0.],
+            end: [x, 70., 0.],
+            tension: 1.,
+            gravity: 0.,
+            wind: 2.,
+            uv: [[0; 2]; 8],
+        };
+        let data = [BackgroundCloth {
+            visibility: 4,
+            cloth: Cloth {
+                texture: 0,
+                panels: vec![[column(0.), column(30.)]],
+            },
+            texture: Image {
+                size: [1, 1],
+                rgba: vec![255; 4],
+            },
+        }];
+        let mut state = StageCloth::default();
+        let mut m = Mission::new(0, 1);
+        m.total_count = 7;
+        let mut wind = Wind::new(0);
+        wind.speed = Vec3::X * 5.;
+        state.tick(&data, 2, &wind, &mut m, &mut || panic!());
+        state.draw(&data, |_, _, _| panic!());
+        let mut n = 0;
+        state.tick(&data, 4, &wind, &mut m, &mut || {
+            n += 1;
+            0
+        });
+        assert_eq!(n, 14);
+        let positions = state.entries[0].panels[0][0].positions;
+        assert_eq!(positions[0], Vec3::ZERO);
+        assert!(positions[1].abs_diff_eq(Vec3::new(4.472136, 8.944272, 0.), 1e-5));
+        assert!(
+            positions
+                .windows(2)
+                .all(|pair| (pair[0].distance(pair[1]) - 10.).abs() < 1e-5)
+        );
+        state.tick(&data, 4, &wind, &mut m, &mut || panic!());
+        m.game.paused = true;
+        m.total_count += 1;
+        state.tick(&data, 4, &wind, &mut m, &mut || panic!());
+        let mut triangles = 0;
+        state.draw(&data, |_, _, tri| {
+            if triangles == 0 {
+                assert_eq!(tri[0].position, Vec3::ZERO);
+                assert_eq!(tri[1].position, Vec3::X * 30.);
+                assert_eq!(tri[2].position, positions[1]);
+                assert!(tri[0].normal.abs_diff_eq(Vec3::Z, 1e-6));
+            }
+            triangles += 1;
+        });
+        assert_eq!(triangles, 14);
+        m.game.paused = false;
+        state.tick(&data, 4, &wind, &mut m, &mut || 0);
+        assert_ne!(state.entries[0].panels[0][0].positions, positions);
     }
 }

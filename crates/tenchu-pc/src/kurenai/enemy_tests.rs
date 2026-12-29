@@ -368,8 +368,11 @@ fn kurenai_disc_enemy_sight() {
     assert!(e.sees_player(&data, &stage, &m, &p));
     assert_eq!(e.unit.actor.flags & 0x8000000, 0);
     m.game.fade.alpha = 127.5;
+    assert!(e.sees_player(&data, &stage, &m, &p));
+    m.game.fade.tick(true);
     assert!(!e.sees_player(&data, &stage, &m, &p));
     m.game.fade.alpha = 0.;
+    m.game.fade.tick(true);
     e.unit.actor.flags |= 0x200;
     assert!(!e.sees_player(&data, &stage, &m, &p));
 

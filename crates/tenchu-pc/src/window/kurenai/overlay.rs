@@ -54,10 +54,11 @@ impl Overlay {
         world: &World,
         view: Projection,
         viewer: glam::Vec3,
+        camera: usize,
     ) -> Vec<(usize, Capture)> {
         let mut captures = Vec::new();
         let mut sampling = false;
-        render::draw(world, view, viewer, |texture, blend, primitive| {
+        render::draw_for(world, view, viewer, camera, |texture, blend, primitive| {
             let active = matches!(texture, Texture::Framebuffer | Texture::Distortion { .. });
             if sampling && !active {
                 mesh.screen_boundary();

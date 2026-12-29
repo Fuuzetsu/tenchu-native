@@ -15,7 +15,7 @@ mod shade;
 mod sky;
 
 pub use effects::EffectGroup;
-pub use environment::Environment;
+pub use environment::{BackgroundCloth, Environment};
 pub use fog::Fog;
 pub use gtex::SceneTexture;
 pub use landscape::{Landscape, LandscapeQuad};

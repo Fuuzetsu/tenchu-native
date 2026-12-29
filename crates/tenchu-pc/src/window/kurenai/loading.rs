@@ -25,7 +25,8 @@ pub(super) fn world(
     {
         let id = usize::from(request.hero == Hero::Rin);
         let saved = &save.game.characters[id];
-        world.enable_coop(assets, save.game.costumes()[id])?;
+        let costume = loadout.practice_costumes[id].unwrap_or_else(|| save.game.costumes()[id]);
+        world.enable_coop(assets, costume)?;
         let partner = world.partner.as_deref_mut().unwrap();
         partner.player.actor.abilities =
             tenchu_kurenai::player::unlocked_abilities(partner.data.definition.hero, saved.unlocks);

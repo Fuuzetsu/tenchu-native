@@ -106,6 +106,17 @@ pub fn draw(
     world: &World,
     view: Projection,
     viewer: Vec3,
+    emit: impl FnMut(Texture, Blend, Primitive),
+) {
+    draw_for(world, view, viewer, 0, emit);
+}
+
+/// The local display can be camera 1 without a split in network play.
+pub fn draw_for(
+    world: &World,
+    view: Projection,
+    viewer: Vec3,
+    camera: usize,
     mut emit: impl FnMut(Texture, Blend, Primitive),
 ) {
     let mut draw = Draw {
@@ -143,12 +154,21 @@ pub fn draw(
             }
         }
         if priority == 23000 {
-            for (kind, origin, samples) in world
-                .mission
-                .particles
-                .stage
-                .weather_frames(world.mission.game.paused)
-            {
+            let weather = &world.mission.particles.stage.weather;
+            let split = world
+                .partner
+                .as_deref()
+                .is_some_and(|p| p.separate_view(&world.mission));
+            let second = camera == 1 && split;
+            let frames = |player| weather.frames(world.mission.game.paused, player);
+            // Bone splashes travel with their actor. Both cameras can see
+            // them, but only one camera-relative field belongs in each view.
+            if split {
+                for (kind, origin, samples) in frames(!second).filter(|f| f.0 == 268) {
+                    draw.samples(world, kind, origin, samples);
+                }
+            }
+            for (kind, origin, samples) in frames(second) {
                 draw.samples(world, kind, origin, samples);
             }
         }

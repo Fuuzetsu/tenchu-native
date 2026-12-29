@@ -281,12 +281,18 @@ fn kurenai_disc_gallery_and_story_use_the_previous_cut_for_rooms() {
             let w = &mut p.world;
             let play = &w.story.as_ref().unwrap().director.playback;
             if play.cut == 3 {
+                // The room changes behind an opaque field. Check the actual
+                // submission as well as both unmasked room selections.
+                let submitted = w.background_mask([0.; 3]);
+                let fade = std::mem::take(&mut w.mission.game.fade);
                 let mask = w.background_mask([0.; 3]);
+                assert_eq!(submitted, if fade.models_hidden() { 0 } else { mask });
                 switches.push((play.frame, w.objects.cut, mask));
                 w.mission.mode = GameMode::Story;
                 w.mission.game.judgment = judgment;
                 assert_eq!(w.background_mask([0.; 3]), mask);
                 w.mission.mode = GameMode::Preview;
+                w.mission.game.fade = fade;
                 if play.frame == 1 {
                     break;
                 }

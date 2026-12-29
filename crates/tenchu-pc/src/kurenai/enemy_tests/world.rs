@@ -71,6 +71,9 @@ fn kurenai_disc_world_startup() {
     assert_eq!(w.mission.combat.poses.len(), 15);
     assert_eq!(w.mission.items.items.len(), 1);
     assert_eq!(w.mission.score.enemies, 13);
+    // The first 43 panels become visible with stage objects. Each
+    // adds seven wind samples per column before the first skin pass.
+    assert_eq!(draws, setup + 31 + 52 * 17 + 510 + 43 * 14);
 
     assert_eq!(w.streaming.animations.water(8).len(), 112);
     let before = draws;
@@ -80,7 +83,7 @@ fn kurenai_disc_world_startup() {
         step(&mut w, &mut draws);
     }
     // Frame water continues sampling distorted source lines while paused.
-    assert_eq!(draws - before, 7228);
+    assert_eq!(draws - before, 7219);
     assert_eq!(w.display.highlight, [96; 4]);
     assert_eq!(w.player.model.frame, frame);
     assert_eq!(
@@ -108,10 +111,10 @@ fn kurenai_disc_world_startup() {
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_world_combat() {
     for (enabled, no_blood, expected_draws, life) in [
-        (true, true, 55326, 85.75833),
-        (false, true, 55284, 87.79025),
-        (true, false, 56507, 85.75833),
-        (false, false, 56512, 87.79025),
+        (true, true, 85601, 78.61527),
+        (false, true, 86315, 67.59684),
+        (true, false, 87663, 67.4668),
+        (false, false, 87198, 80.61581),
     ] {
         let mut w = load(12);
         w.mission.tech_camera_enabled = enabled;
@@ -123,12 +126,12 @@ fn kurenai_disc_world_combat() {
             w.tick(&Default::default(), Default::default(), &mut || {
                 draws += 1;
                 // Selects a technique with both a scripted camera and a directional hit burst.
-                76
+                145
             })
             .unwrap();
-            // Stage emitters, weather, the repeating indicator, foot contacts
-            // and hit spray sample the same RNG as camera selection and damage.
-            if tick == 258 {
+            // Cloth, stage emitters, weather, the repeating indicator, foot
+            // contacts and hit spray share the RNG with camera and damage.
+            if tick == 235 {
                 use tenchu_kurenai::particles::Task;
                 let bursts = w
                     .mission
@@ -142,9 +145,9 @@ fn kurenai_disc_world_combat() {
                     .collect::<std::collections::BTreeSet<_>>();
                 assert_eq!(bursts.len(), if no_blood { 0 } else { 6 });
             }
-            let scripted = (159..379).contains(&tick);
+            let scripted = (136..356).contains(&tick);
             assert_eq!(w.camera.scripted(), enabled && scripted, "tick {tick}");
-            if tick == 379 && enabled {
+            if tick == 356 && enabled {
                 assert_eq!(
                     (w.mission.game.fade.mode, w.mission.game.fade.remaining),
                     (0x20000000, 14)
@@ -157,7 +160,7 @@ fn kurenai_disc_world_combat() {
                 damage.get_or_insert(tick);
             }
         }
-        assert!(alert.unwrap() < damage.unwrap());
+        assert_eq!((alert, damage), (Some(15), Some(231)));
         assert_eq!(w.player.actor.life, w.mission.player_life.current);
         assert!((w.player.actor.life - life).abs() < 0.001);
         assert_eq!(draws, expected_draws);

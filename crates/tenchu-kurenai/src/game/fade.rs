@@ -7,6 +7,8 @@ pub struct Fade {
     pub color: u32,
     pub alpha: f32,
     change: f32,
+    opaque: bool,
+    models_hidden: bool,
 }
 
 impl Fade {
@@ -36,6 +38,10 @@ impl Fade {
     }
 
     pub fn tick(&mut self, paused: bool) -> i32 {
+        // Model requests and enemy sight read glbFadeAlpha. This
+        // register is written at the end of the screen effects pass,
+        // after all tasks and the model list for this field.
+        self.models_hidden = self.opaque;
         if !paused {
             if self.remaining > 0 {
                 self.remaining -= 1;
@@ -51,13 +57,38 @@ impl Fade {
                 self.remaining -= 1;
             }
         }
-        (0.5 + self.alpha) as i32
+        let alpha = (0.5 + self.alpha) as i32;
+        self.opaque = alpha == 128;
+        alpha
+    }
+
+    pub fn models_hidden(&self) -> bool {
+        self.models_hidden
+    }
+
+    pub(crate) fn opaque(&self) -> bool {
+        self.opaque
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn request_filter_reads_the_last_submitted_fade() {
+        let mut fade = Fade::default();
+        fade.start(1, 0x40000000, 0);
+        assert_eq!(fade.tick(false), 128);
+        assert!(!fade.models_hidden());
+        fade.start(2, 0x20000000, 0);
+        assert!(fade.opaque());
+        assert_eq!(fade.tick(false), 64);
+        assert!(fade.models_hidden());
+        assert!(!fade.opaque());
+        assert_eq!(fade.tick(true), 64);
+        assert!(!fade.models_hidden());
+    }
 
     #[test]
     fn replacing_fade_out_starts_at_current_opacity() {

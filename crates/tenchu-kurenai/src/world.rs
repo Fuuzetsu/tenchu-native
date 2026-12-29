@@ -494,6 +494,12 @@ impl World {
                 )?;
             }
             display.wind.region(player.actor.position);
+            display.wind.partner_region(
+                partner
+                    .as_deref()
+                    .filter(|p| p.separate_view(m))
+                    .map(|p| p.player.actor.position),
+            );
             objects.cut = story.as_ref().map_or(0, |s| s.director.playback.actors.0);
             if !paused && m.game.cutscene_status & 1 == 0 {
                 let position = player.actor.position.into();
@@ -651,6 +657,10 @@ impl World {
                     display,
                     player,
                     partner_view: partner.as_deref().and_then(|p| p.projection(m)),
+                    partner: partner
+                        .as_deref()
+                        .filter(|p| p.separate_view(m))
+                        .map(|p| &p.player),
                     cast: story.as_ref().map(|s| &s.cast),
                 };
                 m.run_particles(stage, data, projection, Some(scene), timer);
@@ -737,14 +747,28 @@ impl World {
                 p.fog.advance();
             }
         }
-        let alpha = m.game.fade.tick(paused);
+        m.game.fade.tick(paused);
+        let models_hidden = m.game.fade.models_hidden();
         display.wind.events(&m.hit_events);
         display.highlight = if paused {
             [96; 4]
         } else {
             m.random.weapon_highlights(timer)
         };
-        if !paused && alpha != 128 && !m.game.hidden {
+        // Group zero is visited after the blade highlights and before
+        // character skin requests. The task also queues cloth on pause.
+        let areas = if models_hidden || m.game.shutdown() || m.game.event_active {
+            0
+        } else {
+            objects.mask
+        };
+        objects
+            .cloth
+            .tick(&display.environment.cloth, areas, &display.wind, m, timer);
+        if !paused
+            && !models_hidden
+            && (m.mode != GameMode::Preview || m.game.cutscene_status & 1 != 0)
+        {
             let projection = story
                 .as_ref()
                 .and_then(Story::projection)
@@ -848,7 +872,7 @@ impl World {
             }
         }
         if *phase == Phase::Running || m.mode == GameMode::Preview {
-            let mask = if alpha == 128 {
+            let mask = if models_hidden {
                 0
             } else if m.mode == GameMode::Preview {
                 playhouse::background_mask(stage.episode, story.as_ref())

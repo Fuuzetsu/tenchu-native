@@ -69,6 +69,18 @@ impl Cloth {
         if slice(data, 0, 4)? != b"KCLo" || texture >= slots {
             return Err("Invalid Kurenai cloth header".into());
         }
+        Self::read_panels(data, texture)
+    }
+
+    pub(crate) fn background(data: &[u8]) -> Result<Self> {
+        // Page 16 is a single K2Tx embedded in each background file.
+        if slice(data, 0, 4)? != b"BCLo" || u32_le(data, 4)? != 0 {
+            return Err("Invalid Kurenai background cloth header".into());
+        }
+        Self::read_panels(data, 0)
+    }
+
+    fn read_panels(data: &[u8], texture: usize) -> Result<Self> {
         let count = u32_le(data, 12)? as usize;
         let rows = at(data, u32_le(data, 16)?)?;
         let size = u32_le(data, 20)? as usize;

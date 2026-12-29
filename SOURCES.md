@@ -1,5 +1,60 @@
 # Source provenance
 
+## Kurenai practice cast and equipment (2026-12-30)
+
+The F6 hero override runs the existing All Missions setup, including
+scene skipping when the selected hero differs from the Story assignment.
+See tenchu-kurenai-decomp 8ba3a03 src/game/{direct,selection,costume}.c,
+src/cutscene/character_commands.c and the gallery costume entries in
+src/menu/extras_costume_draw.c. These choices are a native practice
+feature. Store active outfit indices on the quick launch loadout and
+translate to gallery indices for supporting cast members. The regular
+campaign, its unlock flags and the other games' settings are unchanged.
+
+## Kurenai stage cloth and model requests (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/stage/{task,display,cloth_task}.c,
+src/cutscene/{select_loading,select_control}.c and include/stage_cloth.h
+locate the eight SSP directory rows and the area mask used by BGCLTH.
+src/cloth/{data,background_initialize,background_step,packet}.c and
+include/ps2_cloth.h specify BCLo anchor offsets, fixed UVs, eight-point
+columns, order of integration and independent wind samples. The original
+clears only right-column velocities. The port starts both at rest and
+does not emulate prior heap contents. src/model/{cloth_request,cloth_draw,
+vu1_matrix_initialize,list_insert,list_display}.c and src/stage/light_resources.c
+give the page 16 upload, primitive, eye-relative lights and request order.
+The Japanese disc contains 16 entries across six SSP files. No SMP texture
+matches their decoded pages, and no panel has all four corners within a
+world unit of SMP vertices.
+
+src/system/frame.c runs the model list before src/display/effects.c calls
+src/graphics/fade_draw.c. Background, cloth and skin requests and
+src/character/enemy_visibility.c therefore read the previously submitted
+opacity. Hiding the image in the screen effects pass still allows model
+updates and advances the shared RNG.
+
+## Kurenai co-op weather (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/particle/create_environment.c
+defines the repeating episode emitters and seven bone attachments.
+src/particle/{animation_begin,animation_end,task_render,task_update}.c
+place particles ahead of the active camera, test player regions and
+ground attributes, sample the rain height field, then integrate movement
+and wind. src/particle/draw_thunder.c seeds the bolt shape from the
+world X of each strike. src/stage/{regional_wind,wind_task,wind_query}.c
+choose a horizontal limit by player position and add blast vectors
+at the point of use.
+
+The JP game has one camera. The optional second camera shares each fresh
+weather sample and its lifetime, then places it in its own field. Both
+actors' bone splashes are visible from either camera. Extra draws for
+partner leaf motion and surviving bone emitters use a per-tick copy of
+the weather RNG with the latest lead weather timer value, or zero until
+the first such draw. They consume no gameplay samples. The regional wind
+uses the original gust rolls and blast slots, with local speed and
+acceleration for the other region. The checkpoint saves both particle
+fields and the regional motion. Each draw reads the completed tick.
+
 ## Kurenai gallery room reads and cut visibility (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/cutscene/{select_data,

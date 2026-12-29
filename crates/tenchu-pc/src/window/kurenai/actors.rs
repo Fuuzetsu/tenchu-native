@@ -32,6 +32,7 @@ pub(super) struct Actors {
     pub camouflage: Vec<std::ops::Range<usize>>,
     objects: HashMap<Key, Option<Part>>,
     characters: HashMap<u16, usize>,
+    cloth: Vec<usize>,
 }
 
 struct Drawing<'a, S> {
@@ -153,6 +154,9 @@ impl<S: ReadAt> Drawing<'_, S> {
         let Some(skin) = self.world.display.skins.get(&id) else {
             return Ok(());
         };
+        if self.world.mission.game.fade.models_hidden() {
+            return Ok(());
+        }
         if !skin::visible(skin, model, self.view.eye, track.is_some()) {
             return Ok(());
         }
@@ -232,6 +236,22 @@ impl Actors {
         let lights = lights.as_ref();
         self.shadows.clear();
         self.camouflage.clear();
+        if self.cloth.is_empty() {
+            self.cloth.extend(
+                environment
+                    .cloth
+                    .iter()
+                    .map(|entry| gpu.upload(std::slice::from_ref(&entry.texture))),
+            );
+        }
+        if !self.cloth.is_empty() {
+            let eye = view.eye.to_array();
+            // _modelDataDisplayCloth uses lights 0, 0, 1 at the eye.
+            let light = environment.material(false).model_lighting(eye, eye, &[]);
+            world.objects.cloth.draw(&environment.cloth, |i, mat, tri| {
+                mesh.triangle(self.cloth[i], &light, mat, tri)
+            });
+        }
         let mut drawing = Drawing {
             shadows: options.shadows.then(skin::shadow::Requests::default),
             actors: self,

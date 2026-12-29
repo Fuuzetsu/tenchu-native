@@ -285,6 +285,10 @@ mod tests {
                 assert_eq!(w.streaming.resident.block(4), Some(8));
                 assert_eq!(w.streaming.resident.file(16), Some(6));
             }
+            if w.mission.game.fade.models_hidden() {
+                assert_eq!(w.background_mask([0.; 3]), 0);
+                continue;
+            }
             if !w.mission.game.hidden && scenes.last() != Some(&scene) {
                 assert!(
                     w.streaming

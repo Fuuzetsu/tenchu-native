@@ -1274,7 +1274,7 @@ fn kurenai_disc_bomb_layers() {
     // The fuse rolls one chance in ten of a dud. Select the explosive
     // branch with the HUD and stage tasks sharing the timer stream.
     for _ in 0..8 {
-        w.tick(&port, Control::default(), &mut || 32767).unwrap();
+        w.tick(&port, Control::default(), &mut || 32768).unwrap();
     }
     w.mission.game.flags = 0;
     w.player.actor.inventory.add(0x2715, 1);
@@ -1284,7 +1284,7 @@ fn kurenai_disc_bomb_layers() {
             buttons: if frame == 0 { TRIANGLE } else { 0 },
             ..Default::default()
         });
-        w.tick(&port, Control::default(), &mut || 32767).unwrap();
+        w.tick(&port, Control::default(), &mut || 32768).unwrap();
         if let Some(pos) = w.mission.hit_events.iter().find_map(|event| match event {
             HitEvent::Effect {
                 kind: 113,

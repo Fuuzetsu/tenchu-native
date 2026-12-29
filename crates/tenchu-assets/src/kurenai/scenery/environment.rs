@@ -3,10 +3,30 @@ use super::{
     lighting::Lighting,
     shade::{Background, Shades},
 };
-use crate::{ReadAt, Result, darkness, slice, u16_le, u32_le};
+use crate::{ReadAt, Result, darkness, kurenai::skin::Cloth, pixels::Image, slice, u16_le, u32_le};
+
+pub struct BackgroundCloth {
+    pub visibility: u32,
+    pub cloth: Cloth,
+    pub texture: Image,
+}
+
+impl BackgroundCloth {
+    fn read(row: &[u8]) -> Result<Self> {
+        let offset = u32_le(row, 24)? as usize;
+        let cloth = Cloth::background(slice(row, 0, offset)?)?;
+        let texture = darkness::texture::ps2(&row[offset..])?;
+        Ok(Self {
+            visibility: u32_le(row, 28)?,
+            cloth,
+            texture,
+        })
+    }
+}
 
 pub struct Environment {
     pub sky: Option<Sky>,
+    pub cloth: Vec<BackgroundCloth>,
     pub landscape: Option<Landscape>,
     pub effects: Vec<EffectGroup>,
     lighting: Lighting,
@@ -98,6 +118,12 @@ impl<S: ReadAt> Assets<S> {
                     .ok_or("Invalid Kurenai SSP section")?,
             ))
         };
+        let mut cloth = Vec::new();
+        for at in (0x10..0x50).step_by(8) {
+            let Some(row) = block(at)? else { break };
+            let size = u32_le(&data, at + 4)? as usize;
+            cloth.push(BackgroundCloth::read(slice(row, 0, size)?)?);
+        }
         let lights = block(0x50)?.ok_or("Missing Kurenai stage lights")?;
         let lighting = Lighting::read(lights)?;
         let shades = block(0x60)?
@@ -124,6 +150,7 @@ impl<S: ReadAt> Assets<S> {
         // has no darkness entries, and SetStgLightData installs lights only.
         Ok(Environment {
             sky: self.sky(episode)?,
+            cloth,
             effects: self.stage_effects(episode, lights)?,
             landscape: self.landscape(episode)?,
             lighting,

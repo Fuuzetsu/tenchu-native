@@ -7,12 +7,13 @@ fn kurenai_disc_stage_particles() {
     let data = assets();
     // Each tuple counts the SSP draws and the second light callback batch
     // separately. Even the later invisible particles consume setup RNG.
+    // Second-field totals include skins admitted by the previous fade.
     for (ep, ssp, lights, other, slots, second, weather) in [
         (0, 8528, 3120, 8, 163, 23, 884),
         (3, 722, 1696, 4, 61, 27, 272),
-        (5, 11067, 2392, 4, 86, 24, 650),
-        (7, 816, 3936, 18, 88, 32, 136),
-        (9, 2376, 1216, 30, 110, 23, 136),
+        (5, 11067, 2392, 4, 86, 25, 650),
+        (7, 816, 3936, 18, 88, 33, 136),
+        (9, 2376, 1216, 30, 110, 24, 136),
         (12, 2479, 2176, 4, 55, 22, 238),
         (13, 2666, 2176, 4, 124, 27, 1620),
         (15, 152, 3632, 4, 96, 27, 0),

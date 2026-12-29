@@ -101,9 +101,9 @@ pub enum HitEvent {
     StealthFlash,
     Rumble {
         port: u8,
-        small: u8,
-        large: u8,
-        frames: u8,
+        small: i16,
+        large: i16,
+        frames: i32,
     },
     KillTechCamera(u32),
     EventCamera {

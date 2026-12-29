@@ -342,19 +342,12 @@ impl Player {
                             kind: 2,
                             difficulty: 4,
                         });
-                        self.events.extend([
-                            Event::Vibration {
-                                player_only: false,
-                                small: 1,
-                                large: 100,
-                                frames: 30,
-                            },
-                            Event::Noise {
-                                distance: 1000,
-                                kind: 2,
-                                difficulty: 4,
-                            },
-                        ]);
+                        self.vibrate(mission, 1, 100, 30);
+                        self.events.push(Event::Noise {
+                            distance: 1000,
+                            kind: 2,
+                            difficulty: 4,
+                        });
                     } else {
                         self.change_motion(data, 0x49, 0)?;
                     }

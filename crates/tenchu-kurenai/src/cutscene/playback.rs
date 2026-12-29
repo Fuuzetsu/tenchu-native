@@ -29,6 +29,7 @@ pub struct Playback {
     pub(super) sample: usize,
     pub(super) roll_frames: u32,
     pub(super) roll_step: f32,
+    stage_silenced: bool,
 }
 
 impl Playback {
@@ -127,7 +128,11 @@ impl Director {
                 };
             }
             Phase::ReadStage => {
-                m.game.sound(Event::StopSceneVoices);
+                if !self.playback.stage_silenced {
+                    self.playback.stage_silenced = true;
+                    m.vibrate(0, 0, 0);
+                    m.game.sound(Event::StopSceneVoices);
+                }
                 self.playback.roll = 0.;
                 m.game.hidden = true;
                 if m.game.stage_read_status == 1 {

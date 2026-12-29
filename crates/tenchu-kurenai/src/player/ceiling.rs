@@ -1,7 +1,7 @@
 use super::{Player, Resources};
-use crate::{input::R1, math::wrap};
+use crate::{input::R1, math::wrap, mission::Mission};
 use std::f32::consts::{FRAC_PI_4, PI};
-use tenchu_assets::{Result, kurenai::sequence::Event};
+use tenchu_assets::Result;
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Warning {
@@ -11,16 +11,7 @@ pub(super) struct Warning {
 }
 
 impl Player {
-    fn rumble(&mut self, large: i16, frames: i32) {
-        self.events.push(Event::Vibration {
-            player_only: false,
-            small: 0,
-            large,
-            frames,
-        });
-    }
-
-    fn climb_warning(&mut self) {
+    fn climb_warning(&mut self, mission: &mut Mission) {
         if self.warning.step == 0 {
             self.warning.strength = 50;
             self.warning.step = 1;
@@ -34,7 +25,7 @@ impl Player {
         }
         if self.warning.step == 2 {
             self.warning.remaining = 30;
-            self.rumble(self.warning.strength, 30);
+            self.vibrate(mission, 0, self.warning.strength, 30);
             self.warning.strength += 15;
             self.warning.step = 3;
         }
@@ -45,7 +36,7 @@ impl Player {
                 return;
             }
             self.warning.remaining = 30;
-            self.rumble(self.warning.strength, 30);
+            self.vibrate(mission, 0, self.warning.strength, 30);
             self.warning.step = 4;
         }
         if self.warning.step == 4 {
@@ -81,7 +72,7 @@ impl Player {
         }
     }
 
-    pub(super) fn ceiling(&mut self, data: &Resources) -> Result<()> {
+    pub(super) fn ceiling(&mut self, data: &Resources, mission: &mut Mission) -> Result<()> {
         match self.actor.step {
             0 => {
                 self.camera_dummy_height = Some(self.actor.ledge.anchor.y);
@@ -134,7 +125,7 @@ impl Player {
             self.model.hold(true);
             self.actor.action_flags2 |= 0x800000;
             self.actor.step = 20;
-            self.rumble(0, 1);
+            self.vibrate(mission, 0, 0, 1);
             return Ok(());
         }
         if (2..100).contains(&self.actor.step)
@@ -148,7 +139,7 @@ impl Player {
                 return Ok(());
             }
         }
-        self.climb_warning();
+        self.climb_warning(mission);
         Ok(())
     }
 }

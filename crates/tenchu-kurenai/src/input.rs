@@ -66,6 +66,37 @@ pub struct Vibration {
     remaining: i32,
 }
 
+impl crate::mission::Mission {
+    pub(crate) fn vibrate(&mut self, small: i16, large: i16, frames: i32) {
+        self.hit_events.push(crate::mission::HitEvent::Rumble {
+            port: 0,
+            small,
+            large,
+            frames,
+        });
+    }
+
+    /// PadActuateSet latches the last request per controller. The following
+    /// pad read installs the motor values without consuming a frame.
+    pub fn actuate(&self, mut ports: [&mut Port; 2], enabled: bool) {
+        if !enabled {
+            return;
+        }
+        for &event in &self.hit_events {
+            if let crate::mission::HitEvent::Rumble {
+                port,
+                small,
+                large,
+                frames,
+            } = event
+                && let Some(controller) = ports.get_mut(usize::from(port))
+            {
+                controller.vibration.request(small, large, frames);
+            }
+        }
+    }
+}
+
 impl Vibration {
     pub fn request(&mut self, small: i16, large: i16, frames: i32) {
         self.pending = Some([u8::from(small != 0), large as u8]);

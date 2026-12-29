@@ -638,6 +638,7 @@ fn kurenai_disc_ceiling() {
                 _ => 1279,
             };
             let mut warnings = Vec::new();
+            let mut second = Port::default();
             for tick in 0..=end {
                 port.update(Pad {
                     buttons: if tick == 0 {
@@ -652,6 +653,14 @@ fn kurenai_disc_ceiling() {
                 player
                     .tick(data, stage, &port, control, &mut mission, &mut || 0)
                     .unwrap();
+                match (release, tick) {
+                    (1300, 863) => assert_eq!(port.vibration.motors, [0, 50]),
+                    (1300, 893) => assert_eq!(port.vibration.motors, [0, 65]),
+                    (1300, 1223) => assert_eq!(port.vibration.motors, [0, 0]),
+                    _ => (),
+                }
+                mission.actuate([&mut port, &mut second], true);
+                mission.hit_events.clear();
                 let c = &player.actor;
                 if release == 0 {
                     assert_ne!(c.action, 0x66);

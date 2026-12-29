@@ -134,6 +134,12 @@ impl Director {
                 }
                 0x70 => self.next_flags |= 2,
                 0x72 => self.next_flags |= 6,
+                0x7d => m.hit_events.push(crate::mission::HitEvent::Rumble {
+                    port: 0,
+                    small: arg as i16,
+                    large: (words[0] >> 16) as i16,
+                    frames: i32::from(words[0] as u16),
+                }),
                 0x7e => {
                     p.roll_frames = arg;
                     p.roll_step = PI * f32::from_bits(words[0]) / 180.;

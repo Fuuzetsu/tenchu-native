@@ -538,6 +538,14 @@ impl World {
                     }
                 }
                 m.tick_area_hits(&player.actor, false);
+                // Priority 20000, group 17. Undo temporary masks after the
+                // actor's action changes, including changes by another task.
+                for actor in roster.actors_mut().chain(std::iter::once(&mut *player)) {
+                    actor.finish_part_changes();
+                }
+                if let Some(p) = partner.as_deref_mut() {
+                    p.player.finish_part_changes();
+                }
             }
             if !m.game.event_active {
                 m.tick_assassinations();

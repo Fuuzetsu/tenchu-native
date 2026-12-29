@@ -1,5 +1,7 @@
+mod parts;
 use super::{Player, Resources};
 use crate::{math::wrap, mission::Mission};
+pub(super) use parts::PartChange;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 use tenchu_assets::{Result, kurenai::sequence::Event};
 
@@ -16,6 +18,16 @@ const DIRECTIONS: [f32; 8] = [
 const GUARD: [u64; 5] = [1 << 47, 1 << 48, 1 << 21, 1 << 46, 1 << 51];
 
 impl Player {
+    pub(super) fn vibrate(&mut self, m: &mut Mission, small: i16, large: i16, frames: i32) {
+        self.events.push(Event::Vibration {
+            player_only: false,
+            small,
+            large,
+            frames,
+        });
+        m.vibrate(small, large, frames);
+    }
+
     pub(super) fn sequence(
         &mut self,
         data: &Resources,
@@ -75,6 +87,12 @@ impl Player {
                     } else {
                         c.action_flags &= !mask;
                     }
+                }
+                Event::EnemyParts { show, hide } => {
+                    let change = PartChange::new(c.action, show, hide);
+                    change.start(&mut self.model.parts);
+                    self.temporary_parts.insert(0, change);
+                    self.events.push(command.event);
                 }
                 Event::BossHit(kind, bone) => {
                     mission.boss_hit(c.id, &self.model, kind, bone);
@@ -156,6 +174,17 @@ impl Player {
                         kind,
                         difficulty,
                     });
+                    self.events.push(command.event);
+                }
+                Event::Vibration {
+                    player_only,
+                    small,
+                    large,
+                    frames,
+                } => {
+                    if !player_only || c.control_type == 0 {
+                        mission.vibrate(small, large, frames);
+                    }
                     self.events.push(command.event);
                 }
                 Event::Quake {

@@ -572,6 +572,9 @@ impl Campaign {
         if let Some(p) = &mut self.playhouse {
             let done = p.tick(&self.assets, port, timer)?;
             self.audio.world(&self.assets, &mut p.world, timer)?;
+            p.world
+                .mission
+                .actuate([port, second], self.save.settings.vibration);
             let flags = p.world.mission.game.flags;
             if done {
                 self.random = p.world.mission.random;
@@ -605,9 +608,8 @@ impl Campaign {
                     self.configure_audio();
                 }
                 for event in self.events.iter().copied() {
-                    if let menu::Event::Vibration(s, l, n) = event
-                        && self.save.settings.vibration
-                    {
+                    // The options preview calls PadActuateSet2 before the flag is stored.
+                    if let menu::Event::Vibration(s, l, n) = event {
                         port.vibration.request(s, l, n);
                     }
                     self.audio
@@ -638,6 +640,7 @@ impl Campaign {
                 }
                 self.audio.world(&self.assets, &mut run.world, timer)?;
                 let m = &run.world.mission;
+                m.actuate([port, second], self.save.settings.vibration);
                 flags = m.game.flags;
                 paused = m.game.paused;
                 if let Some(tutorial) = run.world.tutorial.as_ref().filter(|t| t.finished()) {

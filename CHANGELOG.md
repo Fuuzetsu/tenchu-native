@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now restores temporary character parts on cue and sends
+  gameplay, menu and cutscene vibration to the active controllers.
+
 - Kurenai supports clicking or tapping the stage to teleport, set a
   destination or defeat an enemy. F2 lets you click an actor to select
   it. Actor labels and the orbit camera now use the posed body height.

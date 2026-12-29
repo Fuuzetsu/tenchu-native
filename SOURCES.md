@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai sequence masks and controller vibration (2026-12-30)
+
+Used `src/character/{sequence_events,enemy_option_task,effect_lifetime,
+player_ceiling_action,player_fall,enemy_damage_helpers}.c`, the signed
+fields of `include/enemy_utilities.h` and `src/task/{lifecycle,dispatch}.c`
+for temporary model parts, player checks and feedback. Motor timing and
+the menu preview follow `src/pad/{vibration,update}.c` and
+`src/menu/option_config.c`. The cutscene system track and return to play
+follow `src/cutscene/{system_commands,read_stage_sound}.c`. The native
+co-op extension routes the second actor's requests to its own controller.
+Fixtures cover signed part masks, superseded motor values and the warning
+ticks in Rin's ceiling motion.
+
 ## Kurenai pointer tools (2026-12-30)
 
 Follow the shared F1 picking flow. Derive a ray from the active projector

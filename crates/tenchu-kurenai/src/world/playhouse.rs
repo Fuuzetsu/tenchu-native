@@ -184,6 +184,7 @@ impl Playhouse {
             .screen
             .tick_curtains(w.objects.cut, m.game.cutscene_status);
         if d.phase == Phase::ReadStage {
+            m.vibrate(0, 0, 0);
             m.game.sound(Event::StopSceneVoices);
             m.game.cutscene_status &= !0x19;
             m.game.hidden = true;

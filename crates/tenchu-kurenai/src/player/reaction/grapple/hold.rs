@@ -1,5 +1,4 @@
 use super::{HitEvent, Mission, Player, Resources, Result};
-use tenchu_assets::kurenai::sequence::Event;
 
 impl Player {
     pub(super) fn held_by_boss(
@@ -74,12 +73,7 @@ impl Player {
                 self.target_motion(data, 169, 0)?;
                 self.damage_params(data, m, (-1, 21, 1, 0), timer)?;
                 if m.combat.players[0].is_some_and(|p| p.id == self.actor.id) {
-                    self.events.push(Event::Vibration {
-                        player_only: false,
-                        small: 0,
-                        large: 100,
-                        frames: 18,
-                    });
+                    self.vibrate(m, 0, 100, 18);
                 }
                 self.model.set_slow_frames(4);
                 self.impact_from(m, self.actor.damage.source, false);

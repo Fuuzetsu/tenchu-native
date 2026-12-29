@@ -200,9 +200,16 @@ impl Animals {
         &mut self,
         stage: &Stage,
         player: &Character,
+        partner: Option<&crate::coop::Partner>,
         mission: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) {
+        let partner = partner
+            .filter(|p| p.separate_view(mission))
+            .map(|p| &p.player.actor);
+        let visible = |hero: &Character, position: Vec3| {
+            stage.object_visible(hero.position.into(), position.into())
+        };
         let first = mission.hit_events.len();
         let paused = mission.game.paused || mission.game.player_pauses != 0;
         // Equal-priority insertions place the last animal at the head of the list.
@@ -233,15 +240,20 @@ impl Animals {
                     *task = Task::Reset
                 }
                 Task::Active(a) => {
-                    let visible = |position: Vec3| {
-                        stage.object_visible(player.position.into(), position.into())
-                    };
-                    a.visible = visible(a.model.position) && mission.game.cutscene_status & 1 == 0;
+                    let primary = visible(player, a.model.position);
+                    let other = partner.filter(|p| visible(p, a.model.position));
+                    a.visible =
+                        mission.game.cutscene_status & 1 == 0 && (primary || other.is_some());
                     if a.visible && !paused {
+                        let target = match other {
+                            Some(p) if !primary => p,
+                            Some(p) => a.target_player(placement.kind, player, p),
+                            None => player,
+                        };
                         let mut frame = Frame {
                             stage,
                             placement,
-                            player,
+                            player: target,
                             id: FIRST_ID + index,
                             object_position: a.model.position,
                             mission,
@@ -249,7 +261,8 @@ impl Animals {
                         };
                         a.update(&mut frame, &self.resources[&placement.model].1);
                         if placement.kind == Kind::Mouse {
-                            a.visible = visible(a.model.position);
+                            a.visible = visible(player, a.model.position)
+                                || partner.is_some_and(|p| visible(p, a.model.position));
                         }
                     }
                     if a.visible {
@@ -301,6 +314,24 @@ impl Animal {
             jump_step: 0,
             wait_frames: 0,
         }
+    }
+
+    fn target_player<'a>(
+        &self,
+        kind: Kind,
+        first: &'a Character,
+        second: &'a Character,
+    ) -> &'a Character {
+        let a = self.model.position.distance_squared(first.position);
+        let b = self.model.position.distance_squared(second.position);
+        // A nearer crouching hero must not screen a standing hero from an idle cat.
+        if kind == Kind::Cat && matches!(self.step, 0 | 10 | 11) {
+            let sees_first = sequence::alerts_cat(a, first.action_flags);
+            if sees_first != sequence::alerts_cat(b, second.action_flags) {
+                return if sees_first { first } else { second };
+            }
+        }
+        if b < a { second } else { first }
     }
 
     fn update(&mut self, f: &mut Frame<'_>, bank: &Bank) {

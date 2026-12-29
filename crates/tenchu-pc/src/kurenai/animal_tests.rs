@@ -127,6 +127,16 @@ fn kurenai_disc_animal_placements_and_requests() -> Result<()> {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_animal_reactions_and_pause() -> Result<()> {
+    reactions(false)
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_animal_reactions_and_pause() -> Result<()> {
+    reactions(true)
+}
+
+fn reactions(coop: bool) -> Result<()> {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
     for (episode, expected) in [
@@ -144,17 +154,34 @@ fn kurenai_disc_animal_reactions_and_pause() -> Result<()> {
     ] {
         let start = Vec3::from(assets.animals(episode, 0)?[0].position);
         let mut world = load(&assets, episode)?;
+        if coop {
+            world.enable_coop(&assets, 0)?;
+            // The chicken is in P1's block, the cat is outside P1's mask.
+            assert_eq!(
+                world
+                    .stage
+                    .object_visible(world.player.actor.position.into(), start.into()),
+                episode == 1
+            );
+        }
         let mut sounds = Vec::new();
         for frame in 0..85 {
-            world.player.actor.position = start;
-            world.player.model.set_position(start);
+            let player = world
+                .partner
+                .as_deref_mut()
+                .map_or(&mut world.player, |p| &mut p.player);
+            player.actor.position = start;
+            player.model.set_position(start);
             if frame == 4 {
                 // Force idle motion 3 before the flee transition. Motion 0
                 // can already be at frame 1 on the first fleeing tick.
                 world.mission.random = Default::default();
-                world.tick(&Port::default(), Default::default(), &mut || 0)?;
+            }
+            let mut timer = || if frame == 4 { 0 } else { 7 };
+            if coop {
+                world.tick_coop([&Port::default(); 2], [Default::default(); 2], &mut timer)?;
             } else {
-                tick(&mut world)?;
+                world.tick(&Port::default(), Default::default(), &mut timer)?;
             }
             for event in &world.mission.hit_events {
                 if let HitEvent::Sound(_, id @ (0xd71 | 0xd72 | 0xc03 | 0xc04), _) = *event {
@@ -202,5 +229,35 @@ fn kurenai_disc_animal_reactions_and_pause() -> Result<()> {
         tick(&mut world)?;
         assert_eq!(pose(&world), None);
     }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_animal_one_alarm_for_two_heroes() -> Result<()> {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let start = Vec3::from(assets.animals(10, 0)?[0].position);
+    let mut w = load(&assets, 10)?;
+    w.enable_coop(&assets, 0)?;
+    for _ in 0..5 {
+        for (player, dx) in [
+            (&mut w.player, -110.),
+            (&mut w.partner.as_deref_mut().unwrap().player, 140.),
+        ] {
+            player.actor.position = start + Vec3::X * dx;
+            player.model.set_position(player.actor.position);
+        }
+        w.tick_coop([&Port::default(); 2], [Default::default(); 2], &mut || 7)?;
+    }
+    for player in [&w.player, &w.partner.as_deref().unwrap().player] {
+        assert!(player.actor.position.distance(start) < 200.);
+        assert!(
+            w.stage
+                .object_visible(player.actor.position.into(), start.into())
+        );
+    }
+    let alarms = w.mission.hit_events.iter().filter(|event| matches!(event, HitEvent::Noise { position, kind: 1, difficulty: 7, .. } if *position == start));
+    assert_eq!(alarms.count(), 1);
     Ok(())
 }

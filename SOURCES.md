@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai co-op animal reactions (2026-12-30)
+
+The supplied 8ba3a030 sources in `src/animal/{movement,sequence,steering,chicken}.c`
+and `src/character/warp_checks.c` test one player for proximity, posture and
+the destination of an escape. The co-op extension updates one task for
+either visible area and selects the closer hero, with player one first
+on ties. An idle cat tests both heroes against their individual ranges
+before choosing. The mouse retests the area after its move. All three
+keep one sequence, timer, random stream and set of sounds per task.
+
 ## Kurenai shared stage hazards and nearby props (2026-12-30)
 
 Checked tenchu-kurenai-decomp 8ba3a03 src/stage/{display,light_search,

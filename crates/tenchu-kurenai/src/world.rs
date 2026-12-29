@@ -670,7 +670,7 @@ impl World {
                 roster.tick_all(data, stage, player, partner.as_deref_mut(), m, timer)?;
             }
             if matches!(phase, Phase::Objects | Phase::Running) {
-                animals.tick(stage, &player.actor, m, timer);
+                animals.tick(stage, &player.actor, partner.as_deref(), m, timer);
             }
             if !m.game.event_active && m.game.player_pauses == 0 {
                 player.check_bow(data)?;
@@ -825,7 +825,7 @@ impl World {
                 Phase::Objects | Phase::Running => Phase::Running,
             };
         } else if *phase == Phase::Running {
-            animals.tick(stage, &player.actor, m, timer);
+            animals.tick(stage, &player.actor, partner.as_deref(), m, timer);
         }
         if let Some(tutorial) = tutorial {
             tutorial.late(m, player, timer);

@@ -11,6 +11,15 @@ const DELAY: i16 = 50;
 const WAIT_PLAYER: i16 = 100;
 const ADVANCE: i16 = 200;
 
+pub(super) fn alerts_cat(distance_squared: f32, action_flags: u64) -> bool {
+    distance_squared
+        < if action_flags & 0x40002 != 0 {
+            6400.
+        } else {
+            40000.
+        }
+}
+
 impl Animal {
     fn jump(&mut self, f: &mut Frame<'_>) -> bool {
         match self.jump_step {
@@ -147,12 +156,7 @@ impl Animal {
                     self.set_motion(0, false);
                     self.step = 11;
                 }
-                let range = if f.player.action_flags & 0x40002 != 0 {
-                    6400.
-                } else {
-                    40000.
-                };
-                if distance < range {
+                if alerts_cat(distance, f.player.action_flags) {
                     self.step = 20;
                     f.sound(0xc03);
                     f.mission.hit_events.push(HitEvent::Noise {

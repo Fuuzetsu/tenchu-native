@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op, animals and stage hazards react to either hero.
+  Two players can no longer claim the same guard during a grab or
+  weapon clash. Removing a boss during a rear hold releases the hero.
+
 - Either Kurenai hero can open a shared sliding door and start a
   nearby guard conversation. Hiding one hero no longer clears the
   shared alert while the other is visible.

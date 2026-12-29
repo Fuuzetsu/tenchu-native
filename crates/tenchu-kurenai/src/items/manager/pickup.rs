@@ -60,7 +60,7 @@ impl Item {
         let c = &ctx.owner.actor;
         if self.user_action != c.action || c.action_flags2 & 0x1000000 != 0 {
             self.body.flags = (self.body.flags & !0x20) | 4;
-            self.state = if matches!(self.code, 0x2777 | 0x277a..=0x277d) {
+            self.state = if self.scroll() {
                 State::Expiring
             } else {
                 State::Stationary

@@ -216,12 +216,12 @@ impl Player {
                 self.settle(m);
             }
             if self.model.frame > f32::from(data.resolve(self.selected_motion)?.end) * 0.66 {
-                self.drop_items(m, timer);
+                self.drop_items(m, timer)?;
             }
             return Ok(());
         }
         if self.actor.time == 2 {
-            if !self.drop_items(m, timer) {
+            if !self.drop_items(m, timer)? {
                 return Ok(());
             }
             if !primary && m.episode < 18 && self.actor.flags & 0x400000 == 0 {
@@ -232,10 +232,13 @@ impl Player {
                     _ => None,
                 };
                 if let Some(item) = item {
+                    let position = self.model.bone_position(1);
+                    m.items
+                        .drop_weapon(&self.actor, item, position, &mut m.combat)?;
                     m.hit_events.push(HitEvent::DropWeapon {
                         actor: self.actor.id,
                         item,
-                        position: self.model.bone_position(1),
+                        position,
                     });
                     self.actor.flags |= 0x400000;
                 }

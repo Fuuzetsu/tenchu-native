@@ -1900,3 +1900,6 @@ fn kurenai_disc_broken_egg() {
     assert_eq!(w.player.actor.life, 35.);
     assert!(w.mission.items.items.is_empty());
 }
+
+#[path = "skin_tests/drops.rs"]
+mod drops;

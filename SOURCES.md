@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai corpse drops and weapon pickups (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/character/{item_drop,enemy_death_loop,
+item_acquire,player_item_pickup}.c allocate successive inventory drops
+and a separate pickup body for the corpse weapon. src/item/{create,
+initialize,definitions,drop_move,drop_rest,drop_weapon,scroll}.c supply
+the stored-category redirects, mode-five handoff, scroll effect and
+expiry. The weapon task keeps its source through the player's pickup
+animation. Its hit cylinder and the ordinary item tasks share the
+ItemHitChange phase from src/item/manager_services.c.
+
 ## Kurenai screen effects (2026-12-30)
 
 Based on tenchu-kurenai-decomp 8ba3a03 src/display/effects.c and

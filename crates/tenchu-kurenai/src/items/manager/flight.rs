@@ -332,7 +332,7 @@ impl Item {
                     self.drag = 0.;
                 }
                 State::Release if self.code == 0x2714 => self.caltrop_start(ctx),
-                State::Release if matches!(self.code, 0x274f..=0x2751) => {
+                State::Release if self.ordinary_move() => {
                     self.basic_launch(ctx);
                 }
                 State::Release if self.bottle() => {
@@ -422,9 +422,22 @@ impl Item {
                 self.bounce_speed *= ctx.fraction() * 0.2 + 0.5;
                 self.step = 1;
             } else {
+                if self.scroll() {
+                    if self.body.flags & 0x80000 == 0 {
+                        ctx.events.push(super::HitEvent::ItemEffect {
+                            item: self.id,
+                            kind: 0x85,
+                        });
+                        self.body.flags |= 0x80000;
+                    }
+                    self.frames = 3600;
+                    self.state = State::Expiring;
+                    self.step = 0;
+                } else {
+                    self.step = 2;
+                }
                 self.enter(ctx.combat);
                 self.drop_set(ctx);
-                self.step = 2;
                 self.visible = true;
                 return;
             }

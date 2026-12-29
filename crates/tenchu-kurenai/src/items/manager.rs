@@ -11,6 +11,7 @@ pub use bees::{Bee, Swarm};
 mod bolt;
 mod bombs;
 mod caltrops;
+mod drops;
 mod fireworks;
 mod flight;
 mod guns;
@@ -151,6 +152,7 @@ enum State {
     Stay,
     Water,
     Kill,
+    WeaponDrop(usize),
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -361,11 +363,15 @@ impl Item {
     }
 
     fn hit_phase(&self, ctx: &mut Update) -> bool {
-        *ctx.phase = ctx.phase.wrapping_add(1);
-        if *ctx.phase & 3 == 0 {
+        self.advance_hit(ctx.phase, ctx.combat)
+    }
+
+    fn advance_hit(&self, phase: &mut u8, combat: &mut Combat) -> bool {
+        *phase = phase.wrapping_add(1);
+        if *phase & 3 == 0 {
             return true;
         }
-        if let Some(o) = ctx.combat.object_mut(Some(self.id)) {
+        if let Some(o) = combat.object_mut(Some(self.id)) {
             o.body = Hit::None;
             o.strike.hits[0] = Hit::None;
         }
@@ -538,7 +544,7 @@ impl Item {
             State::Stay if self.code == 0x271f => self.claymore(ctx),
             State::Stay if matches!(self.code, 0x2719 | 0x271c | 0x2737) => self.lure_stay(ctx),
             State::Stay if self.code == 0x274b => self.bone_stay(ctx),
-            State::Stay if self.code == 0x274f => {
+            State::Stay if self.ordinary_move() => {
                 self.state = State::DropStay;
                 self.drop_stay(ctx)
             }
@@ -612,7 +618,12 @@ impl Item {
                 self.body.flags |= 8;
                 self.step = 1;
             }
-            State::Caltrops | State::Spread | State::Initialize | State::MapInit | State::Kill => {
+            State::Caltrops
+            | State::Spread
+            | State::Initialize
+            | State::MapInit
+            | State::Kill
+            | State::WeaponDrop(_) => {
                 unreachable!()
             }
         }
@@ -757,6 +768,22 @@ impl Mission {
         let mut break_probe_used = false;
         let mut i = 0;
         while i < manager.items.len() {
+            if let State::WeaponDrop(source) = manager.items[i].state {
+                let actor = if source == player.actor.id {
+                    Some(&mut *player)
+                } else {
+                    roster
+                        .as_deref_mut()
+                        .and_then(|r| r.by_id_mut(source))
+                        .map(|e| &mut e.unit)
+                };
+                if manager.weapon_tick(i, actor, &mut self.combat)? {
+                    manager.free.push(manager.items.remove(i).free_slot());
+                } else {
+                    i += 1;
+                }
+                continue;
+            }
             let bs04_alive = manager.items[i].code == 0x276c
                 && manager.items[i].step == 0
                 && roster
@@ -811,6 +838,7 @@ impl Mission {
             } else if item.state == State::Initialize {
                 if !manager.model_loading {
                     item.state = match item.code {
+                        _ if item.mode == 5 => item.initialize_drop(owner, &data.items)?,
                         0x2735 => State::Dummy,
                         0x2779 => State::Snorkel,
                         _ if matches!(item.mode, 3 | 11 | 15) => State::Release,

@@ -1,6 +1,7 @@
 use super::{HitEvent, Mission};
 use crate::{character::Character, combat::Opponent, math::wrap, player::Player};
 use std::f32::consts::PI;
+use tenchu_assets::Result;
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Enemies {
@@ -84,8 +85,10 @@ impl Mission {
 }
 
 impl Player {
-    fn drop_item(&mut self, m: &mut Mission, item: i16, points: i16) {
+    fn drop_item(&mut self, m: &mut Mission, item: i16, points: i16) -> Result<()> {
         self.action_facing = wrap(self.action_facing + 0.6981317);
+        m.items
+            .enemy_drop(&self.actor, item, self.action_facing, points)?;
         m.hit_events.push(HitEvent::Drop {
             actor: self.actor.id,
             item,
@@ -93,12 +96,17 @@ impl Player {
             facing: self.action_facing,
             points,
         });
+        Ok(())
     }
 
-    pub(crate) fn drop_items(&mut self, m: &mut Mission, timer: &mut impl FnMut() -> u16) -> bool {
+    pub(crate) fn drop_items(
+        &mut self,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<bool> {
         if self.actor.drop_step == 0 {
             if self.actor.control_type == 0 {
-                return true;
+                return Ok(true);
             }
             self.actor.drop_code = 0x2711;
             self.action_facing = m.random.fraction(timer()) * 2.0 * PI - PI;
@@ -114,9 +122,9 @@ impl Player {
                     4 => 0x277c,
                     _ => 0x277d,
                 };
-                self.drop_item(m, item, points);
+                self.drop_item(m, item, points)?;
                 self.actor.kaiden_points = 0;
-                return false;
+                return Ok(false);
             }
             self.actor.drop_step = 2;
         }
@@ -127,14 +135,14 @@ impl Player {
                     || matches!(code, 0x2742 | 0x274d)
                         && matches!(self.actor.definition, 0xb | 0xd | 0xe);
                 if !skip && self.actor.inventory.scatter(code) {
-                    self.drop_item(m, code, 0);
-                    return false;
+                    self.drop_item(m, code, 0)?;
+                    return Ok(false);
                 }
                 self.actor.drop_code += 1;
             }
             self.actor.drop_step = 3;
         }
-        true
+        Ok(true)
     }
 }
 

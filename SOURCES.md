@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai sound library playback (2026-12-30)
+
+The native library follows tenchu-audio's local variant and preview
+model. Cue numbers and the physical sample selected by each Kurenai
+voice come from `src/sound/{game_bgm,background_control}.c` and the
+resident bank tables in tenchu-kurenai-decomp 8ba3a03. The library
+records voice starts after exchange-table remapping, distinguishes
+the two player banks and retains only a shared sample reference or
+music cue ID for preview. Personal episode rules apply to the normal
+loops for story stages 0 through 17. Voice allocation, source phase,
+DMA transitions, game RNG and checkpoint data stay on the disc
+timeline regardless of the chosen variant, volume or mute setting.
+
 ## Kurenai item branch in co-op (2026-12-30)
 
 tenchu-kurenai-decomp 8ba3a03 src/episode/progression.c and SLPS-25384

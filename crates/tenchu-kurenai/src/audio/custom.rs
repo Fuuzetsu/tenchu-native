@@ -4,6 +4,7 @@
 use super::{Audio, SAMPLE_RATE};
 use std::sync::Arc;
 use tenchu_assets::audio::stream::Clip;
+use tenchu_audio::library::{Library, Replacement, Shared};
 
 #[derive(Default, Clone)]
 pub struct CustomAudio {
@@ -18,6 +19,87 @@ impl Audio {
     pub fn set_custom_audio(&mut self, clips: CustomAudio) {
         self.effects.custom = [clips.block, clips.clash];
         self.music.custom = [clips.mission, clips.boss, clips.finale];
+    }
+}
+
+/// A selected variant is tied to a source play, including a long-lived
+/// loop. Edits may refresh it, but an IOP timer interrupt never draws a
+/// variant or advances the game's RNG.
+#[derive(Default)]
+pub(super) struct Choices {
+    specific: Option<Replacement>,
+    shortcut: Option<Replacement>,
+}
+
+impl Choices {
+    pub(super) fn select(
+        library: &mut Library,
+        sound: &str,
+        episode: Option<&str>,
+        shortcut: Option<&str>,
+    ) -> Self {
+        let mut pick = |key: &str| library.choose(key).filter(|r| !r.original);
+        let specific = episode.and_then(&mut pick).or_else(|| pick(sound));
+        let shortcut = if specific.is_none() {
+            shortcut.and_then(pick)
+        } else {
+            None
+        };
+        Self { specific, shortcut }
+    }
+
+    pub(super) fn sample(
+        &self,
+        direct: Option<&Clip>,
+        fallback: Option<&Clip>,
+        frame: impl FnOnce() -> Option<u64>,
+        repeat: bool,
+    ) -> Option<[i16; 2]> {
+        let choice = self
+            .specific
+            .as_ref()
+            .or_else(|| self.shortcut.as_ref().filter(|_| direct.is_none()));
+        if let Some(choice) = choice {
+            let Some(clip) = &choice.clip else {
+                return Some([0; 2]);
+            };
+            let pair = sample(clip, frame()?, repeat)?;
+            return Some(pair.map(|v| (f32::from(v) * choice.gain) as i16));
+        }
+        sample(direct.or(fallback)?, frame()?, repeat)
+    }
+}
+
+impl Audio {
+    pub fn set_sound_library(&mut self, library: Shared) {
+        if self
+            .effects
+            .library
+            .as_ref()
+            .is_some_and(|active| Arc::ptr_eq(active, &library))
+        {
+            return;
+        }
+        self.effects.library = Some(library);
+        self.effects.generation = None;
+        self.refresh_library();
+    }
+
+    /// The default track follows all explicit cue and music shortcuts.
+    pub fn set_music_fallback(&mut self, clip: Option<Arc<Clip>>) {
+        self.music.fallback = clip;
+    }
+
+    pub(super) fn refresh_library(&mut self) {
+        let Some(shared) = self.effects.library.clone() else {
+            return;
+        };
+        let mut library = shared.lock().unwrap();
+        if self.effects.generation != Some(library.generation) {
+            self.effects.generation = Some(library.generation);
+            self.effects.refresh(&mut library);
+            self.music.select(&mut library, false);
+        }
     }
 }
 

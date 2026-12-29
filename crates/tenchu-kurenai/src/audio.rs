@@ -224,6 +224,7 @@ impl Audio {
         paused: bool,
         game_flags: u32,
     ) -> Result<[[i16; 2]; FRAMES]> {
+        self.refresh_library();
         if paused != self.paused {
             if game_flags & 0x10 == 0 {
                 self.music.pause(paused);
@@ -236,7 +237,8 @@ impl Audio {
             self.effects.pause(id, self.effects_max);
         }
         self.effects.transfer();
-        self.music.tick(assets, paused)?;
+        self.music
+            .tick(assets, paused, self.effects.library.as_ref())?;
         let mut out = [[0; 2]; FRAMES];
         self.mix(assets, &mut out)?;
         self.effects.poll();

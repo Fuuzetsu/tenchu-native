@@ -1,4 +1,6 @@
 //! Playback preferences and recent source sounds; independent of game state/RNG.
+pub mod kurenai;
+
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
@@ -33,6 +35,8 @@ pub enum Original {
     Voice { bank: Arc<Bank>, id: i16, note: u8 },
     Stream(Arc<Clip>),
     RfdMusic(String),
+    KurenaiMusic(u8),
+    KurenaiSample(Arc<tenchu_assets::audio::adpcm::Sample>, u32),
     Effect(Arc<Clip>),
     Weather(bool),
     Thunder(super::ThunderCue),
@@ -40,6 +44,12 @@ pub enum Original {
 
 impl Original {
     pub fn prepare_preview(&self) -> Option<Arc<Clip>> {
+        if let Self::KurenaiSample(sample, rate) = self {
+            return Some(Arc::new(Clip {
+                rate: *rate,
+                frames: sample.frames.iter().map(|&v| [v; 2]).collect(),
+            }));
+        }
         let mut mixer = crate::Mixer::new(22050);
         mixer.volume = 1.0;
         let seconds = match self {
@@ -79,6 +89,9 @@ impl Original {
                 Arc::as_ptr(bank) as usize,
                 bank.samples.iter().map(|s| s.frames.len() * 2).sum(),
             ),
+            Self::KurenaiSample(sample, _) => {
+                (Arc::as_ptr(sample) as usize, sample.frames.len() * 2)
+            }
             Self::Stream(clip) | Self::Effect(clip) => {
                 (Arc::as_ptr(clip) as usize, clip.frames.len() * 4)
             }
@@ -229,6 +242,9 @@ pub fn context_source(id: &str) -> Option<(Context, &str)> {
 }
 
 pub fn valid_id(id: &str) -> bool {
+    if id.starts_with("kurenai:") {
+        return kurenai::valid(id);
+    }
     if let Some(track) = id.strip_prefix("rfd:music:") {
         return track.len() == 2
             && track.bytes().all(|b| b.is_ascii_digit())

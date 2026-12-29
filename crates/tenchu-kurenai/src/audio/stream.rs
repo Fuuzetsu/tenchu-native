@@ -1,10 +1,11 @@
 //! GameBGMCtrl and the independent SPU2 block-transfer consumer.
-use super::{Assets, Music, ReadAt, Result};
+use super::{Assets, Music, ReadAt, Result, custom::Choices};
 use std::sync::Arc;
 use tenchu_assets::{
     audio::stream::Clip,
     kurenai::audio::{HALF_FRAMES, Track},
 };
+use tenchu_audio::library::{Library, Original, Shared, kurenai};
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Status {
@@ -40,6 +41,12 @@ pub(super) struct Controller {
     stream: Option<Stream>,
     #[serde(skip)]
     pub(super) custom: [Option<Arc<Clip>>; 3],
+    #[serde(skip)]
+    pub(super) fallback: Option<Arc<Clip>>,
+    #[serde(skip)]
+    pub(super) episode: Option<u8>,
+    #[serde(skip)]
+    choices: Choices,
     maximum: [u16; 2],
 }
 
@@ -54,6 +61,9 @@ impl Default for Controller {
             track: None,
             stream: None,
             custom: Default::default(),
+            fallback: None,
+            episode: None,
+            choices: Choices::default(),
             maximum: [0x7ffe; 2],
         }
     }
@@ -95,7 +105,12 @@ impl Controller {
         }
     }
 
-    pub fn tick(&mut self, assets: &Assets<impl ReadAt>, paused: bool) -> Result<()> {
+    pub fn tick(
+        &mut self,
+        assets: &Assets<impl ReadAt>,
+        paused: bool,
+        library: Option<&Shared>,
+    ) -> Result<()> {
         let Some(command) = self.request else {
             return Ok(());
         };
@@ -153,6 +168,9 @@ impl Controller {
                     self.track = Some(id);
                     self.stream.as_mut().unwrap().cursor.volume = self.maximum;
                     self.status = Status::Playing;
+                    if let Some(library) = library {
+                        self.select(&mut library.lock().unwrap(), true);
+                    }
                     self.request = None;
                 }
             }
@@ -164,26 +182,66 @@ impl Controller {
         Ok(())
     }
 
+    fn shortcut(&self) -> Option<usize> {
+        match self.last {
+            Music::Loop(10..=21) => Some(0),
+            Music::Loop(22 | 23) => Some(1),
+            Music::Loop(24 | 25) => Some(2),
+            _ => None,
+        }
+    }
+
+    pub(super) fn select(&mut self, library: &mut Library, record: bool) {
+        if !matches!(
+            self.status,
+            Status::Playing | Status::Paused | Status::Fading
+        ) {
+            return;
+        }
+        let (Music::Loop(id) | Music::Once(id)) = self.last else {
+            return;
+        };
+        let slot = self.shortcut();
+        let episode = self.episode.filter(|_| slot == Some(0));
+        let shortcut = slot.map(|i| [kurenai::MISSION, kurenai::BOSS, kurenai::FINAL][i]);
+        let key = kurenai::music(id);
+        let specific = episode.map(kurenai::episode);
+        if record {
+            library.record(
+                key.clone(),
+                format!("Kurenai · music {id:02}"),
+                Original::KurenaiMusic(id),
+            );
+            if let (Some(episode), Some(key)) = (episode, &specific) {
+                library.record(
+                    key.clone(),
+                    format!("Kurenai · episode {:02} music", episode + 1),
+                    Original::KurenaiMusic(id),
+                );
+            }
+        }
+        self.choices = Choices::select(library, &key, specific.as_deref(), shortcut);
+    }
+
     pub fn frame(&mut self, assets: &Assets<impl ReadAt>) -> Result<[i32; 2]> {
         if !matches!(self.status, Status::Playing | Status::Fading) {
             return Ok([0; 2]);
         }
+        // self.last survives the start of a fade after self.track is cleared.
+        let slot = self.shortcut();
         let stream = self.stream.as_mut().unwrap();
         let index = stream.cursor.index;
-        // Keep one-shot cutscenes, tutorial and menu music on the disc path.
-        // self.last survives the start of a fade after self.track is cleared.
-        let clip = match self.last {
-            Music::Loop(10..=21) => self.custom[0].as_deref(),
-            Music::Loop(22 | 23) => self.custom[1].as_deref(),
-            Music::Loop(24 | 25) => self.custom[2].as_deref(),
-            _ => None,
-        };
-        let sample = clip
-            .and_then(|clip| {
-                let half = stream.cursor.dma[index / HALF_FRAMES]?;
-                let frame = u64::from(half) * HALF_FRAMES as u64 + (index % HALF_FRAMES) as u64;
-                super::custom::sample(clip, frame, true)
-            })
+        let sample = self
+            .choices
+            .sample(
+                slot.and_then(|i| self.custom[i].as_deref()),
+                slot.and(self.fallback.as_deref()),
+                || {
+                    let half = stream.cursor.dma[index / HALF_FRAMES]?;
+                    Some(u64::from(half) * HALF_FRAMES as u64 + (index % HALF_FRAMES) as u64)
+                },
+                !stream.cursor.once,
+            )
             .unwrap_or(stream.dma[index]);
         let output = if stream.cursor.pause_requested {
             [0; 2]
@@ -197,6 +255,7 @@ impl Controller {
             self.status = stream.interrupt(assets, self.status)?;
             if matches!(self.status, Status::Idle | Status::Ended) {
                 self.stream = None;
+                self.choices = Choices::default();
             }
         }
         Ok(output)

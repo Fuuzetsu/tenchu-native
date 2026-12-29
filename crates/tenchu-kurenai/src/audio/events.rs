@@ -79,6 +79,7 @@ impl Audio {
     pub fn begin_world(&mut self, assets: &Assets<impl ReadAt>, world: &World) -> Result<()> {
         self.end_world();
         let episode = world.stage.episode;
+        self.music.episode = (episode < 18).then_some(episode);
         self.effects
             .install(assets, Bank::Player(world.data.definition.hero as u8))?;
         self.effects.install_partner(
@@ -120,6 +121,8 @@ impl Audio {
         world: &mut World,
         timer: &mut dyn FnMut() -> u16,
     ) -> Result<()> {
+        let episode = world.stage.episode;
+        self.music.episode = (episode < 18).then_some(episode);
         let projection = world.projection();
         let running = world.phase() == Phase::Running;
         let World {

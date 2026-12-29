@@ -377,3 +377,146 @@ fn kurenai_disc_checkpoint_collision() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_sound_library_tracks_voices_without_recording_restores() -> Result<()> {
+    use std::{collections::BTreeMap, sync::Arc};
+    use tenchu_assets::{audio::stream::Clip, kurenai::audio::Bank};
+    use tenchu_audio::library::{Original, Rule, Selection, Shared, kurenai};
+    use tenchu_kurenai::audio::CustomAudio;
+
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let shared = Shared::default();
+    let clip = |value: i16| {
+        Arc::new(Clip {
+            rate: 48000,
+            frames: vec![[value, -value]; 1600],
+        })
+    };
+    let rule = |value| Rule {
+        clips: vec![clip(value)],
+        selection: Selection::First,
+        gain: 0.5,
+        muted: false,
+    };
+    let install = |rules| shared.lock().unwrap().install(true, rules);
+    let mut disc = Audio::load(&assets)?;
+    let mut audio = Audio::load(&assets)?;
+    let world = World::load(
+        &assets,
+        Hero::Rin,
+        0,
+        Mission::new(0, 1),
+        0,
+        &Rack::from_save([-1; 100]),
+    )?;
+    install(BTreeMap::from([
+        (kurenai::episode(0), rule(12000)),
+        (kurenai::music(10), rule(10000)),
+        (kurenai::MISSION.into(), rule(8000)),
+    ]));
+    audio.set_sound_library(shared.clone());
+    audio.set_music_fallback(Some(clip(2000)));
+    for mixer in [&mut audio, &mut disc] {
+        mixer.begin_world(&assets, &world)?;
+        mixer.music(Music::Loop(10));
+    }
+    for (n, expected) in [0, 0, 6000, 6000, 5000, 4000, 3000, 2000, -1]
+        .into_iter()
+        .enumerate()
+    {
+        match n {
+            3 => audio.restore(&assets, audio_state(&disc)?.decode()?)?,
+            4 => install(BTreeMap::from([(kurenai::music(10), rule(10000))])),
+            5 => install(BTreeMap::from([(kurenai::MISSION.into(), rule(8000))])),
+            6 => audio.set_custom_audio(CustomAudio {
+                mission: Some(clip(3000)),
+                ..Default::default()
+            }),
+            7 => {
+                audio.set_custom_audio(CustomAudio::default());
+                shared.lock().unwrap().install(false, BTreeMap::new());
+            }
+            8 => audio.set_music_fallback(None),
+            _ => {}
+        }
+        let native = disc.tick(&assets, false)?;
+        let output = audio.tick(&assets, false)?;
+        if expected > 0 {
+            assert!(
+                output.iter().all(|&pair| pair == [expected - 1, -expected]),
+                "step {n}"
+            );
+        } else {
+            assert!(output == native);
+        }
+        assert!(audio_state(&disc)?.bytes()? == audio_state(&audio)?.bytes()?);
+    }
+    {
+        let library = shared.lock().unwrap();
+        assert_eq!(library.recent.len(), 2);
+        assert!(
+            library
+                .recent
+                .iter()
+                .all(|row| row.count == 1 && matches!(row.original, Original::KurenaiMusic(10)))
+        );
+    }
+
+    let (key, _) = kurenai::effect(Bank::Common, 38);
+    install(BTreeMap::from([(
+        key.clone(),
+        Rule {
+            clips: vec![clip(5000), clip(-5000)],
+            selection: Selection::Cycle,
+            ..rule(0)
+        },
+    )]));
+    let mut audio = Audio::load(&assets)?;
+    audio.set_sound_library(shared.clone());
+    let mut disc = Audio::load(&assets)?;
+    for direction in [1, -1] {
+        for mixer in [&mut audio, &mut disc] {
+            mixer.event(
+                &assets,
+                Event::Voice(38, 1),
+                &mut Random::default(),
+                &mut || 427,
+            )?;
+        }
+        let output = audio.tick(&assets, false)?;
+        disc.tick(&assets, false)?;
+        assert_eq!(output[100][0].signum(), direction);
+        assert!(audio_state(&disc)?.bytes()? == audio_state(&audio)?.bytes()?);
+    }
+    let recent = shared.lock().unwrap().recent.front().unwrap().clone();
+    assert_eq!(recent.id, key);
+    assert_eq!(recent.count, 2);
+    let preview = recent.original.prepare_preview().unwrap();
+    let sample = &assets.sound_bank(Bank::Common)?.samples[37];
+    assert_eq!(preview.frames.len(), sample.frames.len());
+    assert!(
+        preview
+            .frames
+            .iter()
+            .zip(&sample.frames)
+            .all(|(&pair, &mono)| pair == [mono; 2])
+    );
+    install(BTreeMap::from([(
+        key,
+        Rule {
+            muted: true,
+            ..rule(0)
+        },
+    )]));
+    assert!(
+        audio
+            .tick(&assets, false)?
+            .iter()
+            .all(|&pair| pair == [0; 2])
+    );
+    assert_eq!(shared.lock().unwrap().recent[0].count, 2);
+    Ok(())
+}

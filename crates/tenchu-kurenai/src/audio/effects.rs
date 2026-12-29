@@ -2,11 +2,12 @@
 //! on its hard timer, independently of the EE frame and of PCM buffer size.
 use std::sync::Arc;
 
-use super::{Assets, Bank, Random, ReadAt, Result};
+use super::{Assets, Bank, Random, ReadAt, Result, custom::Choices};
 use tenchu_assets::{
     audio::{adpcm::Sample, stream::Clip},
     kurenai::audio::{Parameter, Sounds},
 };
+use tenchu_audio::library::{Library, Original, Shared, kurenai};
 
 const PITCH: u16 = 941;
 const FULL: [u16; 2] = [0x3fff; 2];
@@ -62,6 +63,10 @@ pub(super) struct Effects {
     parameters: Vec<Parameter>,
     #[serde(skip)]
     pub(super) custom: [Option<Arc<Clip>>; 2],
+    #[serde(skip)]
+    pub(super) library: Option<Shared>,
+    #[serde(skip)]
+    pub(super) generation: Option<u64>,
     #[serde(skip)]
     clash_voices: u32,
     #[serde(skip)]
@@ -120,6 +125,8 @@ impl Effects {
         Self {
             parameters,
             custom: Default::default(),
+            library: None,
+            generation: None,
             clash_voices: 0,
             common,
             player: Sounds::default(),
@@ -317,8 +324,14 @@ impl Effects {
     }
 
     pub fn pause(&mut self, id: u16, volume: u16) {
-        self.cue
-            .key(id, (Bank::Common, &self.common), id, [volume; 2], PITCH);
+        self.cue.key(
+            id,
+            (Bank::Common, &self.common),
+            id,
+            [volume; 2],
+            PITCH,
+            self.library.as_ref().map(|s| (s, false)),
+        );
     }
 
     pub fn transfer(&mut self) {
@@ -371,9 +384,25 @@ impl Effects {
                 if !self.stereo {
                     gain = [gain[0].max(gain[1]); 2];
                 }
-                self.voices[voice as usize].key(id, bank, index, gain, pitch);
+                self.voices[voice as usize].key(
+                    id,
+                    bank,
+                    index,
+                    gain,
+                    pitch,
+                    self.library
+                        .as_ref()
+                        .map(|s| (s, self.clash_voices & (1 << voice) != 0)),
+                );
             }
         }
+    }
+
+    pub(super) fn refresh(&mut self, library: &mut Library) {
+        for (i, voice) in self.voices.iter_mut().enumerate() {
+            voice.select(library, self.clash_voices & (1 << i) != 0, false);
+        }
+        self.cue.select(library, false, false);
     }
 
     pub fn frame(&mut self, paused: bool) -> [i32; 2] {
@@ -387,12 +416,9 @@ impl Effects {
         }
         let mut sum = [0; 2];
         for (i, voice) in self.voices.iter_mut().enumerate() {
-            let replacement = match voice.id {
-                38 if self.clash_voices & (1 << i) != 0 => self.custom[1].as_deref(),
-                38 | 39 | 41 => self.custom[0].as_deref(),
-                40 => self.custom[1].as_deref(),
-                _ => None,
-            };
+            let replacement = voice
+                .shortcut(self.clash_voices & (1 << i) != 0)
+                .and_then(|slot| self.custom[slot].as_deref());
             if let Some([left, right]) = voice.frame(replacement) {
                 sum[0] += left;
                 sum[1] += right;
@@ -417,6 +443,8 @@ struct Voice {
     id: u16,
     #[serde(skip)]
     sample: Option<Arc<Sample>>,
+    #[serde(skip)]
+    choices: Choices,
     source: Option<(Bank, u16)>,
     gain: [u16; 2],
     phase: u64,
@@ -432,6 +460,7 @@ impl Voice {
         index: u16,
         gain: [u16; 2],
         pitch: u16,
+        library: Option<(&Shared, bool)>,
     ) {
         self.id = id;
         let Some(sample) = bank.samples.get(usize::from(index.wrapping_sub(1))) else {
@@ -443,9 +472,41 @@ impl Voice {
         self.phase = 0;
         self.pitch = pitch;
         self.age = 0;
+        if let Some((library, clash)) = library {
+            self.select(&mut library.lock().unwrap(), clash, true);
+        }
+    }
+
+    fn shortcut(&self, clash: bool) -> Option<usize> {
+        match self.id {
+            38 if clash => Some(1),
+            38 | 39 | 41 => Some(0),
+            40 => Some(1),
+            _ => None,
+        }
+    }
+
+    fn select(&mut self, library: &mut Library, clash: bool, record: bool) {
+        let (Some((bank, index)), Some(sample)) = (self.source, &self.sample) else {
+            return;
+        };
+        let (key, label) = kurenai::effect(bank, index);
+        if record {
+            let rate = (super::SAMPLE_RATE * u32::from(self.pitch) + 2048) >> 12;
+            library.record(
+                key.clone(),
+                label,
+                Original::KurenaiSample(sample.clone(), rate),
+            );
+        }
+        let shortcut = self
+            .shortcut(clash)
+            .map(|slot| [kurenai::BLOCK, kurenai::CLASH][slot]);
+        self.choices = Choices::select(library, &key, None, shortcut);
     }
 
     fn stop(&mut self) {
+        self.choices = Choices::default();
         self.id = 0;
         self.source = None;
         self.sample = None;
@@ -457,6 +518,7 @@ impl Voice {
         let mut index = (self.phase >> 12) as usize;
         if index >= length {
             let Some(start) = sample.loop_start else {
+                self.choices = Choices::default();
                 self.source = None;
                 self.sample = None;
                 return None;
@@ -474,11 +536,14 @@ impl Voice {
                 .unwrap_or(a as i16),
         );
         let value = a + (((b - a) * (self.phase as i32 & 0xfff)) >> 12);
-        let stereo = replacement
-            .and_then(|clip| {
-                let frame = self.phase.checked_div(u64::from(self.pitch))?;
-                super::custom::sample(clip, frame, false)
-            })
+        let stereo = self
+            .choices
+            .sample(
+                replacement,
+                None,
+                || self.phase.checked_div(u64::from(self.pitch)),
+                sample.loop_start.is_some(),
+            )
             .map_or([value; 2], |pair| pair.map(i32::from));
         self.phase += u64::from(self.pitch);
         // All effect voices use ADSR1=0x000f, ADSR2=0x1fc0 (held sustain).
@@ -570,6 +635,7 @@ impl Effects {
 
     pub(super) fn reuse(&mut self, old: &mut Self) {
         self.custom = std::mem::take(&mut old.custom);
+        self.library = old.library.take();
         self.parameters = std::mem::take(&mut old.parameters);
         self.common = std::mem::take(&mut old.common);
         if self.player_bank == old.player_bank {

@@ -49,6 +49,8 @@ impl Audio {
         state.effects.reload(assets, &self.effects)?;
         state.music.reload(assets, state.cursor, &mut self.music)?;
         state.music.custom = std::mem::take(&mut self.music.custom);
+        state.music.fallback = self.music.fallback.take();
+        state.music.episode = self.music.episode;
         state.effects.reuse(&mut self.effects);
         state.ambient.reuse(&mut self.ambient);
         *self = Self {
@@ -63,6 +65,7 @@ impl Audio {
             pending_cue: state.pending_cue,
             surround: state.surround,
         };
+        self.refresh_library();
         Ok(())
     }
 }

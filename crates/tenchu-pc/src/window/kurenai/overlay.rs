@@ -114,8 +114,17 @@ impl Overlay {
                 .hud
                 .quads(&world.mission, &world.player, &world.roster, &projection)
         };
+        self.quads(mesh, quads);
+    }
+
+    pub fn quads(&self, mesh: &mut Mesh, quads: Vec<tenchu_assets::kurenai::ui::Quad>) {
         for quad in quads {
-            if let Some(&page) = self.pages.get(&quad.page) {
+            let entry = if quad.page >= 100 && quad.page != SOLID {
+                self.slots.get(&(quad.page as i32))
+            } else {
+                self.pages.get(&quad.page)
+            };
+            if let Some(&page) = entry {
                 mesh.quad(page, &quad);
             }
         }

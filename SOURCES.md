@@ -1,5 +1,21 @@
 # Source provenance
 
+## Kurenai round transitions, pause and prompts (2026-12-29)
+
+The supplied tenchu-kurenai-decomp 8ba3a03 files boss_practice/control.c,
+survival/{product_task,product_title,product_material,stage_control,
+boss_control,result}.c and process/{boss_practice,survival}.c are the
+references for the title and defeat animations, control handoff, event
+camera choice, ranking and save boundary. The host draws the disc's two
+extra texture pages over the round and reuses the native stage for the
+result. Retry currently reloads the world and retains the random stream.
+The original clears specific tasks in place. Its intermediate resource
+loading delays and exact retry state are still under review.
+
+The PC window routes Start, lost-controller events, Japanese glyph pages,
+loading and game-over sheets through the native pause and message tasks.
+Desktop frame stepping and defocus are separate host controls.
+
 ## Kurenai pause, mission text and subtitles (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/system/{frame,pause,loading_*}.c,

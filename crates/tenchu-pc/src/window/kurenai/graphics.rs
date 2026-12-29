@@ -69,6 +69,13 @@ enum Scene {
     Movie(usize, wgpu::Texture),
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct Interface<'a> {
+    pub pause: &'a tenchu_kurenai::pause::Pause,
+    pub subtitles: bool,
+    pub result: Option<&'a tenchu_kurenai::results::RoundResult>,
+}
+
 struct Stage {
     episode: u8,
     scene: Scenery,
@@ -76,6 +83,8 @@ struct Stage {
     stage: Mesh,
     actors: Actors,
     overlay: overlay::Overlay,
+    messages: tenchu_assets::kurenai::messages::Messages,
+    round: Option<(Art, usize)>,
 }
 
 struct Pages {
@@ -268,13 +277,44 @@ impl Graphics {
         world: &World,
         target: &wgpu::Texture,
     ) -> Result<()> {
+        self.play(
+            assets,
+            world,
+            Interface {
+                pause: &Default::default(),
+                subtitles: true,
+                result: None,
+            },
+            target,
+        )
+    }
+
+    pub fn play(
+        &mut self,
+        assets: &Assets<impl ReadAt>,
+        world: &World,
+        ui: Interface,
+        target: &wgpu::Texture,
+    ) -> Result<()> {
         if !matches!(&self.scene, Scene::Stage(s) if s.episode == world.stage.episode) {
             self.gpu.release_scene();
             let mut scene = assets.scenery(&world.stage)?;
             let (stage, chunks) = Mesh::scenery(&mut self.gpu, &mut scene);
             let overlay =
                 overlay::Overlay::new(&mut self.gpu, assets.scene_textures(world.stage.episode)?);
+            let round = if let Some(round) = &world.round {
+                let mut art = assets.menu_art(round.screen())?;
+                let base = self.gpu.upload(&art.pages);
+                for page in &mut art.pages {
+                    page.rgba = Vec::new();
+                }
+                Some((art, base))
+            } else {
+                None
+            };
             self.scene = Scene::Stage(Box::new(Stage {
+                messages: assets.messages(world.stage.episode)?,
+                round,
                 episode: world.stage.episode,
                 overlay,
                 scene,
@@ -288,7 +328,7 @@ impl Graphics {
             && !world.mission.in_cutscene;
         let count = if split { 2 } else { 1 };
         for index in 0..count {
-            self.draw_view(assets, world, target, index, count)?;
+            self.draw_view(assets, world, ui, target, index, count)?;
         }
         Ok(())
     }
@@ -297,6 +337,7 @@ impl Graphics {
         &mut self,
         assets: &Assets<impl ReadAt>,
         world: &World,
+        ui: Interface,
         target: &wgpu::Texture,
         index: usize,
         count: usize,
@@ -385,7 +426,37 @@ impl Graphics {
                     .rect(curtain.edges.map(|n| n as f32), [0., 0., 0., 1.]);
             }
         }
+        if let (Some(round), Some((art, base))) = (&world.round, &stage.round) {
+            let quads = if let Some(result) = ui.result {
+                result.draw(art)
+            } else {
+                round.overlay(
+                    art,
+                    game.mode_timer.tenths,
+                    self.options.hud && camera.is_none(),
+                )
+            };
+            for q in quads {
+                let page = Page {
+                    image: base + q.page,
+                    size: art.pages[q.page].size,
+                    origin: [0; 2],
+                };
+                self.frame.quad(page, &q);
+            }
+        }
+        stage.overlay.quads(
+            &mut self.frame,
+            tenchu_kurenai::messages::prompts(world, &stage.messages),
+        );
         fade(&mut self.frame, &game.fade);
+        if let Some(result) = ui.result {
+            fade(&mut self.frame, &result.fade);
+        }
+        stage.overlay.quads(
+            &mut self.frame,
+            tenchu_kurenai::messages::overlay(world, &stage.messages, ui.pause, ui.subtitles),
+        );
         self.frame.upload(&self.gpu);
         self.gpu.draw(
             target,

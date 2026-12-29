@@ -989,12 +989,26 @@ fn kurenai_disc_rounds_in_the_running_world() {
             world.tick(&input, control, &mut timer).unwrap();
             assert_eq!(world.mission.game.mode_timer.tenths, start);
         }
-        for _ in 0..30 {
+        let art = assets
+            .menu_art(world.round.as_ref().unwrap().screen())
+            .unwrap();
+        let mut saw_title = false;
+        let mut saw_camera = false;
+        for _ in 0..1200 {
             world.tick(&input, control, &mut timer).unwrap();
-            if world.round.as_ref().unwrap().status == RoundStatus::Fighting {
+            let round = world.round.as_ref().unwrap();
+            if round.status == RoundStatus::Fighting {
                 break;
             }
+            assert_eq!(world.mission.game.mode_timer.tenths, start);
+            saw_camera |= world.camera.scripted();
+            saw_title |= round
+                .overlay(&art, start, false)
+                .iter()
+                .any(|q| q.page == art.extra(1) && q.color[0][3] == 128);
         }
+        assert!(saw_title);
+        assert_eq!(saw_camera, episode != 21);
         assert_eq!(world.round.as_ref().unwrap().status, RoundStatus::Fighting);
         assert_eq!(world.mission.game.flags & 9, 0);
         assert_eq!(world.mission.enemy_control & 1, 0);

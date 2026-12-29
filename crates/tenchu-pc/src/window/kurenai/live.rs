@@ -163,6 +163,7 @@ impl Session {
             self.reset_input();
         }
         let update = self.controls.poll(self.focused);
+        self.campaign.disconnected |= update.disconnected;
         if self.menu_active() && update.menu_pressed != 0 {
             self.controller(update.menu_pressed);
         }
@@ -226,15 +227,7 @@ impl Session {
             } else {
                 self.controls.kurenai_pads()
             };
-            if self
-                .campaign
-                .read(&mut self.pads, samples, self.paused && !step)
-                && !step
-            {
-                self.paused = !self.paused;
-                self.clock.discard_host_backlog();
-                break;
-            }
+            self.campaign.read(&mut self.pads, samples);
             if self.campaign.at_title() && !self.paused {
                 let pressed = self.pads.ports[0].menu_repeat;
                 if pressed & tenchu_kurenai::input::LEFT != 0 {

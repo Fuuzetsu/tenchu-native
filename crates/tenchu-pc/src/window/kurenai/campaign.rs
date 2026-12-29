@@ -15,13 +15,14 @@ use tenchu_kurenai::{
     Assets,
     audio::{self, Audio, Music},
     game::{Exit, Screen},
-    input::{Context, Pads, Port, START},
+    input::{Context, Pads, Port},
     menu::{self, Action, Menu, Request, Tick},
     mission::{GameMode, Mission},
     movie::{Part, Sequence},
+    pause::{self, Pause},
     player::Control,
     random::Random,
-    results::{Destination, Results},
+    results::{Destination, Results, RoundChoice, RoundResult},
     save::{Loadout, Save, mission_number},
     world::World,
 };
@@ -32,6 +33,8 @@ struct Run {
     request: Request,
     loadout: Loadout,
     world: World,
+    pause: Pause,
+    result: Option<RoundResult>,
 }
 
 enum Process {
@@ -58,6 +61,8 @@ pub(super) struct Campaign {
     pub(super) coop: bool,
     process: Process,
     movie: Option<Sequence>,
+    pub disconnected: bool,
+    round_dirty: bool,
     art: Option<Art>,
     tables: Tables,
     inputs: InputTables,
@@ -91,6 +96,8 @@ impl Campaign {
             process: Process::Menu(Box::new(Menu::title(false))),
             art: None,
             movie: None,
+            disconnected: false,
+            round_dirty: false,
             random: Random::default(),
             flags: 0,
             events: Vec::new(),
@@ -155,6 +162,8 @@ impl Campaign {
             request,
             loadout,
             world,
+            pause: Default::default(),
+            result: None,
         }));
         self.art = None;
         self.movie = None;
@@ -205,6 +214,7 @@ impl Campaign {
 
     pub fn main_menu(&mut self) -> Result<()> {
         self.movie = None;
+        self.round_dirty = false;
         self.audio.end_world();
         self.audio.music(Music::Stop);
         self.process = Process::Menu(Box::new(Menu::title(false)));
@@ -267,6 +277,17 @@ impl Campaign {
             Process::Menu(_) => title.into(),
             Process::Results(..) => format!("{title} · Results"),
             Process::Game(run) => {
+                if run.world.mission.game.paused {
+                    return format!("{title} · Paused");
+                }
+                if let Some(round) = &run.world.round {
+                    let mode = if round.request.mode == GameMode::BossPractice {
+                        "Boss Practice"
+                    } else {
+                        "Survival"
+                    };
+                    return format!("{title} · {mode} · {:?}", round.request.hero);
+                }
                 let state = match run.world.mission.game.screen {
                     Screen::GameOver => " · Game over · Start to retry / Cross to quit",
                     Screen::Continue => " · Continue? Circle / Cross",
@@ -281,25 +302,17 @@ impl Campaign {
         }
     }
 
-    pub fn read(
-        &self,
-        pads: &mut Pads,
-        samples: [Option<tenchu_kurenai::input::Pad>; 2],
-        paused: bool,
-    ) -> bool {
-        let mut allow_pause = false;
+    pub fn read(&self, pads: &mut Pads, samples: [Option<tenchu_kurenai::input::Pad>; 2]) {
         let context = match &self.process {
             Process::Game(run) => {
                 let m = &run.world.mission;
                 let g = &m.game;
-                allow_pause =
-                    !m.in_cutscene && g.cutscene_status & 0x31 == 0 && g.screen == Screen::Playing;
                 if g.cutscene_status & 0x30 != 0
                     || g.stage_read_status & 4 != 0
                     || run.world.streaming.load_pause
                 {
                     None
-                } else if paused {
+                } else if g.paused {
                     Some(Context::Paused)
                 } else {
                     Some(Context::Gameplay)
@@ -313,7 +326,6 @@ impl Campaign {
             }),
         };
         pads.read(samples, context, &self.inputs);
-        allow_pause && pads.ports[0].digital.pressed & START != 0
     }
 
     fn action(&mut self, action: Action) -> Result<()> {
@@ -332,9 +344,39 @@ impl Campaign {
             }
             Action::Narration(episode) => self.play_movie(Part::Narration(episode)),
             Action::TitleMovie => self.play_movie(Part::Title),
-            Action::Tutorial | Action::Practice | Action::Gallery => (),
+            Action::Practice => self.process = Process::Menu(Box::new(Menu::practice())),
+            Action::Tutorial | Action::Gallery => (),
         }
         Ok(())
+    }
+
+    fn choose_round(&mut self, choice: RoundChoice) -> Result<()> {
+        if choice == RoundChoice::Retry {
+            return self.retry();
+        }
+        let Process::Game(run) = &self.process else {
+            unreachable!()
+        };
+        if self.round_dirty && self.backup.is_none() {
+            self.storage.auto_save(&mut self.save, &self.tables)?;
+        }
+        self.round_dirty = false;
+        self.random = run.world.mission.random;
+        self.audio.end_world();
+        self.audio.music(Music::Stop);
+        self.process = Process::Menu(Box::new(Menu::round(run.request)));
+        self.load_art()
+    }
+
+    fn pause_action(&mut self, action: pause::Action) -> Result<()> {
+        match action {
+            pause::Action::Restart | pause::Action::RestartRound => self.retry(),
+            pause::Action::ItemSelect => self.leave(Exit::ItemSelect),
+            pause::Action::Title | pause::Action::TutorialSelect => self.main_menu(),
+            pause::Action::BossSelect | pause::Action::SurvivalSelect => {
+                self.choose_round(RoundChoice::Selector)
+            }
+        }
     }
 
     fn leave(&mut self, exit: Exit) -> Result<()> {
@@ -419,6 +461,7 @@ impl Campaign {
             }
             return Ok(pcm);
         }
+        let connected = !std::mem::take(&mut self.disconnected);
         let mut paused = false;
         let mut flags = 0;
         match &mut self.process {
@@ -453,6 +496,15 @@ impl Campaign {
                 }
             }
             Process::Game(run) => {
+                let action = run.pause.tick(&mut run.world, port, connected);
+                if let Some(id) = run.pause.sound {
+                    self.audio.pause_sound(id);
+                }
+                if let Some(action) = action {
+                    self.pause_action(action)?;
+                    self.load_art()?;
+                    return self.audio.tick_with_flags(&self.assets, false, 0);
+                }
                 let control = Control {
                     pad: self.save.settings.controls(),
                     ..Default::default()
@@ -466,7 +518,26 @@ impl Campaign {
                 let m = &run.world.mission;
                 flags = m.game.flags;
                 paused = m.game.paused;
-                if let Screen::Leaving(exit) = m.game.screen {
+                if let Some(round) = run.world.round.as_deref() {
+                    if round.record_ready() && run.result.is_none() {
+                        let result = RoundResult::new(round, &run.world, &mut self.save)?;
+                        self.round_dirty |= result.rank.is_some();
+                        run.result = Some(result);
+                    }
+                    let mut choice = round.loss_choice(m);
+                    if !paused && let Some(result) = run.result.as_mut() {
+                        choice = result.tick(port);
+                        self.audio.events(
+                            &self.assets,
+                            result.events.iter().copied(),
+                            &mut run.world.mission.random,
+                            timer,
+                        )?;
+                    }
+                    if let Some(choice) = choice {
+                        self.choose_round(choice)?;
+                    }
+                } else if let Screen::Leaving(exit) = m.game.screen {
                     self.leave(exit)?;
                 }
             }
@@ -493,7 +564,16 @@ impl Campaign {
             return Ok(());
         }
         match &self.process {
-            Process::Game(run) => graphics.draw(&self.assets, &run.world, target),
+            Process::Game(run) => graphics.play(
+                &self.assets,
+                &run.world,
+                super::graphics::Interface {
+                    pause: &run.pause,
+                    subtitles: self.save.settings.subtitles,
+                    result: run.result.as_ref(),
+                },
+                target,
+            ),
             Process::Menu(menu) => {
                 let art = self.art.as_ref().unwrap();
                 graphics.menu(
@@ -523,7 +603,10 @@ impl Campaign {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tenchu_kurenai::{input::CIRCLE, save::CARD_FILE};
+    use tenchu_kurenai::{
+        input::{CIRCLE, START},
+        save::CARD_FILE,
+    };
 
     #[test]
     #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
@@ -605,5 +688,71 @@ mod tests {
         assert_eq!(quick.save.game, progress);
         assert_eq!(std::fs::read(&file).unwrap(), before);
         std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_round_pause_and_save() -> Result<()> {
+        use tenchu_kurenai::results::RoundStatus;
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let root = std::env::temp_dir().join(format!("tenchu-krn-round-{}", std::process::id()));
+        std::fs::create_dir(&root).map_err(|e| e.to_string())?;
+        let file = root.join(CARD_FILE);
+        let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+        let mut c = Campaign::open(assets, Storage::at(file.clone()), None, false)?;
+        c.action(Action::Practice)?;
+        c.load_art()?;
+        assert_eq!(c.process.page(), Some(Page::Practice));
+
+        let r = Menu::survival().request;
+        c.start(r, c.save.loadout(r.hero))?;
+        let mut pads = [Port::default(), Port::default()];
+        let mut timer = || 7;
+        for _ in 0..1200 {
+            c.tick(&mut pads, &mut timer)?;
+            if c.world().unwrap().round.as_ref().unwrap().status == RoundStatus::Fighting {
+                break;
+            }
+        }
+        let w = c.world().unwrap();
+        assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Fighting);
+        let time = w.mission.game.mode_timer.tenths;
+        pads[0].digital.pressed = START;
+        c.tick(&mut pads, &mut timer)?;
+        pads[0].digital.pressed = 0;
+        for _ in 0..10 {
+            c.tick(&mut pads, &mut timer)?;
+        }
+        let w = c.world().unwrap();
+        assert!(w.mission.game.paused);
+        assert_eq!(w.mission.game.mode_timer.tenths, time);
+        pads[0].digital.pressed = START;
+        c.tick(&mut pads, &mut timer)?;
+        pads[0].digital.pressed = 0;
+        let Process::Game(run) = &mut c.process else {
+            unreachable!()
+        };
+        assert!(!run.world.mission.game.paused);
+        run.world.mission.game.mode_timer.start(1);
+        run.world.round.as_mut().unwrap().score = 15000;
+        for _ in 0..205 {
+            c.tick(&mut pads, &mut timer)?;
+        }
+        let Process::Game(run) = &c.process else {
+            unreachable!()
+        };
+        let results = run.result.as_ref().unwrap();
+        assert_eq!(results.rank, Some(0));
+        assert!(results.total >= 15000 && !file.exists());
+        pads[0].digital.pressed = CIRCLE;
+        for _ in 0..175 {
+            c.tick(&mut pads, &mut timer)?;
+            if c.process.page() == Some(Page::Survival) {
+                break;
+            }
+        }
+        assert_eq!(c.process.page(), Some(Page::Survival));
+        let record = Save::decode(&std::fs::read(&file).map_err(|e| e.to_string())?)?;
+        assert_eq!(record.game.survival[1], c.save.game.survival[1]);
+        std::fs::remove_dir_all(root).map_err(|e| e.to_string())
     }
 }

@@ -15,6 +15,7 @@ use tenchu_assets::{
     kurenai::{menu::Screen, save::RoundTables},
 };
 
+mod banner;
 mod draw;
 
 const MAX: i32 = 999999;
@@ -40,6 +41,7 @@ pub struct Round {
     pub boss_index: usize,
     pub status: RoundStatus,
     pub tables: RoundTables,
+    banner: banner::Banner,
     targets: [Option<usize>; 3],
     spawn_index: usize,
 }
@@ -84,6 +86,7 @@ impl Round {
             kills: 0,
             wave: 0,
             boss_index: 0,
+            banner: Default::default(),
             targets: [None; 3],
             spawn_index: 0,
             status: if request.episode == 33 {
@@ -204,21 +207,39 @@ impl Round {
         Ok(())
     }
 
-    fn practice(&mut self, m: &mut Mission, player: &Player, roster: &Roster) {
-        let timer = &mut m.game.mode_timer;
-        if self.status == RoundStatus::Waiting {
+    fn ready(&mut self, roster: &Roster) -> bool {
+        if self.request.mode == GameMode::BossPractice {
             let row = self.tables.practice[(self.request.episode - 21) as usize];
             for (target, &resource) in self.targets.iter_mut().zip(&row[1..]) {
                 if resource == -1 {
                     continue;
                 }
                 let Some(slot) = roster.find_model(resource as u16) else {
-                    return;
+                    return false;
                 };
                 if roster.get(slot).unwrap().unit.actor.action_flags2 & 1 == 0 {
-                    return;
+                    return false;
                 }
                 *target = Some(slot);
+            }
+        } else if self.request.episode == 33 {
+            let mut count = 0;
+            for e in (0..roster.slot_count()).filter_map(|i| roster.get(i)) {
+                if e.unit.actor.action_flags2 & 1 == 0 {
+                    return false;
+                }
+                count += 1;
+            }
+            return count >= usize::from(self.tables.groups[self.boss_index][1]);
+        }
+        true
+    }
+
+    fn practice(&mut self, m: &mut Mission, player: &Player, roster: &Roster) {
+        let timer = &mut m.game.mode_timer;
+        if self.status == RoundStatus::Waiting {
+            if !self.ready(roster) {
+                return;
             }
             self.status = RoundStatus::Fighting;
         }
@@ -405,21 +426,7 @@ impl Round {
             return Ok(self.status);
         }
         if self.status == RoundStatus::Waiting {
-            if boss
-                && (0..roster.slot_count()).any(|i| {
-                    roster
-                        .get(i)
-                        .is_some_and(|e| e.unit.actor.action_flags2 & 1 == 0)
-                })
-            {
-                return Ok(self.status);
-            }
-            if boss
-                && ((0..roster.slot_count())
-                    .filter(|&i| roster.get(i).is_some())
-                    .count())
-                    < usize::from(self.tables.groups[self.boss_index][1])
-            {
+            if !self.ready(roster) {
                 return Ok(self.status);
             }
             self.status = RoundStatus::Fighting;

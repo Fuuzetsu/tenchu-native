@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai shows Japanese mission objectives, in-engine subtitles and
+  continue prompts. Press Start to pause, retry, return to item selection
+  or leave a mission. F3 still pauses the desktop simulation separately.
+  Boss Practice now opens from the title menu and records clear times.
+
 - Kurenai plays the company logos, opening movie, episode previews,
   narration and credits from disc. Press Start to skip. Grappling
   ropes, item shadows, explosions and spell effects now appear in

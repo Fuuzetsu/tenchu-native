@@ -311,6 +311,7 @@ impl World {
             m.story_requests(data, player, roster)?;
         } else if *phase == Phase::Running
             && let Some(round) = round
+            && round.active(m, player, roster, port, camera.scripted())
         {
             round.tick_game(m, player, roster, data, stage, timer)?;
         }

@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai framebuffer effects (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/display/effects.c, src/system/frame.c,
+src/graphics/{blur,blur_zoom,framebuffer_texture,sprite_strips}.c and
+src/cutscene/system_commands.c set the buffer choice, blend terms and
+order. Track the previous image per layout before desktop overlays,
+using consecutive simulation ticks. A missing frame, changed view,
+resize or scene load uses the current scene as the first input.
+PS2 interlaced field persistence and framebuffer reads of previous UI
+are outside this presentation model. The supplied system tracks use
+77 blur and 66 stage reset commands, with no 0x60 commands.
+
 ## Kurenai local co-op sound banks (2026-12-30)
 
 The local co-op extension keeps both player sample banks active using

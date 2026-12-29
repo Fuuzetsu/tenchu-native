@@ -531,7 +531,25 @@ impl Graphics {
             gpu::ScreenEffect::default()
         } else {
             gpu::ScreenEffect {
-                negate: stealth.negate(),
+                time: (camera.is_none() && !self.options.collision_only && !game.paused).then_some(
+                    gpu::FrameTime {
+                        episode: world.mission.episode,
+                        layout: if count == 1 { index } else { 2 },
+                        tick: world.mission.total_count,
+                    },
+                ),
+                blur: fog.blur,
+                effects: if camera.is_none() && !self.options.collision_only {
+                    fog.effects
+                } else {
+                    0
+                },
+                negate: stealth.negate()
+                    || (game.cutscene_status & 1 != 0
+                        && world
+                            .story
+                            .as_ref()
+                            .is_some_and(|s| s.director.playback.screen.negate)),
                 zoom_alpha: stealth.blur(),
                 defocus: if game.cutscene_status & 1 != 0
                     || self.options.collision_only
@@ -808,6 +826,58 @@ mod tests {
         assert_eq!(pixel(512 + 63, 100), [64, 64, 128]);
         assert_eq!(pixel(512 + 120, 100), [128, 0, 128]);
         assert_eq!(pixel(512 + 8, 8), [255, 255, 255]);
+
+        // Flat red and green on opposite halves, followed by black.
+        let mut trail = |tick, effects, zoom_alpha, lit| {
+            for slot in 0..2 {
+                gpu.layers(
+                    gpu::Frame {
+                        target: &target,
+                        view: &[[0.; 4]; 6],
+                        rect: [slot as f32 * 512., 0., 512., 224.],
+                        clear: slot == 0,
+                        effect: gpu::ScreenEffect {
+                            time: Some(gpu::FrameTime {
+                                episode: 3,
+                                layout: 2,
+                                tick,
+                            }),
+                            effects,
+                            zoom_alpha,
+                            blur: [64, 128, 128, 64],
+                            ..Default::default()
+                        },
+                    },
+                    None,
+                    |gpu, pass| {
+                        if lit {
+                            mesh.bind(pass);
+                            gpu.batch(pass, &mesh, slot..slot + 1);
+                        }
+                    },
+                    |_, _, _| {},
+                    |_, _| {},
+                );
+            }
+            let pixels = crate::capture::read_pixels(&gpu.device, &gpu.queue, &target).unwrap();
+            [30, 512 + 120].map(|x| {
+                let i = (1024 * 100 + x) * 4;
+                [pixels[i], pixels[i + 1], pixels[i + 2]]
+            })
+        };
+        assert_eq!(trail(7, 0, 0, true), [[255, 0, 0], [0, 255, 0]]);
+        let blended = trail(8, 1, 0, false);
+        assert_eq!(blended, [[63, 0, 0], [0, 127, 0]]);
+        assert_eq!(trail(8, 1, 0, false), blended);
+        let zoomed = trail(9, 0, 64, false);
+        assert!(
+            zoomed[0][0].abs_diff(32) <= 1 && zoomed[1][1].abs_diff(64) <= 1,
+            "{zoomed:?}"
+        );
+        assert_eq!([zoomed[0][1], zoomed[1][0]], [0, 0]);
+        assert_eq!(trail(11, 1, 0, false), [[0; 3]; 2]);
+        assert_eq!(trail(12, 3, 0, true), [[191, 0, 0], [0, 255, 0]]);
+        assert_eq!(trail(13, 5, 0, true), [[255, 0, 0], [0, 255, 0]]);
     }
 
     #[test]

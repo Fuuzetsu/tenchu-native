@@ -642,6 +642,16 @@ impl World {
         let partner = partner.as_deref_mut();
         let paused = m.game.paused;
         m.tick_clash_flash(paused || m.game.player_pauses != 0, false);
+        if let Some(story) = story {
+            let screen = &mut story.director.playback.screen;
+            if std::mem::take(&mut screen.stage_fog) {
+                display.fog = crate::scenery::FogState::new(&display.environment);
+            }
+            if let Some(alpha) = screen.blur.take() {
+                display.fog.current.blur[3] = alpha;
+                display.fog.current.effects = screen.effects;
+            }
+        }
         if !paused {
             display.fog.advance();
         }

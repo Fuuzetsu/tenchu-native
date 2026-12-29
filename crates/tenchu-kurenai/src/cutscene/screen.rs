@@ -6,8 +6,9 @@ use glam::Vec3;
 pub struct Screen {
     pub layers: [Layer; 2],
     shifts: Vec<focus::Shift>,
-    pub blur: u16,
+    pub blur: Option<u8>,
     pub effects: u8,
+    pub negate: bool,
     pub background: u16,
     pub stage_fog: bool,
     pub ambient: Option<Vec3>,
@@ -61,10 +62,14 @@ impl Screen {
                 }
             }
             9 => {
-                self.blur = slot;
+                self.blur = Some(slot as u8);
                 self.effects = (arg >> 16) as u8 & 7;
             }
-            0x52 => self.stage_fog = true,
+            0x52 => {
+                self.stage_fog = true;
+                self.blur = None;
+            }
+            0x60 => self.negate = slot != 0,
             0x53 => (), // This camera always uses zero near/far margins.
             0x55 => self.ambient = Some(vector(w)),
             0x65 => {

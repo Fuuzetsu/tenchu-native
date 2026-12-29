@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai stages and story scenes now blend frames using their own
+  color settings. Stealth zoom uses the previous view when available.
+
 - Kurenai co-op plays player two’s voice and effects from the correct
   character bank, including after a state load.
 

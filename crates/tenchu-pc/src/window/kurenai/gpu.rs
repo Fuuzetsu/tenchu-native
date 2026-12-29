@@ -29,6 +29,7 @@ pub(super) enum Mode {
     Masked,
     Shadow,
     ScreenEffect,
+    Copy,
     Reduce,
     NearFocus,
     FarFocus,
@@ -45,6 +46,7 @@ impl Mode {
             | Self::Mask
             | Self::Line
             | Self::ScreenEffect
+            | Self::Copy
             | Self::Reduce
             | Self::NearFocus
             | Self::FarFocus => {
@@ -75,6 +77,9 @@ impl Mode {
 
 #[derive(Clone, Copy, Default)]
 pub(super) struct ScreenEffect {
+    pub time: Option<FrameTime>,
+    pub blur: [u8; 4],
+    pub effects: u8,
     pub negate: bool,
     pub zoom_alpha: u8,
     pub focus: [Option<Focus>; 2],
@@ -101,7 +106,36 @@ struct ImageTarget {
     image: w::BindGroup,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct FrameTime {
+    pub episode: i16,
+    pub layout: usize,
+    pub tick: u32,
+}
+
+struct History {
+    images: [ImageTarget; 2],
+    time: Option<FrameTime>,
+    continuous: bool,
+}
+
+impl History {
+    fn advance(&mut self, time: Option<FrameTime>) {
+        if self.time != time {
+            self.continuous = self.time.is_some_and(|last| {
+                Some(FrameTime {
+                    tick: last.tick.wrapping_add(1),
+                    ..last
+                }) == time
+            });
+            self.images.swap(0, 1);
+            self.time = time;
+        }
+    }
+}
+
 struct Targets {
+    history: Option<History>,
     size: w::Extent3d,
     depth: w::TextureView,
     accumulation: w::TextureView,
@@ -119,7 +153,7 @@ pub(crate) struct Gpu {
     global: w::BindGroup,
     images: w::BindGroupLayout,
     textures: Vec<w::BindGroup>,
-    pipelines: [w::RenderPipeline; 29],
+    pipelines: [w::RenderPipeline; 30],
     targets: Option<Targets>,
 }
 
@@ -140,7 +174,7 @@ impl Gpu {
         let shader = device.create_shader_module(w::include_wgsl!("stage.wgsl"));
         let camera = device.create_buffer(&w::BufferDescriptor {
             label: Some("Kurenai camera"),
-            size: 144,
+            size: 176,
             usage: w::BufferUsages::UNIFORM | w::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -204,6 +238,11 @@ impl Gpu {
             bind_group_layouts: &[&globals, &images],
             push_constant_ranges: &[],
         });
+        let feedback = device.create_pipeline_layout(&w::PipelineLayoutDescriptor {
+            label: Some("Kurenai screen feedback"),
+            bind_group_layouts: &[&globals, &images, &images],
+            push_constant_ranges: &[],
+        });
         let modes = [
             Mode::Opaque,
             Mode::Alpha,
@@ -229,6 +268,7 @@ impl Gpu {
             Mode::Masked,
             Mode::Shadow,
             Mode::ScreenEffect,
+            Mode::Copy,
             Mode::Reduce,
             Mode::NearFocus,
             Mode::FarFocus,
@@ -258,6 +298,7 @@ impl Gpu {
             let fragment = match mode {
                 Mode::Shadow => "shadow",
                 Mode::ScreenEffect => "screen_effect",
+                Mode::Copy => "copy_frame",
                 Mode::Reduce => "reduce_frame",
                 Mode::NearFocus | Mode::FarFocus => "apply_focus",
                 Mode::FarDefocus | Mode::NearDefocus => "defocus_shift",
@@ -279,7 +320,11 @@ impl Gpu {
             }];
             device.create_render_pipeline(&w::RenderPipelineDescriptor {
                 label: Some("Kurenai textured triangles"),
-                layout: Some(&layout),
+                layout: Some(if mode == Mode::ScreenEffect {
+                    &feedback
+                } else {
+                    &layout
+                }),
                 vertex: w::VertexState {
                     module: &shader,
                     entry_point: Some(vertex),
@@ -351,6 +396,9 @@ impl Gpu {
 
     pub fn release_scene(&mut self) {
         self.textures.truncate(1);
+        if let Some(targets) = &mut self.targets {
+            targets.history = None;
+        }
     }
 
     pub fn upload(&mut self, images: &[Image]) -> usize {
@@ -479,6 +527,7 @@ impl Gpu {
             depth,
             accumulation,
             mask,
+            history: None,
             screen: None,
             scratch: None,
             reduced: Default::default(),
@@ -623,7 +672,31 @@ impl Gpu {
         let effect = frame.effect;
         let defocus = effect.defocus.iter().any(|&z| z > 0.);
         let focus = defocus || effect.focus.iter().any(Option::is_some);
-        let filtered = effect.negate || effect.zoom_alpha != 0 || focus;
+        let filtered = effect.time.is_some()
+            || effect.negate
+            || effect.zoom_alpha != 0
+            || focus
+            || effect.effects & 1 != 0;
+        if effect.time.is_some() && self.targets.as_ref().unwrap().history.is_none() {
+            let images = std::array::from_fn(|_| self.screen_target(size));
+            self.targets.as_mut().unwrap().history = Some(History {
+                images,
+                time: None,
+                continuous: false,
+            });
+        }
+        if frame.clear
+            && let Some(history) = &mut self.targets.as_mut().unwrap().history
+        {
+            history.advance(effect.time);
+        }
+        let continuous = self
+            .targets
+            .as_ref()
+            .unwrap()
+            .history
+            .as_ref()
+            .is_some_and(|h| h.continuous);
         if filtered {
             if self.targets.as_ref().unwrap().screen.is_none() {
                 let screen = self.screen_target(size);
@@ -652,6 +725,13 @@ impl Gpu {
                     effect.focus[1].map_or(0., |p| p.depth),
                 ],
                 effect.defocus,
+                effect.blur.map(|channel| f32::from(channel) / 128.),
+                [
+                    f32::from(effect.effects & 1 != 0),
+                    f32::from(effect.effects & 2 != 0 || !continuous),
+                    f32::from(effect.effects & 4 != 0),
+                    f32::from(continuous),
+                ],
             ];
             self.queue
                 .write_buffer(&self.camera, 96, bytemuck::cast_slice(&parameters));
@@ -771,10 +851,11 @@ impl Gpu {
                 composite.set_bind_group(1, &reduced.image, &[]);
                 composite.draw(0..3, 0..1);
             }
+            let history = targets.history.as_ref().filter(|_| effect.time.is_some());
             pass = self.pass(
                 &mut encoder,
                 &frame,
-                &output,
+                history.map_or(&output, |h| &h.images[0].view),
                 load,
                 w::Operations {
                     load: w::LoadOp::Clear(0.),
@@ -783,7 +864,30 @@ impl Gpu {
             );
             pass.set_pipeline(&self.pipelines[Mode::ScreenEffect as usize]);
             pass.set_bind_group(1, image, &[]);
+            pass.set_bind_group(
+                2,
+                history
+                    .filter(|h| h.continuous)
+                    .map_or(image, |h| &h.images[1].image),
+                &[],
+            );
             pass.draw(0..3, 0..1);
+            if let Some(history) = history {
+                drop(pass);
+                pass = self.pass(
+                    &mut encoder,
+                    &frame,
+                    &output,
+                    load,
+                    w::Operations {
+                        load: w::LoadOp::Clear(0.),
+                        store: w::StoreOp::Discard,
+                    },
+                );
+                pass.set_pipeline(&self.pipelines[Mode::Copy as usize]);
+                pass.set_bind_group(1, &history.images[0].image, &[]);
+                pass.draw(0..3, 0..1);
+            }
         }
         overlay(self, &mut pass);
         drop(pass);

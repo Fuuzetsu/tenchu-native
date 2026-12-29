@@ -5,10 +5,13 @@ struct Camera {
     viewport: vec4<f32>,
     effect: vec4<f32>,
     defocus: vec4<f32>,
+    blur: vec4<f32>,
+    flags: vec4<f32>,
 }
 @group(0) @binding(0) var<uniform> view: Camera;
 @group(0) @binding(1) var filtering: sampler;
 @group(1) @binding(0) var material: texture_2d<f32>;
+@group(2) @binding(0) var previous: texture_2d<f32>;
 
 struct Vertex {
     @location(0) position: vec4<f32>,
@@ -101,21 +104,38 @@ fn negate(color: vec3<f32>) -> vec3<f32> {
     return select(color, max(vec3(128./255.) - color, vec3(0.)), view.effect.y > 0.);
 }
 
+@fragment fn copy_frame(in: Output) -> @location(0) vec4<f32> {
+    return textureLoad(material, vec2<i32>(in.clip.xy), 0);
+}
+
 @fragment fn screen_effect(in: Output) -> @location(0) vec4<f32> {
     let pixel = in.clip.xy;
     let original = textureLoad(material, vec2<i32>(pixel), 0);
     var color = negate(original.rgb);
-    // effectBlurSet(1, alpha, 3) samples the current view through a
-    // 3 by 1.5 pixel inset. Interlaced sprites end half a line early.
     let size = view.viewport.zw;
     let pos = (pixel - view.viewport.xy) / size * vec2(512.,224.);
+    // Both framebuffer sprites end half a line before the lower edge.
     let height = 223.5;
-    if view.effect.x > 0. && pos.y < height {
-        let inset = vec2(3.,1.5);
-        let source = pos + inset * (1. - 2. * pos / vec2(512.,height));
-        let at = view.viewport.xy + source * size / vec2(512.,224.);
-        let zoom = textureSampleLevel(material, filtering, at / vec2<f32>(textureDimensions(material)), 0.);
-        color = mix(color, negate(zoom.rgb), view.effect.x);
+    if pos.y < height {
+        if view.flags.x > 0. {
+            var source = color;
+            if view.flags.y == 0. {
+                source = textureLoad(previous, vec2<i32>(pixel), 0).rgb;
+            }
+            // GS modulation truncates before the signed FIX blend.
+            let modulated = min(vec3(255.), floor(round(source * 255.) * view.blur.rgb));
+            let dst = round(color * 255.);
+            let base = select(dst, vec3(0.), view.flags.z > 0.);
+            color = clamp(dst + floor((modulated - base) * view.blur.a), vec3(0.), vec3(255.)) / 255.;
+        }
+        if view.effect.x > 0. {
+            // effectBlurSet(1, alpha, 3) samples the opposite buffer.
+            let inset = vec2(3.,1.5);
+            let source = pos + inset * (1. - 2. * pos / vec2(512.,height));
+            let at = view.viewport.xy + clamp(source * size / vec2(512.,224.), vec2(0.5), size - 0.5);
+            let zoom = textureSampleLevel(previous, filtering, at / vec2<f32>(textureDimensions(previous)), 0.);
+            color = mix(color, select(negate(zoom.rgb), zoom.rgb, view.flags.w > 0.), view.effect.x);
+        }
     }
     return vec4(color,original.a);
 }

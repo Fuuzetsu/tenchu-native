@@ -21,6 +21,7 @@ pub struct Rig {
 #[derive(Debug)]
 pub struct Clip {
     pub end: u16,
+    /// Includes the adjacent initialization row for zero-duration clips.
     pub frames: Vec<Frame>,
     pub sequence: Option<Sequence>,
 }
@@ -155,7 +156,7 @@ impl Bank {
             return Err("Mismatched Kurenai sequence count".into());
         }
         let mut clips = Vec::with_capacity(motions.len());
-        for (row, commands) in motions.into_iter().zip(commands) {
+        for (index, (row, commands)) in motions.into_iter().zip(commands).enumerate() {
             let row = row.ok_or("Missing Kurenai animation")?;
             let length = u16_le(row, 6)?;
             if slice(row, 0, 4)? != b"KMTv" || u16_le(row, 4)?.wrapping_add(2) != length {
@@ -163,7 +164,13 @@ impl Bank {
             }
             let end = length & 0x7ffe;
             let count = 1 + usize::from(end / 2);
-            let keys = slice(row, 16, count * BONES * 8)?;
+            let mut keys = slice(row, 16, count * BONES * 8)?;
+            if end == 0 {
+                // _motionExecute reads two rows during selection, including
+                // the next header or sector padding for a single-sample clip.
+                let offset = u32_le(data, 8 + index * 4)? as usize;
+                keys = slice(data, offset + 16, 2 * BONES * 8)?;
+            }
             let mut frames = Vec::with_capacity(count);
             for frame in keys.chunks_exact(BONES * 8) {
                 let mut keys = [[0; 4]; BONES];
@@ -196,12 +203,13 @@ mod tests {
     fn static_clip_and_two_word_indexing() {
         let mut data = b"TgMT\x01\0\0\0\x0c\0\0\0KMTv\xff\xff\x01\0".to_vec();
         data.resize(12 + 16 + BONES * 8, 0);
+        data.resize(12 + 16 + 2 * BONES * 8, 0x4b);
         let mut sequence = b"KSTv\x01\0\0\0\xff\xff\xff\xff".to_vec();
         let bank = Bank::parse(&data, Some(&sequence)).unwrap();
         assert!(bank.clip(1).is_none());
         let clip = bank.clip(2).unwrap();
         assert_eq!(clip.end, 0);
-        assert_eq!(clip.frames.len(), 1);
+        assert_eq!(clip.frames[1][4], [0x4b4b; 4]);
         assert!(clip.sequence.is_none());
         sequence[8..12].copy_from_slice(&12u32.to_le_bytes());
         assert!(Bank::parse(&data, Some(&sequence)).is_err());

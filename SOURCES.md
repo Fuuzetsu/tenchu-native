@@ -1,5 +1,31 @@
 # Source provenance
 
+## Kurenai gameplay motion (2026-12-29)
+
+Reference is the supplied tenchu-kurenai-decomp `7ad678e`, specifically
+`src/motion/{initialize,select,select_blend,execute,game,blend,
+blend_initialize,bone_queries,matrices,update_requests,speed_parameters}.c`,
+`src/model/{skin_initialize,skin_request,bounds}.c`,
+`src/math/{direction,interpolation,quaternion,vu_matrix}.c`,
+`src/math/rotation.cpp`, `src/vu/resident.vsm` and
+`src/character/{sequence,sequence_events}.c`. Compared the earlier
+`tenchu-rfd/src/model/motion` implementation for clock behavior.
+The Rust state keeps the Kurenai key layout, VU0 product ordering,
+27 bones and two extra joints, partial pose updates, blend delays, root
+motion, slow frames, action sequence cursor and loop/hold distinction.
+The clock runs with Japanese game timing. The simulation performs the
+bounds updates at the original model request step.
+
+The initializer reads a second row even on the 45 single-sample entries.
+The next header or padding is read within the validated motion bank. The
+per-tick path uses the zero frame. The disc fixture checks playback duration
+and finite matrices for all 1,841 entries, including motion-only banks
+exercised on the first rig, and footstep timing across two loops on the
+two player rigs. It does not compare a hardware pose trace. Host sin, cos,
+acos, atan2 and float arithmetic may differ from EE and VU results.
+Parented props, undriven bind poses, cross-rig sole correction and the
+rendering of skin packets require additional work.
+
 ## Kurenai character banks (2026-12-29)
 
 The supplied tenchu-kurenai-decomp `7ad678e` provides `charctbl`

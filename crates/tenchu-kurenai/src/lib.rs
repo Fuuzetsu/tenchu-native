@@ -6,6 +6,7 @@ pub mod collision;
 pub mod ground;
 pub mod input;
 pub mod math;
+pub mod motion;
 pub mod random;
 
 #[cfg(test)]

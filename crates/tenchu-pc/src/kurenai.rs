@@ -197,6 +197,30 @@ mod tests {
             let clip = bank.clip(run.id).unwrap();
             assert_eq!(clip.end, end);
             assert_eq!(clip.frames[0][2], root);
+            let mut model = tenchu_kurenai::motion::Model::new(&rig);
+            model.select(clip, Vec3::ZERO, Vec3::ZERO, 0);
+            let mut flags = 0;
+            let mut feet = Vec::new();
+            for tick in 0..2 * end {
+                for command in model.commands(clip, &mut flags) {
+                    if let Event::Foot { bone, .. } = command.event {
+                        feet.push((tick, bone));
+                    }
+                }
+                let complete = model.tick(clip, false);
+                if complete {
+                    flags |= 4;
+                }
+                assert_eq!(complete, (tick + 1) % end == 0);
+                model.finish_pose(true);
+                assert!(model.bone_position(2).is_finite() && model.bone_position(3).is_finite());
+            }
+            let second = if hero == Hero::Ayame { 22 } else { 15 };
+            let first = footstep as u16;
+            assert_eq!(
+                feet,
+                [(first, 3), (second, 2), (first + end, 3), (second + end, 2)]
+            );
             let events = &clip.sequence.as_ref().unwrap().commands;
             let step = events
                 .iter()
@@ -207,6 +231,40 @@ mod tests {
                 (footstep, Event::Foot { kind: 1, bone: 3 })
             );
         }
+    }
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_poses() {
+        use tenchu_kurenai::motion::Model;
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+        // Motion-only banks share the character hierarchy. Exercise their
+        // key streams on the first rig without assuming a costume or actor.
+        let base = assets.rigs(0).unwrap()[0].take().unwrap();
+        let mut ticks = 0;
+        for slot in 0..SLOTS {
+            let Some(bank) = assets.motions(slot).unwrap() else {
+                continue;
+            };
+            let rigs = assets.rigs(slot).unwrap();
+            let rig = rigs.iter().flatten().next().unwrap_or(&base);
+            for (i, clip) in bank.clips.iter().enumerate() {
+                let mut model = Model::new(rig);
+                model.select(clip, Vec3::ZERO, Vec3::ZERO, 0);
+                let duration = clip.end.max(1);
+                for tick in 0..duration {
+                    assert_eq!(model.tick(clip, false), tick + 1 == duration);
+                    assert!(
+                        (0..29).all(|j| model.bone(j).is_finite()),
+                        "slot {slot}, motion {}, tick {tick}",
+                        i + 2
+                    );
+                    ticks += 1;
+                }
+            }
+        }
+        assert_eq!(ticks, 170151);
     }
 
     #[test]

@@ -59,6 +59,14 @@ knockdown. A Japanese disc contact fixture exercises the air-only hit
 in bank 70 clip 84, release mode 7, sequence damage on the receiver,
 camera 31 on the attacker and both stand-up and lethal recovery.
 
+In the same source, src/character/{offset_selection,boss_offset_start}.c
+borrow the receiving model 0x11's action table for OFFSET_SPECIAL.
+The Japanese boss with definition 9 uses 186/187 on a ground grab. A
+simultaneous air strike against that boss still borrows Rin's table via
+damage_hit.c and uses 141/142 then 143/144. Record the table choice at
+grab selection, since both paths have action IDs 0x44 and 0x45. Paired
+disc fixtures check the boss's scripted hold and the jumping collision.
+
 ## Kurenai optional free movement threshold (2026-12-30)
 
 The supplied tenchu-kurenai-decomp 8ba3a03 src/pad/update.c

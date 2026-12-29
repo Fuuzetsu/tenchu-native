@@ -425,6 +425,9 @@ impl Mission {
                     c.change_action(if special { 0x45 } else { 0x42 });
                     c.action_flags2 &= !0x20;
                 }
+                // A special grab borrows the receiver's action table. A
+                // strike can select the same IDs from the attacker's table.
+                c.alternate_grab = special;
             }
             Carry { source, definition } => {
                 c.set_action(0x41);

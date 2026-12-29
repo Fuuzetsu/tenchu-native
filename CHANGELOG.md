@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Rin can finish a jumping strike against a boss without
+  switching to his ground grapple.
+
 - In Kurenai co-op, paired moves keep the correct hero even when a
   guard was following the other player. Only one hero can pick up
   the same body at a time.

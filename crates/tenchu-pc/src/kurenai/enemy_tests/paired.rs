@@ -898,14 +898,16 @@ fn kurenai_disc_rin_aerial_pair() {
     stage.start.yaw = 0.;
     let mut data = Resources::load(&assets, Hero::Rin).unwrap();
     // The hit on motion 91 only accepts a victim already in the air.
-    for (action, hp, interrupt, end) in [
-        (1, 100., false, 108),
-        (0x13, 100., false, 341),
-        (0x13, 5., false, 225),
-        (0x13, 100., true, 216),
+    for (id, action, hp, interrupt, end) in [
+        (15, 1, 100., false, 108),
+        (15, 0x13, 100., false, 341),
+        (15, 0x13, 5., false, 225),
+        (15, 0x13, 100., true, 216),
+        // Boss 9's ground grab uses the same action IDs with different callbacks.
+        (9, 0x13, 100., false, 341),
     ] {
         let (mut p, mut m, mut roster) =
-            attacking_guard(&assets, &stage, &mut data, 15, action, -120.);
+            attacking_guard(&assets, &stage, &mut data, id, action, -120.);
         m.enemy_control = 1;
         m.tech_camera_enabled = true;
         let guard = &mut roster.get_mut(1).unwrap().unit.actor;

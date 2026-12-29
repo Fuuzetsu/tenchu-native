@@ -70,6 +70,9 @@ impl Player {
             .combat
             .partner(id)
             .ok_or("Missing Kurenai throw target state")?;
+        if c.action == 0x44 && c.alternate_grab {
+            return self.boss_strike(data, m, id, 9);
+        }
         let action = if c.alternate_grab { 0x46 } else { c.action };
         if matches!(
             (action, c.definition),
@@ -78,9 +81,6 @@ impl Player {
             return self.bite(data, m, id);
         }
         if action == 0x44 {
-            if target.definition == 9 {
-                return self.boss_strike(data, m, id, 9);
-            }
             if c.definition == 0 {
                 return self.aerial_grab(data, m, id);
             }
@@ -268,14 +268,14 @@ impl Player {
             .damage
             .source
             .ok_or("Missing Kurenai throw source")?;
+        if self.actor.action == 0x45 && self.actor.alternate_grab {
+            return self.boss_receiver(data, stage, m, timer, (0x45, 9), id);
+        }
         let action = if self.actor.alternate_grab {
             0x47
         } else {
             self.actor.action
         };
-        if action == 0x45 && self.actor.definition == 9 {
-            return self.boss_receiver(data, stage, m, timer, (action, 9), id);
-        }
         let definition = self
             .actor
             .damage

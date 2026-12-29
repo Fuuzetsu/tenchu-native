@@ -28,13 +28,16 @@ pub(super) enum Mode {
     Mask,
     Masked,
     Shadow,
+    ScreenEffect,
 }
 
 impl Mode {
     fn blend(self) -> Option<w::BlendState> {
         use w::{BlendComponent as C, BlendFactor as F, BlendOperation as Op};
         let (src_factor, dst_factor, operation) = match self {
-            Self::Opaque | Self::Flat | Self::Mask | Self::Line => return None,
+            Self::Opaque | Self::Flat | Self::Mask | Self::Line | Self::ScreenEffect => {
+                return None;
+            }
             Self::Masked => (F::DstAlpha, F::OneMinusDstAlpha, Op::Add),
             Self::VolumeAdd => (F::One, F::One, Op::Add),
             Self::VolumeSubtract => (F::One, F::One, Op::ReverseSubtract),
@@ -58,7 +61,14 @@ impl Mode {
     }
 }
 
+#[derive(Clone, Copy, Default)]
+pub(super) struct ScreenEffect {
+    pub negate: bool,
+    pub zoom_alpha: u8,
+}
+
 pub(super) struct Frame<'a> {
+    pub effect: ScreenEffect,
     pub target: &'a w::Texture,
     pub view: &'a [[f32; 4]; 6],
     pub rect: [f32; 4],
@@ -70,6 +80,7 @@ struct Targets {
     depth: w::TextureView,
     accumulation: w::TextureView,
     mask: w::BindGroup,
+    screen: Option<(w::TextureView, w::BindGroup)>,
 }
 
 pub(crate) struct Gpu {
@@ -80,7 +91,7 @@ pub(crate) struct Gpu {
     global: w::BindGroup,
     images: w::BindGroupLayout,
     textures: Vec<w::BindGroup>,
-    pipelines: [w::RenderPipeline; 23],
+    pipelines: [w::RenderPipeline; 24],
     targets: Option<Targets>,
 }
 
@@ -101,7 +112,7 @@ impl Gpu {
         let shader = device.create_shader_module(w::include_wgsl!("stage.wgsl"));
         let camera = device.create_buffer(&w::BufferDescriptor {
             label: Some("Kurenai camera"),
-            size: 96,
+            size: 128,
             usage: w::BufferUsages::UNIFORM | w::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -189,12 +200,14 @@ impl Gpu {
             Mode::Mask,
             Mode::Masked,
             Mode::Shadow,
+            Mode::ScreenEffect,
         ];
         let pipelines = modes.map(|mode| {
             let overlay = mode as usize >= Mode::Overlay as usize;
             let projected = !overlay && mode as usize >= Mode::Effect as usize;
             let volume = matches!(mode, Mode::VolumeAdd | Mode::VolumeSubtract);
-            let vertex = if mode == Mode::Shadow {
+            let full = matches!(mode, Mode::Shadow | Mode::ScreenEffect);
+            let vertex = if full {
                 "full_screen"
             } else if overlay {
                 "screen"
@@ -205,6 +218,7 @@ impl Gpu {
             };
             let fragment = match mode {
                 Mode::Shadow => "shadow",
+                Mode::ScreenEffect => "screen_effect",
                 Mode::Fringe => "fringe",
                 Mode::Brighten => "brighten",
                 _ => "main",
@@ -227,7 +241,7 @@ impl Gpu {
                 vertex: w::VertexState {
                     module: &shader,
                     entry_point: Some(vertex),
-                    buffers: if mode == Mode::Shadow { &[] } else { &buffers },
+                    buffers: if full { &[] } else { &buffers },
                     compilation_options: Default::default(),
                 },
                 fragment: Some(w::FragmentState {
@@ -368,6 +382,7 @@ impl Gpu {
     ) {
         self.layers(
             Frame {
+                effect: ScreenEffect::default(),
                 target,
                 view,
                 rect,
@@ -376,6 +391,7 @@ impl Gpu {
             None,
             draw,
             |_, _, _| {},
+            |_, _| {},
         );
     }
 
@@ -417,7 +433,33 @@ impl Gpu {
             depth,
             accumulation,
             mask,
+            screen: None,
         }
+    }
+
+    fn screen_target(&self, size: w::Extent3d) -> (w::TextureView, w::BindGroup) {
+        let view = self
+            .device
+            .create_texture(&w::TextureDescriptor {
+                label: Some("Kurenai screen effects"),
+                size,
+                dimension: w::TextureDimension::D2,
+                mip_level_count: 1,
+                sample_count: 1,
+                format: self.format,
+                usage: w::TextureUsages::RENDER_ATTACHMENT | w::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            })
+            .create_view(&Default::default());
+        let bind = self.device.create_bind_group(&w::BindGroupDescriptor {
+            label: Some("Kurenai screen effects"),
+            layout: &self.images,
+            entries: &[w::BindGroupEntry {
+                binding: 0,
+                resource: w::BindingResource::TextureView(&view),
+            }],
+        });
+        (view, bind)
     }
 
     fn pass<'a>(
@@ -463,6 +505,7 @@ impl Gpu {
         volumes: Option<&Mesh>,
         scene: impl FnOnce(&Self, &mut w::RenderPass<'_>) -> T,
         foreground: impl FnOnce(&Self, &mut w::RenderPass<'_>, T),
+        overlay: impl FnOnce(&Self, &mut w::RenderPass<'_>),
     ) {
         let size = frame.target.size();
         if self
@@ -472,11 +515,32 @@ impl Gpu {
         {
             self.targets = Some(self.targets(size));
         }
+        let effect = frame.effect;
+        let filtered = effect.negate || effect.zoom_alpha != 0;
+        if filtered {
+            if self.targets.as_ref().unwrap().screen.is_none() {
+                let screen = self.screen_target(size);
+                self.targets.as_mut().unwrap().screen = Some(screen);
+            }
+            let parameters = [
+                frame.rect,
+                [
+                    f32::from(effect.zoom_alpha) / 128.,
+                    f32::from(effect.negate),
+                    0.,
+                    0.,
+                ],
+            ];
+            self.queue
+                .write_buffer(&self.camera, 96, bytemuck::cast_slice(&parameters));
+        }
         let targets = self.targets.as_ref().unwrap();
         self.queue
             .write_buffer(&self.camera, 0, bytemuck::cast_slice(frame.view));
         let mut encoder = self.device.create_command_encoder(&Default::default());
-        let color = frame.target.create_view(&Default::default());
+        let output = frame.target.create_view(&Default::default());
+        let screen = targets.screen.as_ref().filter(|_| filtered);
+        let color = screen.map_or(&output, |(view, _)| view);
         let load = if frame.clear {
             w::LoadOp::Clear(w::Color::BLACK)
         } else {
@@ -486,8 +550,12 @@ impl Gpu {
         let mut pass = self.pass(
             &mut encoder,
             &frame,
-            &color,
-            load,
+            color,
+            if filtered {
+                w::LoadOp::Clear(w::Color::BLACK)
+            } else {
+                load
+            },
             w::Operations {
                 load: w::LoadOp::Clear(0.),
                 store: if volumes.is_some() {
@@ -516,7 +584,7 @@ impl Gpu {
             pass = self.pass(
                 &mut encoder,
                 &frame,
-                &color,
+                color,
                 w::LoadOp::Load,
                 w::Operations {
                     load: w::LoadOp::Load,
@@ -528,6 +596,23 @@ impl Gpu {
             pass.draw(0..3, 0..1);
         }
         foreground(self, &mut pass, remaining);
+        if let Some((_, image)) = screen {
+            drop(pass);
+            pass = self.pass(
+                &mut encoder,
+                &frame,
+                &output,
+                load,
+                w::Operations {
+                    load: w::LoadOp::Clear(0.),
+                    store: w::StoreOp::Discard,
+                },
+            );
+            pass.set_pipeline(&self.pipelines[Mode::ScreenEffect as usize]);
+            pass.set_bind_group(1, image, &[]);
+            pass.draw(0..3, 0..1);
+        }
+        overlay(self, &mut pass);
         drop(pass);
         self.queue.submit([encoder.finish()]);
     }

@@ -451,6 +451,7 @@ impl Graphics {
                 .overlay
                 .quads(&mut self.frame, world.minimap_quads(index));
         }
+        let after_effect = self.frame.screen_boundary();
         if self.options.curtains
             && let Some(story) = &world.story
             && game.cutscene_status & 1 != 0
@@ -500,8 +501,22 @@ impl Graphics {
             tenchu_kurenai::messages::overlay(world, &stage.messages, ui.pause, ui.subtitles),
         );
         self.frame.upload(&self.gpu);
+        let stealth = world
+            .partner
+            .as_deref()
+            .filter(|_| index == 1)
+            .map_or(&world.mission.stealth, |p| &p.stealth);
+        let effect = if game.event_active || game.hidden {
+            gpu::ScreenEffect::default()
+        } else {
+            gpu::ScreenEffect {
+                negate: stealth.negate(),
+                zoom_alpha: stealth.blur(),
+            }
+        };
         self.gpu.layers(
             gpu::Frame {
+                effect,
                 target,
                 view: &uniforms,
                 rect: viewport(target, if count == 1 { 0 } else { index }, count),
@@ -532,7 +547,11 @@ impl Graphics {
                     }
                 }
                 self.frame.bind(pass);
-                gpu.batch(pass, &self.frame, overlay..self.frame.batches.len());
+                gpu.batch(pass, &self.frame, overlay..after_effect);
+            },
+            |gpu, pass| {
+                self.frame.bind(pass);
+                gpu.batch(pass, &self.frame, after_effect..self.frame.batches.len());
             },
         );
         Ok(())
@@ -592,6 +611,66 @@ pub(crate) fn render(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "requires a graphics adapter"]
+    fn kurenai_screen_effects_are_local_and_precede_the_pause_overlay() {
+        let mut gpu = pollster::block_on(async {
+            let adapter = wgpu::Instance::default()
+                .request_adapter(&Default::default())
+                .await
+                .unwrap();
+            Gpu::new(&adapter, wgpu::TextureFormat::Rgba8Unorm)
+                .await
+                .unwrap()
+        });
+        let mut mesh = Mesh::default();
+        mesh.rect([0., 0., 64., 224.], [1., 0., 0., 1.]);
+        mesh.rect([64., 0., 512., 224.], [0., 1., 0., 1.]);
+        mesh.rect([0., 0., 16., 16.], [1.; 4]);
+        mesh.upload(&gpu);
+        let target = gpu.capture_target([1024, 224]);
+        for (slot, effect) in [
+            gpu::ScreenEffect::default(),
+            gpu::ScreenEffect {
+                negate: true,
+                zoom_alpha: 64,
+            },
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            gpu.layers(
+                gpu::Frame {
+                    target: &target,
+                    view: &[[0.; 4]; 6],
+                    rect: [slot as f32 * 512., 0., 512., 224.],
+                    clear: slot == 0,
+                    effect,
+                },
+                None,
+                |gpu, pass| {
+                    mesh.bind(pass);
+                    gpu.batch(pass, &mesh, 0..2);
+                },
+                |_, _, _| {},
+                |gpu, pass| {
+                    mesh.bind(pass);
+                    gpu.batch(pass, &mesh, 2..3);
+                },
+            );
+        }
+        let rgba = crate::capture::read_pixels(&gpu.device, &gpu.queue, &target).unwrap();
+        let pixel = |x: usize, y: usize| {
+            let at = 4 * (x + 1024 * y);
+            &rgba[at..at + 3]
+        };
+        assert_eq!(pixel(63, 100), [255, 0, 0]);
+        assert_eq!(pixel(512 + 30, 100), [0, 128, 128]);
+        assert_eq!(pixel(512 + 63, 100), [64, 64, 128]);
+        assert_eq!(pixel(512 + 120, 100), [128, 0, 128]);
+        assert_eq!(pixel(512 + 8, 8), [255, 255, 255]);
+    }
 
     #[test]
     #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]

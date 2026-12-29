@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai stealth attacks now pause the affected tasks on impact, show
+  the cut-in and apply negative and zoom effects to the player's view.
+
 - Kurenai shows the animated scroll count when collecting a scroll or
   checking the map. Recovery, power-ups, poison and concealment have
   visible effects, and broken eggs now linger and fade.

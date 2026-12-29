@@ -2,6 +2,8 @@ struct Camera {
     projection: mat4x4<f32>,
     fog: vec4<f32>,
     rate: vec4<f32>,
+    viewport: vec4<f32>,
+    effect: vec4<f32>,
 }
 @group(0) @binding(0) var<uniform> view: Camera;
 @group(0) @binding(1) var filtering: sampler;
@@ -47,6 +49,29 @@ struct Output {
 @fragment fn shadow(in:Output) -> @location(0) vec4<f32> {
     if textureLoad(material,vec2<i32>(in.clip.xy),0).r==0. {discard;}
     return vec4(0.,0.,0.,48./128.);
+}
+
+fn negate(color: vec3<f32>) -> vec3<f32> {
+    return select(color, max(vec3(128./255.) - color, vec3(0.)), view.effect.y > 0.);
+}
+
+@fragment fn screen_effect(in: Output) -> @location(0) vec4<f32> {
+    let pixel = in.clip.xy;
+    let original = textureLoad(material, vec2<i32>(pixel), 0);
+    var color = negate(original.rgb);
+    // effectBlurSet(1, alpha, 3) samples the current view through a
+    // 3 by 1.5 pixel inset. Interlaced sprites end half a line early.
+    let size = view.viewport.zw;
+    let pos = (pixel - view.viewport.xy) / size * vec2(512.,224.);
+    let height = 223.5;
+    if view.effect.x > 0. && pos.y < height {
+        let inset = vec2(3.,1.5);
+        let source = pos + inset * (1. - 2. * pos / vec2(512.,height));
+        let at = view.viewport.xy + source * size / vec2(512.,224.);
+        let zoom = textureSampleLevel(material, filtering, at / vec2<f32>(textureDimensions(material)), 0.);
+        color = mix(color, negate(zoom.rgb), view.effect.x);
+    }
+    return vec4(color,original.a);
 }
 
 fn sample_color(in: Output) -> vec4<f32> {

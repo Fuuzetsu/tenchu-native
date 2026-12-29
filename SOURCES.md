@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai screen effects (2026-12-30)
+
+Based on tenchu-kurenai-decomp 8ba3a03 src/display/effects.c and
+src/graphics/{negate,blur_zoom}.c. Mode 1 samples a 3 by 1.5 pixel
+inset after the negative, before the screen trim and fade. WGPU uses a
+temporary color target for the active view to avoid reading a render
+attachment being written. This does not model GS feedback within the
+sprite. Negative/zoom RGB, split-view isolation and late overlay order
+are checked through readback.
+
 ## Kurenai stealth pauses and sword effects (2026-12-30)
 
 The priority order and active groups follow `src/task/{dispatch,lifecycle}.c`

@@ -29,6 +29,7 @@ pub(super) struct Batch {
 pub(super) struct Mesh {
     pub batches: Vec<Batch>,
     vertices: Vec<Vertex>,
+    merge_from: usize,
     indices: Vec<u32>,
     buffers: Option<(wgpu::Buffer, wgpu::Buffer)>,
 }
@@ -38,6 +39,12 @@ impl Mesh {
         self.vertices.clear();
         self.indices.clear();
         self.batches.clear();
+        self.merge_from = 0;
+    }
+
+    pub fn screen_boundary(&mut self) -> usize {
+        self.merge_from = self.batches.len();
+        self.merge_from
     }
 
     pub fn upload(&mut self, gpu: &Gpu) {
@@ -227,7 +234,8 @@ impl Mesh {
         if start == end {
             return;
         }
-        if let Some(last) = self.batches.last_mut()
+        if self.batches.len() > self.merge_from
+            && let Some(last) = self.batches.last_mut()
             && (last.image, last.mode) == (image, mode)
         {
             last.indices.end = end;

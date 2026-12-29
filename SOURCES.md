@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai pause requests and queued music (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/system/frame.c,
+src/sound/{background_control,game_bgm}.c and src/iop/stream.c.
+SCP_BGMPause marks the sound server reply as pending. While that
+flag is set, SCP_BGMGetStat returns -1. Leave BGM_CHECK_STREAM
+pending until the transfer interrupt acknowledges the pause or the
+restart command cancels it. This keeps the track number needed for
+restart. A Japanese disc fixture queues a track replacement at the
+pause edge and checks both release paths.
+
 ## Kurenai local and network F7 co-op (2026-12-30)
 
 Native extension to the earlier randomizer, room protocol and Kurenai

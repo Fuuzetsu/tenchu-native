@@ -120,6 +120,9 @@ impl Controller {
         };
         let playing = matches!(command, Music::Loop(_) | Music::Once(_));
         match self.step {
+            // SCP_BGMGetStat returns -1 until BG_Thread acknowledges a
+            // pause at the next transfer or BG_Restart cancels it.
+            Step::Check if self.cursor().is_some_and(|c| c.pause_requested) => {}
             Step::Check => match self.status {
                 Status::Playing | Status::Ended => self.step = Step::Close,
                 Status::Fading => self.step = Step::Wait,

@@ -205,6 +205,47 @@ fn kurenai_disc_stream_interrupts_loop_drain_pause_and_fade() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_stream_queue_during_controller_pause() {
+    use tenchu_kurenai::audio::{Audio, Music, Status};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    // The first release cancels a pending pause. The second follows the
+    // transfer interrupt that acknowledged it. Neither may lose the track
+    // used by main2 to decide whether to send SCP_BGMRestart.
+    for fields in [1, 8] {
+        let mut mixer = Audio::load(&assets).unwrap();
+        mixer.music(Music::Loop(55));
+        for _ in 0..3 {
+            mixer.tick(&assets, false).unwrap();
+        }
+        mixer.music(Music::Once(54));
+        for _ in 0..fields {
+            mixer.tick(&assets, true).unwrap();
+        }
+        assert_eq!(mixer.track(), Some(55));
+        assert!(mixer.music_busy());
+        assert_eq!(
+            mixer.music_status(),
+            if fields == 1 {
+                Status::Playing
+            } else {
+                Status::Paused
+            }
+        );
+        for _ in 0..180 {
+            mixer.tick(&assets, false).unwrap();
+            if !mixer.music_busy() {
+                break;
+            }
+        }
+        assert_eq!(mixer.track(), Some(54));
+        assert_eq!(mixer.music_status(), Status::Playing);
+        assert!(!mixer.music_busy());
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_ambient_channels_and_story_voice_ids() {
     use tenchu_assets::kurenai::cutscene::Payload;
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();

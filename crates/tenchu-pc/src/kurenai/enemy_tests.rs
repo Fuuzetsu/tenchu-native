@@ -811,3 +811,70 @@ fn kurenai_disc_guard_confirmation() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_guard_battle_actions() {
+    use glam::Vec3;
+    use std::f32::consts::PI;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut p = Player::new(&data, stage.start).unwrap();
+    p.model.set_direction(Vec3::Y * PI);
+    let mut layout = assets.enemy_layout(0, 0).unwrap();
+    layout.initial = 2;
+    layout.placements[1].position = (p.actor.position + Vec3::Z * 105.).extend(1.).into();
+    layout.placements[1].yaw_degrees = 0;
+    data.load_enemies(&assets, &layout).unwrap();
+    let mut m = Mission::new(0, 1);
+    m.register_player(&mut p.actor);
+    let mut roster = Roster::make(layout, &mut m, &mut || 0).unwrap();
+    let mut separate = Mission::new(0, 1);
+    let other = Roster::make(Default::default(), &mut separate, &mut || 0).unwrap();
+    for _ in 0..2 {
+        roster
+            .initialize(&data, &stage, &mut m, |_| true, &mut || 0)
+            .unwrap();
+    }
+    let e = roster.get_mut(1).unwrap();
+    e.unit.actor.flags |= 0x8000;
+    e.unit.actor.change_action(1);
+    let mut run = |e: &mut tenchu_kurenai::enemy::Enemy, p: &mut Player, buttons| {
+        e.unit.actor.movement = Vec3::ZERO;
+        e.state.buttons = buttons;
+        e.battle_action(&other, &data, &stage, p, &mut m, &mut || 0)
+            .unwrap();
+    };
+    run(e, &mut p, 0x2000);
+    assert_eq!(e.unit.actor.action, 4);
+    run(e, &mut p, 0x2000);
+    let yaw = e.unit.actor.rotation.y;
+    assert!(yaw > 0.);
+    run(e, &mut p, 0x8000);
+    assert_eq!(
+        (e.unit.actor.motion, e.unit.actor.rotation.y),
+        (6, 2. * yaw)
+    );
+    e.unit.actor.rotation.y = 0.;
+    run(e, &mut p, 0x4002);
+    run(e, &mut p, 0x4002);
+    assert_eq!((e.unit.actor.action, e.unit.actor.movement.z), (2, 1.8));
+    run(e, &mut p, 0x1000);
+    run(e, &mut p, 0x1000);
+    assert_eq!((e.unit.actor.action, e.unit.actor.movement.z), (3, -6.5));
+    run(e, &mut p, 0x1080);
+    assert_eq!(e.unit.actor.action, 0x34);
+    e.unit.actor.change_action(1);
+    e.unit.actor.step = 4;
+    p.offset_prohibition = 1;
+    run(e, &mut p, 0x20);
+    assert_eq!(e.unit.actor.action, 1);
+    p.offset_prohibition = 0;
+    run(e, &mut p, 0x20);
+    assert_eq!((e.unit.actor.action, p.actor.action), (0x42, 0x43));
+    assert_eq!(p.actor.damage.target_motions, Some(24));
+    assert_eq!(p.actor.damage.source, Some(0x101));
+    assert_eq!(e.unit.actor.damage.target, Some(p.actor.id));
+}

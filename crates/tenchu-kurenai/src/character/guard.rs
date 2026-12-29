@@ -80,6 +80,12 @@ impl Character {
         }
     }
 
+    pub(crate) fn ready_to_guard(&self) -> bool {
+        (self.action as u32) < 5
+            || matches!(self.motion, 0x49 | 0x4b | 0x4d | 0x4f)
+            || matches!(self.motion, 0x65..=0x68) && (9000..10000).contains(&self.category)
+    }
+
     fn enemy_guard(
         &mut self,
         mission: &mut Mission,
@@ -173,9 +179,7 @@ impl Character {
                 return 9;
             }
         }
-        let special = matches!(self.motion, 0x49 | 0x4b | 0x4d | 0x4f)
-            || matches!(self.motion, 0x65..=0x68) && (9000..10000).contains(&self.category);
-        if self.action as u32 >= 5 && !special {
+        if !self.ready_to_guard() {
             return 0;
         }
         let blocking = held & CIRCLE != 0;

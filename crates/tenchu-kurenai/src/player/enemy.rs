@@ -1,3 +1,5 @@
+mod battle;
+mod grab;
 mod idle;
 use super::{Actor, Control, Resources};
 use crate::{
@@ -141,6 +143,7 @@ impl Enemy {
         a.actor.recover();
         a.update_status(data, m);
         match a.actor.action {
+            1..=4 => self.battle_action(roster, data, stage, player, m, timer)?,
             5..=7 => self.patrol_action(data, stage, player, m, timer)?,
             0x61 => a.use_item(data, stage, control, m, timer)?,
             0x59 => a.win_pose(data, m, timer)?,

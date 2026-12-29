@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai battle commands and grab entry (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/action_tables.c`,
+`enemy_battle_neutral.c`, `bs00_combo.c`, `enemy_battle_input.c`,
+`enemy_action_input.c`, `enemy_active.c`, `enemy_attack_input.c`,
+`enemy_battle_turn.c`, `enemy_lock_run.c`, `enemy_normal_run.c`,
+`offset_enemy_check.c`, `offset_selection.c`, `offset_entry.c`,
+`damage_categories.c` and `attachment_assassination.c`. Checked the
+SLPS-25384 function symbols for neutral selection by definition ID.
+The battle turn changes clips without recomputing the signed speed.
+Guard grabs select target motion banks and can override action routines
+without changing IDs. This covers entry against the primary player.
+
 ## Kurenai investigations and sight confirmation (2026-12-29)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_think_chase.c`,

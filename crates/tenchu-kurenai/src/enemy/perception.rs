@@ -17,7 +17,7 @@ impl Enemy {
         angle.abs() <= 0.034906585
     }
 
-    pub(super) fn look_target(&mut self, roster: &Roster, player: &Actor, blend: f32) {
+    pub(crate) fn look_target(&mut self, roster: &Roster, player: &Actor, blend: f32) {
         if let Some(t) = roster.actor(self.unit.actor.target, player) {
             self.look_position(t.actor.position, blend);
         }

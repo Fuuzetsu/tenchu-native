@@ -19,18 +19,17 @@ enum Victim {
 }
 
 pub(crate) fn blocked(stage: &Stage, position: Vec3, radius: f32, model: &Model) -> bool {
+    grab_blocked(stage, position, radius, model.bone_position(1))
+}
+
+pub(crate) fn grab_blocked(stage: &Stage, position: Vec3, radius: f32, to: Vec3) -> bool {
     let from = position - Vec3::Y * 60.0;
     Query {
         mask: 0x840000,
         exclude: 0,
         player: false,
     }
-    .search(
-        &stage.groups,
-        from,
-        model.bone_position(1) - from,
-        Search::Nearest { radius },
-    )
+    .search(&stage.groups, from, to - from, Search::Nearest { radius })
     .line
     .is_some()
 }

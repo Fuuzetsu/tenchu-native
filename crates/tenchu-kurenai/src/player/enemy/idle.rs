@@ -3,7 +3,7 @@ use crate::{math::wrap, mission::blocked};
 use std::f32::consts::{FRAC_PI_2, PI};
 use tenchu_assets::kurenai::sequence::Event;
 
-fn jump(buttons: u32) -> Option<i32> {
+pub(super) fn jump(buttons: u32) -> Option<i32> {
     if buttons & 0x40 == 0 {
         return None;
     }
@@ -31,7 +31,7 @@ fn jump(buttons: u32) -> Option<i32> {
 }
 
 impl Enemy {
-    fn stealth(
+    pub(super) fn stealth(
         &mut self,
         data: &Resources,
         stage: &Stage,
@@ -154,19 +154,24 @@ impl Enemy {
             a.actor.status_delay = 4;
             a.actor.change_action(7);
         } else {
-            let id = self.state.selected_item;
-            if buttons & 0x10 != 0
-                && (10000..10100).contains(&id)
-                && a.actor.inventory.enemy_use(&data.items, id)?
-            {
-                if id == 10091 {
-                    self.state.selected_item = data.character(&a.actor).secret.item;
-                }
-                return Ok(a.select_item(self.state.selected_item));
-            }
-            return Ok(false);
+            return self.enemy_item(data);
         }
         Ok(true)
+    }
+
+    pub(super) fn enemy_item(&mut self, data: &Resources) -> Result<bool> {
+        let a = &mut self.unit;
+        let id = self.state.selected_item;
+        if self.state.buttons & 0x10 != 0
+            && (10000..10100).contains(&id)
+            && a.actor.inventory.enemy_use(&data.items, id)?
+        {
+            if id == 10091 {
+                self.state.selected_item = data.character(&a.actor).secret.item;
+            }
+            return Ok(a.select_item(self.state.selected_item));
+        }
+        Ok(false)
     }
 
     pub fn patrol_action(
@@ -252,6 +257,19 @@ impl Actor {
         });
     }
 
+    pub(super) fn face_ready(&mut self, expression: i16) {
+        for (channel, animation) in [(0, expression), (1, 2)] {
+            self.events.push(Event::AnimateShape { channel, animation });
+        }
+        for channel in [2, 3] {
+            self.events.push(Event::Shape {
+                channel,
+                target: 0,
+                blend: 1,
+            });
+        }
+    }
+
     fn idle(&mut self, data: &Resources, m: &Mission, buttons: u32) -> Result<()> {
         if self.actor.step == 0 {
             self.clear_state();
@@ -270,16 +288,7 @@ impl Actor {
             self.actor.step = 2;
         }
         if self.actor.step == 2 {
-            for (channel, animation) in [(0, 0), (1, 2)] {
-                self.events.push(Event::AnimateShape { channel, animation });
-            }
-            for channel in [2, 3] {
-                self.events.push(Event::Shape {
-                    channel,
-                    target: 0,
-                    blend: 1,
-                });
-            }
+            self.face_ready(0);
             self.actor.step = 3;
         }
         if self.actor.step == 3 && !self.model.blending() {

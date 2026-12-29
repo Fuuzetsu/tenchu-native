@@ -13,7 +13,7 @@ use std::f32::consts::FRAC_PI_2;
 use tenchu_assets::kurenai::player::EnemyRates;
 
 mod classify;
-pub(crate) use classify::{blocked, visible};
+pub(crate) use classify::{blocked, grab_blocked, visible};
 mod dispatch;
 
 #[derive(Clone, Copy, Debug, PartialEq)]

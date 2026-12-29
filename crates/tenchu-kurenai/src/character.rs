@@ -55,6 +55,7 @@ pub struct Character {
     pub poison_interval: i16,
     pub power_time: i16,
     pub disguise_time: i16,
+    pub alternate_grab: bool,
     pub offset_partner: Option<usize>,
     pub offset_action: i32,
     pub offset_release: i8,
@@ -163,6 +164,7 @@ impl Character {
     pub(crate) fn set_action(&mut self, action: i32) {
         self.swim = Default::default();
         self.action = action;
+        self.alternate_grab = false;
         self.step = 0;
         self.time = 0;
     }

@@ -148,7 +148,7 @@ impl Enemy {
             }
             self.unit.voice(data, m, voice, timer);
             self.state.buttons = 0x200;
-        } else if !self.boss_search() {
+        } else if !(self.boss_search() || self.civilian() && c.behavior_state == 12) {
             self.state.buttons = 0x200;
         }
         true
@@ -196,14 +196,20 @@ impl Enemy {
                 self.state.patrol.blocked = 0;
             }
             self.state.patrol.counter = 0;
-            if !self.boss_search() {
+            if self.civilian() {
+                self.state.behavior_time = 100;
+            } else if !self.boss_search() {
                 self.state.patrol.wall_attempts = 0;
             }
             self.unit.actor.behavior_step = 1;
         }
         if self.unit.actor.behavior_step == 1 && position.is_none_or(|p| self.look_position(p, 0.1))
         {
-            self.state.behavior_time = if touch { 0 } else { 50 };
+            if !self.civilian() {
+                self.state.behavior_time = if touch { 0 } else { 50 };
+            } else if self.unit.actor.behavior_state == 11 && position.is_some() {
+                self.state.behavior_time = 1;
+            }
             self.unit.actor.behavior_step = 2;
         }
         Ok(true)
@@ -248,6 +254,7 @@ impl Enemy {
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
+        let civilian = self.civilian();
         let boss = self.boss_search();
         let state = match self.unit.actor.behavior_state {
             9 => 9,
@@ -269,10 +276,10 @@ impl Enemy {
                 }
                 self.unit.actor.behavior_step == 2
             }
-            12 => self.injured_search(roster, data, player, m)?,
+            12 if !civilian => self.injured_search(roster, data, player, m)?,
             _ => {
                 let c = &mut self.unit.actor;
-                if state == 10 && c.flags & 0x10000 != 0 {
+                if !civilian && state == 10 && c.flags & 0x10000 != 0 {
                     return Ok(());
                 }
                 if c.behavior_step == 0 {
@@ -280,13 +287,23 @@ impl Enemy {
                         c.flags &= !0x100;
                         self.state.patrol.counter = 0;
                     }
-                    self.state.behavior_time = 0;
+                    self.state.behavior_time = if civilian { 100 } else { 0 };
                     c.behavior_step = 1;
                 }
                 c.behavior_step == 1
             }
         };
-        if ready {
+        if ready && civilian {
+            let c = &mut self.unit.actor;
+            if state == 11
+                && c.flags & 0x100 != 0
+                && (self.state.goal - c.stage_position).length_squared() > 800.
+            {
+                self.state.behavior_time = 100;
+                c.flags &= !0x100;
+            }
+            self.civilian_escape(roster, data, stage, player, m, timer)?;
+        } else if ready {
             let limits = Pursuit {
                 range: if matches!(state, 8 | 11) {
                     20000.
@@ -297,9 +314,12 @@ impl Enemy {
             };
             self.pursue(roster, data, stage, m, limits, timer);
         }
-        if (ready || !boss && matches!(state, 11..=13))
-            && self.update_alert(roster, data, stage, player, m, timer)?
-        {
+        let check = if civilian {
+            matches!(state, 12 | 13)
+        } else {
+            !boss && matches!(state, 11..=13)
+        };
+        if (ready || check) && self.update_alert(roster, data, stage, player, m, timer)? {
             return Ok(());
         }
         if state == 8 && self.state.investigation_frames > 0 {

@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai civilian AI (2026-12-29)
+
+Adapted tenchu-kurenai-decomp 8ba3a03 src/character/npc_{normal,alarm,
+reactions,escape}.c, enemy_look_{away,range_checks}.c, movement.c and
+enemy_decision_data.c to guard modes 40–43. Retained the overwritten
+pause roll, absolute-heading clamp, squared distance thresholds and
+opposite close-range decisions for wounded civilians. The invalid
+escape-step debug print and model tint are outside the supported paths.
+
 ## Kurenai partner loss and play stop (2026-12-29)
 
 Ported the BS04 crouch and partner loss event from tenchu-kurenai-decomp

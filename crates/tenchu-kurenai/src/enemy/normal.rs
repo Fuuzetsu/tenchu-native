@@ -19,12 +19,16 @@ impl Enemy {
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
-        if self.unit.actor.flags & 0x8000 != 0 {
+        if !self.civilian() && self.unit.actor.flags & 0x8000 != 0 {
             self.state.buttons = 0x200;
             return Ok(());
         }
         if self.unit.actor.flags & 0x10000 == 0 {
-            self.wander(data, stage, m, timer);
+            if self.civilian() {
+                self.civilian_walk(stage, m, timer);
+            } else {
+                self.wander(data, stage, m, timer);
+            }
         }
         if self.unit.actor.guard.mode != 54
             && !self.change_status(roster, data, stage, player, m)?

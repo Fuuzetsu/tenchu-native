@@ -1883,3 +1883,108 @@ fn kurenai_disc_boss_partner_loss() {
         assert_eq!(m.master.precaution, 1);
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_civilian_escape() {
+    use tenchu_kurenai::mission::HitEvent;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    for (id, injured, count, expected) in [
+        (38, false, 0, (50, 0)),
+        (38, true, 0, (10, 0x400000)),
+        (39, false, 43000, (10, 0x400000)),
+        (39, true, 43000, (50, 0)),
+        (40, true, 49000, (40, 0)),
+        (41, false, 56000, (30, 0)),
+        (41, true, 65000, (20, 0)),
+    ] {
+        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, id, 1, 240.);
+        let c = &mut roster.get_mut(1).unwrap().unit.actor;
+        c.target_distance = 240.;
+        if injured {
+            c.life -= 1.;
+        }
+        roster
+            .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+            .unwrap();
+        let e = roster.get(1).unwrap();
+        assert_eq!(
+            (e.state.behavior_time, e.state.goal, m.master.precaution),
+            (10, p.actor.position, 17)
+        );
+        roster
+            .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || count)
+            .unwrap();
+        let e = roster.get(1).unwrap();
+        assert_eq!(
+            (e.state.behavior_time, e.state.buttons),
+            expected,
+            "id {id}, injured {injured}, sample {count}"
+        );
+        if expected.1 == 0 {
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            let e = roster.get(1).unwrap();
+            let buttons = match expected.0 {
+                50 => 0x1000,
+                40 => 0x1004,
+                30 => 0x4000,
+                _ => 0,
+            };
+            assert_eq!(e.state.buttons, buttons);
+            roster.get_mut(1).unwrap().unit.actor.flags &= !0x80000000;
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            let e = roster.get(1).unwrap();
+            assert_eq!(
+                (e.unit.actor.behavior_state, e.state.behavior_time),
+                (13, 50)
+            );
+        }
+    }
+    for (dist, phase) in [(28., 45), (29., 101)] {
+        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 38, 1, 240.);
+        m.master.precaution = 11;
+        let e = roster.get_mut(1).unwrap();
+        let c = &mut e.unit.actor;
+        c.behavior_state = 11;
+        c.flags = (c.flags & !0x80000000) | 0x100;
+        e.state.goal = c.stage_position - glam::Vec3::Z * dist;
+        roster
+            .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+            .unwrap();
+        let e = roster.get(1).unwrap();
+        assert_eq!(e.state.behavior_time, phase);
+        assert_eq!(e.unit.actor.flags & 0x100 != 0, phase == 45);
+    }
+    let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 40, 5, 240.);
+    let c = &mut roster.get_mut(1).unwrap().unit.actor;
+    c.behavior_state = 1;
+    c.flags = 0x2000000;
+    c.behavior_step = 1;
+    c.item_evasion_cooldown = 5;
+    let id = c.id;
+    let mut calls = 0;
+    roster
+        .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || {
+            calls += 1;
+            0
+        })
+        .unwrap();
+    let e = roster.get(1).unwrap();
+    assert_eq!(
+        (
+            e.unit.actor.behavior_step,
+            e.unit.actor.item_evasion_cooldown,
+            e.state.movement_buttons
+        ),
+        (20, 120, 0x2000)
+    );
+    assert!(m.hit_events.contains(&HitEvent::Shape(id)));
+    assert_eq!(calls, 3);
+}

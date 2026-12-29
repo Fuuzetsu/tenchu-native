@@ -11,6 +11,7 @@ use tenchu_assets::{Result, kurenai::patrol::Layout};
 mod activity;
 mod alert;
 mod chase;
+mod civilian;
 mod commands;
 mod engagement;
 mod escape;

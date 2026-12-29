@@ -96,7 +96,7 @@ impl Enemy {
                         match c.guard.mode {
                             44 => self.reset_behavior(15),
                             1..=16 | 46 => self.boss_normal(roster, data, player, m)?,
-                            17..=39 | 47..=54 => {
+                            17..=43 | 47..=54 => {
                                 self.normal(roster, data, stage, player, m, timer)?
                             }
                             _ => (),
@@ -116,8 +116,11 @@ impl Enemy {
                     7 if matches!(c.guard.mode,14..=43|47..=53) => {
                         self.sighting(roster, data, stage, player, m, timer)?
                     }
-                    8..=13 if matches!(c.guard.mode, 1..=39 | 46..=53) => {
+                    8..=13 if matches!(c.guard.mode, 1..=43 | 46..=53) => {
                         self.precaution(roster, data, stage, player, m, timer)?
+                    }
+                    14 | 17 if matches!(c.guard.mode, 40..=43) => {
+                        self.civilian_alarm(roster, data, stage, player, m, timer)?
                     }
                     14 | 17 if matches!(c.guard.mode,1..=39|44|46..=53) => {
                         self.engage(roster, data, stage, player, m, timer)?

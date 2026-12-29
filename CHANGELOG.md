@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Boss Practice and Survival in Kurenai now retry in place, keeping
+  the stage loaded and carrying pending records back to the selector.
+
 - Kurenai's gallery respects the campaign's auto-save option.
   Combat effects now light nearby character models.
 

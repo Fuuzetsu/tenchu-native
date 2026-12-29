@@ -408,9 +408,20 @@ impl Campaign {
         Ok(())
     }
 
+    fn restart_round(&mut self, from_pause: bool) -> Result<()> {
+        let Process::Game(run) = &mut self.process else {
+            return Err("No active Kurenai round".into());
+        };
+        run.world.restart_round(from_pause)?;
+        run.world.mission.game.paused = false;
+        run.pause = Pause::default();
+        run.result = None;
+        Ok(())
+    }
+
     fn choose_round(&mut self, choice: RoundChoice) -> Result<()> {
         if choice == RoundChoice::Retry {
-            return self.retry();
+            return self.restart_round(false);
         }
         let Process::Game(run) = &self.process else {
             unreachable!()
@@ -428,7 +439,8 @@ impl Campaign {
 
     fn pause_action(&mut self, action: pause::Action) -> Result<()> {
         match action {
-            pause::Action::Restart | pause::Action::RestartRound => self.retry(),
+            pause::Action::Restart => self.retry(),
+            pause::Action::RestartRound => self.restart_round(true),
             pause::Action::ItemSelect => self.leave(Exit::ItemSelect),
             pause::Action::Title | pause::Action::TutorialSelect => self.main_menu(),
             pause::Action::BossSelect | pause::Action::SurvivalSelect => {
@@ -902,9 +914,19 @@ mod tests {
         let w = c.world().unwrap();
         assert!(w.mission.game.paused);
         assert_eq!(w.mission.game.mode_timer.tenths, time);
-        pads[0].digital.pressed = START;
-        c.tick(&mut pads, &mut timer)?;
-        pads[0].digital.pressed = 0;
+        let ticks = w.mission.total_count;
+        c.pause_action(pause::Action::RestartRound)?;
+        assert_eq!(c.world().unwrap().mission.total_count, ticks);
+        for _ in 0..1200 {
+            c.tick(&mut pads, &mut timer)?;
+            if c.world().unwrap().round.as_ref().unwrap().status == RoundStatus::Fighting {
+                break;
+            }
+        }
+        assert_eq!(
+            c.world().unwrap().round.as_ref().unwrap().status,
+            RoundStatus::Fighting
+        );
         let Process::Game(run) = &mut c.process else {
             unreachable!()
         };

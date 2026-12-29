@@ -772,6 +772,11 @@ impl Player {
             {
                 self.hero_receiver(data, stage, mission, timer)?
             }
+            0x42 | 0x44 | 0x46 => self.guard_grab(data, mission)?,
+            0x47 if self.actor.damage.target_motions == Some(0) => {
+                self.cord_victim(data, stage, mission, timer)?
+            }
+            0x43 | 0x45 | 0x47 => self.guard_receiver(data, stage, mission, timer)?,
             0x1d..=0x1f | 0x31 | 0x3c | 0x48 | 0x49 => self.guard_hit(data, mission)?,
             0x20 | 0x21 => self.death(data, mission, control.cutscene_status, timer)?,
             0x22 | 0x23 | 0x2a | 0x6c => {
@@ -791,9 +796,7 @@ impl Player {
             0x30 | 0x6b => {
                 self.pull_or_upper(data, stage, mission, control.cutscene_status, timer)?
             }
-            0x47 if self.actor.damage.target_motions == Some(0) => {
-                self.cord_victim(data, stage, mission, timer)?
-            }
+
             0x6a => self.top_hold(data, mission, timer)?,
             0x5e => self.drown(data, mission, control.cutscene_status, timer)?,
             action => {

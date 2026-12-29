@@ -15,16 +15,37 @@ impl Player {
         target: Option<usize>,
         mode: u8,
     ) {
+        self.request_camera(m, self.actor.id, target, self.actor.action, mode);
+    }
+
+    pub(in crate::player) fn attacker_camera(&mut self, m: &mut Mission, id: usize, mode: u8) {
+        if let Some(source) = m.combat.partner(id) {
+            self.request_camera(m, id, Some(self.actor.id), source.action, mode);
+        }
+    }
+
+    fn request_camera(
+        &mut self,
+        m: &mut Mission,
+        actor: usize,
+        target: Option<usize>,
+        action: i32,
+        mode: u8,
+    ) {
         if m.tech_camera_enabled && !m.tech_camera_reserved {
             self.actor.flags &= !0x400;
             self.model.bone10 = Default::default();
             m.hit_events.push(HitEvent::TechCamera {
-                actor: self.actor.id,
+                actor,
                 target,
-                action: self.actor.action,
+                action,
                 mode,
             });
-            if let Some(id) = target {
+            if let Some(id) = if self.actor.id == actor {
+                target
+            } else {
+                Some(actor)
+            } {
                 m.actor_response(id, super::ActorResponse::TechniqueTarget);
             }
         }

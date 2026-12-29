@@ -1,0 +1,299 @@
+use super::{FallEnd, Mission, Player, Resources, Result, Stage, wrap};
+
+impl Player {
+    pub(in crate::player) fn guard_grab(
+        &mut self,
+        data: &Resources,
+        m: &mut Mission,
+    ) -> Result<()> {
+        let c = &self.actor;
+        let id = c.damage.target.ok_or("Missing Kurenai throw target")?;
+        let target = m
+            .combat
+            .partner(id)
+            .ok_or("Missing Kurenai throw target state")?;
+        let action = if c.alternate_grab { 0x46 } else { c.action };
+        let (motion, blend, expected) = match (action, c.definition) {
+            (0x42, 2 | 5 | 6 | 10) => (186, 0, 0x43),
+            (0x42, 3 | 4 | 7 | 15..=31 | 35..=37 | 55..=57) => (186, 4, 0x43),
+            (0x44, 5) => (156, 0, 0x45),
+            (0x44, 30 | 56) => (186, 4, 0x45),
+            (0x46, 2) => (186, 0, 0x47),
+            (0x46, 5 | 10) => (190, 0, 0x47),
+            _ => {
+                return Err(format!(
+                    "Unimplemented Kurenai grab {:?} action {:#x}",
+                    c.definition, c.action
+                ));
+            }
+        };
+        if self.actor.step == 0 {
+            self.actor.think(11);
+            if target.action != expected {
+                self.actor.step = 2;
+                return Ok(());
+            }
+            if target.step == 0 {
+                return Ok(());
+            }
+            self.actor.step = 1;
+        }
+        if self.actor.step == 1 {
+            self.camera_action = 0;
+            self.actor.action_flags2 = (self.actor.action_flags2 | 8) & !0x800000;
+            self.model.hold(true);
+            let pose = m
+                .combat
+                .poses
+                .get(&id)
+                .ok_or("Missing Kurenai throw target pose")?;
+            self.actor.rotation.y = wrap(pose.rotation.y);
+            self.model.set_direction(self.actor.rotation);
+            self.actor.position = pose.translation;
+            self.model.set_position(self.actor.position);
+            self.actor.begin_pair(m, id);
+            self.change_motion(data, motion, blend)?;
+            self.actor.step = 2;
+        } else if self.actor.step == 2 {
+            let action = target.action;
+            if action == 0x48 {
+                self.actor.change_action(0x49);
+            } else if !self.grab_released(data, m, id, expected)?
+                && (action != expected || self.motion_end())
+            {
+                let blend = if action != expected { 8 } else { 0 };
+                self.actor.flags &= !0x30040;
+                self.neutral_motion(data, blend, blend)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Throw {
+    first: i32,
+    blend: i16,
+    camera: u8,
+    second: Option<i32>,
+    down: Option<i32>,
+    delay: i16,
+    keep: bool,
+}
+
+impl Throw {
+    fn select(action: i32, definition: u16) -> Result<Self> {
+        let basic = Self {
+            first: 187,
+            blend: 4,
+            camera: 33,
+            second: None,
+            down: None,
+            delay: 0,
+            keep: false,
+        };
+        let spin = Self {
+            second: Some(188),
+            down: Some(184),
+            delay: 20,
+            camera: 68,
+            ..basic
+        };
+        let boss = Self {
+            blend: 0,
+            down: Some(185),
+            delay: 30,
+            camera: 48,
+            ..spin
+        };
+        let kick = Self {
+            blend: 0,
+            down: Some(61),
+            second: Some(162),
+            keep: true,
+            camera: 57,
+            ..spin
+        };
+        Ok(match (action, definition) {
+            (0x43, 15..=17 | 19..=29 | 36 | 37 | 55) => basic,
+            (0x43, 18 | 35) => Self {
+                blend: 2,
+                camera: 59,
+                delay: 30,
+                down: Some(63),
+                ..spin
+            },
+            (0x43, 30 | 56) | (0x45, 30 | 56) => spin,
+            (0x43, 31 | 57) => Self { camera: 69, ..spin },
+            (0x43, 3) => Self {
+                down: Some(185),
+                camera: 45,
+                ..basic
+            },
+            (0x43, 4) => Self {
+                delay: 100,
+                camera: 47,
+                keep: true,
+                ..spin
+            },
+            (0x43, 5) => boss,
+            (0x43, 10) => kick,
+            (0x45, 3) => Self {
+                first: 157,
+                second: Some(158),
+                blend: 0,
+                delay: 2,
+                camera: 46,
+                ..spin
+            },
+            (0x45, 5) => Self {
+                first: 157,
+                second: Some(158),
+                camera: 49,
+                ..boss
+            },
+            (0x45, 10) => Self {
+                first: 189,
+                second: Some(161),
+                camera: 58,
+                ..kick
+            },
+            (0x45, 25) => Self {
+                first: 189,
+                blend: 0,
+                camera: 63,
+                down: Some(184),
+                delay: 30,
+                ..basic
+            },
+            (0x47, 10) => Self {
+                first: 191,
+                second: Some(160),
+                camera: 56,
+                keep: false,
+                ..kick
+            },
+            _ => {
+                return Err(format!(
+                    "Unimplemented Kurenai receiver action {action:#x} from {definition}"
+                ));
+            }
+        })
+    }
+}
+
+impl Player {
+    pub(in crate::player) fn guard_receiver(
+        &mut self,
+        data: &Resources,
+        stage: &Stage,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
+        let id = self
+            .actor
+            .damage
+            .source
+            .ok_or("Missing Kurenai throw source")?;
+        let action = if self.actor.alternate_grab {
+            0x47
+        } else {
+            self.actor.action
+        };
+        let definition = self
+            .actor
+            .damage
+            .target_motions
+            .ok_or("Missing Kurenai throw motion table")?;
+        let t = Throw::select(action, definition)?;
+        let delayed = matches!(definition, 18 | 35);
+        if self.actor.step == 0 {
+            let source = m
+                .combat
+                .partner(id)
+                .ok_or("Missing Kurenai throw source state")?;
+            self.actor.think(12);
+            self.camera_action = 0;
+            self.actor.action_flags = if delayed { 0x802004 } else { 0x2004 };
+            self.actor.action_flags2 = (self.actor.action_flags2 | 0x18) & !0x800000;
+            self.actor.flags |= 0x40;
+            if !delayed {
+                self.model.hold(true);
+            }
+            let d = self.actor.stage_position - source.stage_position;
+            self.action_facing = wrap(d.x.atan2(d.z));
+            self.set_yaw(self.action_facing);
+            self.target_motion(data, t.first, t.blend)?;
+            self.start_fixed_fall(if delayed { 10. } else { 0.77 }, 0.2);
+            self.actor.step = 1;
+            return Ok(());
+        }
+        if self.actor.step == 1 {
+            self.attacker_camera(m, id, t.camera);
+            self.actor.step = 2;
+            if !delayed {
+                return Ok(());
+            }
+        }
+        if self.actor.step == 2 {
+            if t.down.is_none() && self.actor.life < 1. {
+                self.actor.change_action(0x20);
+                return Ok(());
+            }
+            if self.escape_grab(data, m, timer)? || self.grab_released(data, m, id, action - 1)? {
+                return Ok(());
+            }
+            if delayed {
+                self.actor.action_flags = 0x802004;
+                // EM01 starts moving only once the first clip reaches its end.
+                if self.fall_after_motion() {
+                    self.end_fixed_fall();
+                    self.actor.action_flags |= 0x810000;
+                    self.target_motion(data, 188, 0)?;
+                    self.start_fixed_fall(10., 0.2);
+                    self.actor.step = 3;
+                }
+                return Ok(());
+            }
+            if !matches!(self.fixed_fall(), FallEnd::Ground) {
+                return Ok(());
+            }
+            if let Some(second) = t.second {
+                self.end_fixed_fall();
+                self.target_motion(data, second, 0)?;
+                self.start_fixed_fall(0.77, 0.2);
+                self.actor.step = 3;
+                return Ok(());
+            }
+            if t.down.is_none() {
+                self.end_fixed_fall();
+                return self.neutral_motion(data, 4, 4);
+            }
+        } else if self.actor.step == 3 && t.second.is_some() {
+            if !matches!(self.fixed_fall(), FallEnd::Ground) {
+                return Ok(());
+            }
+        } else {
+            return self.stand_up(data, stage, m, m.game.cutscene_status, timer);
+        }
+        let motion = t.down.ok_or("Missing Kurenai knockdown")?;
+        if delayed {
+            self.end_fixed_fall();
+        } else {
+            self.actor.action_flags |= 0x810000;
+            if !t.keep {
+                self.change_motion(data, motion, 0)?;
+            }
+            self.end_fixed_fall();
+            self.start_fixed_fall(0.77, 0.2);
+        }
+        self.knockdown.stand = if matches!(motion, 184 | 185 | 61) {
+            62
+        } else {
+            64
+        };
+        self.knockdown.delay = t.delay;
+        self.actor.step += 1;
+        Ok(())
+    }
+}

@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai guard throws and reversals (2026-12-29)
+
+Reference tenchu-kurenai-decomp 8ba3a03, src/character/
+enemy_offset_start.c, enemy_offset_receiver.c, enemy_paired_variants.c,
+boss_offsets.c, em01_throw.c, em05_mask.c, em15_blowgun.c, bs01_strikes.c,
+player_camera_requests.c, action_tables.c, enemy_normal_run.c,
+enemy_lock_run.c, damage_hit.c, offset_selection.c and fall.c. Scalar Rust
+ports of common paired action handlers, with attacker and receiver dispatch
+from the SLPS-25384 tables. Disc fixtures force reversals and follow both
+characters through release, knockdown, escape or neutral recovery.
+
 ## Kurenai hero grabs and escape (2026-12-29)
 
 Reference tenchu-kurenai-decomp 8ba3a03, src/character/pl00_offset_{attack,victim}.c,

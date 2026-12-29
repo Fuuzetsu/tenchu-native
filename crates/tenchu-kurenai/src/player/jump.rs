@@ -600,6 +600,10 @@ impl Player {
         }
     }
 
+    pub(super) fn fall_after_motion(&mut self) -> bool {
+        self.actor.action_flags2 & 4 != 0 && matches!(self.fixed_fall(), FallEnd::Ground)
+    }
+
     pub(super) fn fixed_fall(&mut self) -> FallEnd {
         if self.actor.action_flags & 4 != 0 {
             if self.actor.action_flags2 & 0x80 != 0 {

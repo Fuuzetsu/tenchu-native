@@ -226,3 +226,80 @@ fn kurenai_disc_grab_combo() {
     }
     assert_eq!(cut, Some(292));
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_guard_throws() {
+    use tenchu_kurenai::input::R1;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut stage = assets.stage(0).unwrap();
+    stage.start.yaw = 0.;
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
+    for (id, escape, end, life) in [
+        (15, false, 134, 93.),
+        (15, true, 59, 100.),
+        (18, false, 230, 89.5),
+        (30, false, 286, 86.),
+        (31, false, 316, 89.5),
+        (3, false, 346, 85.3),
+        (4, false, 394, 86.),
+        (5, false, 372, 93.),
+        (10, false, 420, 86.),
+    ] {
+        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, id, 1, -60.);
+        m.master.precaution = 17;
+        m.pending_precaution = 17;
+        m.enemy_control = 1;
+        roster
+            .get(1)
+            .unwrap()
+            .unit
+            .actor
+            .update_contact(&mut m.combat, false);
+        data.rates.level[1].offset_reversal = 1.;
+        data.rates.episode[0].offset_reversal = 100.;
+        start(&data, &stage, &mut p, &mut m, &mut roster, 0);
+        let mut port = Port::default();
+        for tick in 0..=end {
+            if tick != 0 {
+                m.combat.contacts(0);
+                m.hit_events.clear();
+                let buttons = if escape && p.motion_event & 3 == 1 && p.actor.step == 2 {
+                    R1
+                } else {
+                    0
+                };
+                port.update(Pad {
+                    buttons,
+                    ..Default::default()
+                });
+                p.tick(&data, &stage, &port, Default::default(), &mut m, &mut || 0)
+                    .unwrap();
+                roster.apply_responses(&data, &mut m, 0).unwrap();
+            }
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            let c = &roster.get(1).unwrap().unit.actor;
+            let pair = (p.actor.action, c.action);
+            match tick {
+                0 => assert_eq!(pair, (0x43, 0x42)),
+                3 if escape => assert_eq!(pair, (0x48, 0x49)),
+                80 if id == 18 => assert_eq!(
+                    (p.actor.motion, p.actor.step, p.actor.action_flags2 & 0x80),
+                    (187, 2, 0)
+                ),
+                81 if id == 18 => {
+                    assert_eq!((p.actor.motion, p.actor.action_flags2 & 0x80), (187, 0x80))
+                }
+                82 if id == 18 => assert_eq!((p.actor.motion, p.actor.step), (188, 3)),
+                _ if tick == end => {
+                    assert_eq!(pair, (1, 1));
+                    assert!((p.actor.life - life).abs() < 0.00001);
+                }
+                _ => assert_ne!(pair, (1, 1)),
+            }
+        }
+    }
+}

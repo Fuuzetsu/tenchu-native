@@ -408,6 +408,62 @@ fn kurenai_disc_crouch_rolls() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_step_layers() {
+    use tenchu_kurenai::{particles::Task, projection::Projection};
+    fixture(|stage, data, _, control| {
+        for costume in 0..3 {
+            let mut player = Player::new(data, stage.start).unwrap();
+            let mut mission = Mission::new(0, 1);
+            mission.equip_loadout(&data.items, &mut player.actor, costume);
+            let mut port = Port::default();
+            let view = Projection::player(
+                View {
+                    eye: player.actor.position + Vec3::new(0., -80., 350.),
+                    target: player.actor.position,
+                    ..Default::default()
+                },
+                450.,
+            );
+            for tick in 0..=8 {
+                port.update(Pad {
+                    left: [127, 254],
+                    buttons: R2 | if tick == 0 { CROSS } else { 0 },
+                    ..Default::default()
+                });
+                player
+                    .tick(data, stage, &port, control, &mut mission, &mut || 0)
+                    .unwrap();
+                mission.tick_particles(stage, data, view, &mut || 0);
+                if tick == 6 {
+                    assert!(player.events.contains(&Event::Dash(0)));
+                }
+            }
+            let colors = mission
+                .particles
+                .tasks
+                .iter()
+                .filter_map(|task| match task {
+                    Task::Animation(a) if a.kind == 321 => a.particles.first().map(|p| p.color),
+                    _ => None,
+                })
+                .collect::<Vec<_>>();
+
+            let skin = [38, 26, 23, 60];
+            let cloth = [50, 44, 40, 60];
+            let expected = match (data.definition.hero, costume) {
+                (Hero::Ayame, 0) => [skin, cloth, cloth],
+                (Hero::Ayame, 1) => [[18, 21, 33, 60], cloth, cloth],
+                (Hero::Ayame, _) => [skin; 3],
+                (Hero::Rin, 0) => [[40, 32, 40, 60], cloth, cloth],
+                (Hero::Rin, _) => [[10, 10, 10, 60], cloth, cloth],
+            };
+            assert_eq!(colors, expected);
+        }
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_step() {
     fixture(|stage, data, _, control| {
         for (left, motion) in [

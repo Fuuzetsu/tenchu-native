@@ -216,6 +216,8 @@ impl Player {
                 self.actor.command_speed = 18.0;
                 self.actor.command_damping = 0.98;
                 self.air.steer_delay = 30;
+                m.particles
+                    .dash(&self.actor, &self.model, 0, m.selection.current_costume);
                 self.effects.push(Effect::Hit {
                     id: 73,
                     position: None,

@@ -13,6 +13,7 @@ mod hit;
 pub mod render;
 pub(crate) mod screen;
 mod scrolls;
+mod sequence;
 pub(crate) use scrolls::Scrolls;
 mod status;
 use crate::{
@@ -290,6 +291,9 @@ impl Animation {
             p.previous = p.position;
         }
         self.prepare_hit(ctx, index, p);
+        if let Some(rgb) = self.dash_tint() {
+            p.color[..3].copy_from_slice(&rgb);
+        }
         if matches!(self.kind, 2 | 7 | 8 | 13 | 14)
             && let Some(pose) = self.owner.and_then(|id| ctx.combat.poses.get(&id))
         {
@@ -327,12 +331,12 @@ impl Animation {
                 {
                     self.rotation = orientation(pose.angles, Vec3::ZERO);
                 }
-                if self.bone_index >= 0 && self.kind != 270 {
+                if self.bone_index >= 0 && !matches!(self.kind, 4 | 270 | 325..=328 | 331) {
                     self.bone_origin(ctx.combat);
                 }
                 for index in 0..recipe.count.min(16) {
                     let mut particle = Particle::default();
-                    if matches!(self.kind, 2 | 227) {
+                    if matches!(self.kind, 2 | 227 | 341 | 342) {
                         particle.delay = (index / 2) as u16;
                     }
                     if self.kind == 232 {
@@ -381,12 +385,12 @@ impl Animation {
                 if self.delay != 0 {
                     return None;
                 }
-                if matches!(self.kind, 2 | 227 | 232) {
+                if matches!(self.kind, 2 | 227 | 232 | 341 | 342) {
                     for i in 0..self.particles.len() {
                         if self.particles[i].delay != 0 {
                             self.particles[i].delay -= 1;
                             if self.particles[i].delay == 0 {
-                                if self.kind == 227 {
+                                if matches!(self.kind, 227 | 341 | 342) {
                                     self.bone_origin(ctx.combat);
                                 }
                                 let mut particle = Particle::default();
@@ -473,6 +477,7 @@ impl Animation {
 
     fn animate(&mut self, ctx: &mut Step, recipe: &Recipe) -> Option<Vec3> {
         let mut impact = None;
+        let tint = self.dash_tint();
         for index in 0..self.particles.len() {
             let p = &mut self.particles[index];
             if p.life == 0 && !recipe.repeat {
@@ -494,12 +499,19 @@ impl Animation {
                         )
                     };
             if active {
-                p.play(self.kind, recipe, ctx.wind);
+                if let Some(rgb) = tint {
+                    p.play_tinted(self.kind, recipe, ctx.wind, rgb);
+                } else {
+                    p.play(self.kind, recipe, ctx.wind);
+                }
                 if index == 0 {
                     ctx.animate_light(self.kind, p, recipe);
                     self.move_hit(ctx);
                     self.drift();
-                    if matches!(self.kind, 12 | 228 | 242)
+                    if matches!(self.kind, 325..=328 | 331) {
+                        self.bone_origin(ctx.combat);
+                    }
+                    if matches!(self.kind, 12 | 228 | 242 | 325..=328 | 331)
                         || self.kind == 285
                             && recipe.duration[1] - self.particles[0].life <= recipe.count as i32
                     {
@@ -511,7 +523,7 @@ impl Animation {
                 }
                 let p = &mut self.particles[index];
                 match self.kind {
-                    207 | 225 => p.wander(ctx),
+                    4 | 207 | 225 => p.wander(ctx),
                     7 | 8 => {
                         p.position =
                             self.position + crate::math::normalized(p.position - self.position)
@@ -550,17 +562,21 @@ impl Animation {
                     && !matches!(self.kind, 174 | 176 | 177)
                     && p.material_ended()
                 {
-                    p.setup(ctx, self.kind, self.position, self.rotation, true);
+                    if matches!(self.kind, 343 | 344) {
+                        self.bone_origin(ctx.combat);
+                    }
+                    self.particles[index].setup(ctx, self.kind, self.position, self.rotation, true);
                 }
+                let p = &mut self.particles[index];
                 match self.kind {
                     6 | 20 => p.velocity *= p.life as f32 * 0.2 / recipe.duration[0] as f32 + 0.8,
-                    7 | 8 => p.velocity *= 0.8,
+                    7 | 8 | 343 | 344 => p.velocity *= 0.8,
                     23 | 105 => {
                         let fraction = p.life as f32 / recipe.duration[0] as f32;
                         p.size.x *= fraction * 0.8;
                         p.size.y *= fraction;
                     }
-                    2 | 13 | 14 | 294 => p.velocity *= 0.965,
+                    2 | 13 | 14 | 294 | 341 | 342 | 345 | 346 => p.velocity *= 0.965,
                     180 | 208 | 239 | 240 | 286 | 290 | 340 => p.velocity *= 0.9,
                     82
                     | 84
@@ -579,7 +595,9 @@ impl Animation {
                     | 227
                     | 232
                     | 236 => p.velocity *= 0.95,
-                    96 | 97 | 163 | 175 | 178 | 274..=278 | 291 | 295 | 296 => p.velocity *= 0.98,
+                    4 | 96 | 97 | 163 | 175 | 178 | 274..=278 | 291 | 295 | 296 => {
+                        p.velocity *= 0.98
+                    }
                     _ => (),
                 }
                 if matches!(

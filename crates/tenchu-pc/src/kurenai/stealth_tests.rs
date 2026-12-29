@@ -310,8 +310,30 @@ fn kurenai_disc_stealth_single() {
                     buttons,
                     ..Default::default()
                 });
+                let before = m.particles.tasks.len();
                 p.tick(&data, &stage, &port, Default::default(), &mut m, &mut || 0)
                     .unwrap();
+                let mut layers = Vec::new();
+                for event in &p.events {
+                    if let tenchu_assets::kurenai::sequence::Event::Hit { kind, .. } = *event {
+                        assert!(p.sounds.contains(if kind == 0 { &46 } else { &45 }));
+                        if kind != 55 {
+                            layers.extend(341u16..=346);
+                        }
+                    }
+                }
+                let spawned = m.particles.tasks[before..]
+                    .iter()
+                    .filter_map(|task| match task {
+                        tenchu_kurenai::particles::Task::Animation(a)
+                            if (341..=346).contains(&a.kind) =>
+                        {
+                            Some(a.kind)
+                        }
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>();
+                assert_eq!(spawned, layers);
                 roster.apply_responses(&data, &mut m, 0).unwrap();
                 roster
                     .tick_enemy(0, &data, &stage, &mut p, &mut m, &mut || 0)

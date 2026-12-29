@@ -182,7 +182,7 @@ impl World {
             lock_gauge: Default::default(),
             selection: Selection {
                 chosen: self.mission.selection.chosen,
-                acquired: Vec::new(),
+                ..Default::default()
             },
             primary_pressed: 0,
             camera_flags: 0,

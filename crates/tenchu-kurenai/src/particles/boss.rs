@@ -109,6 +109,9 @@ impl Animation {
     }
 
     pub(super) fn bone_origin(&mut self, combat: &Combat) {
+        if matches!(self.kind, 341..=346) && self.bone_index == 0 {
+            return;
+        }
         let Some(pose) = self.owner.and_then(|id| combat.poses.get(&id)) else {
             return;
         };
@@ -118,7 +121,7 @@ impl Animation {
             .get(self.bone_index as usize)
             .unwrap_or(&pose.bones[0]);
         self.position = bone.w_axis.truncate();
-        if matches!(self.kind, 7 | 8) {
+        if matches!(self.kind, 7 | 8 | 325..=328 | 331 | 341..=346) {
             return;
         }
         self.rotation = match self.kind {

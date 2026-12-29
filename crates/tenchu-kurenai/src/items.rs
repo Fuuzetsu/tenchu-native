@@ -45,6 +45,7 @@ pub struct Acquired {
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Selection {
     pub chosen: Loadout,
+    pub current_costume: u8,
     pub acquired: Vec<Acquired>,
 }
 
@@ -329,6 +330,7 @@ impl crate::mission::Mission {
         actor: &mut crate::character::Character,
         costume: u8,
     ) {
+        self.selection.current_costume = costume;
         self.selection
             .initialize(self.mode, items, &mut actor.inventory);
         for (code, mask) in [(0x2743, 0x40), (0x2760, 0x100)] {

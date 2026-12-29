@@ -67,6 +67,8 @@ pub(super) fn random_phase(kind: u16) -> bool {
             | 295
             | 296
             | 340
+            | 343
+            | 344
     )
 }
 
@@ -89,8 +91,10 @@ impl Particle {
         }
         self.position = transform(rotation, position.extend(1.)).truncate() + origin;
         self.velocity = transform(rotation, velocity.extend(1.)).truncate();
-        self.acceleration = if matches!(kind, 93 | 94 | 96..=99 | 165| 227 |229..=231 | 236 | 290 |291| 294)
-        {
+        self.acceleration = if matches!(
+            kind, 93 | 94 | 96..=99 | 165 | 227 | 229..=231 | 236 | 290 | 291 | 294 |
+            321..=324 | 329 | 330 | 332..=336 | 341..=346
+        ) {
             acceleration
         } else {
             transform(rotation, acceleration.extend(1.)).truncate()
@@ -166,7 +170,7 @@ impl Particle {
             self.life = duration;
             self.uv = r.texture.uv;
             self.picture_frame = 0;
-            if matches!(kind, 207 | 225) {
+            if matches!(kind, 4 | 207 | 225) {
                 self.goal = glam::Vec4::W;
             }
             self.picture = if matches!(kind, 16 | 38..=40 | 279 | 280) {
@@ -182,6 +186,14 @@ impl Particle {
 
     pub(super) fn material_ended(&self) -> bool {
         self.material_frame >= self.material_duration
+    }
+
+    pub(super) fn play_tinted(&mut self, kind: u16, r: &Recipe, wind: Vec3, rgb: [u8; 3]) {
+        let mut colors = r.colors;
+        for c in &mut colors {
+            c[..3].copy_from_slice(&rgb);
+        }
+        self.animate(kind, r, wind, colors);
     }
 
     pub(super) fn play(&mut self, kind: u16, r: &Recipe, wind: Vec3) {
@@ -205,7 +217,7 @@ impl Particle {
         if kind == 300 && self.material_frame == self.material_duration >> 1 {
             *dim = true;
         }
-        if matches!(kind, 193 | 214) && self.material_ended() {
+        if matches!(kind, 4 | 193 | 214) && self.material_ended() {
             self.material_frame = 0;
             self.material_duration = self.life;
             *dim = true;

@@ -94,6 +94,46 @@ impl Player {
                     self.temporary_parts.insert(0, change);
                     self.events.push(command.event);
                 }
+                Event::Hit {
+                    bone,
+                    direction,
+                    kind,
+                } => {
+                    let angle = *DIRECTIONS
+                        .get(direction as usize)
+                        .ok_or("Invalid sequence hit direction")?;
+                    if kind == 55 {
+                        mission.particles.kill_blood(c.id, &self.model);
+                    } else {
+                        mission.particles.bone_burst(
+                            c.id,
+                            &self.model,
+                            bone,
+                            wrap(c.rotation.y + angle),
+                        );
+                    }
+                    self.sounds.push(if kind != 0 { 45 } else { 46 });
+                    self.events.push(command.event);
+                }
+                Event::BehindHit => {
+                    let (s, cos) = crate::math::sin_cos(c.rotation.y);
+                    let behind = c.stage_position - glam::Vec3::new(s, 0., cos) * 70.;
+                    mission.particles.hit(71, c.id, behind, self.model.angles);
+                    self.events.push(command.event);
+                }
+                Event::Dash(index) => {
+                    mission.particles.dash(
+                        c,
+                        &self.model,
+                        index,
+                        mission.selection.current_costume,
+                    );
+                    self.events.push(command.event);
+                }
+                Event::Hit100 => {
+                    mission.particles.hit_100(c.id, &self.model);
+                    self.events.push(command.event);
+                }
                 Event::BossHit(kind, bone) => {
                     mission.boss_hit(c.id, &self.model, kind, bone);
                     self.events.push(command.event);

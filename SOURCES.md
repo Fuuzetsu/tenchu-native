@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai character sequence particles (2026-12-30)
+
+Followed `src/character/{sequence_events,pl01_hide_run}.c`,
+`src/game/selection.c` and `src/particle/{create_hit,create_bone_task,
+create_bone_burst,animation_position,animation_end,animation_special,
+animation_delay}.c` from the Japanese Kurenai source. The six directional
+blood layers use CreateBoneEffect2, separate from flash effect 59. Dash
+trails and body particles retain their actor's equipped costume on co-op
+characters. Japanese motion fixtures check the texture tint and alpha on
+both protagonists' sidesteps and the paired strike sound and burst layers.
+
 ## Kurenai practice seeds (2026-12-30)
 
 The optional mode reuses Tenchu Native's seeded documents, independent

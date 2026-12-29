@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now shows the directional hit effects, flash lighting and
+  costume-specific trails triggered by character motions.
+
 - F7 opens the Kurenai randomizer for a temporary solo run with seeded
   missions, characters, costumes, patrols and supplies. Ending the run
   restores the suspended campaign and its rewind history.

@@ -1,5 +1,13 @@
 # Source provenance
 
+## Kurenai follow camera (2026-12-30)
+
+The optional F1 view reuses Tenchu Native’s navigation::Orbit and
+debug::inspection::Scene. It scales the Kurenai stage to millimetres and
+casts the existing camera::follow::line probes, including the BOH masks
+and ground grid exit. Actor orientation follows the same negative-Z
+convention as math::between. The game camera continues to tick normally.
+
 ## Kurenai X-ray callbacks (2026-12-30)
 
 The eight layouts reachable from `createXrayDisp` follow

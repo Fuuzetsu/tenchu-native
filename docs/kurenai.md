@@ -94,6 +94,11 @@ not overwrite campaign saves.
 | F11, F12 | Save or load the selected state slot |
 | Ctrl+F12 | Start or stop rewind preview |
 
+Use **F1 → Camera → Follow selected actor** for a third-person orbit.
+Choose an actor, then drag or use the right stick to orbit. Controls stay
+active during play. Walls and terrain can shorten the follow distance.
+Press **F2** to return to the game camera.
+
 Use **F1 → Overlays** to inspect hitboxes, terrain, object collision,
 event regions and patrol paths. Cyan outlines show bodies and amber
 outlines show active attacks. Enable X-ray to see through walls, or

@@ -260,6 +260,42 @@ fn build(
 }
 
 impl Session {
+    pub(super) fn follow_actor(&mut self, elapsed: f32) {
+        if self.debug.camera_actor.is_none() {
+            return;
+        }
+        let Some((world, actor)) = self
+            .campaign
+            .world()
+            .and_then(|world| self.debug.followed_inspection(world).map(|a| (world, a)))
+        else {
+            self.debug.return_camera();
+            return;
+        };
+        // Orbit distances are in millimetres, the stage is in centimetres.
+        let mut target = crate::navigation::Target::from(actor);
+        target.position *= 10.;
+        let settings = &self.settings.navigation;
+        self.orbit
+            .observe(u64::from(world.mission.total_count), target);
+        if self.focused && !self.menu_active() && !self.dialog.active() {
+            if self.controls.take_recenter() {
+                self.orbit.recenter(target);
+            }
+            self.orbit
+                .analog_look(self.controls.sticks()[1], elapsed, settings);
+        }
+        let center = actor.position - Vec3::Y * actor.height * 0.6;
+        let mut camera = self
+            .orbit
+            .camera_with(center * 10., elapsed, settings, |a, b| {
+                let hit = tenchu_kurenai::camera::obstruction(&world.stage, a * 0.1, b * 0.1)?;
+                Some(a.distance(hit * 10.) / a.distance(b))
+            });
+        camera.position *= 0.1;
+        self.debug.follow_camera = Some(camera);
+    }
+
     pub(super) fn inspection(&self, ctx: &egui::Context, graphics: &mut Graphics) {
         let d = &self.debug;
         for wires in &mut graphics.wires {

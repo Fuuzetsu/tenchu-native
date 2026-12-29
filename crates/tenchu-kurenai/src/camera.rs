@@ -6,6 +6,11 @@ mod quake;
 mod script;
 pub use quake::Quake;
 
+/// Stage obstruction used by the follow camera, including ground grid exits.
+pub fn obstruction(stage: &Stage, from: Vec3, to: Vec3) -> Option<Vec3> {
+    follow::line(stage, from, to).map(|(point, _)| point)
+}
+
 use crate::{
     Stage,
     ground::Ground,

@@ -29,6 +29,12 @@ impl Runtime {
         if self == Self::Kurenai {
             return match item {
                 Item::Step => "Advance one 60 Hz update, then remain paused.",
+                Item::FollowActor => {
+                    "Orbit the selected actor with the mouse or right stick. Player controls stay active. F2 returns to the game camera."
+                }
+                Item::FollowDistance => {
+                    "Set the orbit radius in tens of centimetres. Walls and the ground shorten the distance."
+                }
                 Item::Collision => {
                     "Show the ground height grid and object collision faces within 20 metres of the camera. Green marks gentle slopes, orange marks steep ground and blue marks object faces."
                 }
@@ -697,11 +703,11 @@ impl Runtime {
                 MenuButtons | Fps | Focus | MenuPause | Fullscreen | Vsync | Hud | Volume
                 | Vibration | VibrationIntensity | Pause | Step | Speed | CutsceneSpeed
                 | Screenshot | PhotoMode | FreeCamera | FlightSpeed | Fov | FocusPlayer
-                | FocusActor | Actor | Overhead | SaveCamera | RestoreCamera | Preset | Retro
-                | HideCinematicBars | Fog | FogDistance | Textures | Exposure | Shading
-                | Hitboxes | Collision | CollisionOnly | Events | Labels | Patrols | Xray
-                | InspectActor | Shadows | StateSlot | SaveState | LoadState | RewindHistory
-                | RewindSpeed | Rewind => None,
+                | FocusActor | Actor | FollowActor | FollowDistance | Overhead | SaveCamera
+                | RestoreCamera | Preset | Retro | HideCinematicBars | Fog | FogDistance
+                | Textures | Exposure | Shading | Hitboxes | Collision | CollisionOnly | Events
+                | Labels | Patrols | Xray | InspectActor | Shadows | StateSlot | SaveState
+                | LoadState | RewindHistory | RewindSpeed | Rewind => None,
                 _ => Some("This setting is unavailable in Kurenai."),
             };
         }

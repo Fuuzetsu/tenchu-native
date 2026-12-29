@@ -98,7 +98,7 @@ impl Session {
         } else if self.debug.photo_mode {
             self.debug.photo_mode = false;
             self.reset_input();
-        } else if self.debug.camera.is_some() {
+        } else if self.debug.camera.is_some() || self.debug.camera_actor.is_some() {
             self.debug.return_camera();
             self.reset_input();
         } else {
@@ -526,7 +526,7 @@ impl Session {
             Edit::Reset(PhotoMode) => self.debug.photo_mode = false,
             Edit::Change(
                 item @ (FreeCamera | FlightSpeed | Fov | FocusPlayer | FocusActor | Actor
-                | Overhead | SaveCamera | RestoreCamera),
+                | FollowActor | Overhead | SaveCamera | RestoreCamera),
                 delta,
             ) => {
                 let world = self
@@ -552,12 +552,12 @@ impl Session {
                 }
                 if matches!(
                     item,
-                    FreeCamera | FocusPlayer | FocusActor | Overhead | RestoreCamera
+                    FreeCamera | FollowActor | FocusPlayer | FocusActor | Overhead | RestoreCamera
                 ) {
                     self.close();
                 }
             }
-            Edit::Reset(item @ (FreeCamera | FlightSpeed | Fov | Actor)) => {
+            Edit::Reset(item @ (FreeCamera | FlightSpeed | Fov | Actor | FollowActor)) => {
                 if let Some(world) = self.campaign.world() {
                     self.debug.reset_tool(world, item)?;
                 }
@@ -589,7 +589,7 @@ impl Session {
     pub(super) fn options(&self) -> super::super::graphics::Options {
         let s = self.settings.rendering();
         let g = &s.graphics;
-        let camera = self.debug.camera;
+        let camera = self.debug.camera.or(self.debug.follow_camera);
         super::super::graphics::Options {
             network_view: self.network_view(),
             collision_only: self.debug.collision_only && !self.debug.photo_mode,
@@ -715,6 +715,22 @@ mod tests {
         assert_ne!(s.options().camera.unwrap().eye, view.eye);
         s.apply_edit(Edit::Change(Item::RestoreCamera, 1))?;
         assert_eq!(s.options().camera.unwrap().eye, view.eye);
+        s.key(Key::F2, true);
+        assert!(s.options().camera.is_none());
+        // Orbiting a paused mission can move the view without changing the
+        // game's active camera or entering free flight.
+        let actor = &s.campaign.world().unwrap().player.actor;
+        let center = actor.stage_position - Vec3::Y * actor.height * 0.6;
+        s.debug.selected_actor = actor.id;
+        s.apply_edit(Edit::Change(Item::FollowActor, 1))?;
+        s.advance()?;
+        let orbit = s.debug.follow_camera.unwrap();
+        assert!(s.debug.camera.is_none());
+        assert!(orbit.forward().dot((center - orbit.position).normalize()) > 0.9999);
+        s.orbit.mouse(60., 0., &s.settings.navigation);
+        s.advance()?;
+        assert_ne!(orbit.position, s.options().camera.unwrap().eye);
+        assert_eq!(projection.eye, s.campaign.world().unwrap().projection().eye);
         s.key(Key::F2, true);
         assert!(s.options().camera.is_none());
         s.apply_edit(Edit::Change(Item::Hud, 1))?;

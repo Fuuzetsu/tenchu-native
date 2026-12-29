@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s F1 camera can follow the selected actor while you play or
+  pause. Adjust the orbit distance under Camera and press F2 to return.
+
 - Kurenai now shows all eight X-ray cut-ins with their timed sound cues
   and respects the blood setting.
 

@@ -50,6 +50,7 @@ struct Session {
     settings: Settings,
     store: Store,
     debug: crate::debug::Debug,
+    orbit: crate::navigation::Orbit,
     destination: Option<Destination>,
     notice: Option<String>,
     clock: GameClock,
@@ -109,6 +110,7 @@ impl Session {
             settings,
             store,
             debug: Default::default(),
+            orbit: Default::default(),
             destination: None,
             notice: None,
             clock: Default::default(),
@@ -222,6 +224,7 @@ impl Session {
         if self.preview(elapsed, step) || (blocked || self.debug.photo_mode || self.paused) && !step
         {
             self.clock.discard_host_backlog();
+            self.follow_actor(elapsed.as_secs_f32());
             return Ok(());
         }
         let rate = if speed == 0 {
@@ -291,7 +294,9 @@ impl Session {
             if !silent && let Some(pcm) = &self.audio {
                 pcm.write(&samples.map(|frame| frame.map(|s| f32::from(s) / 32768.)));
             }
-            if self.campaign.world().is_none() && self.debug.camera.is_some() {
+            if self.campaign.world().is_none()
+                && (self.debug.camera.is_some() || self.debug.camera_actor.is_some())
+            {
                 self.debug.return_camera();
             }
             if step || self.speed() != speed {
@@ -299,6 +304,7 @@ impl Session {
                 break;
             }
         }
+        self.follow_actor(elapsed.as_secs_f32());
         Ok(())
     }
 
@@ -538,16 +544,20 @@ impl ApplicationHandler for Application {
             } => {
                 session.debug.looking = !session.menu_active()
                     && state == ElementState::Pressed
-                    && session.debug.camera.is_some();
+                    && (session.debug.camera.is_some() || session.debug.camera_actor.is_some());
                 Ok(())
             }
             WindowEvent::CursorMoved { position, .. } => {
                 if let Some(old) = session.cursor.replace(position)
                     && !session.menu_active()
                     && session.debug.looking
-                    && let Some(camera) = &mut session.debug.camera
                 {
-                    camera.look(position.x - old.x, position.y - old.y);
+                    let (dx, dy) = (position.x - old.x, position.y - old.y);
+                    if let Some(camera) = &mut session.debug.camera {
+                        camera.look(dx, dy);
+                    } else if session.debug.camera_actor.is_some() {
+                        session.orbit.mouse(dx, dy, &session.settings.navigation);
+                    }
                 }
                 Ok(())
             }

@@ -1015,6 +1015,8 @@ pub fn rows_for(
                 "Start aiming toward camera",
                 on(if xbox {
                     s.rfd_align_aim
+                } else if let Some(actions) = ps2_actions {
+                    actions.align_aim
                 } else {
                     s.navigation.align_aim
                 }),

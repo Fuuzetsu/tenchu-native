@@ -27,6 +27,7 @@ pub struct Actions {
     pub circle: tenchu_core::input::CircleAction,
     pub r1_guard: bool,
     pub back_special: bool,
+    pub align_aim: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

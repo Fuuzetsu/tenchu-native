@@ -433,6 +433,11 @@ their usual weapons. Tilt the left stick fully behind the hero and
 press Square while standing or running. Stealth kills and attacks on
 downed enemies still take priority.
 
+In **F1 → Movement**, turn on **Start aiming toward camera** to face
+your view when you press Look, ready the grappling hook or hold an item
+to aim. It leaves quick throws and the starting pitch unchanged. Each
+local player uses their own gameplay camera. The setting starts off.
+
 **F1 → Movement → Analog / modifier walking** adjusts how far you
 tilt the left stick to run. Hold Walk (Left Alt or left stick click)
 to walk at any tilt. The threshold applies only to free movement.

@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **F1 → Movement → Start aiming toward camera** can now turn each
+  Kurenai hero toward their own view for manual look, grapple and aimed
+  items. Quick throws keep their original direction.
+
 - Kurenai keeps the camera facing the corner while either hero throws
   items from cover or scatters caltrops, then returns to the wall.
 

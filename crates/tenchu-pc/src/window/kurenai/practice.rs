@@ -282,6 +282,7 @@ impl Session {
                 | CircleAction
                 | GuardControls
                 | BackSpecial
+                | AlignAim
                 | BehaviorProfiles
                 | BehaviorCombat
                 | BehaviorIdle
@@ -395,7 +396,7 @@ impl Session {
                     .ok_or("Start a local mission.")?
                     .set_guard_behavior(self.debug.selected_actor, overrides)?;
             }
-            CircleAction | GuardControls | BackSpecial => {
+            CircleAction | GuardControls | BackSpecial | AlignAim => {
                 let actions = if seeded {
                     &mut self.debug.kurenai.actions
                 } else {
@@ -411,6 +412,7 @@ impl Session {
                     }
                     GuardControls => actions.r1_guard = !reset && !actions.r1_guard,
                     BackSpecial => actions.back_special = !reset && !actions.back_special,
+                    AlignAim => actions.align_aim = !reset && !actions.align_aim,
                     _ => unreachable!(),
                 }
             }
@@ -590,6 +592,7 @@ impl Session {
                         | CircleAction
                         | GuardControls
                         | BackSpecial
+                        | AlignAim
                         | BehaviorProfiles
                         | BehaviorCombat
                         | BehaviorShuriken

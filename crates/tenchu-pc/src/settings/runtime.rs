@@ -207,6 +207,9 @@ impl Runtime {
                 Item::GuardControls => {
                     "With Circle set to Crouch, move block and grab to R1. This matters when you changed the PS2 layout in Options. The other button takes over R1’s old action."
                 }
+                Item::AlignAim => {
+                    "Turn toward your gameplay camera as you enter manual look, grapple or held item aim. Each hero uses their own view. Wall and crawl controls, quick throws and the starting pitch stay unchanged."
+                }
                 Item::BackSpecial => {
                     "Tilt the stick fully behind the hero and attack for the spin attack. Applies to Rin and Ayame with their usual weapons. Stealth kills and attacks on downed enemies keep priority."
                 }
@@ -1078,7 +1081,7 @@ impl Runtime {
                 WaitAfterDeath | LiveDeathScene | StealthCamera | Interpolation | Reset => None,
                 Post | Filmic | Bloom | BloomThreshold | Occlusion | OcclusionRadius | Contrast
                 | Saturation | Temperature | Gamma | Vignette | Sharpen | FogTint | Haze => None,
-                CircleAction | GuardControls | BackSpecial | MusicWhilePaused => None,
+                CircleAction | GuardControls | BackSpecial | AlignAim | MusicWhilePaused => None,
                 ReinforcementsPerCall
                 | ReinforcementLimit
                 | RandomReinforcements

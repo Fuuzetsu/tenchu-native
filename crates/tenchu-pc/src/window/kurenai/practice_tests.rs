@@ -93,7 +93,7 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
     assert!(Runtime::Kurenai.pages().contains(&Page::Movement));
     change(&mut s, AnalogWalking, 1)?;
     change(&mut s, WalkThreshold, -2)?;
-    for item in [CircleAction, GuardControls, BackSpecial] {
+    for item in [CircleAction, GuardControls, BackSpecial, AlignAim] {
         change(&mut s, item, 1)?;
     }
     let saved = s.store.load()?;
@@ -103,6 +103,7 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
         tenchu_core::input::CircleAction::Crouch
     );
     assert!(saved.kurenai_actions.r1_guard && saved.kurenai_actions.back_special);
+    assert!(saved.kurenai_actions.align_aim);
     assert_eq!(saved.circle_action, Default::default());
     assert_eq!(saved.rfd_circle_action, Default::default());
     assert!(!saved.rfd_back_special && !saved.back_special);
@@ -111,6 +112,7 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
         (CircleAction, "Crouch"),
         (GuardControls, "On"),
         (BackSpecial, "On"),
+        (AlignAim, "On"),
     ] {
         assert!(
             movement

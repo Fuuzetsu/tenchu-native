@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai optional aim alignment (2026-12-30)
+
+Use the 8ba3a03 player camera requests from the Japanese disc.
+The shared F1 option is a local gameplay edit. Apply the port's
+between calculation, as for the aimed projectile turn, to the current
+player's gameplay view. Turn once on L1 press before the eight-field
+delay for ordinary look. For held items wait for the transition into
+0x24, 0x25 or 0x26 so a quick shuriken throw keeps its direction.
+Exclude special stances and side poses. Do not change initial pitch,
+stick offsets, any PS2 camera table or the saved button layout.
+Two opposite views at episode 0 exercise independent headings.
+
 ## Kurenai corner throw camera direction (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03

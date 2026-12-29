@@ -2654,3 +2654,94 @@ fn kurenai_disc_coop_ground_shortcuts() {
         [93, 93]
     );
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_align_aim() {
+    use tenchu_kurenai::{
+        input::{L1, TRIANGLE},
+        math::wrap,
+    };
+    for (code, entry, mode, align) in [
+        (0, 54, 0x17, true),
+        (0x2710, 54, 0x24, false),
+        (0x2710, 54, 0x24, true),
+        (0x2713, 61, 0x25, true),
+        (0x2713, 61, 0, true), // A tap throws without entering aim.
+        (0x2716, 61, 0x26, true),
+    ] {
+        let mut w = load(0, false);
+        w.mission.practice.actions.align_aim = align;
+        let mut ports = [Port::default(), Port::default()];
+        let mut expected = [0.; 2];
+        for tick in 0..80 {
+            if tick == 15 {
+                w.mission.game.flags = 0;
+                if code != 0 {
+                    w.player.actor.inventory.add(code, 3);
+                    w.partner
+                        .as_mut()
+                        .unwrap()
+                        .player
+                        .actor
+                        .inventory
+                        .add(code, 3);
+                }
+            }
+            for (i, p) in ports.iter_mut().enumerate() {
+                p.update(Pad {
+                    buttons: if tick < 54 || mode == 0 && tick > 54 {
+                        0
+                    } else if code == 0 {
+                        L1
+                    } else {
+                        TRIANGLE
+                    },
+                    right: if (16..54).contains(&tick) {
+                        [if i == 0 { 255 } else { 0 }, 127]
+                    } else {
+                        [127; 2]
+                    },
+                    ..Default::default()
+                });
+            }
+            if tick == entry {
+                let partner = w.partner.as_ref().unwrap();
+                expected = [(&w.camera, &w.player), (&partner.camera, &partner.player)].map(
+                    |(camera, player)| {
+                        let d = camera.view().target - camera.view().eye;
+                        let heading = (-d.x).atan2(-d.z);
+                        let facing = player.model.rotation.y;
+                        assert!(wrap(heading - facing).abs() > 1.);
+                        if align && mode != 0 { heading } else { facing }
+                    },
+                );
+            }
+            w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)
+                .unwrap();
+            if tick == entry || tick == 79 {
+                let partner = w.partner.as_ref().unwrap();
+                for ((camera, player), angle) in
+                    [(&w.camera, &w.player), (&partner.camera, &partner.player)]
+                        .into_iter()
+                        .zip(expected)
+                {
+                    if tick == entry {
+                        assert!(
+                            wrap(player.model.rotation.y - angle).abs() < 0.001,
+                            "item {code:x}"
+                        );
+                    } else {
+                        assert_eq!(camera.mode, mode, "item {code:x}");
+                        let actual = if mode == 0 {
+                            player.model.rotation.y
+                        } else {
+                            camera.yaw
+                        };
+                        assert!(wrap(actual - angle).abs() < 0.001);
+                    }
+                }
+            }
+        }
+    }
+}

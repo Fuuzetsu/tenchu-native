@@ -729,6 +729,24 @@ impl Player {
         Ok(())
     }
 
+    fn align_aim(&mut self, previous_camera: u16, view: View) {
+        // Manual look recenters on the L1 press, eight fields before the
+        // direct view. Aimable items request their camera after the wind-up.
+        let look = self.input.buttons.pressed & L1 != 0
+            && matches!(self.actor.action, 1 | 3 | 8 | 9)
+            && self.camera_action <= 3;
+        let item = self.actor.action == 0x61
+            && self.item.side == 0
+            && matches!(self.camera_action, 0x24..=0x26)
+            && self.camera_action != previous_camera;
+        if (look || item) && self.actor.action_flags & 0x20000000 == 0 {
+            let d = view.target - view.eye;
+            if d.x != 0. || d.z != 0. {
+                self.set_yaw(crate::math::between(d.x, d.z, 0.));
+            }
+        }
+    }
+
     pub(crate) fn check_bow(&mut self, data: &Resources) -> Result<()> {
         if self.item.bow && self.actor.action != 0x61 {
             self.restore_bow(data)?;
@@ -843,9 +861,13 @@ impl Player {
             0x61 => (),
             _ => self.shared_action(data, stage, control, mission, timer)?,
         }
+        let previous_camera = self.camera_action;
         // Selecting an item calls its first step immediately, before the sequence pass.
         if self.actor.action == 0x61 && self.actor.death_cause != 1 {
             self.use_item(data, stage, control, mission, timer)?;
+        }
+        if mission.practice.actions.align_aim {
+            self.align_aim(previous_camera, control.view);
         }
         self.actor.release_hands(&mut self.model);
         if !crawling && !substituting {

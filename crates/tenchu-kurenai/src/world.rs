@@ -331,11 +331,18 @@ impl World {
                     }
                 }
                 roster.apply_responses(data, m, first)?;
+                if m.hit_events[first..]
+                    .iter()
+                    .any(|e| matches!(e, crate::mission::HitEvent::SimpleEffect(53)))
+                {
+                    display.hud.scrolls.refresh();
+                }
                 if let Some(p) = partner.as_deref_mut() {
                     let scene = m.game.cutscene_status & 1 != 0
                         || story.as_ref().is_some_and(|s| s.cast.player.active);
                     p.sync(m, stage, player, scene, false)?;
                     if p.visible {
+                        let begin = m.hit_events.len();
                         p.tick_actor(
                             stage,
                             streaming,
@@ -344,6 +351,12 @@ impl World {
                             (second_port, second_control),
                             timer,
                         )?;
+                        if m.hit_events[begin..]
+                            .iter()
+                            .any(|e| matches!(e, crate::mission::HitEvent::SimpleEffect(53)))
+                        {
+                            p.hud.scrolls.refresh();
+                        }
                     }
                 }
                 if let Some(story) = story {
@@ -489,6 +502,15 @@ impl World {
                     .as_ref()
                     .and_then(Story::projection)
                     .unwrap_or_else(|| camera.projection(&m.quake));
+                display
+                    .hud
+                    .scrolls
+                    .tick(m, &data.effects, player.actor.kaiden_points, timer);
+                if let Some(p) = partner.as_deref_mut() {
+                    p.hud
+                        .scrolls
+                        .tick(m, &p.data.effects, p.player.actor.kaiden_points, timer);
+                }
                 m.emit_particles();
                 m.tick_particles(stage, data, projection, timer);
                 if *phase == Phase::Running {

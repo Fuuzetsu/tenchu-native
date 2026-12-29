@@ -438,6 +438,7 @@ impl Tutorial {
                 if shift && self.status & REPLACING == 0 && tick.port.digital.pressed & START != 0 {
                     m.game.sound(Event::Voice(23, 2));
                     m.game.fade.start(15, 0x40000000, 0);
+                    tick.hud.scrolls.kill();
                     if let Some(map) = tick.map.as_deref_mut() {
                         map.close();
                     }

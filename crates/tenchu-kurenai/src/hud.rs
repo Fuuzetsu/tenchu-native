@@ -25,6 +25,7 @@ mod sensor;
 pub struct Hud {
     #[serde(skip)]
     pub data: HudData,
+    pub(crate) scrolls: crate::particles::Scrolls,
     visible: bool,
     frames: u8,
     life: life::PlayerLife,
@@ -35,6 +36,7 @@ pub struct Hud {
 
 #[derive(serde::Deserialize)]
 pub(crate) struct HudSnapshot {
+    scrolls: crate::particles::Scrolls,
     visible: bool,
     frames: u8,
     life: life::PlayerLife,
@@ -45,6 +47,7 @@ pub(crate) struct HudSnapshot {
 
 impl Hud {
     pub(crate) fn restore(&mut self, state: HudSnapshot) {
+        self.scrolls = state.scrolls;
         self.visible = state.visible;
         self.frames = state.frames;
         self.life = state.life;
@@ -62,6 +65,7 @@ impl Hud {
     pub fn load(assets: &Assets<impl ReadAt>, maximum_life: f32) -> Result<Self> {
         Ok(Self {
             data: assets.hud()?,
+            scrolls: Default::default(),
             visible: false,
             frames: 0,
             life: life::PlayerLife::new(maximum_life),
@@ -148,6 +152,7 @@ impl Hud {
         self.enemies.draw(&self.data, &mut output);
         self.life.draw(&mut output);
         self.sensor.draw(&self.data, &mut output);
+        output.extend_from_slice(&self.scrolls.quads);
         output
     }
 }

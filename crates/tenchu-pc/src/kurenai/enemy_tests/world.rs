@@ -413,3 +413,52 @@ fn kurenai_disc_world_opening() {
         );
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_kaiden_display() {
+    use tenchu_kurenai::{
+        audio::Event,
+        game::Request,
+        input::{Pad, Port, SELECT},
+    };
+    let mut w = load(0);
+    let mut port = Port::default();
+    for _ in 0..8 {
+        w.tick(&port, Default::default(), &mut || 7).unwrap();
+    }
+    w.player.actor.kaiden_points = 2;
+    let mut sounds = Vec::new();
+    for tick in 0..=390 {
+        port.update(Pad {
+            buttons: if tick == 0 || tick == 40 { SELECT } else { 0 },
+            ..Default::default()
+        });
+        w.tick(&port, Default::default(), &mut || 7).unwrap();
+        if w.mission
+            .game
+            .requests
+            .contains(&Request::Audio(Event::Sound(21)))
+        {
+            sounds.push(tick);
+        }
+        if matches!(tick, 2 | 3 | 32 | 33 | 62 | 63 | 250 | 390) {
+            let quads = w
+                .display
+                .hud
+                .quads(&w.mission, &w.player, &w.roster, &w.projection_for(0));
+            let digits = quads
+                .iter()
+                .filter(|q| q.page == 0 && q.uv[0][1] == 228.5)
+                .map(|q| q.uv[0][0])
+                .collect::<Vec<_>>();
+            match tick {
+                2 | 390 => assert!(digits.is_empty()),
+                3 | 32 => assert_eq!(digits, [0.5]),
+                33 | 62 => assert_eq!(digits, [14.5]),
+                _ => assert_eq!(digits, [28.5]),
+            }
+        }
+    }
+    assert_eq!(sounds, [32, 62]);
+}

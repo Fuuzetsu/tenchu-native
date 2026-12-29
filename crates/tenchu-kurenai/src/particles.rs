@@ -10,6 +10,9 @@ mod explosion;
 mod fireworks;
 mod hit;
 pub mod render;
+pub(crate) mod screen;
+mod scrolls;
+pub(crate) use scrolls::Scrolls;
 mod status;
 use crate::{
     Stage,

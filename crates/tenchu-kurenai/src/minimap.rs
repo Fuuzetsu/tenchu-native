@@ -212,10 +212,10 @@ impl World {
             return;
         };
         for (index, map) in self.display.maps.iter_mut().enumerate() {
-            let player = if index == 0 {
-                &self.player
-            } else if let Some(partner) = self.partner.as_deref().filter(|p| p.visible) {
-                &partner.player
+            let (player, hud) = if index == 0 {
+                (&self.player, &mut self.display.hud)
+            } else if let Some(partner) = self.partner.as_deref_mut().filter(|p| p.visible) {
+                (&partner.player, &mut partner.hud)
             } else {
                 if let Some(map) = map {
                     map.visible = false;
@@ -236,6 +236,9 @@ impl World {
                 map.transform = background.transform;
                 if self.stage.episode == 32 {
                     map.visible &= self.tutorial.as_ref().is_some_and(|t| t.map_visible());
+                }
+                if map.visible {
+                    hud.scrolls.refresh();
                 }
             }
         }

@@ -151,6 +151,9 @@ impl Particle {
         };
         self.color = r.colors[0];
         self.material_frame = 0;
+        if kind == 300 {
+            self.fading = false;
+        }
         self.material_duration = if r.material_duration == r.duration[1] {
             duration
         } else {
@@ -193,6 +196,9 @@ impl Particle {
             r.colors
         };
         self.animate(kind, r, wind, colors);
+        if kind == 300 && self.material_frame == self.material_duration >> 1 {
+            *dim = true;
+        }
         if matches!(kind, 193 | 214) && self.material_ended() {
             self.material_frame = 0;
             self.material_duration = self.life;

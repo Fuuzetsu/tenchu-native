@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai kaiden HUD (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 src/character/player_item_pickup.c,
+src/minimap/draw.c, src/tutorial/{control,game}.c and src/particle/
+{create_cutscene_simple,task_create,task_initialize,task_set,task_update,
+task_render,animation_setup,animation_position,animation_repeat,
+animation_special,animation_delay,draw_billboard,draw_normal_velocity,
+draw_value}.c. Reused the verified executable’s eff_param and eff_tex_param
+recipes 297–300, existing tick RNG and sound dispatch. The counter and
+its parallel flashes use the fixed 450-unit lens and 512 by 224 output.
+Co-op maintains the displayed count and lifetime separately for each player.
+
 ## Kurenai food impacts (2026-12-30)
 
 tenchu-kurenai-decomp 8ba3a03 src/item/{definitions,held,egg,target_move,

@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai shows the animated scroll count when collecting a scroll or
+  checking the map. Recovery, power-ups, poison and concealment have
+  visible effects, and broken eggs now linger and fade.
+
 - Press Select (M or Tab) to open the Kurenai mission map. Each player
   can track objectives, colored rice and nearby search targets independently.
 - Kurenai displays technique names for each hero, burning characters

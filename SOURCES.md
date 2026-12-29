@@ -1,5 +1,13 @@
 # Source provenance
 
+## Kurenai food impacts (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/item/{definitions,held,egg,target_move,
+drop_rest}.c and src/model/{legacy_select,legacy_object}.c map both egg
+codes to EggStay on bounce, drop, deflection, knockdown and landing.
+The broken model in bank 78 waits on the same availability flag as the
+hive. Food retains its separate held orientation and ordinary movement.
+
 ## Kurenai status effects (2026-12-30)
 
 tenchu-kurenai-decomp 8ba3a03 src/particle/{create_hit,create_hit_task,

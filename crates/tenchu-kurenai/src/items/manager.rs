@@ -424,6 +424,7 @@ impl Item {
         let owner = &ctx.owner.actor;
         let stage = ctx.stage;
         match self.state {
+            _ if self.egg_impact() => self.egg(ctx.model_loading),
             State::Release if matches!(self.code, 0x273a | 0x2748) => self.tether(ctx),
             State::RopeReturn => self.tether_return(ctx),
             State::Held if self.code == 0x2710 => self.hook(ctx),
@@ -537,6 +538,10 @@ impl Item {
             State::Stay if self.code == 0x271f => self.claymore(ctx),
             State::Stay if matches!(self.code, 0x2719 | 0x271c | 0x2737) => self.lure_stay(ctx),
             State::Stay if self.code == 0x274b => self.bone_stay(ctx),
+            State::Stay if self.code == 0x274f => {
+                self.state = State::DropStay;
+                self.drop_stay(ctx)
+            }
             State::Stay if self.code != 0x2735 => self.bottle_stay(ctx),
             State::Water
                 if !matches!(

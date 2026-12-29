@@ -29,10 +29,7 @@ impl Item {
     }
 
     fn bottle(&self) -> bool {
-        matches!(
-            self.code,
-            0x2711 | 0x2712 | 0x2744 | 0x274f | 0x2750 | 0x2724
-        )
+        matches!(self.code, 0x2711 | 0x2712 | 0x2744 | 0x2724)
     }
 
     pub(super) fn held(&mut self, ctx: &mut Update) {
@@ -113,7 +110,7 @@ impl Item {
                 self.step = 14;
                 return;
             }
-            if self.bottle() {
+            if self.bottle() || matches!(self.code, 0x274f | 0x2750) {
                 self.body.flags |= 0x8000;
                 self.angles.x = FRAC_PI_2;
                 self.body.position = Vec3::Y * 5.;
@@ -335,6 +332,9 @@ impl Item {
                     self.drag = 0.;
                 }
                 State::Release if self.code == 0x2714 => self.caltrop_start(ctx),
+                State::Release if matches!(self.code, 0x274f..=0x2751) => {
+                    self.basic_launch(ctx);
+                }
                 State::Release if self.bottle() => {
                     self.direction = direction(wrap(ctx.owner.actor.rotation.y - 2.7925267));
                     self.speed = 7.;
@@ -501,6 +501,78 @@ impl Item {
         }
         self.speed = (self.speed - self.drag).max(0.);
         self.body.position += self.body.velocity;
+        self.visible = true;
+    }
+
+    fn basic_launch(&mut self, ctx: &Update) {
+        let yaw = ctx.owner.actor.rotation.y;
+        if self.mode != 10 {
+            self.direction = self.aim_point.map_or_else(
+                || direction(wrap(yaw + 0.08726646)),
+                |p| normalized(p - self.body.position),
+            );
+            self.angles.y = yaw;
+            self.speed = 12.;
+            self.body.velocity.y = -2.;
+        } else {
+            self.speed = 0.;
+            self.body.velocity.y = 1.;
+        }
+        self.bounce_speed = -4.;
+        self.gravity = 0.5;
+        self.drag = 0.;
+    }
+
+    pub(super) fn egg_impact(&self) -> bool {
+        matches!(self.code, 0x2750 | 0x2751)
+            && matches!(
+                self.state,
+                State::Bound
+                    | State::Stay
+                    | State::DropBound
+                    | State::DropStay
+                    | State::Reflected
+                    | State::Knocked
+            )
+    }
+
+    pub(super) fn egg(&mut self, loading: bool) {
+        match self.step {
+            0 => {
+                self.body.flags |= 0x8000;
+                self.step = 1;
+                return;
+            }
+            1 | 2 => {
+                self.step = 2;
+                if loading {
+                    return;
+                }
+                self.angles = Vec3::ZERO;
+                self.alpha = 128.;
+                self.frames = 140;
+                self.body.flags &= !0x8000;
+                self.step = 3;
+            }
+            4 => {
+                self.alpha -= 1.4;
+                if self.alpha < 10. {
+                    self.body.flags |= 8;
+                    return;
+                }
+                self.frames += 1;
+                if self.frames % 4 == 0 {
+                    return;
+                }
+            }
+            _ => (),
+        }
+        if self.step == 3 {
+            self.frames -= 1;
+            if self.frames < 0 {
+                self.step = 4;
+            }
+        }
         self.visible = true;
     }
 

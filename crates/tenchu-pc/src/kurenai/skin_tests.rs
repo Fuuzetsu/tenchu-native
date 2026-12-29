@@ -1808,3 +1808,95 @@ fn kurenai_disc_poison_smoke() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_broken_egg() {
+    use tenchu_kurenai::{
+        input::{Pad, Port, TRIANGLE},
+        items::Rack,
+        mission::Mission,
+        player::Control,
+        world::World,
+    };
+    let mut w = World::load(
+        &assets(),
+        Hero::Ayame,
+        0,
+        Mission::new(0, 1),
+        0,
+        &Rack::from_save([-1; 100]),
+    )
+    .unwrap();
+    w.mission = Mission::new(0, 1);
+    w.mission.register_player(&mut w.player.actor);
+    w.player.actor.life = 35.;
+    w.player.actor.inventory.add(0x2750, 1);
+    let mut port = Port::default();
+    let mut whole = false;
+    let mut landed = None;
+    let mut fading = 0;
+    let mut shown = 0;
+    let mut count = 0;
+    for tick in 0..350 {
+        if tick == 30 {
+            w.player.actor.change_action(1);
+        }
+        if let Some(t) = landed {
+            w.mission.items.model_loading = tick < t + 4;
+        }
+        port.update(Pad {
+            buttons: if tick == 0 { TRIANGLE } else { 0 },
+            ..Default::default()
+        });
+        let m = &mut w.mission;
+        w.player
+            .tick(&w.data, &w.stage, &port, Control::default(), m, &mut || 0)
+            .unwrap();
+        m.tick_items(&w.stage, &w.data, &mut w.player, &mut || {
+            count += 1;
+            0
+        });
+        let Some(egg) = m.items.items.first() else {
+            continue;
+        };
+        let (flags, visible, alpha, frames, pos) = (
+            egg.body.flags,
+            egg.visible,
+            egg.alpha,
+            egg.frames,
+            egg.body.position,
+        );
+        if flags & 0x8000 != 0 && tick > 30 {
+            landed.get_or_insert(tick);
+        }
+        let player = w.player.actor.position;
+        let model = w.item_models(player - Vec3::Y * 200., player).next();
+        if landed.is_none() {
+            whole |= matches!(model,Some(m) if m.slot==78 && m.index==64);
+            continue;
+        }
+        let t = landed.unwrap();
+        assert_eq!(flags & 4, 0);
+        if tick < t + 4 {
+            assert!(model.is_none());
+        } else if flags & 8 == 0 {
+            if alpha < 128. {
+                fading += 1;
+                assert_eq!(visible, frames % 4 != 0);
+            } else {
+                shown += 1;
+            }
+            if visible {
+                let mat = model.unwrap();
+                assert_eq!((mat.slot, mat.index), (78, 65));
+                assert_eq!(mat.matrix, Mat4::from_translation(pos));
+                assert_eq!(mat.color[3], alpha / 128.);
+            }
+        }
+    }
+    assert!(whole && landed.is_some());
+    assert_eq!((shown, fading, count), (141, 84, 2));
+    assert_eq!(w.player.actor.life, 35.);
+    assert!(w.mission.items.items.is_empty());
+}

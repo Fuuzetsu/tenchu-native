@@ -144,6 +144,8 @@ impl Item {
             .get(self.code.checked_sub(BASE)? as usize)?;
         let (slot, index) = if self.hive_open() {
             (78, 13)
+        } else if self.egg_impact() && self.step >= 3 {
+            (78, 65)
         } else {
             row.legacy?
         };

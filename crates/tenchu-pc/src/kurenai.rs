@@ -286,6 +286,31 @@ mod tests {
             }
             let stage = result.unwrap();
             assert!(!stage.initial.is_empty());
+            let plan = assets.streaming(&stage).unwrap();
+            match episode {
+                0 => {
+                    assert_eq!(plan.dynamic.len(), 8);
+                    assert_eq!(plan.completion[5], [3, 5]);
+                    assert_eq!(plan.routes[1].warp.position, [5718., -1802., -11320.]);
+                }
+                3 | 7 | 11 | 15 => assert_eq!(plan.completion, [[0, 0]]),
+                8 => {
+                    assert_eq!(plan.stage03_gate.len(), 1);
+                    assert_eq!(plan.routes.len(), 10);
+                    assert_eq!(plan.dynamic.len(), 14);
+                }
+                17 => {
+                    assert_eq!(plan.routes.len(), 15);
+                    let route = &plan.routes[14];
+                    assert_eq!((route.minimum_height, route.directions), (-610., 4));
+                }
+                21..=31 => assert!(plan.dynamic.is_empty()),
+                32 => {
+                    assert_eq!(plan.routes.len(), 8);
+                    assert_eq!(plan.routes[6].blocks[0].bank, 2);
+                }
+                _ => (),
+            }
             assert_eq!(stage.groups.is_empty(), episode == 19);
             let ground = Ground::new(&stage);
             let start = Vec3::from(stage.start.position);

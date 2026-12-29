@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai background load tables (2026-12-29)
+
+Translated stage initialization and model streaming data from
+tenchu-kurenai-decomp 8ba3a03 include/stage{,_events}.h,
+src/stage/{initialize,event_data,background_stream,dynamic_loading}.c
+and src/tutorial/area_data.c. Uses the verified SLPS-25384 program's
+first LOAD segment size (0x364200 bytes at 0x100000, memory size
+0x576f00), including zero-fill for four STGxxDlCHECK_TBL objects beyond
+the initialized data. Reads load lists and evictions by symbol size.
+The arena selectors with firstDynamic 255 retain references to unused
+story lists with files absent in the arena archive.
+
 ## Kurenai scene cast and actor commands (2026-12-29)
 
 Adapted tenchu-kurenai-decomp 8ba3a03 src/cutscene/{startup,

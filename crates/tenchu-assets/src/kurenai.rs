@@ -23,6 +23,7 @@ pub mod player;
 pub mod sequence;
 pub use pitfall::Pitfall;
 mod stage;
+pub mod streaming;
 pub use stage::{BackgroundBlock, GroundBank, Stage, stage_number};
 
 pub const EXECUTABLE: &str = "b9d169af53426566862111b8d73e06c68ff1d310c7320cc4c9a69348490683d4";
@@ -41,7 +42,7 @@ pub struct Start {
 
 impl<S: ReadAt> Assets<S> {
     pub fn open(disc: Disc<S>) -> Result<Self> {
-        let executable = read(&disc, "SLPS_253.84", 8 * 1024 * 1024)?;
+        let mut executable = read(&disc, "SLPS_253.84", 8 * 1024 * 1024)?;
         let actual = format!("{:x}", Sha256::digest(&executable));
         if actual != EXECUTABLE {
             return Err(format!(
@@ -57,6 +58,10 @@ impl<S: ReadAt> Assets<S> {
                 object_sizes.insert(u32_le(symbol, 4)?, size);
             }
         }
+        // Keep the mapped segment only. The zero-filled tail includes
+        // STG01DlCHECK_TBL and peers, whose file offsets would land in .strtab.
+        executable.truncate(0x80 + 0x364200);
+        executable.resize(0x80 + 0x576f00, 0);
         Ok(Self {
             disc,
             executable,

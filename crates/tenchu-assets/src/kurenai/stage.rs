@@ -2,8 +2,7 @@ use super::{Assets, Start, collision::Group};
 use crate::{
     ReadAt, Result,
     darkness::{self, collision::Area, float},
-    disc::Entry,
-    i16_le, slice, u16_le, u32_le,
+    slice, u16_le, u32_le,
 };
 
 pub struct Stage {
@@ -50,8 +49,9 @@ pub fn stage_number(episode: u8) -> Option<u8> {
     })
 }
 
-#[derive(Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct BackgroundBlock {
+    pub evictions: u32,
     pub bank: u8,
     pub block: u16,
     pub file: u8,
@@ -115,7 +115,7 @@ impl GroundBank {
 }
 
 impl<S: ReadAt> Assets<S> {
-    pub fn stage(&self, episode: u8) -> Result<Stage> {
+    fn stage_rows(episode: u8) -> Result<(usize, usize)> {
         // BackCtrlInitSet selects separate story, boss and extra tables.
         let (table, procedures, index) = match episode {
             0..=20 => (0x344c80, 0x344d30, episode),
@@ -123,13 +123,24 @@ impl<S: ReadAt> Assets<S> {
             32..=39 => (0x344ce0, 0x344d90, episode - 32),
             _ => return Err(format!("Invalid Kurenai episode {episode}")),
         };
-        let init = self.pointer(table + usize::from(index) * 4)?;
+        let at = usize::from(index) * 4;
+        Ok((table + at, procedures + at))
+    }
+
+    pub(super) fn stage_init(&self, episode: u8) -> Result<usize> {
+        let init = self.pointer(Self::stage_rows(episode)?.0)?;
         if init == 0 {
             return Err(format!("No stage for Kurenai episode {episode}"));
         }
+        Ok(init)
+    }
+
+    pub fn stage(&self, episode: u8) -> Result<Stage> {
+        let init = self.stage_init(episode)?;
         let background = self.path(init)?;
         let entry = self.disc.find(&background)?;
-        let initial = self.initial_blocks(&entry, self.pointer(init + 8)?)?;
+        let header = self.disc.file(&entry).read(0, 2048)?;
+        let initial = self.load_blocks(&header, entry.size, self.pointer(init + 8)?)?;
         let material = darkness::read(&self.disc, &self.path(init + 4)?, 4 * 1024 * 1024)?;
         let events = event_blocks(&material)?;
         let visibility = self.table(self.pointer(init + 48)?, 128)?;
@@ -166,7 +177,7 @@ impl<S: ReadAt> Assets<S> {
         for (i, sound) in foot_sounds.iter_mut().flatten().enumerate() {
             *sound = u16_le(sounds, i * 2)?;
         }
-        let procedures = self.pointer(procedures + usize::from(index) * 4)?;
+        let procedures = self.pointer(Self::stage_rows(episode)?.1)?;
         Ok(Stage {
             attributes,
             foot_sounds,
@@ -185,38 +196,6 @@ impl<S: ReadAt> Assets<S> {
                 None => Vec::new(),
             },
         })
-    }
-
-    fn initial_blocks(&self, entry: &Entry, mut at: usize) -> Result<Vec<BackgroundBlock>> {
-        let header = self.disc.file(entry).read(0, 2048)?;
-        let mut blocks = Vec::new();
-        loop {
-            let row = self.table(at, 16)?;
-            let kind = i16_le(row, 0)?;
-            if kind < 0 {
-                break;
-            }
-            let bank = u16_le(row, 2)?;
-            let file = u32_le(row, 4)?;
-            if kind != 1 || bank >= 8 || file >= 24 || blocks.len() >= 24 {
-                return Err("Invalid initial Kurenai background block".into());
-            }
-            let index = 72 + file as usize * 8;
-            let offset = u32_le(&header, index)?;
-            let bytes = u32_le(&header, index + 4)?;
-            if bytes == 0 || offset.checked_add(bytes).is_none_or(|end| end > entry.size) {
-                return Err(format!("Background file {file} outside {}", entry.name));
-            }
-            blocks.push(BackgroundBlock {
-                bank: bank as u8,
-                block: u16_le(row, 8)?,
-                file: file as u8,
-                offset,
-                bytes,
-            });
-            at += 16;
-        }
-        Ok(blocks)
     }
 }
 

@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai alert changes (2026-12-29)
+
+Ported the state dispatch and search transitions from tenchu-kurenai-decomp
+8ba3a03 src/character/enemy_decision_{data,table_change,kill_range}.c,
+enemy_behavior_{alert,precaution,sound,touch}.c, boss_behavior.c,
+bs04_event.c, enemy_look_target_range_check.c and enemy_combo.c. The
+shared pursuit path distinguishes a boss's search from losing a target
+during combat. Disc fixtures cover alert expiry, noise, contact, injury,
+reacquisition and the BS04 event request. The event itself remains separate.
+
 ## Kurenai pursuit around hazards and patrol limits (2026-12-29)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03,

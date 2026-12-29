@@ -105,16 +105,10 @@ impl Enemy {
                 return Ok(false);
             }
         }
-        if c.guard.mode == 5
-            && m.enemy_control & 0x10 != 0
-            && m.camera_flags & 4 == 0
-            && !roster
-                .running()
-                .any(|e| e.unit.actor.definition == 7 && e.unit.actor.life > 1.)
-        {
-            self.state.buttons = 0x2088;
+        if self.boss_event(roster, m) {
             return Ok(false);
         }
+        let c = &mut self.unit.actor;
         let t = roster
             .actor(c.target, player)
             .ok_or("Missing Kurenai combat target")?;
@@ -212,6 +206,7 @@ impl Enemy {
         {
             c.behavior_step = 10;
         } else {
+            let lost = c.behavior_state == 14;
             self.pursue(
                 roster,
                 data,
@@ -220,6 +215,9 @@ impl Enemy {
                 super::pursuit::Pursuit::TARGET,
                 timer,
             );
+            if lost {
+                self.update_alert(roster, data, stage, player, m, timer)?;
+            }
         }
         Ok(())
     }

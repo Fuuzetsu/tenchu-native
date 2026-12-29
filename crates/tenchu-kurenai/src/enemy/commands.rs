@@ -67,49 +67,61 @@ impl Enemy {
             s.think_step = 0;
         }
         match c.think {
-            0 => match c.behavior_state {
-                1 => {
-                    self.change_route();
-                    let c = &mut self.unit.actor;
-                    if c.flags & 0xc0000 == 0x40000 {
-                        return self.patrol_script(roster, data, stage, player, m, timer);
-                    }
-                    let p = &mut self.state.patrol;
-                    if c.flags & 0x40000 != 0 {
-                        let wait = p.wait;
-                        p.wait = wait.wrapping_sub(1);
-                        if wait < 0 && c.flags & 0x30000 == 0 {
-                            c.behavior_step = 0;
-                            p.flags &= !0x80000000;
-                            c.flags &= !0x80000;
-                            return Ok(());
+            0 => {
+                s.behavior_history |= match c.behavior_state {
+                    7 => 7,
+                    8..=16 => 0xd,
+                    17 => 0x11,
+                    _ => 0,
+                };
+                match c.behavior_state {
+                    1 => {
+                        self.change_route();
+                        let c = &mut self.unit.actor;
+                        if c.flags & 0xc0000 == 0x40000 {
+                            return self.patrol_script(roster, data, stage, player, m, timer);
+                        }
+                        let p = &mut self.state.patrol;
+                        if c.flags & 0x40000 != 0 {
+                            let wait = p.wait;
+                            p.wait = wait.wrapping_sub(1);
+                            if wait < 0 && c.flags & 0x30000 == 0 {
+                                c.behavior_step = 0;
+                                p.flags &= !0x80000000;
+                                c.flags &= !0x80000;
+                                return Ok(());
+                            }
+                        }
+                        self.state.placement_flags |= 0x400;
+                        match c.guard.mode {
+                            1..=16 | 46 => self.boss_normal(roster, data, player, m)?,
+                            17..=39 | 47..=54 => {
+                                self.normal(roster, data, stage, player, m, timer)?
+                            }
+                            _ => (),
                         }
                     }
-                    self.state.placement_flags |= 0x400;
-                    if matches!(c.guard.mode, 17..=39 | 47..=54) {
-                        self.normal(roster, data, stage, player, m, timer)?;
+                    2 | 3 => self.lured(roster, data, stage, player, m, timer)?,
+                    4 => self.watch_fireworks(data, m)?,
+                    5..=14 | 17 if c.guard.mode == 54 => c.behavior_state = 1,
+                    5..=7 if matches!(c.guard.mode, 1..=13 | 46) => {
+                        self.boss_normal(roster, data, player, m)?
                     }
-                }
-                2 | 3 => self.lured(roster, data, stage, player, m, timer)?,
-                4 => self.watch_fireworks(data, m)?,
-                5..=7 if matches!(c.guard.mode,14..=43|47..=53) => {
-                    if c.behavior_state == 7 {
-                        s.behavior_history |= 7;
-                        self.sighting(roster, data, stage, player, m, timer)?;
-                    } else {
-                        self.investigate(roster, data, stage, player, m, timer)?;
+                    5 | 6 if matches!(c.guard.mode,14..=43|47..=53) => {
+                        self.investigate(roster, data, stage, player, m, timer)?
                     }
-                }
-                7 => s.behavior_history |= 7,
-                14 | 17 => {
-                    s.behavior_history |= if c.behavior_state == 14 { 0xd } else { 0x11 };
-                    if matches!(c.guard.mode,1..=39|44|46..=53) {
-                        self.engage(roster, data, stage, player, m, timer)?;
+                    7 if matches!(c.guard.mode,14..=43|47..=53) => {
+                        self.sighting(roster, data, stage, player, m, timer)?
                     }
+                    8..=13 if matches!(c.guard.mode, 1..=39 | 46..=53) => {
+                        self.precaution(roster, data, stage, player, m, timer)?
+                    }
+                    14 | 17 if matches!(c.guard.mode,1..=39|44|46..=53) => {
+                        self.engage(roster, data, stage, player, m, timer)?
+                    }
+                    _ => (),
                 }
-                8..=13 | 15 | 16 => s.behavior_history |= 0xd,
-                _ => (),
-            },
+            }
             3 => {
                 if c.behavior_state > 7 && s.hang_retreat != 0 {
                     s.buttons = 0x4000;

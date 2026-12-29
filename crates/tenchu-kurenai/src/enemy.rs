@@ -9,6 +9,7 @@ use glam::Vec3;
 use tenchu_assets::{Result, kurenai::patrol::Layout};
 
 mod activity;
+mod alert;
 mod chase;
 mod commands;
 mod engagement;

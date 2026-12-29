@@ -1008,6 +1008,19 @@ fn kurenai_disc_chase_slots() {
         .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
         .unwrap();
     assert_eq!(roster.get(1).unwrap().state.target_memory, 0);
+    m.master.precaution = 1;
+    roster
+        .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+        .unwrap();
+    let e = roster.get(1).unwrap();
+    assert_eq!(
+        (
+            e.unit.actor.behavior_state,
+            e.state.behavior_time,
+            e.unit.actor.flags & 0x80100
+        ),
+        (1, 0, 0)
+    );
 }
 
 #[test]
@@ -1514,5 +1527,74 @@ fn kurenai_disc_guard_pursuit() {
                 "mode {mode}, phase {phase}, tick {i}"
             );
         }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_alert_transitions() {
+    use tenchu_kurenai::enemy::Noise;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    for (id, state, flags, expected) in [
+        (24, 12, 0, (12, 2, 0, 12)),
+        (24, 9, 0x1000000, (17, 0, 0, 17)),
+        (24, 13, 0, (1, 0, 0, 1)),
+        (24, 10, 0, (1, 0, 0, 1)),
+        (2, 6, 0x80000000, (17, 0, 0x200, 17)),
+        (2, 8, 0, (8, 1, 0, 1)),
+        (2, 9, 0x1000000, (17, 0, 1, 17)),
+        (6, 12, 0, (12, 0, 0x2088, 1)),
+    ] {
+        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, id, 1, 350.);
+        let e = roster.get_mut(1).unwrap();
+        let c = &mut e.unit.actor;
+        c.behavior_state = state;
+        c.flags = c.flags & !0x81000000 | flags;
+        c.update_contact(&mut m.combat, false);
+        m.enemy_control |= 0x10;
+        roster
+            .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+            .unwrap();
+        let e = roster.get(1).unwrap();
+        let c = &e.unit.actor;
+        assert_eq!(
+            (
+                c.behavior_state,
+                c.behavior_step,
+                e.state.buttons,
+                m.master.precaution
+            ),
+            expected,
+            "id {id} state {state}"
+        );
+        assert_eq!(e.state.behavior_history, if state == 6 { 0 } else { 13 });
+    }
+    let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 24, 1, 350.);
+    let e = roster.get_mut(1).unwrap();
+    e.unit.actor.flags &= !0x81000000;
+    e.unit.actor.behavior_state = 13;
+    m.master.noises[0] = Noise {
+        position: p.actor.position,
+        range_squared: 1e6,
+        frames: 20,
+        kind: 1,
+    };
+    for tick in 0..2 {
+        roster
+            .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+            .unwrap();
+        let e = roster.get(1).unwrap();
+        assert_eq!(
+            (
+                e.unit.actor.behavior_state,
+                e.state.goal,
+                m.master.precaution
+            ),
+            (8, m.master.noises[0].position, 8)
+        );
+        assert_eq!(e.state.investigation_frames, 9 * tick);
     }
 }

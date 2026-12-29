@@ -16,6 +16,7 @@ use tenchu_assets::{
 };
 
 mod banner;
+mod control;
 mod draw;
 
 const MAX: i32 = 999999;
@@ -42,13 +43,13 @@ pub struct Round {
     pub status: RoundStatus,
     pub tables: RoundTables,
     banner: banner::Banner,
+    bank: u8,
     targets: [Option<usize>; 3],
     spawn_index: usize,
 }
 
 impl Round {
-    /// Start on a fresh world, or after restoring the retry checkpoint.
-    /// The host holds active ticks during the opening title and camera.
+    /// The live scheduler owns openings and retries after this first setup.
     pub fn new(world: &mut World, tables: RoundTables) -> Result<Self> {
         let m = &mut world.mission;
         let request = Request {
@@ -77,7 +78,6 @@ impl Round {
             }
             _ => return Err("Invalid Kurenai timed round".into()),
         }
-        m.particles.kill_practice_blood();
         m.game.cutscene_status = 4;
         Ok(Self {
             request,
@@ -88,6 +88,7 @@ impl Round {
             wave: 0,
             boss_index: 0,
             banner: Default::default(),
+            bank: 0,
             targets: [None; 3],
             spawn_index: 0,
             status: if request.episode == 33 {
@@ -280,15 +281,7 @@ impl Round {
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
-        if roster.active_count() != 0 {
-            for i in 0..roster.slot_count() {
-                if let Some(e) = roster.get_mut(i)
-                    && e.state.removal_flags & 2 == 0
-                {
-                    e.state.removal_flags |= 2;
-                    roster.kill_enemy(i);
-                }
-            }
+        if control::retiring(roster) {
             return Ok(());
         }
         let [first, count] = self.tables.groups[self.boss_index].map(usize::from);
@@ -296,102 +289,6 @@ impl Round {
             roster.add(placement, m, timer)?;
         }
         self.status = RoundStatus::Waiting;
-        Ok(())
-    }
-
-    fn prepare_bosses(&self, roster: &mut Roster, m: &mut Mission) {
-        if self.request.episode == 33 {
-            if self.boss_index == 0
-                && let Some(e) = roster.get_mut(0)
-            {
-                e.unit.model.parts |= 1;
-            }
-            for slot in 0..3 {
-                // SetBossOptions reads the third restore bit but writes weapon two.
-                if roster
-                    .get(slot)
-                    .is_some_and(|e| e.unit.weapons.restore & 1 != 0)
-                    && let Some(e) = roster.get_mut(slot.min(1))
-                {
-                    e.unit.weapons.flags &= !1;
-                }
-            }
-        }
-        let slots = if self.request.episode == 33 {
-            let mut ids = (0..roster.slot_count()).filter(|&i| roster.get(i).is_some());
-            std::array::from_fn(|_| ids.next())
-        } else {
-            self.targets
-        };
-        for (i, slot) in slots.iter().enumerate() {
-            if let Some(e) = slot.and_then(|s| roster.get(s)) {
-                let c = &e.unit.actor;
-                m.game.save(
-                    i + 1,
-                    c.id,
-                    tenchu_assets::kurenai::Start {
-                        position: c.position.into(),
-                        yaw: e.unit.model.angles.y,
-                    },
-                );
-            }
-        }
-    }
-
-    pub(crate) fn tick_game(
-        &mut self,
-        m: &mut Mission,
-        player: &mut Player,
-        roster: &mut Roster,
-        data: &crate::player::Resources,
-        stage: &crate::Stage,
-        timer: &mut impl FnMut() -> u16,
-    ) -> Result<()> {
-        use crate::game::Request as GameRequest;
-        if m.game.paused || m.in_cutscene {
-            return Ok(());
-        }
-        let before = self.status;
-        if matches!(before, RoundStatus::Waiting | RoundStatus::LoadingBoss) {
-            m.map_control(true);
-        }
-        if before == RoundStatus::LoadingBoss && self.boss_index > 0 && roster.active_count() == 0 {
-            player.warp(data, m, stage.start, crate::player::Warp::Direct)?;
-        }
-        self.tick_parts(m, player, roster, timer)?;
-        if self.status == before {
-            return Ok(());
-        }
-        match self.status {
-            RoundStatus::Fighting => {
-                self.prepare_bosses(roster, m);
-                m.map_control(false);
-                m.game.timer_stopped = false;
-                if self.boss_index == 0 || self.boss_index >= 9 {
-                    m.game.requests.push(GameRequest::LoopMusic(self.music()));
-                }
-            }
-            RoundStatus::Finishing => {
-                m.end_poison(&mut player.actor);
-                m.map_control(true);
-                m.game.timer_stopped = true;
-            }
-            RoundStatus::Clear => {
-                m.end_poison(&mut player.actor);
-                m.map_control(true);
-                m.game.requests.push(GameRequest::FadeMusic);
-            }
-            RoundStatus::Defeated | RoundStatus::Timeout => {
-                if self.request.mode == GameMode::BossPractice {
-                    m.game.timer_stopped = true;
-                }
-                m.game.requests.push(GameRequest::FadeMusic);
-            }
-            RoundStatus::Waiting if self.boss_index >= 9 => {
-                m.game.requests.push(GameRequest::FadeMusic)
-            }
-            RoundStatus::Waiting | RoundStatus::LoadingBoss => (),
-        }
         Ok(())
     }
 

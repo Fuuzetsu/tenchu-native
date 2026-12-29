@@ -1,22 +1,19 @@
 //! Opening camera, round titles and defeat prompt from SurvProductTaskDisp.
-use super::{
-    CIRCLE, GameMode, HitEvent, Mission, Player, Port, Roster, Round, RoundChoice, RoundStatus,
-    START,
-};
+use super::{CIRCLE, HitEvent, Mission, Port, Round, RoundChoice, START};
 use tenchu_assets::kurenai::{menu::Art, ui::Quad};
 
 #[derive(Default, Debug, PartialEq)]
-enum Step {
+pub(super) enum Step {
     #[default]
-    Waiting,
-    Fade,
+    Inactive,
+    StartCamera(u8),
     Camera,
     Begin,
     Hold,
     Dismiss,
-    Fighting,
     TimeUp,
     TimeHold,
+    TimeEnd,
     Lose,
     LoseHold,
     Prompt,
@@ -31,6 +28,17 @@ pub(super) struct Banner {
     alpha: f32,
     hold: u8,
     choice: f32,
+    pub(super) hud: bool,
+    pub(super) complete: bool,
+}
+
+impl Banner {
+    pub(super) fn set(&mut self, step: Step) {
+        *self = Self {
+            step,
+            ..Default::default()
+        };
+    }
 }
 
 impl Round {
@@ -39,6 +47,7 @@ impl Round {
     }
     pub fn loss_choice(&self, mission: &Mission) -> Option<RoundChoice> {
         if let Step::Exit(choice) = self.banner.step
+            && self.banner.complete
             && mission.game.fade.finished()
         {
             Some(choice)
@@ -49,19 +58,7 @@ impl Round {
 
     pub fn overlay(&self, art: &Art, tenths: u32, show_hud: bool) -> Vec<Quad> {
         let b = &self.banner;
-        let mut out = if show_hud
-            && (self.request.mode == GameMode::BossPractice
-                && matches!(b.step, Step::Fighting | Step::TimeUp | Step::TimeHold)
-                || self.request.mode == GameMode::Survival
-                    && matches!(
-                        b.step,
-                        Step::Waiting
-                            | Step::Camera
-                            | Step::Begin
-                            | Step::Hold
-                            | Step::Dismiss
-                            | Step::Fighting
-                    )) {
+        let mut out = if show_hud && b.hud {
             self.hud(art, tenths)
         } else {
             Vec::new()
@@ -77,7 +74,7 @@ impl Round {
         };
         match b.step {
             Step::Begin | Step::Hold | Step::Dismiss => add(0, b.alpha),
-            Step::TimeUp | Step::TimeHold => add(1, b.alpha),
+            Step::TimeUp | Step::TimeHold | Step::TimeEnd => add(1, b.alpha),
             Step::Lose | Step::LoseHold | Step::Prompt | Step::Select | Step::Exit(_) => {
                 add(2, b.alpha);
                 add(3, b.choice);
@@ -88,75 +85,23 @@ impl Round {
         out
     }
 
-    /// The camera and title tasks run while map control is disabled.
-    /// Return true on the first frame which may charge the round timer.
-    pub(crate) fn active(
-        &mut self,
-        m: &mut Mission,
-        player: &Player,
-        roster: &Roster,
-        port: &Port,
-        scripted: bool,
-    ) -> bool {
-        if m.game.paused || m.in_cutscene {
-            return false;
-        }
-        match self.status {
-            RoundStatus::LoadingBoss | RoundStatus::Finishing => return true,
-            RoundStatus::Fighting => return true,
-            RoundStatus::Waiting => {
-                m.map_control(true);
-                if !self.ready(roster) {
-                    return false;
-                }
-                if self.banner.step == Step::Waiting || self.banner.step == Step::Fighting {
-                    self.banner = Banner::default();
-                    if self.request.mode == GameMode::BossPractice {
-                        m.game.fade.start(30, 0x20000001, 0);
-                        self.banner.step = Step::Fade;
-                    } else if self.boss_index == 0 {
-                        let scene = if self.request.episode == 33 {
-                            15
-                        } else {
-                            9 + self.request.episode - 34
-                        };
-                        m.hit_events.push(HitEvent::EventCamera {
-                            scene,
-                            event_group: false,
-                            auto_finish: true,
-                        });
-                        m.game.fade.start(60, 0x20000001, 0);
-                        self.banner.step = Step::Camera;
-                    } else {
-                        self.banner.step = Step::Begin;
-                    }
-                    return false;
-                }
-            }
-            RoundStatus::Clear => {
-                if self.banner.step == Step::Fighting {
-                    self.banner.step = if self.request.episode == 33 {
-                        Step::Results
-                    } else {
-                        Step::TimeUp
-                    };
-                }
-            }
-            RoundStatus::Defeated | RoundStatus::Timeout => {
-                m.map_control(true);
-                if self.status == RoundStatus::Defeated && player.actor.action_flags & 0x20 == 0 {
-                    return false;
-                }
-                if self.banner.step == Step::Fighting {
-                    self.banner.step = Step::Lose;
-                }
-            }
-        }
-
+    /// Product task at priority 7000. Completion reaches the control callback
+    /// at 150 on the following tick, before the camera at 11000.
+    pub(crate) fn tick_product(&mut self, m: &mut Mission, port: &Port, scripted: bool) {
         let b = &mut self.banner;
+        if m.game.paused || b.complete {
+            return;
+        }
         match b.step {
-            Step::Fade if m.game.fade.finished() => b.step = Step::Begin,
-            Step::Camera if !scripted => b.step = Step::Begin,
+            Step::StartCamera(scene) => {
+                m.hit_events.push(HitEvent::EventCamera {
+                    scene,
+                    event_group: false,
+                    auto_finish: true,
+                });
+                b.step = Step::Camera;
+            }
+            Step::Camera if !scripted => b.complete = true,
             Step::Begin | Step::TimeUp | Step::Lose => {
                 b.alpha += 128. / if b.step == Step::Lose { 90. } else { 30. };
                 if b.alpha >= 128. {
@@ -173,17 +118,17 @@ impl Round {
                 if b.hold == 0 {
                     b.step = match b.step {
                         Step::Hold => Step::Dismiss,
-                        Step::TimeHold => Step::Results,
+                        Step::TimeHold => Step::TimeEnd,
                         _ => Step::Prompt,
                     }
                 }
             }
+            Step::TimeEnd => b.complete = true,
             Step::Dismiss => {
                 b.alpha -= 128. / 90.;
                 if b.alpha <= 0. {
                     b.alpha = 0.;
-                    b.step = Step::Fighting;
-                    return true;
+                    b.complete = true;
                 }
             }
             Step::Prompt => {
@@ -199,14 +144,14 @@ impl Round {
                 } else if port.digital.pressed & START != 0 {
                     RoundChoice::Retry
                 } else {
-                    return false;
+                    return;
                 };
                 m.game.requests.push(crate::game::Request::Confirm);
                 m.game.fade.start(120, 0x40000000, 0);
                 b.step = Step::Exit(choice);
             }
+            Step::Exit(_) if m.game.fade.finished() => b.complete = true,
             _ => (),
         }
-        false
     }
 }

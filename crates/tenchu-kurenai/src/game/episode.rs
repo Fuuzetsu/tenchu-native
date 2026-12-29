@@ -92,6 +92,21 @@ impl Character {
     pub fn warp_blocked(&self) -> bool {
         self.action_flags & 0x21008003e664 != 0 || self.offset_partner.is_some()
     }
+
+    pub(crate) fn attach_body_effect(&mut self, events: &mut Vec<HitEvent>) {
+        self.action_flags2 &= !0x800000000;
+        let kind = match self.definition {
+            6 => 0xa5,
+            5 => 0xa1,
+            _ => return,
+        };
+        events.push(HitEvent::Effect {
+            actor: self.id,
+            kind,
+            position: Vec3::ZERO,
+            angles: Vec3::ZERO,
+        });
+    }
 }
 
 impl Mission {
@@ -110,19 +125,7 @@ impl Mission {
             let Some(e) = enemy else { continue };
             e.state.sleep = false;
             if g.boss_effects & bit == 0 {
-                let c = &mut e.unit.actor;
-                c.action_flags2 &= !0x800000000;
-                let kind = match c.definition {
-                    6 => 0xa5,
-                    5 => 0xa1,
-                    _ => continue,
-                };
-                self.hit_events.push(HitEvent::Effect {
-                    actor: c.id,
-                    kind,
-                    position: Vec3::ZERO,
-                    angles: Vec3::ZERO,
-                });
+                e.unit.actor.attach_body_effect(&mut self.hit_events);
             }
         }
         g.boss_effects |= mask;

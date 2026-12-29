@@ -1403,3 +1403,219 @@ fn kurenai_disc_gallery_pages_preserve_transitions_and_save_flags() {
     assert_eq!(menu.screen(), Screen::Survival);
     assert_eq!(Save::decode(&save.encode()).unwrap(), save);
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_live_round_restarts_keep_world_and_rebuild_slots() {
+    use tenchu_assets::kurenai::player::Hero;
+    use tenchu_kurenai::{
+        input::{Port, START},
+        mission::{GameMode, Mission},
+        player::Control,
+        results::{RoundChoice, RoundStatus},
+    };
+    let assets = disc();
+    let save = Save::default();
+    for (episode, mode, start) in [
+        (27, GameMode::BossPractice, 0),
+        (33, GameMode::Survival, 1800),
+        (34, GameMode::Survival, 1200),
+    ] {
+        let mut mission = Mission::new(episode, 1);
+        mission.mode = mode;
+        let mut world = save
+            .loadout(Hero::Rin)
+            .load_world(&assets, 0, mission, &save)
+            .unwrap();
+        let tick = |world: &mut tenchu_kurenai::world::World| {
+            world
+                .tick(&Port::default(), Control::default(), &mut || 7)
+                .unwrap()
+        };
+        for _ in 0..1200 {
+            tick(&mut world);
+            if world.round.as_ref().unwrap().status == RoundStatus::Fighting {
+                break;
+            }
+        }
+        assert_eq!(world.round.as_ref().unwrap().status, RoundStatus::Fighting);
+        let initial = world.roster.active_count();
+        let preset = world.player.actor.inventory.active().to_vec();
+        let layout = world.roster.layout.placements.as_ptr();
+        for paused in [true, false] {
+            if paused {
+                world.player.actor.life = 30.;
+                world.player.actor.action_flags2 |= 0x1000000000;
+                world.round.as_mut().unwrap().score = 999;
+                world.mission.game.mode_timer.start(65);
+                world
+                    .player
+                    .actor
+                    .inventory
+                    .preset(&world.data.items.boss_practice);
+            } else {
+                // Time expiration is a loss in boss survival, and an ordinary stage
+                // starts its loss title without waiting for the player death action.
+                if episode == 33 {
+                    world.mission.game.mode_timer.start(1);
+                } else {
+                    world.player.actor.life = 0.;
+                }
+                let mut port = Port::default();
+                port.digital.pressed = START;
+                let mut choice = None;
+                for i in 0..400 {
+                    if episode == 27 && i == 12 {
+                        // Signal the end of the death animation after a delay.
+                        assert_eq!(world.mission.game.episode_step, 100);
+                        let actor = &mut world.player.actor;
+                        actor.change_action(0x20);
+                        actor.step = 4;
+                        actor.time = 7;
+                        actor.action_flags |= 0x20;
+                    }
+                    world.tick(&port, Control::default(), &mut || 7).unwrap();
+                    let round = world.round.as_ref().unwrap();
+                    if i == 8 {
+                        assert_eq!(
+                            round.status,
+                            if episode == 33 {
+                                RoundStatus::Timeout
+                            } else {
+                                RoundStatus::Defeated
+                            }
+                        );
+                    }
+                    choice = round.loss_choice(&world.mission);
+                    if choice.is_some() {
+                        assert!(i >= 330);
+                        break;
+                    }
+                }
+                assert_eq!(
+                    choice,
+                    Some(RoundChoice::Retry),
+                    "episode {episode} control {}, death flags {:#x}",
+                    world.mission.game.episode_step,
+                    world.player.actor.action_flags
+                );
+                assert!(!world.round.as_ref().unwrap().record_ready());
+            }
+            world.restart_round(paused).unwrap();
+            let mut deleted = false;
+            let mut camera = false;
+            let mut empty = false;
+            for i in 0..1500 {
+                tick(&mut world);
+                if paused && i == 0 {
+                    assert!(world.mission.lock_gauge.disabled);
+                    assert_eq!(world.player.actor.action_flags2 & 0x1000000000, 0);
+                }
+                deleted |= world.mission.items.delete_timer == 9;
+                camera |= world.camera.scripted();
+                empty |= world.roster.active_count() == 0;
+                if world.round.as_ref().unwrap().status == RoundStatus::Fighting {
+                    break;
+                }
+            }
+            let round = world.round.as_ref().unwrap();
+            assert_eq!(
+                round.status,
+                RoundStatus::Fighting,
+                "episode {episode} paused {paused}, control {}",
+                world.mission.game.episode_step
+            );
+            assert_eq!(camera, episode != 27);
+            assert!(empty && deleted);
+            assert_eq!(world.roster.active_count(), initial);
+            assert_eq!(world.roster.layout.placements.as_ptr(), layout);
+            assert!(!world.mission.lock_gauge.disabled);
+            assert_eq!(world.player.actor.life, world.player.actor.maximum_life);
+            assert_eq!(world.mission.game.mode_timer.tenths, start);
+            assert_eq!(world.mission.game.mode_timer.frames, 1);
+            assert_eq!(world.player.actor.inventory.active(), preset);
+            assert_eq!(world.player.actor.can_carry, episode == 27);
+            if episode != 27 {
+                assert_eq!(round.score, 0);
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_live_boss_survival_advances_to_the_bonus_encounter() {
+    use tenchu_assets::kurenai::player::Hero;
+    use tenchu_kurenai::{
+        audio,
+        game::Request,
+        input::Port,
+        mission::{GameMode, Mission},
+        player::Control,
+        results::{RoundResult, RoundStatus},
+    };
+    let assets = disc();
+    let mut save = Save::default();
+    let mut mission = Mission::new(33, 1);
+    mission.mode = GameMode::Survival;
+    let mut world = save
+        .loadout(Hero::Ayame)
+        .load_world(&assets, 0, mission, &save)
+        .unwrap();
+    let mut timer = || 7;
+    let mut banks = Vec::new();
+    let mut music = Vec::new();
+    for group in 0..12 {
+        for _ in 0..1200 {
+            world
+                .tick(&Port::default(), Control::default(), &mut timer)
+                .unwrap();
+            for &request in &world.mission.game.requests {
+                match request {
+                    Request::Audio(audio::Event::Stage {
+                        episode: 33,
+                        offset,
+                    }) => banks.push(offset),
+                    Request::LoopMusic(id) => music.push(id),
+                    _ => (),
+                }
+            }
+            if world.round.as_ref().unwrap().status == RoundStatus::Fighting {
+                break;
+            }
+        }
+        let r = world.round.as_ref().unwrap();
+        assert_eq!((r.status, r.boss_index), (RoundStatus::Fighting, group));
+        let count = usize::from(r.tables.groups[group][1]);
+        assert_eq!(world.roster.active_count(), count);
+        assert_eq!(
+            world.mission.game.slots.iter().filter(|c| c.active).count(),
+            count
+        );
+        assert_eq!(
+            world.mission.game.mode_timer.tenths,
+            (group as u32 + 1) * 1800 - (group as u32 + 1) / 6
+        );
+        for _ in 0..2 {
+            for slot in 0..world.roster.slot_count() {
+                if let Some(e) = world.roster.get_mut(slot) {
+                    e.unit.actor.life = 0.;
+                    e.unit.actor.action_flags |= 0x20;
+                }
+            }
+            world
+                .tick(&Port::default(), Control::default(), &mut timer)
+                .unwrap();
+        }
+    }
+    assert_eq!(banks, [1, 2, 0]);
+    assert_eq!(music, [22, 24, 25, 22]);
+    world
+        .tick(&Port::default(), Control::default(), &mut timer)
+        .unwrap();
+    let r = world.round.as_ref().unwrap();
+    assert_eq!((r.status, r.boss_index), (RoundStatus::Clear, 12));
+    assert!(r.record_ready());
+    RoundResult::new(r, &world, &mut save).unwrap();
+    assert_eq!(&save.game.characters[1].costumes[2..], &[0, 0]);
+}

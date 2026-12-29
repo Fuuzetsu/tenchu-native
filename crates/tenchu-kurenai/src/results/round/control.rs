@@ -1,0 +1,553 @@
+//! The priority-150 callbacks in boss_practice/control and survival/*_control.
+//! Stage archives are resident. Enemy creation and retirement still use the
+//! roster's ordered tasks, including the wait for active actors.
+use super::{
+    GameMode, HitEvent, Mission, Player, Result, Roster, Round, RoundStatus, Score, World,
+    banner::Step,
+};
+use crate::{
+    Stage, audio,
+    game::Request,
+    player::{Resources, Warp},
+};
+use tenchu_assets::kurenai::Start;
+
+impl World {
+    /// Queue a restart on the live stage. A result or loss choice has already
+    /// faded out. The pause menu instead enters the active round's step 600.
+    pub fn restart_round(&mut self, from_pause: bool) -> Result<()> {
+        let round = self
+            .round
+            .as_mut()
+            .ok_or("Kurenai world has no timed round")?;
+        let m = &mut self.mission;
+        round.banner.set(Step::Inactive);
+        round.status = RoundStatus::Waiting;
+        m.game.episode_step = if from_pause {
+            600
+        } else {
+            m.game.fade.mode = 0x40000000;
+            m.game.fade.alpha = 128.;
+            m.game.fade.remaining = -1;
+            match round.request.mode {
+                GameMode::BossPractice => 503,
+                _ if round.request.episode == 33 => 500,
+                _ => 501,
+            }
+        };
+        Ok(())
+    }
+}
+
+fn release_lock(m: &mut Mission, p: &mut Player) {
+    m.lock_gauge.disabled = true;
+    p.actor.action_flags2 &= !0x1000000000;
+    m.map_control(true);
+}
+
+fn recover(m: &mut Mission, p: &mut Player) {
+    let c = &mut p.actor;
+    c.previous_life = c.life;
+    c.life = (c.life + c.maximum_life).min(c.maximum_life);
+    m.player_life.previous = c.previous_life;
+    m.player_life.current = c.life;
+    m.hit_events.push(HitEvent::Sound(c.id, 0x3b));
+}
+
+// KillSurvivalAllEnemy returns the number of slots still occupied, including
+// those whose retirement callback will run later on this same frame.
+pub(super) fn retiring(roster: &mut Roster) -> bool {
+    for slot in 0..roster.slot_count() {
+        if let Some(e) = roster.get_mut(slot)
+            && e.unit.actor.action_flags2 & 1 != 0
+            && e.state.removal_flags & 2 == 0
+        {
+            e.state.removal_flags |= 2;
+            roster.kill_enemy(slot);
+        }
+    }
+    roster.active_count() != 0
+}
+
+fn save_target(m: &mut Mission, roster: &Roster, index: usize, slot: usize) {
+    let enemy = &roster.get(slot).unwrap().unit;
+    m.game.save(
+        index + 1,
+        enemy.actor.id,
+        Start {
+            position: enemy.actor.position.into(),
+            yaw: enemy.model.angles.y,
+        },
+    );
+}
+
+impl Round {
+    fn start_survival(&mut self, m: &mut Mission, p: &mut Player, data: &Resources) {
+        p.actor.can_carry = false;
+        m.game.cutscene_status = 4;
+        m.map_control(true);
+        self.kills = 0;
+        self.wave = 0;
+        self.combo = 0;
+        self.score = 0;
+        self.boss_index = 0;
+        m.game.requests.push(Request::ClearBattleEffects);
+        m.lock_gauge.disabled = false;
+        m.items.delete_timer = 10;
+        m.particles.kill_practice_blood();
+        m.score = Score::default();
+        recover(m, p);
+        m.player_life.status = 0;
+        m.end_poison(&mut p.actor);
+        p.actor
+            .inventory
+            .preset(&data.items.survival[(self.request.episode - 33) as usize]);
+    }
+
+    fn begin(&mut self, m: &mut Mission) {
+        self.banner.set(Step::Inactive);
+        self.status = RoundStatus::Fighting;
+        m.map_control(false);
+        m.game.timer_stopped = false;
+    }
+
+    fn results(&mut self, m: &mut Mission) {
+        self.banner.set(Step::Results);
+        m.game.episode_step = 700;
+    }
+
+    fn defeat(&mut self, m: &mut Mission) {
+        self.banner.set(Step::Lose);
+        m.game.episode_step = 700;
+    }
+
+    fn practice_control(
+        &mut self,
+        m: &mut Mission,
+        p: &mut Player,
+        roster: &mut Roster,
+        data: &Resources,
+        stage: &Stage,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
+        if m.game.episode_step == 0 {
+            m.particles.kill_practice_blood();
+            m.items.delete_timer = 10;
+            m.lock_gauge.disabled = false;
+            recover(m, p);
+            m.player_life.status = 0;
+            m.game.cutscene_status = 4;
+            m.map_control(true);
+            self.targets.fill(None);
+            m.game.episode_step = 1;
+        }
+        while (1..=3).contains(&m.game.episode_step) {
+            let i = m.game.episode_step as usize - 1;
+            let resource = self.tables.practice[(self.request.episode - 21) as usize][i + 1];
+            if resource != -1 {
+                let Some(slot) = roster.find_model(resource as u16) else {
+                    return Ok(());
+                };
+                let actor = &mut roster.get_mut(slot).unwrap().unit.actor;
+                if actor.action_flags2 & 1 == 0 {
+                    return Ok(());
+                }
+                self.targets[i] = Some(slot);
+                actor.attach_body_effect(&mut m.hit_events);
+                save_target(m, roster, i, slot);
+            }
+            m.game.episode_step += 1;
+            if i == 2 {
+                m.game.fade.start(30, 0x20000001, 0);
+            }
+        }
+        if m.game.episode_step == 11 && self.banner.complete {
+            m.game.requests.push(Request::LoopMusic(self.music()));
+            m.game.episode_step = 50;
+            self.begin(m);
+        }
+        match m.game.episode_step {
+            4 if m.game.fade.finished() => {
+                m.game.mode_timer.start(0);
+                m.game.episode_step = 10;
+            }
+            10 => {
+                self.banner.set(Step::Begin);
+                m.game.episode_step = 11;
+            }
+            50 | 51 => {
+                let fighting = self.status == RoundStatus::Fighting;
+                self.practice(m, p, roster);
+                if self.status == RoundStatus::Defeated {
+                    m.game.timer_stopped = true;
+                    m.game.episode_step = 100;
+                } else if matches!(self.status, RoundStatus::Finishing | RoundStatus::Clear) {
+                    if fighting {
+                        m.end_poison(&mut p.actor);
+                        m.map_control(true);
+                        m.game.timer_stopped = true;
+                    }
+                    m.game.episode_step = if self.status == RoundStatus::Clear {
+                        200
+                    } else {
+                        51
+                    };
+                }
+            }
+            100 if p.actor.action_flags & 0x20 != 0 => m.game.episode_step = 300,
+            200 => {
+                release_lock(m, p);
+                m.game.requests.push(Request::FadeMusic);
+                self.banner.set(Step::TimeUp);
+                m.game.episode_step = 201;
+            }
+            201 if self.banner.complete => {
+                self.banner.set(Step::Inactive);
+                m.game.episode_step = 500;
+            }
+            300 => {
+                release_lock(m, p);
+                m.game.requests.push(Request::FadeMusic);
+                self.defeat(m);
+            }
+            500 => self.results(m),
+            502 => {
+                m.game.fade.start(30, 0x40000001, 0);
+                m.game.episode_step = 503;
+            }
+            503 if m.game.fade.finished() && !retiring(roster) => {
+                for (i, target) in self.targets.iter().enumerate() {
+                    if i == 0 || target.is_some() {
+                        roster.add(i, m, timer)?;
+                    }
+                }
+                p.warp(data, m, stage.start, Warp::Direct)?;
+                m.game.requests.push(Request::ClearBattleEffects);
+                p.actor.inventory.preset(&data.items.boss_practice);
+                m.particles.kill_practice_blood();
+                m.items.delete_timer = 10;
+                m.lock_gauge.disabled = false;
+                recover(m, p);
+                m.end_poison(&mut p.actor);
+                m.game.episode_step = 1;
+            }
+            600 => {
+                release_lock(m, p);
+                m.game.episode_step = 502;
+            }
+            _ => (),
+        }
+        Ok(())
+    }
+
+    fn stage_control(
+        &mut self,
+        m: &mut Mission,
+        p: &mut Player,
+        roster: &mut Roster,
+        data: &Resources,
+        stage: &Stage,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
+        if m.game.episode_step == 13 && self.banner.complete {
+            m.game.requests.push(Request::LoopMusic(self.music()));
+            self.begin(m);
+            m.game.episode_step = 14;
+        }
+        if m.game.episode_step == 14 {
+            self.tick_parts(m, p, roster, timer)?;
+            match self.status {
+                RoundStatus::Defeated => {
+                    m.game.episode_step = 200;
+                    return Ok(());
+                }
+                RoundStatus::Clear => {
+                    m.end_poison(&mut p.actor);
+                    m.game.episode_step = 100;
+                }
+                _ => return Ok(()),
+            }
+        }
+        if m.game.episode_step == 501 && m.game.fade.finished() {
+            p.warp(data, m, stage.start, Warp::Direct)?;
+            m.game.episode_step = 502;
+        }
+        match m.game.episode_step {
+            0 => {
+                m.game.fade.start(60, 0x20000001, 0);
+                self.start_survival(m, p, data);
+                if p.actor.life > 0. {
+                    m.game.episode_step = 10;
+                }
+            }
+            10 => {
+                self.spawn_index = 0;
+                m.game.mode_timer.start(1200);
+                self.banner
+                    .set(Step::StartCamera(9 + self.request.episode - 34));
+                m.game.episode_step = 11;
+            }
+            11 if self.banner.complete => {
+                self.banner.set(Step::Begin);
+                m.game.episode_step = 13;
+            }
+            11 | 13 => m.map_control(true),
+            100 => {
+                release_lock(m, p);
+                if m.game.cutscene_shift(&p.actor) == 1 {
+                    self.banner.set(Step::TimeUp);
+                    m.game.episode_step = 101;
+                }
+            }
+            101 if self.banner.complete => {
+                self.banner.set(Step::Inactive);
+                m.game.episode_step = 400;
+            }
+            200 => {
+                release_lock(m, p);
+                m.game.requests.push(Request::FadeMusic);
+                self.defeat(m);
+            }
+            400 => {
+                m.game.requests.push(Request::FadeMusic);
+                self.results(m);
+            }
+            500 => {
+                m.game.fade.start(15, 0x40000000, 0);
+                m.game.episode_step = 501;
+            }
+            502 if !retiring(roster) => {
+                for placement in 0..roster.layout.initial {
+                    roster.add(placement, m, timer)?;
+                }
+                m.game.episode_step = 0;
+            }
+            600 => {
+                release_lock(m, p);
+                m.game.requests.push(Request::StopMusic);
+                m.game.episode_step = 500;
+            }
+            _ => (),
+        }
+        Ok(())
+    }
+
+    fn change_bank(&mut self, m: &mut Mission) -> bool {
+        let offset = [0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 0][self.boss_index];
+        if offset == self.bank {
+            return false;
+        }
+        self.bank = offset;
+        m.game.sound(audio::Event::Stage {
+            episode: 33,
+            offset,
+        });
+        true
+    }
+
+    fn configure_bosses(&mut self, m: &mut Mission, roster: &mut Roster) {
+        if self.boss_index == 0
+            && let Some(e) = roster.get_mut(0)
+        {
+            e.unit.model.parts |= 1;
+        }
+        for slot in 0..3 {
+            // The third boss checks its own restore bit but clears weapon two.
+            if roster
+                .get(slot)
+                .is_some_and(|e| e.unit.weapons.restore & 1 != 0)
+                && let Some(e) = roster.get_mut(slot.min(1))
+            {
+                e.unit.weapons.flags &= !1;
+            }
+            if let Some(e) = roster.get_mut(slot) {
+                e.unit.actor.attach_body_effect(&mut m.hit_events);
+            }
+        }
+        if self.boss_index == 0 || self.boss_index >= 9 {
+            let music = match roster.get(0).map(|e| e.unit.actor.model_resource) {
+                Some(10) => 25,
+                Some(12) => 24,
+                _ => 22 + self.request.hero as u8,
+            };
+            m.game.requests.push(Request::LoopMusic(music));
+        }
+    }
+
+    fn boss_control(
+        &mut self,
+        m: &mut Mission,
+        p: &mut Player,
+        roster: &mut Roster,
+        data: &Resources,
+        stage: &Stage,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
+        if m.game.episode_step == 2 {
+            self.boss_setup(roster, m, timer)?;
+            if self.status != RoundStatus::Waiting {
+                return Ok(());
+            }
+            m.game.mode_timer.start(1800);
+            m.game.episode_step = 6;
+            if !self.change_bank(m) {
+                return Ok(());
+            }
+        }
+        if m.game.episode_step == 6 {
+            m.game.hidden = false;
+            m.game.fade.start(15, 0x20000001, 0);
+            m.game.episode_step = 10;
+        }
+        if m.game.episode_step == 10 {
+            m.lock_gauge.disabled = false;
+            m.game.episode_step = 11;
+        }
+        if m.game.episode_step == 13 && self.banner.complete {
+            m.game.episode_step = 14;
+        }
+        if m.game.episode_step == 15 && self.banner.complete {
+            self.begin(m);
+            m.game.episode_step = 16;
+        }
+        if m.game.episode_step == 20 && !retiring(roster) {
+            p.warp(data, m, stage.start, Warp::Direct)?;
+            m.particles.kill_practice_blood();
+            m.game.episode_step = 23;
+            if !self.change_bank(m) {
+                return Ok(());
+            }
+        }
+        match m.game.episode_step {
+            0 => {
+                m.game.hidden = true;
+                self.start_survival(m, p, data);
+                self.status = RoundStatus::LoadingBoss;
+                m.game.episode_step = 1;
+            }
+            1 => m.game.episode_step = 2,
+            11 if self.ready(roster) => {
+                self.configure_bosses(m, roster);
+                if self.boss_index == 0 {
+                    self.banner.set(Step::StartCamera(15));
+                    m.game.episode_step = 13;
+                } else {
+                    m.game.episode_step = 14;
+                }
+            }
+            14 => {
+                self.banner.set(Step::Begin);
+                m.game.slots.fill(Default::default());
+                let slots = (0..roster.slot_count()).filter(|&i| roster.get(i).is_some());
+                for (index, slot) in slots.enumerate() {
+                    save_target(m, roster, index, slot);
+                }
+                m.game.episode_step = 15;
+            }
+            16 => {
+                self.tick_parts(m, p, roster, timer)?;
+                match self.status {
+                    RoundStatus::Defeated => m.game.episode_step = 200,
+                    RoundStatus::Timeout => m.game.episode_step = 100,
+                    RoundStatus::Finishing => {
+                        m.end_poison(&mut p.actor);
+                        m.map_control(true);
+                        m.game.timer_stopped = true;
+                        m.game.episode_step = 17;
+                    }
+                    _ => (),
+                }
+            }
+            17 => {
+                m.end_poison(&mut p.actor);
+                self.tick_parts(m, p, roster, timer)?;
+                if self.status != RoundStatus::Finishing {
+                    m.lock_gauge.disabled = true;
+                    if self.status == RoundStatus::Clear {
+                        m.game.episode_step = 300;
+                    } else {
+                        m.game.fade.start(15, 0x40000001, 0);
+                        m.game.episode_step = 18;
+                    }
+                }
+            }
+            18 => {
+                m.map_control(true);
+                m.game.episode_step = 20;
+            }
+            23 => {
+                m.game.fade.start(15, 0x20000001, 0);
+                self.boss_setup(roster, m, timer)?;
+                if self.boss_index >= 9 {
+                    m.game.requests.push(Request::FadeMusic);
+                }
+                m.game.episode_step = 10;
+            }
+            100 => {
+                release_lock(m, p);
+                self.defeat(m);
+            }
+            200 => {
+                release_lock(m, p);
+                if p.actor.action_flags & 0x20 != 0 {
+                    m.game.requests.push(Request::FadeMusic);
+                    self.defeat(m);
+                }
+            }
+            300 => {
+                release_lock(m, p);
+                m.game.requests.push(Request::FadeMusic);
+                self.results(m);
+            }
+            500 if m.game.fade.finished() && !retiring(roster) => m.game.episode_step = 504,
+            504 => {
+                p.warp(data, m, stage.start, Warp::Direct)?;
+                m.game.episode_step = 0;
+            }
+            600 => {
+                release_lock(m, p);
+                m.game.requests.push(Request::StopMusic);
+                m.game.fade.start(15, 0x40000001, 0);
+                m.game.episode_step = 500;
+            }
+            _ => (),
+        }
+        Ok(())
+    }
+
+    pub(crate) fn tick_game(
+        &mut self,
+        m: &mut Mission,
+        p: &mut Player,
+        roster: &mut Roster,
+        data: &Resources,
+        stage: &Stage,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
+        if !m.game.paused && !m.in_cutscene {
+            match self.request.mode {
+                GameMode::BossPractice => {
+                    self.practice_control(m, p, roster, data, stage, timer)?
+                }
+                _ if self.request.episode == 33 => {
+                    self.boss_control(m, p, roster, data, stage, timer)?
+                }
+                _ => self.stage_control(m, p, roster, data, stage, timer)?,
+            }
+        }
+        let step = m.game.episode_step;
+        self.banner.hud = if self.request.mode == GameMode::BossPractice {
+            (50..500).contains(&step)
+        } else {
+            let minimum = if !m.game.paused {
+                0
+            } else if self.request.episode == 33 {
+                14
+            } else {
+                12
+            };
+            (minimum..100).contains(&step)
+        };
+        Ok(())
+    }
+}

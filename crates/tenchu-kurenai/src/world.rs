@@ -316,21 +316,20 @@ impl World {
         if *phase != Phase::Player && stage.episode < 21 {
             m.tick_episode(player, roster, data, stage, *show_hud, camera.scripted())?;
             m.tick_story_control(stage, data, player, port)?;
-            if m.game
-                .requests
-                .contains(&crate::game::Request::ClearBattleEffects)
-            {
-                display.hud.reset_enemies();
-                if let Some(p) = partner.as_deref_mut() {
-                    p.hud.reset_enemies();
-                }
-            }
             m.story_requests(data, player, roster)?;
         } else if *phase == Phase::Running
             && let Some(round) = round
-            && round.active(m, player, roster, port, camera.scripted())
         {
             round.tick_game(m, player, roster, data, stage, timer)?;
+        }
+        if m.game
+            .requests
+            .contains(&crate::game::Request::ClearBattleEffects)
+        {
+            display.hud.reset_enemies();
+            if let Some(p) = partner.as_deref_mut() {
+                p.hud.reset_enemies();
+            }
         }
         if matches!(phase, Phase::Objects | Phase::Running) {
             streaming.tick(
@@ -395,6 +394,11 @@ impl World {
                 if let Some(p) = partner.as_deref_mut().filter(|p| p.visible) {
                     p.player.check_bow(&p.data)?;
                     p.player.weapons.update(&p.player.model, &p.data.weapons);
+                }
+                if *phase == Phase::Running
+                    && let Some(round) = round
+                {
+                    round.tick_product(m, port, camera.scripted());
                 }
                 m.tick_swarms(timer);
                 for actor in roster.actors_mut().chain(std::iter::once(&mut *player)) {

@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai timed round control and in-place retries (2026-12-29)
+
+Ported the priority-150 callbacks in tenchu-kurenai-decomp 8ba3a03
+src/boss_practice/control.c and src/survival/{stage_control,boss_control,
+state,enemies,boss_models,items}.c. The separate priority-7000 title and
+loss task follows src/survival/{product_task,product_title,result}.c.
+Target attachment, recovery, lock, warp, items and battle checkpoints use
+src/character/{enemy_body_effect,item_use_support,options,input_checks,
+start_warp}.c, src/item/manager.c and src/game/battle_control.c.
+Retries retain the world, camera, scenery and random streams, retire the
+old roster and recreate the appropriate placements. Sound and model
+resources are resident, so disc transfer and BGM device waits do not
+consume emulated ticks. Player and enemy readiness, title presentation,
+event camera and death waits run through the ordinary world scheduler.
+
 ## Kurenai particle lights (2026-12-29)
 
 tenchu-kurenai-decomp 8ba3a03 src/system/frame.c and src/lighting/{setup,

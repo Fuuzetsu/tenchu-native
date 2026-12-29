@@ -140,6 +140,7 @@ impl World {
         }
         if *phase != Phase::Player && stage.episode < 21 {
             m.tick_story_control(stage, data, player, port)?;
+            m.story_requests(data, player, roster)?;
         }
         if matches!(phase, Phase::Objects | Phase::Running) {
             m.game.record_position(stage, player);

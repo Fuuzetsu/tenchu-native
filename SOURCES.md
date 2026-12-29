@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai branching routes and boss checkpoints (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/episode/progression.c,
+src/score/counters.c, src/game/{control,battle_control,continue}.c and
+src/character/{warp,enemy_checks,enemy_utility_state}.c. Results latch
+the next episode from the live roster, detection record, inventory and
+death flags. Apply pending enemy checkpoint restores before master and
+enemy updates. Battle restores set life to 0.1 first so the warp uses the
+actor definition's starting life. The nonbattle branch leaves live enemy
+health alone.
+
 ## Kurenai technique and event camera tasks (2026-12-29)
 
 Adapted tenchu-kurenai-decomp 8ba3a03 src/camera/{tech,event}_*.c,

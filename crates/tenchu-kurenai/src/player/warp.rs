@@ -160,7 +160,7 @@ impl Player {
         }
         let c = &mut self.actor;
         if c.life < 1.0 {
-            c.previous_life = data.definition.life;
+            c.previous_life = data.character(c).life;
             c.life = c.previous_life;
             let primary = c.control_type == 0;
             if primary {
@@ -191,6 +191,14 @@ impl Player {
             }
             damage.repeated_item_hits = 0;
             damage.successive = 0;
+        }
+        if (9000..10000).contains(&self.actor.category) {
+            self.actor.behavior_state = 17;
+            self.actor.flags |= 0x8000;
+            if !matches!(self.actor.definition, 6 | 8 | 10) {
+                self.weapons
+                    .event(super::Event::Weapon(true), &self.actor, &mut self.model);
+            }
         }
         self.actor.pitfall = false;
         self.actor.death_cause = 0;

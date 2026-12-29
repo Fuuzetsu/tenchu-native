@@ -10,6 +10,7 @@ use tenchu_assets::{Result, kurenai::Start};
 mod clash;
 pub use clash::ClashFlash;
 mod fade;
+mod progression;
 pub use fade::Fade;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -88,6 +89,7 @@ pub struct GameControl {
     pub continue_block: i8,
     pub special_end: bool,
     pub end: Option<Exit>,
+    pub next_episode: Option<u8>,
     exit_choice: Exit,
     continuing: bool,
 }
@@ -118,6 +120,7 @@ impl Default for GameControl {
             continue_block: 0,
             special_end: false,
             end: None,
+            next_episode: None,
             exit_choice: Exit::ItemSelect,
             continuing: false,
         }

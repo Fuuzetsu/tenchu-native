@@ -1,4 +1,6 @@
 use super::*;
+#[path = "world/progression.rs"]
+mod progression;
 use tenchu_kurenai::{
     items::Rack,
     world::{Phase, World},

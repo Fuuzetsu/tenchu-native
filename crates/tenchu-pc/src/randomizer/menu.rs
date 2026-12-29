@@ -136,9 +136,9 @@ impl Editor {
                     ui.weak("Each RFD mission starts from a fresh copy of the game. Open F7 to retry, advance or resume your previous session.");
                 }
                 if catalog.is_some_and(|c| c.source == Source::Kurenai) {
-                    ui.weak("Each roll opens a temporary solo All Missions game. End randomizer restores your previous game.");
+                    ui.weak("Each roll starts an All Missions game with your F6 player setting. End randomizer restores your previous game.");
                 }
-                if active.is_some() && catalog.is_some_and(|c| !c.source.native_patrols()) {
+                if active.is_some() && catalog.is_some_and(|c| !c.source.darkness()) {
                     ui.weak("Host a room in F1 → General → Network multiplayer to play this roll together.");
                 }
                 if catalog.is_some_and(|c| c.source == Source::Tenchu2) {
@@ -1025,6 +1025,20 @@ fn stage_name(catalog: &Catalog, id: usize) -> String {
     )
 }
 
+fn starting_items(ui: &mut Ui, source: Source, items: &[u8]) {
+    for (i, &count) in items.iter().enumerate().filter(|(_, n)| **n != 0) {
+        ui.label(format!(
+            "{} × {}",
+            source.item_names()[i],
+            if count == 255 {
+                "unlimited".into()
+            } else {
+                count.to_string()
+            }
+        ));
+    }
+}
+
 fn preview(ui: &mut Ui, run: &Run, catalog: &Catalog) {
     match run.plan(catalog) {
         Ok(plan) => {
@@ -1083,16 +1097,24 @@ fn preview(ui: &mut Ui, run: &Run, catalog: &Catalog) {
             } else {
                 ui.label("Starting equipment");
             }
-            for (i, &count) in plan.inventory.iter().enumerate().filter(|(_, n)| **n != 0) {
-                ui.label(format!(
-                    "{} × {}",
-                    catalog.source.item_names()[i],
-                    if count == 255 {
-                        "unlimited".into()
-                    } else {
-                        count.to_string()
-                    }
-                ));
+            starting_items(ui, catalog.source, &plan.inventory);
+            if catalog.source == Source::Kurenai {
+                let partner = 1 - plan.character;
+                let costume = run.kurenai_costume(partner);
+                ui.collapsing(
+                    format!(
+                        "Co-op partner · {} · {}",
+                        catalog.source.heroes()[partner as usize],
+                        kurenai::OUTFITS[costume as usize]
+                    ),
+                    |ui| {
+                        starting_items(
+                            ui,
+                            catalog.source,
+                            &run.starting_items(catalog.source, plan.mission, partner),
+                        );
+                    },
+                );
             }
             ui.separator();
             let count = run.document.enemies(catalog).len();

@@ -25,7 +25,7 @@ endings and the mission editor. Japanese Tenchu 2 has its own native
 campaign. See [supported features and remaining limits](docs/tenchu2-native.md).
 
 [Network multiplayer](docs/network-multiplayer.md) supports shared missions
-and arena modes in Gaisen and two-player rooms in Tenchu 2 and RFD.
+and arena modes in Gaisen and two-player rooms in Tenchu 2, RFD and Kurenai.
 Each player has their own camera. Gaisen rooms support more than two
 players across desktop, Android and browser clients.
 

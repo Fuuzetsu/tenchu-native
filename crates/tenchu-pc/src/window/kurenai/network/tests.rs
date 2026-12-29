@@ -26,7 +26,26 @@ fn session(episode: u8, players: Players) -> Result<Session> {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_network_sessions_agree_and_restore_offline_campaigns() -> Result<()> {
+    play_pair(false)
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_network_shared_seed_advances_and_restores() -> Result<()> {
+    play_pair(true)
+}
+
+fn play_pair(seeded: bool) -> Result<()> {
+    use crate::randomizer::{Document, Range, Run, Source};
     let mut games = [session(3, Players::Keyboard)?, session(7, Players::Solo)?];
+    if seeded {
+        let mut run = Run::new(Document::for_source(Source::Kurenai));
+        run.document.seed = "jp-kurenai-room".into();
+        run.document.rules.health = Some(Range::new(145, 145));
+        run.document.rules.random_facing = true;
+        let host = &mut games[0].campaign;
+        *host = host.for_challenge(run.kurenai(&host.randomizer_catalog()?)?)?;
+    }
     games[0].paused = true;
     games[1].settings.retro = !games[0].settings.retro;
     let offline = games
@@ -34,6 +53,11 @@ fn kurenai_disc_network_sessions_agree_and_restore_offline_campaigns() -> Result
         .map(|s| checksum(&s.campaign, &s.pads).unwrap());
     let config = Configuration {
         players: 2,
+        randomizer: games[0]
+            .campaign
+            .challenge
+            .as_ref()
+            .map(|c| c.run.clone().into()),
         delay: 4,
         options: crate::session::Options {
             mission: 1,
@@ -67,7 +91,11 @@ fn kurenai_disc_network_sessions_agree_and_restore_offline_campaigns() -> Result
             .as_ref()
             .unwrap()
             .epoch;
-        games[0].room_action(Event::Retry);
+        games[0].room_action(if seeded && round != 0 {
+            Event::Next
+        } else {
+            Event::Retry
+        });
         let deadline = Instant::now() + Duration::from_secs(35);
         loop {
             let mut ready = true;
@@ -94,10 +122,21 @@ fn kurenai_disc_network_sessions_agree_and_restore_offline_campaigns() -> Result
                     assert_eq!(s.network_view(), Some(slot));
                     assert!(s.campaign.world().unwrap().partner.is_some());
                     let request = s.campaign.quick_request();
-                    assert_eq!(
-                        (request.episode, request.difficulty, request.layout),
-                        (0, 2, 1)
-                    );
+                    if seeded {
+                        let seed = s.campaign.challenge.as_ref().unwrap();
+                        assert_eq!(seed.run.round, round as u32);
+                        assert_eq!(request, seed.request);
+                        let w = s.campaign.world().unwrap();
+                        let p = w.partner.as_deref().unwrap();
+                        assert_eq!(w.player.actor.maximum_life, 145.);
+                        assert_eq!(p.player.actor.maximum_life, 145.);
+                        assert_eq!(p.data.definition.hero, request.hero.other());
+                    } else {
+                        assert_eq!(
+                            (request.episode, request.difficulty, request.layout),
+                            (0, 2, 1)
+                        );
+                    }
                 }
             }
             if ready {

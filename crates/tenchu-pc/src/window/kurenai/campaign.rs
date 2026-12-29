@@ -212,7 +212,7 @@ impl Campaign {
     ) -> Result<Box<World>> {
         let mut world = loading::world(&self.assets, self.random, request, loadout, save, coop)?;
         if let Some(seed) = &self.challenge {
-            if seed.request != request || coop {
+            if seed.request != request || coop != self.coop {
                 return Err("The mission does not match the active Kurenai seed.".into());
             }
             seed.apply(&mut world)?;

@@ -33,8 +33,11 @@ impl Title {
         }
         if let Some(run) = &configuration.randomizer {
             run.document.validate_format()?;
-            if self != Self::Tenchu2 || run.document.source()? != crate::randomizer::Source::Tenchu2
-            {
+            use crate::randomizer::Source;
+            if !matches!(
+                (self, run.document.source()?),
+                (Self::Tenchu2, Source::Tenchu2) | (Self::Kurenai, Source::Kurenai)
+            ) {
                 return Err("The randomizer must match the room's game".into());
             }
         }

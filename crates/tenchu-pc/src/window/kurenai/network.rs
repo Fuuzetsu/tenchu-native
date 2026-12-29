@@ -67,6 +67,11 @@ impl Session {
     pub(super) fn open_room(&mut self) {
         self.panel.open = false;
         let mut room = Multiplayer::two_player(Title::Kurenai, &self.settings);
+        room.configuration.randomizer = self
+            .campaign
+            .challenge
+            .as_ref()
+            .map(|c| c.run.clone().into());
         room.missions = (0..18)
             .map(|episode| {
                 let hero = Hero::for_episode(episode).unwrap();
@@ -130,7 +135,13 @@ impl Session {
     fn network_tick(&mut self, elapsed: Duration) -> Result<()> {
         let open = self.multiplayer.open;
         if let Some((room, slot)) = self.multiplayer.poll_pair(|config, slot| {
-            let room = self.campaign.for_network(request(&config)?)?;
+            let request = request(&config)?;
+            let room = if let Some(run) = &config.randomizer {
+                let plan = run.kurenai(&self.campaign.randomizer_catalog()?)?;
+                self.campaign.challenge_with_players(plan, true)?
+            } else {
+                self.campaign.for_network(request)?
+            };
             let digest = checksum(&room, &Pads::default())?;
             Ok(((room, slot), digest))
         })? {

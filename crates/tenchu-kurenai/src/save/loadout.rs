@@ -63,7 +63,7 @@ impl Save {
 }
 
 impl Loadout {
-    pub(crate) fn add_partner(&mut self, other: &Self) {
+    pub fn add_partner(&mut self, other: &Self) {
         debug_assert_eq!(other.hero, self.hero.other());
         self.partner = Some(Box::new(PartnerItems {
             rack: other.rack.clone(),

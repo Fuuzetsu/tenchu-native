@@ -26,9 +26,10 @@ Empty pools and contradictory rules produce an explanation before launch.
 
 With Kurenai open, press **F7** or choose **F1 → General → Randomizer**.
 Pick a seed and rules, then check **Preview**. Starting a roll suspends your
-current game, including local co-op and rewind. Each attempt starts a solo
-**All Missions** episode with a fresh in-memory save. The normal campaign
-and its inventory stay on hold.
+current game, including local co-op and rewind. Each attempt starts an
+**All Missions** episode with a fresh in-memory save and the current
+player count. For two players, choose a co-op setup in F6 before starting
+a roll. The normal campaign and its inventory stay on hold.
 
 - Choose one of the 18 episode variants across the 12 missions, draw a
   random one, or shuffle all allowed variants into a tour. A tour visits each
@@ -52,9 +53,20 @@ and its inventory stay on hold.
 
 Use **F7** to retry, move to **Next roll**, or choose **End randomizer**
 to resume the suspended game. Leaving gameplay brings the editor back.
-Closing it at that point also resumes the suspended game. Leave a network
-room before starting a roll, and end the run before switching campaigns
-or entering a room. Kurenai seeds use only the Kurenai disc.
+Closing it at that point also resumes the suspended game. End the run
+before switching campaigns. Kurenai seeds use only the Kurenai disc.
+
+In co-op the lead follows the solo roll and the other player takes the
+second hero. Both use the same health roll. Each gets a bag from the
+same item order, skipping supplies their hero cannot use. The partner
+uses an allowed outfit, or the original outfit if all their outfits
+were excluded. Expand **Co-op partner** in **Preview** to see the outfit
+and supplies. Use the same player count when resuming a practice state.
+
+To play over the network, start the roll first, then host through
+**F1 → General → Network multiplayer**. Use **Next roll together** in the
+room. Leaving the room restores your offline roll. See
+[randomized co-op](network-multiplayer.md#randomized-co-op).
 
 **Share seed** exports the version-one `tenchu-kurenai-jp-randomizer`
 document with its roll number. Setup and the latest run are kept in

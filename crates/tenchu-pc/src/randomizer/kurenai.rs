@@ -113,6 +113,10 @@ impl Document {
 impl Run {
     pub(crate) fn kurenai_costume(&self, hero: i16) -> u8 {
         let pool: Vec<_> = self.document.rules.costumes(hero).collect();
+        // The partner is fixed even when the roll allows only one lead.
+        if pool.is_empty() {
+            return 0;
+        }
         pool[self
             .document
             .random(self.round, "costume", 0)

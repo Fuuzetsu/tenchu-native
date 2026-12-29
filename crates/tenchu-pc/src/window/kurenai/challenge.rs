@@ -75,15 +75,18 @@ impl Campaign {
         })
     }
 
-    pub(in crate::window::kurenai) fn for_challenge(&self, seed: Challenge) -> Result<Self> {
-        let mut game = Self::with_disc(Arc::clone(&self.assets), Storage::volatile(), None, false)?;
-        let request = seed.request;
-        game.save.game.characters[request.hero as usize].selected_costume = i32::from(seed.costume);
-        let mut loadout = game.save.loadout(request.hero);
+    fn challenge_loadout(
+        &mut self,
+        hero: Hero,
+        costume: u8,
+        supplies: &[u8],
+    ) -> Result<super::Loadout> {
+        self.save.game.characters[hero as usize].selected_costume = i32::from(costume);
+        let mut loadout = self.save.loadout(hero);
         // Slot zero holds the permanent hook. The game's extra slot remains
         // available for ordinary pickups, just as after item selection.
         let mut slots = loadout.chosen[1..].iter_mut();
-        for (id, &count) in seed.plan.inventory.iter().enumerate().skip(1) {
+        for (id, &count) in supplies.iter().enumerate().skip(1) {
             if count != 0 {
                 let slot = slots.next().ok_or("Too many Kurenai challenge items.")?;
                 *slot = Stack {
@@ -91,6 +94,31 @@ impl Campaign {
                     count,
                 };
             }
+        }
+        Ok(loadout)
+    }
+
+    pub(in crate::window::kurenai) fn for_challenge(&self, seed: Challenge) -> Result<Self> {
+        self.challenge_with_players(seed, self.coop)
+    }
+
+    pub(in crate::window::kurenai) fn challenge_with_players(
+        &self,
+        seed: Challenge,
+        coop: bool,
+    ) -> Result<Self> {
+        let mut game = Self::with_disc(Arc::clone(&self.assets), Storage::volatile(), None, coop)?;
+        let request = seed.request;
+        let mut loadout =
+            game.challenge_loadout(request.hero, seed.costume, &seed.plan.inventory)?;
+        if coop {
+            let hero = request.hero.other();
+            let supplies = seed
+                .run
+                .starting_items(Source::Kurenai, seed.plan.mission, hero as i16);
+            let other =
+                game.challenge_loadout(hero, seed.run.kurenai_costume(hero as i16), &supplies)?;
+            loadout.add_partner(&other);
         }
         game.random.add_seed(seed.plan.seed as i32);
         game.challenge = Some(Box::new(seed));

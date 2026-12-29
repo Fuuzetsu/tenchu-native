@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai local and network F7 co-op (2026-12-30)
+
+Native extension to the earlier randomizer, room protocol and Kurenai
+challenge setup. Use the same version-one roll and original protagonist
+choice. Each bag uses the same random domains and per-hero compatibility
+filter from randomizer/generate.rs. Both players get the roll's health,
+their own costume selection, independent bags and the same stage and
+patrol decisions. Local parties retain the F6 controls. Network play
+builds a new volatile pair, checks the initial world through the existing
+room checksum and uses the same retry and next-roll messages as T2.
+
 ## Kurenai room loading, pause audio and preview banks (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/system/frame.c,

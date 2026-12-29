@@ -561,11 +561,8 @@ impl Session {
             Edit::Benchmark => self.open_benchmarks()?,
             Edit::Change(ReloadAssets, _) => self.reload_artwork(),
             Edit::Randomizer | Edit::Change(Randomizer, _) => self.toggle_randomizer()?,
-            Edit::Multiplayer | Edit::Campaign(_) if self.randomizer.active() => {
-                return Err(
-                    "End the practice run before opening a network room or switching campaigns."
-                        .into(),
-                );
+            Edit::Campaign(_) if self.randomizer.active() => {
+                return Err("End the practice run before switching campaigns.".into());
             }
             Edit::Multiplayer => self.open_room(),
             Edit::CombatSound(event) => self.audio_action(event),

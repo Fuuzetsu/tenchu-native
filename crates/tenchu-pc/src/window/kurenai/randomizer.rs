@@ -109,7 +109,8 @@ impl Session {
         self.randomizer.finished = false;
         setup.editor.notice.clear();
         setup.editor.started(&run);
-        self.controls.reserve_keyboard(false);
+        self.controls
+            .reserve_keyboard(self.campaign.coop && self.controls.keyboard_first());
         self.pads = Default::default();
         self.debug = Default::default();
         self.orbit = Default::default();
@@ -258,8 +259,25 @@ mod tests {
         assert_eq!(s.settings.sight_percent, 200);
         assert!(!s.store.path.exists());
         assert!(!s.randomizer.open() && s.randomizer.active());
-        assert!(!s.controls.keyboard_first() && !s.paused);
-        assert!(s.campaign.world().unwrap().partner.is_none());
+        assert!(s.controls.keyboard_first() && !s.paused);
+        let world = s.campaign.world().unwrap();
+        let partner = world.partner.as_deref().unwrap();
+        assert_eq!(partner.player.actor.life, 123.);
+        assert_eq!(
+            partner.data.definition.hero,
+            world.data.definition.hero.other()
+        );
+        let supplies = run.starting_items(
+            Source::Kurenai,
+            world.mission.episode as usize,
+            partner.data.definition.hero as i16,
+        );
+        for (index, &count) in supplies.iter().enumerate().skip(1) {
+            assert_eq!(
+                partner.player.actor.inventory.count(10000 + index as i16),
+                count
+            );
+        }
         assert_eq!(s.campaign.world().unwrap().player.actor.life, 123.);
         assert_eq!(s.rewind.tick, 0);
         assert_eq!(
@@ -272,6 +290,12 @@ mod tests {
             serde_json::to_value(&run).unwrap()
         );
         s.edit(Edit::Multiplayer);
+        assert!(s.multiplayer.open);
+        assert_eq!(
+            s.multiplayer.configuration.randomizer.as_deref(),
+            Some(&run)
+        );
+        s.room_action(crate::window::multiplayer::Event::Close);
         assert!(!s.multiplayer.active());
         let initial = snapshot(&s)?.bytes()?;
         assert!(

@@ -31,6 +31,7 @@ pub(in crate::window::kurenai) struct Checkpoint {
 impl Campaign {
     fn state_signature(&self) -> std::borrow::Cow<'static, str> {
         match &self.challenge {
+            Some(seed) if self.coop => format!("{SIGNATURE}/coop/{}", seed.seed_digest).into(),
             Some(seed) => format!("{SIGNATURE}/{}", seed.seed_digest).into(),
             None => SIGNATURE.into(),
         }

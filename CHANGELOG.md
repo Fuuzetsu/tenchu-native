@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai supports local and network co-op in F7. Preview the
+  partner’s outfit and supplies, then host a room from the active
+  roll to play together. Leaving restores the offline run.
+- Room transitions in Kurenai no longer mute the soundtrack or
+  play a pause sound. Gallery scenes retain the correct voice bank.
 - Kurenai adds **Quick shuriken evasion** and **Strict corpse
   visibility** to the optional guard settings in F1.
 - Kurenai now waits for voice banks when opening and closing

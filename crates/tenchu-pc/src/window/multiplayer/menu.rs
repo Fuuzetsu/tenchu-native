@@ -175,7 +175,7 @@ impl Multiplayer {
                         if ui.button("Leave room").clicked() { event = Some(Event::Leave); }
                     });
                 } else {
-                    if matches!(self.title,Title::Gaisen | Title::Tenchu2) {
+                    if matches!(self.title,Title::Gaisen | Title::Tenchu2 | Title::Kurenai) {
                         ui.weak("Hosting from an active F7 run shares its seed and roll. End the run first for a standard room.");
                     }
                     if let Some(connect) = self.connect_panel(ui, &mut clipboard) {

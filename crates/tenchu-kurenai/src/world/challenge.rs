@@ -43,19 +43,21 @@ impl World {
         patrol: impl Fn(usize, &[u8]) -> Patrol,
         pickup: impl Fn(usize) -> Option<u8>,
     ) -> Result<()> {
-        if self.phase != Phase::Player
-            || self.mission.mode != GameMode::AllMissions
-            || self.partner.is_some()
-        {
-            return Err("Kurenai challenge rules require a new solo All Missions game.".into());
+        if self.phase != Phase::Player || self.mission.mode != GameMode::AllMissions {
+            return Err("Kurenai challenge rules require a new All Missions game.".into());
         }
         if let Some(hp) = health {
-            let player = &mut self.player.actor;
             let hp = f32::from(hp.clamp(1, 999));
-            player.maximum_life = hp;
-            player.life = hp;
-            player.previous_life = hp;
-            self.display.hud.reset_life(hp);
+            let apply = |actor: &mut crate::character::Character, hud: &mut crate::hud::Hud| {
+                actor.maximum_life = hp;
+                actor.life = hp;
+                actor.previous_life = hp;
+                hud.reset_life(hp);
+            };
+            apply(&mut self.player.actor, &mut self.display.hud);
+            if let Some(p) = self.partner.as_deref_mut() {
+                apply(&mut p.player.actor, &mut p.hud);
+            }
         }
         let layout = &mut self.roster.layout;
         let eligible =

@@ -79,15 +79,15 @@ connects outward to the relay. Use a private room code and trusted players.
 ## Randomized co-op
 
 1. On each machine, connect the same game discs in F6, including the same
-   editions for imported maps and guards. Open Gaisen or native Japanese T2
-   on every machine.
+   editions for imported maps and guards. Open the same game on each
+   device. Gaisen, Japanese T2 and Japanese Kurenai support shared rolls.
 2. The host starts a [randomizer run](randomizer.md#choose-games-for-each-pool)
    in F7 and creates a room through **F1 → General → Network multiplayer**.
    Guests join normally. The room shows the seed, roll number and fingerprint.
 3. Start together. Each device rebuilds the roll locally and checks the
    starting state with the other players. The room shares rules, seed and
    exclusions. Disc data and offline saves stay on each device.
-4. Use **Retry mission together** (T1) or **Restart together** (T2) to replay
+4. Use **Retry mission together** (T1) or **Restart together** (T2 or Kurenai) to replay
    the same start. **Next roll together** advances the shared roll, including
    on imported maps with no mission ending. Leaving restores the offline game.
 
@@ -102,6 +102,11 @@ Both players need the Japanese SLPS-25384 disc. Choose an episode from
 hero, pause menu and story choices. Player two controls the other hero.
 Each device shows its own camera during gameplay. Story scenes use one
 camera for both players.
+
+Host from [an active F7 run](randomizer.md#kurenai-on-the-japanese-ps2-disc)
+to share a seeded episode. Player one gets the rolled hero. Player two
+takes the other hero with a separate bag. Guests can join directly from
+the game without importing a seed.
 
 Kurenai waits for confirmed controls and shares the host’s timer samples
 so both machines make the same random draws. The default input delay is

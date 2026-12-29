@@ -63,46 +63,10 @@ impl Run {
         })
     }
 
-    pub fn plan(&self, catalog: &Catalog) -> Result<Plan> {
+    pub(crate) fn starting_items(&self, source: Source, mission: usize, character: i16) -> Vec<u8> {
         let document = &self.document;
-        document.validate(catalog)?;
-        let source = catalog.source;
         let rules = &document.rules;
         let random = |domain| document.random(self.round, domain, 0);
-        let mut stages: Vec<_> = catalog
-            .stages
-            .iter()
-            .filter(|s| document.sources.stage(source, s.0) && rules.allows_stage(source, s.0))
-            .map(|s| s.0)
-            .collect();
-        let mission = match rules.stages {
-            Stages::Chosen => rules.mission,
-            Stages::Random => stages[random("stage").index(stages.len())],
-            Stages::Tour => {
-                document
-                    .random(self.round / stages.len() as u32, "tour", 0)
-                    .shuffle(&mut stages);
-                stages[self.round as usize % stages.len()]
-            }
-        };
-        let protagonists: Vec<_> = rules.heroes(source, mission).collect();
-        let character = if rules.player == Player::Chosen || protagonists.is_empty() {
-            rules.character
-        } else {
-            protagonists[random("protagonist").index(protagonists.len())]
-        };
-        let player_model = if rules.player == Player::Models {
-            let choices = rules.player_pool.choices(catalog);
-            Some(
-                choices[random("player-model").index(choices.len())]
-                    .id
-                    .clone(),
-            )
-        } else if source == Source::Tenchu2 {
-            Some(source.hero_model(character))
-        } else {
-            None
-        };
         let mut inventory = vec![0; source.item_names().len()];
         if rules.equipment {
             let mut choices: Vec<_> = document
@@ -151,6 +115,50 @@ impl Run {
         if rules.keep_grapple {
             inventory[0] = 255;
         }
+        inventory
+    }
+
+    pub fn plan(&self, catalog: &Catalog) -> Result<Plan> {
+        let document = &self.document;
+        document.validate(catalog)?;
+        let source = catalog.source;
+        let rules = &document.rules;
+        let random = |domain| document.random(self.round, domain, 0);
+        let mut stages: Vec<_> = catalog
+            .stages
+            .iter()
+            .filter(|s| document.sources.stage(source, s.0) && rules.allows_stage(source, s.0))
+            .map(|s| s.0)
+            .collect();
+        let mission = match rules.stages {
+            Stages::Chosen => rules.mission,
+            Stages::Random => stages[random("stage").index(stages.len())],
+            Stages::Tour => {
+                document
+                    .random(self.round / stages.len() as u32, "tour", 0)
+                    .shuffle(&mut stages);
+                stages[self.round as usize % stages.len()]
+            }
+        };
+        let protagonists: Vec<_> = rules.heroes(source, mission).collect();
+        let character = if rules.player == Player::Chosen || protagonists.is_empty() {
+            rules.character
+        } else {
+            protagonists[random("protagonist").index(protagonists.len())]
+        };
+        let player_model = if rules.player == Player::Models {
+            let choices = rules.player_pool.choices(catalog);
+            Some(
+                choices[random("player-model").index(choices.len())]
+                    .id
+                    .clone(),
+            )
+        } else if source == Source::Tenchu2 {
+            Some(source.hero_model(character))
+        } else {
+            None
+        };
+        let inventory = self.starting_items(source, mission, character);
         Ok(Plan {
             mission,
             character,

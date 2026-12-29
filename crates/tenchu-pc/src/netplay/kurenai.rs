@@ -274,6 +274,21 @@ mod tests {
                 Title::Kurenai.validate(&config)?;
             }
         }
+        use crate::randomizer::{Document, Run, Source};
+        for (source, valid) in [
+            (Source::Kurenai, true),
+            (Source::Gaisen, false),
+            (Source::Tenchu2, false),
+        ] {
+            config.randomizer = Some(Run::new(Document::for_source(source)).into());
+            assert_eq!(Title::Kurenai.validate(&config).is_ok(), valid);
+            let encoded = crate::netplay::protocol::encode(&config)?;
+            assert_eq!(
+                crate::netplay::protocol::decode::<Configuration>(&encoded)?,
+                config
+            );
+        }
+        config.randomizer = None;
         for (mission, layout, count) in [(0, 1, 2), (19, 2, 2), (1, 0, 2), (1, 4, 2), (1, 1, 3)] {
             config.options.mission = mission;
             config.options.layout = layout;

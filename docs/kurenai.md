@@ -156,6 +156,7 @@ Both players need matching builds and their own Japanese disc. Open
 **F1 → General → Network multiplayer** to host or join a room. The host
 chooses the story episode, layout and difficulty. Each player gets a
 full-screen camera and uses the local player-one bindings.
+To share an F7 roll, [start the roll before hosting](network-multiplayer.md#randomized-co-op).
 
 Player one controls the in-game pause menu and story decisions. F1 opens
 the room panel during play. The game keeps running while the panel is
@@ -171,7 +172,7 @@ not overwrite campaign saves.
 | F2 | Toggle free camera. Drag to look, use WASD and E or Q to fly |
 | F3, F4 | Pause or resume the simulation, advance one tick |
 | F6 | Quick launch, retry or return to title |
-| F7 | [Start or manage a seeded solo run](randomizer.md#kurenai-on-the-japanese-ps2-disc) |
+| F7 | [Start or manage a seeded solo or co-op run](randomizer.md#kurenai-on-the-japanese-ps2-disc) |
 | F8 | Compare original graphics |
 | F9, F10 | Save a screenshot, toggle photo mode |
 | F11, F12 | Save or load the selected state slot |

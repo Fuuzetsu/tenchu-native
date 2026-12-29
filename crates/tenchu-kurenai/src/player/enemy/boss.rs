@@ -54,3 +54,98 @@ impl Actor {
         Ok(())
     }
 }
+
+impl Actor {
+    pub(super) fn hold_player(
+        &mut self,
+        roster: &super::Roster,
+        data: &Resources,
+        player: &Actor,
+        m: &mut Mission,
+    ) -> Result<()> {
+        let id = self
+            .actor
+            .damage
+            .target
+            .ok_or("Missing Kurenai hold target")?;
+        let partner = roster
+            .actor(Some(id), player)
+            .ok_or("Missing Kurenai hold partner")?;
+        let end = partner.actor.action != 0x43;
+        if self.actor.step == 0 {
+            self.actor.think(11);
+            if partner.actor.step == 0 {
+                return Ok(());
+            }
+            self.actor.step = 1;
+        }
+        if matches!(self.actor.step, 2 | 3) && m.primary_pressed != 0 {
+            self.actor.hold_frames = self.actor.hold_frames.wrapping_sub(4);
+        }
+        let step = self.actor.step;
+        match step {
+            1 => {
+                m.hit_events.push(HitEvent::Communication {
+                    sender: self.actor.id,
+                    kind: 11,
+                    frames: 120,
+                });
+                self.camera_action = 0;
+                self.model.hold(true);
+                self.align_throw(m, id, false)?;
+                self.actor.begin_pair(m, id);
+                self.actor.flags |= 0x40;
+                self.change_motion(data, 166, 0)?;
+                self.actor.hold_partner = (0..roster.slot_count())
+                    .rev()
+                    .filter_map(|slot| roster.get(slot))
+                    .find(|e| e.unit.actor.definition == 7)
+                    .map(|e| e.unit.actor.id);
+                self.actor.hold_frames = 300;
+                self.actor.step = 2;
+            }
+            2 => {
+                if partner.actor.action == 0x48 {
+                    self.actor.change_action(0x49);
+                } else if end {
+                    self.neutral_motion(data, 4, 4)?;
+                } else if self.motion_end() {
+                    self.actor.end_pair(m, false);
+                    self.actor.position = partner.model.translation;
+                    self.model.set_position(self.actor.position);
+                    self.change_motion(data, 170, 0)?;
+                    self.model.hold(false);
+                    self.actor.step = 3;
+                }
+            }
+            3 => {
+                self.actor.hold_frames = self.actor.hold_frames.wrapping_sub(1);
+                if self.actor.hold_frames < 0 || end {
+                    self.change_motion(data, 172, 0)?;
+                    self.model.hold(true);
+                    self.actor.step = 4;
+                } else {
+                    let ally = roster
+                        .actor(self.actor.hold_partner, player)
+                        .ok_or("Missing BS05 during Kurenai BS04 hold")?;
+                    if self.actor.target.is_some() {
+                        let d = self.actor.position - ally.actor.position;
+                        let angle = crate::math::wrap(
+                            crate::math::wrap(d.x.atan2(d.z)) - self.actor.rotation.y,
+                        );
+                        let max = data.character(&self.actor).turn;
+                        self.turn(angle.clamp(-max, max));
+                    }
+                    m.hit_events.push(HitEvent::Communication {
+                        sender: self.actor.id,
+                        kind: 14,
+                        frames: 10,
+                    });
+                }
+            }
+            4 if self.motion_end() => self.neutral_motion(data, 4, 4)?,
+            _ => (),
+        }
+        Ok(())
+    }
+}

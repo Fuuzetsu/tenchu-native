@@ -59,7 +59,7 @@ impl Character {
         ground: &Ground,
         translation: Vec3,
         m: &mut Mission,
-        camera: &mut u8,
+        camera: &mut u16,
     ) -> bool {
         let Some(id) = self.offset_partner else {
             return false;

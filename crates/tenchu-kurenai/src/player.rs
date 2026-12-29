@@ -258,7 +258,7 @@ pub struct Actor {
     pub reticle: Option<bool>,
     pub move_direction: f32,
     pub camera_dummy_height: Option<f32>,
-    pub camera_action: u8,
+    pub camera_action: u16,
     pub events: Vec<Event>,
     pub effects: Vec<Effect>,
     pub sounds: Vec<u16>,
@@ -604,6 +604,7 @@ impl Player {
         control.game_flags |= mission.game.flags;
         control.cutscene_status |= mission.game.cutscene_status;
         if control.port == 0 {
+            mission.primary_pressed = port.analog.pressed;
             mission.items.eye = control.view.eye;
             mission.items.aim = control.view.target - control.view.eye;
         }

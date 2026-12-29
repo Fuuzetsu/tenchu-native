@@ -1,7 +1,12 @@
 use super::{FallEnd, Mission, Player, Resources, Result, Stage, wrap};
 
 impl Player {
-    pub(super) fn align_throw(&mut self, m: &Mission, id: usize, reverse: bool) -> Result<()> {
+    pub(in crate::player) fn align_throw(
+        &mut self,
+        m: &Mission,
+        id: usize,
+        reverse: bool,
+    ) -> Result<()> {
         let pose = m
             .combat
             .poses
@@ -250,6 +255,9 @@ impl Player {
             .damage
             .target_motions
             .ok_or("Missing Kurenai throw motion table")?;
+        if (action, definition) == (0x47, 6) {
+            return self.held_by_boss(data, m, id, timer);
+        }
         if matches!(definition, 2 | 6 | 7) || (action, definition) == (0x47, 5) {
             return self.boss_receiver(data, stage, m, timer, (action, definition), id);
         }

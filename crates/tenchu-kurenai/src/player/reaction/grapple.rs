@@ -9,6 +9,7 @@ use crate::{
 mod attacker;
 mod boss;
 mod guard;
+mod hold;
 mod receiver;
 
 impl Player {

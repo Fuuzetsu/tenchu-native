@@ -69,6 +69,9 @@ pub struct Character {
     pub grab_recovery: Option<GrabRecovery>,
     pub paired_motion: u8,
     pub clash_frames: i16,
+    pub hold_partner: Option<usize>,
+    pub hold_frames: i16,
+    pub hold_presses: i16,
     pub paired_combo: bool,
     pub behavior_state: u16,
     pub behavior_step: i16,
@@ -189,7 +192,7 @@ impl Character {
         actor: Option<(
             &mut crate::motion::Model,
             &mut crate::mission::Mission,
-            &mut u8,
+            &mut u16,
         )>,
     ) {
         self.action_flags &= !1;

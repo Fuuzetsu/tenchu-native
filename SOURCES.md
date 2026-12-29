@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai paired BS04 hold (2026-12-29)
+
+Reference tenchu-kurenai-decomp 8ba3a03, src/character/bs04_hold.c,
+boss_offsets.c, enemy_look_angle.c, enemy_master_flags.c,
+enemy_damage_helpers.c, damage_hit.c, src/math/distance.c,
+src/motion/game.c, src/pad/update.c and include/game_character.h.
+Rust uses the fresh analog-inclusive pad bits before command remapping,
+follows the last BS05 slot, preserves the full camera action field and
+propagates hit animation changes between actors. Tests exercise timed and
+shortened release and damage by the second boss.
+
 ## Kurenai boss throws and strike counters (2026-12-29)
 
 Reference tenchu-kurenai-decomp 8ba3a03 src/character/boss_offset_start.c,

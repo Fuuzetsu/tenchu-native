@@ -33,8 +33,8 @@ impl WallPose {
     fn idle(&self) -> i32 {
         0x86 + self.style as i32
     }
-    fn mode(&self) -> u8 {
-        8 + self.style as u8
+    fn mode(&self) -> u16 {
+        8 + self.style as u16
     }
     fn side(&self, index: usize) -> usize {
         if self.style == 2 { 1 - index } else { index }

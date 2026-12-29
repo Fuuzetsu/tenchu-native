@@ -64,7 +64,7 @@ impl Player {
     }
 
     pub(super) fn ceiling_launch(&mut self, camera: u8) {
-        self.camera_action = camera;
+        self.camera_action = camera.into();
         self.launched(true, 10.0, 0.0, 0.0);
         self.air.initial_speed = -6.0;
         self.model.hold(true);

@@ -407,3 +407,105 @@ fn kurenai_disc_boss_throws() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_boss_hold() {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut stage = assets.stage(0).unwrap();
+    stage.start.yaw = 0.;
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    for mode in 0..3 {
+        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 6, 1, -60.);
+        let row = &mut roster.layout.placements[2];
+        row.selector = 7;
+        row.guard_mode = 6;
+        row.position = (p.actor.position + glam::Vec3::X * 600.).extend(1.).into();
+        data.load_enemies(&assets, &roster.layout).unwrap();
+        let slot = roster.add(2, &mut m, &mut || 0).unwrap().unwrap();
+        for _ in 0..2 {
+            roster
+                .initialize(&data, &stage, &mut m, |_| true, &mut || 0)
+                .unwrap();
+        }
+        m.master.precaution = 17;
+        m.pending_precaution = 17;
+        m.enemy_control = 1;
+        roster
+            .get(1)
+            .unwrap()
+            .unit
+            .actor
+            .update_contact(&mut m.combat, false);
+        data.rates.level[1].offset_reversal = 1.;
+        data.rates.episode[0].offset_reversal = 100.;
+        start(&data, &stage, &mut p, &mut m, &mut roster, 0);
+        roster.get_mut(1).unwrap().unit.actor.alternate_grab = true;
+        p.actor.alternate_grab = true;
+        let mut port = Port::default();
+        let release = if mode == 1 { 188 } else { 376 };
+        for tick in 0..=release + 69 {
+            m.combat.contacts(0);
+            m.hit_events.clear();
+            if tick == 180 && mode == 2 {
+                let ally = &mut roster.get_mut(slot).unwrap().unit.actor;
+                ally.strike.id = 77;
+                ally.strike.flags = 1;
+                ally.strike.damage = 10.;
+                ally.update_contact(&mut m.combat, false);
+                let target = m.combat.players[0].as_mut().unwrap();
+                target.hit_confirmed = 1;
+                target.last_hit = Some(ally.id);
+            }
+            let buttons = if mode == 1 && tick <= release && tick % 4 < 2 {
+                CIRCLE
+            } else {
+                0
+            };
+            port.update(Pad {
+                buttons,
+                ..Default::default()
+            });
+            p.tick(&data, &stage, &port, Default::default(), &mut m, &mut || 0)
+                .unwrap();
+            roster.apply_responses(&data, &mut m, 0).unwrap();
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            let c = &roster.get(1).unwrap().unit.actor;
+            let motions = (p.actor.motion, c.motion);
+            match tick {
+                0 => {
+                    assert_eq!(motions, (167, 166));
+                    assert_eq!(
+                        c.hold_partner,
+                        Some(roster.get(slot).unwrap().unit.actor.id)
+                    );
+                    assert_eq!(
+                        (m.master.communication, m.master.communication_frames),
+                        (11, 120)
+                    );
+                }
+                75 => {
+                    assert_eq!(motions, (171, 170));
+                    assert_eq!(c.hold_frames, if mode == 1 { 228 } else { 300 });
+                    assert_eq!(p.camera_action, 0x8000);
+                }
+                76 => assert_eq!(
+                    (m.master.communication, m.master.communication_frames),
+                    (14, 10)
+                ),
+                180 if mode == 2 => {
+                    assert_eq!(motions, (169, 168));
+                    assert_eq!(p.actor.life, 93.);
+                }
+                222 if mode == 2 => assert_eq!(motions, (171, 170)),
+                _ if tick == release => assert_eq!((motions, c.hold_frames), ((171, 172), -1)),
+                _ if tick == release + 1 => assert_eq!(motions, (173, 172)),
+                _ if tick == release + 69 => assert_eq!((p.actor.action, c.action), (1, 1)),
+                _ => (),
+            }
+        }
+    }
+}

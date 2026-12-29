@@ -152,6 +152,7 @@ pub enum HitEvent {
     Sound(usize, u16),
     StopSound(u16),
     SimpleEffect(u16),
+    EnemyMotion(usize, i32),
     Communication {
         sender: usize,
         kind: u8,

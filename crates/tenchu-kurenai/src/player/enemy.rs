@@ -90,6 +90,11 @@ impl Roster {
                 && let Some(e) = self.by_id_mut(id)
             {
                 e.unit.react_to(m, response);
+            } else if let HitEvent::EnemyMotion(id, motion) = m.hit_events[i]
+                && let Some(e) = self.by_id_mut(id)
+            {
+                e.unit.change_motion(data, motion, 0)?;
+                e.unit.actor.update_contact(&mut m.combat, false);
             } else if let HitEvent::CancelStealth { actor, multiple } = m.hit_events[i]
                 && let Some(e) = self.by_id_mut(actor)
             {
@@ -224,6 +229,12 @@ impl Enemy {
             }
             0x33 | 0x34 if matches!(a.actor.definition, 16 | 20 | 37) => {
                 self.ranged(roster, data, player, m, timer)?
+            }
+            0x42 | 0x46
+                if a.actor.definition == 6
+                    && (a.actor.alternate_grab || a.actor.action == 0x46) =>
+            {
+                a.hold_player(roster, data, player, m)?
             }
             0x41 if a.actor.life < 1. && matches!(a.actor.damage.target_motions, Some(0 | 1)) => {
                 a.carried(data, m, player, timer)?

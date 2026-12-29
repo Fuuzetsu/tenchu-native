@@ -2086,3 +2086,5 @@ fn kurenai_disc_tail_routes() {
 mod bosses;
 #[path = "enemy_tests/paired.rs"]
 mod paired;
+#[path = "enemy_tests/particles.rs"]
+mod particles;

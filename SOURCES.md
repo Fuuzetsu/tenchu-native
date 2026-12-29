@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai BS04 ground fire (2026-12-29)
+
+Adapted effect 167 from tenchu-kurenai-decomp 8ba3a03
+src/particle/{create_hit,create_bone_task,animation_position,
+animation_delay,animation_special,animation_repeat,animation_end,
+task_set,task_render,task_update,register}.c. Each 239 or 240 task
+owns a separate category 10126 cylinder. Use the first particle's
+visibility to gate the random choice from the full recipe count,
+after updating particle zero and before advancing the others.
+
 ## Kurenai boss sequence particles and sand hit (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/character/sequence_events.c,

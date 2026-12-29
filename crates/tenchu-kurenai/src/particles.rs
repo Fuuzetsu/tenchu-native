@@ -39,6 +39,7 @@ pub struct Task {
     frames: i32,
     bone_index: i32,
     hit_height: f32,
+    delay: u8,
     landed: bool,
 }
 
@@ -94,6 +95,7 @@ impl Effects {
             frames: 0,
             bone_index: -1,
             hit_height: 0.,
+            delay: 0,
             landed: false,
         });
         self.tasks.last_mut().unwrap()
@@ -106,6 +108,7 @@ impl Effects {
             174 => (0x2738, 0x2604a, 15., 10., -20., player),
             270 => (0x2738, 0x2604a, 50., 40., -100., player),
             227 => (10125, 0x22140, 0., 60., 0., task.owner),
+            239 | 240 => (10126, 0x2604a, 8., 0., 0., task.owner),
             _ => unreachable!(),
         };
         let id = 0x3000000 + self.next_id;
@@ -201,9 +204,20 @@ impl Task {
                     self.particles.push(particle);
                 }
                 self.frames = recipe.duration[1];
+                self.delay = match self.kind {
+                    285 | 286 => 16,
+                    287 => 13,
+                    290 => 24,
+                    239 | 240 => 26,
+                    _ => 0,
+                };
                 self.phase = Phase::Play;
             }
             Phase::Play => {
+                self.delay = self.delay.saturating_sub(1);
+                if self.delay != 0 {
+                    return None;
+                }
                 if self.kind == 227 {
                     for i in 0..self.particles.len() {
                         if self.particles[i].delay != 0 {
@@ -222,7 +236,7 @@ impl Task {
                         }
                     }
                 }
-                if self.kind == 236 {
+                if matches!(self.kind, 236 | 284 | 285 | 287) {
                     self.bone_origin(ctx.combat);
                 }
                 let impact = self.animate(ctx, recipe);
@@ -246,7 +260,7 @@ impl Task {
 impl Task {
     fn move_hit(&mut self, ctx: &mut Step) {
         let Some(id) = self.hit else { return };
-        let combat = &mut ctx.combat;
+        let combat = &mut *ctx.combat;
         match self.kind {
             174 => {
                 if let Some(o) = combat.object_mut(Some(id)) {
@@ -266,6 +280,18 @@ impl Task {
                     self.hit_height -= 7.;
                 }
             }
+            239 | 240 => {
+                let selected = ctx
+                    .random
+                    .integer(self.particles.len() as i32, (ctx.timer)())
+                    as usize;
+                let p = &self.particles[selected];
+                if let Some(o) = combat.object_mut(Some(id)) {
+                    o.position = p.position;
+                    o.radius = p.size.x / 2.;
+                }
+                self.hit_height = -30.;
+            }
             270 => (),
             _ => unreachable!(),
         }
@@ -283,7 +309,7 @@ impl Task {
                 continue;
             }
             let active = p.delay == 0
-                && if matches!(recipe.primitive, 24 | 28) {
+                && if matches!(recipe.primitive, 0 | 16 | 24 | 28) {
                     ctx.projection.particle_range(p.position)
                 } else {
                     ctx.projection.billboard(
@@ -296,14 +322,24 @@ impl Task {
                 p.play(self.kind, recipe, ctx.wind);
                 if index == 0 {
                     self.move_hit(ctx);
+                    if self.kind == 285
+                        && recipe.duration[1] - self.particles[0].life <= recipe.count as i32
+                    {
+                        for i in (1..self.particles.len()).rev() {
+                            self.particles[i].position = self.particles[i - 1].position;
+                        }
+                        self.particles[0].position = self.position;
+                    }
                 }
                 let p = &mut self.particles[index];
                 match self.kind {
-                    236 => {
+                    236 | 284 | 287 => {
                         if p.material_ended() {
                             p.setup(ctx, self.kind, self.position, self.rotation, true);
                         }
-                        p.velocity *= 0.95;
+                        if self.kind == 236 {
+                            p.velocity *= 0.95;
+                        }
                     }
                     227 => p.velocity *= 0.95,
                     96 | 97 => p.velocity *= 0.98,
@@ -329,7 +365,7 @@ impl Task {
                         }
                         p.velocity *= 0.95;
                     }
-                    180 => p.velocity *= 0.9,
+                    180 | 239 | 240 | 286 | 290 => p.velocity *= 0.9,
                     269 | 271 => {
                         let (s, c) = sin_cos(0.15);
                         let d = p.position - self.position;
@@ -338,7 +374,7 @@ impl Task {
                     }
                     _ => (),
                 }
-                if matches!(self.kind, 93 | 94 | 99 | 174 | 176 | 177) {
+                if matches!(self.kind, 93 | 94 | 99 | 174 | 176 | 177 | 284 | 286 | 287) {
                     let fraction = p.life as f32 / recipe.duration[0] as f32;
                     if fraction < 0.2 {
                         p.color[3] = (f32::from(p.color[3]) * (fraction / 0.2)) as u8;

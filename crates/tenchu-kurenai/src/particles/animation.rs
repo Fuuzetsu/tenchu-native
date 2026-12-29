@@ -51,7 +51,7 @@ impl Particle {
         }
         self.position = transform(rotation, position.extend(1.)).truncate() + origin;
         self.velocity = transform(rotation, velocity.extend(1.)).truncate();
-        self.acceleration = if matches!(kind, 93 | 94 | 96..=99 | 227 | 236) {
+        self.acceleration = if matches!(kind, 93 | 94 | 96..=99 | 227 | 236 | 290) {
             acceleration
         } else {
             transform(rotation, acceleration.extend(1.)).truncate()
@@ -85,10 +85,10 @@ impl Particle {
             self.life = duration;
             self.uv = r.texture.uv;
             self.picture = ctx.integer(r.texture.pictures);
-            if matches!(kind, 93 | 94 | 99) {
+            if matches!(kind, 93 | 94 | 99 | 239 | 240 | 290) {
                 self.position.y = ctx.ground.height(self.position).y - 1.5;
             }
-            if matches!(kind, 174 | 176 | 177 | 236) {
+            if matches!(kind, 174 | 176 | 177 | 236 | 284 | 287) {
                 self.material_frame = ctx.integer(self.material_duration);
             }
         }

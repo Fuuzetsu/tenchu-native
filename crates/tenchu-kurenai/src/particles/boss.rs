@@ -78,6 +78,19 @@ impl Mission {
                 effects.at_bone(238, owner, model, 23);
                 effects.at_bone(238, owner, model, 26);
             }
+            3 => {
+                for (kind, bone) in [(284, 19), (285, 19), (286, 4), (287, 4), (290, 4)] {
+                    effects.at_bone(kind, owner, model, bone);
+                }
+                for _ in 0..4 {
+                    for kind in [240, 239] {
+                        let layer = effects.at_bone(kind, owner, model, 4);
+                        layer.bone_index = 33;
+                        let center = layer.position;
+                        effects.add_hit(&mut self.combat, center);
+                    }
+                }
+            }
             _ => (),
         }
     }
@@ -103,7 +116,7 @@ impl Task {
                 w_axis: glam::Vec4::W,
                 ..*bone
             },
-            238 => Mat4::IDENTITY,
+            238 | 284..=287 => Mat4::IDENTITY,
             _ => orientation(pose.angles, Vec3::ZERO),
         };
     }

@@ -5,7 +5,7 @@ use crate::{
 };
 
 impl Player {
-    fn tech_camera(&mut self, m: &mut Mission, mode: u8) {
+    pub(super) fn tech_camera(&mut self, m: &mut Mission, mode: u8) {
         if m.tech_camera_enabled && !m.tech_camera_reserved {
             self.actor.flags &= !0x400;
             self.model.bone10 = Default::default();

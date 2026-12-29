@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai launches, knockdowns and standing up (2026-12-29)
+
+The user's `tenchu-kurenai-decomp` at `8ba3a03`,
+`src/character/enemy_damage_{init,helpers,blowoff,blowoff_landing,
+spin,ceiling,movement,down,stand_up}.c`, `enemy_look_{target,range}.c`,
+`motion_control.c`, `movement.c`, `action_tables.c` and
+`src/math/{distance,direction}.c` supply the state transitions,
+frame comparisons, orbit and angle rules. The guard mode table is read
+from the disc at EE 0x34b710. In particular spin keeps the old command
+angle, rise is applied before terminal speed clamping, and reaching
+the held motion's last frame starts the down timer. Disc fixtures on
+both player rigs cover standing and rolling, a spin, a ceiling fall and
+a fatal follow-up. The target search still needs the stealth kill path.
+Enemy scheduling and real capture comparisons remain open.
+
 ## Kurenai substitution and item tasks (2026-12-29)
 
 Adapted from the supplied `tenchu-kurenai-decomp` at `8ba3a03`,

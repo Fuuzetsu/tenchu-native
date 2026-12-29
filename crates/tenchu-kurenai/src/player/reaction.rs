@@ -9,6 +9,9 @@ use std::f32::consts::PI;
 use tenchu_assets::{Result, kurenai::sequence::Event};
 
 mod death;
+mod launch;
+mod recovery;
+pub(super) use launch::Knockdown;
 
 impl Player {
     pub(super) fn guard_hit(&mut self, data: &Resources, m: &mut Mission) -> Result<()> {
@@ -124,8 +127,12 @@ impl Player {
     }
 
     fn impact(&mut self, m: &mut Mission, hit: bool) {
+        self.impact_from(m, self.actor.damage.owner, hit);
+    }
+
+    fn impact_from(&mut self, m: &mut Mission, source: Option<usize>, hit: bool) {
         if hit {
-            if m.combat.players[0].is_some_and(|p| Some(p.id) == self.actor.damage.owner) {
+            if m.combat.players[0].is_some_and(|p| Some(p.id) == source) {
                 self.events.push(Event::Vibration {
                     player_only: false,
                     small: 0,
@@ -135,7 +142,7 @@ impl Player {
             }
             self.model.set_slow_frames(4);
         }
-        if let Some(owner) = m.combat.object(self.actor.damage.owner)
+        if let Some(owner) = m.combat.object(source)
             && matches!(owner.category,1..10|1000..10000)
         {
             if owner.id == self.actor.id {
@@ -205,6 +212,11 @@ impl Player {
         c.flags &= !0x40;
         c.damage.successive = 0;
         c.damage.invulnerable = 4;
+        self.injury(m);
+    }
+
+    fn injury(&mut self, m: &mut Mission) {
+        let c = &mut self.actor;
         m.injured(c);
         if c.control_type == 0 {
             m.hit_events.push(HitEvent::Noise {
@@ -222,7 +234,7 @@ impl Player {
         &mut self,
         data: &Resources,
         m: &mut Mission,
-        (motion, voice, bone, blend): (i32, usize, usize, i16),
+        (motion, voice, bone, blend): (i32, i32, usize, i16),
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         if self.actor.damage.flags & 0x40000 != 0 {
@@ -238,7 +250,9 @@ impl Player {
                 reset: false,
             });
         }
-        self.voice(data, m, voice, timer);
+        if voice >= 0 {
+            self.voice(data, m, voice as usize, timer);
+        }
         if self.actor.rotation.x != 0.0 {
             self.actor.rotation.x = 0.0;
             self.actor.action_flags2 |= 0x800;

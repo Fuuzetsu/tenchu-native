@@ -20,14 +20,14 @@ use tenchu_assets::{
 pub(super) struct Air {
     jump: Option<Jump>,
     pub speed: f32,
-    initial_speed: f32,
-    acceleration: f32,
+    pub initial_speed: f32,
+    pub acceleration: f32,
     start_height: f32,
     pub(super) steer_delay: i16,
 }
 
 impl Player {
-    fn jump_end(&mut self) -> bool {
+    pub(super) fn jump_end(&mut self) -> bool {
         if self.actor.action_flags2 & 0x80 == 0 {
             return false;
         }

@@ -162,6 +162,7 @@ pub struct Player {
     pub effects: Vec<Effect>,
     pub sounds: Vec<u16>,
     substitution: substitution::Substitution,
+    knockdown: reaction::Knockdown,
     air: jump::Air,
     crawl: crawl::Crawl,
     wall: attachment::WallPose,
@@ -212,6 +213,7 @@ impl Player {
             effects: Vec::new(),
             sounds: Vec::new(),
             substitution: substitution::Substitution::default(),
+            knockdown: reaction::Knockdown::default(),
             air: jump::Air::default(),
             crawl: crawl::Crawl::default(),
             wall: attachment::WallPose::default(),
@@ -486,6 +488,9 @@ impl Player {
             0x1d..=0x1f | 0x31 | 0x3c | 0x48 | 0x49 => self.guard_hit(data, mission)?,
             0x20 | 0x21 => self.death(data, mission, control.cutscene_status, timer)?,
             0x24 | 0x28 => self.light_damage(data, mission, timer)?,
+            0x29 | 0x2c | 0x2d | 0x67 => {
+                self.knockback(data, mission, control.cutscene_status, timer)?
+            }
             0x32 => self.jump_attack(data)?,
             0x33..=0x37 => self.melee(data, control, combat)?,
             0x38 => self.conceal(data)?,

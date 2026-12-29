@@ -202,6 +202,7 @@ pub struct ReactionRates {
 pub struct EnemyRates {
     pub episode: [ReactionRates; 40],
     pub level: [ReactionRates; 3],
+    pub stand: [i8; 53],
 }
 
 impl<S: ReadAt> Assets<S> {
@@ -224,6 +225,9 @@ impl<S: ReadAt> Assets<S> {
         Ok(EnemyRates {
             episode: self.rates(0x34c890)?,
             level: self.rates(0x34ca70)?,
+            stand: <[u8; 53]>::try_from(self.table(0x34b710, 53)?)
+                .unwrap()
+                .map(|v| v as i8),
         })
     }
 }

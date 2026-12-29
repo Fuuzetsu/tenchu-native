@@ -632,3 +632,181 @@ fn kurenai_disc_reaction_ticks() {
         }
     });
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_knockback() {
+    use tenchu_kurenai::combat::Strike;
+    fixture(|stage, data, _, control| {
+        let spin_landing = if data.definition.hero == Hero::Rin {
+            40
+        } else {
+            41
+        };
+        for (side, flags, roll, action, expected) in [
+            (
+                1.0,
+                0x41,
+                false,
+                0x2c,
+                &[(0, 44), (32, 45), (69, 63), (129, 64), (182, 0)][..],
+            ),
+            (
+                -1.0,
+                0x1041,
+                false,
+                0x2c,
+                &[(0, 41), (30, 42), (67, 61), (127, 62), (180, 0)],
+            ),
+            (
+                -1.0,
+                0x81,
+                false,
+                0x2d,
+                &[
+                    (0, 46),
+                    (6, 47),
+                    (spin_landing, 48),
+                    (spin_landing + 49, 63),
+                    (spin_landing + 109, 64),
+                    (spin_landing + 162, 0),
+                ],
+            ),
+            (
+                -1.0,
+                0x41,
+                true,
+                0x2c,
+                &[(0, 41), (31, 42), (68, 61), (128, 260), (170, 0)],
+            ),
+            (
+                1.0,
+                0x1041,
+                true,
+                0x2c,
+                &[(0, 44), (33, 45), (70, 63), (130, 260), (172, 0)],
+            ),
+            (
+                -1.0,
+                1,
+                false,
+                0x67,
+                &[(0, 223), (29, 45), (69, 63), (129, 64), (182, 0)],
+            ),
+        ] {
+            let mut start = stage.start;
+            start.yaw = 0.0;
+            let mut player = Player::new(data, start).unwrap();
+            let mut mission = Mission::new(0, 1);
+            let initial = player.actor.position;
+            let mut port = Port::default();
+            let c = &mut player.actor;
+            c.last_hit = Some(1);
+            c.hit_confirmed = 1;
+            if flags == 1 {
+                c.action_flags = 0x80000004;
+            }
+            mission.combat.targets.push(Opponent {
+                id: 1,
+                category: 1000,
+                position: initial + Vec3::Z * side * 80.0,
+                strike: Strike {
+                    id: 1,
+                    damage: 10.0,
+                    flags,
+                    ..Default::default()
+                },
+                ..Default::default()
+            });
+            let mut track = Vec::new();
+            let mut peak = 0_f32;
+            let end = expected.last().unwrap().0;
+            for tick in 0..=end {
+                port.update(Pad {
+                    left: if roll { [127, 254] } else { [127, 127] },
+                    ..Pad::default()
+                });
+                player
+                    .tick(data, stage, &port, control, &mut mission, &mut || 0)
+                    .unwrap();
+                let c = &player.actor;
+                if track.last().is_none_or(|&(_, a)| a != c.motion) {
+                    track.push((tick, c.motion));
+                }
+                assert_eq!(c.action, if tick == end { 1 } else { action });
+                peak = peak.min(c.position.y - initial.y);
+            }
+            if flags == 0x41 && !roll {
+                assert_eq!(
+                    peak,
+                    if data.definition.hero == Hero::Rin {
+                        -106.0
+                    } else {
+                        -118.53125
+                    }
+                );
+            }
+            assert_eq!(track, expected);
+            assert_eq!(player.offset_prohibition, 60);
+            assert_eq!(player.actor.life, 93.0);
+        }
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_followup_hit() {
+    use tenchu_kurenai::combat::Strike;
+    fixture(|stage, data, mut player, control| {
+        let mut mission = Mission::new(0, 1);
+        mission.combat.targets.push(Opponent {
+            id: 1,
+            category: 1000,
+            position: player.actor.position + Vec3::Z * 80.0,
+            strike: Strike {
+                id: 1,
+                damage: 10.0,
+                flags: 0x41,
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        for tick in 0..230 {
+            if tick == 0
+                || (player.actor.action_flags & 0x10000 != 0
+                    && mission.combat.targets[0].strike.id == 1)
+            {
+                if tick > 0 {
+                    mission.combat.targets[0].strike = Strike {
+                        id: 2,
+                        damage: 200.0,
+                        flags: 0x8001,
+                        ..Default::default()
+                    };
+                }
+                player.actor.last_hit = Some(1);
+                player.actor.hit_confirmed = 1;
+            }
+            player
+                .tick(
+                    data,
+                    stage,
+                    &Port::default(),
+                    control,
+                    &mut mission,
+                    &mut || 0,
+                )
+                .unwrap();
+            if player.actor.action == 0x29 {
+                assert_eq!(player.actor.life, 0.0);
+                assert!(matches!(player.actor.motion, 65 | 66));
+                continue;
+            }
+            if player.actor.action == 0x21 {
+                assert!(matches!(player.actor.motion, 67 | 68));
+                return;
+            }
+        }
+        panic!("Missed downed strike");
+    });
+}

@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s optional **Independent enemy attacks** in F1 lets more
+  guards join a fight and removes the group delay on chain and dart
+  attacks in local play.
 - Remembered F1 settings in Kurenai now preserve armor from an
   equipped outfit. Wearing armor no longer applies its protection to
   the other player or future missions through remembered settings.

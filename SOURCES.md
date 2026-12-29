@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai independent attacks (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/character/enemy_chase.c
+tracks three combatTargets by placement and distance. Local opt-in
+allows a rejected contender to pursue and returns zero from the
+additional shot delay calculation. Update the original three slots
+even when the limit is relaxed, including removal of stale targets,
+so the original checks resume when the preference is turned off.
+The Story, F7 and network paths all default to the source rule.
+
 ## Kurenai practice armor and equipment (2026-12-30)
 
 The original outfit sets status bit 0 independently of the host's

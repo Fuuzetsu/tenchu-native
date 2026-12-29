@@ -211,6 +211,12 @@ react to bodies, direct hits and story events. **F1 → Simulation** also
 lets you scale sight distance or keep distant guards moving. These
 options can change encounters and the sequence of random draws.
 
+**F1 → Simulation → Independent enemy attacks** lets additional guards
+pursue you after the three pursuit slots fill. It also removes the
+extra delay for chain and dart attacks when several guards engage.
+Individual attack animations keep their original timing. This option
+is off by default, temporary in F7 and unavailable in network rooms.
+
 **F1 → Simulation → Multi-target player attacks** lets either local
 player hit several characters with one melee swing. The first contact
 still determines the attacker's reaction. Each target checks damage

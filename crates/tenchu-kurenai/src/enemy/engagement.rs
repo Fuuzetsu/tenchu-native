@@ -45,7 +45,8 @@ impl Enemy {
                 return true;
             }
         }
-        candidate != own
+        // Keep the closest three up to date when extra pursuers are allowed.
+        candidate != own || m.practice.independent_attacks
     }
 
     pub fn shot_wait(&self, roster: &Roster, m: &mut Mission) -> i32 {
@@ -63,7 +64,11 @@ impl Enemy {
                 count += 1;
             }
         }
-        (count - 1) * 20
+        if m.practice.independent_attacks {
+            0
+        } else {
+            (count - 1) * 20
+        }
     }
 
     fn chase_possible(

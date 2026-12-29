@@ -87,6 +87,9 @@ impl Runtime {
                 Item::Inventory(_) => {
                     "Edit a stack from 0 to 25. A bag holds seven types including the hook. Reset forgets the remembered count."
                 }
+                Item::IndependentAttacks => {
+                    "Allow more than three enemies to pursue the players and remove the extra wait between chain or dart shots. Each enemy still uses its own attack timing."
+                }
                 Item::MultiTargetAttacks => {
                     "Allow either local player's melee swing to strike several characters in reach. The first target still determines the attacker's reaction. Items and stealth kills are unchanged."
                 }
@@ -815,7 +818,7 @@ impl Runtime {
                 | KurenaiWidescreen | KurenaiAllAreas | KurenaiHudSize | SharpText
                 | KurenaiHealth | KurenaiSkills | GodMode | Stealth | Armor | GiveItems
                 | ClearItems | Inventory(_) | RememberExperiment | RememberItems
-                | ReduceItemCounts | SightDistance | KeepEnemiesActive | MultiTargetAttacks => None,
+                | ReduceItemCounts | SightDistance | KeepEnemiesActive | MultiTargetAttacks | IndependentAttacks => None,
                 _ => Some("This setting is unavailable in Kurenai."),
             };
         }

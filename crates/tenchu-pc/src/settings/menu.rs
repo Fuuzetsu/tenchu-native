@@ -2935,10 +2935,13 @@ pub fn rows_for(
             (
                 Item::IndependentAttacks,
                 "Independent enemy attacks",
-                on(if runtime == super::runtime::Runtime::Darkness {
-                    s.rfd_independent_attacks
-                } else {
-                    s.independent_attacks
+                on(match runtime {
+                    super::runtime::Runtime::Darkness => s.rfd_independent_attacks,
+                    super::runtime::Runtime::Kurenai if d.kurenai.seeded => {
+                        d.kurenai.independent_attacks
+                    }
+                    super::runtime::Runtime::Kurenai => s.kurenai_independent_attacks,
+                    _ => s.independent_attacks,
                 }),
                 "GAMEPLAY EDIT: each enemy uses its own attack cooldown instead of sharing a timer. More enemies can attack together; individual attack speed is unchanged. Ends recording.",
             ),

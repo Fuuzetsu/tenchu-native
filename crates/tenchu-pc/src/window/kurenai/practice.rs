@@ -102,6 +102,11 @@ impl Session {
             god_mode: debug.god_mode,
             stealth: debug.stealth,
             sight_percent: debug.sight_percent,
+            independent_attacks: if debug.kurenai.seeded {
+                debug.kurenai.independent_attacks
+            } else {
+                self.settings.kurenai_independent_attacks
+            },
             multi_target: if debug.kurenai.seeded {
                 debug.kurenai.multi_target
             } else {
@@ -200,6 +205,7 @@ impl Session {
                 | KurenaiSkills
                 | KeepEnemiesActive
                 | MultiTargetAttacks
+                | IndependentAttacks
                 | SightDistance
                 | ClickTeleport
                 | ClickKill
@@ -223,6 +229,14 @@ impl Session {
                 } else {
                     item.change_setting(&mut self.settings, delta);
                 }
+            }
+            IndependentAttacks if seeded => {
+                self.debug.kurenai.independent_attacks =
+                    !reset && !self.debug.kurenai.independent_attacks;
+            }
+            IndependentAttacks => {
+                self.settings.kurenai_independent_attacks =
+                    !reset && !self.settings.kurenai_independent_attacks;
             }
             MultiTargetAttacks if seeded => {
                 self.debug.kurenai.multi_target = !reset && !self.debug.kurenai.multi_target;
@@ -314,7 +328,10 @@ impl Session {
         }
         if !seeded
             && (previous != saved
-                || matches!(item, KeepEnemiesActive | SightDistance | MultiTargetAttacks))
+                || matches!(
+                    item,
+                    KeepEnemiesActive | SightDistance | MultiTargetAttacks | IndependentAttacks
+                ))
         {
             self.store.write(&self.settings)?;
         }

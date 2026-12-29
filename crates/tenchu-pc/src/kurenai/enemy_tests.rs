@@ -1007,6 +1007,22 @@ fn kurenai_disc_chase_slots() {
     }
     assert_eq!(m.master.combat_slots, [4, 2, 1].map(Some));
     assert_eq!(roster.get(4).unwrap().shot_wait(&roster, &mut m), 40);
+    m.practice.independent_attacks = true;
+    let c = &mut roster.get_mut(5).unwrap().unit.actor;
+    c.behavior_state = 17;
+    c.behavior_step = 0;
+    c.target_distance = 300.;
+    c.flags |= 0x80008000;
+    c.change_action(1);
+    roster.get_mut(5).unwrap().state.behavior_time = 0;
+    roster
+        .tick_enemy(5, &data, &stage, &mut p, &mut m, &mut || 0)
+        .unwrap();
+    assert_eq!(roster.get(5).unwrap().unit.actor.behavior_step, 10);
+    assert_eq!(roster.get(5).unwrap().shot_wait(&roster, &mut m), 0);
+    assert_eq!(m.master.combat_slots, [4, 2, 1].map(Some));
+    m.practice.independent_attacks = false;
+    assert_eq!(roster.get(4).unwrap().shot_wait(&roster, &mut m), 40);
     roster.get_mut(2).unwrap().unit.actor.life = 0.;
     assert_eq!(roster.get(4).unwrap().shot_wait(&roster, &mut m), 20);
     assert_eq!(m.master.combat_slots, [Some(4), None, Some(1)]);

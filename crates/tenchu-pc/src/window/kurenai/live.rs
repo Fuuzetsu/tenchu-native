@@ -9,6 +9,8 @@ mod network;
 mod panel;
 #[path = "pick.rs"]
 mod pick;
+#[path = "randomizer.rs"]
+mod randomizer;
 #[path = "tools.rs"]
 mod tools;
 
@@ -45,6 +47,7 @@ struct Session {
     control: bool,
     multiplayer: crate::window::multiplayer::Multiplayer,
     network: network::Network,
+    randomizer: randomizer::Randomizer,
     audio: Option<Pcm>,
     controls: Controls,
     touch: crate::touch::Overlay,
@@ -104,6 +107,7 @@ impl Session {
             rewind: Default::default(),
             control: false,
             multiplayer: Default::default(),
+            randomizer: Default::default(),
             network: Default::default(),
             audio,
             controls: Controls::kurenai(players == Players::Keyboard),
@@ -145,6 +149,7 @@ impl Session {
         report["engine"] = json!("tenchu-kurenai");
         report["disc"] = json!({"edition":"PS2 SLPS-25384","executable_sha256":tenchu_assets::kurenai::EXECUTABLE});
         report["game"] = s.campaign.diagnostic();
+        report["randomizer"] = json!(s.campaign.challenge.as_ref().map(|seed| &seed.run));
         report["runtime"] =
             json!({"paused":s.paused,"focused":s.focused,"audio_active":s.audio.is_some()});
         report["notes"][2] = json!("Positions use PS2 floating point world coordinates.");
@@ -188,16 +193,19 @@ impl Session {
             return Ok(());
         }
         self.campaign.disconnected |= update.disconnected;
-        if self.menu_active() && update.menu_pressed != 0 {
+        if self.menu_active() && !self.randomizer.open() && update.menu_pressed != 0 {
             self.controller(update.menu_pressed);
         }
         let menu = self.menu_active();
         let blocked = self.dialog.active()
+            || self.randomizer.open()
             || self.launcher.is_some()
             || !self.focused && self.settings.pause_on_defocus
             || self.panel.open && self.settings.pause_in_menu;
-        let step =
-            self.focused && !self.dialog.active() && std::mem::take(&mut self.debug.frame_step);
+        let step = self.focused
+            && !self.dialog.active()
+            && !self.randomizer.open()
+            && std::mem::take(&mut self.debug.frame_step);
         if !menu
             && self.focused
             && let Some(camera) = self.debug.camera.as_mut()
@@ -275,6 +283,9 @@ impl Session {
             let samples = self.campaign.tick(&mut self.pads.ports, &mut || {
                 (start.elapsed().as_nanos() * 15734 / 1_000_000_000) as u16
             })?;
+            if self.offer_next_roll() {
+                break;
+            }
             if previous != self.campaign.generation {
                 self.cancel_pick();
                 self.clear_history();

@@ -29,6 +29,13 @@ pub(in crate::window::kurenai) struct Checkpoint {
 }
 
 impl Campaign {
+    fn state_signature(&self) -> std::borrow::Cow<'static, str> {
+        match &self.challenge {
+            Some(seed) => format!("{SIGNATURE}/{}", seed.seed_digest).into(),
+            None => SIGNATURE.into(),
+        }
+    }
+
     pub(in crate::window::kurenai) fn checkpoint(
         &self,
         pads: &Pads,
@@ -41,7 +48,7 @@ impl Campaign {
             );
         };
         out.begin();
-        out.value(SIGNATURE)?;
+        out.value(self.state_signature().as_ref())?;
         out.shared(&self.save)?;
         out.value(&self.backup.is_some())?;
         out.value(&self.coop)?;
@@ -86,7 +93,8 @@ impl Campaign {
             audio,
             ..
         } = state;
-        if signature != SIGNATURE || request.hero != loadout.hero || request.layout > 2 {
+        if signature != self.state_signature() || request.hero != loadout.hero || request.layout > 2
+        {
             return Err("Incompatible Kurenai state.".into());
         }
         if rewind

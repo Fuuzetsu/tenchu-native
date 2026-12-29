@@ -88,8 +88,12 @@ impl Session {
 
     pub(super) fn state_slot(&mut self, save: bool) -> Result<()> {
         let slot = self.debug.state_slot + 1;
-        let path = crate::campaign_saves::state_directory(crate::campaign_saves::Game::Kurenai)?
-            .join(format!("kurenai-jp-slot-{slot}.tstate"));
+        let path = if let Some(path) = self.randomizer.slot_path(slot) {
+            path
+        } else {
+            crate::campaign_saves::state_directory(crate::campaign_saves::Game::Kurenai)?
+                .join(format!("kurenai-jp-slot-{slot}.tstate"))
+        };
         self.state_file(&path, save)?;
         self.reset_input();
         self.notify(if save {

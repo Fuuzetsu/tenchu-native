@@ -67,6 +67,8 @@ pub enum UserFile {
     #[cfg(not(target_arch = "wasm32"))]
     DarknessRandomizer,
     #[cfg(not(target_arch = "wasm32"))]
+    KurenaiRandomizer,
+    #[cfg(not(target_arch = "wasm32"))]
     DarknessWaves,
     #[cfg(not(target_arch = "wasm32"))]
     DarknessMusic,
@@ -186,6 +188,12 @@ impl UserFile {
                 "TENCHU_RFD_MUSIC",
                 "XDG_DATA_HOME",
                 ".local/share",
+            ),
+            Self::KurenaiRandomizer => (
+                "kurenai-randomizer.json",
+                "TENCHU_KURENAI_RANDOMIZER",
+                "XDG_CONFIG_HOME",
+                ".config",
             ),
             Self::DarknessRandomizer => (
                 "rfd-randomizer.json",

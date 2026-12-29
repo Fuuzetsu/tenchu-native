@@ -68,6 +68,8 @@ impl Panel {
                 {
                     session.room_action(event);
                 }
+            } else if session.randomizer.open() {
+                session.show_randomizer(ctx);
             } else if session.launcher.is_some() {
                 session.launcher_ui(ctx);
             } else if session.panel.open || session.rewind.preview {

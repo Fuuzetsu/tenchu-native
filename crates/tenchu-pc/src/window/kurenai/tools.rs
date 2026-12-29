@@ -46,7 +46,10 @@ impl Launcher {
 
 impl Session {
     pub(super) fn menu_active(&self) -> bool {
-        self.panel.open || self.launcher.is_some() || self.multiplayer.active()
+        self.panel.open
+            || self.launcher.is_some()
+            || self.multiplayer.active()
+            || self.randomizer.open()
     }
 
     fn open_launcher(&mut self) {
@@ -122,6 +125,16 @@ impl Session {
         }
         if pressed && self.controls.capturing() {
             self.controls.editor_key(key);
+            return;
+        }
+        if self.randomizer.open() {
+            if pressed && matches!(key, Key::Escape | Key::F7) {
+                self.edit(Edit::Randomizer);
+            }
+            return;
+        }
+        if pressed && (key == Key::F7 || key == Key::F6 && self.randomizer.active()) {
+            self.edit(Edit::Randomizer);
             return;
         }
         if pressed && key == Key::Escape {
@@ -440,6 +453,13 @@ impl Session {
             return Err(error.into());
         }
         match edit {
+            Edit::Randomizer | Edit::Change(Randomizer, _) => self.toggle_randomizer()?,
+            Edit::Multiplayer | Edit::Campaign(_) if self.randomizer.active() => {
+                return Err(
+                    "End the practice run before opening a network room or switching campaigns."
+                        .into(),
+                );
+            }
             Edit::Multiplayer => self.open_room(),
             Edit::Controls => {
                 self.controls.clear();

@@ -28,6 +28,8 @@ use tenchu_kurenai::{
     world::{Playhouse, World},
 };
 
+#[path = "challenge.rs"]
+mod challenge;
 #[path = "checkpoint.rs"]
 mod checkpoint;
 pub(super) use checkpoint::Checkpoint;
@@ -62,6 +64,7 @@ impl Process {
 pub(super) struct Campaign {
     assets: Rc<Disc>,
     storage: Storage,
+    pub(super) challenge: Option<Box<challenge::Challenge>>,
     save: Save,
     backup: Option<Box<Save>>,
     pub(super) coop: bool,
@@ -113,6 +116,7 @@ impl Campaign {
             audio: Audio::load(&assets)?,
             assets,
             storage,
+            challenge: None,
             backup: quick.map(|_| Box::new(save.clone())),
             coop,
             save,
@@ -172,6 +176,12 @@ impl Campaign {
         m.mode = request.mode;
         m.random = self.random;
         let mut world = loadout.load_world(&self.assets, request.layout, m, save)?;
+        if let Some(seed) = &self.challenge {
+            if seed.request != request || coop {
+                return Err("The mission does not match the active Kurenai seed.".into());
+            }
+            seed.apply(&mut world)?;
+        }
         if coop
             && matches!(
                 request.mode,
@@ -278,6 +288,9 @@ impl Campaign {
     }
 
     pub fn switch(&mut self, manager: &mut crate::campaign_saves::Manager, id: u64) -> Result<()> {
+        if self.challenge.is_some() {
+            return Err("End the practice run before switching campaigns.".into());
+        }
         let storage = Storage::at(manager.path(id)?);
         let save = storage.load()?.unwrap_or_default();
         manager.activate(id)?;
@@ -289,6 +302,10 @@ impl Campaign {
     }
 
     pub fn retry(&mut self) -> Result<()> {
+        if let Some(seed) = self.challenge.as_deref() {
+            *self = self.for_challenge(seed.clone())?;
+            return Ok(());
+        }
         if let Process::Game(run) = &self.process {
             self.random = run.world.mission.random;
             self.start(run.request, run.loadout.clone())?;

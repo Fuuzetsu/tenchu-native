@@ -22,6 +22,48 @@ blacklists. Uncheck entries to exclude them. Stages and items have their own
 blacklists. Searching only filters the list; it never changes eligibility.
 Empty pools and contradictory rules produce an explanation before launch.
 
+## Kurenai on the Japanese PS2 disc
+
+With Kurenai open, press **F7** or choose **F1 → General → Randomizer**.
+Pick a seed and rules, then check **Preview**. Starting a roll suspends your
+current game, including local co-op and rewind. Each attempt starts a solo
+**All Missions** episode with a fresh in-memory save. The normal campaign
+and its inventory stay on hold.
+
+- Choose one of the 18 episode variants across the 12 missions, draw a
+  random one, or shuffle all allowed variants into a tour. A tour visits each
+  allowed variant once before reshuffling. Choose a difficulty and one of the
+  three authored layouts, or let the seed choose each.
+- Choose Ayame or Rin, or draw from the enabled heroes. Use the costume
+  checkboxes to narrow the pool or fix one outfit. Ayame has two choices and
+  Rin has four. Maximum HP can stay original or roll from 1 to 999.
+- Ordinary patrols can keep their native profiles, roll independently or
+  share one profile. Only guards already present in the selected layout and
+  difficulty supply replacements. An empty local pool keeps the original
+  profiles. HP scaling and initial facing apply independently to eligible
+  guards. Bosses, civilians, animals, grouped actors, special patrol scripts,
+  reinforcements and carriers of loot keep their roles. Routes and positions
+  stay in place.
+- The grappling hook stays equipped. Up to five other hero-compatible
+  supplies can roll with 1–25 uses each. Turning off starting equipment
+  leaves the hook. Pickup rolls change loose healing potions, bombs,
+  flash bombs and smoke bombs. Bundles, progression items and unique gear
+  stay in place.
+
+Use **F7** to retry, move to **Next roll**, or choose **End randomizer**
+to resume the suspended game. Leaving gameplay brings the editor back.
+Closing it at that point also resumes the suspended game. Leave a network
+room before starting a roll, and end the run before switching campaigns
+or entering a room. Kurenai seeds use only the Kurenai disc.
+
+**Share seed** exports the version-one `tenchu-kurenai-jp-randomizer`
+document with its roll number. Setup and the latest run are kept in
+`kurenai-randomizer.json`. Set `TENCHU_KURENAI_RANDOMIZER` to use a
+different path. The five practice state slots are separate files beside
+this JSON. Start the matching seed, rules and roll before loading a
+practice state or rewind recording. The seed determines the starting setup.
+As in regular play, timing and player actions affect subsequent game RNG.
+
 ## Choose games for each pool
 
 Open **F6** and connect the discs on each device. Start in Gaisen (T1) or

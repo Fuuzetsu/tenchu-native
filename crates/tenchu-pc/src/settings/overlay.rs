@@ -348,10 +348,8 @@ fn show_on_screen(
                             action_button(ui, "Presets / save as…", Edit::PresetLibrary, runtime, &mut edits);
                             action_button(ui, "Controls…", Edit::Controls, runtime, &mut edits);
                             action_button(ui, "Network multiplayer…", Edit::Multiplayer, runtime, &mut edits);
-                            if runtime!=Runtime::Kurenai {
-                            if ui.button("Custom audio…").clicked() { menu.combat_sounds.open(runtime==Runtime::Darkness); }
+                            if runtime!=Runtime::Kurenai && ui.button("Custom audio…").clicked() { menu.combat_sounds.open(runtime==Runtime::Darkness); }
                             action_button(ui, "Randomizer… (F7)", Edit::Randomizer, runtime, &mut edits);
-                            }
                             if ui.button("Touch controls…").clicked() { menu.layout_editor = None; menu.touch_controls = true; }
                             action_button(ui, "Save diagnostic report…", Edit::Diagnostics, runtime, &mut edits)
                                 .on_hover_text("Save settings, version, hardware, recent inputs/timings and gameplay state as readable JSON. No game assets or raw memory. Personal paths are redacted; review before sharing.");

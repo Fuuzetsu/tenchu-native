@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- F7 opens the Kurenai randomizer for a temporary solo run with seeded
+  missions, characters, costumes, patrols and supplies. Ending the run
+  restores the suspended campaign and its rewind history.
+
 - Kurenai now restores temporary character parts on cue and sends
   gameplay, menu and cutscene vibration to the active controllers.
 

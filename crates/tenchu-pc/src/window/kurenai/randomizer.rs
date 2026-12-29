@@ -1,0 +1,287 @@
+//! F7 suspends the complete running session, including unfinished menus,
+//! cinematics, local co-op and rewind. The seed editor is the only auto-save.
+use super::{Campaign, Pads, Result, Session};
+use crate::{
+    randomizer::{Catalog, Editor, Event, Run, Source},
+    storage::UserFile,
+    window::rewind::native::Rewind,
+};
+use std::path::PathBuf;
+
+struct Suspended {
+    campaign: Campaign,
+    pads: Pads,
+    rewind: Rewind<Session>,
+    debug: crate::debug::Debug,
+    orbit: crate::navigation::Orbit,
+    paused: bool,
+    keyboard_first: bool,
+    notice: Option<String>,
+}
+
+struct Setup {
+    path: PathBuf,
+    editor: Editor,
+    catalog: Catalog,
+}
+
+#[derive(Default)]
+pub(super) struct Randomizer {
+    setup: Option<Box<Setup>>,
+    previous: Option<Box<Suspended>>,
+    finished: bool,
+}
+
+impl Randomizer {
+    pub(super) fn open(&self) -> bool {
+        self.setup.as_ref().is_some_and(|s| s.editor.open)
+    }
+    pub(super) fn active(&self) -> bool {
+        self.previous.is_some()
+    }
+
+    pub(super) fn slot_path(&self, slot: u8) -> Option<PathBuf> {
+        if !self.active() {
+            return None;
+        }
+        Some(
+            self.setup
+                .as_ref()?
+                .path
+                .with_extension(format!("slot-{slot}.tstate")),
+        )
+    }
+
+    fn prepare(&mut self, game: &Campaign, path: PathBuf) -> Result<()> {
+        self.setup = Some(Box::new(Setup {
+            editor: Editor::for_source(path.clone(), Source::Kurenai),
+            path,
+            catalog: game.randomizer_catalog()?,
+        }));
+        Ok(())
+    }
+}
+
+impl Session {
+    pub(super) fn toggle_randomizer(&mut self) -> Result<()> {
+        if self.multiplayer.active() {
+            return Err("Leave the network room before opening the Kurenai randomizer.".into());
+        }
+        if self.randomizer.setup.is_none() {
+            self.randomizer
+                .prepare(&self.campaign, UserFile::KurenaiRandomizer.path()?)?;
+        }
+        let editor = &mut self.randomizer.setup.as_mut().unwrap().editor;
+        if editor.open {
+            editor.open = false;
+            if self.randomizer.finished {
+                self.end_randomizer();
+            }
+        } else {
+            editor.open = true;
+            self.debug.frame_step = false;
+            self.close();
+        }
+        self.reset_input();
+        Ok(())
+    }
+
+    fn start_roll(&mut self, run: Run) -> Result<()> {
+        let setup = self
+            .randomizer
+            .setup
+            .as_mut()
+            .ok_or("Open the Kurenai randomizer first.")?;
+        let game = self.campaign.for_challenge(run.kurenai(&setup.catalog)?)?;
+        let old = std::mem::replace(&mut self.campaign, game);
+        if self.randomizer.previous.is_none() {
+            self.randomizer.previous = Some(Box::new(Suspended {
+                campaign: old,
+                pads: std::mem::take(&mut self.pads),
+                rewind: std::mem::take(&mut self.rewind),
+                debug: std::mem::take(&mut self.debug),
+                orbit: std::mem::take(&mut self.orbit),
+                paused: self.paused,
+                keyboard_first: self.controls.keyboard_first(),
+                notice: self.notice.take(),
+            }));
+        }
+        self.randomizer.finished = false;
+        setup.editor.notice.clear();
+        setup.editor.started(&run);
+        self.controls.reserve_keyboard(false);
+        self.pads = Default::default();
+        self.debug = Default::default();
+        self.orbit = Default::default();
+        self.paused = false;
+        self.notice = None;
+        self.clear_history();
+        self.close();
+        Ok(())
+    }
+
+    fn end_randomizer(&mut self) {
+        if let Some(setup) = &mut self.randomizer.setup {
+            setup.editor.open = false;
+            setup.editor.notice.clear();
+        }
+        self.randomizer.finished = false;
+        if let Some(previous) = self.randomizer.previous.take() {
+            self.campaign = previous.campaign;
+            self.pads = previous.pads;
+            self.rewind = previous.rewind;
+            self.debug = previous.debug;
+            self.orbit = previous.orbit;
+            self.paused = previous.paused;
+            self.controls.reserve_keyboard(previous.keyboard_first);
+            self.notice = previous.notice;
+        }
+        self.close();
+    }
+
+    pub(super) fn offer_next_roll(&mut self) -> bool {
+        if self.randomizer.active() && self.campaign.world().is_none() {
+            self.randomizer.finished = true;
+            let editor = &mut self.randomizer.setup.as_mut().unwrap().editor;
+            editor.notice="Attempt finished. Retry, choose Next roll or close F7 to return to your previous game.".into();
+            editor.open = true;
+            self.close();
+            return true;
+        }
+        false
+    }
+
+    pub(super) fn show_randomizer(&mut self, ctx: &egui::Context) {
+        let Some(setup) = &mut self.randomizer.setup else {
+            return;
+        };
+        let active = self.campaign.challenge.as_ref().map(|s| (&s.run, &s.plan));
+        match setup.editor.show(ctx, Some(&setup.catalog), active, true) {
+            Some(Event::Start(run)) => {
+                if let Err(error) = self.start_roll(*run) {
+                    let editor = &mut self.randomizer.setup.as_mut().unwrap().editor;
+                    editor.notice = error;
+                    editor.open = true;
+                }
+            }
+            Some(Event::End) => self.end_randomizer(),
+            None if !setup.editor.open => {
+                if self.randomizer.finished {
+                    self.end_randomizer();
+                }
+                self.reset_input();
+            }
+            None => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{Disc, Players, Settings, Storage, Store};
+    use super::*;
+    use crate::{
+        randomizer::{Document, Range},
+        rewind::Recorder,
+        settings::overlay::Edit,
+    };
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_randomizer_session() -> Result<()> {
+        let root = std::env::temp_dir().join(format!("tenchu-krn-seeds-{}", std::process::id()));
+        std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+        let disc_path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let disc = Disc::open(crate::source::open_disc(disc_path.as_ref())?)?;
+        let card = root.join(tenchu_kurenai::save::CARD_FILE);
+        let prefs = root.join("run.json");
+        let normal = Campaign::open(disc, Storage::at(card.clone()), Some((3, 0)), true)?;
+        let mut s = Session::with_campaign(
+            normal,
+            Settings::default(),
+            Store {
+                path: root.join("settings.json"),
+            },
+            Players::Keyboard,
+            None,
+            crate::settings::library::Manager::new(root.join("presets.json")),
+        );
+        s.settings.rewind_seconds = 2;
+        let snapshot = |s: &Session| {
+            s.campaign
+                .checkpoint(&s.pads, &s.settings, &mut Recorder::default())
+        };
+        for _ in 0..8 {
+            s.campaign.tick(&mut s.pads.ports, &mut || 7)?;
+            s.record_state();
+        }
+        s.paused = true;
+        let baseline = snapshot(&s)?;
+        assert!(s.controls.keyboard_first());
+        assert!(s.randomizer.setup.is_none());
+        s.randomizer.prepare(&s.campaign, prefs.clone())?;
+        s.edit(Edit::Randomizer);
+        assert!(s.randomizer.open() && s.menu_active());
+        let mut run = Run::new(Document::for_source(Source::Kurenai));
+        run.document.seed = "jp-kurenai-test".into();
+        run.document.rules.health = Some(Range::new(123, 123));
+        run.document.rules.random_facing = true;
+        run.round = 19;
+        let ctx = egui::Context::default();
+        for tab in 0..7 {
+            s.randomizer
+                .setup
+                .as_mut()
+                .unwrap()
+                .editor
+                .stage_showcase(&run, Some(tab));
+            let _ = ctx.run(Default::default(), |ctx| s.show_randomizer(ctx));
+        }
+        s.start_roll(run.clone())?;
+        assert!(!s.randomizer.open() && s.randomizer.active());
+        assert!(!s.controls.keyboard_first() && !s.paused);
+        assert!(s.campaign.world().unwrap().partner.is_none());
+        assert_eq!(s.campaign.world().unwrap().player.actor.life, 123.);
+        assert_eq!(s.rewind.tick, 0);
+        assert_eq!(
+            Editor::for_source(prefs, Source::Kurenai).current,
+            Some(run.clone())
+        );
+        let diagnostic: serde_json::Value = serde_json::from_slice(&s.report()?).unwrap();
+        assert_eq!(
+            diagnostic["randomizer"],
+            serde_json::to_value(&run).unwrap()
+        );
+        s.edit(Edit::Multiplayer);
+        assert!(!s.multiplayer.active());
+        let initial = snapshot(&s)?.bytes()?;
+        assert!(
+            s.campaign
+                .restore(baseline.decode()?, false, false)
+                .is_err()
+        );
+        for _ in 0..10 {
+            s.campaign.tick(&mut s.pads.ports, &mut || 7)?;
+        }
+        s.state_slot(true)?;
+        let practice = snapshot(&s)?;
+        assert!(root.join("run.slot-1.tstate").is_file());
+        s.campaign.retry()?;
+        s.pads = Default::default();
+        assert!(snapshot(&s)?.bytes()? == initial);
+        s.state_slot(false)?;
+        assert!(snapshot(&s)?.bytes()? == practice.bytes()?);
+        s.start_roll(run.next()?)?;
+        assert!(s.state_slot(false).is_err());
+        s.campaign.main_menu()?;
+        assert!(s.offer_next_roll() && s.randomizer.open());
+        s.toggle_randomizer()?;
+        assert!(!s.randomizer.active() && !s.randomizer.open());
+        assert!(s.controls.keyboard_first() && s.paused);
+        assert_eq!(s.rewind.tick, 8);
+        assert!(s.campaign.restore(practice.decode()?, true, true).is_err());
+        assert!(snapshot(&s)?.bytes()? == baseline.bytes()?);
+        assert!(!card.exists());
+        std::fs::remove_dir_all(root).map_err(|e| e.to_string())
+    }
+}

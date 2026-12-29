@@ -89,6 +89,7 @@ not overwrite campaign saves.
 | F2 | Toggle free camera. Drag to look, use WASD and E or Q to fly |
 | F3, F4 | Pause or resume the simulation, advance one tick |
 | F6 | Quick launch, retry or return to title |
+| F7 | [Start or manage a seeded solo run](randomizer.md#kurenai-on-the-japanese-ps2-disc) |
 | F8 | Compare original graphics |
 | F9, F10 | Save a screenshot, toggle photo mode |
 | F11, F12 | Save or load the selected state slot |

@@ -68,6 +68,9 @@ impl Runtime {
                 Item::Patrols => {
                     "Show the active routes of loaded patrols, connecting walk and run destinations at ground height."
                 }
+                Item::Randomizer => {
+                    "F7 opens a temporary solo run with seeded missions, protagonists, costumes, patrols and supplies. End the run to resume this session."
+                }
                 Item::Rewind => {
                     "Ctrl+F12 plays backward at 60 updates per second. F3 resumes at the selected point and discards later frames."
                 }
@@ -732,7 +735,7 @@ impl Runtime {
                 | Target(0..=2) | PlayerPosition | CameraPosition | ActorPosition | SnapFloor
                 | Teleport | MoveActor | KillActor | RemoveActor | PickTeleport
                 | PickActorPosition | ClickKill | ClickTeleport | LoadState | RewindHistory
-                | RewindSpeed | Rewind => None,
+                | RewindSpeed | Randomizer | Rewind => None,
                 _ => Some("This setting is unavailable in Kurenai."),
             };
         }
@@ -1183,6 +1186,7 @@ impl Runtime {
                 Edit::Preset(_)
                     | Edit::Coordinate(0..=2, _)
                     | Edit::Multiplayer
+                    | Edit::Randomizer
                     | Edit::SeekRewind(_)
                     | Edit::ResumeRewind
                     | Edit::SelectRewind(_)

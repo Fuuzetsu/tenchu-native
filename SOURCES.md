@@ -1,5 +1,22 @@
 # Source provenance
 
+## Kurenai distant co-op scenery (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/stage/display.c selects
+stageVisibility and backgroundVisibility from the player's map cell.
+src/stage/background_display.c applies the latter to loaded model slots.
+src/stage/{background_stream,dynamic_loading}.c install a file's SMP
+directory in order and reuse slots across distant blocks. The JP disc
+has 115 nonzero cell IDs across the eight distinct story maps.
+
+The original game has one camera. For separated co-op cameras only,
+use the first mask to resolve missing files by their logical block IDs,
+including each file's late models. Keep the original slot mask and
+STG07 variant choice. The extra slots are temporary draw inputs. The
+single map event stream, actor updates, animation and water clocks are
+unchanged. Disc fixtures compare the STG00 split and network views to
+the same rooms with each episode's native files resident.
+
 ## Kurenai F1 actor placement (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/character/{enemy_creation,

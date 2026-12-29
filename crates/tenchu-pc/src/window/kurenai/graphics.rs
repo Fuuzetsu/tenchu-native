@@ -496,10 +496,8 @@ impl Graphics {
             );
             (&preview.mesh, &preview.chunks, preview.visible.clone())
         } else {
-            let visible = stage
-                .scene
-                .visible_mask(resident, world.background_mask(player))
-                .collect();
+            let (slots, mask) = areas::room(world, index, player, self.options.split(world));
+            let visible = stage.scene.visible_mask(&slots, mask).collect();
             (&stage.stage, &stage.chunks, visible)
         };
         if draw_scene {

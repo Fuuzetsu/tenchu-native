@@ -140,6 +140,20 @@ impl Layout {
         })
     }
 
+    /// A background file can contain several primary blocks plus entries
+    /// such as block 103 for their late draws. Match the logical blocks,
+    /// then keep the complete directory in installation order.
+    pub fn area_models(&self, areas: u32) -> impl Iterator<Item = &Model> {
+        self.files
+            .iter()
+            .map(|range| &self.models[range.clone()])
+            .filter(move |file| {
+                file.iter()
+                    .any(|m| m.block < 32 && areas & (1 << m.block) != 0)
+            })
+            .flatten()
+    }
+
     pub fn initial(&self) -> Residency {
         self.initial
     }

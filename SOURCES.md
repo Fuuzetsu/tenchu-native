@@ -1,5 +1,22 @@
 # Source provenance
 
+## Kurenai selector and results backdrop packets (2026-12-30)
+
+Verified tenchu-kurenai-decomp 8ba3a03 src/menu/{player_select,
+result_monzen}.c, src/model/background_display.c and src/vu/background.vsm.
+Keep the original strip bounds and winding from PLSEL.BIN and RESULTS.BIN.
+The two selector layers have 4 and 104 packets (112 and 4,833 triangles).
+The two Monzen layers have 3 and 350 (128 and 14,049 triangles). All four
+supply Q=1 before projection and use TEST 0x7000d.
+PLSEL requests background 1 first, copying NowCamera->eye to its translation.
+Apply this model matrix after each of the three camera products. The stars
+therefore follow the camera, while the second backdrop stays in place.
+Monzen requests background 0 with frame water, then 1 ahead of the cast.
+Use the existing random rows exactly once. Cache static geometry separately
+from moving cast, sprites and overlay panels. Isolated JP checks compare
+the two selector layers during a lateral camera translation, the cast
+over the moon and Monzen with and without water.
+
 ## Kurenai presentation between gameplay ticks (2026-12-30)
 
 The F1 switch and affine transform blend come from Tenchu Native's

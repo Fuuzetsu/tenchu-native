@@ -1,7 +1,7 @@
 use super::{Art, Assets, Hero, ReadAt, Result, Screen};
 use crate::kurenai::{
     motion::{Bank, Clip, Rig},
-    scenery::{Batch, Light},
+    scenery::{Batch, Light, Strip},
     skin::{Geometry, Skin},
 };
 use std::sync::Arc;
@@ -9,6 +9,7 @@ use std::sync::Arc;
 /// Draw in file submission order. Batch texture indices address Art::pages.
 pub struct Backdrop {
     pub follow_eye: bool,
+    pub strips: Vec<Strip>,
     pub batches: Vec<Batch>,
 }
 
@@ -85,9 +86,12 @@ impl<S: ReadAt> Assets<S> {
         let mut backgrounds = |file: &dyn ReadAt, rows: [(u64, usize, bool); 2]| -> Result<()> {
             for (offset, size, follow_eye) in rows {
                 let bytes = file.read(offset, size)?;
-                let (batches, _) = Batch::read_model(&bytes, &mut art.pages, &mut pixels, None)?;
+                let mut strips = Vec::new();
+                let (batches, _) =
+                    Batch::read_model(&bytes, &mut art.pages, &mut pixels, &mut strips)?;
                 art.backdrops.push(Backdrop {
                     follow_eye,
+                    strips,
                     batches,
                 });
             }

@@ -3,7 +3,7 @@ mod stage_view;
 use super::gpu::{Gpu, Mode};
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
-pub(super) use stage_view::{StageDraw, StageView};
+pub(super) use stage_view::{Backdrop, StageDraw, StageView};
 use std::ops::Range;
 use tenchu_assets::kurenai::{
     scenery::{self, ModelLighting, Scenery},
@@ -141,12 +141,16 @@ impl Mesh {
             }
             ranges.push(start..mesh.batches.len());
         }
-        // Stage vertices use the GS screen grid. Model packets carry
-        // their own positive homogeneous factor in this lane.
-        for v in &mut mesh.vertices {
+        mesh.use_gs_projection();
+        (mesh, ranges, materials)
+    }
+
+    // Ordinary SMP strips use the GS projection. Model packets carry
+    // their own positive homogeneous factor in this lane.
+    fn use_gs_projection(&mut self) {
+        for v in &mut self.vertices {
             v.position[3] = 0.;
         }
-        (mesh, ranges, materials)
     }
 
     /// Share the source mesh and remove whole triangles from the preview

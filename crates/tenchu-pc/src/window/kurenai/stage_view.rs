@@ -1,7 +1,9 @@
 //! A camera references the static SMP vertices with its own index list.
 //! Only new vertices created by VU slicing follow the static pool.
 use super::{Batch, Gpu, Mesh, Vertex};
+use glam::Vec3;
 use std::ops::Range;
+use tenchu_assets::kurenai::menu;
 use tenchu_assets::kurenai::scenery::{self, Strip};
 use tenchu_kurenai::{
     projection::Projection,
@@ -15,6 +17,7 @@ pub(in crate::window::kurenai::graphics) struct StageDraw<'a> {
     pub chunks: &'a [Range<usize>],
     pub visible: &'a [usize],
     pub preview: bool,
+    pub follow_eye: bool,
 }
 
 #[derive(Default)]
@@ -26,14 +29,58 @@ pub(in crate::window::kurenai::graphics) struct StageView {
     preview: bool,
 }
 
+pub(in crate::window::kurenai::graphics) struct Backdrop {
+    source: Mesh,
+    view: StageView,
+}
+
+impl Backdrop {
+    pub fn new(base: usize, layer: &menu::Backdrop) -> Self {
+        let mut source = Mesh::default();
+        for batch in &layer.batches {
+            source.scenery_batch(base, batch, 0x44, Vec3::ZERO, true);
+        }
+        source.use_gs_projection();
+        Self {
+            source,
+            view: StageView::default(),
+        }
+    }
+
+    pub fn prepare(&mut self, gpu: &Gpu, layer: &menu::Backdrop, view: &Projection) {
+        let batches = &self.source.batches;
+        StageDraw {
+            source: &self.source,
+            strips: &layer.strips,
+            batches,
+            chunks: std::slice::from_ref(&(0..batches.len())),
+            visible: &[0],
+            preview: false,
+            follow_eye: layer.follow_eye,
+        }
+        .prepare(gpu, &mut self.view, view, 1.);
+    }
+
+    pub fn mesh(&self) -> &Mesh {
+        &self.view.mesh
+    }
+}
+
+fn packed([x, y, z, q]: [f32; 4]) -> [f32; 4] {
+    // A negative lane stores -Q for a vertex already projected in GS space.
+    [x, y, z, -q]
+}
+
 impl StageDraw<'_> {
     pub fn prepare(&self, gpu: &Gpu, cached: &mut StageView, view: &Projection, horizontal: f32) {
         // Immutable SMP data and seams derived from this ordered room list
         // determine all index ranges. Textures and fog update independently.
-        if !cached.clip.update(view, horizontal)
-            && cached.visible == self.visible
-            && cached.preview == self.preview
-        {
+        let changed = if self.follow_eye {
+            cached.clip.update_at(view, horizontal, view.eye)
+        } else {
+            cached.clip.update(view, horizontal)
+        };
+        if !changed && cached.visible == self.visible && cached.preview == self.preview {
             return;
         }
         cached.visible.clear();
@@ -43,6 +90,9 @@ impl StageDraw<'_> {
         let ordinary = &mut cached.ordinary;
         let ranges = self.visible.iter().map(|&i| self.chunks[i].clone());
         dst.clear();
+        if self.follow_eye {
+            dst.vertices.extend_from_slice(&self.source.vertices);
+        }
         dst.batches.extend_from_slice(self.batches);
         let mut last: Option<usize> = None;
         let source = self.source;
@@ -85,7 +135,24 @@ impl StageDraw<'_> {
             dst.batches[index].indices = start..dst.indices.len() as u32;
             last = Some(index);
         }
-        dst.upload_with_prefix(gpu, &self.source.vertices);
+        if self.follow_eye {
+            // Only the camera-relative selector layer has a translated
+            // model matrix. Project its accepted vertices once when the
+            // matrix changes. All other layers retain their static prefix.
+            if dst.indices.is_empty() {
+                dst.batches.clear();
+                return;
+            }
+            for &index in &dst.indices {
+                let p = &mut dst.vertices[index as usize].position;
+                if p[3] == 0. {
+                    *p = packed(cached.clip.project([p[0], p[1], p[2]]));
+                }
+            }
+            dst.upload(gpu);
+        } else {
+            dst.upload_with_prefix(gpu, &source.vertices);
+        }
     }
 
     fn replace(
@@ -118,11 +185,14 @@ impl StageDraw<'_> {
             }
         });
         let fan = clip.slice(input);
-        let base = (self.source.vertices.len() + dst.vertices.len()) as u32;
+        let prefix = if self.follow_eye {
+            0
+        } else {
+            self.source.vertices.len()
+        };
+        let base = (prefix + dst.vertices.len()) as u32;
         dst.vertices.extend(fan.iter().map(|p| Vertex {
-            // Zero W is an ordinary strip. A negative lane stores -Q
-            // for a fan already projected by the clip-to-view matrix.
-            position: [p.xyzq[0], p.xyzq[1], p.xyzq[2], -p.xyzq[3]],
+            position: packed(p.xyzq),
             uv: p.uv,
             color: p.color,
             cutoff: points[0].cutoff,
@@ -288,5 +358,85 @@ fn kurenai_smp_uses_gs_xyz_before_the_viewport_transform() -> tenchu_assets::Res
     assert_eq!(at(767, 16), [0, 0, 0]);
     assert_eq!(at(768, 16), [220, 0, 0]);
     assert_eq!(at(790, 48), [0, 212, 0]);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and a graphics adapter"]
+fn kurenai_disc_player_selector_backdrops() -> tenchu_assets::Result<()> {
+    use super::super::{Aspect, Assets, gpu};
+    use tenchu_kurenai::player::View;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let art = assets.menu_art(menu::Screen::Players)?;
+    assert_eq!(art.backdrops.len(), 2);
+    let mut gpu = pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .unwrap();
+        Gpu::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+    })?;
+    let base = gpu.upload(&art.pages);
+    let target = gpu.capture_target([320, 240]);
+    for (i, layer) in art.backdrops.iter().enumerate() {
+        let mut backdrop = Backdrop::new(base, layer);
+        assert_eq!(
+            layer.strips.last().unwrap().indices.end as usize,
+            backdrop.source.indices.len()
+        );
+        let mut draw = |dx: f32| -> tenchu_assets::Result<Vec<u8>> {
+            // PlayerSelect starts with this 800-unit lens. Move both
+            // ends by the same amount to isolate the model translation.
+            let view = Projection::player(
+                View {
+                    eye: Vec3::new(dx, 370., -890.),
+                    target: Vec3::new(dx, 0., -260.),
+                    ..Default::default()
+                },
+                800.,
+            );
+            backdrop.prepare(&gpu, layer, &view);
+            let mesh = backdrop.mesh();
+            let mut params = gpu::SCREEN;
+            params[..4].copy_from_slice(&Aspect::Original.clip(view.matrix));
+            params[7..].copy_from_slice(&view.matrix.to_cols_array_2d());
+            params[5][1] = 1.;
+            gpu.draw(&target, &params, [0., 0., 320., 240.], true, |gpu, pass| {
+                mesh.bind(pass);
+                gpu.batch(pass, mesh, 0..mesh.batches.len());
+            });
+            if let Some(dir) = std::env::var_os("TENCHU_MODEL_REVIEW") {
+                crate::capture::read_image(
+                    &gpu.device,
+                    &gpu.queue,
+                    &target,
+                    &std::path::Path::new(&dir).join(format!("kurenai-plsel-{i}-{dx}.png")),
+                )?;
+            }
+            crate::capture::read_pixels(&gpu.device, &gpu.queue, &target)
+        };
+        let initial = draw(0.)?;
+        let moved = draw(512.)?;
+        assert!(initial == draw(0.)?);
+        let visible = initial.chunks_exact(4).filter(|p| p[..3] != [0; 3]).count();
+        let changed = initial
+            .chunks_exact(4)
+            .zip(moved.chunks_exact(4))
+            .filter(|(a, b)| a != b)
+            .count();
+        assert!(visible > 100, "layer {i} visible {visible}");
+        if i == 0 {
+            assert!(
+                changed < visible / 20,
+                "selector sky changed {changed} / {visible}"
+            );
+        } else {
+            assert!(
+                changed > visible / 4,
+                "selector stage changed {changed} / {visible}"
+            );
+        }
+    }
     Ok(())
 }

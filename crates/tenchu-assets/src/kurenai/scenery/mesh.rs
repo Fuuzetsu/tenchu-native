@@ -152,7 +152,7 @@ impl Batch {
         data: &[u8],
         textures: &mut Vec<Image>,
         pixels: &mut usize,
-        mut strips: Option<&mut Vec<Strip>>,
+        strips: &mut Vec<Strip>,
     ) -> Result<(Vec<Self>, Vec<String>)> {
         // Bound the total expanded allocation even for overlapping pixel offsets.
         let table = u32_le(data, 0x28)? as usize;
@@ -178,10 +178,8 @@ impl Batch {
                 Ok(())
             },
             |data, winding| {
-                if let Some(strips) = strips.as_deref_mut() {
-                    let start = strips.last().map_or(0, |s| s.indices.end);
-                    strips.push(Strip::read(start, data, winding)?);
-                }
+                let start = strips.last().map_or(0, |s| s.indices.end);
+                strips.push(Strip::read(start, data, winding)?);
                 Ok(())
             },
         )?;
@@ -303,15 +301,13 @@ impl<S: ReadAt> Assets<S> {
         let mut strips = Vec::new();
         for &model in &layout.models {
             let data = slice(&bytes, model.offset as usize, model.bytes as usize)?;
-            let (batches, names) =
-                Batch::read_model(data, &mut textures, &mut pixels, Some(&mut strips)).map_err(
-                    |e| {
-                        format!(
-                            "{} file {}, model {}: {e}",
-                            stage.background, model.file, model.model
-                        )
-                    },
-                )?;
+            let (batches, names) = Batch::read_model(data, &mut textures, &mut pixels, &mut strips)
+                .map_err(|e| {
+                    format!(
+                        "{} file {}, model {}: {e}",
+                        stage.background, model.file, model.model
+                    )
+                })?;
             chunks.push(Chunk::new(model, batches));
             texture_names.extend(names);
         }

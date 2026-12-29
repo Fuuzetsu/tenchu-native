@@ -53,15 +53,18 @@ impl Point {
     }
 
     fn vertex(&self, clip_to_view: Mat4) -> FanVertex {
-        let screen = transform(clip_to_view, self.clip);
-        let q = 1. / screen.w;
-        let xyz = (screen.truncate() * q * 16.).trunc() / 16.;
         FanVertex {
-            xyzq: xyz.extend(q).into(),
+            xyzq: packed(transform(clip_to_view, self.clip)),
             uv: self.uv.into(),
             color: (self.color.trunc() / 128.).into(),
         }
     }
+}
+
+fn packed(screen: Vec4) -> [f32; 4] {
+    let q = 1. / screen.w;
+    let xyz = (screen.truncate() * q * 16.).trunc() / 16.;
+    xyz.extend(q).into()
 }
 
 #[inline]
@@ -85,6 +88,18 @@ fn flags(m: &Frustum, point: [f32; 3]) -> u32 {
 impl BackgroundClip {
     /// Screen shake can move projected fans even if neither frustum changes.
     pub fn update(&mut self, view: &Projection, horizontal: f32) -> bool {
+        self.update_at(view, horizontal, Vec3::ZERO)
+    }
+
+    /// The player selector translates its first backdrop to NowCamera->eye.
+    /// Apply the translation after the camera product in each VU matrix.
+    pub fn update_at(&mut self, view: &Projection, horizontal: f32, origin: Vec3) -> bool {
+        let model = |mut m: Mat4| {
+            if origin != Vec3::ZERO {
+                m.w_axis = transform(m, origin.extend(1.));
+            }
+            m
+        };
         let lens = |near: f32, far: f32, width: f32, height: f32| {
             let xmax = near * (width * 0.5) / view.focal_length;
             let ymax = near * (height * 0.5) / view.focal_length;
@@ -94,18 +109,24 @@ impl BackgroundClip {
                 Vec4::new(0., 0., (far + near) / (far - near), 1.),
                 Vec4::Z * (far * near * -2. / (far - near)),
             );
-            product(clip, view.view).to_cols_array_2d()
+            model(product(clip, view.view)).to_cols_array_2d()
         };
         let normal = lens(16., 13107200., 512., 452.);
         let wide = lens(0.5, 6553600., 4000., 4000.);
-        if self.normal == normal && self.wide == wide && self.screen == view.matrix {
+        let screen = model(view.matrix);
+        if self.normal == normal && self.wide == wide && self.screen == screen {
             return false;
         }
         self.normal = normal;
         self.wide = wide;
-        self.screen = view.matrix;
+        self.screen = screen;
         self.clip_to_view = None;
         true
+    }
+
+    /// Project one ordinary vertex with a translated model matrix.
+    pub fn project(&self, position: [f32; 3]) -> [f32; 4] {
+        packed(transform(self.screen, Vec3::from(position).extend(1.)))
     }
 
     pub fn classify(&self, bounds: [[f32; 3]; 2]) -> StripDraw {

@@ -189,7 +189,7 @@ struct Pages {
     screen: Screen,
     pages: Vec<Page>,
     characters: std::collections::HashMap<u16, usize>,
-    base: usize,
+    backdrops: Vec<geometry::Backdrop>,
 }
 
 fn fade(frame: &mut Mesh, fade: &Fade) {
@@ -312,7 +312,11 @@ impl Graphics {
                     })
                     .collect(),
                 characters: Default::default(),
-                base,
+                backdrops: art
+                    .backdrops
+                    .iter()
+                    .map(|b| geometry::Backdrop::new(base, b))
+                    .collect(),
             }));
         }
         let Scene::Menu(pages) = &mut self.scene else {
@@ -338,24 +342,22 @@ impl Graphics {
             .split_at_checked(behind)
             .ok_or("Missing Kurenai preview layers")?;
         draw(&mut self.frame, &pages.pages, back)?;
+        let first = self.frame.screen_boundary();
+        let backdrops = if preview.is_some() {
+            pages.backdrops.as_mut_slice()
+        } else {
+            &mut []
+        };
         let mut water = None;
         if let Some(preview) = preview {
             let view = preview.projection;
             uniforms[..4].copy_from_slice(&Aspect::Original.clip(view.matrix));
-            for (i, layer) in art.backdrops.iter().enumerate() {
-                let start = self.frame.batches.len();
-                let offset = if layer.follow_eye {
-                    view.eye
-                } else {
-                    glam::Vec3::ZERO
-                };
-                for batch in &layer.batches {
-                    self.frame
-                        .scenery_batch(pages.base, batch, 0x44, offset, true);
-                }
+            uniforms[7..].copy_from_slice(&view.matrix.to_cols_array_2d());
+            for (i, (layer, data)) in backdrops.iter_mut().zip(&art.backdrops).enumerate() {
+                layer.prepare(&self.gpu, data, &view);
                 if i == 0 && !preview.water.is_empty() {
                     water = Some(gpu::Surface {
-                        batches: start..self.frame.batches.len(),
+                        batches: 0..layer.mesh().batches.len(),
                         lines: self.frame.water_rows(preview.water, gpu::Water::MONZEN),
                     });
                 }
@@ -391,11 +393,22 @@ impl Graphics {
         draw(&mut self.frame, &pages.pages, front)?;
         fade(&mut self.frame, transition);
         self.frame.upload(&self.gpu);
+        // Monzen's first background is the water pass. Both selector
+        // backgrounds and the dry Monzen preview use ordinary mesh draws.
+        let foreground = |gpu: &Gpu, pass: &mut wgpu::RenderPass<'_>| {
+            for layer in &backdrops[usize::from(water.is_some())..] {
+                let mesh = layer.mesh();
+                mesh.bind(pass);
+                gpu.batch(pass, mesh, 0..mesh.batches.len());
+            }
+            self.frame.bind(pass);
+            gpu.batch(pass, &self.frame, first..self.frame.batches.len());
+        };
         self.gpu.layers(
             gpu::Frame {
                 lists: None,
                 water: water.as_ref().map(|surface| gpu::Water {
-                    mesh: &self.frame,
+                    mesh: backdrops[0].mesh(),
                     rows: &self.frame,
                     surfaces: std::slice::from_ref(surface),
                     size: gpu::Water::MONZEN,
@@ -413,22 +426,15 @@ impl Graphics {
             },
             None,
             |gpu, pass| {
-                let end = water
-                    .as_ref()
-                    .map_or(self.frame.batches.len(), |s| s.batches.start);
                 self.frame.bind(pass);
-                gpu.batch(pass, &self.frame, 0..end);
+                gpu.batch(pass, &self.frame, 0..first);
+                if water.is_none() {
+                    foreground(gpu, pass);
+                }
             },
             |gpu, pass, _, part| {
-                if part == 1
-                    && let Some(surface) = &water
-                {
-                    self.frame.bind(pass);
-                    gpu.batch(
-                        pass,
-                        &self.frame,
-                        surface.batches.end..self.frame.batches.len(),
-                    );
+                if part == 1 && water.is_some() {
+                    foreground(gpu, pass);
                 }
             },
             |_, _| {},
@@ -602,6 +608,7 @@ impl Graphics {
                 chunks,
                 visible: &visible,
                 preview,
+                follow_eye: false,
             }
             .prepare(&self.gpu, &mut stage.projected, &view, aspect.horizontal());
         }

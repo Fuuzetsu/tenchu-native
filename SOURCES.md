@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai offline music during a host pause (2026-12-30)
+
+Use the existing MusicWhilePaused option from tenchu-pc/src/window.rs
+and window/darkness.rs with their music-only PCM output and independent
+host clock. Kurenai accepts playing mission, boss and tutorial loops in
+live play only. Source references in tenchu-kurenai-decomp 8ba3a03 are
+src/sound/game_bgm.c and src/iop/stream.c. GameBGMCtrl waits for IOP
+status, and BG_Thread services closes and fades at DMA boundaries.
+Keep the game's stream position, effects and pending commands fixed
+while the host is paused. A separate local playhead follows the same
+buffer transfers and replacement rules. Resume keeps that audible
+position until the track ends or a checkpoint is restored. Checkpoints
+and network synchronization use the original game cursor.
+
 Read-only tenchu-kurenai-decomp 8ba3a03 src/game/costume.c,
 src/scene/{character_list,character_request,model_skin}.c and
 src/model/{file_mapping,skin_bind}.c select each player's costume

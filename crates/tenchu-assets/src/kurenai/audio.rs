@@ -39,7 +39,7 @@ pub struct Parameter {
 const HALF_BYTES: u32 = 0x4000;
 pub const HALF_FRAMES: usize = HALF_BYTES as usize / 4;
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Track {
     archive: Entry,
     offset: u32,

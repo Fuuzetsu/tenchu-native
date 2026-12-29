@@ -76,6 +76,7 @@ struct Session {
     destination: Option<Destination>,
     notice: Option<String>,
     clock: GameClock,
+    music_clock: GameClock,
     last: Instant,
     focused: bool,
     paused: bool,
@@ -156,6 +157,7 @@ impl Session {
             destination: None,
             notice: None,
             clock: Default::default(),
+            music_clock: Default::default(),
             last: Instant::now(),
             focused: true,
             paused: false,
@@ -175,6 +177,7 @@ impl Session {
         self.touch.clear();
         self.controls.clear();
         self.clock.discard_host_backlog();
+        self.music_clock.discard_host_backlog();
         self.last = Instant::now();
     }
 
@@ -289,15 +292,23 @@ impl Session {
         let speed = self.speed();
         let silent =
             frozen || blocked || self.paused || self.debug.photo_mode || speed != 100 || step;
+        let music = (blocked || self.paused) && !waiting && self.allow_paused_music();
         if let Some(pcm) = &mut self.audio {
             pcm.configure(
-                if silent {
+                if music {
+                    PcmMode::Music
+                } else if silent {
                     PcmMode::Paused
                 } else {
                     PcmMode::Game
                 },
                 self.settings.volume,
             );
+        }
+        if music && !step {
+            self.advance_paused_music(elapsed)?;
+        } else {
+            self.music_clock.discard_host_backlog();
         }
         if waiting || blocked || self.paused || self.debug.photo_mode {
             self.controls.xbox_feedback([[0; 2]; 4], [0.; 4]);
@@ -388,8 +399,8 @@ impl Session {
                 }
             }
             self.controls.xbox_feedback(motors, gains);
-            if !silent && let Some(pcm) = &self.audio {
-                pcm.write(&samples.map(|frame| frame.map(|s| f32::from(s) / 32768.)));
+            if !silent {
+                self.write_samples(samples);
             }
             if self.campaign.world().is_none()
                 && (self.debug.camera.is_some() || self.debug.camera_actor.is_some())

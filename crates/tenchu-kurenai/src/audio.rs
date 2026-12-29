@@ -159,6 +159,26 @@ impl Audio {
         self.music.status
     }
 
+    pub fn has_mission_music(&self) -> bool {
+        !self.paused && self.music.mission_loop()
+    }
+
+    /// One field for the optional host pause. The presentation playhead
+    /// survives resume, while game DMA, commands and effects stay frozen.
+    pub fn advance_paused_music(
+        &mut self,
+        assets: &Assets<impl ReadAt>,
+    ) -> Result<[[i16; 2]; FRAMES]> {
+        let mut out = [[0; 2]; FRAMES];
+        if self.has_mission_music() {
+            self.refresh_library();
+            for frame in &mut out {
+                *frame = self.music.frame(assets, true)?.map(|s| s as i16);
+            }
+        }
+        Ok(out)
+    }
+
     pub fn voice_in_use(&self, voice: u8) -> bool {
         self.effects.in_use(voice)
     }
@@ -308,7 +328,7 @@ impl Audio {
     /// Advance only the audio timers. The normal game loop uses tick.
     pub fn mix(&mut self, assets: &Assets<impl ReadAt>, output: &mut [[i16; 2]]) -> Result<()> {
         for frame in output {
-            let music = self.music.frame(assets)?;
+            let music = self.music.frame(assets, false)?;
             let sounds = self.effects.frame(self.paused);
             *frame = std::array::from_fn(|c| (sounds[c] + music[c]).clamp(-32768, 32767) as i16);
         }

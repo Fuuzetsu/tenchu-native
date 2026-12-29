@@ -39,6 +39,10 @@ pub(super) struct Controller {
     pub track: Option<u8>,
     #[serde(skip)]
     stream: Option<Stream>,
+    // Only needed after a host pause. Keep the source DMA index separate
+    // because later fades and stop acknowledgements depend on it.
+    #[serde(skip)]
+    playback: Option<Box<Stream>>,
     #[serde(skip)]
     pub(super) custom: [Option<Arc<Clip>>; 3],
     #[serde(skip)]
@@ -59,6 +63,7 @@ impl Default for Controller {
             status: Status::Idle,
             track: None,
             stream: None,
+            playback: None,
             custom: Default::default(),
             fallback: None,
             episode: None,
@@ -237,26 +242,43 @@ impl Controller {
         self.choices = Choices::select(library, &key, specific.as_deref(), shortcut, record);
     }
 
-    pub fn frame(&mut self, assets: &Assets<impl ReadAt>) -> Result<[i32; 2]> {
+    pub(super) fn mission_loop(&self) -> bool {
+        !self.busy()
+            && self.status == Status::Playing
+            && matches!(self.last, Music::Loop(10..=26))
+            && self
+                .cursor()
+                .is_some_and(|c| !c.pause_requested && !c.close)
+    }
+
+    pub(super) fn frame(
+        &mut self,
+        assets: &Assets<impl ReadAt>,
+        host_paused: bool,
+    ) -> Result<[i32; 2]> {
         if !matches!(self.status, Status::Playing | Status::Fading) {
             return Ok([0; 2]);
         }
         // self.last survives the start of a fade after self.track is cleared.
         let slot = self.shortcut();
         let stream = self.stream.as_mut().unwrap();
-        let index = stream.cursor.index;
+        if host_paused && self.playback.is_none() {
+            self.playback = Some(Box::new(stream.clone()));
+        }
+        let source = self.playback.as_deref().unwrap_or(stream);
+        let index = source.cursor.index;
         let sample = self
             .choices
             .sample(
                 slot.and_then(|i| self.custom[i].as_deref()),
                 slot.and(self.fallback.as_deref()),
                 || {
-                    let half = stream.cursor.dma[index / HALF_FRAMES]?;
+                    let half = source.cursor.dma[index / HALF_FRAMES]?;
                     Some(u64::from(half) * HALF_FRAMES as u64 + (index % HALF_FRAMES) as u64)
                 },
                 !stream.cursor.once,
             )
-            .unwrap_or(stream.dma[index]);
+            .unwrap_or(source.dma[index]);
         let output = if stream.cursor.pause_requested {
             [0; 2]
         } else {
@@ -264,11 +286,16 @@ impl Controller {
                 (i32::from(sample[c]) * i32::from(stream.cursor.output_volume[c])) >> 15
             })
         };
-        stream.cursor.index += 1;
-        if stream.cursor.index.is_multiple_of(HALF_FRAMES) {
-            self.status = stream.interrupt(assets, self.status)?;
+        if let Some(playback) = &mut self.playback
+            && !stream.cursor.pause_requested
+        {
+            playback.advance(assets, Status::Playing)?;
+        }
+        if !host_paused {
+            self.status = stream.advance(assets, self.status)?;
             if matches!(self.status, Status::Idle | Status::Ended) {
                 self.stream = None;
+                self.playback = None;
                 self.choices = Choices::default();
             }
         }
@@ -279,6 +306,7 @@ impl Controller {
 const RING_HALVES: usize = 32;
 const READ_HALVES: usize = 4;
 
+#[derive(Clone)]
 struct Stream {
     file: Track,
     dma: Vec<[i16; 2]>,
@@ -288,7 +316,7 @@ struct Stream {
 
 /// Record the source of both DMA halves independently. Resuming from a
 /// pause resets the playback index without rewinding the ring consumer.
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub(super) struct Cursor {
     once: bool,
     dma: [Option<u32>; 2],
@@ -330,6 +358,15 @@ impl Stream {
                 output_volume: [0; 2],
             },
         })
+    }
+
+    fn advance(&mut self, assets: &Assets<impl ReadAt>, status: Status) -> Result<Status> {
+        self.cursor.index += 1;
+        if self.cursor.index.is_multiple_of(HALF_FRAMES) {
+            self.interrupt(assets, status)
+        } else {
+            Ok(status)
+        }
     }
 
     fn interrupt(&mut self, assets: &Assets<impl ReadAt>, status: Status) -> Result<Status> {

@@ -1,6 +1,6 @@
 //! The shared F1 editor owns the local files and preview output. Campaigns
 //! and network rooms only receive decoded, optional playback shortcuts.
-use super::{Pcm, Session};
+use super::{Duration, Pcm, Session};
 use crate::{
     audio::replacements::{Event, mission::Music},
     startup::Destination,
@@ -10,6 +10,34 @@ use std::path::Path;
 use tenchu_assets::Result;
 
 impl Session {
+    pub(super) fn allow_paused_music(&self) -> bool {
+        self.settings.music_while_paused
+            && !self.multiplayer.active()
+            && !self.debug.photo_mode
+            && !self.rewind.preview
+            && !self.dialog.active()
+            && !self.panel.combat_sounds.open
+            && !self.randomizer.open()
+            && self.launcher.is_none()
+            && self.campaign.has_mission_music()
+    }
+
+    pub(super) fn advance_paused_music(&mut self, elapsed: Duration) -> Result<()> {
+        self.music_clock
+            .elapse(elapsed.min(Duration::from_millis(250)));
+        while self.music_clock.step_at_rate(60).is_some() {
+            let samples = self.campaign.advance_paused_music()?;
+            self.write_samples(samples);
+        }
+        Ok(())
+    }
+
+    pub(super) fn write_samples(&self, samples: [[i16; 2]; tenchu_kurenai::audio::FRAMES]) {
+        if let Some(pcm) = &self.audio {
+            pcm.write(&samples.map(|frame| frame.map(|s| f32::from(s) / 32768.)));
+        }
+    }
+
     pub(super) fn connect_audio(&mut self, path: &Path) -> Result<()> {
         let music = Music::for_kurenai(
             UserFile::KurenaiMusic.path()?,
@@ -74,9 +102,107 @@ mod tests {
             campaign::{Campaign, Disc},
         },
     };
-    use std::{fs, time::Duration};
+    use std::fs;
     use tenchu_kurenai::world::Phase;
     use winit::keyboard::KeyCode;
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_paused_music_uses_a_separate_offline_clock() -> Result<()> {
+        let root =
+            std::env::temp_dir().join(format!("tenchu-krn-pause-music-{}", std::process::id()));
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let disc = Disc::open(crate::source::open_disc(path.as_ref())?)?;
+        let menu = Campaign::open(disc, Storage::volatile(), None, false)?;
+        assert!(!menu.has_mission_music());
+        let mut campaign = menu.benchmark(0, 0)?;
+        for _ in 0..120 {
+            campaign.tick(&mut Default::default(), &mut || 7)?;
+        }
+        assert!(campaign.has_mission_music());
+        let (output, commands) = Output::recording();
+        let mut s = Session::with_campaign(
+            campaign,
+            settings::Settings::default(),
+            Store {
+                path: root.join("settings.json"),
+            },
+            Players::Solo,
+            Some(Pcm::connect(output)),
+            settings::library::Manager::new(root.join("presets.json")),
+        );
+        s.settings.music_while_paused = false;
+        s.settings.pause_in_menu = true;
+        s.settings.pause_on_defocus = true;
+        s.sync_practice(false);
+        s.refresh_audio();
+        let state = |s: &Session| {
+            s.campaign
+                .checkpoint(
+                    &s.pads,
+                    &s.settings,
+                    &mut crate::rewind::Recorder::default(),
+                )?
+                .bytes()
+        };
+        let advance = |s: &mut Session| {
+            s.last -= Duration::from_secs(1);
+            s.advance()
+        };
+        let start = state(&s)?;
+        s.key(KeyCode::F3, true);
+        advance(&mut s)?;
+        assert_eq!(s.music_clock.ticks(), 0);
+        assert!(matches!(commands.try_recv(), Ok(Command::Stream(_))));
+        s.settings.music_while_paused = true;
+        advance(&mut s)?;
+        assert_eq!(s.music_clock.ticks(), 15);
+        assert!(state(&s)? == start);
+        let stream = commands
+            .try_iter()
+            .find_map(|c| match c {
+                Command::Stream(s) => Some(s),
+                _ => None,
+            })
+            .unwrap();
+        assert!(
+            stream
+                .try_iter()
+                .any(|chunk| chunk.len() == tenchu_kurenai::audio::FRAMES
+                    && chunk.iter().any(|s| *s != [0., 0.]))
+        );
+        // F4 consumes exactly one gameplay field, then returns to a host pause.
+        s.key(KeyCode::F4, true);
+        advance(&mut s)?;
+        assert_eq!((s.clock.ticks(), s.music_clock.ticks()), (1, 15));
+        let stepped = state(&s)?;
+        assert!(stepped != start);
+        advance(&mut s)?;
+        s.key(KeyCode::F3, true);
+        s.key(KeyCode::F1, true);
+        advance(&mut s)?;
+        assert_eq!(s.music_clock.ticks(), 45);
+        s.key(KeyCode::F1, true);
+        s.focused = false;
+        advance(&mut s)?;
+        assert_eq!(s.music_clock.ticks(), 60);
+        assert!(state(&s)? == stepped);
+        // The game's pause and cutscene states always take precedence.
+        s.campaign.world_mut().unwrap().mission.game.paused = true;
+        advance(&mut s)?;
+        s.campaign.world_mut().unwrap().mission.game.paused = false;
+        s.campaign.world_mut().unwrap().mission.in_cutscene = true;
+        advance(&mut s)?;
+        assert_eq!(s.music_clock.ticks(), 60);
+        assert!(commands.try_iter().any(|c| matches!(
+            c,
+            Command::Pause {
+                paused: true,
+                music_while_paused: false
+            }
+        )));
+        Ok(())
+    }
 
     #[test]
     #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]

@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai supports **Music while paused** during offline missions.
+  F3, F1 and switching windows can keep the music playing while
+  gameplay and effects stay paused.
+
 - Kurenai now draws each hero’s equipped outfit and armor in both
   co-op views and in Playhouse. Weapons follow the gallery scene’s
   hand changes.

@@ -58,6 +58,9 @@ impl Runtime {
                 Item::LiveDeathScene => {
                     "Let the stage, actors and effects run while you wait. The extra time does not affect a retry. Also enables Wait after death."
                 }
+                Item::MusicWhilePaused => {
+                    "Keep mission music playing during offline F3, F1 and focus pauses. The in-game pause menu, movies and dialogue keep their own timing. Rewinding or loading restores the recorded track position."
+                }
                 Item::CircleAction => {
                     "PS2 layout uses the assignments in Kurenai Options. Crouch swaps Circle with the current crouch button. Block / grab moves the guard action to Circle. Menus keep the PS2 buttons."
                 }
@@ -921,7 +924,7 @@ impl Runtime {
         if self == Self::Kurenai {
             return match item {
                 WaitAfterDeath | LiveDeathScene => None,
-                CircleAction | GuardControls | BackSpecial => None,
+                CircleAction | GuardControls | BackSpecial | MusicWhilePaused => None,
                 ReinforcementsPerCall
                 | ReinforcementLimit
                 | RandomReinforcements

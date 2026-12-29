@@ -145,17 +145,22 @@ impl World {
         Ok(world)
     }
 
-    /// APP_GAMEPLAY remains set while the in-game pause menu is open.
-    pub fn gameplay(&self) -> bool {
+    /// Running play screen in any mode, including the in-game pause.
+    pub fn playing(&self) -> bool {
         let m = &self.mission;
         self.phase == Phase::Running
-            && matches!(
-                m.mode,
-                GameMode::Story | GameMode::AllMissions | GameMode::Direct
-            )
             && m.game.screen == crate::game::Screen::Playing
             && !m.game.continuing
             && !m.in_cutscene
+    }
+
+    /// APP_GAMEPLAY remains set while the in-game pause menu is open.
+    pub fn gameplay(&self) -> bool {
+        self.playing()
+            && matches!(
+                self.mission.mode,
+                GameMode::Story | GameMode::AllMissions | GameMode::Direct
+            )
     }
 
     /// PadRead samples both counters before the tasks for this tick. A live

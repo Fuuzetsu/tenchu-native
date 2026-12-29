@@ -185,6 +185,10 @@ impl Tutorial {
         self.status & EXIT != 0 && self.state == 3
     }
 
+    pub fn playing(&self) -> bool {
+        self.status & PLAY != 0 && self.state == 2
+    }
+
     pub fn lesson(&self) -> usize {
         self.lesson
     }

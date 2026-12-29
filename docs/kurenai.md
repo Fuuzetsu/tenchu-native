@@ -233,6 +233,11 @@ on pages shared with pictures. Modern Low through Modern Ultra and
 Showcase enable it. Original and the F8 comparison use the disc’s
 original sampling. Movie frames keep their embedded lettering.
 
+Enable **F1 → General → Music while paused** to keep mission music
+playing when you use F3, open settings or switch windows offline.
+The game and sound effects stay paused. Loading or rewinding restores
+the saved music position. The in-game pause menu works as before.
+
 Under **F1 → General → Custom audio**, preview a local recording for
 blocking, blade clashes or the mission, boss and finale music. You can also
 choose a track from a connected disc for mission music. Changes affect

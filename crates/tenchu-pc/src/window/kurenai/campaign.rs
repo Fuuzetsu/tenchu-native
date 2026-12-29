@@ -278,6 +278,34 @@ impl Campaign {
         &self.audio
     }
 
+    pub(super) fn has_mission_music(&self) -> bool {
+        let Process::Game(run) = &self.process else {
+            return false;
+        };
+        let w = &run.world;
+        let g = &w.mission.game;
+        self.movie.is_none()
+            && self.playhouse.is_none()
+            && run.loading.is_none()
+            && run.result.is_none()
+            && w.playing()
+            && !w.streaming.load_pause
+            && !w.story.as_ref().is_some_and(|s| s.reading())
+            && w.round
+                .as_ref()
+                .is_none_or(|r| r.status == tenchu_kurenai::results::RoundStatus::Fighting)
+            && w.tutorial.as_ref().is_none_or(|t| t.playing())
+            && !g.paused
+            && !g.event_active
+            && g.cutscene_status & 0x131 == 0
+            && g.stage_read_status & 4 == 0
+            && self.audio.has_mission_music()
+    }
+
+    pub(super) fn advance_paused_music(&mut self) -> Result<[[i16; 2]; audio::FRAMES]> {
+        self.audio.advance_paused_music(&self.assets)
+    }
+
     pub fn world(&self) -> Option<&World> {
         if let Process::Game(run) = &self.process {
             Some(&run.world)
@@ -1156,6 +1184,8 @@ mod tests {
             for step in 0..140 {
                 pads[0].digital.pressed = if step == 48 { CROSS } else { 0 };
                 c.tick(&mut pads, &mut || 7)?;
+                // Track 26 also plays over the selector and instructions.
+                assert!(!c.has_mission_music());
                 let Some(w) = c.world() else {
                     assert_eq!(request, Some(step - 66));
                     break;
@@ -1284,6 +1314,7 @@ mod tests {
         }
         let w = c.world().unwrap();
         assert!(w.mission.game.paused);
+        assert!(!c.has_mission_music());
         assert_eq!(w.mission.game.mode_timer.tenths, time);
         let ticks = w.mission.total_count;
         c.pause_action(pause::Action::RestartRound)?;
@@ -1311,6 +1342,7 @@ mod tests {
             unreachable!()
         };
         let results = run.result.as_ref().unwrap();
+        assert!(!c.has_mission_music());
         assert_eq!(results.rank, Some(0));
         assert!(results.total >= 15000 && !file.exists());
         pads[0].digital.pressed = CIRCLE;

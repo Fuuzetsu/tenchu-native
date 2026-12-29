@@ -466,8 +466,16 @@ impl Session {
                 });
                 return self.apply_edit(Edit::Preset(list[index].0));
             }
+            Edit::Coordinate(axis, value) => self.debug.target[axis] = value,
             Edit::Change(
-                item @ (Hitboxes | Collision | CollisionOnly | Events | Labels | Patrols | Xray
+                item @ (ActorPosition | MoveActor | KillActor | RemoveActor | Teleport),
+                _,
+            ) => {
+                self.actor_tool(item)?;
+            }
+            Edit::Change(
+                item @ (Target(_) | PlayerPosition | CameraPosition | SnapFloor | Hitboxes
+                | Collision | CollisionOnly | Events | Labels | Patrols | Xray
                 | InspectActor),
                 delta,
             ) => {
@@ -478,8 +486,8 @@ impl Session {
                 self.debug.change_tool(world, item, delta)?;
             }
             Edit::Reset(
-                item @ (Hitboxes | Collision | CollisionOnly | Events | Labels | Patrols | Xray
-                | InspectActor),
+                item @ (Target(_) | SnapFloor | Hitboxes | Collision | CollisionOnly | Events
+                | Labels | Patrols | Xray | InspectActor),
             ) => {
                 if let Some(world) = self.campaign.world() {
                     self.debug.reset_tool(world, item)?;
@@ -733,6 +741,14 @@ mod tests {
         assert_eq!(projection.eye, s.campaign.world().unwrap().projection().eye);
         s.key(Key::F2, true);
         assert!(s.options().camera.is_none());
+        s.apply_edit(Edit::Change(Item::ActorPosition, 1))?;
+        let from = s.debug.target;
+        s.apply_edit(Edit::Coordinate(0, from[0] + 50))?;
+        assert_eq!(s.debug.target[0], from[0] + 50);
+        assert!(s.apply_edit(Edit::Coordinate(3, 0)).is_err());
+        assert!(s.apply_edit(Edit::Change(Item::KillActor, 1)).is_err());
+        s.apply_edit(Edit::Change(Item::PlayerPosition, 1))?;
+        assert_eq!(s.debug.target, from);
         s.apply_edit(Edit::Change(Item::Hud, 1))?;
         assert!(!s.store.load()?.show_hud);
         s.key(Key::F6, true);

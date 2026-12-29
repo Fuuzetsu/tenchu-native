@@ -94,6 +94,14 @@ not overwrite campaign saves.
 | F11, F12 | Save or load the selected state slot |
 | Ctrl+F12 | Start or stop rewind preview |
 
+Use **F1 → Teleport / actor** during offline play. Set the destination
+in centimetres or copy an actor or free camera position. Lower Y values
+are higher. Floor snapping starts a metre above the destination.
+**Teleport player** moves player one. **Move selected here** works for
+either local player or an active enemy. Defeating a guard runs the game's
+death sequence. Removing one retires the task. Both can change objectives.
+Use F6 to experiment without saving campaign progress.
+
 Use **F1 → Camera → Follow selected actor** for a third-person orbit.
 Choose an actor, then drag or use the right stick to orbit. Controls stay
 active during play. Walls and terrain can shorten the follow distance.

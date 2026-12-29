@@ -1,6 +1,7 @@
 //! Game tasks from player activation onwards, with stage and character data resident.
 mod checkpoint;
 mod display;
+mod edit;
 mod playhouse;
 use crate::{
     Assets, Stage,
@@ -17,6 +18,7 @@ use crate::{
 };
 pub use checkpoint::WorldSnapshot;
 pub use display::Display;
+pub use edit::ActorEdit;
 pub use playhouse::Playhouse;
 use tenchu_assets::{
     ReadAt, Result,

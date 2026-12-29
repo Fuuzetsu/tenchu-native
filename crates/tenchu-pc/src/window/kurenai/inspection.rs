@@ -260,6 +260,53 @@ fn build(
 }
 
 impl Session {
+    pub(super) fn actor_tool(
+        &mut self,
+        item: crate::settings::menu::Item,
+    ) -> tenchu_assets::Result<()> {
+        use crate::settings::menu::Item::*;
+        use tenchu_kurenai::world::ActorEdit;
+
+        if self.multiplayer.active() {
+            return Err("Actor edits are unavailable in network play.".into());
+        }
+        let w = self
+            .campaign
+            .world_mut()
+            .ok_or("Start a mission to edit actors.")?;
+        let id = if item == Teleport {
+            w.player()
+        } else {
+            self.debug.selected_actor
+        };
+        let actor = w.actor(id).ok_or("Select an actor in this mission.")?;
+        let edit = match item {
+            ActorPosition => {
+                self.debug.target = actor.position.round().as_ivec3().to_array().into();
+                return Ok(());
+            }
+            KillActor => ActorEdit::Defeat,
+            RemoveActor => ActorEdit::Remove,
+            MoveActor | Teleport => {
+                let mut point = Vec3::from_array(self.debug.target.to_array().map(|v| v as f32));
+                if self.debug.snap_to_floor {
+                    point = w
+                        .floor_below(point)
+                        .ok_or("No floor below the destination.")?;
+                }
+                ActorEdit::Move(point)
+            }
+            _ => return Err("Unknown actor command.".into()),
+        };
+        w.edit_actor(id, edit)?;
+        if self.rewind.preview {
+            self.rewind.branch()?;
+            self.rewind.sync(&mut self.debug);
+        }
+        self.notice = Some(format!("Edited actor #{id}"));
+        Ok(())
+    }
+
     pub(super) fn follow_actor(&mut self, elapsed: f32) {
         if self.debug.camera_actor.is_none() {
             return;

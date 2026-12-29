@@ -225,6 +225,14 @@ impl Campaign {
         }
     }
 
+    pub(super) fn world_mut(&mut self) -> Option<&mut World> {
+        if let Process::Game(run) = &mut self.process {
+            Some(&mut run.world)
+        } else {
+            None
+        }
+    }
+
     pub fn quick_request(&self) -> Request {
         match &self.process {
             Process::Game(run) => run.request,

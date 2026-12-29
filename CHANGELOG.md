@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s F1 → Teleport / actor page can move either local player
+  or an active enemy, snap to a roof or terrain, and defeat or remove
+  enemies. These edits can affect mission objectives.
+
 - Kurenai’s F1 camera can follow the selected actor while you play or
   pause. Adjust the orbit distance under Camera and press F2 to return.
 

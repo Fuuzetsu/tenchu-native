@@ -17,6 +17,7 @@ impl Runtime {
                 Page::Graphics,
                 Page::Overlays,
                 Page::Camera,
+                Page::Actor,
                 Page::Simulation,
                 Page::Vibration,
             ]
@@ -29,6 +30,19 @@ impl Runtime {
         if self == Self::Kurenai {
             return match item {
                 Item::Step => "Advance one 60 Hz update, then remain paused.",
+                Item::Actor => "Select an actor by ID for inspection, camera tracking or editing.",
+                Item::KillActor => {
+                    "Defeat an active enemy. The death sequence runs on the next game ticks and can affect mission objectives."
+                }
+                Item::Teleport => {
+                    "Move player one to the target coordinates and reset the game camera. This may trigger mission events."
+                }
+                Item::SnapFloor => {
+                    "Check for an object floor or terrain starting one metre above the target."
+                }
+                Item::Target(_) => {
+                    "Enter stage coordinates in centimetres. Smaller Y values are higher."
+                }
                 Item::FollowActor => {
                     "Orbit the selected actor with the mouse or right stick. Player controls stay active. F2 returns to the game camera."
                 }
@@ -707,7 +721,9 @@ impl Runtime {
                 | RestoreCamera | Preset | Retro | HideCinematicBars | Fog | FogDistance
                 | Textures | Exposure | Shading | Hitboxes | Collision | CollisionOnly | Events
                 | Labels | Patrols | Xray | InspectActor | Shadows | StateSlot | SaveState
-                | LoadState | RewindHistory | RewindSpeed | Rewind => None,
+                | Target(0..=2) | PlayerPosition | CameraPosition | ActorPosition | SnapFloor
+                | Teleport | MoveActor | KillActor | RemoveActor | LoadState | RewindHistory
+                | RewindSpeed | Rewind => None,
                 _ => Some("This setting is unavailable in Kurenai."),
             };
         }
@@ -1156,6 +1172,7 @@ impl Runtime {
             && !matches!(
                 edit,
                 Edit::Preset(_)
+                    | Edit::Coordinate(0..=2, _)
                     | Edit::Multiplayer
                     | Edit::SeekRewind(_)
                     | Edit::ResumeRewind

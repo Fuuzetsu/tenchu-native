@@ -18,7 +18,9 @@ pub(super) fn show(
         ui.separator();
     }
     ui.collapsing("Place / edit mission actors", |ui| {
-        ui.weak(if runtime == Runtime::Darkness {
+        ui.weak(if runtime == Runtime::Kurenai {
+            "Move a player or a loaded enemy. Removing an enemy retires its task and can affect objectives. These edits last until the mission reloads."
+        } else if runtime == Runtime::Darkness {
             "Place a copy of a mission enemy with its native AI. Actor edits can change objectives. Changes last until the next mission load."
         } else if runtime == Runtime::Tenchu2 {
             "Changes last until retry or the next area. Story actors and mission targets are protected."
@@ -63,9 +65,11 @@ pub(super) fn show(
                 ui.weak("Uses native T2 AI, weapons and animations with the selected body and voice. Missing disc resources are reported when placing.");
             }
         });
-        ui.horizontal(|ui| {
+        available_ui(ui, runtime, Item::SpawnActor, |ui| {
+            ui.horizontal(|ui| {
             ui.label("Facing (degrees)");
             ui.add(egui::DragValue::new(&mut menu.spawn_yaw).range(0..=359));
+        });
         });
         ui.horizontal_wrapped(|ui| {
             for (label, item) in [
@@ -79,7 +83,7 @@ pub(super) fn show(
                 });
             }
         });
-        if runtime == Runtime::Darkness {
+        if matches!(runtime, Runtime::Darkness | Runtime::Kurenai) {
             ui.weak("Use the coordinates and floor snap below. A moved guard retains its original patrol.");
         } else {
             ui.weak("Uses the X/Y/Z and floor-snap controls below. Moving a patrol resets its route to guarding the new position.");

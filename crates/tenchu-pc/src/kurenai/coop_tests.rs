@@ -39,6 +39,30 @@ fn step(w: &mut World, port: &Port) {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_actor_edit() {
+    use tenchu_kurenai::world::ActorEdit;
+    let mut w = load(1, false);
+    for _ in 0..12 {
+        step(&mut w, &Port::default());
+    }
+    let host = w.player.actor.position;
+    let target = w.partner.as_ref().unwrap().player.actor.position + Vec3::Z * 50.;
+    let eye = w.camera.view().eye;
+    w.edit_actor(1, ActorEdit::Move(target)).unwrap();
+    assert_eq!(w.player.actor.position, host);
+    assert_eq!(w.camera.view().eye, eye);
+    assert_eq!(
+        w.mission.combat.object(Some(1)).unwrap().stage_position,
+        target
+    );
+    assert_eq!(w.partner.as_ref().unwrap().player.actor.position, target);
+    assert!(w.edit_actor(1, ActorEdit::Remove).is_err());
+    step(&mut w, &Port::default());
+    assert_eq!(w.mission.combat.players.map(|p| p.unwrap().id), [0, 1]);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_startup() {
     for ep in [0, 1, 7, 9, 14, 16] {
         let mut w = load(ep, false);

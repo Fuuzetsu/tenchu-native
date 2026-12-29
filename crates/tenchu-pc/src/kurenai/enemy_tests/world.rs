@@ -1,4 +1,6 @@
 use super::*;
+#[path = "world/edits.rs"]
+mod edits;
 #[path = "world/progression.rs"]
 mod progression;
 #[path = "world/streaming.rs"]

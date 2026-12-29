@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai actor tools (2026-12-30)
+
+The port’s optional offline tools reuse Player::warp, Enemy::warp and
+the original enemy reset request. Repositioning follows the checkpoint,
+cutscene and cooperative placement code cited below. Ground snap uses
+the player-hit-point floor mask (0x20000) with the loaded height bank.
+Defeat enters action 0x20, as in the source grab release. Actor death,
+enemy counters and objective checks still run in the game tasks. No
+runtime input injection or changes to the original action dispatcher.
+
 ## Kurenai follow camera (2026-12-30)
 
 The optional F1 view reuses Tenchu Native’s navigation::Orbit and

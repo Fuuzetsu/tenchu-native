@@ -107,7 +107,10 @@ impl Results {
         mission.score.exit(mission.stage_ticks as i32);
         let mut rack = loadout.rack;
         if matches!(mission.mode, GameMode::Story | GameMode::AllMissions) {
-            rack.store_remaining(&mut world.player.actor.inventory)?;
+            rack.store_remaining(
+                &mut world.player.actor.inventory,
+                &mut mission.selection.acquired,
+            )?;
         }
         save.game.collect(mission);
         let score = mission.score.result();

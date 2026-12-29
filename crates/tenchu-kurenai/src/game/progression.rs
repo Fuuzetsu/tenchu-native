@@ -41,7 +41,7 @@ impl Mission {
             5 => 6,
             6 => 7 + u8::from(self.score.undetected),
             7 | 8 => {
-                let carries = |c: &Character| c.inventory.count(0x277e) != 0;
+                let carries = |c: &Character| c.inventory.count(crate::items::ROUTE_ITEM) != 0;
                 9 + u8::from(carries(player) || partner.is_some_and(|p| carries(&p.player.actor)))
             }
             9 | 10 => 11,

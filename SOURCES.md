@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai alternate route pickup (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/episode/progression.c checks item
+10110 before src/game/direct.c returns remaining stock. The unchecked
+short write in src/items/{rack_return,rack}.c uses glbPlayerItemRack
+at 0x65ee00 plus 2 × 110. On SLPS-25384 it reaches glbPlayerGetItem
+at 0x65eed0 plus 12, the blink counters for the third pickup in
+include/item_inventory.h. Model that word separately from the 100
+persistent rack entries. The six layouts of episodes 7 and 8 in
+ARC/IHAITI.BIN use five wrapped pickups and one direct pickup.
+
 ## Kurenai debug teleport and prefetch (2026-12-30)
 
 Kurenai-decomp 8ba3a03 src/stage/{display,dynamic_loading,background_stream}.c.

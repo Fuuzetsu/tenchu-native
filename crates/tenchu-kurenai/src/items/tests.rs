@@ -31,7 +31,7 @@ fn return_skips_reusable_and_nonstock_items_and_adds_equipped_once() {
     for code in [10000, 10002, 10041, 10051, 10062] {
         assert!(inv.add(code, 5));
     }
-    rack.store_remaining(&mut inv).unwrap();
+    rack.store_remaining(&mut inv, &mut []).unwrap();
     assert!(inv.active().is_empty());
     for code in [0, 10041, 51, 10062] {
         assert!(!rack.acquired(code));
@@ -41,6 +41,29 @@ fn return_skips_reusable_and_nonstock_items_and_adds_equipped_once() {
     assert!(rack.acquired(2));
     rack.add(2, 105).unwrap();
     assert_eq!(rack.save()[2], 99);
+}
+
+#[test]
+fn route_item_hits_the_blink_word_only_and_leaves_rack_bounds_intact() {
+    let mut rack = Rack::from_save([-1; 100]);
+    let mut inv = Inventory::default();
+    let mut selection = Selection::default();
+    for code in [10000, 10001, ROUTE_ITEM, 10008] {
+        inv.add(code, 5);
+        selection.mark_acquired(code);
+    }
+    selection.acquired[2].blinks = 0;
+    let mut expected = selection.acquired.clone();
+    expected[2].delay = 7;
+    rack.store_remaining(&mut inv, &mut selection.acquired)
+        .unwrap();
+    assert_eq!(selection.acquired, expected);
+    assert_eq!(rack.stock.iter().filter(|&&n| n >= 0).count(), 2);
+    assert_eq!([rack.stock[1], rack.stock[8]], [5, 5]);
+    assert!(rack.add(ROUTE_ITEM, 1).is_err());
+    inv.add(10000, 1);
+    inv.add(10111, 1);
+    assert!(rack.store_remaining(&mut inv, &mut []).is_err());
 }
 
 #[test]

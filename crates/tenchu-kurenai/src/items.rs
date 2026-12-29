@@ -13,6 +13,8 @@ mod practice;
 mod rack;
 pub use rack::Rack;
 
+pub(crate) const ROUTE_ITEM: i16 = 0x277e;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Slot {
     pub item: i16,

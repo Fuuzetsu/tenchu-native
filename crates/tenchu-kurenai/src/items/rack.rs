@@ -1,4 +1,4 @@
-use super::{BASE, Inventory};
+use super::{Acquired, BASE, Inventory, ROUTE_ITEM};
 use tenchu_assets::Result;
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -13,6 +13,13 @@ fn index(item: i16) -> usize {
     } else {
         item as usize
     }
+}
+
+fn add_stock(mut stock: i16, count: i16) -> i16 {
+    if stock == -1 {
+        stock = 0;
+    }
+    stock.wrapping_add(count).min(99)
 }
 
 impl Rack {
@@ -39,10 +46,7 @@ impl Rack {
             .stock
             .get_mut(index(item))
             .ok_or("Invalid Kurenai rack item")?;
-        if *slot == -1 {
-            *slot = 0;
-        }
-        *slot = slot.wrapping_add(count).min(99);
+        *slot = add_stock(*slot, count);
         Ok(())
     }
 
@@ -60,7 +64,11 @@ impl Rack {
         Ok(count - used)
     }
 
-    pub fn store_remaining(&mut self, inventory: &mut Inventory) -> Result<()> {
+    pub fn store_remaining(
+        &mut self,
+        inventory: &mut Inventory,
+        acquired: &mut [Acquired],
+    ) -> Result<()> {
         if inventory.equipped == 10081 {
             self.add(inventory.equipped, 1)?;
         }
@@ -70,7 +78,16 @@ impl Rack {
         inventory.count -= 1;
         while inventory.count > 0 {
             let slot = inventory.slots[inventory.count];
-            if !matches!(slot.item, 10041 | 10051 | 10062)
+            if slot.item == ROUTE_ITEM {
+                // SLPS-25384 stock[110] overlaps the third pickup icon's
+                // blink timers. Inactive icons are initialized on insertion.
+                if let Some(icon) = acquired.get_mut(2) {
+                    let stock = i16::from_le_bytes([icon.delay, icon.blinks as u8]);
+                    let [delay, blinks] = add_stock(stock, i16::from(slot.count)).to_le_bytes();
+                    icon.delay = delay;
+                    icon.blinks = blinks as i8;
+                }
+            } else if !matches!(slot.item, 10041 | 10051 | 10062)
                 && !inventory
                     .practice
                     .as_ref()

@@ -245,6 +245,73 @@ fn kurenai_disc_item_choice_uses_buffered_diagonals_and_a_copy_of_stock() {
     assert!(calls >= 48 + 2 * 76);
 }
 
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_route_item_survives_results_in_all_six_layouts() {
+    use tenchu_assets::kurenai::player::Hero;
+    use tenchu_kurenai::{
+        game::Exit,
+        mission::Mission,
+        results::Results,
+        world::{ActorEdit, World},
+    };
+    let assets = disc();
+    let tick = |w: &mut World| {
+        w.tick(&Default::default(), Default::default(), &mut || 7)
+            .unwrap()
+    };
+    for episode in [7, 8] {
+        for layout in 0..3 {
+            let mut save = Save::default();
+            let loadout = save.loadout(Hero::Rin);
+            let mut w = loadout
+                .load_world(&assets, layout, Mission::new(episode, 1), &save)
+                .unwrap();
+            w.story = None;
+            w.mission.game.cutscene_status = 0;
+            w.mission.game.cutscene_mode = 0;
+            w.mission.game.hidden = false;
+            for _ in 0..30 {
+                tick(&mut w);
+            }
+            w.mission.game.flags = 0;
+            assert_eq!(
+                w.mission
+                    .next_episode(&w.roster, &w.player.actor, None)
+                    .unwrap(),
+                9
+            );
+            let object = w
+                .mission
+                .items
+                .items
+                .iter()
+                .find(|i| i.code == 10110 || i.stored_code == 10110)
+                .unwrap();
+            assert_eq!(object.code == 10110, episode == 8 && layout == 0);
+            w.edit_actor(0, ActorEdit::Move(object.body.position))
+                .unwrap();
+            for _ in 0..100 {
+                tick(&mut w);
+                if w.player.actor.inventory.count(10110) != 0 {
+                    break;
+                }
+            }
+            assert_eq!(
+                w.player.actor.inventory.count(10110),
+                if episode == 7 && layout == 0 { 5 } else { 1 }
+            );
+            w.mission.game.end = Some(Exit::Results);
+            tick(&mut w);
+            assert_eq!(w.mission.game.next_episode, Some(10));
+            let results = Results::new(&mut w, layout, loadout, &mut save).unwrap();
+            assert_eq!(results.next_episode, 10);
+            assert!(w.player.actor.inventory.active().is_empty());
+            assert_eq!(w.mission.selection.acquired[0].item, 10110);
+        }
+    }
+}
+
 fn assert_quads(
     r: &tenchu_kurenai::results::Results,
     art: &tenchu_assets::kurenai::menu::Art,

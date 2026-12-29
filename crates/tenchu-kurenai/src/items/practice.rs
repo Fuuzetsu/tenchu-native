@@ -155,7 +155,7 @@ mod tests {
         );
         assert_eq!(before, bag.active());
         let mut rack = Rack::from_save([-1; 100]);
-        rack.store_remaining(&mut bag)?;
+        rack.store_remaining(&mut bag, &mut [])?;
         assert_eq!(
             [0, 1, 3, 16, 19, 63].map(|id| rack.get(id).unwrap()),
             [-1, 1, 4, -1, -1, 1]

@@ -65,7 +65,7 @@ struct Drawing<'a, S> {
     assets: &'a Assets<S>,
     world: &'a World,
     environment: &'a Environment,
-    debug_lights: Option<&'a [Light]>,
+    adjusted_lights: Option<&'a [Light]>,
     view: Projection,
     model_view: skin::ModelView,
     mesh: &'a mut Mesh,
@@ -206,7 +206,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
     }
 
     fn sources(&self, slots: [u8; 2], material: Material, point: [f32; 3]) -> [Light; 3] {
-        if let Some(lights) = self.debug_lights {
+        if let Some(lights) = self.adjusted_lights {
             return material.model_lights(point, lights);
         }
         let [a, b] = slots.map(|slot| self.world.light_slot(slot).unwrap_or(Light::FALLBACK));
@@ -339,9 +339,19 @@ impl Actors {
     ) -> Result<()> {
         let environment = &world.display.environment;
         let model_view = skin::ModelView::new(&view, depth);
-        let debug = options.debug_light.map(|light| {
+        let mut extra = options
+            .debug_light
+            .into_iter()
+            .chain(
+                (options.effects.gunfire && options.shading)
+                    .then(|| super::impacts::lights(world))
+                    .into_iter()
+                    .flatten(),
+            )
+            .peekable();
+        let adjusted = extra.peek().is_some().then(|| {
             let mut lights = super::model_lights(world).into_owned();
-            lights.push(light);
+            lights.extend(extra);
             lights
         });
         self.shadows.clear();
@@ -377,7 +387,7 @@ impl Actors {
             assets,
             world,
             environment,
-            debug_lights: debug.as_deref(),
+            adjusted_lights: adjusted.as_deref(),
             view,
             model_view,
             mesh,

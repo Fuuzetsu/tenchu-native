@@ -1,7 +1,10 @@
 use super::{Aspect, Mesh, Projection, World, weather::UNITS};
 use crate::{settings::Effects, visuals::contact::Contact};
 use glam::{Mat4, Vec3};
-use tenchu_kurenai::{camera::surface, particles::render::weapon_impacts};
+use tenchu_kurenai::{
+    camera::surface,
+    particles::render::{gunfire, weapon_impacts},
+};
 
 pub(super) fn draw(
     mesh: &mut Mesh,
@@ -10,6 +13,9 @@ pub(super) fn draw(
     aspect: Aspect,
     settings: &Effects,
 ) {
+    if settings.gunfire {
+        shots(mesh, world, view);
+    }
     if !settings.sparks || settings.spark_density == 0 {
         return;
     }
@@ -37,4 +43,54 @@ pub(super) fn draw(
             .vertices,
     );
     mesh.sparks(&particles.impact_in_view(axes, 0., settings).vertices);
+}
+
+pub(super) fn lights(world: &World) -> impl Iterator<Item = super::Light> + '_ {
+    gunfire(world).filter_map(|(p, direction, fields)| {
+        direction?;
+        let source = crate::lighting::gun_muzzle(p * UNITS, fields as f32 * 0.5)?.light;
+        Some(super::Light {
+            position: p.into(),
+            color: source.color,
+            radius: source.radius / UNITS,
+            enabled: true,
+            mode: 0,
+            flags: 0,
+        })
+    })
+}
+
+fn shots(mesh: &mut Mesh, world: &World, view: Projection) {
+    use crate::render_effects::{gun_impact, soft_patch};
+    use tenchu_core::effects::GunPart;
+
+    let basis = glam::Mat3::from_mat4(view.view.transpose());
+    for (origin, direction, fields) in gunfire(world) {
+        let delta = origin - view.eye;
+        if basis.z_axis.dot(delta) <= 0. {
+            continue;
+        }
+        let part = if direction.is_some() {
+            GunPart::Muzzle
+        } else {
+            GunPart::Surface
+        };
+        gun_impact(
+            basis,
+            origin * UNITS,
+            direction.unwrap_or_default(),
+            part,
+            fields as f32 * 0.5,
+            |position, axes, color, glow, rounded, opacity| {
+                if opacity > 0. {
+                    let vertices = soft_patch(position, axes, color, glow, rounded, opacity);
+                    if glow {
+                        mesh.sparks(&vertices);
+                    } else {
+                        mesh.weather(&vertices);
+                    }
+                }
+            },
+        );
+    }
 }

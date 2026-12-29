@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Modern gunfire** under **F1 → Contact effects** adds directional
+  flashes, smoke and character lighting to Kurenai's bamboo gun and cannon.
+
 - Kurenai now uses the PS2 launch directions for thrown caltrops.
   The random draw still occurs before each caltrop is initialized.
 

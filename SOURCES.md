@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai gunfire in F1 (2026-12-30)
+
+Reference Japanese decomp 8ba3a03, `src/item/bamboo_gun.c`,
+`bamboo_gun_impact.c`, `cannon.c` and `src/particle/create_hit.c` types
+120–122. The delayed smoke tasks 151 and 159 retain the muzzle point
+and direction after the projectile has moved on. Recover the original
+launch field from their initial delay and countdown. Count 155 as a
+bamboo impact only when it has an owner. The mouse decoy also uses
+155 with no owner. The PC renderer reuses the shared gunfire envelopes,
+light and soft geometry on the 60 Hz task clock. Existing Modern High,
+Ultra and gunfire demos select the shared control.
+
 ## Kurenai caltrop launch headings (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03

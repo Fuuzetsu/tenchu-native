@@ -320,6 +320,8 @@ impl Effects {
 }
 
 impl Animation {
+    const MUZZLE_SMOKE_DELAY: u16 = 10;
+
     fn delete_hit(&mut self, combat: &mut Combat) {
         if let Some(id) = self.hit.take() {
             combat.targets.retain(|o| o.id != id);
@@ -409,7 +411,8 @@ impl Animation {
                 }
                 self.delay = match self.kind {
                     kind if status::pulse(kind) => u16::from(self.argument) * 2,
-                    88 | 151 | 159 => 10,
+                    88 => 10,
+                    151 | 159 => Self::MUZZLE_SMOKE_DELAY,
                     254 => u16::from(self.argument) * 20,
                     255 => u16::from(self.argument) * 10,
                     154 | 162 => (u16::from(self.argument) + 1) * 6,

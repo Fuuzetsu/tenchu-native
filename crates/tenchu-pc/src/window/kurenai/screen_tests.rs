@@ -438,7 +438,7 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
     let contact = Page::ContactEffects;
     assert!(runtime.pages().contains(&contact));
     let rows = rows_for(runtime, contact, &settings, &Default::default(), false);
-    for item in [Item::ContactSparks, Item::SparkDensity] {
+    for item in [Item::ContactSparks, Item::SparkDensity, Item::Gunfire] {
         assert!(rows.iter().any(|row| row.item == item));
         assert_ne!(runtime.help(item, "fallback"), "fallback");
     }
@@ -460,13 +460,14 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
     for preset in [MODERN_HIGH, MODERN_ULTRA] {
         settings.graphics.set_preset(preset);
         let effects = &settings.rendering().graphics.effects;
-        assert!(effects.sparks && effects.spark_density > 0);
+        assert!(effects.gunfire && effects.sparks && effects.spark_density > 0);
         let b = settings.rendering().graphics.blood;
         assert_eq!([b.hit, b.ground, b.death], [BloodStyle::Modern; 3]);
         assert!(Item::BloodHit.change_setting(&mut settings, 1));
         assert_eq!(settings.graphics.blood.hit, BloodStyle::Off);
         settings.retro = true;
         assert!(!settings.rendering().graphics.effects.sparks);
+        assert!(!settings.rendering().graphics.effects.gunfire);
         assert_eq!(settings.rendering().graphics.blood, Blood::default());
         settings.retro = false;
         assert_eq!(settings.rendering().graphics.blood.hit, BloodStyle::Off);
@@ -628,5 +629,121 @@ fn kurenai_disc_impact_sparks() -> Result<()> {
     g.options.effects.spark_density = 100;
     assert!(modern == draw(&mut g, &assets, &w, &target, "")?);
     assert!(before == state()?);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and graphics adapter"]
+fn kurenai_disc_modern_gunfire() -> Result<()> {
+    use glam::Vec3;
+    use tenchu_kurenai::{
+        input::{Pad, Port, TRIANGLE},
+        items::Rack,
+        mission::HitEvent,
+        particles::render::gunfire,
+        player::View,
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut g = pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .unwrap();
+        Graphics::new(&adapter, wgpu::TextureFormat::Bgra8Unorm).await
+    })?;
+    g.options.hud = false;
+    let target = g.gpu.capture_target([1024, 384]);
+    for (code, birth, kind) in [(0x2749, 81, 120), (0x2746, 66, 122)] {
+        let mut w = World::load(
+            &assets,
+            Hero::Rin,
+            0,
+            Mission::new(0, 1),
+            0,
+            &Rack::from_save([-1; 100]),
+        )?;
+        w.story = None;
+        w.mission.game.cutscene_status = 0;
+        w.mission.game.cutscene_mode = 0;
+        w.mission.game.hidden = false;
+        w.enable_coop(&assets, 0)?;
+        let mut port = Port::default();
+        let mut launch = None;
+        let mut impact = None;
+        for t in 0..=birth + 34 {
+            if t == 25 {
+                w.mission.game.flags = 0;
+                w.player.actor.inventory.add(code, 1);
+            }
+            port.update(Pad {
+                buttons: if t == 25 { TRIANGLE } else { 0 },
+                ..Default::default()
+            });
+            w.tick_coop(
+                [&port, &Port::default()],
+                [Control::default(); 2],
+                &mut || 9,
+            )?;
+            for event in &w.mission.hit_events {
+                if let HitEvent::Effect {
+                    kind: tag,
+                    position,
+                    angles,
+                    ..
+                } = *event
+                {
+                    if tag == kind {
+                        assert_eq!(t, birth);
+                        launch = Some((position, angles));
+                    } else if tag == 121 {
+                        impact = Some((t, position));
+                    }
+                }
+            }
+            if t < birth + 2 {
+                assert!(gunfire(&w).next().is_none());
+                continue;
+            }
+            if t == birth + 34 {
+                assert!(gunfire(&w).all(|(_, direction, _)| direction.is_none()));
+                assert!(impacts::lights(&w).next().is_none());
+                break;
+            }
+            let (p, d) = launch.unwrap();
+            let age = t - birth - 2;
+            let (origin, direction, fields) = gunfire(&w).find(|(_, d, _)| d.is_some()).unwrap();
+            assert_eq!((origin, fields), (p, age));
+            assert!(direction.unwrap().distance(d) < 0.001);
+            assert_eq!(impacts::lights(&w).count(), usize::from(age < 6));
+            if let Some((at, hit)) = impact
+                && t == at + 2
+            {
+                assert!(gunfire(&w).any(|a| a == (hit, None, 0)));
+            }
+            if !matches!(age, 1 | 13) {
+                continue;
+            }
+            g.options.cinematic = [-1., 1.].map(|side| {
+                Some((
+                    View {
+                        eye: p + Vec3::new(-95., -70., side * 62.),
+                        target: p + d * 12.,
+                        ..Default::default()
+                    },
+                    450.,
+                ))
+            });
+            let name = format!("gun-{code}-{age}");
+            g.options.effects.gunfire = false;
+            let original = draw(&mut g, &assets, &w, &target, &format!("{name}-original"))?;
+            g.options.effects.gunfire = true;
+            let modern = draw(&mut g, &assets, &w, &target, &format!("{name}-modern"))?;
+            assert!(original != modern, "{name}");
+            g.options.effects.gunfire = false;
+            assert!(original == draw(&mut g, &assets, &w, &target, "")?);
+        }
+        assert_eq!(impact.is_some(), code == 0x2749);
+    }
     Ok(())
 }

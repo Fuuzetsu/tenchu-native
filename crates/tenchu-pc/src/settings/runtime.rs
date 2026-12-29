@@ -56,6 +56,9 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Kurenai {
             return match item {
+                Item::Gunfire => {
+                    "Add directional flashes and smoke to the bamboo gun and cannon, with impact flashes for the bamboo gun. Nearby characters catch the flash when shading is enabled."
+                }
                 Item::ContactSparks => {
                     "Add a flash and moving sparks at weapon blocks, deflections and clashes. The original strike effects still play."
                 }
@@ -1041,7 +1044,7 @@ impl Runtime {
         #[cfg(not(target_arch = "wasm32"))]
         if self == Self::Kurenai {
             return match item {
-                ContactSparks | SparkDensity => None,
+                ContactSparks | SparkDensity | Gunfire => None,
                 BloodPreset | BloodHit | BloodGround | BloodDeath | BloodAmount
                 | BloodDeathSize => None,
                 Weather | WeatherAmount | WeatherWind | WeatherHeading | WeatherQuality

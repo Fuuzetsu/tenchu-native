@@ -149,6 +149,16 @@ pub fn draw_with_precipitation(
     );
 }
 
+impl super::Animation {
+    fn draw_age(&self, world: &World) -> Option<(Vec3, u32)> {
+        if self.frame.samples.is_empty() {
+            return None;
+        }
+        let elapsed = world.data.effects[usize::from(self.kind)].duration[1] - self.frames - 1;
+        Some((self.frame.origin, u32::try_from(elapsed).ok()?))
+    }
+}
+
 /// CreateHitEffect 61/62 starts both 18 (flash) and 19 (trails).
 /// Sample the longer task once per contact, in fields since its first draw.
 pub fn weapon_impacts(world: &World) -> impl Iterator<Item = (Vec3, u32)> + '_ {
@@ -156,11 +166,39 @@ pub fn weapon_impacts(world: &World) -> impl Iterator<Item = (Vec3, u32)> + '_ {
         let super::Task::Animation(a) = task else {
             return None;
         };
-        if a.kind != 19 || a.frame.samples.is_empty() {
+        if a.kind != 19 {
             return None;
         }
-        let elapsed = world.data.effects[19].duration[1] - a.frames - 1;
-        Some((a.frame.origin, u32::try_from(elapsed).ok()?))
+        a.draw_age(world)
+    })
+}
+
+/// One long smoke task accompanies each muzzle flash. Watch 155 only
+/// for a gun impact. The explosive decoy also uses 155, without a base.
+pub fn gunfire(world: &World) -> impl Iterator<Item = (Vec3, Option<Vec3>, u32)> + '_ {
+    world.mission.particles.tasks.iter().filter_map(|task| {
+        let super::Task::Animation(a) = task else {
+            return None;
+        };
+        let direction = match a.kind {
+            151 | 159 => Some(a.direction.normalize_or_zero()),
+            155 if a.owner.is_some() => None,
+            _ => return None,
+        };
+        // Smoke waits ten callbacks and begins drawing on the tenth.
+        // The gun flash fires on the first callback, beside 150/158.
+        let (origin, age) = if direction.is_some() {
+            let lead = super::Animation::MUZZLE_SMOKE_DELAY - 1;
+            if a.delay != 0 {
+                (a.position, u32::from(lead.checked_sub(a.delay)?))
+            } else {
+                let (p, elapsed) = a.draw_age(world)?;
+                (p, elapsed + u32::from(lead))
+            }
+        } else {
+            a.draw_age(world)?
+        };
+        (age < 32).then_some((origin, direction, age))
     })
 }
 

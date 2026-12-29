@@ -258,7 +258,10 @@ leave damage, enemy detection and the **Bleeding** rules unchanged.
 In **F1 → Contact effects**, **Modern sparks** adds flashes and hot
 trails to weapon blocks, deflections and clashes. **Spark amount** adjusts
 the number of extra sparks. Zero keeps the PS2 effects alone. Modern
-High and Ultra enable the extra sparks. **F8** restores the originals.
+High and Ultra enable the extra sparks and **Modern gunfire**. The latter
+adds directional flashes and smoke to the bamboo gun and cannon. When
+shading is on, nearby characters catch the flash too. **F8** restores
+the originals.
 
 Open **F1 → Image effects** to adjust bloom, contact shading, filmic
 tone mapping, contrast, saturation, temperature, gamma, vignette and

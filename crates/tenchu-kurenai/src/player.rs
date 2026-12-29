@@ -689,8 +689,6 @@ impl Player {
             _ if self.actor.death_cause == 1 => (),
             _ if self.actor.swim != Swim::Idle => self.swim(data, control, mission)?,
             0xe => self.swim_exit(data)?,
-            0x5b | 0x5c => self.swim(data, control, mission)?,
-            0x5d => self.swim_damage(data, mission, control.cutscene_status, timer)?,
             0 => self.guard(data, stage, control)?,
             1 => self.neutral(data, stage, control, mission, timer)?,
             2 => self.lock_run(data, stage, control, mission, timer)?,
@@ -701,11 +699,7 @@ impl Player {
             0xb => self.step(data, stage, control, mission, timer)?,
             0xf..=0x12 => self.roll(data, stage, control, mission, timer)?,
             0x3e => self.squat_turn(data)?,
-            0x13..=0x17 | 0x3a | 0x5f | 0x60 => self.jump(data, stage, mission, timer)?,
-            0x18 => self.triangle_jump(data, stage, mission, timer)?,
-            0x19 => self.fall(data, stage, mission, timer)?,
-            0x1a => self.hanging(data, stage)?,
-            0x1b => self.drop_ledge(data, stage, mission, timer)?,
+            0x3a => self.jump(data, stage, mission, timer)?,
             0x1c => self.attached(data, control)?,
             0x40 => self.carry(data, mission, control.cutscene_status)?,
             0x46 if self.actor.definition == 0 => self.cord_attack(data, mission)?,
@@ -720,12 +714,7 @@ impl Player {
             0x4b | 0x4d | 0x4f | 0x51 | 0x53 | 0x55 => self.single_stealth(data, mission)?,
             0x57 | 0x59 => self.double_stealth(data, mission)?,
             0x61 => (),
-            0x62 => self.pickup(data, mission)?,
-            0x64 => self.pull_rope(data, stage, control.view, mission)?,
-            0x65 => self.substitute(data, stage, mission, timer)?,
-            0x66 => self.ceiling(data)?,
-            0x68 => self.paralysis_attack(data, mission)?,
-            _ => self.reaction_action(data, stage, control, mission, timer)?,
+            _ => self.shared_action(data, stage, control, mission, timer)?,
         }
         // Selecting an item calls its first step immediately, before the sequence pass.
         if self.actor.action == 0x61 && self.actor.death_cause != 1 {
@@ -778,7 +767,7 @@ impl Player {
         Ok(())
     }
 
-    fn reaction_action(
+    fn shared_action(
         &mut self,
         data: &Resources,
         stage: &Stage,
@@ -790,6 +779,18 @@ impl Player {
             _ if self.actor.grab_recovery.is_some() => {
                 self.grab_recover(data, stage, mission, timer)?
             }
+            0x5b | 0x5c => self.swim(data, control, mission)?,
+            0x5d => self.swim_damage(data, mission, control.cutscene_status, timer)?,
+            0x13..=0x17 | 0x5f | 0x60 => self.jump(data, stage, mission, timer)?,
+            0x18 => self.triangle_jump(data, stage, mission, timer)?,
+            0x19 => self.fall(data, stage, mission, timer)?,
+            0x1a => self.hanging(data, stage)?,
+            0x1b => self.drop_ledge(data, stage, mission, timer)?,
+            0x62 => self.pickup(data, mission)?,
+            0x64 => self.pull_rope(data, stage, control.view, mission)?,
+            0x65 => self.substitute(data, stage, mission, timer)?,
+            0x66 => self.ceiling(data)?,
+            0x68 => self.paralysis_attack(data, mission)?,
             0x4a if self.actor.control_type == 0 => self.player_clash(data, mission, timer)?,
             0x4a => self.enemy_clash(data, mission, timer)?,
             0x42 if matches!(self.actor.definition, 0 | 1 | 8 | 11 | 13 | 14) => {

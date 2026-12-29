@@ -31,6 +31,7 @@ fn kurenai_disc_boss_attacks() {
         (9, 0x33, 0, &[(1, 84), (184, 85), (265, 86), (389, 0)]),
         (9, 0x33, 185, &[(1, 84), (184, 85), (186, 87), (274, 0)]),
         (9, 0x35, 0, &[(1, 88), (104, 89), (135, 90), (236, 0)]),
+        (9, 0x59, 0, &[(1, 88), (104, 89), (135, 90), (236, 0)]),
         (10, 0x35, 0, &[(1, 93), (105, 0)]),
         (10, 0x35, 10, &[(1, 93), (45, 89), (243, 0)]),
         (10, 0x36, 0, &[(1, 90), (14, 91), (103, 92), (220, 0)]),
@@ -691,5 +692,53 @@ fn kurenai_disc_bowgun() {
                 assert_eq!(times, [97; 8]);
             }
         }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_shared_enemy_actions() {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    for (id, action) in [(15, 0x5d), (15, 0x5c), (15, 0x5f), (15, 0x60), (24, 0x18)] {
+        let (mut p, mut m, mut roster) =
+            attacking_guard(&assets, &stage, &mut data, id, action, 250.);
+        m.enemy_control = 1;
+        let c = &mut roster.get_mut(1).unwrap().unit.actor;
+        c.action_flags |= if action == 0x18 { 4 } else { 0x20000000 };
+        let mut trace = vec![];
+        for tick in 1..=120 {
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            let c = &roster.get(1).unwrap().unit.actor;
+            let s = (c.action, c.motion);
+            if trace.last().is_none_or(|&(_, old)| old != s) {
+                trace.push((tick, s));
+            }
+            if c.action == 1 || c.action == 0x5b && c.step == 2 {
+                break;
+            }
+        }
+        let expected: &[_] = match action {
+            0x5d => &[(1, (action, 206)), (53, (0x5b, 206)), (54, (0x5b, 197))],
+            0x5c => &[(1, (action, 196)), (2, (0x5b, 196)), (3, (0x5b, 197))],
+            0x5f => &[
+                (1, (action, 201)),
+                (30, (action, 202)),
+                (87, (action, 77)),
+                (120, (1, 0)),
+            ],
+            0x60 => &[(1, (action, 202)), (58, (action, 77)), (91, (1, 0))],
+            _ => &[
+                (1, (action, 80)),
+                (38, (action, 81)),
+                (82, (action, 73)),
+                (99, (1, 0)),
+            ],
+        };
+        assert_eq!(trace, expected);
     }
 }

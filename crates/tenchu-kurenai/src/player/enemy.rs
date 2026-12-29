@@ -220,10 +220,6 @@ impl Enemy {
             5..=7 => self.patrol_action(data, stage, player, m, timer)?,
             8 if a.actor.definition == 6 => a.bs04_crouch(data)?,
             0xb..=0xe => self.battle_step(roster, data, player)?,
-            0x13..=0x17 => a.jump(data, stage, m, timer)?,
-            0x19 => a.fall(data, stage, m, timer)?,
-            0x1a => a.hanging(data, stage)?,
-            0x1b => a.drop_ledge(data, stage, m, timer)?,
             0x1e | 0x37 if a.actor.definition == 6 => {
                 if a.actor.step == 0 {
                     a.actor.action_flags = 0x10;
@@ -285,11 +281,11 @@ impl Enemy {
             0x58 | 0x5a if matches!(a.actor.damage.target_motions, Some(0 | 1)) => {
                 a.double_victim(data, m, player)?
             }
+            0x59 if a.actor.definition == 9 => a.intimidate(data, m)?,
             0x59 => a.win_pose(data, m, timer)?,
-            0x62 => a.pickup(data, m)?,
             0x63 => self.eat(data, m, timer)?,
             0x69 => a.paralysis_victim(data, m, self.state.noise_group)?,
-            _ => a.reaction_action(data, stage, control, m, timer)?,
+            _ => a.shared_action(data, stage, control, m, timer)?,
         }
         let a = &mut self.unit;
         a.sequence(data, stage, m, timer)?;

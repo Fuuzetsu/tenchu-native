@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai shared action routing (2026-12-29)
+
+Checked the SLPS-25384 nonzero action pointers for 44 distinct
+non-player definitions against tenchu-kurenai-decomp 8ba3a03
+src/character/{action_tables,bs07_charge,player_jump_select,
+player_jump_wall,player_swim_normal,enemy_damage_swim}.c. Slot 59
+hex uses Bs07_Ikaku for definition 9. The common water jump slots
+use the player parameter rows, even on a non-player table. Pointer
+presence alone does not show an AI route to the action or guarantee
+a clip on each model.
+
 ## Kurenai BS05 bowgun (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/character/{action_tables,

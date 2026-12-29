@@ -65,7 +65,7 @@ impl Player {
 
     fn swim_turn(&mut self, data: &Resources, align: bool) {
         let delta = wrap(self.action_facing - self.actor.rotation.y);
-        let limit = data.definition.turn;
+        let limit = data.character(&self.actor).turn;
         if delta.abs() < limit {
             self.actor.step = 3;
             if align {

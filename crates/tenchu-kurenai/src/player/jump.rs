@@ -10,10 +10,7 @@ use glam::Vec3;
 use std::f32::consts::PI;
 use tenchu_assets::{
     Result,
-    kurenai::{
-        player::{Hero, Jump},
-        sequence::Event,
-    },
+    kurenai::{player::Jump, sequence::Event},
 };
 
 #[derive(Default)]
@@ -218,7 +215,7 @@ impl Player {
                 }
                 _ => unreachable!(),
             };
-            let table = if player {
+            let table = if player || matches!(self.actor.action, 0x5f | 0x60) {
                 &data.jumps
             } else {
                 &data.enemy_jumps
@@ -393,9 +390,13 @@ impl Player {
 }
 
 impl Player {
-    fn triangle_clearance(&mut self, stage: &Stage, hero: Hero) {
+    fn triangle_clearance(&mut self, stage: &Stage) {
         let position = self.actor.stage_position - Vec3::Y * 60.0;
-        let height = if hero == Hero::Rin { -120.0 } else { -80.0 };
+        let height = if self.actor.definition == 1 {
+            -120.0
+        } else {
+            -80.0
+        };
         let query = Query {
             mask: 0x840000,
             exclude: 0,
@@ -440,13 +441,13 @@ impl Player {
                 self.air.jump = Some(params);
                 self.air.speed = params.initial_speed;
                 self.actor.command_speed = 4.5 + params.horizontal_speed;
-                self.triangle_clearance(stage, data.definition.hero);
+                self.triangle_clearance(stage);
                 self.actor.command_angle = self.relative_heading;
                 self.actor.step = 1;
             }
             1 => {
                 if self.motion_end() {
-                    self.triangle_clearance(stage, data.definition.hero);
+                    self.triangle_clearance(stage);
                     self.change_motion(data, 0x51, 0)?;
                     self.actor.step = 2;
                 }

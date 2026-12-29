@@ -488,6 +488,23 @@ impl Mesh {
         self.screen_batch(0, mode, start, false);
     }
 
+    pub fn weather(&mut self, vertices: &[crate::render_mesh::Vertex]) {
+        let start = self.indices.len() as u32;
+        let first = self.vertices.len() as u32;
+        self.vertices.extend(vertices.iter().map(|v| {
+            let p = Vec3::from(v.position) / super::weather::UNITS;
+            let [r, g, b] = v.color;
+            Vertex {
+                position: p.extend(1.).to_array(),
+                uv: v.uv,
+                color: [r, g, b, v.opacity],
+                cutoff: 0.,
+            }
+        }));
+        self.indices.extend(first..self.vertices.len() as u32);
+        self.screen_batch(0, Mode::Weather, start, false);
+    }
+
     pub fn wires(&mut self, vertices: &[super::WireVertex]) {
         if vertices.is_empty() {
             return;

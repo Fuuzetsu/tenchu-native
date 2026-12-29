@@ -11,7 +11,7 @@ pub(in crate::window::kurenai) enum Aspect {
 }
 
 impl super::Options {
-    pub fn aspect(self, world: &World) -> Aspect {
+    pub fn aspect(&self, world: &World) -> Aspect {
         let m = &world.mission;
         if self.widescreen
             && m.mode != GameMode::Preview

@@ -1,5 +1,27 @@
 # Source provenance
 
+## Kurenai optional weather on the PC (2026-12-30)
+
+This is an opt-in presentation effect. The PS2 environment tasks remain
+the only weather renderer on Original or F8. Alternate modes reuse the
+project’s settings/weather.rs forecast, particle budgets, heading and
+velocity, visuals/weather.rs billboard and splash geometry, storm path
+and tenchu-rfd/src/gpu/particles.wgsl soft coverage. An indexed field
+uses the recorded 60 Hz task counter, half a shared weather step per
+field. This makes each camera, redraw and direct seek independent of
+other viewpoints without recording a particle pool. The shared graphics
+record already includes these settings. Checked the Modern High and Ultra
+quality budgets and the existing weather demos, which target other hosts.
+
+For shelter, checked SLPS-25384 THIT and BOH and tenchu-kurenai-decomp
+8ba3a03 src/stage/ground_cell.c and src/particle/animation_end.c. Scale
+Kurenai centimetres to the shared millimetre space, use the rain-height
+query including the dedicated bank on episodes 13 and 14, and intersect
+the wind line with fixed BOH floor/wall faces (0x60000). Movable objects
+can occlude the rendered particles through depth but do not enter that
+static shelter query. No accumulation, runoff, tracks, weather audio
+replacement or gameplay changes are implied.
+
 ## Kurenai blade effects on clash interruptions (2026-12-30)
 
 Recipe 54 in the supplied 8ba3a030 `src/particle/create_hit.c` attaches

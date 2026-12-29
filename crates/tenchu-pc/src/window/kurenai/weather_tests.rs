@@ -211,7 +211,10 @@ fn kurenai_disc_partner_weather() -> Result<()> {
 fn kurenai_disc_partner_weather_viewports() -> Result<()> {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
-    let w = load(&assets, 13, Vec3::new(5900., -8000., -7350.))?;
+    let mut w = load(&assets, 13, Vec3::new(5900., -8000., -7350.))?;
+    for _ in 0..24 {
+        step(&mut w)?;
+    }
     let before = checkpoint(&w)?.bytes()?;
     let mut g = pollster::block_on(async {
         let adapter = wgpu::Instance::default()
@@ -220,8 +223,17 @@ fn kurenai_disc_partner_weather_viewports() -> Result<()> {
             .unwrap();
         Graphics::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
     })?;
-    let mut draw = |camera: Option<usize>| -> Result<_> {
+    use crate::settings::{Weather, WeatherMode};
+    let mut draw = |camera: Option<usize>, mode: WeatherMode| -> Result<_> {
         g.options.network_view = camera;
+        g.options.weather = Weather {
+            mode,
+            quality: 2,
+            amount: 100,
+            wind: 25,
+            heading: 240,
+            ..Default::default()
+        };
         let size = if camera.is_none() {
             [768, 288]
         } else {
@@ -231,6 +243,11 @@ fn kurenai_disc_partner_weather_viewports() -> Result<()> {
         g.draw(&assets, &w, &target)?;
         if let Some(dir) = std::env::var_os("TENCHU_MODEL_REVIEW") {
             let tag = camera.map_or("split", |i| if i == 1 { "peer" } else { "lead" });
+            let tag = if mode == WeatherMode::Original {
+                tag.to_owned()
+            } else {
+                format!("{tag}-{}", mode.name())
+            };
             capture::read_image(
                 &g.gpu.device,
                 &g.gpu.queue,
@@ -240,27 +257,113 @@ fn kurenai_disc_partner_weather_viewports() -> Result<()> {
         }
         capture::read_pixels(&g.gpu.device, &g.gpu.queue, &target)
     };
-    let split = draw(None)?;
-    for index in 0..2 {
-        let local = draw(Some(index))?;
-        let width = 384 * 4;
-        // Shifting the viewport origin can move a filtered sample across
-        // a subpixel boundary. Require a mean RGB error below one level.
-        let mut error = 0;
-        for (r, row) in split.chunks_exact(width * 2).zip(local.chunks_exact(width)) {
-            error += r[index * width..(index + 1) * width]
-                .chunks_exact(4)
-                .zip(row.chunks_exact(4))
-                .map(|(a, b)| {
-                    (0..3)
-                        .map(|c| usize::from(a[c].abs_diff(b[c])))
-                        .sum::<usize>()
-                })
-                .sum::<usize>();
+    let original = draw(None, WeatherMode::Original)?;
+    let clear = draw(None, WeatherMode::Clear)?;
+    assert!(clear != original);
+    for mode in [
+        WeatherMode::Original,
+        WeatherMode::Rain,
+        WeatherMode::Snow,
+        WeatherMode::Blizzard,
+    ] {
+        let split = draw(None, mode)?;
+        for index in 0..2 {
+            let local = draw(Some(index), mode)?;
+            let width = 384 * 4;
+            // Shifting the viewport origin can move a filtered sample across
+            // a subpixel boundary. Require a mean RGB error below one level.
+            let mut error = 0;
+            for (r, row) in split.chunks_exact(width * 2).zip(local.chunks_exact(width)) {
+                error += r[index * width..(index + 1) * width]
+                    .chunks_exact(4)
+                    .zip(row.chunks_exact(4))
+                    .map(|(a, b)| {
+                        (0..3)
+                            .map(|c| usize::from(a[c].abs_diff(b[c])))
+                            .sum::<usize>()
+                    })
+                    .sum::<usize>();
+            }
+            assert!(error < 384 * 288 * 3, "camera {index} RGB error {error}");
         }
-        assert!(error < 384 * 288 * 3, "camera {index} RGB error {error}");
+        for index in 0..2 {
+            let differs = split
+                .chunks_exact(768 * 4)
+                .zip(clear.chunks_exact(768 * 4))
+                .any(|(a, b)| {
+                    let x = index * 384 * 4;
+                    a[x..x + 384 * 4] != b[x..x + 384 * 4]
+                });
+            assert!(differs, "{} left camera {index} clear", mode.name());
+        }
+        assert!(split == draw(None, mode)?);
     }
-    assert!(split == draw(None)?);
+    assert!(original == draw(None, WeatherMode::Original)?);
     assert!(before == checkpoint(&w)?.bytes()?);
     Ok(())
+}
+
+#[test]
+fn kurenai_weather_settings_apply_to_visuals_only() {
+    use crate::settings::{
+        Settings, WeatherMode,
+        menu::{Item, Page, rows_for},
+        presets::{MODERN_HIGH, MODERN_ULTRA},
+        runtime::Runtime,
+    };
+    let runtime = Runtime::Kurenai;
+    assert!(runtime.pages().contains(&Page::Weather));
+    let mut settings = Settings::default();
+    let rows = rows_for(
+        runtime,
+        Page::Weather,
+        &settings,
+        &Default::default(),
+        false,
+    );
+    for item in [
+        Item::Weather,
+        Item::WeatherAmount,
+        Item::WeatherHeading,
+        Item::WeatherWind,
+        Item::WeatherDistance,
+        Item::WeatherQuality,
+        Item::RainStreaks,
+        Item::ClearWeather,
+        Item::StormInterval,
+        Item::StormLightning,
+        Item::StormBolts,
+    ] {
+        assert!(rows.iter().any(|row| row.item == item));
+        assert_ne!(runtime.help(item, "fallback"), "fallback");
+    }
+    for item in [
+        Item::Wetness,
+        Item::PuddleCoverage,
+        Item::RoofRunoff,
+        Item::SnowCover,
+        Item::RainVolume,
+        Item::WindVolume,
+        Item::StormThunder,
+    ] {
+        assert!(rows.iter().all(|row| row.item != item));
+    }
+    assert_eq!(
+        settings.rendering().graphics.weather.mode,
+        WeatherMode::Original
+    );
+    assert!(Item::Weather.change_setting(&mut settings, 3));
+    for (preset, quality) in [(MODERN_HIGH, 1), (MODERN_ULTRA, 2)] {
+        settings.graphics.set_preset(preset);
+        assert_eq!(settings.graphics.weather.mode, WeatherMode::Snow);
+        assert_eq!(settings.graphics.weather.quality, quality);
+        settings.retro = true;
+        assert_eq!(
+            settings.rendering().graphics.weather.mode,
+            WeatherMode::Original
+        );
+        settings.retro = false;
+    }
+    settings.graphics.set_preset(0);
+    assert_eq!(settings.graphics.weather.mode, WeatherMode::Original);
 }

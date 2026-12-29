@@ -763,6 +763,9 @@ impl Session {
                             KurenaiHudSize.reset_setting(&mut self.settings);
                         }
                     }
+                    Edit::Change(ClearWeather, _) => {
+                        self.settings.graphics.weather.mode = settings::WeatherMode::Clear;
+                    }
                     Edit::Change(Antialiasing, delta) => {
                         let counts = &self.sample_counts;
                         let value = settings::edit::supported_samples(
@@ -842,6 +845,7 @@ impl Session {
             fog: g.fog.then_some(f32::from(g.fog_distance) / 100.),
             exposure: f32::from(g.exposure) / 100.,
             post: g.post,
+            weather: g.weather.clone(),
             textures: g.textures,
             samples: g.samples,
             upscale: g.upscale,

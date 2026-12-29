@@ -36,6 +36,8 @@ mod overlay;
 #[cfg(test)]
 #[path = "screen_tests.rs"]
 mod screen_tests;
+#[path = "weather.rs"]
+mod weather;
 #[cfg(test)]
 #[path = "weather_tests.rs"]
 mod weather_tests;
@@ -57,7 +59,7 @@ use tenchu_kurenai::{
     save::Save, skin, world::World,
 };
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(super) struct Options {
     pub network_view: Option<usize>,
     pub widescreen: bool,
@@ -70,6 +72,7 @@ pub(super) struct Options {
     pub fog: Option<f32>,
     pub exposure: f32,
     pub post: crate::settings::Post,
+    pub weather: crate::settings::Weather,
     pub textures: bool,
     pub samples: u32,
     pub filtering: u16,
@@ -100,6 +103,7 @@ impl Default for Options {
             fog: Some(1.),
             exposure: 1.,
             post: Default::default(),
+            weather: Default::default(),
             textures: true,
             samples: 1,
             filtering: 0,
@@ -187,6 +191,7 @@ struct Stage {
     projected: geometry::StageView,
     actors: Actors,
     overlay: overlay::Overlay,
+    weather: weather::Atmosphere,
     messages: tenchu_assets::kurenai::messages::Messages,
     round: Option<(Art, usize)>,
 }
@@ -532,6 +537,7 @@ impl Graphics {
                 episode: world.stage.episode,
                 heroes,
                 overlay,
+                weather: Default::default(),
                 scene,
                 chunks,
                 areas,
@@ -772,9 +778,17 @@ impl Graphics {
                         .curtain(curtain.edges.map(|n| n as f32), fog.depth);
                 }
             }
-            stage
-                .overlay
-                .effects(&mut self.frame, world, view, player.into(), index)
+            let replace = self.options.weather.mode != crate::settings::WeatherMode::Original;
+            let captures =
+                stage
+                    .overlay
+                    .effects(&mut self.frame, world, view, player.into(), index, !replace);
+            if replace {
+                stage
+                    .weather
+                    .draw(&mut self.frame, world, view, aspect, &self.options.weather);
+            }
+            captures
         } else {
             Vec::new()
         };

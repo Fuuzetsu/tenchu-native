@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **F1 → Weather** in Kurenai adds clear skies, rain, snow, storms,
+  blizzards and changing weather. The effects follow both cameras and
+  rewind. F8 restores the disc weather.
+
 - In Kurenai co-op, interrupting the other hero’s weapon clash now
   gives the attacker the hit vibration, brief slowdown, disguise
   break and blade effects.

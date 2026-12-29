@@ -1480,7 +1480,11 @@ pub fn rows_for(
                 (
                     Item::WeatherDistance,
                     "Particle distance",
-                    format!("{}k units", weather.distance),
+                    if runtime == super::runtime::Runtime::Kurenai {
+                        format!("{} m", weather.distance)
+                    } else {
+                        format!("{}k units", weather.distance)
+                    },
                     "Near and distant precipitation share a bounded particle budget. Ground snow/wetness covers the whole stage independently.",
                 ),
                 (

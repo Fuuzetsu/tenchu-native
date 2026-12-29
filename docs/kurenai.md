@@ -231,6 +231,13 @@ gameplay and the Japanese disc’s stealth shots. Each hero has a separate
 transition in co-op. Modern High and Ultra enable the effect. Original
 and F8 use the disc’s cuts. Movement, detection and timing are unchanged.
 
+Choose **F1 → Weather** to keep the disc weather, clear precipitation,
+or try rain, snow, a storm, a blizzard or changing weather. Adjust
+amount, direction, wind strength, distance and detail. Both views follow
+the same weather clock. Buildings can block rain and snow. These choices
+affect the picture only. Mission scripts, enemy detection, movement and
+sound follow the game. Use **F8** to see the original weather.
+
 Open **F1 → Image effects** to adjust bloom, contact shading, filmic
 tone mapping, contrast, saturation, temperature, gamma, vignette and
 sharpening. **Distance fog color** selects the original stage color

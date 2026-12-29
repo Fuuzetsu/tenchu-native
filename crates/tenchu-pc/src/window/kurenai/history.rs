@@ -116,6 +116,7 @@ impl Session {
         self.sync_practice(true);
         if let Some((graphics, retro, sharp_text, widescreen, hud_size)) = visuals {
             self.settings.graphics = graphics;
+            self.settings.graphics.weather.validate();
             self.settings.retro = retro;
             self.settings.sharp_text = sharp_text;
             self.settings.kurenai_widescreen = widescreen;
@@ -409,9 +410,14 @@ mod tests {
         assert_eq!(s.pads.ports[1].digital.pressed & L1, 0);
         assert!(bytes(&s)? == next);
 
+        use crate::settings::WeatherMode;
+        s.settings.graphics.weather.mode = WeatherMode::Snowstorm;
+        s.settings.graphics.weather.heading = 315;
         let snapshot = s
             .campaign
             .checkpoint(&s.pads, &s.settings, &mut Recorder::default())?;
+        s.settings.graphics.weather.mode = WeatherMode::Rain;
+        s.settings.graphics.weather.heading = 20;
         s.settings.kurenai_widescreen = true;
         s.settings.sharp_text = true;
         s.settings.kurenai_hud_size = 85;
@@ -420,6 +426,8 @@ mod tests {
         s.settings.graphics.magnification = 2;
         s.restore_checkpoint(snapshot.decode()?, Some(false), false)?;
         assert_eq!(s.options().samples, 4);
+        assert_eq!(s.options().weather.mode, WeatherMode::Rain);
+        assert_eq!(s.options().weather.heading, 20);
         assert_eq!((s.options().filtering, s.options().magnification), (5, 2));
         assert!(s.settings.kurenai_widescreen && s.settings.sharp_text);
         assert_eq!(s.settings.kurenai_hud_size, 85);
@@ -427,6 +435,8 @@ mod tests {
         assert!(!s.settings.kurenai_widescreen && !s.settings.sharp_text);
         assert_eq!(s.settings.kurenai_hud_size, 100);
         assert_eq!(s.options().samples, 1);
+        assert_eq!(s.options().weather.mode, WeatherMode::Snowstorm);
+        assert_eq!(s.options().weather.heading, 315);
         assert_eq!((s.options().filtering, s.options().magnification), (0, 0));
 
         for _ in 0..65 {

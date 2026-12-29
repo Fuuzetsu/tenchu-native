@@ -1,0 +1,186 @@
+//! Seekable precipitation for a host that records the stage clock but
+//! doesn't store a cloud in every rewind frame.
+use super::*;
+use crate::renderer::Frustum;
+use glam::DVec3;
+
+impl Weather {
+    /// Reuse the shared drop sizes, speeds, splashes and soft geometry.
+    /// Tile world space around the eye. Moving between two local cameras
+    /// changes the selected copies, never the active clock or lane seeds.
+    pub(crate) fn field(
+        &mut self,
+        fields: u32,
+        camera: Mat4,
+        eye: Vec3,
+        settings: &Settings,
+        surfaces: &Surfaces,
+        height: impl Fn(Vec3) -> Option<f32>,
+    ) -> Geometry {
+        self.tick = Some(u64::from(fields / 2));
+        self.reset_particles(settings.mode);
+        self.seed = (self.climate.stage as u32).wrapping_mul(0x9e3779b9);
+        self.storm = Storm::field(fields / 2, eye, settings);
+        let time = f64::from(fields) * 0.5;
+        let frustum = Frustum::new(camera);
+        for i in 0..settings.particles() {
+            let radius = if i % 3 == 2 {
+                f32::from(settings.distance) * 1000.
+            } else {
+                RADIUS
+            };
+            let bounds = Vec3::new(radius, HEIGHT * 0.5, radius).as_dvec3();
+            let origin = DVec3::new(
+                self.random().into(),
+                self.random().into(),
+                self.random().into(),
+            ) * (2. * bounds);
+            let velocity = self.velocity(settings);
+            let size = self.size(radius);
+            // Do the reduction before converting to f32 so late playback
+            // and fast rain retain subpixel motion.
+            let relative = origin + velocity.as_dvec3() * time - eye.as_dvec3();
+            let position = eye + ((relative + bounds).rem_euclid(2. * bounds) - bounds).as_vec3();
+            let extent = Vec3::splat((velocity.length() + size).max(120.));
+            if !frustum.contains([position - extent, position + extent], 2.) {
+                continue;
+            }
+            let top =
+                position - velocity * ((position.y - surfaces.top() + 100.).max(100.) / velocity.y);
+            let hit = surfaces.cast(top, position);
+            if let Some(hit) = hit {
+                if self.mode.rain() && self.splashes.len() < SPLASH_LIMIT {
+                    let age = ((position.y - hit.position.y) / velocity.y) as u16;
+                    if age < 14 && height(hit.position).is_none_or(|y| y > hit.position.y) {
+                        self.splashes.push(Splash { hit, age });
+                    }
+                }
+                continue;
+            }
+            if let Some(y) = height(position)
+                && position.y >= y
+            {
+                if self.mode.rain()
+                    && self.splashes.len() < SPLASH_LIMIT
+                    && let Some(splash) = landing(position, velocity, y, &height)
+                {
+                    self.splashes.push(splash);
+                }
+                continue;
+            }
+            self.particles.push(Particle {
+                previous: position,
+                position,
+                velocity,
+                size,
+                hit: None,
+                life: 1,
+            });
+        }
+        self.geometry_from(camera, 1., settings, Some(eye))
+    }
+}
+
+/// Recover only the short-lived landing, tracing the same falling line
+/// backwards through the height samples.
+fn landing(
+    mut point: Vec3,
+    velocity: Vec3,
+    mut ground: f32,
+    height: &impl Fn(Vec3) -> Option<f32>,
+) -> Option<Splash> {
+    for age in 0..14 {
+        let previous = point - velocity;
+        let y = height(previous)?;
+        if previous.y < y {
+            let distance = point.y - ground;
+            let fraction = distance / (distance + y - previous.y);
+            let position = point.lerp(previous, fraction);
+            return Some(Splash {
+                hit: Hit {
+                    position,
+                    normal: Vec3::NEG_Y,
+                    fraction,
+                    flags: render_mesh::FOG,
+                },
+                age,
+            });
+        }
+        point = previous;
+        ground = y;
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn field_uses_half_steps_and_rebuilds_each_seek() {
+        let settings = Settings {
+            mode: WeatherMode::Snow,
+            amount: 100,
+            wind: 20,
+            heading: 90,
+            ..Default::default()
+        };
+        let camera = Mat4::perspective_lh(1.5, 1.5, 10., 200_000.);
+        let eye = Vec3::ZERO;
+        let surfaces = Surfaces::default();
+        let mut weather = Weather::default();
+        let sample = |weather: &mut Weather, time| {
+            let geometry = weather.field(time, camera, eye, &settings, &surfaces, |_| None);
+            bytemuck::cast_slice::<_, u8>(&geometry.vertices).to_vec()
+        };
+        let start = sample(&mut weather, 1_000_000);
+        assert!(!start.is_empty());
+        let first = weather.particles.clone();
+        let next = sample(&mut weather, 1_000_001);
+        assert!(start != next);
+        let pair = first
+            .iter()
+            .find_map(|a| {
+                weather
+                    .particles
+                    .iter()
+                    .find(|b| a.size == b.size && a.position.distance(b.position) < 100.)
+                    .map(|b| (a, b))
+            })
+            .unwrap();
+        assert!(pair.0.velocity.x > 0. && pair.0.velocity.z.abs() < 0.01);
+        assert!((pair.0.position + 0.5 * pair.0.velocity).distance(pair.1.position) < 0.05);
+        assert!(start == sample(&mut weather, 1_000_000));
+        assert!(
+            weather
+                .field(1_000_000, camera, eye, &settings, &surfaces, |_| Some(
+                    -100_000.
+                ))
+                .vertices
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn storm_seek_reproduces_bolt_and_flash_independently_of_view() {
+        let settings = Settings {
+            mode: WeatherMode::Snowstorm,
+            lightning_interval: 8,
+            ..Default::default()
+        };
+        let sample = |tick, center| {
+            let storm = Storm::field(tick, center, &settings);
+            let mut vertices = Vec::new();
+            storm.append(&mut vertices, Vec3::Z, &settings, 1.);
+            (storm.flash(&settings, 1.), vertices)
+        };
+        let flash = (0..240).find(|&i| sample(i, Vec3::ZERO).0 > 0.).unwrap();
+        assert!(sample(flash + 18, Vec3::ZERO).1.is_empty());
+        let (strength, near) = sample(flash, Vec3::ZERO);
+        let (other, far) = sample(flash, Vec3::X * 8000.);
+        assert_eq!(strength, other);
+        assert!(!near.is_empty());
+        assert_eq!(near.len(), far.len());
+        assert!((far[0].position[0] - near[0].position[0] - 8000.).abs() < 0.1);
+    }
+}

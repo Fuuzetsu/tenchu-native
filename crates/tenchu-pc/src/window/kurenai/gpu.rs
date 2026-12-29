@@ -32,6 +32,7 @@ pub(super) enum Mode {
     RgbAdd,
     WaterMask,
     CamouflageMask,
+    Weather,
     Effect,
     EffectAdd,
     EffectSubtract,
@@ -542,6 +543,7 @@ impl Gpu {
             Mode::RgbAdd,
             Mode::WaterMask,
             Mode::CamouflageMask,
+            Mode::Weather,
             Mode::Effect,
             Mode::EffectAdd,
             Mode::EffectSubtract,
@@ -674,6 +676,7 @@ impl Gpu {
                 Mode::Fog if sampled.is_some() => "fog_ms",
                 Mode::Fog => "fog",
                 Mode::Present => "opaque_output",
+                Mode::Weather => "weather",
                 Mode::ScreenEffect => "screen_effect",
                 Mode::Copy => "copy_frame",
                 Mode::Reduce => "reduce_frame",
@@ -769,7 +772,7 @@ impl Gpu {
                     depth_write_enabled: matches!(mode, Mode::ResultMask | Mode::Curtain)
                         || !overlay
                             && !projected
-                            && !matches!(mode, Mode::Fringe | Mode::WaterMask)
+                            && !matches!(mode, Mode::Fringe | Mode::WaterMask | Mode::Weather)
                             && !framebuffer
                             && !rgb,
                     depth_compare: if mode == Mode::ResultText {

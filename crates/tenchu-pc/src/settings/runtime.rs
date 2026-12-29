@@ -33,6 +33,7 @@ impl Runtime {
                 Page::General,
                 Page::Graphics,
                 Page::ImageEffects,
+                Page::Weather,
                 Page::Assets,
                 Page::Lighting,
                 Page::Overlays,
@@ -53,6 +54,39 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Kurenai {
             return match item {
+                Item::Weather => {
+                    "Original keeps PS2 weather. Clear hides rain, splashes and lightning. Other modes draw rain or snow, with lightning during storms and blowing snow in a blizzard. Random starts clear and follows the forecast. Leaves, mist, audio and gameplay keep their original behavior."
+                }
+                Item::WeatherAmount => {
+                    "Set the density of optional rain or snow. The map’s rain height and fixed walls and roofs shelter the particles. Changes drawing only."
+                }
+                Item::WeatherWind => {
+                    "Tilt optional rain and snow. Stronger wind also lengthens blowing snow in a blizzard. Flags, leaves and the game’s wind remain unchanged."
+                }
+                Item::WeatherHeading => {
+                    "Choose the direction of falling rain and snow around the map. Zero degrees points along positive Z and 90 degrees along positive X."
+                }
+                Item::WeatherQuality => {
+                    "Set the number of drops or flakes per camera. With full precipitation, Low uses 384, Medium 896 and High 1,792 before storm multipliers."
+                }
+                Item::WeatherDistance => {
+                    "Set how far optional particles can be seen in metres. Nearby drops and distant precipitation share the same budget."
+                }
+                Item::RainStreaks => {
+                    "Set the width and visibility of rain streaks and the brightness of splashes. Zero hides both. Lightning uses its own setting."
+                }
+                Item::StormLightning => {
+                    "Set the brightness of optional flashes and bolts during Rainstorm or Snowstorm. Fixed overhead shelter blocks the flash at the camera. Zero disables both."
+                }
+                Item::StormBolts => {
+                    "Show branching lightning bolts in addition to the sky flash in optional storms. Walls and terrain hide the bolts behind them."
+                }
+                Item::StormInterval => {
+                    "Average seconds between visual lightning strikes in a storm. Timing follows the recorded weather clock, independent of gameplay randomness."
+                }
+                Item::ClearWeather => {
+                    "Switch to Clear now. Hides precipitation and environmental lightning while keeping leaves, mist, stage sounds and story effects."
+                }
                 Item::Post => {
                     "Apply image effects to the 3D scene before the HUD and subtitles. Each co-op camera uses its own image and depth. Original and F8 turn effects off."
                 }
@@ -951,6 +985,9 @@ impl Runtime {
         #[cfg(not(target_arch = "wasm32"))]
         if self == Self::Kurenai {
             return match item {
+                Weather | WeatherAmount | WeatherWind | WeatherHeading | WeatherQuality
+                | WeatherDistance | RainStreaks | ClearWeather | StormLightning | StormBolts
+                | StormInterval => None,
                 WaitAfterDeath | LiveDeathScene | StealthCamera | Interpolation | Reset => None,
                 Post | Filmic | Bloom | BloomThreshold | Occlusion | OcclusionRadius | Contrast
                 | Saturation | Temperature | Gamma | Vignette | Sharpen | FogTint | Haze => None,

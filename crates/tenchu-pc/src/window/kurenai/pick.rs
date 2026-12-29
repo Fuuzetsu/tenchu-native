@@ -8,7 +8,12 @@ use glam::{Mat4, Vec3};
 use tenchu_assets::Result;
 use tenchu_kurenai::{camera, combat::Hit, world::World};
 
-fn ray(world: &World, options: Options, size: [f32; 2], pointer: [f32; 2]) -> Option<(Vec3, Vec3)> {
+fn ray(
+    world: &World,
+    options: &Options,
+    size: [f32; 2],
+    pointer: [f32; 2],
+) -> Option<(Vec3, Vec3)> {
     let count = if options.split(world) { 2 } else { 1 };
     let index = usize::from(count == 2 && pointer[0] >= size[0] * 0.5);
     let aspect = options.aspect(world);
@@ -132,7 +137,7 @@ impl Session {
         let Some(w) = self.campaign.world() else {
             return Ok(());
         };
-        let Some((eye, dir)) = ray(w, self.options(), size, at) else {
+        let Some((eye, dir)) = ray(w, &self.options(), size, at) else {
             return Ok(());
         };
         let surface = camera::surface(&w.stage, eye, eye + dir * 50000.);
@@ -179,10 +184,10 @@ impl Session {
 pub(super) fn check_split(w: &World, options: Options) {
     let size = [1200., 900.];
     assert!(options.split(w));
-    assert!(ray(w, options, size, [300., 224.]).is_none());
-    assert!(ray(w, options, size, [900., 676.]).is_none());
+    assert!(ray(w, &options, size, [300., 224.]).is_none());
+    assert!(ray(w, &options, size, [900., 676.]).is_none());
     for i in 0..2 {
-        let (eye, dir) = ray(w, options, size, [600. * i as f32 + 450., 337.5]).unwrap();
+        let (eye, dir) = ray(w, &options, size, [600. * i as f32 + 450., 337.5]).unwrap();
         let lens = w.projection_for(i);
         assert_eq!(eye, lens.eye);
         let p = lens.project(eye + dir * 450.).unwrap();
@@ -192,21 +197,21 @@ pub(super) fn check_split(w: &World, options: Options) {
         assert_eq!((p.y * 16.).round(), 1992. * 16.);
     }
 
-    let mut wide = options;
+    let mut wide = options.clone();
     wide.widescreen = true;
     for i in 0..2 {
         let view = w.projection_for(i);
         for x in [32., 256., 480.] {
             let pointer = [i as f32 * 512. + x, 144.];
             let size = [1024., 288.];
-            assert_eq!(ray(w, options, size, pointer).is_some(), x == 256.);
-            let (eye, dir) = ray(w, wide, size, pointer).unwrap();
+            assert_eq!(ray(w, &options, size, pointer).is_some(), x == 256.);
+            let (eye, dir) = ray(w, &wide, size, pointer).unwrap();
             assert_eq!(eye, view.eye);
             let p = view.project(eye + dir * 450.).unwrap();
             assert!(((p.x - 2048.) * 0.75 + 256. - x).abs() < 1. / 16.);
             assert!((p.y - 2048.).abs() < 1. / 16.);
         }
-        assert!(ray(w, wide, size, [600. * i as f32 + 300., 279.]).is_none());
+        assert!(ray(w, &wide, size, [600. * i as f32 + 300., 279.]).is_none());
     }
 }
 

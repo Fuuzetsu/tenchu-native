@@ -12,6 +12,8 @@ const HEIGHT: f32 = 8000.0;
 const RUNOFF_LIMIT: usize = 192;
 const EAVE_LIMIT: usize = 96;
 
+#[cfg(not(target_arch = "wasm32"))]
+mod field;
 mod preview;
 mod runoff;
 mod storm;
@@ -218,6 +220,23 @@ impl Weather {
         .clamp(0.0, 1.0);
     }
 
+    fn velocity(&mut self, settings: &Settings) -> Vec3 {
+        settings.velocity(if self.mode.snow() {
+            24.0 + self.random() * 24.0
+        } else {
+            330.0 + self.random() * 100.0
+        })
+    }
+
+    fn size(&mut self, radius: f32) -> f32 {
+        let size = if self.mode.snow() {
+            9.0 + self.random() * 11.0
+        } else {
+            3.5 + self.random() * 2.5
+        };
+        size * (radius / RADIUS).sqrt()
+    }
+
     fn spawn(&mut self, center: Vec3, surfaces: &Surfaces, settings: &Settings) {
         let distant = self.particles.len() % 3 == 2;
         let radius = if distant {
@@ -231,26 +250,13 @@ impl Weather {
                 -self.random() * HEIGHT - 100.0,
                 (self.random() * 2.0 - 1.0) * radius,
             );
-        let snow = self.mode.snow();
-        let velocity = settings.velocity(if snow {
-            24.0 + self.random() * 24.0
-        } else {
-            330.0 + self.random() * 100.0
-        });
+        let velocity = self.velocity(settings);
         if !surfaces.exposed(position, velocity) {
             return;
         }
-        let life = if snow { 450 } else { 70 };
+        let life = if self.mode.snow() { 450 } else { 70 };
         let hit = surfaces.cast(position, position + velocity * f32::from(life));
-        let size = if snow {
-            9.0 + self.random() * 11.0
-        } else {
-            3.5 + self.random() * 2.5
-        } * if distant {
-            (radius / RADIUS).sqrt()
-        } else {
-            1.0
-        };
+        let size = self.size(radius);
         self.particles.push(Particle {
             previous: position,
             position,
@@ -295,6 +301,16 @@ impl Weather {
     }
 
     pub fn geometry(&self, camera: Mat4, alpha: f32, settings: &Settings) -> Geometry {
+        self.geometry_from(camera, alpha, settings, None)
+    }
+
+    fn geometry_from(
+        &self,
+        camera: Mat4,
+        alpha: f32,
+        settings: &Settings,
+        eye: Option<Vec3>,
+    ) -> Geometry {
         let mut vertices = Vec::new();
         let settings = &*settings.resolved(self.conditions(settings));
         if settings.mode != self.mode || !self.mode.precipitates() {
@@ -303,10 +319,24 @@ impl Weather {
                 batches: Vec::new(),
             };
         }
-        let inverse = camera.inverse();
-        let near = inverse.project_point3(Vec3::ZERO);
-        let forward = (inverse.project_point3(Vec3::Z) - near).normalize_or_zero();
-        let right = forward.cross(Vec3::NEG_Y).normalize_or_zero();
+        let (near, forward) = if let Some(eye) = eye {
+            // Reversed depth. Use the projection's W plane for the view axis.
+            (eye, camera.row(3).truncate().normalize_or_zero())
+        } else {
+            let inverse = camera.inverse();
+            let near = inverse.project_point3(Vec3::ZERO);
+            (
+                near,
+                (inverse.project_point3(Vec3::Z) - near).normalize_or_zero(),
+            )
+        };
+        let right = if eye.is_some() {
+            // Preserve roll, including a free camera looking straight down.
+            let axis = camera.row(0).truncate();
+            (axis - forward * axis.dot(forward)).normalize_or_zero()
+        } else {
+            forward.cross(Vec3::NEG_Y).normalize_or_zero()
+        };
         let up = right.cross(forward).normalize_or_zero();
         let alpha = alpha.clamp(0.0, 1.0);
         let frustum = crate::renderer::Frustum::new(camera);

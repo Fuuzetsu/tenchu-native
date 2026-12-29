@@ -75,35 +75,43 @@ impl Overlay {
         view: Projection,
         viewer: glam::Vec3,
         camera: usize,
+        precipitation: bool,
     ) -> Vec<(usize, Capture)> {
         let mut captures = Vec::new();
         let mut sampling = false;
-        render::draw_for(world, view, viewer, camera, |texture, blend, primitive| {
-            let active = matches!(texture, Texture::Framebuffer | Texture::Distortion { .. });
-            if sampling && !active {
-                mesh.screen_boundary();
-            }
-            sampling = active;
-            let mut frame = |source: Capture, start: bool| {
-                if start {
-                    captures.push((mesh.screen_boundary(), source));
+        render::draw_with_precipitation(
+            world,
+            view,
+            viewer,
+            camera,
+            precipitation,
+            |texture, blend, primitive| {
+                let active = matches!(texture, Texture::Framebuffer | Texture::Distortion { .. });
+                if sampling && !active {
+                    mesh.screen_boundary();
                 }
-                Some(Page {
-                    size: source.size(),
-                    ..Page::SOLID
-                })
-            };
-            let page = match texture {
-                Texture::Page(page) => self.pages.get(&page).map(|e| e.scene),
-                Texture::Slot(slot) => self.slots.get(&slot).map(|e| e.scene),
-                Texture::Framebuffer => frame(Capture::Framebuffer, true),
-                Texture::Distortion { capture } => frame(Capture::Distortion, capture),
-                Texture::Solid => Some(Page::SOLID),
-            };
-            if let Some(page) = page {
-                mesh.effect(page, blend, primitive);
-            }
-        });
+                sampling = active;
+                let mut frame = |source: Capture, start: bool| {
+                    if start {
+                        captures.push((mesh.screen_boundary(), source));
+                    }
+                    Some(Page {
+                        size: source.size(),
+                        ..Page::SOLID
+                    })
+                };
+                let page = match texture {
+                    Texture::Page(page) => self.pages.get(&page).map(|e| e.scene),
+                    Texture::Slot(slot) => self.slots.get(&slot).map(|e| e.scene),
+                    Texture::Framebuffer => frame(Capture::Framebuffer, true),
+                    Texture::Distortion { capture } => frame(Capture::Distortion, capture),
+                    Texture::Solid => Some(Page::SOLID),
+                };
+                if let Some(page) = page {
+                    mesh.effect(page, blend, primitive);
+                }
+            },
+        );
         captures
     }
 

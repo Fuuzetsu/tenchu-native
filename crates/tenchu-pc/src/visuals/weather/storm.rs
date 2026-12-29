@@ -57,6 +57,27 @@ impl Storm {
         }
     }
 
+    /// Index a variable strike time inside each interval. A direct seek,
+    /// including backwards playback, needs only the currently visible bolt.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn field(tick: u32, center: Vec3, settings: &Weather) -> Self {
+        if !settings.mode.storm() || settings.lightning == 0 {
+            return Self::default();
+        }
+        let interval = u32::from(settings.lightning_interval.max(1)) * 30;
+        let mut storm = Self {
+            seed: (tick / interval).wrapping_mul(0x9e3779b9),
+            remaining: Some(0),
+            ..Self::default()
+        };
+        let strike = ((0.4 + 0.2 * storm.random()) * interval as f32) as u32;
+        if let Some(age @ 0..18) = (tick % interval).checked_sub(strike) {
+            storm.tick(settings, center);
+            storm.age = Some(age as u16);
+        }
+        storm
+    }
+
     fn strike(&mut self, center: Vec3) {
         self.bolts.clear();
         let angle = self.random() * std::f32::consts::TAU;

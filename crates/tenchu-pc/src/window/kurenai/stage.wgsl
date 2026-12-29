@@ -76,6 +76,12 @@ struct Surface {
     return Surface(v.clip, in.uv, in.color, in.cutoff, point);
 }
 
+// Shared soft particles in the scene's depth buffer.
+@fragment fn weather(in: Output) -> @location(0) vec4f {
+    let coverage = 1. - smoothstep(.1, 1., dot(in.uv, in.uv));
+    return vec4f(in.color.rgb * view.rate.y, saturate(in.color.a * coverage));
+}
+
 @vertex fn projected(in: Vertex) -> Output {
     return Output(gs_position(in.position), in.uv, in.color, in.cutoff, 0.);
 }

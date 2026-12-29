@@ -32,9 +32,13 @@ struct Output {
 }
 
 fn sample_color(in: Output) -> vec4<f32> {
-    let c = textureSample(material, filtering, in.uv) * in.color;
+    let texel = textureSample(material, filtering, in.uv);
+    var c = texel * in.color;
     // scFogSet uses bits 8..14 of the low depth halfword.
     if in.depth > 0. {
+        let albedo = select(texel.rgb, vec3(1.), view.rate.z != 0.);
+        let lighting = select(in.color.rgb, vec3(1.), view.rate.w != 0.);
+        c = vec4(albedo * lighting * view.rate.y, c.a);
         let depth = i32(view.fog.w * (6553600. / in.depth - 1.) * (0.5 / 6553599.5));
         if depth >= 2 && depth < 32768 {
             let keep = max(f32(depth >> 8u), view.rate.x) / 128.;

@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai desktop tools (2026-12-29)
+
+The F1 pages, campaign file selection, keyboard and gamepad bindings,
+diagnostic export, visual comparison, screenshots and camera controls
+reuse the PC implementations in settings, controls, debug/inspection and
+window/darkness. They are native port features. Camera conversion uses the
+PS2 field height and vertical scale in tenchu-kurenai/src/projection.rs.
+The free view is a drawing override. It leaves the original view used by
+movement, AI and scene visibility alone.
+
 Item detachment and stuck-projectile position updates use mode zero of
 src/motion/bone_queries.c as in src/item/{detach_position,arrow_attachment,
 haze_guruma_attachment,koma_attachment}.c. SLPS-25384 stores motRotMatrix

@@ -103,6 +103,7 @@ impl Experiment {
             Runtime::Gaisen => &mut self.gaisen_items,
             Runtime::Tenchu2 => &mut self.tenchu2_items,
             Runtime::Darkness => &mut self.darkness_items,
+            Runtime::Kurenai => return,
         };
         match item {
             Item::Inventory(_) | Item::GiveItems | Item::ClearItems => {

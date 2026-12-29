@@ -3,6 +3,25 @@ use super::{Controls, WALK};
 use tenchu_kurenai::input::{self, Pad};
 use winit::keyboard::KeyCode;
 
+pub(super) fn label(target: super::bindings::Target) -> Option<&'static str> {
+    use super::bindings::Target::*;
+    Some(match target {
+        Cross => "Cross",
+        Circle => "Circle",
+        Square => "Square",
+        Triangle => "Triangle",
+        L1 => "L1",
+        R1 => "R1",
+        L2 => "L2",
+        R2 => "R2",
+        Select => "Select",
+        Walk => "Walk / L3",
+        Sheathe => "R3",
+        Bandage | NextStyle => return None,
+        _ => return super::xbox::label(target),
+    })
+}
+
 fn axis(value: f32) -> u8 {
     (127. + value.clamp(-1., 1.) * 128.).round() as u8
 }

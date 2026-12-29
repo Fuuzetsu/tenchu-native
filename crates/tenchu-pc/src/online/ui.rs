@@ -50,6 +50,7 @@ pub fn artwork(ui: &mut egui::Ui, runtime: crate::settings::runtime::Runtime) {
         Runtime::Gaisen => Artwork::Gaisen,
         Runtime::Tenchu2 => Artwork::Tenchu2,
         Runtime::Darkness => Artwork::Darkness,
+        Runtime::Kurenai => return,
     };
     let mut order = Artwork::ALL;
     order.sort_by_key(|&artwork| artwork != first);

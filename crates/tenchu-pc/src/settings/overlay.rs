@@ -248,6 +248,7 @@ fn show_on_screen(
             });
             crate::online::ui::update_notice(ui);
             if runtime==Runtime::Darkness {ui.weak("Return from Darkness · Xbox");}
+            if runtime==Runtime::Kurenai {ui.weak("Tenchu Kurenai · PS2 Japan · F6 quick launch");}
             if ui.button("Campaign saves…").clicked() {
                 menu.notice.clear();
                 use crate::campaign_saves::Game;
@@ -256,6 +257,8 @@ fn show_on_screen(
                     Runtime::Tenchu2 => Game::Tenchu2,
                     #[cfg(not(target_arch = "wasm32"))]
                     Runtime::Darkness => Game::Darkness,
+                    #[cfg(not(target_arch = "wasm32"))]
+                    Runtime::Kurenai => Game::Kurenai,
                     _ => Game::Tenchu1,
                 };
                 if let Err(error) = menu.campaigns.open(game) { menu.notice = error; }
@@ -273,7 +276,7 @@ fn show_on_screen(
                     .selected_text(menu.page.title())
                     .width(ui.available_width().min(280.0))
                     .show_ui(ui, |ui| {
-                        for page in Page::ALL {
+                        for &page in runtime.pages() {
                             if ui.selectable_label(menu.page == page, page.title()).clicked() {
                                 menu.select_page(page);
                             }
@@ -286,7 +289,7 @@ fn show_on_screen(
                 if !narrow { ui.vertical(|ui| {
                     ui.set_width(if compact { 110.0 } else { 126.0 });
                     egui::ScrollArea::vertical().id_salt("settings-categories").max_height(body_height).show(ui, |ui| {
-                    for page in Page::ALL {
+                    for &page in runtime.pages() {
                         let response = ui.selectable_label(menu.page == page, page.title());
                         if menu.page == page && menu.reveal_row {
                             response.scroll_to_me(Some(egui::Align::Center));
@@ -326,7 +329,7 @@ fn show_on_screen(
                             }
                         });
                     }
-                    if menu.page==Page::Simulation {
+                    if menu.page==Page::Simulation && runtime!=Runtime::Kurenai {
                         let mut fast=settings.fast_preset_cutscenes;
                         if ui.checkbox(&mut fast,"Use 4× cutscenes with guard presets").on_hover_text("Living world, Keen guards and Relaxed stealth normally select 1×. Enable this to accelerate and mute their cutscenes.").changed() {
                             edits.push(Edit::Preference(Preference::FastPresetCutscenes(fast)));
@@ -335,16 +338,18 @@ fn show_on_screen(
                     if menu.page == Page::General {
                         crate::online::ui::update_settings(ui, settings.check_for_updates, &mut edits);
                         ui.horizontal_wrapped(|ui| {
-                            action_button(ui, "Benchmarks…", Edit::Benchmark, runtime, &mut edits);
+                            if runtime!=Runtime::Kurenai {action_button(ui, "Benchmarks…", Edit::Benchmark, runtime, &mut edits);}
                             action_button(ui, "Presets / save as…", Edit::PresetLibrary, runtime, &mut edits);
                             action_button(ui, "Controls…", Edit::Controls, runtime, &mut edits);
+                            if runtime!=Runtime::Kurenai {
                             action_button(ui, "Network multiplayer…", Edit::Multiplayer, runtime, &mut edits);
                             if ui.button("Custom audio…").clicked() { menu.combat_sounds.open(runtime==Runtime::Darkness); }
                             if ui.button("Touch controls…").clicked() { menu.layout_editor = None; menu.touch_controls = true; }
                             action_button(ui, "Randomizer… (F7)", Edit::Randomizer, runtime, &mut edits);
+                            }
                             action_button(ui, "Save diagnostic report…", Edit::Diagnostics, runtime, &mut edits)
                                 .on_hover_text("Save settings, version, hardware, recent inputs/timings and gameplay state as readable JSON. No game assets or raw memory. Personal paths are redacted; review before sharing.");
-                            action_button(ui, "Import rewind recording…", Edit::ImportRewind, runtime, &mut edits);
+                            if runtime!=Runtime::Kurenai {action_button(ui, "Import rewind recording…", Edit::ImportRewind, runtime, &mut edits);}
                         });
                         if runtime == Runtime::Tenchu2 {
                             ui.weak("Presets are shared with Gaisen. Only available graphics apply here; disabled values are kept for Gaisen.");
@@ -355,7 +360,7 @@ fn show_on_screen(
                         ui.label("Native JP mission selection and integration tools.");
                         ui.weak("Cutscene speed is in Simulation. Display, artwork, post-processing and controls use the shared categories.");
                     }
-                    if menu.page == Page::Simulation && runtime != Runtime::Darkness
+                    if menu.page == Page::Simulation && !matches!(runtime,Runtime::Darkness|Runtime::Kurenai)
                         && let Some(rules) = settings.environment_sight.controls(ui) {
                         edits.push(Edit::Preference(Preference::EnvironmentSight(rules)));
                     }

@@ -1,0 +1,674 @@
+use super::{KeyCode as Key, Players, Session};
+use crate::{
+    campaign::Action,
+    controls,
+    debug::camera::Camera,
+    settings::{
+        self,
+        menu::{Item, Row},
+        overlay::Edit,
+        runtime::Runtime,
+    },
+};
+use glam::Vec3;
+use tenchu_assets::{Result, kurenai::player::Hero};
+use tenchu_kurenai::{menu::Request, mission::GameMode, player::View, save::mission_number};
+
+const RUNTIME: Runtime = Runtime::Kurenai;
+
+pub(super) struct Launcher {
+    request: Request,
+    players: Players,
+    row: usize,
+}
+
+impl Launcher {
+    fn change(&mut self, by: i32) {
+        let r = &mut self.request;
+        match self.row {
+            0 => {
+                r.episode = (i32::from(r.episode) + by).rem_euclid(18) as u8;
+                r.hero = Hero::for_episode(r.episode).unwrap();
+            }
+            1 => r.layout = (i32::from(r.layout) + by).rem_euclid(3) as u8,
+            2 => r.difficulty = (i32::from(r.difficulty) + by).rem_euclid(3) as i16,
+            3 => {
+                self.players = settings::edit::cycle(
+                    self.players,
+                    &[Players::Solo, Players::Keyboard, Players::Controllers],
+                    by,
+                )
+            }
+            _ => (),
+        }
+    }
+}
+
+impl Session {
+    pub(super) fn menu_active(&self) -> bool {
+        self.panel.open || self.launcher.is_some()
+    }
+
+    fn open_launcher(&mut self) {
+        self.panel.open = false;
+        let mut request = self.campaign.quick_request();
+        if request.episode >= 18 {
+            request = Request::default();
+        }
+        request.mode = GameMode::Story;
+        request.hero = Hero::for_episode(request.episode).unwrap();
+        self.launcher = Some(Launcher {
+            request,
+            row: 0,
+            players: if !self.campaign.coop {
+                Players::Solo
+            } else if self.controls.keyboard_first() {
+                Players::Keyboard
+            } else {
+                Players::Controllers
+            },
+        });
+        self.reset_input();
+    }
+
+    fn close(&mut self) {
+        self.panel.open = false;
+        self.panel.campaigns.open = false;
+        self.presets.open = false;
+        self.controls.close_editor();
+        self.launcher = None;
+        self.reset_input();
+    }
+
+    fn back(&mut self) {
+        if self.controls.editor.open {
+            self.controls.close_editor();
+        } else if self.panel.campaigns.open {
+            self.panel.campaigns.open = false;
+        } else if self.presets.open {
+            self.presets.open = false;
+        } else if self.menu_active() {
+            self.close();
+        } else if self.debug.photo_mode {
+            self.debug.photo_mode = false;
+            self.reset_input();
+        } else if self.debug.camera.is_some() {
+            self.debug.return_camera();
+            self.reset_input();
+        } else {
+            self.paused = !self.paused;
+            self.reset_input();
+        }
+    }
+
+    pub(super) fn key(&mut self, key: Key, pressed: bool) {
+        if pressed && self.controls.capturing() {
+            self.controls.editor_key(key);
+            return;
+        }
+        if pressed && key == Key::Escape {
+            self.back();
+            return;
+        }
+        if pressed && key == Key::F1 {
+            if self.panel.open {
+                self.close();
+            } else {
+                self.close();
+                self.panel.open = true;
+                self.panel.notice.clear();
+            }
+            return;
+        }
+        if pressed && key == Key::F6 {
+            if self.launcher.is_some() {
+                self.close();
+            } else {
+                self.close();
+                self.open_launcher();
+            }
+            return;
+        }
+        if pressed && key == Key::F3 {
+            self.paused = !self.paused;
+            self.reset_input();
+            return;
+        }
+        if pressed && key == Key::F4 {
+            self.paused = true;
+            self.debug.frame_step = true;
+            return;
+        }
+        if self.menu_active() {
+            return;
+        }
+        match (key, pressed) {
+            (Key::F2, true) => self.edit(Edit::Change(Item::FreeCamera, 1)),
+            (Key::F8, true) => self.edit(Edit::Change(Item::Retro, 1)),
+            (Key::F9, true) => self.capture = true,
+            (Key::F10, true) => self.edit(Edit::Change(Item::PhotoMode, 1)),
+            (Key::F11, true) => self.edit(Edit::Change(Item::Fullscreen, 1)),
+            (Key::F12, true) => self.capture = true,
+            _ => {
+                self.controls.key(key, pressed);
+            }
+        }
+    }
+
+    fn launch_action(&mut self, action: Action) {
+        let Some(launcher) = &mut self.launcher else {
+            return;
+        };
+        match action {
+            Action::Back => self.close(),
+            Action::Up => launcher.row = (launcher.row + 6) % 7,
+            Action::Down => launcher.row = (launcher.row + 1) % 7,
+            Action::Left => launcher.change(-1),
+            Action::Right => launcher.change(1),
+            Action::Start | Action::Confirm => {
+                let players = launcher.players;
+                let row = launcher.row;
+                if row == 5 && self.campaign.world().is_none() {
+                    return;
+                }
+                let result = if row == 6 {
+                    self.campaign.main_menu()
+                } else if row == 5 && self.campaign.world().is_some() {
+                    self.campaign.retry()
+                } else {
+                    self.campaign
+                        .launch(launcher.request, players != Players::Solo)
+                };
+                match result {
+                    Ok(()) => {
+                        if row < 5 {
+                            self.controls.reserve_keyboard(players == Players::Keyboard);
+                        }
+                        self.debug.return_camera();
+                        self.debug.photo_mode = false;
+                        self.paused = false;
+                        self.notice = None;
+                        self.close();
+                    }
+                    Err(error) => self.notice = Some(error),
+                }
+            }
+            _ => (),
+        }
+    }
+
+    pub(super) fn launcher_ui(&mut self, ctx: &egui::Context) {
+        use egui::Key as K;
+        for (key, action) in [
+            (K::ArrowUp, Action::Up),
+            (K::ArrowDown, Action::Down),
+            (K::ArrowLeft, Action::Left),
+            (K::ArrowRight, Action::Right),
+            (K::Enter, Action::Confirm),
+            (K::Space, Action::Confirm),
+        ] {
+            if ctx.input(|i| i.key_pressed(key)) {
+                self.launch_action(action);
+            }
+        }
+        let Some(launcher) = &mut self.launcher else {
+            return;
+        };
+        let r = launcher.request;
+        let mut action = None;
+        egui::Window::new("Kurenai · Quick launch")
+            .id("kurenai-launcher".into())
+            .anchor(egui::Align2::CENTER_CENTER, [0., 0.])
+            .collapsible(false)
+            .resizable(false)
+            .show(ctx, |ui| {
+                ui.set_min_width(360.);
+                ui.label("Quick launches leave campaign progress unchanged.");
+                ui.separator();
+                egui::Grid::new("launch-fields")
+                    .min_row_height(33.)
+                    .spacing([10., 6.])
+                    .show(ui, |ui| {
+                        for (i, (name, text)) in [
+                            (
+                                "Episode",
+                                format!(
+                                    "{:02} · Mission {} · {:?}",
+                                    r.episode,
+                                    mission_number(r.episode),
+                                    r.hero
+                                ),
+                            ),
+                            ("Layout", (r.layout + 1).to_string()),
+                            (
+                                "Difficulty",
+                                ["Easy", "Normal", "Hard"][r.difficulty as usize].to_string(),
+                            ),
+                            (
+                                "Players",
+                                match launcher.players {
+                                    Players::Solo => "Single player",
+                                    Players::Keyboard => "Keyboard + pad",
+                                    Players::Controllers => "Two controllers",
+                                }
+                                .to_string(),
+                            ),
+                        ]
+                        .into_iter()
+                        .enumerate()
+                        {
+                            if ui.selectable_label(launcher.row == i, name).clicked() {
+                                launcher.row = i;
+                            }
+                            for (label, by) in [("◀", -1), (text.as_str(), 1), ("▶", 1)] {
+                                if ui
+                                    .add_sized(
+                                        [if label == text { 184. } else { 28. }, 27.],
+                                        egui::Button::new(label),
+                                    )
+                                    .clicked()
+                                {
+                                    launcher.row = i;
+                                    launcher.change(by);
+                                }
+                            }
+                            ui.end_row();
+                        }
+                    });
+                ui.separator();
+                for (i, name) in [
+                    (4, "Launch mission"),
+                    (5, "Retry current mission"),
+                    (6, "Return to title"),
+                ] {
+                    if ui
+                        .add_enabled(
+                            i != 5 || self.campaign.world().is_some(),
+                            egui::Button::new(name)
+                                .selected(launcher.row == i)
+                                .min_size(egui::vec2(ui.available_width(), 30.)),
+                        )
+                        .clicked()
+                    {
+                        launcher.row = i;
+                        action = Some(Action::Confirm);
+                    }
+                }
+                if let Some(message) = &self.notice {
+                    ui.label(message);
+                }
+                ui.weak("Arrow keys select and change · Enter starts · Esc closes");
+            });
+        if let Some(a) = action {
+            self.launch_action(a);
+        }
+    }
+
+    fn rows(&self) -> Vec<Row> {
+        settings::menu::rows_for(
+            RUNTIME,
+            self.panel.page,
+            &self.settings,
+            &self.debug,
+            self.paused,
+        )
+    }
+
+    fn page(&mut self, delta: i32) {
+        let pages = RUNTIME.pages();
+        let index = pages
+            .iter()
+            .position(|p| *p == self.panel.page)
+            .unwrap_or(0);
+        self.panel
+            .select_page(pages[(index as i32 + delta).rem_euclid(pages.len() as i32) as usize]);
+    }
+
+    fn navigate(&mut self, action: Action) {
+        if self.launcher.is_some() {
+            self.launch_action(action);
+            return;
+        }
+        if matches!(action, Action::Back) {
+            self.back();
+            return;
+        }
+        if self.controls.editor.open || self.presets.open || self.panel.campaigns.open {
+            return;
+        }
+        let rows = self.rows();
+        self.panel.row = self.panel.row.min(rows.len().saturating_sub(1));
+        if let Some(row) = rows.get(self.panel.row)
+            && let Some(delta) = self.panel.action(action, rows.len())
+            && (!row.item.button() || matches!(action, Action::Confirm | Action::Start))
+        {
+            self.edit(Edit::Change(row.item, delta));
+        }
+    }
+
+    pub(super) fn controller(&mut self, pressed: u16) {
+        use tenchu_core::input::{L1, R1};
+        if self.controls.capturing() {
+            return;
+        }
+        if pressed & L1 != 0 {
+            self.page(-1);
+        } else if pressed & R1 != 0 {
+            self.page(1);
+        } else if let Some(controls::Command::Menu(action)) =
+            controls::gamepad_command(pressed, false, false, self.settings.menu_buttons())
+        {
+            self.navigate(action);
+        }
+    }
+
+    pub(super) fn navigation(&mut self, ctx: &egui::Context) {
+        use egui::{Key as K, Modifiers as M};
+        if self.controls.editor.open
+            || self.presets.open
+            || self.panel.campaigns.open
+            || ctx.wants_keyboard_input()
+        {
+            return;
+        }
+        ctx.input_mut(|keys| {
+            if keys.consume_key(M::SHIFT, K::Tab) || keys.consume_key(M::NONE, K::PageUp) {
+                self.page(-1);
+            }
+            if keys.consume_key(M::NONE, K::Tab) || keys.consume_key(M::NONE, K::PageDown) {
+                self.page(1);
+            }
+            if keys.consume_key(M::NONE, K::R)
+                && let Some(item) = self
+                    .panel
+                    .hovered
+                    .or_else(|| self.rows().get(self.panel.row).map(|r| r.item))
+            {
+                self.edit(Edit::Reset(item));
+            }
+            for (key, action) in [
+                (K::ArrowUp, Action::Up),
+                (K::ArrowDown, Action::Down),
+                (K::ArrowLeft, Action::Left),
+                (K::ArrowRight, Action::Right),
+                (K::Enter, Action::Confirm),
+                (K::Space, Action::Confirm),
+            ] {
+                if keys.consume_key(M::NONE, key) {
+                    self.navigate(action);
+                }
+            }
+        });
+    }
+
+    pub(super) fn edit(&mut self, edit: Edit) {
+        if let Err(error) = self.apply_edit(edit) {
+            if self.panel.open {
+                self.panel.notice = error;
+            } else {
+                self.notice = Some(error);
+            }
+        }
+    }
+
+    fn apply_edit(&mut self, edit: Edit) -> Result<()> {
+        use Item::*;
+        if let Some(error) = RUNTIME.unavailable_edit(&edit) {
+            return Err(error.into());
+        }
+        match edit {
+            Edit::Controls => {
+                self.controls.clear();
+                self.controls.editor.open = true;
+            }
+            Edit::PresetLibrary => self.presets.open = true,
+            Edit::Diagnostics => {
+                let bytes = self.report()?;
+                self.dialog.start("tenchu-kurenai.json".into(), bytes);
+                self.reset_input();
+            }
+            Edit::Campaign(id) => {
+                self.campaign.switch(&mut self.panel.campaigns, id)?;
+                self.paused = false;
+                self.debug.return_camera();
+                self.debug.photo_mode = false;
+                self.close();
+            }
+            Edit::Change(Preset, delta) => {
+                let library = &self.presets.library;
+                let list = library.choices();
+                let current = library.current(&self.settings);
+                let i = list.iter().position(|(choice, _)| Some(*choice) == current);
+                let index = i.map_or(if delta < 0 { list.len() - 1 } else { 0 }, |i| {
+                    (i as i32 + delta).rem_euclid(list.len() as i32) as usize
+                });
+                return self.apply_edit(Edit::Preset(list[index].0));
+            }
+            Edit::Change(Pause, _) => {
+                self.paused = !self.paused;
+                self.close();
+            }
+            Edit::Change(Step, _) => {
+                self.paused = true;
+                self.debug.frame_step = true;
+                self.close();
+            }
+            Edit::Change(Speed, delta) => {
+                self.debug.speed =
+                    settings::edit::cycle(self.debug.speed, &[25, 50, 100, 200, 400, 0], delta)
+            }
+            Edit::Reset(Speed) => self.debug.speed = 100,
+            Edit::Change(Screenshot, _) => {
+                self.capture = true;
+                self.close();
+            }
+            Edit::Change(PhotoMode, _) => {
+                self.debug.photo_mode = !self.debug.photo_mode;
+                self.close();
+            }
+            Edit::Reset(PhotoMode) => self.debug.photo_mode = false,
+            Edit::Change(
+                item @ (FreeCamera | FlightSpeed | Fov | FocusPlayer | FocusActor | Actor
+                | Overhead | SaveCamera | RestoreCamera),
+                delta,
+            ) => {
+                let world = self
+                    .campaign
+                    .world()
+                    .ok_or("Start a mission before using the camera.")?;
+                if matches!(item, FocusPlayer | FocusActor | Overhead) {
+                    use crate::debug::inspection::Scene;
+                    if item == FocusPlayer {
+                        self.debug.selected_actor = world.player();
+                    }
+                    let actor = world
+                        .actor(self.debug.selected_actor)
+                        .or_else(|| world.actor(world.player()))
+                        .ok_or("No actor selected.")?;
+                    let camera = self.debug.inspection_camera(world)?;
+                    camera.pitch = if item == Overhead { -1.55 } else { -0.3 };
+                    camera.position = actor.position
+                        - Vec3::Y * (actor.height * 0.5)
+                        - camera.forward() * if item == Overhead { 1800. } else { 600. };
+                } else {
+                    self.debug.change_tool(world, item, delta)?;
+                }
+                if matches!(
+                    item,
+                    FreeCamera | FocusPlayer | FocusActor | Overhead | RestoreCamera
+                ) {
+                    self.close();
+                }
+            }
+            Edit::Reset(item @ (FreeCamera | FlightSpeed | Fov | Actor)) => {
+                if let Some(world) = self.campaign.world() {
+                    self.debug.reset_tool(world, item)?;
+                }
+            }
+            _ => {
+                match edit {
+                    Edit::Preference(change) => change.apply(&mut self.settings),
+                    Edit::Preset(choice) => {
+                        self.presets.library.apply(choice, &mut self.settings)?
+                    }
+                    Edit::Change(item, delta) => {
+                        if !item.change_setting(&mut self.settings, delta) {
+                            return Ok(());
+                        }
+                    }
+                    Edit::Reset(item) => {
+                        if !item.reset_setting(&mut self.settings) {
+                            return Ok(());
+                        }
+                    }
+                    _ => return Ok(()),
+                }
+                self.store.write(&self.settings)?;
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn options(&self) -> super::super::graphics::Options {
+        let s = self.settings.rendering();
+        let g = &s.graphics;
+        let camera = self.debug.camera;
+        super::super::graphics::Options {
+            hud: s.show_hud && !self.debug.photo_mode,
+            curtains: !g.hide_cinematic_bars && !self.debug.photo_mode,
+            fog: g.fog.then_some(f32::from(g.fog_distance) / 100.),
+            exposure: f32::from(g.exposure) / 100.,
+            textures: g.textures,
+            shading: g.shading,
+            camera: camera.map(|c| View {
+                eye: c.position,
+                target: c.position + c.forward() * 100.,
+                yaw: c.yaw,
+                direct: false,
+            }),
+            focal: camera.map_or(0., |c| 179.2 / (0.5 * c.fov.to_radians()).tan()),
+        }
+    }
+}
+
+impl crate::debug::inspection::Scene for tenchu_kurenai::world::World {
+    fn millimetres_per_unit(&self) -> f32 {
+        10.
+    }
+    fn camera(&self) -> Option<Camera> {
+        let proj = self.projection();
+        let forward = proj.view.transpose().z_axis.truncate();
+        Some(Camera {
+            position: proj.eye,
+            yaw: forward.x.atan2(forward.z),
+            pitch: (-forward.y).clamp(-1., 1.).asin(),
+            fov: 2. * (179.2 / proj.focal_length).atan().to_degrees(),
+        })
+    }
+    fn player(&self) -> usize {
+        self.player.actor.id
+    }
+    fn actors(&self) -> impl Iterator<Item = crate::debug::inspection::Actor> {
+        std::iter::once(&self.player.actor)
+            .chain(
+                self.partner
+                    .as_deref()
+                    .filter(|p| p.visible)
+                    .map(|p| &p.player.actor),
+            )
+            .chain(
+                self.roster
+                    .semimaru
+                    .as_deref()
+                    .into_iter()
+                    .chain((0..self.roster.slot_count()).filter_map(|i| self.roster.get(i)))
+                    .filter(|e| !e.state.sleep)
+                    .map(|e| &e.unit.actor),
+            )
+            .map(|a| crate::debug::inspection::Actor {
+                id: a.id,
+                root: usize::from(a.model_resource),
+                kind: a.model_resource as i16,
+                position: a.stage_position,
+                yaw: (a.rotation.y * 4096. / std::f32::consts::TAU).round() as i16,
+                health: a.life as i16,
+                height: a.height,
+                suspended: false,
+            })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{Campaign, Disc, Storage, Store};
+    use super::*;
+    use tenchu_kurenai::world::Phase;
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_tools_and_step() -> Result<()> {
+        let root = std::env::temp_dir().join(format!("tenchu-krn-tools-{}", std::process::id()));
+        std::fs::create_dir(&root).map_err(|e| e.to_string())?;
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let disc = Disc::open(crate::source::open_disc(path.as_ref())?)?;
+        let file = root.join(tenchu_kurenai::save::CARD_FILE);
+        let campaign = Campaign::open(disc, Storage::at(file.clone()), Some((3, 0)), false)?;
+        let mut s = Session::with_campaign(
+            campaign,
+            settings::Settings::default(),
+            Store {
+                path: root.join("settings.json"),
+            },
+            Players::Solo,
+            None,
+            settings::library::Manager::new(root.join("presets.json")),
+        );
+        let phase = |s: &Session| s.campaign.world().unwrap().phase();
+        s.settings.pause_in_menu = true;
+        s.key(Key::F1, true);
+        s.last -= std::time::Duration::from_secs(1);
+        s.advance()?;
+        assert_eq!(phase(&s), Phase::Player);
+        for &page in RUNTIME.pages() {
+            s.panel.select_page(page);
+            let rows = s.rows();
+            assert!(!rows.is_empty(), "{}", page.title());
+            assert!(rows.iter().all(|r| RUNTIME.unavailable(r.item).is_none()));
+        }
+        s.apply_edit(Edit::Change(Item::Step, 1))?;
+        assert!(s.paused && !s.menu_active());
+        s.advance()?;
+        assert_eq!(phase(&s), Phase::Enemies);
+        s.last -= std::time::Duration::from_secs(1);
+        s.advance()?;
+        assert_eq!(phase(&s), Phase::Enemies);
+        s.key(Key::F4, true);
+        s.advance()?;
+        assert_eq!(phase(&s), Phase::Objects);
+        let projection = s.campaign.world().unwrap().projection();
+        s.key(Key::F2, true);
+        let view = s.options().camera.unwrap();
+        assert_eq!(view.eye, projection.eye);
+        assert!((s.options().focal - projection.focal_length).abs() < 0.01);
+        s.apply_edit(Edit::Change(Item::SaveCamera, 1))?;
+        s.apply_edit(Edit::Change(Item::Overhead, 1))?;
+        assert_ne!(s.options().camera.unwrap().eye, view.eye);
+        s.apply_edit(Edit::Change(Item::RestoreCamera, 1))?;
+        assert_eq!(s.options().camera.unwrap().eye, view.eye);
+        s.key(Key::F2, true);
+        assert!(s.options().camera.is_none());
+        s.apply_edit(Edit::Change(Item::Hud, 1))?;
+        assert!(!s.store.load()?.show_hud);
+        s.key(Key::F6, true);
+        s.navigate(Action::Right);
+        s.navigate(Action::Down);
+        s.navigate(Action::Right);
+        s.navigate(Action::Confirm);
+        let r = s.campaign.quick_request();
+        assert_eq!((r.episode, r.layout), (4, 1));
+        assert!(!s.paused && !s.menu_active());
+        s.campaign.main_menu()?;
+        assert!(!file.exists());
+        std::fs::remove_dir_all(root).map_err(|e| e.to_string())
+    }
+}

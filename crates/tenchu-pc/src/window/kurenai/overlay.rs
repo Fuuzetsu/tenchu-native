@@ -38,29 +38,30 @@ impl Overlay {
         Self { pages, slots }
     }
 
-    pub fn background(&self, mesh: &mut Mesh, world: &World, index: usize) {
+    pub fn background(&self, mesh: &mut Mesh, world: &World, index: usize, free: Option<View>) {
         let partner = world.partner.as_deref().filter(|_| index == 1);
         let (camera, quake, player) = partner
             .map_or((&world.camera, &world.mission.quake, &world.player), |p| {
                 (&p.camera, &p.quake, &p.player)
             });
-        let (view, center, roll) =
-            if let Some(story) = world.story.as_ref().filter(|s| s.projection().is_some()) {
-                let play = &story.director.playback;
-                let dir = play.target - play.eye;
-                (
-                    View {
-                        eye: play.eye,
-                        target: play.target,
-                        yaw: dir.x.atan2(dir.z),
-                        direct: false,
-                    },
-                    Vec2::splat(2048.),
-                    play.roll,
-                )
-            } else {
-                (camera.view(), quake.center, quake.roll)
-            };
+        let (view, center, roll) = if let Some(v) = free {
+            (v, Vec2::splat(2048.), 0.)
+        } else if let Some(story) = world.story.as_ref().filter(|s| s.projection().is_some()) {
+            let play = &story.director.playback;
+            let dir = play.target - play.eye;
+            (
+                View {
+                    eye: play.eye,
+                    target: play.target,
+                    yaw: dir.x.atan2(dir.z),
+                    direct: false,
+                },
+                Vec2::splat(2048.),
+                play.roll,
+            )
+        } else {
+            (camera.view(), quake.center, quake.roll)
+        };
         let environment = &world.display.environment;
         if let Some(sky) = &environment.sky
             && let Some(&page) = self.slots.get(&0)

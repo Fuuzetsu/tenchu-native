@@ -53,7 +53,7 @@ pub(super) struct Campaign {
     assets: Disc,
     storage: Storage,
     save: Save,
-    quick: bool,
+    backup: Option<Box<Save>>,
     pub(super) coop: bool,
     process: Process,
     art: Option<Art>,
@@ -83,9 +83,9 @@ impl Campaign {
             audio: Audio::load(&assets)?,
             assets,
             storage,
-            save,
-            quick: quick.is_some(),
+            backup: quick.map(|_| Box::new(save.clone())),
             coop,
+            save,
             process: Process::Menu(Box::new(Menu::title(false))),
             art: None,
             random: Random::default(),
@@ -114,10 +114,11 @@ impl Campaign {
 
     fn load_art(&mut self) -> Result<()> {
         let page = self.process.page();
-        if self.quick && page == Some(Page::Title) {
-            self.save = self.storage.load()?.unwrap_or_default();
+        if page == Some(Page::Title)
+            && let Some(save) = self.backup.take()
+        {
+            self.save = *save;
             self.configure_audio();
-            self.quick = false;
         }
         if page != self.art.as_ref().map(|a| a.screen) {
             self.art = page.map(|page| self.assets.menu_art(page)).transpose()?;
@@ -156,6 +157,53 @@ impl Campaign {
         Ok(())
     }
 
+    pub fn world(&self) -> Option<&World> {
+        if let Process::Game(run) = &self.process {
+            Some(&run.world)
+        } else {
+            None
+        }
+    }
+
+    pub fn quick_request(&self) -> Request {
+        match &self.process {
+            Process::Game(run) => run.request,
+            Process::Menu(menu) => menu.request,
+            _ => Request::default(),
+        }
+    }
+
+    pub fn launch(&mut self, request: Request, coop: bool) -> Result<()> {
+        let old = self.coop;
+        self.coop = coop;
+        if let Err(e) = self.start(request, self.save.loadout(request.hero)) {
+            self.coop = old;
+            return Err(e);
+        }
+        if self.backup.is_none() {
+            self.backup = Some(Box::new(self.save.clone()));
+        }
+        Ok(())
+    }
+
+    pub fn main_menu(&mut self) -> Result<()> {
+        self.audio.end_world();
+        self.audio.music(Music::Stop);
+        self.process = Process::Menu(Box::new(Menu::title(false)));
+        self.load_art()
+    }
+
+    pub fn switch(&mut self, manager: &mut crate::campaign_saves::Manager, id: u64) -> Result<()> {
+        let storage = Storage::at(manager.path(id)?);
+        let save = storage.load()?.unwrap_or_default();
+        manager.activate(id)?;
+        self.backup = None;
+        self.save = save;
+        self.storage = storage;
+        self.configure_audio();
+        self.main_menu()
+    }
+
     pub fn retry(&mut self) -> Result<()> {
         if let Process::Game(run) = &self.process {
             self.random = run.world.mission.random;
@@ -180,7 +228,7 @@ impl Campaign {
                 let m = &w.mission;
                 json!({"episode":run.request.episode,"hero":format!("{:?}",run.request.hero),
                     "layout":run.request.layout,"difficulty":run.request.difficulty,
-                    "quick":self.quick,"total":m.total_count,"ticks":m.stage_ticks,
+                    "quick":self.backup.is_some(),"total":m.total_count,"ticks":m.stage_ticks,
                     "judgment":m.game.judgment,"screen":format!("{:?}",m.game.screen),
                     "scene":m.in_cutscene,"cut":w.story.as_ref().map(|s|s.director.playback.cut),
                     "position":w.player.actor.position.to_array(),"life":w.player.actor.life,
@@ -284,7 +332,7 @@ impl Campaign {
             }
             Exit::GameOver => {
                 self.save.game.collect(&run.world.mission);
-                if !self.quick {
+                if self.backup.is_none() {
                     self.storage.auto_save(&mut self.save, &self.tables)?;
                 }
                 Process::Menu(Box::new(Menu::title(false)))
@@ -305,7 +353,7 @@ impl Campaign {
             hero: score.hero,
             difficulty: score.difficulty,
         };
-        if !self.quick {
+        if self.backup.is_none() {
             self.storage.auto_save(&mut self.save, &self.tables)?;
         }
         self.process = match destination {

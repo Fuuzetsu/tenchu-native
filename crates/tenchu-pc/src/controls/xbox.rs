@@ -194,6 +194,10 @@ impl Controls {
                 }
             }
         });
+        if ports.ps2 {
+            ui.weak("Movement keys control the left stick. Arrow keys and D-pad bindings select items. Keyboard Walk reduces stick travel. Use Circle to confirm in Japanese menus.");
+            return;
+        }
         ui.weak("Movement keys control the left stick. [ and ] select items; the numeric keypad also controls the D-pad. These D-pad bindings are separate from movement. Enter and Escape also send A and B. The game’s own Options menu controls the Xbox button layout.");
     }
 

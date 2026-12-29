@@ -3265,6 +3265,9 @@ pub fn rows_for(
     entries
         .into_iter()
         .filter(|(item, _, _, _)| {
+            if runtime == super::runtime::Runtime::Kurenai {
+                return runtime.unavailable(*item).is_none();
+            }
             runtime != super::runtime::Runtime::Darkness
                 || !matches!(page, Page::PersistentEffects | Page::Movement)
                 || runtime.unavailable(*item).is_none()

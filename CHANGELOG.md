@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now supports F1 settings, controls and campaign files. Use F2
+  for a free camera, F3 to pause, F4 to step one tick and F6 to launch
+  or retry a mission. F8 compares retro graphics, F9 saves a screenshot
+  and F10 hides the HUD and pauses for photos. F1 also has controls
+  for volume, rumble, cutscene speed, fog, exposure and frame rate.
+
 - Local split-screen co-op in Kurenai pairs Rin and Ayame in one
   mission. Use `play-kurenai GAME.iso --coop` for keyboard and controller,
   or `--two-pads` for two controllers. Player one leads the story. Both

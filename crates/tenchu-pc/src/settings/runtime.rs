@@ -5,10 +5,47 @@ pub enum Runtime {
     Gaisen,
     Tenchu2,
     Darkness,
+    Kurenai,
 }
 
 impl Runtime {
+    pub fn pages(self) -> &'static [super::menu::Page] {
+        use super::menu::Page;
+        if self == Self::Kurenai {
+            &[
+                Page::General,
+                Page::Graphics,
+                Page::Camera,
+                Page::Simulation,
+                Page::Vibration,
+            ]
+        } else {
+            &Page::ALL
+        }
+    }
+
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
+        if self == Self::Kurenai {
+            return match item {
+                Item::Step => "Advance one 60 Hz update, then remain paused.",
+                Item::MenuButtons => {
+                    "Choose confirm and back in Tenchu Native tools. The Japanese game itself uses Circle to confirm."
+                }
+                Item::Vibration => {
+                    "Allow controller feedback when vibration is also enabled in Kurenai's own options."
+                }
+                Item::FreeCamera => {
+                    "Move with WASD and lift or lower with E and Q. Drag to look around. The game keeps its original camera for the simulation."
+                }
+                Item::HideCinematicBars => {
+                    "Hide the letterbox bars on in-engine Kurenai story scenes."
+                }
+                Item::Preset => {
+                    "Select a shared visual preset. Kurenai applies fog, textures, exposure, shading and cinematic bars."
+                }
+                _ => fallback,
+            };
+        }
         if self == Self::Darkness {
             return match item {
                 Item::MenuButtons => {
@@ -634,6 +671,17 @@ impl Runtime {
             return None;
         }
         #[cfg(not(target_arch = "wasm32"))]
+        if self == Self::Kurenai {
+            return match item {
+                MenuButtons | Fps | Focus | MenuPause | Fullscreen | Vsync | Hud | Volume
+                | Vibration | VibrationIntensity | Pause | Step | Speed | CutsceneSpeed
+                | Screenshot | PhotoMode | FreeCamera | FlightSpeed | Fov | FocusPlayer
+                | FocusActor | Actor | Overhead | SaveCamera | RestoreCamera | Preset | Retro
+                | HideCinematicBars | Fog | FogDistance | Textures | Exposure | Shading => None,
+                _ => Some("This setting is unavailable in Kurenai."),
+            };
+        }
+        #[cfg(not(target_arch = "wasm32"))]
         if matches!(
             item,
             RfdVibration(_)
@@ -1074,6 +1122,21 @@ impl Runtime {
     }
 
     pub fn unavailable_edit(self, edit: &Edit) -> Option<&'static str> {
+        if self == Self::Kurenai
+            && !matches!(
+                edit,
+                Edit::Preset(_)
+                    | Edit::PresetLibrary
+                    | Edit::Controls
+                    | Edit::Campaign(_)
+                    | Edit::Diagnostics
+                    | Edit::Preference(_)
+                    | Edit::Reset(_)
+                    | Edit::Change(_, _)
+            )
+        {
+            return Some("This tool is unavailable in Kurenai.");
+        }
         if self == Self::Darkness
             && matches!(
                 edit,

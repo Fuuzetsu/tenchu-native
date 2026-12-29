@@ -1,4 +1,9 @@
 //! Native window and 60 Hz pad sampling for Kurenai.
+#[path = "panel.rs"]
+mod panel;
+#[path = "tools.rs"]
+mod tools;
+
 use super::{
     Launch, Players,
     campaign::{Campaign, Disc},
@@ -41,6 +46,12 @@ struct Session {
     focused: bool,
     paused: bool,
     capture: bool,
+    panel: crate::settings::menu::Menu,
+    presets: crate::settings::library::Manager,
+    launcher: Option<tools::Launcher>,
+    dialog: crate::diagnostics::Save,
+    fps: f32,
+    cursor: Option<winit::dpi::PhysicalPosition<f64>>,
 }
 
 impl Session {
@@ -56,10 +67,28 @@ impl Session {
         let audio = Pcm::new()
             .inspect_err(|e| eprintln!("Audio unavailable. {e}"))
             .ok();
-        Ok(Self {
+        Ok(Self::with_campaign(
+            campaign,
+            settings,
+            store,
+            launch.players,
+            audio,
+            crate::settings::library::Manager::new(crate::storage::UserFile::Presets.path()?),
+        ))
+    }
+
+    fn with_campaign(
+        campaign: Campaign,
+        settings: Settings,
+        store: Store,
+        players: Players,
+        audio: Option<Pcm>,
+        presets: crate::settings::library::Manager,
+    ) -> Self {
+        Self {
             campaign,
             audio,
-            controls: Controls::kurenai(launch.players == Players::Keyboard),
+            controls: Controls::kurenai(players == Players::Keyboard),
             pads: Default::default(),
             settings,
             store,
@@ -71,31 +100,92 @@ impl Session {
             focused: true,
             paused: false,
             capture: false,
-        })
+            panel: Default::default(),
+            presets,
+            launcher: None,
+            dialog: Default::default(),
+            fps: 0.,
+            cursor: None,
+        }
     }
 
     fn reset_input(&mut self) {
+        self.debug.looking = false;
         self.controls.clear();
         self.pads = Pads::default();
         self.clock.discard_host_backlog();
         self.last = Instant::now();
     }
 
-    fn retry(&mut self) -> Result<()> {
-        self.campaign.retry()?;
-        self.paused = false;
-        self.reset_input();
-        Ok(())
+    fn report(&self) -> Result<Vec<u8>> {
+        use crate::diagnostics;
+        use serde_json::json;
+        let s = self;
+        let mut report = diagnostics::report(&s.settings, &s.debug, &s.controls);
+        report["engine"] = json!("tenchu-kurenai");
+        report["disc"] = json!({"edition":"PS2 SLPS-25384","executable_sha256":tenchu_assets::kurenai::EXECUTABLE});
+        report["game"] = s.campaign.diagnostic();
+        report["runtime"] =
+            json!({"paused":s.paused,"focused":s.focused,"audio_active":s.audio.is_some()});
+        report["notes"][2] = json!("Positions use PS2 floating point world coordinates.");
+        diagnostics::finish(report, &s.settings, s.store.path.parent())
+    }
+
+    fn speed(&self) -> u16 {
+        if self.campaign.world().is_some_and(|w| w.mission.in_cutscene) {
+            if self.controls.held(KeyCode::Backspace) {
+                0
+            } else {
+                self.settings.cutscene_speed * 100
+            }
+        } else {
+            self.debug.speed
+        }
     }
 
     fn advance(&mut self) -> Result<()> {
         let now = Instant::now();
         let elapsed = now.duration_since(self.last);
         self.last = now;
-        self.controls.poll(self.focused);
+        if !elapsed.is_zero() {
+            let dt = elapsed.as_secs_f32();
+            self.fps += (dt.recip() - self.fps) * (dt * 4.).min(1.);
+        }
+        if let Some(result) = self.dialog.poll() {
+            let notice = match result {
+                Ok(Some(path)) => format!("Saved {path}"),
+                Ok(None) => String::new(),
+                Err(e) => e,
+            };
+            self.panel.notice = notice;
+            self.reset_input();
+        }
+        let update = self.controls.poll(self.focused);
+        if self.menu_active() && update.menu_pressed != 0 {
+            self.controller(update.menu_pressed);
+        }
+        let menu = self.menu_active();
+        let blocked = self.dialog.active()
+            || self.launcher.is_some()
+            || !self.focused && self.settings.pause_on_defocus
+            || self.panel.open && self.settings.pause_in_menu;
+        let step =
+            self.focused && !self.dialog.active() && std::mem::take(&mut self.debug.frame_step);
+        if !menu
+            && self.focused
+            && let Some(camera) = self.debug.camera.as_mut()
+        {
+            camera.advance(
+                &self.controls,
+                elapsed.as_secs_f32(),
+                100. * f32::from(self.debug.flight_speed),
+            );
+        }
+        let speed = self.speed();
+        let silent = blocked || self.paused || self.debug.photo_mode || speed != 100 || step;
         if let Some(pcm) = &mut self.audio {
             pcm.configure(
-                if !self.focused || self.paused {
+                if silent {
                     PcmMode::Paused
                 } else {
                     PcmMode::Game
@@ -103,15 +193,45 @@ impl Session {
                 self.settings.volume,
             );
         }
-        if !self.focused {
+        if blocked || self.paused || self.debug.photo_mode {
+            self.controls.xbox_feedback([[0; 2]; 4], [0.; 4]);
+        }
+        if (blocked || self.debug.photo_mode) && !step {
+            self.clock.discard_host_backlog();
             return Ok(());
         }
-        self.clock.elapse(elapsed.min(Duration::from_millis(250)));
-        while self.clock.step_at_rate(60).is_some() {
-            let samples = self.controls.kurenai_pads();
-            if self.campaign.read(&mut self.pads, samples, self.paused) {
+        let rate = if speed == 0 {
+            60
+        } else {
+            u32::from(speed) * 60 / 100
+        };
+        if step || speed == 0 {
+            self.clock.discard_host_backlog();
+            self.clock.elapse(Duration::from_nanos(if step {
+                1_000_000_000 / u64::from(rate) + 1
+            } else {
+                133_333_334
+            }));
+        } else {
+            self.clock.elapse(elapsed.min(Duration::from_millis(250)));
+        }
+        while self.clock.step_at_rate(rate).is_some() {
+            let samples = if menu || self.debug.camera.is_some() || !self.focused {
+                [
+                    Some(Default::default()),
+                    self.campaign.coop.then(Default::default),
+                ]
+            } else {
+                self.controls.kurenai_pads()
+            };
+            if self
+                .campaign
+                .read(&mut self.pads, samples, self.paused && !step)
+                && !step
+            {
                 self.paused = !self.paused;
-                continue;
+                self.clock.discard_host_backlog();
+                break;
             }
             if self.campaign.at_title() && !self.paused {
                 let pressed = self.pads.ports[0].menu_repeat;
@@ -127,7 +247,7 @@ impl Session {
             if self.pads.ports[0].digital.pressed != 0 {
                 self.notice = None;
             }
-            if self.paused {
+            if self.paused && !step {
                 continue;
             }
             // TIMER0_MODE=0x83. The source resets COUNT at frame entry.
@@ -144,9 +264,21 @@ impl Session {
                     if small == 0 { 0 } else { u16::MAX },
                 ];
             }
-            self.controls.xbox_feedback(motors, [1.; 4]);
-            if let Some(pcm) = &self.audio {
+            let intensity = if self.settings.frontend.rumble && !step {
+                f32::from(self.settings.vibration.intensity) / 100.
+            } else {
+                0.
+            };
+            self.controls.xbox_feedback(motors, [intensity; 4]);
+            if !silent && let Some(pcm) = &self.audio {
                 pcm.write(&samples.map(|frame| frame.map(|s| f32::from(s) / 32768.)));
+            }
+            if self.campaign.world().is_none() && self.debug.camera.is_some() {
+                self.debug.return_camera();
+            }
+            if step || self.speed() != speed {
+                self.clock.discard_host_backlog();
+                break;
             }
         }
         Ok(())
@@ -171,6 +303,8 @@ struct View {
     config: wgpu::SurfaceConfiguration,
     graphics: Graphics,
     caption: String,
+    panel: panel::Panel,
+    fullscreen: bool,
 }
 
 impl View {
@@ -229,11 +363,14 @@ impl View {
         };
         let graphics = Graphics::new(&adapter, config.format).await?;
         surface.configure(&graphics.gpu.device, &config);
+        let panel = panel::Panel::new(&graphics.gpu.device, config.format, &window);
         Ok(Self {
             window,
             surface,
             config,
             graphics,
+            panel,
+            fullscreen: session.settings.fullscreen,
             caption,
         })
     }
@@ -253,6 +390,20 @@ impl View {
             self.window.set_title(&caption);
             self.caption = caption;
         }
+        if self.fullscreen != session.settings.fullscreen {
+            self.fullscreen = session.settings.fullscreen;
+            self.window
+                .set_fullscreen(self.fullscreen.then_some(Fullscreen::Borderless(None)));
+        }
+        let mode = if session.settings.vsync {
+            wgpu::PresentMode::AutoVsync
+        } else {
+            wgpu::PresentMode::AutoNoVsync
+        };
+        if self.config.present_mode != mode {
+            self.config.present_mode = mode;
+            self.resize();
+        }
         let frame = match self.surface.get_current_texture() {
             Ok(frame) => frame,
             Err(wgpu::SurfaceError::Outdated | wgpu::SurfaceError::Lost) => {
@@ -262,16 +413,29 @@ impl View {
             Err(wgpu::SurfaceError::Timeout) => return Ok(()),
             Err(e) => return Err(e.to_string()),
         };
+        let output = self.panel.run(session, &self.window);
+        self.graphics.options = session.options();
         session.campaign.draw(&mut self.graphics, &frame.texture)?;
+        let capture = std::mem::take(&mut session.capture).then(|| {
+            self.graphics
+                .gpu
+                .capture_target([self.config.width, self.config.height])
+        });
+        if let Some(target) = &capture {
+            session.campaign.draw(&mut self.graphics, target)?;
+        }
+        let gpu = &self.graphics.gpu;
+        self.panel.paint(
+            &self.window,
+            &gpu.device,
+            &gpu.queue,
+            &frame.texture,
+            capture.as_ref(),
+            output,
+        );
         self.window.pre_present_notify();
         frame.present();
-        if std::mem::take(&mut session.capture) {
-            let target = self
-                .graphics
-                .gpu
-                .capture_target([self.config.width, self.config.height]);
-            session.campaign.draw(&mut self.graphics, &target)?;
-            let gpu = &self.graphics.gpu;
+        if let Some(target) = capture {
             let path = crate::capture::screenshot_path("kurenai")?;
             crate::capture::read_image(&gpu.device, &gpu.queue, &target, &path)?;
         }
@@ -313,6 +477,7 @@ impl ApplicationHandler for Application {
             return;
         }
         let session = &mut self.session;
+        view.panel.event(&view.window, &event);
         let result = match event {
             WindowEvent::RedrawRequested => view.present(session),
             WindowEvent::Resized(_) => {
@@ -333,27 +498,26 @@ impl ApplicationHandler for Application {
                     return;
                 };
                 let pressed = event.state == ElementState::Pressed;
-                match (key, pressed) {
-                    (KeyCode::Escape, true) => {
-                        session.paused = !session.paused;
-                        session.reset_input();
-                    }
-                    (KeyCode::F6, true) => {
-                        if let Err(e) = session.retry() {
-                            self.error = Some(e);
-                            events.exit();
-                        }
-                    }
-                    (KeyCode::F11, true) => view.window.set_fullscreen(
-                        view.window
-                            .fullscreen()
-                            .is_none()
-                            .then_some(Fullscreen::Borderless(None)),
-                    ),
-                    (KeyCode::F12, true) => session.capture = true,
-                    _ => {
-                        session.controls.key(key, pressed);
-                    }
+                session.key(key, pressed);
+                Ok(())
+            }
+            WindowEvent::MouseInput {
+                button: winit::event::MouseButton::Left | winit::event::MouseButton::Right,
+                state,
+                ..
+            } => {
+                session.debug.looking = !session.menu_active()
+                    && state == ElementState::Pressed
+                    && session.debug.camera.is_some();
+                Ok(())
+            }
+            WindowEvent::CursorMoved { position, .. } => {
+                if let Some(old) = session.cursor.replace(position)
+                    && !session.menu_active()
+                    && session.debug.looking
+                    && let Some(camera) = &mut session.debug.camera
+                {
+                    camera.look(position.x - old.x, position.y - old.y);
                 }
                 Ok(())
             }
@@ -388,16 +552,6 @@ impl Application {
         self.session.reset_input();
     }
     pub(in crate::window) fn crash_report(&self) -> Result<Vec<u8>> {
-        use crate::diagnostics;
-        use serde_json::json;
-        let s = &self.session;
-        let mut report = diagnostics::report(&s.settings, &s.debug, &s.controls);
-        report["engine"] = json!("tenchu-kurenai");
-        report["disc"] = json!({"edition":"PS2 SLPS-25384","executable_sha256":tenchu_assets::kurenai::EXECUTABLE});
-        report["game"] = s.campaign.diagnostic();
-        report["runtime"] =
-            json!({"paused":s.paused,"focused":s.focused,"audio_active":s.audio.is_some()});
-        report["notes"][2] = json!("Positions use PS2 floating point world coordinates.");
-        diagnostics::finish(report, &s.settings, s.store.path.parent())
+        self.session.report()
     }
 }

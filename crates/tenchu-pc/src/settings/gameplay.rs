@@ -71,6 +71,7 @@ pub fn current_for(runtime: Runtime, settings: &Settings, debug: &Debug) -> Opti
     PRESETS.iter().position(|p| {
         settings.keep_enemies_active == p.active
             && match runtime {
+                Runtime::Kurenai => false,
                 Runtime::Darkness => {
                     !settings.rfd_bleeding.enabled
                         && !settings.rfd_sheathing.enabled

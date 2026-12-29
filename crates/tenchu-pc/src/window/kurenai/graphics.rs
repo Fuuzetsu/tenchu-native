@@ -28,7 +28,35 @@ use tenchu_kurenai::{
     save::Save, skin, world::World,
 };
 
+#[derive(Clone, Copy)]
+pub(super) struct Options {
+    pub hud: bool,
+    pub curtains: bool,
+    pub fog: Option<f32>,
+    pub exposure: f32,
+    pub textures: bool,
+    pub shading: bool,
+    pub camera: Option<tenchu_kurenai::player::View>,
+    pub focal: f32,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            hud: true,
+            curtains: true,
+            fog: Some(1.),
+            exposure: 1.,
+            textures: true,
+            shading: true,
+            camera: None,
+            focal: 0.,
+        }
+    }
+}
+
 pub(super) struct Graphics {
+    pub options: Options,
     pub(super) gpu: Gpu,
     scene: Scene,
     frame: Mesh,
@@ -88,6 +116,7 @@ impl Graphics {
     pub async fn new(adapter: &wgpu::Adapter, format: wgpu::TextureFormat) -> Result<Self> {
         Ok(Self {
             gpu: Gpu::new(adapter, format).await?,
+            options: Options::default(),
             scene: Scene::Empty,
             frame: Mesh::default(),
         })
@@ -125,6 +154,7 @@ impl Graphics {
         };
         self.frame.clear();
         let mut uniforms = [[0.; 4]; 6];
+        uniforms[5][1] = 1.;
         if let Some((hero, model, view)) = player {
             uniforms[..4].copy_from_slice(&clip(view.matrix));
             let slot = &mut pages.characters[hero as usize];
@@ -221,7 +251,11 @@ impl Graphics {
             .actor
             .position
             .to_array();
-        let view = world.projection_for(index);
+        let camera = self.options.camera.filter(|_| index == 0);
+        let view = camera.map_or_else(
+            || world.projection_for(index),
+            |v| Projection::player(v, self.options.focal),
+        );
         let cut = world.story.as_ref().map_or(0, |s| s.director.playback.cut);
         let visible = stage.scene.visible_in_cut(
             &world.streaming.resident,
@@ -239,13 +273,20 @@ impl Graphics {
             y,
             z,
             w,
-            [r, g, b, fog.depth],
-            [fog.rate as f32, 0., 0., 0.],
+            [r, g, b, self.options.fog.map_or(0., |f| fog.depth * f)],
+            [
+                fog.rate as f32,
+                self.options.exposure,
+                f32::from(!self.options.textures),
+                f32::from(!self.options.shading),
+            ],
         ];
         self.frame.clear();
         if !game.hidden {
             self.frame.rect([0., 0., 512., 224.], [r, g, b, 1.]);
-            stage.overlay.background(&mut self.frame, world, index);
+            stage
+                .overlay
+                .background(&mut self.frame, world, index, camera);
         }
         let background = self.frame.batches.len();
         if !game.hidden {
@@ -259,10 +300,11 @@ impl Graphics {
             )?;
         }
         let overlay = self.frame.batches.len();
-        if !game.hidden && world.show_hud {
+        if !game.hidden && world.show_hud && self.options.hud && camera.is_none() {
             stage.overlay.hud(&mut self.frame, world, index);
         }
-        if let Some(story) = &world.story
+        if self.options.curtains
+            && let Some(story) = &world.story
             && game.cutscene_status & 1 != 0
         {
             for curtain in story

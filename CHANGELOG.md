@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s **Weather mist** setting adds haze in rain and blizzards. Each
+  split-screen view takes nearby shelter into account.
+
 - Either player can finish standing up after a Kurenai boss throw
   even if the attacker disappears before recovery ends.
 

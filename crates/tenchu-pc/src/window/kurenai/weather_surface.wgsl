@@ -36,3 +36,27 @@ fn weather_material(in: Surface, detail: bool) -> vec4f {
 @fragment fn weather_detail(in: Surface) -> @location(0) vec4f {
     return weather_material(in, true);
 }
+
+// Undo the GS XYW mapping with the current camera, including any
+// widescreen margin, shifted principal point and camera roll. In this
+// direction the projected W per cm is 1. The PS2 lens adds a constant
+// near-plane term to Z, so solve z_ndc = slope + intercept / w.
+fn weather_mist(uv: vec2f, z: f32) -> vec4f {
+    let xy = vec2f(2048.) + (uv - .5) * vec2f(512. / view.display.x, 224.);
+    let ray = view.from_gs * vec3f(xy, 1.);
+    var haze: f32;
+    if z > 0. {
+        let slope = (view.projection * vec4f(ray, 0.)).z;
+        let intercept = (view.projection * vec4f(view.eye.xyz, 1.)).z;
+        let delta = ray * (10. * intercept / max(z - slope, 1e-8));
+        haze = rain_opacity(weather_eye() + delta, true);
+    } else {
+        haze = sky_opacity(normalize(ray), lighting.rain.y, blizzard_enabled());
+    }
+    let color = pow(weather_haze_color(), vec3f(1. / 2.2)) * view.rate.y;
+    return vec4f(color, haze);
+}
+
+@fragment fn mist(in: Output) -> @location(0) vec4f {
+    return weather_mist(in.uv, textureLoad(image, vec2i(in.clip.xy), 0).r);
+}

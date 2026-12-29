@@ -63,6 +63,7 @@ fn kurenai_feedback_samples_prior_effects_in_each_camera() -> Result<()> {
             gpu.layers(
                 gpu::Frame {
                     lists: Some(gpu::DrawLists {
+                        mist: None,
                         mesh: &mesh,
                         captures: &captures,
                         actors: 0..0,
@@ -321,6 +322,7 @@ fn test_camouflage(gpu: &mut Gpu) -> Result<()> {
     gpu.layers(
         gpu::Frame {
             lists: Some(gpu::DrawLists {
+                mist: None,
                 mesh: &mesh,
                 actors: 0..mesh.batches.len(),
                 camouflage: std::slice::from_ref(&range),

@@ -25,6 +25,7 @@ pub(super) struct Atmosphere {
     accumulation: Accumulation,
     surface: Option<WeatherSurface>,
     active: bool,
+    haze: bool,
 }
 
 fn cover_faces(stage: &tenchu_assets::kurenai::Stage) -> impl Iterator<Item = [Vec3; 3]> {
@@ -108,6 +109,7 @@ fn climate(world: &World) -> Climate {
 impl Atmosphere {
     pub(super) fn prepare(&mut self, gpu: &Gpu, world: &World, options: &Options) {
         self.active = false;
+        self.haze = false;
         if world.mission.game.hidden || options.collision_only {
             return;
         }
@@ -115,7 +117,9 @@ impl Atmosphere {
         let sample = self
             .accumulation
             .sample(fields, climate(world), &options.weather);
-        if sample.wet + sample.puddles + sample.snow <= 0. {
+        self.active = sample.wet + sample.puddles + sample.snow > 0.;
+        self.haze = options.weather.resolved(sample.conditions).haze_strength() > 0.;
+        if !self.active && !self.haze {
             return;
         }
         let surface = self
@@ -133,7 +137,14 @@ impl Atmosphere {
             sample,
             &options.weather,
         );
-        self.active = true;
+    }
+
+    pub(super) fn uses_projection(&self) -> bool {
+        self.active || self.haze
+    }
+
+    pub(super) fn mist(&self) -> Option<&WeatherSurface> {
+        self.surface.as_ref().filter(|_| self.haze)
     }
 
     pub(super) fn surface(&self) -> Option<&WeatherSurface> {

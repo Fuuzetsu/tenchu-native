@@ -6,8 +6,13 @@ use glam::Mat4;
 
 pub(in crate::window::kurenai::graphics) struct WeatherSurface {
     shelter: shelter::Shelter,
-    pipelines: [w::RenderPipeline; 2],
+    pipelines: Pipelines,
     samples: u32,
+}
+
+struct Pipelines {
+    materials: [w::RenderPipeline; 2],
+    mist: w::RenderPipeline,
 }
 
 impl WeatherSurface {
@@ -22,9 +27,23 @@ impl WeatherSurface {
         }
     }
 
-    fn pipelines(gpu: &Gpu, cover: &shelter::Shelter) -> [w::RenderPipeline; 2] {
+    fn pipelines(gpu: &Gpu, cover: &shelter::Shelter) -> Pipelines {
         let gl = gpu.gl;
         let source = shelter::shader(gl, false, "", include_str!("weather_surface.wgsl"));
+        let msaa = gpu.samples() > 1;
+        let (edges, mist_ms) = if msaa {
+            (
+                include_str!("edges.wgsl"),
+                r#"
+@fragment fn mist_ms(in: Output) -> Covered {
+    let sample = u32(in.cutoff);
+    let depth = textureLoad(scene_z, vec2i(in.clip.xy), i32(sample)).r;
+    return Covered(weather_mist(in.uv, depth), 1u << sample);
+}"#,
+            )
+        } else {
+            ("", "")
+        };
         let shader = gpu.device.create_shader_module(w::ShaderModuleDescriptor {
             label: Some("Kurenai surface weather"),
             source: w::ShaderSource::Wgsl(
@@ -33,6 +52,8 @@ impl WeatherSurface {
                     tenchu_rfd::gpu::RELIEF,
                     include_str!("stage.wgsl"),
                     &source,
+                    edges,
+                    mist_ms,
                 ]
                 .concat()
                 .into(),
@@ -46,7 +67,7 @@ impl WeatherSurface {
                 bind_group_layouts: &[&globals, &gpu.images, &gpu.images, cover.layout()],
                 push_constant_ranges: &[],
             });
-        ["weather_plain", "weather_detail"].map(|name| {
+        let materials = ["weather_plain", "weather_detail"].map(|name| {
             gpu.device.create_render_pipeline(&w::RenderPipelineDescriptor {
                 label: Some(name),
                 layout: Some(&layout),
@@ -78,7 +99,55 @@ impl WeatherSurface {
                 multiview: None,
                 cache: None,
             })
-        })
+        });
+        let scene_z = gpu.scene_pipelines()[Mode::Fog as usize].get_bind_group_layout(1);
+        // Reuse the shelter at group 3. The depth haze has no relief
+        // texture, so group 2 aliases the read-only depth binding.
+        let layout = gpu
+            .device
+            .create_pipeline_layout(&w::PipelineLayoutDescriptor {
+                label: Some("Weather haze"),
+                bind_group_layouts: &[&globals, &scene_z, &scene_z, cover.layout()],
+                push_constant_ranges: &[],
+            });
+        let mist = gpu
+            .device
+            .create_render_pipeline(&w::RenderPipelineDescriptor {
+                label: Some("Weather haze"),
+                layout: Some(&layout),
+                vertex: w::VertexState {
+                    module: &shader,
+                    entry_point: Some(if msaa { "fog_plane" } else { "full_screen" }),
+                    buffers: &[],
+                    compilation_options: Default::default(),
+                },
+                fragment: Some(w::FragmentState {
+                    module: &shader,
+                    entry_point: Some(if msaa { "mist_ms" } else { "mist" }),
+                    targets: &[Some(w::ColorTargetState {
+                        format: gpu.format,
+                        blend: Mode::Fog.blend(),
+                        write_mask: w::ColorWrites::COLOR,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                primitive: Default::default(),
+                depth_stencil: None,
+                multisample: w::MultisampleState {
+                    count: gpu.samples(),
+                    ..Default::default()
+                },
+                multiview: None,
+                cache: None,
+            });
+        Pipelines { materials, mist }
+    }
+
+    pub(super) fn haze(&self, pass: &mut w::RenderPass<'_>, depth: &w::BindGroup) {
+        pass.set_pipeline(&self.pipelines.mist);
+        pass.set_bind_group(2, depth, &[]);
+        pass.set_bind_group(3, self.shelter.binding(), &[]);
+        pass.draw(0..3, 0..self.samples);
     }
 
     pub(in crate::window::kurenai::graphics) fn prepare(
@@ -99,6 +168,6 @@ impl WeatherSurface {
 
     pub(super) fn bind(&self, pass: &mut w::RenderPass<'_>, detail: bool) {
         pass.set_bind_group(3, self.shelter.binding(), &[]);
-        pass.set_pipeline(&self.pipelines[usize::from(detail)]);
+        pass.set_pipeline(&self.pipelines.materials[usize::from(detail)]);
     }
 }

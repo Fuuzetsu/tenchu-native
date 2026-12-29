@@ -334,6 +334,7 @@ fn kurenai_weather_settings_affect_presentation_only() {
         Item::PoolingSpeed,
         Item::SnowCover,
         Item::SnowDrift,
+        Item::RainHaze,
         Item::RainStreaks,
         Item::ClearWeather,
         Item::StormInterval,
@@ -347,7 +348,7 @@ fn kurenai_weather_settings_affect_presentation_only() {
         assert!(rows.iter().any(|row| row.item == item));
         assert_ne!(runtime.help(item, "fallback"), "fallback");
     }
-    for item in [Item::RoofRunoff, Item::Footprints, Item::RainHaze] {
+    for item in [Item::RoofRunoff, Item::Footprints] {
         assert!(rows.iter().all(|row| row.item != item));
     }
     assert_eq!(
@@ -439,7 +440,12 @@ fn kurenai_disc_dry_bridge_weather() -> Result<()> {
     settings.streaks = 0;
     settings.wetness = 0;
     settings.puddles = 0;
+    settings.haze = 0;
     assert!(dry == draw(&w, &settings, "")?);
+    settings.haze = 100;
+    let mist = draw(&w, &settings, "surface-haze")?;
+    assert!(mist != dry);
+    settings.haze = 0;
     settings.streaks = 100;
     settings.heading = 90;
     let rain = draw(&w, &settings, "rain")?;
@@ -450,6 +456,9 @@ fn kurenai_disc_dry_bridge_weather() -> Result<()> {
     settings.snow = 0;
     settings.wind = 0;
     let snow = draw(&w, &settings, "snow")?;
+    settings.haze = 100;
+    assert!(snow == draw(&w, &settings, "")?);
+    settings.haze = 0;
     settings.quality = 0;
     let low = draw(&w, &settings, "")?;
     let changed = |pixels: &[u8]| pixels.iter().zip(&dry).filter(|(a, b)| a != b).count();
@@ -592,5 +601,107 @@ fn kurenai_surface_weather_uses_directional_shelter() -> Result<()> {
     assert!(snow[0] == 80 && snow[1] > 140, "{snow:?}");
     assert_eq!(blowing[1], 80);
     assert_eq!(rain, draw(WeatherMode::Rain, 0)?);
+    sheltered_mist(&mut gpu)
+}
+
+fn sheltered_mist(gpu: &mut super::gpu::Gpu) -> Result<()> {
+    use super::{
+        Aspect, Mesh,
+        gpu::{self, WeatherSurface},
+    };
+    use crate::settings::{Weather, WeatherMode};
+    use glam::Mat4;
+    // A white wall 11 metres ahead. Only the left half of the view is
+    // roofed. Move the principal point so the roof edge is off-centre.
+    let projection = Projection::camera(
+        tenchu_kurenai::player::View {
+            eye: Vec3::ZERO,
+            target: Vec3::Z,
+            ..Default::default()
+        },
+        340.,
+        glam::vec2(2112., 2048.),
+        0.,
+    );
+    let mut view = gpu::SCREEN;
+    view[..4].copy_from_slice(&Aspect::Original.clip(projection.matrix));
+    view[5][1] = 1.;
+    view[14] = [1. / 340., 0., 0., 0.];
+    view[15] = [0., 1. / (340. * 0.625), 0., 0.];
+    view[16] = [-2112. / 340., -2048. / (340. * 0.625), 1., 0.];
+    let roof = [
+        [-14000., -7000., -500.],
+        [0., -7000., -500.],
+        [-14000., -7000., 12000.],
+        [0., -7000., 12000.],
+    ];
+    let mut surface = WeatherSurface::new(gpu, &[0, 1, 2, 2, 1, 3].map(|i| roof[i]));
+    let mut tile = super::material_tests::quad(1100., 1., [180; 3]);
+    for vertex in &mut tile.vertices {
+        vertex.position[0] *= 1400.;
+        vertex.position[1] *= 800.;
+    }
+    let mut mesh = Mesh::default();
+    mesh.scenery_batch(0, &tile, 0x44, Vec3::ZERO, true);
+    mesh.upload(gpu);
+    let target = gpu.capture_target([128, 64]);
+    for samples in [1, 4] {
+        gpu.set_samples(samples);
+        for mode in [WeatherMode::Rain, WeatherMode::Blizzard] {
+            let settings = Weather {
+                mode,
+                amount: 100,
+                wind: 0,
+                quality: 2,
+                haze: 100,
+                ..Default::default()
+            };
+            surface.prepare(
+                gpu,
+                Mat4::from_scale(Vec3::splat(0.1)),
+                None,
+                Default::default(),
+                &settings,
+            );
+            gpu.layers(
+                gpu::Frame {
+                    lists: Some(gpu::DrawLists {
+                        mist: Some(&surface),
+                        mesh: &mesh,
+                        actors: 0..0,
+                        camouflage: &[],
+                        sprites: 0..0,
+                        captures: &[],
+                    }),
+                    water: None,
+                    materials: None,
+                    effect: Default::default(),
+                    view: &view,
+                    target: &target,
+                    rect: [0., 0., 128., 64.],
+                    clear: true,
+                },
+                None,
+                |gpu, pass| {
+                    mesh.bind(pass);
+                    gpu.batch(pass, &mesh, 0..1);
+                },
+                |_, _, _, _| {},
+                |_, _| {},
+            );
+            let pixels = capture::read_pixels(&gpu.device, &gpu.queue, &target)?;
+            let red = [16, 68, 118].map(|x| pixels[(32 * 128 + x) * 4]);
+            assert!(
+                red[0] > 175 && red[1] > red[2].saturating_add(30),
+                "{mode:?} {samples}x {red:?}"
+            );
+            let range = if mode == WeatherMode::Rain {
+                103..127
+            } else {
+                70..92
+            };
+            assert!(range.contains(&red[2]), "{mode:?} {samples}x {red:?}");
+        }
+    }
     Ok(())
 }

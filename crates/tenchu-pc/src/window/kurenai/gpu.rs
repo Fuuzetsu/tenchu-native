@@ -205,6 +205,7 @@ pub(super) struct DrawLists<'a> {
     pub camouflage: &'a [Range<usize>],
     pub sprites: Range<usize>,
     pub captures: &'a [(usize, Capture)],
+    pub mist: Option<&'a WeatherSurface>,
 }
 
 pub(super) struct Water<'a> {
@@ -1233,13 +1234,18 @@ impl Gpu {
         // scFogSet is the first packet in priority 0. Use the winning
         // Z for all color contributions including shadows and water.
         let mut haze = self.pass(encoder, frame, Plane::Scene(color), w::LoadOp::Load, None);
-        haze.set_pipeline(&self.scene_pipelines()[Mode::Fog as usize]);
         let z = targets
             .edges
             .as_ref()
             .map_or(&targets.read_z, |ms| &ms.read_z);
         haze.set_bind_group(1, z, &[]);
-        haze.draw(0..3, 0..self.samples());
+        if frame.view[4][3] > 0. {
+            haze.set_pipeline(&self.scene_pipelines()[Mode::Fog as usize]);
+            haze.draw(0..3, 0..self.samples());
+        }
+        if let Some(mist) = frame.lists.as_ref().and_then(|lists| lists.mist) {
+            mist.haze(&mut haze, z);
+        }
         drop(haze);
         self.pass(
             encoder,
@@ -1540,7 +1546,11 @@ impl Gpu {
             .as_ref()
             .is_some_and(|lists| !lists.captures.is_empty() || !lists.camouflage.is_empty());
         let preserve = frame.water.is_some() || captures || focus || grade;
-        let fog = frame.view[4][3] > 0.;
+        let fog = frame.view[4][3] > 0.
+            || frame
+                .lists
+                .as_ref()
+                .is_some_and(|lists| lists.mist.is_some());
         let save_z = preserve || fog;
         // Resolve each camera independently before copying to the shared
         // window. Clearing the second scene must preserve the first view.

@@ -235,6 +235,9 @@ Choose **F1 → Weather** to keep the disc weather, clear precipitation,
 or try rain, snow, a storm, a blizzard or changing weather. Adjust
 amount, direction, wind strength, distance and detail. Both views follow
 the same weather clock. Buildings can block rain and snow.
+**Weather mist** softens distant scenery in rain and blizzards. Each
+camera accounts for the shelter between it and the scenery. This setting
+works independently of distance fog.
 
 Set **Surface wetness**, **Wet reflections**, **Puddle coverage** and **Pooling
 speed** for wet surfaces. Reflections add sky highlights to exposed

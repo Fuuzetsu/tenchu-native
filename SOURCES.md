@@ -1,5 +1,21 @@
 # Source provenance
 
+## Kurenai optional rain and blizzard haze (2026-12-30)
+
+Use the shared renderer’s six precipitation samples along the viewing
+ray and its night sky opacity. Reconstruct the endpoint in millimetres
+from the winning PS2 lens depth, including camera roll and off-centre
+projection. The scene holds a single depth for overlapping translucent
+layers, consistent with the existing scFogSet read. Reuse per-sample
+masks when MSAA is enabled. This optional pass follows the source fog
+and precedes framebuffer sprites, HUD and pause artwork. It keeps
+working with the source fog disabled. The two directional shelter maps
+are shared by both cameras. Each view computes its own exposure.
+
+Original, Clear, ordinary Snow and F8 do not add haze. Modern presets
+retain their shared settings. The shared weather demos keep their
+existing controls.
+
 ## Kurenai recovery from boss throws (2026-12-30)
 
 Compared ordinary and strike receivers in the supplied 8ba3a030

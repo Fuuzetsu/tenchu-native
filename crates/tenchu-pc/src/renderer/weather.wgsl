@@ -305,8 +305,7 @@ fn weather_surface(input: vec3<f32>, normal: vec3<f32>, surface: vec3<f32>, posi
     return mix(color, white * snow_light, snow);
 }
 
-fn rain_atmosphere(input: vec3<f32>, position: vec3<f32>, linear: bool, precomputed: bool, rain_enabled: bool) -> vec3<f32> {
-    if (!rain_enabled && !blizzard_enabled()) || !WEATHER_ENABLED || lighting.rain.y == 0.0 { return input; }
+fn rain_opacity(position: vec3<f32>, precomputed: bool) -> f32 {
     var haze = cached_rain_haze(position);
     if haze < 0.0 {
         let delta = position - weather_eye();
@@ -319,6 +318,12 @@ fn rain_atmosphere(input: vec3<f32>, position: vec3<f32>, linear: bool, precompu
         let shelter = rain_view_exposure(start0, start1, delta0, delta1, radius, weather_scale(0, precomputed), weather_scale(1, precomputed));
         haze = min(0.94, 1.0 - exp(-distance * lighting.rain.y * shelter / 18000.0));
     }
+    return haze;
+}
+
+fn rain_atmosphere(input: vec3<f32>, position: vec3<f32>, linear: bool, precomputed: bool, rain_enabled: bool) -> vec3<f32> {
+    if (!rain_enabled && !blizzard_enabled()) || !WEATHER_ENABLED || lighting.rain.y == 0.0 { return input; }
+    let haze = rain_opacity(position, precomputed);
     var color = weather_haze_color();
     if !linear { color = pow(color, vec3(1.0 / 2.2)); }
     return mix(input, color, haze);

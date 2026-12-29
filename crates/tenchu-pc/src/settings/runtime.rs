@@ -119,6 +119,9 @@ impl Runtime {
                 Item::SnowDrift => {
                     "Soften the edges of snow cover under shelter. Stronger drift spreads snow farther into sheltered areas. Weather detail controls the map resolution."
                 }
+                Item::RainHaze => {
+                    "Add distance haze in rain and blizzards. Walls and roofs shelter the view. This works independently of the original stage fog."
+                }
                 Item::RainStreaks => {
                     "Set the width and visibility of rain streaks and the brightness of splashes. Zero hides both. Lightning uses its own setting."
                 }
@@ -1049,9 +1052,9 @@ impl Runtime {
                 | BloodDeathSize => None,
                 Weather | WeatherAmount | WeatherWind | WeatherHeading | WeatherQuality
                 | WeatherDistance | Wetness | RainReflections | PuddleCoverage | PoolingSpeed
-                | SnowCover | SnowDrift | RainStreaks | ClearWeather | StormLightning
-                | StormBolts | StormInterval | StormThunder | ThunderStyle | RainVolume
-                | WindVolume => None,
+                | SnowCover | SnowDrift | RainHaze | RainStreaks | ClearWeather
+                | StormLightning | StormBolts | StormInterval | StormThunder | ThunderStyle
+                | RainVolume | WindVolume => None,
                 WaitAfterDeath | LiveDeathScene | StealthCamera | Interpolation | Reset => None,
                 Post | Filmic | Bloom | BloomThreshold | Occlusion | OcclusionRadius | Contrast
                 | Saturation | Temperature | Gamma | Vignette | Sharpen | FogTint | Haze => None,

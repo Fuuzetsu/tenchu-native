@@ -666,7 +666,7 @@ impl Graphics {
             } else {
                 fog.color.map(|c| f32::from(c) / 255.)
             };
-        let [rx, ry, rz] = if self.gpu.use_relief || stage.weather.surface().is_some() {
+        let [rx, ry, rz] = if self.gpu.use_relief || stage.weather.uses_projection() {
             // The VU clipper supplies fan vertices in GS coordinates.
             // Undo XYW projection to recover their eye-relative positions.
             let axis = |[x, y, _, w]: [f32; 4]| glam::Vec3::new(x, y, w);
@@ -943,6 +943,7 @@ impl Graphics {
             gpu::Frame {
                 lists: Some(gpu::DrawLists {
                     mesh: &self.frame,
+                    mist: stage.weather.mist(),
                     captures: &captures,
                     actors: actors..cloth,
                     camouflage: if draw_scene {

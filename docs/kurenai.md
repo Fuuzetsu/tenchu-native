@@ -130,18 +130,19 @@ receives the mission rewards.
 
 Story scenes use one shared view. If player two is carrying a body
 when a scene triggers, they put it down before the fade. Either player
-can open sliding doors and turn revolving
-walls. Only the player on a revolving wall gets its camera cuts. In episodes
+can open sliding doors and turn revolving walls. Only the rider gets the
+wall’s camera cuts. A scene or F1 move can interrupt the turn. In episodes
 7 and 8, the alternate route opens if either player holds the required
 item at the end. Other inventory stays separate. Either player can find
 the Beniya spy in episode 16. The encounter waits until player one is
 free to enter a story scene.
 
-When players reach different rooms, each camera can show scenery
-outside player one’s loaded area. Textures in an unloaded room stay
-at their initial frame until the story loads it. Fog, blur, rain and
-falling leaves follow each camera. Lightning strikes at the same
-time in both views. This also applies in network co-op.
+When players reach different rooms, water and animated textures
+keep moving in both. Animals, nearby guards and stage hazards respond
+to either hero. Hiding one hero leaves the guards on alert if they can
+still see the other. Fog, blur, rain and falling leaves follow each
+camera. Lightning strikes at the same time in both views. This also
+applies in network co-op.
 
 Both players share a defeat. On Easy, player one can press Circle to
 continue. Player two rejoins near player one, and the team incurs a
@@ -190,7 +191,7 @@ not overwrite campaign saves.
 
 To explore beyond the rooms loaded around the player, enable **F1 →
 Camera → Always load all areas** and release the first camera with **F2**.
-Animations and effects in unloaded areas stay frozen. Enemies, moving
+Animations and effects beyond both players’ areas stay frozen. Enemies, moving
 props, collision and triggers still follow the players. Press **F8** to
 compare the normal scenery or **F2** to return to the player. The
 setting persists independently of visual presets and Return from Darkness.

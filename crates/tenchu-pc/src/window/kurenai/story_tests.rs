@@ -3,7 +3,7 @@
 use super::*;
 use std::fs;
 use tenchu_kurenai::{
-    input::{CIRCLE, CROSS, DOWN, L1, LEFT, START},
+    input::{CIRCLE, CROSS, DOWN, L1, LEFT, R1, START},
     results::Phase,
     save::CARD_FILE,
 };
@@ -79,8 +79,8 @@ fn open_story(c: &mut Campaign, episode: u8, difficulty: i16) -> Result<()> {
         c.tick(&mut ports, &mut || 7)?;
     }
     ports[0].menu_repeat = 0;
-    if difficulty == 0 {
-        ports[0].digital.pressed = L1;
+    if difficulty != 1 {
+        ports[0].digital.pressed = if difficulty == 0 { L1 } else { R1 };
         c.tick(&mut ports, &mut || 7)?;
     }
     ports[0].digital.pressed = CIRCLE;
@@ -127,7 +127,13 @@ fn set_branch(w: &mut World, next: u8) -> Result<()> {
             }
         }
         6 if next == 7 => w.mission.score.detection(0),
-        7 | 8 if next == 10 => assert!(w.player.actor.inventory.add(10110, 1)),
+        7 | 8 if next == 10 => {
+            let carrier = w
+                .partner
+                .as_deref_mut()
+                .map_or(&mut w.player, |p| &mut p.player);
+            assert!(carrier.actor.inventory.add(10110, 1));
+        }
         12 if next == 13 => w.roster.get_mut(0).unwrap().unit.actor.action_flags |= 0x20,
         15 if next == 17 => {
             let boss = w.mission.game.targets[0].unwrap();
@@ -211,9 +217,9 @@ fn record(c: &mut Campaign, next: u8) -> Result<()> {
     commit_save(c)
 }
 
-fn route(path: [u8; 12], difficulty: i16) -> Result<()> {
+fn route(path: [u8; 12], difficulty: i16, coop: bool) -> Result<()> {
     let root = std::env::temp_dir().join(format!(
-        "tenchu-krn-ending-{}-{}",
+        "tenchu-krn-ending-{difficulty}-{coop}-{}-{}",
         path[11],
         std::process::id()
     ));
@@ -224,7 +230,7 @@ fn route(path: [u8; 12], difficulty: i16) -> Result<()> {
             Arc::clone(&assets),
             Storage::at(root.join(CARD_FILE)),
             None,
-            false,
+            coop,
         )
     };
     let mut c = open()?;
@@ -246,7 +252,12 @@ fn route(path: [u8; 12], difficulty: i16) -> Result<()> {
         assert_eq!(c.save.game.movies[index + 1], 0);
         let mut ports = [Port::default(), Port::default()];
         ports[0].digital.pressed = START;
-        for _ in 0..180 {
+        for field in 0..240 {
+            if coop && field == 80 {
+                assert_eq!(c.process.page(), Some(Page::Items));
+                ports[0] = Port::default();
+                ports[1].digital.pressed = START;
+            }
             c.tick(&mut ports, &mut || 7)?;
             if c.process.page() != Some(Page::Items) {
                 break;
@@ -256,6 +267,10 @@ fn route(path: [u8; 12], difficulty: i16) -> Result<()> {
         wait_for_world(&mut c)?;
         let w = c.world_mut().unwrap();
         assert_eq!(w.data.definition.hero, hero);
+        assert_eq!(
+            w.partner.as_ref().map(|p| p.data.definition.hero),
+            coop.then(|| hero.other())
+        );
         assert_eq!(w.mission.mode, GameMode::Story);
         assert_eq!(w.mission.episode, i16::from(episode));
         set_branch(w, next)?;
@@ -321,13 +336,19 @@ fn route(path: [u8; 12], difficulty: i16) -> Result<()> {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_story_easy_ending() -> Result<()> {
-    route([0, 1, 3, 5, 6, 7, 9, 11, 12, 13, 15, 16], 0)
+    route([0, 1, 3, 5, 6, 7, 9, 11, 12, 13, 15, 16], 0, false)
 }
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_story_normal_ending() -> Result<()> {
-    route([0, 2, 4, 5, 6, 8, 10, 11, 12, 14, 15, 17], 1)
+    route([0, 2, 4, 5, 6, 8, 10, 11, 12, 14, 15, 17], 1, false)
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_story_hard_coop_ending() -> Result<()> {
+    route([0, 1, 3, 5, 6, 7, 10, 11, 12, 14, 15, 16], 2, true)
 }
 
 fn gallery_credits(c: &mut Campaign) -> Result<()> {

@@ -159,23 +159,9 @@ impl Scenery {
         let mask = self
             .visibility(stage, player, status, judgment, cut)
             .background;
-        [false, true].into_iter().flat_map(move |late| {
-            resident
-                .models
-                .iter()
-                .enumerate()
-                .filter_map(move |(i, model)| {
-                    let slot = model.as_ref()?;
-                    let index = usize::from(slot.index);
-                    let chunk = self.chunks.get(index)?;
-                    (mask & (1 << i) != 0
-                        && chunk.late() == late
-                        && chunk.file == slot.file
-                        && chunk.model as usize == i
-                        && chunk.block == slot.block)
-                        .then_some(index)
-                })
-        })
+        self.layout
+            .visible_models(resident, mask)
+            .map(|model| usize::from(model.index))
     }
 }
 

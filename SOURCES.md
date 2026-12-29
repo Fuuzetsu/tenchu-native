@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai animated backgrounds (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/stage/background_stream.c,
+src/model/background_{animation,initialize,display,texture_animation,
+water,water_parameters}.c and src/menu/result_monzen.c. Visibility
+drives the two scroll modes, pattern tile updates and randomized
+frame-water lines. The water pass still draws random samples while
+paused. All 66 animated models on the Japanese disc have a single
+texture. The output preserves GS pixel endpoints for offscreen
+accumulation. Hosts supply the framebuffer copy, alpha mask and
+composition passes independently of the simulation clock.
+
 ## Kurenai desktop gameplay and cockpit (2026-12-29)
 
 Host the portable mission in tenchu-pc using the GameClock, input and

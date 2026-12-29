@@ -62,6 +62,8 @@ fn kurenai_disc_scenery_layouts() {
 fn kurenai_disc_scenery_geometry() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    use tenchu_kurenai::scenery::{Animation, Animations};
+    let mut animated = [0; 4];
     let mut counts = [0; 5];
     let mut maps = std::collections::BTreeSet::new();
     for episode in (0..=17).chain(19..=39) {
@@ -89,6 +91,34 @@ fn kurenai_disc_scenery_geometry() {
         );
         if episode == 0 {
             assert_eq!(visible, [1, 2, 6, 8, 9]);
+            let mut animation = Animations::default();
+            let mask = scene.visibility(&stage, player, 0, 0, 0).background;
+            let mut draws = 0;
+            animation.tick(&scene.layout, &resident, mask, false, |_| {
+                draws += 1;
+                0
+            });
+            assert_eq!(draws, 454);
+            assert_eq!(animation.water(8).len(), 112);
+            assert_eq!(animation.get(9).phase, 1.);
+            animation.tick(&scene.layout, &resident, mask, true, |_| {
+                draws += 1;
+                0
+            });
+            assert_eq!(draws, 908);
+            assert_eq!(animation.get(9).phase, 1.);
+            animation.tick(&scene.layout, &resident, 0, false, |_| {
+                panic!("hidden water")
+            });
+            assert!(animation.water(8).is_empty());
+            let entry = scene
+                .layout
+                .entries(0)
+                .iter()
+                .find(|m| m.model == 9)
+                .unwrap();
+            animation.install(entry);
+            assert_eq!(animation.get(9).phase, 0.);
             let first = &scene.chunks[0].batches[0];
             assert_eq!(first.texture, Some(0));
             assert!(!first.translucent);
@@ -121,6 +151,35 @@ fn kurenai_disc_scenery_geometry() {
             .map(|t| t.rgba.len() / 4)
             .sum::<usize>();
         for chunk in &scene.chunks {
+            if chunk.flags & 0x80000000 != 0 {
+                animated[3] += 1;
+            }
+            if (8..=15).contains(&chunk.material) {
+                let page = chunk.batches[0].texture.unwrap();
+                assert!(chunk.batches.iter().all(|b| b.texture == Some(page)));
+                let size = scene.textures[page].size;
+                let state = Animation {
+                    frame: 5,
+                    phase: 1.,
+                };
+                let quads = state.quads(chunk, size);
+                if chunk.material >= 12 {
+                    animated[2] += 1;
+                    let [tw, th] = chunk.pattern;
+                    assert_eq!(quads.len(), 1 + ((size[0] / tw) * (size[1] / th)) as usize);
+                    if episode == 0 {
+                        assert_eq!(quads[1].uv[0], [128.5, 0.]);
+                        assert_eq!(quads[4].uv[0], [0.5, 0.]);
+                    }
+                } else if chunk.flags & 0x40000000 != 0 {
+                    animated[1] += 1;
+                    assert_eq!(quads[2].uv[0][1], 1.);
+                } else {
+                    animated[0] += 1;
+                    assert_eq!(quads[0].uv[0][1], size[1] as f32 - 1.);
+                    assert_eq!(quads[1].uv[0][1], 0.25);
+                }
+            }
             for batch in &chunk.batches {
                 assert!(batch.texture.is_some_and(|i| i < scene.textures.len()));
                 assert!(batch.indices.len().is_multiple_of(3));
@@ -137,6 +196,7 @@ fn kurenai_disc_scenery_geometry() {
             }
         }
     }
+    assert_eq!(animated, [50, 3, 13, 5]);
     assert_eq!(counts, [245, 3456, 42862880, 1274493, 205905]);
 }
 

@@ -106,6 +106,27 @@ impl Layout {
         }
     }
 
+    /// Preserve modelListAdd order within groups 0 and 7. The same
+    /// sequence drives model display, animated textures and water draws.
+    pub fn visible_models(&self, resident: &Residency, mask: u32) -> impl Iterator<Item = &Model> {
+        [false, true].into_iter().flat_map(move |late| {
+            resident
+                .models
+                .iter()
+                .enumerate()
+                .filter_map(move |(i, slot)| {
+                    let slot = slot.as_ref()?;
+                    let model = self.models.get(usize::from(slot.index))?;
+                    (mask & (1 << i) != 0
+                        && (1..=15).contains(&model.material) == late
+                        && model.file == slot.file
+                        && usize::from(model.model) == i
+                        && model.block == slot.block)
+                        .then_some(model)
+                })
+        })
+    }
+
     pub fn initial(&self) -> Residency {
         self.initial
     }

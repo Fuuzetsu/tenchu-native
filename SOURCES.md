@@ -1,5 +1,13 @@
 # Source provenance
 
+## Kurenai overlay records and texture alpha (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 include/{draw_primitives,scene}.h,
+src/scene/texture_memory.c and src/texture/alpha.c. Reuse the PS2
+K2Tx PSMT8 reader and apply the five Japanese scene palette modes.
+Extra2 uses the scene loader's black tint after integer averaging.
+UI records retain GS modulation, blend registers and strip ordering.
+
 ## Kurenai stage and scene models (2026-12-29)
 
 Read the SSP model directory and episode CMDL archives with layouts from

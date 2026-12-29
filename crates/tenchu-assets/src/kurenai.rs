@@ -27,6 +27,7 @@ pub mod skin;
 pub use pitfall::Pitfall;
 mod stage;
 pub mod streaming;
+pub mod ui;
 pub use stage::{BackgroundBlock, GroundBank, Stage, stage_number};
 
 pub const EXECUTABLE: &str = "b9d169af53426566862111b8d73e06c68ff1d310c7320cc4c9a69348490683d4";

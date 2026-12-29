@@ -1,0 +1,116 @@
+//! Portable draw records for Kurenai menus and in-game overlays.
+use crate::{Result, darkness, pixels::Image, u16_le};
+
+/// Color-only primitives do not select a texture.
+pub const SOLID: usize = usize::MAX;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Blend {
+    #[default]
+    Opaque,
+    Alpha,
+    Add,
+    Subtract,
+    Custom(u64),
+}
+
+impl Blend {
+    pub const fn register(self) -> Option<u64> {
+        match self {
+            Self::Opaque => None,
+            Self::Alpha => Some(0x44),
+            Self::Add => Some(0x48),
+            Self::Subtract => Some(0x42),
+            Self::Custom(value) => Some(value),
+        }
+    }
+}
+
+/// Triangle strip in top-left, top-right, bottom-left, bottom-right order.
+/// Coordinates use the 512 by 224 framebuffer and texture pixels. The
+/// neutral modulation value for each channel is 128.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Quad {
+    pub page: usize,
+    pub xy: [[f32; 2]; 4],
+    pub uv: [[f32; 2]; 4],
+    pub color: [[u8; 4]; 4],
+    pub blend: Blend,
+}
+
+impl Quad {
+    /// Both rectangles use left, top, right, bottom endpoints.
+    pub fn rect(page: usize, xy: [f32; 4], uv: [f32; 4], color: [u8; 4], blend: Blend) -> Self {
+        let corners = |[l, t, r, b]: [f32; 4]| [[l, t], [r, t], [l, b], [r, b]];
+        Self {
+            page,
+            xy: corners(xy),
+            uv: corners(uv),
+            color: [color; 4],
+            blend,
+        }
+    }
+}
+
+/// Decode a PSMT8 K2Tx record and apply the matching SceneAlphaMode.
+/// Image represents full GS opacity (0x80) by 255.
+pub fn texture(data: &[u8], alpha: u32) -> Result<Image> {
+    if u16_le(data, 26)? != 5 {
+        return Err("Unsupported Kurenai scene texture format".into());
+    }
+    let mut image = darkness::texture::ps2(data)?;
+    if alpha != 3 {
+        for pixel in image.rgba.chunks_exact_mut(4) {
+            let total = u16::from(pixel[0]) + u16::from(pixel[1]) + u16::from(pixel[2]);
+            match alpha {
+                1 | 2 => {
+                    pixel[3] = ((total / 3) as u8).saturating_mul(2);
+                    if alpha == 2 {
+                        pixel[..3].fill(0);
+                    }
+                }
+                4 => pixel[3] = (total.min(128) as u8).saturating_mul(2),
+                _ if total == 0 => pixel[3] = 0,
+                _ => (),
+            }
+        }
+    }
+    Ok(image)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extra_tints_after_integer_averaging_and_saturates_summed_alpha() {
+        let mut data = vec![0; 0x422];
+        data[..4].copy_from_slice(b"K2Tx");
+        for (at, value) in [(4, 0x20u32), (8, 0x22), (12, 0x422)] {
+            data[at..at + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        data[16] = 2;
+        data[18] = 1;
+        data[26] = 5;
+        data[33] = 1;
+        data[37] = 128;
+        data[38..42].copy_from_slice(&[17, 29, 88, 5]);
+        assert_eq!(
+            texture(&data, 0).unwrap().rgba,
+            [0, 0, 0, 0, 17, 29, 88, 10]
+        );
+        assert_eq!(
+            texture(&data, 1).unwrap().rgba,
+            [0, 0, 0, 0, 17, 29, 88, 88]
+        );
+        assert_eq!(texture(&data, 2).unwrap().rgba, [0, 0, 0, 0, 0, 0, 0, 88]);
+        assert_eq!(
+            texture(&data, 3).unwrap().rgba,
+            [0, 0, 0, 255, 17, 29, 88, 10]
+        );
+        assert_eq!(
+            texture(&data, 4).unwrap().rgba,
+            [0, 0, 0, 0, 17, 29, 88, 255]
+        );
+    }
+}

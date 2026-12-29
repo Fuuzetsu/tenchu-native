@@ -71,15 +71,7 @@ impl Mount {
     fn update(&mut self, model: &Model, definition: &Weapon, flags: u16) {
         self.previous = self.current;
         self.radius = definition.radius;
-        let mut parent = model.bone(self.bone);
-        if !matches!(self.bone, 0 | 1 | 4..=7) {
-            parent = Mat4::from_cols(
-                -parent.z_axis,
-                -parent.y_axis,
-                -parent.x_axis,
-                parent.w_axis,
-            );
-        }
+        let parent = model.mount_matrix(self.bone);
         let modelled = !matches!(self.kind, 0 | 16 | 37);
         self.matrix = if modelled {
             product(parent, self.local)

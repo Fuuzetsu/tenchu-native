@@ -1,5 +1,5 @@
 use super::{Assets, Geometry, Skin, at, packets, textures};
-use crate::{ReadAt, Result, slice, u32_le};
+use crate::{ReadAt, Result, darkness, slice, u32_le};
 
 impl<S: ReadAt> Assets<S> {
     pub fn weapon_skin(&self, kind: u16) -> Result<Option<Skin>> {
@@ -21,46 +21,83 @@ impl<S: ReadAt> Assets<S> {
         let Some(data) = self.character_file(slot, 0)? else {
             return Ok(None);
         };
-        if slice(&data, 0, 4)? != b"TgKP" {
-            return Err(format!("Invalid Kurenai legacy archive {slot}"));
-        }
-        // The count excludes holes. Stop at the last present model, before
-        // the first model header or alignment padding can look like a row.
-        let mut remaining = u32_le(&data, 8)?;
-        let mut offset = u32::MAX;
-        for id in 0..=index {
-            if remaining == 0 {
+        legacy(&data, slot, index)
+    }
+
+    /// Scene props use either the stage's SSP directory or the episode's
+    /// separate ARC/CMDL.BIN archive. The model IDs are sparse in both.
+    pub fn prop_skin(&self, episode: u8, model: u32, stage: bool) -> Result<Option<Skin>> {
+        let index = u16::try_from(model).map_err(|_| "Invalid Kurenai prop model")?;
+        if stage {
+            let init = self.stage_init(episode)?;
+            let ssp = darkness::read(&self.disc, &self.path(init + 4)?, 4 * 1024 * 1024)?;
+            let offset = u32_le(&ssp, 8)?;
+            if offset == u32::MAX {
                 return Ok(None);
             }
-            offset = u32_le(&data, 16 + 4 * usize::from(id))?;
-            if offset != u32::MAX {
-                remaining -= 1;
+            let size = u32_le(&ssp, 12)? as usize;
+            let directory = slice(at(&ssp, 128)?, offset as usize, size)?;
+            legacy(directory, 0x800, index)
+        } else {
+            if episode >= 18 {
+                return Ok(None);
             }
+            let row = 0x2b9510 + usize::from(episode) * 8;
+            let size = self.pointer(row + 4)?;
+            if size == 0 {
+                return Ok(None);
+            }
+            let file = self.disc.find("ARC/CMDL.BIN")?;
+            let data = self
+                .disc
+                .file(&file)
+                .read(self.pointer(row)? as u64, size)?;
+            legacy(&data, 0x800, index)
         }
-        if offset == u32::MAX {
+    }
+}
+
+fn legacy(data: &[u8], slot: u16, index: u16) -> Result<Option<Skin>> {
+    if slice(data, 0, 4)? != b"TgKP" {
+        return Err(format!("Invalid Kurenai legacy archive {slot}"));
+    }
+    // The count excludes holes. Stop at the last present model, before
+    // the first model header or alignment padding can look like a row.
+    let mut remaining = u32_le(data, 8)?;
+    let mut offset = u32::MAX;
+    for id in 0..=index {
+        if remaining == 0 {
             return Ok(None);
         }
-        let model = at(&data, offset)?;
-        if slice(model, 0, 4)? != b"KMDv" {
-            return Err("Invalid Kurenai legacy model".into());
+        offset = u32_le(data, 16 + 4 * usize::from(id))?;
+        if offset != u32::MAX {
+            remaining -= 1;
         }
-        let (textures, slots) = textures::decode(at(&data, u32_le(&data, 4)?)?, 1)?;
-        let group = at(model, u32_le(model, 60)?)?;
-        let table = at(model, u32_le(group, 4)?)?;
-        let count = u32_le(table, 0)? as usize;
-        let mut mesh = Vec::new();
-        for i in 0..count {
-            let offset = u32_le(table, 4 + 4 * i)?;
-            if offset != u32::MAX {
-                packets::legacy(at(model, offset)?, slots, &mut mesh)?;
-            }
-        }
-        let mesh = super::check_triangles(mesh, u32_le(model, 8)?)?;
-        Ok(Some(Skin {
-            resource: slot,
-            textures,
-            texture_slots: slots,
-            geometry: Geometry::Object { index, mesh },
-        }))
     }
+    if offset == u32::MAX {
+        return Ok(None);
+    }
+    let model = at(data, offset)?;
+    if slice(model, 0, 4)? != b"KMDv" {
+        return Err("Invalid Kurenai legacy model".into());
+    }
+    let (textures, slots) = textures::decode(at(data, u32_le(data, 4)?)?, 1)?;
+    let group = at(model, u32_le(model, 60)?)?;
+    let table = at(model, u32_le(group, 4)?)?;
+    let count = u32_le(table, 0)? as usize;
+    let mut mesh = Vec::new();
+    for i in 0..count {
+        let offset = u32_le(table, 4 + 4 * i)?;
+        if offset != u32::MAX {
+            packets::legacy(at(model, offset)?, slots, &mut mesh)?;
+        }
+    }
+    // LegacyModelData.unknown8 is not a packet limit. The SSP for episodes
+    // 19/20 has a 300 entry here but submits all 1,200 triangles.
+    Ok(Some(Skin {
+        resource: slot,
+        textures,
+        texture_slots: slots,
+        geometry: Geometry::Object { index, mesh },
+    }))
 }

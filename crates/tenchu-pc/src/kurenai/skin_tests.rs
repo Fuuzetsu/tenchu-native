@@ -102,7 +102,7 @@ fn kurenai_disc_legacy_models() {
                 Mat4::from_translation(Vec3::Y * 100.),
                 |material, tri| {
                     check(&skin, material, tri);
-                    assert!(material.cull);
+                    assert!(material.cull && material.lit);
                     triangles += 1;
                 },
             );
@@ -195,4 +195,46 @@ fn kurenai_disc_stage_placements() {
         }
     );
     assert_eq!(fifteen.props[0].placement.unwrap().visibility, 96);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_stage_and_cutscene_models() {
+    let assets = assets();
+    let mut count = [0; 2];
+    let mut triangles = [0; 2];
+    let mut definitions = 0;
+    for episode in 0..40 {
+        if episode == 18 {
+            continue;
+        }
+        let mut models = [[false; 71]; 2];
+        for stage in [false, true] {
+            let bank = usize::from(stage);
+            for index in 0..=if stage { 70 } else { 17 } {
+                let Some(skin) = assets.prop_skin(episode, index, stage).unwrap_or_else(|e| {
+                    panic!("episode {episode} stage {stage} model {index} {e}")
+                }) else {
+                    continue;
+                };
+                count[bank] += 1;
+                models[bank][index as usize] = true;
+                draw_weapon(&skin, Mat4::IDENTITY, |m, t| {
+                    assert!(!m.lit);
+                    check(&skin, m, t);
+                    assert!(t[0].color.iter().all(|v| v.is_finite()));
+                    triangles[bank] += 1;
+                });
+            }
+        }
+        if episode < 18 {
+            for p in assets.cutscenes(episode).unwrap().props {
+                assert!(models[usize::from(p.stage)][p.model as usize]);
+                definitions += 1;
+            }
+        }
+    }
+    assert_eq!(definitions, 116);
+    assert_eq!(count, [81, 964]);
+    assert_eq!(triangles, [14204, 71956]);
 }

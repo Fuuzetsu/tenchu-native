@@ -28,6 +28,8 @@ pub type Mesh = Vec<Batch>;
 pub struct Batch {
     pub points: Vec<Point>,
     pub corners: Vec<Corner>,
+    /// Modes 6 and 9 upload floating point RGB in place of normals.
+    pub colors: Option<Vec<[f32; 3]>>,
     pub texture: usize,
     pub primitive: u16,
 }

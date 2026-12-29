@@ -1,5 +1,8 @@
 //! Draw-time character deformation. This pass never advances the model clock.
-use crate::motion::{Model, product, transform};
+use crate::{
+    cutscene::cast::{Placement, Prop},
+    motion::{Model, orientation, product, transform},
+};
 use glam::{Mat4, Vec3, Vec4};
 use tenchu_assets::kurenai::{
     motion::{BONES, Rig},
@@ -23,6 +26,7 @@ pub struct Material {
     pub alpha_test: u8,
     pub blend: bool,
     pub cull: bool,
+    pub lit: bool,
     pub flags: u32,
     pub primitive: u16,
 }
@@ -90,11 +94,18 @@ fn emit_mesh(
             },
             blend: batch.primitive & 0x40 != 0,
             cull: bones.len() == 1,
+            lit: batch.colors.is_none(),
             primitive: batch.primitive,
             flags,
         };
         for (dst, p) in vertices.iter_mut().zip(&batch.points) {
             *dst = deform(p, bones);
+        }
+        if let Some(colors) = &batch.colors {
+            for (v, rgb) in vertices.iter_mut().zip(colors) {
+                let [r, g, b] = rgb.map(|c| c.trunc() / 128.);
+                v.color = [r, g, b, 1.];
+            }
         }
         let vertex = |i: usize| {
             let corner = batch.corners[i];
@@ -226,6 +237,17 @@ pub fn draw(
             submit(&data.level.mesh, &attachment(model, &base.rig, data));
         }
     }
+}
+
+/// Cutscene items can follow a character or stand at a fixed world position.
+pub fn prop_matrix(prop: &Prop, owner: &Model) -> Option<Mat4> {
+    if !prop.visible {
+        return None;
+    }
+    Some(match prop.placement {
+        Placement::Bone(bone) => owner.mount_matrix(bone),
+        Placement::Fixed(start) => orientation(Vec3::Y * start.yaw, start.position.into()),
+    })
 }
 
 /// Rigid legacy models use the owning task's world matrix directly.

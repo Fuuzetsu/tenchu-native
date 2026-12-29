@@ -154,6 +154,7 @@ pub(super) fn skin(data: &[u8], shape: bool, slots: usize) -> Result<Mesh> {
         mesh.push(Batch {
             points,
             corners,
+            colors: None,
             texture,
             primitive: 0x25c,
         });
@@ -162,9 +163,12 @@ pub(super) fn skin(data: &[u8], shape: bool, slots: usize) -> Result<Mesh> {
 }
 
 pub(super) fn legacy(object: &[u8], slots: usize, mesh: &mut Mesh) -> Result<()> {
-    if u32_le(object, 0)? >> 1 & 15 != 5 {
-        return Err("Unexpected Kurenai legacy draw mode".into());
-    }
+    let mode = u32_le(object, 0)? & 30;
+    let capacity = match mode {
+        10 | 12 => 72,
+        18 => 63,
+        _ => return Err("Unexpected Kurenai legacy draw mode".into()),
+    };
     let mut packet = Packet::new(at(object, 16)?, true)?;
     let mut start = true;
     while packet.more()? {
@@ -173,28 +177,36 @@ pub(super) fn legacy(object: &[u8], slots: usize, mesh: &mut Mesh) -> Result<()>
         let primitive = ((packet.word()? >> 15) & 0x7ff) as u16;
         packet.expect(0x412)?;
         let texture = packet.word()? as usize;
-        if !(3..=72).contains(&count) || texture >= slots || !matches!(primitive & 7, 3 | 4) {
+        if !(3..=capacity).contains(&count) || texture >= slots || !matches!(primitive & 7, 3 | 4) {
             return Err("Invalid Kurenai legacy batch".into());
         }
         let num = (count as u32) << 16;
         packet.expect(0x78008003 | num)?;
         let positions = packet.take(count * 12)?;
-        packet.expect(0x7800804b | num)?;
-        let normals = packet.take(count * 12)?;
+        packet.expect((0x78008003 + capacity as u32) | num)?;
+        let attributes = packet.take(count * 12)?;
         packet.expect(0x20000000)?;
         packet.expect(0x50505050)?;
-        packet.expect(0x74008093 | num)?;
+        packet.expect((0x74008003 + capacity as u32 * 2) | num)?;
         let uv = packet.take(count * 8)?;
         packet.expect(0x20000000)?;
         packet.expect(0x40404040)?;
-        packet.expect(if start { 0x1400000a } else { 0x1700000a })?;
+        packet.expect(mode | if start { 0x14000000 } else { 0x17000000 })?;
         start = false;
         let mut points = Vec::with_capacity(count);
         let mut corners = Vec::with_capacity(count);
+        let mut colors = (mode != 10).then(|| Vec::with_capacity(count));
         for i in 0..count {
+            let value = point(attributes, i * 12)?;
+            let normal = if let Some(ref mut colors) = colors {
+                colors.push(value);
+                [0.; 3]
+            } else {
+                value
+            };
             points.push(Point {
                 position: point(positions, i * 12)?,
-                normal: point(normals, i * 12)?,
+                normal,
                 bones: [0; 2],
                 weights: [4096, 0],
             });
@@ -207,6 +219,7 @@ pub(super) fn legacy(object: &[u8], slots: usize, mesh: &mut Mesh) -> Result<()>
         mesh.push(Batch {
             points,
             corners,
+            colors,
             texture,
             primitive,
         });

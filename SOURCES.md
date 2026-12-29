@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai stage and scene models (2026-12-29)
+
+Read the SSP model directory and episode CMDL archives with layouts from
+tenchu-kurenai-decomp 8ba3a03 include/{cutscene_prop,model_legacy}.h,
+src/stage/ground_read.c, src/scene/{episode,episode_tables}.c,
+src/cutscene/{object_archive,prop_lifecycle,prop_transform}.c,
+src/motion/bone_queries.c, src/model/{legacy_initialize,legacy_matrix,
+legacy_mapping,legacy_draw}.c and src/vu/legacy.vsm. VU programs 6 and 9
+use baked floating point RGB, 72 and 63 input slots respectively. Trust
+the VIF stream and object count for KMDv. Episode 19/20 object zero has
+300 at offset eight but submits 1,200 triangles.
+
 ## Kurenai SSP lighting, shades and fog (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/stage/{material_maps,shade_query,

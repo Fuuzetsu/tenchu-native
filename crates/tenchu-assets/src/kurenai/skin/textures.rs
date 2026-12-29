@@ -16,7 +16,7 @@ pub(super) fn decode(table: &[u8], palettes: usize) -> Result<(Vec<Image>, usize
             let row = at(table, u32_le(table, 8 + i * 4)?)?;
             let size = u32_le(row, 12)? as usize;
             let palette = u32_le(row, 8)? as usize;
-            if size != 0x10480 || palette != 0x10080 || u16_le(row, 26)? != 5 {
+            if palette.checked_add(1024) != Some(size) || u16_le(row, 26)? != 5 {
                 return Err("Unsupported Kurenai model texture layout".into());
             }
             // Uploads read neighboring CLUTs past K2Tx.size. Slot 61 has only

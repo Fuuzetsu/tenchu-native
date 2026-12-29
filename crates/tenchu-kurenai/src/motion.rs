@@ -96,6 +96,21 @@ impl Model {
         self.bones.get(index).unwrap_or(&self.bones[0]).world
     }
 
+    /// boneGetMatrix with matrix mode zero for mounted legacy models.
+    pub fn mount_matrix(&self, bone: usize) -> Mat4 {
+        let parent = self.bone(bone);
+        if matches!(bone, 0 | 1 | 4..=7) {
+            parent
+        } else {
+            Mat4::from_cols(
+                -parent.z_axis,
+                -parent.y_axis,
+                -parent.x_axis,
+                parent.w_axis,
+            )
+        }
+    }
+
     pub fn bone_position(&self, index: usize) -> Vec3 {
         self.bone(index).w_axis.truncate()
     }

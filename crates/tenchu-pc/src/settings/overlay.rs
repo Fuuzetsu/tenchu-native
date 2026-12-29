@@ -439,7 +439,10 @@ fn show_on_screen(
                         });
                         ui.separator();
                     }
-                    let rows = menu::rows_for(runtime,menu.page, settings, debug, paused);
+                    let mut rows = menu::rows_for(runtime,menu.page, settings, debug, paused);
+                    if runtime == Runtime::Kurenai && let Some(row) = rows.iter_mut().find(|r|r.item == Item::Antialiasing) {
+                        row.value = menu::sample_label(super::edit::supported_samples(samples, settings.graphics.samples));
+                    }
                     if menu.page == Page::Lighting && runtime.unavailable(Item::Lighting).is_none() {
                         let light = &settings.graphics.lighting;
                         let shadowed = if light.enabled && light.shadows {
@@ -991,16 +994,7 @@ fn widget(
         Item::DirectionalResolution => strings(&["512", "1024", "2048", "4096"]),
         Item::DirectionalColor => strings(&["Neutral", "Cool moon", "Warm sun"]),
         Item::FogTint => strings(&["Original black", "Night blue", "Warm dusk", "Gray mist"]),
-        Item::Antialiasing => samples
-            .iter()
-            .map(|n| {
-                if *n == 1 {
-                    "Off".into()
-                } else {
-                    format!("{n}x")
-                }
-            })
-            .collect(),
+        Item::Antialiasing => samples.iter().copied().map(menu::sample_label).collect(),
         _ => Vec::new(),
     };
     if !choices.is_empty() {

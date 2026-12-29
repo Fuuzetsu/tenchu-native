@@ -97,6 +97,17 @@ impl Options {
 }
 
 pub fn sample_counts(adapter: &wgpu::Adapter, features: wgpu::Features) -> Vec<u32> {
+    sample_counts_for(adapter, features, &[COLOR], DEPTH)
+}
+
+/// Counts supported by every scene attachment. The resolved color
+/// planes may also be sampled by a later pass on the same frame.
+pub fn sample_counts_for(
+    adapter: &wgpu::Adapter,
+    features: wgpu::Features,
+    colors: &[wgpu::TextureFormat],
+    depth: wgpu::TextureFormat,
+) -> Vec<u32> {
     let flags = |f: wgpu::TextureFormat| {
         if features.contains(wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES) {
             adapter.get_texture_format_features(f).flags
@@ -104,16 +115,18 @@ pub fn sample_counts(adapter: &wgpu::Adapter, features: wgpu::Features) -> Vec<u
             f.guaranteed_format_features(features).flags
         }
     };
-    let color = flags(COLOR);
-    let depth = flags(DEPTH);
+    let colors: Vec<_> = colors.iter().copied().map(flags).collect();
+    let depth = flags(depth);
     [1, 2, 4, 8, 16]
         .into_iter()
         .filter(|&n| {
             n == 1
                 || adapter.get_info().backend != wgpu::Backend::Gl
-                    && color.contains(wgpu::TextureFormatFeatureFlags::MULTISAMPLE_RESOLVE)
-                    && color.sample_count_supported(n)
                     && depth.sample_count_supported(n)
+                    && colors.iter().all(|color| {
+                        color.contains(wgpu::TextureFormatFeatureFlags::MULTISAMPLE_RESOLVE)
+                            && color.sample_count_supported(n)
+                    })
         })
         .collect()
 }

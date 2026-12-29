@@ -190,8 +190,8 @@ setting persists independently of visual presets and Return from Darkness.
 Choose **F1 → General → Benchmarks…** to [measure four Kurenai
 scenes](performance.md#kurenai-on-the-japanese-ps2-disc). The offline
 campaign or seeded run stays paused. Esc cancels a measurement.
-**Auto-optimise graphics** can lower anisotropy or turn off character
-shadows to reach your frame-rate target.
+**Auto-optimise graphics** can lower anisotropy, reduce anti-aliasing
+or turn off character shadows to reach your frame-rate target.
 
 In **F1 → Graphics**, set **Aspect ratio** to **16:9** for a wider view
 during play. Each local co-op camera shows more scenery on the sides.
@@ -199,6 +199,11 @@ Menus, movies and story scenes keep their 4:3 framing. **HUD size**
 adjusts both players’ gauges, inventory and targeting marks from 75%
 to 125%. The F1 panel has its own scale. Selecting **Original** resets
 both options to 4:3 and 100%. Use **F8** to toggle the comparison.
+
+**Edge anti-aliasing** smooths 3D edges in both local views. Modern
+High requests 2× and Modern Ultra requests 4×. Available sample counts
+depend on your graphics adapter. F8 and Original use one sample.
+Menus, movies and HUD text keep their own sampling.
 
 **Texture filtering** applies to 3D scenery and models in both views.
 **PS2** keeps the original sampling. Most surfaces already use bilinear

@@ -281,6 +281,15 @@ fn kurenai_feedback_camouflage_keeps_skin_depth_and_destination_alpha() -> Resul
             .unwrap();
         Gpu::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
     })?;
+    test_camouflage(&mut gpu)?;
+    gpu.set_samples(4);
+    if gpu.samples() > 1 {
+        test_camouflage(&mut gpu)?;
+    }
+    Ok(())
+}
+
+fn test_camouflage(gpu: &mut Gpu) -> Result<()> {
     let target = gpu.capture_target([768, 336]);
     let mut view = gpu::SCREEN;
     view[..4].copy_from_slice(&[
@@ -300,7 +309,7 @@ fn kurenai_feedback_camouflage_keeps_skin_depth_and_destination_alpha() -> Resul
     }
     let end = mesh.screen_boundary();
     pane(&mut mesh, [0., 512.], 112., 0.4, [0, 0, 255, 255]);
-    mesh.upload(&gpu);
+    mesh.upload(gpu);
     let range = start..end;
     gpu.layers(
         gpu::Frame {

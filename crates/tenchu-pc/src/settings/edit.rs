@@ -825,6 +825,15 @@ impl Item {
     }
 }
 
+pub(crate) fn supported_samples(counts: &[u32], wanted: u32) -> u32 {
+    counts
+        .iter()
+        .copied()
+        .rev()
+        .find(|&n| n <= wanted)
+        .unwrap_or(1)
+}
+
 pub(crate) fn cycle<T: Copy + PartialEq>(value: T, choices: &[T], direction: i32) -> T {
     let index = choices.iter().position(|&v| v == value).unwrap_or(0);
     choices[(index as i32 + direction).rem_euclid(choices.len() as i32) as usize]

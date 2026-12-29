@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai adds **Edge anti-aliasing** for 3D scenes in F1 and
+  benchmarks. Modern High requests 2× and Ultra requests 4×.
+  Close-up scenery now keeps partially visible surfaces in view.
+
 - Kurenai adds optional **F1 → Bleeding** with separate wounds and
   bandages for each local player. Select a bandage with the D-pad or
   press B to treat a wound.

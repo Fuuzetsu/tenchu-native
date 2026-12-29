@@ -133,6 +133,8 @@ pub(crate) struct Report {
     gpu_scene_columns: [&'static str; SCENE_COUNT],
     adapter: String,
     backend: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    sample_counts: Vec<u32>,
     size: [u32; 2],
     browser: bool,
     offscreen: bool,
@@ -391,6 +393,7 @@ impl<S> Run<S> {
             gpu_scene_columns: crate::renderer::timing::SCENE_COLUMNS,
             adapter: adapter.name.clone(),
             backend: format!("{:?}", adapter.backend),
+            sample_counts: Vec::new(),
             size,
             browser: cfg!(target_arch = "wasm32"),
             offscreen: options.offscreen,
@@ -469,7 +472,8 @@ impl<S> Run<S> {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn kurenai(&mut self) {
+    pub fn kurenai(&mut self, samples: &[u32]) {
+        self.report.sample_counts = samples.to_vec();
         self.samples.combined_gpu = true;
         if let Some(tuner) = &mut self.tuner {
             tuner.kurenai = true;

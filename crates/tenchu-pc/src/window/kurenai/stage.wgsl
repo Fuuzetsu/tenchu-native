@@ -121,6 +121,10 @@ fn material_pixel(uv: vec2f) -> vec4f {
 
 @fragment fn camouflage(in: Output) -> @location(0) vec4f {
     if textureLoad(previous, vec2i(in.clip.xy), 0).r == 0. { discard; }
+    return camouflage_color(in);
+}
+
+fn camouflage_color(in: Output) -> vec4f {
     // __set_tspriten takes the offsets in sixteenths of a pixel and
     // truncates both strip steps before repeating them ten times.
     let logical = (in.uv - 0.5) / vec2(view.display.x, 1.) + 0.5;
@@ -155,6 +159,10 @@ fn water_sample(uv: vec2f) -> vec4f {
 
 @fragment fn water_composite(in: Output) -> @location(0) vec4f {
     if textureLoad(previous, vec2i(in.clip.xy), 0).r == 0. { discard; }
+    return water_composite_color(in);
+}
+
+fn water_composite_color(in: Output) -> vec4f {
     // The final sprite runs between the centers of the two outer texels.
     let size = vec2f(textureDimensions(image));
     let uv = (in.uv * (size - 1.) + 0.5) / size;

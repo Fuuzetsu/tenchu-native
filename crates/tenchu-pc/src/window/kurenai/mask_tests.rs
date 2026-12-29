@@ -130,6 +130,8 @@ fn kurenai_disc_title_strips_and_alpha_curtain() -> Result<()> {
     let mut graphics = graphics()?;
     let target = graphics.gpu.capture_target([1024, 768]);
     let fade = Fade::default();
+    graphics.gpu.set_samples(4);
+    graphics.options.samples = 4;
     // Give the real strip vertices a measurable vertical gradient.
     let strip = art.page(8);
     assert_eq!(art.pages[strip].size, [512; 2]);
@@ -142,6 +144,7 @@ fn kurenai_disc_title_strips_and_alpha_curtain() -> Result<()> {
     }
     let mut render = |quads: &[Quad]| {
         graphics.menu(&art, quads, &fade, None, &target)?;
+        assert_eq!(graphics.gpu.samples(), 1);
         capture::read_pixels(&graphics.gpu.device, &graphics.gpu.queue, &target)
     };
     let pixels = render(&strips)?;

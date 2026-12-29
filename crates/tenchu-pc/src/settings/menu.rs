@@ -489,6 +489,14 @@ pub(super) fn rfd_voice(index: usize) -> String {
     }
 }
 
+pub(super) fn sample_label(samples: u32) -> String {
+    if samples == 1 {
+        "Off".into()
+    } else {
+        format!("{samples}x")
+    }
+}
+
 pub fn rows_for(
     runtime: super::runtime::Runtime,
     page: Page,
@@ -2647,11 +2655,7 @@ pub fn rows_for(
             (
                 Item::Antialiasing,
                 "Edge anti-aliasing",
-                if s.graphics.samples == 1 {
-                    "Off".into()
-                } else {
-                    format!("{}x", s.graphics.samples)
-                },
+                sample_label(s.graphics.samples),
                 "MSAA: only modes supported by this GPU.",
             ),
         ],

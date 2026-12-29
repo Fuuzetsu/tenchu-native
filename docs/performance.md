@@ -50,8 +50,11 @@ phase timings for profiling. Use a windowed run to assess presentation.
 
 **Benchmark current graphics** keeps your preferences. **Auto-optimise
 graphics** measures Modern Ultra and saves the selected visual preset.
-If needed, Kurenai tests a 4× cap on anisotropy and disabling character
-shadows. It starts with filtering when GPU work is further over budget.
+If needed, Kurenai tests a 4× cap on anisotropy, reduced or disabled
+edge anti-aliasing and disabling character shadows. It starts with
+filtering when GPU work is further over budget. New reports include
+the adapter’s supported sample counts for replay. Earlier Kurenai
+reports use their original single-sample renderer.
 Esc, a window size change or
 loss of focus during the run cancels without applying a recommendation.
 The command supports the same presets and 30, 60 or 120 FPS targets and

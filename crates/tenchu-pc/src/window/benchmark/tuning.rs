@@ -195,7 +195,17 @@ impl Tuner {
     fn candidates(&self) -> (&'static [Change], &'static [Change]) {
         if self.kurenai {
             // Kurenai builds shadow volumes on the CPU and rasterizes them on the GPU.
-            (&[Change::ActorShadows], &[Change::Filtering(4)])
+            // Ultra requests 4x. Only try intermediate counts available
+            // on this adapter, so an unsuccessful Off trial runs once.
+            let gpu: &[Change] = match (
+                self.sample_counts.contains(&2),
+                self.sample_counts.contains(&4),
+            ) {
+                (true, true) => &[Change::Filtering(4), Change::Samples(2), Change::Samples(1)],
+                (false, false) => &[Change::Filtering(4)],
+                _ => &[Change::Filtering(4), Change::Samples(1)],
+            };
+            (&[Change::ActorShadows], gpu)
         } else {
             (CPU, GPU)
         }
@@ -352,7 +362,7 @@ impl Tuner {
             note.push_str(" Offscreen selection uses CPU/GPU work, not serialized frame intervals; confirm interactive frame pacing in the game.");
         }
         if self.kurenai {
-            note.push_str(" Kurenai tests reducing anisotropy and disabling character shadows. Repeat after changing resolution or hardware.");
+            note.push_str(" Kurenai tests reducing anisotropy, lowering edge anti-aliasing and disabling character shadows. Repeat after changing resolution or hardware.");
         } else {
             note.push_str(" Artwork, weather, hair/cloth, interpolation, modern water and gameplay are preserved. Re-run after changing resolution, artwork or hardware.");
         }
@@ -421,6 +431,24 @@ mod tests {
         assert!(!tuner.advance(&mut graphics, &scenes(5., Some(10.), 15.), 4));
         assert_eq!(graphics, filtered);
         assert!(tuner.passed());
+    }
+
+    #[test]
+    fn kurenai_gpu_trial_uses_supported_sample_counts_before_shadow_volumes() {
+        for counts in [vec![1, 2, 4], vec![1, 4]] {
+            let mut tuner = Tuner::new(60, true, counts.clone(), false);
+            tuner.kurenai = true;
+            let mut graphics = ultra();
+            assert_eq!(graphics.samples, 4);
+            assert!(tuner.advance(&mut graphics, &scenes(5., Some(26.), 28.), 0));
+            assert_eq!(graphics.samples, 4);
+            assert!(tuner.advance(&mut graphics, &scenes(5., Some(22.), 24.), 4));
+            assert_eq!(graphics.samples, counts[counts.len() - 2]);
+            assert!(tuner.label().contains(&format!("3 / {}", counts.len() + 2)));
+            assert!(graphics.lighting.shadows);
+            assert!(!tuner.advance(&mut graphics, &scenes(5., Some(11.), 13.), 8));
+            assert!(tuner.passed());
+        }
     }
 
     #[test]
@@ -623,16 +651,23 @@ mod tests {
         )
         .unwrap();
         let mut graphics: Graphics = serde_json::from_value(report["graphics"].clone()).unwrap();
+        let measured = report["scenes"].as_array().unwrap();
+        let kurenai = measured[0]["id"].as_str().unwrap().starts_with("kurenai-");
+        // Older Kurenai reports predate the scene MSAA option.
+        let counts = match report.get("sample_counts") {
+            Some(values) => serde_json::from_value(values.clone()).unwrap(),
+            None if kurenai => vec![1],
+            None => vec![1, 2, 4],
+        };
         let mut tuner = Tuner::new(
             report["recommendation"]["target_fps"].as_u64().unwrap() as u16,
             report["offscreen"].as_bool().unwrap(),
-            vec![1, 2, 4],
+            counts,
             report["screening_frames_per_scene"].as_u64().unwrap()
                 < report["frames_per_scene"].as_u64().unwrap(),
         );
         let trials = report["trials"].as_array().unwrap();
-        let measured = report["scenes"].as_array().unwrap();
-        tuner.kurenai = measured[0]["id"].as_str().unwrap().starts_with("kurenai-");
+        tuner.kurenai = kurenai;
         for (index, trial) in trials.iter().enumerate() {
             let first = trial["first_scene"].as_u64().unwrap() as usize;
             let count = trial["scene_count"].as_u64().unwrap() as usize;

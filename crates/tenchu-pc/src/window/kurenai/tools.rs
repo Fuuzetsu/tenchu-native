@@ -721,6 +721,16 @@ impl Session {
                             KurenaiHudSize.reset_setting(&mut self.settings);
                         }
                     }
+                    Edit::Change(Antialiasing, delta) => {
+                        let counts = &self.sample_counts;
+                        let value = settings::edit::supported_samples(
+                            counts,
+                            self.settings.graphics.samples,
+                        );
+                        self.settings.graphics.samples =
+                            settings::edit::cycle(value, counts, delta);
+                    }
+                    Edit::Reset(Antialiasing) => self.settings.graphics.samples = 1,
                     Edit::Change(item, delta) => {
                         if !item.change_setting(&mut self.settings, delta) {
                             return Ok(());
@@ -785,6 +795,7 @@ impl Session {
             fog: g.fog.then_some(f32::from(g.fog_distance) / 100.),
             exposure: f32::from(g.exposure) / 100.,
             textures: g.textures,
+            samples: g.samples,
             filtering: g.filtering(),
             magnification: if g.filtering() == 0 {
                 0
@@ -891,6 +902,18 @@ mod tests {
             assert!(!rows.is_empty(), "{}", page.title());
             assert!(rows.iter().all(|r| RUNTIME.unavailable(r.item).is_none()));
         }
+        s.sample_counts = vec![1, 4];
+        assert_eq!(s.options().samples, 1);
+        s.settings.graphics.samples = 2;
+        s.apply_edit(Edit::Change(Item::Antialiasing, 1))?;
+        assert_eq!(s.options().samples, 4);
+        assert_eq!(s.store.load()?.graphics.samples, 4);
+        s.settings.retro = true;
+        assert_eq!(s.options().samples, 1);
+        s.settings.retro = false;
+        assert_eq!(s.options().samples, 4);
+        s.apply_edit(Edit::Reset(Item::Antialiasing))?;
+        assert_eq!(s.store.load()?.graphics.samples, 1);
         s.apply_edit(Edit::Change(Item::Trail, 1))?;
         assert!(s.debug.show_trail);
         s.apply_edit(Edit::Reset(Item::Trail))?;

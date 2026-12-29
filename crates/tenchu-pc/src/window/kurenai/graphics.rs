@@ -8,6 +8,9 @@ mod actors;
 #[path = "areas.rs"]
 mod areas;
 #[cfg(test)]
+#[path = "edges_tests.rs"]
+mod edges_tests;
+#[cfg(test)]
 #[path = "feedback_tests.rs"]
 mod feedback_tests;
 #[cfg(test)]
@@ -64,6 +67,7 @@ pub(super) struct Options {
     pub fog: Option<f32>,
     pub exposure: f32,
     pub textures: bool,
+    pub samples: u32,
     pub filtering: u16,
     pub magnification: u16,
     pub shading: bool,
@@ -88,6 +92,7 @@ impl Default for Options {
             fog: Some(1.),
             exposure: 1.,
             textures: true,
+            samples: 1,
             filtering: 0,
             magnification: 0,
             shading: true,
@@ -205,6 +210,7 @@ impl Graphics {
     }
 
     pub fn movie(&mut self, sequence: &tenchu_kurenai::movie::Sequence, target: &wgpu::Texture) {
+        self.gpu.set_samples(1);
         self.frame.clear();
         if let Some(movie) = sequence.movie.as_deref()
             && let Some(image) = movie.image()
@@ -273,6 +279,7 @@ impl Graphics {
         preview: Option<Preview<'_>>,
         target: &wgpu::Texture,
     ) -> Result<()> {
+        self.gpu.set_samples(1);
         let different_art = self.gpu.select_artwork(self.artwork.as_ref());
         if different_art || !matches!(&self.scene, Scene::Menu(p) if p.screen == art.screen) {
             self.gpu.release_scene();
@@ -492,6 +499,7 @@ impl Graphics {
                 actors: Actors::default(),
             }));
         }
+        self.gpu.set_samples(self.options.samples);
         self.gpu.filtering = self.options.filtering.min(6);
         let split = self.options.split(world);
         if split && let Some(local) = self.options.network_view {
@@ -819,7 +827,7 @@ impl Graphics {
             },
             |gpu, pass| {
                 self.frame.bind(pass);
-                gpu.batch(pass, &self.frame, after_effect..self.frame.batches.len());
+                gpu.overlay(pass, &self.frame, after_effect..self.frame.batches.len());
             },
         );
         Ok(())
@@ -1040,6 +1048,9 @@ mod tests {
 
         // Flat red and green on opposite halves, followed by black.
         let mut trail = |tick, effects, zoom_alpha, lit| {
+            // Switching sample counts must retain the prior tick in both
+            // viewports, including repeated drawing before the next tick.
+            gpu.set_samples(if tick == 8 { 4 } else { 1 });
             for slot in 0..2 {
                 gpu.layers(
                     gpu::Frame {

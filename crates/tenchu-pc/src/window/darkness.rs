@@ -6,7 +6,7 @@ use crate::{
     controls::Controls,
     debug::Debug,
     performance::{CpuFrame, Performance},
-    settings::{self, Settings, Store, library::Manager, menu::Menu},
+    settings::{self, Settings, Store, edit::supported_samples, library::Manager, menu::Menu},
     source::DiscSource,
     storage::{self, UserFile},
 };
@@ -49,15 +49,6 @@ mod wounds;
 pub(crate) use view::render;
 type Disc = tenchu_assets::disc::Disc<DiscSource>;
 type Game = tenchu_rfd::Game<DiscSource>;
-
-fn supported_samples(counts: &[u32], wanted: u32) -> u32 {
-    counts
-        .iter()
-        .copied()
-        .rev()
-        .find(|&n| n <= wanted)
-        .unwrap_or(1)
-}
 
 fn ms(start: Instant) -> f32 {
     start.elapsed().as_secs_f32() * 1000.

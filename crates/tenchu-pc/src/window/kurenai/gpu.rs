@@ -1,3 +1,6 @@
+#[path = "edges.rs"]
+mod edges;
+use edges::Plane;
 #[path = "paint.rs"]
 mod paint;
 use super::geometry::{Mesh, Vertex};
@@ -236,6 +239,7 @@ impl History {
 }
 
 struct Targets {
+    edges: Option<edges::Buffers>,
     history: Option<History>,
     size: w::Extent3d,
     depth: w::TextureView,
@@ -259,6 +263,8 @@ struct Material {
     mipped: bool,
 }
 
+type Pipelines = [w::RenderPipeline; Mode::NearDefocus as usize + 1];
+
 pub(crate) struct Gpu {
     pub profile: Option<Profile>,
     pub device: w::Device,
@@ -274,7 +280,8 @@ pub(crate) struct Gpu {
     filters: [[w::BindGroup; 2]; 5],
     pub(super) filtering: u16,
     pub(super) mipmaps: bool,
-    pipelines: [w::RenderPipeline; Mode::NearDefocus as usize + 1],
+    pipelines: Pipelines,
+    edges: edges::Selection,
     targets: Option<Targets>,
 }
 
@@ -284,7 +291,9 @@ impl Gpu {
             .request_device(
                 &w::DeviceDescriptor {
                     label: Some("Kurenai"),
-                    required_features: adapter.features() & crate::renderer::timing::FEATURES,
+                    required_features: adapter.features()
+                        & (crate::renderer::timing::FEATURES
+                            | w::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES),
                     required_limits: w::Limits::downlevel_defaults()
                         .using_resolution(adapter.limits()),
                     ..Default::default()
@@ -293,14 +302,6 @@ impl Gpu {
             )
             .await
             .map_err(|e| e.to_string())?;
-        let shader = device.create_shader_module(w::ShaderModuleDescriptor {
-            label: Some("Kurenai stage"),
-            source: w::ShaderSource::Wgsl(
-                [tenchu_rfd::gpu::MAGNIFY, include_str!("stage.wgsl")]
-                    .concat()
-                    .into(),
-            ),
-        });
         let camera = device.create_buffer(&w::BufferDescriptor {
             label: Some("Kurenai camera"),
             size: 192,
@@ -387,15 +388,73 @@ impl Gpu {
                 },
             }],
         });
+        let pipelines = Self::pipelines(&device, format, &globals, &images, None);
+        let edges = edges::Selection::new(adapter, device.features(), format, globals);
+        let mut gpu = Self {
+            profile: None,
+            device,
+            queue,
+            format,
+            camera,
+            global,
+            clamped,
+            filters,
+            filtering: 0,
+            mipmaps: false,
+            paint: None,
+            images,
+            textures: Vec::new(),
+            pipelines,
+            edges,
+            targets: None,
+        };
+        gpu.upload(&[Image {
+            size: [1, 1],
+            rgba: vec![255; 4],
+        }]);
+        Ok(gpu)
+    }
+
+    fn pipelines(
+        device: &w::Device,
+        format: w::TextureFormat,
+        globals: &w::BindGroupLayout,
+        images: &w::BindGroupLayout,
+        sampled: Option<(u32, &Pipelines, &w::BindGroupLayout)>,
+    ) -> Pipelines {
+        let samples = sampled.map_or(1, |(n, _, _)| n);
+        let shader = device.create_shader_module(w::ShaderModuleDescriptor {
+            label: Some("Kurenai stage"),
+            source: w::ShaderSource::Wgsl(
+                [
+                    tenchu_rfd::gpu::MAGNIFY,
+                    include_str!("stage.wgsl"),
+                    if sampled.is_some() {
+                        include_str!("edges.wgsl")
+                    } else {
+                        ""
+                    },
+                ]
+                .concat()
+                .into(),
+            ),
+        });
         let layout = device.create_pipeline_layout(&w::PipelineLayoutDescriptor {
             label: Some("Kurenai pipeline layout"),
-            bind_group_layouts: &[&globals, &images],
+            bind_group_layouts: &[globals, images],
             push_constant_ranges: &[],
         });
         let feedback = device.create_pipeline_layout(&w::PipelineLayoutDescriptor {
             label: Some("Kurenai screen feedback"),
-            bind_group_layouts: &[&globals, &images, &images],
+            bind_group_layouts: &[globals, images, images],
             push_constant_ranges: &[],
+        });
+        let coverage = sampled.map(|(_, _, mask)| {
+            device.create_pipeline_layout(&w::PipelineLayoutDescriptor {
+                label: Some("Kurenai multisampled mask composite"),
+                bind_group_layouts: &[globals, images, mask],
+                push_constant_ranges: &[],
+            })
         });
         let modes = [
             Mode::Opaque,
@@ -453,7 +512,7 @@ impl Gpu {
             Mode::FarDefocus,
             Mode::NearDefocus,
         ];
-        let pipelines = modes.map(|mode| {
+        modes.map(|mode| {
             let overlay = mode as usize >= Mode::Overlay as usize;
             let projected = !overlay && mode as usize >= Mode::Effect as usize;
             let rgb = matches!(
@@ -474,6 +533,15 @@ impl Gpu {
                 Mode::TextureCopy | Mode::TextureAdd | Mode::WeaponCopy | Mode::WeaponBrighten
             );
             let depth = !texture && !matches!(mode, Mode::Reduce | Mode::Ripples | Mode::Capture);
+            // Reduced captures, atlas updates, frame history and final
+            // presentation never use the multisampled scene attachments.
+            if let Some((_, base, _)) = sampled
+                && (!depth || matches!(mode, Mode::ScreenEffect | Mode::Present | Mode::Copy))
+            {
+                return base[mode as usize].clone();
+            }
+            let covered = sampled.is_some()
+                && matches!(mode, Mode::WaterComposite | Mode::Camouflage | Mode::Shadow);
             let feedback_texture = matches!(
                 mode,
                 Mode::ScreenEffect | Mode::WaterComposite | Mode::Ripples | Mode::Camouflage
@@ -506,6 +574,9 @@ impl Gpu {
                 Mode::WeaponCopy => "main",
                 Mode::WaterMask => "water_mask",
                 Mode::CamouflageMask => "camouflage_mask",
+                Mode::Camouflage if covered => "camouflage_ms",
+                Mode::WaterComposite if covered => "water_composite_ms",
+                Mode::Shadow if covered => "shadow_ms",
                 Mode::Camouflage => "camouflage",
                 Mode::Ripples => "ripples",
                 Mode::WaterComposite => "water_composite",
@@ -545,6 +616,7 @@ impl Gpu {
                 label: Some("Kurenai textured triangles"),
                 layout: match mode {
                     Mode::Present => None,
+                    _ if covered => coverage.as_ref(),
                     _ if feedback_texture => Some(&feedback),
                     _ => Some(&layout),
                 },
@@ -607,33 +679,14 @@ impl Gpu {
                     stencil: Default::default(),
                     bias: Default::default(),
                 }),
-                multisample: Default::default(),
+                multisample: w::MultisampleState {
+                    count: samples,
+                    ..Default::default()
+                },
                 multiview: None,
                 cache: None,
             })
-        });
-        let mut gpu = Self {
-            profile: None,
-            device,
-            queue,
-            format,
-            camera,
-            global,
-            clamped,
-            filters,
-            filtering: 0,
-            mipmaps: false,
-            paint: None,
-            images,
-            textures: Vec::new(),
-            pipelines,
-            targets: None,
-        };
-        gpu.upload(&[Image {
-            size: [1, 1],
-            rgba: vec![255; 4],
-        }]);
-        Ok(gpu)
+        })
     }
 
     /// Reuse the compiled pipelines and their camera binding. Each draw
@@ -658,6 +711,7 @@ impl Gpu {
             images: self.images.clone(),
             textures: vec![self.textures[0].clone()],
             pipelines: self.pipelines.clone(),
+            edges: self.edges.clone(),
             targets: None,
         }
     }
@@ -839,6 +893,7 @@ impl Gpu {
             }],
         });
         Targets {
+            edges: None,
             size,
             depth,
             accumulation,
@@ -928,22 +983,23 @@ impl Gpu {
         &self,
         encoder: &'a mut w::CommandEncoder,
         frame: &Frame,
-        color: &w::TextureView,
+        plane: Plane<'_>,
         color_load: w::LoadOp<w::Color>,
         depth_ops: w::Operations<f32>,
     ) -> w::RenderPass<'a> {
+        let (view, resolve_target, depth) = self.targets.as_ref().unwrap().planes(plane);
         let mut pass = encoder.begin_render_pass(&w::RenderPassDescriptor {
             label: Some("Kurenai"),
             color_attachments: &[Some(w::RenderPassColorAttachment {
-                view: color,
-                resolve_target: None,
+                view,
+                resolve_target,
                 ops: w::Operations {
                     load: color_load,
                     store: w::StoreOp::Store,
                 },
             })],
             depth_stencil_attachment: Some(w::RenderPassDepthStencilAttachment {
-                view: &self.targets.as_ref().unwrap().depth,
+                view: depth,
                 depth_ops: Some(depth_ops),
                 stencil_ops: None,
             }),
@@ -988,7 +1044,7 @@ impl Gpu {
         let mut pass = self.pass(
             encoder,
             frame,
-            &screen.view,
+            Plane::Scene(&screen.view),
             w::LoadOp::Load,
             w::Operations {
                 load: w::LoadOp::Load,
@@ -997,7 +1053,7 @@ impl Gpu {
         );
         let batch = &mesh.batches[batch];
         mesh.bind(&mut pass);
-        pass.set_pipeline(&self.pipelines[batch.mode as usize]);
+        pass.set_pipeline(&self.scene_pipelines()[batch.mode as usize]);
         pass.set_bind_group(0, &self.clamped, &[]);
         pass.set_bind_group(1, &image.image, &[]);
         pass.draw_indexed(batch.indices.clone(), 0, 0..1);
@@ -1015,7 +1071,6 @@ impl Gpu {
         range: Range<usize>,
         mode: Mode,
     ) {
-        let targets = self.targets.as_ref().unwrap();
         let depth = w::Operations {
             load: w::LoadOp::Load,
             store: w::StoreOp::Store,
@@ -1023,12 +1078,12 @@ impl Gpu {
         let mut mask = self.pass(
             encoder,
             frame,
-            &targets.accumulation,
+            Plane::Mask,
             w::LoadOp::Clear(w::Color::TRANSPARENT),
             depth,
         );
         mesh.bind(&mut mask);
-        mask.set_pipeline(&self.pipelines[mode as usize]);
+        mask.set_pipeline(&self.scene_pipelines()[mode as usize]);
         for batch in &mesh.batches[range] {
             mask.set_bind_group(
                 0,
@@ -1058,16 +1113,16 @@ impl Gpu {
         let mut pass = self.pass(
             encoder,
             frame,
-            &screen.view,
+            Plane::Scene(&screen.view),
             w::LoadOp::Load,
             w::Operations {
                 load: w::LoadOp::Load,
                 store: w::StoreOp::Store,
             },
         );
-        pass.set_pipeline(&self.pipelines[Mode::Camouflage as usize]);
+        pass.set_pipeline(&self.scene_pipelines()[Mode::Camouflage as usize]);
         pass.set_bind_group(1, &image.image, &[]);
-        pass.set_bind_group(2, &targets.mask, &[]);
+        pass.set_bind_group(2, targets.coverage(), &[]);
         pass.draw(0..3, 0..1);
         mesh.bind(&mut pass);
         pass
@@ -1094,7 +1149,13 @@ impl Gpu {
             surface.batches.clone(),
             Mode::WaterMask,
         );
-        let mut model = self.pass(encoder, frame, &screen.view, w::LoadOp::Load, depth);
+        let mut model = self.pass(
+            encoder,
+            frame,
+            Plane::Scene(&screen.view),
+            w::LoadOp::Load,
+            depth,
+        );
         water.mesh.bind(&mut model);
         self.batch(&mut model, water.mesh, surface.batches.clone());
         drop(model);
@@ -1103,15 +1164,21 @@ impl Gpu {
         // use TEST AREF=128 against the framebuffer texture.
         let mut lines = self.color_pass(encoder, ripples);
         water.rows.bind(&mut lines);
-        lines.set_pipeline(&self.pipelines[Mode::Ripples as usize]);
+        lines.set_pipeline(&self.scene_pipelines()[Mode::Ripples as usize]);
         lines.set_bind_group(1, &screen.image, &[]);
         lines.set_bind_group(2, &targets.mask, &[]);
         lines.draw_indexed(surface.lines.clone(), 0, 0..1);
         drop(lines);
-        let mut composite = self.pass(encoder, frame, &screen.view, w::LoadOp::Load, depth);
-        composite.set_pipeline(&self.pipelines[Mode::WaterComposite as usize]);
+        let mut composite = self.pass(
+            encoder,
+            frame,
+            Plane::Scene(&screen.view),
+            w::LoadOp::Load,
+            depth,
+        );
+        composite.set_pipeline(&self.scene_pipelines()[Mode::WaterComposite as usize]);
         composite.set_bind_group(1, &ripples.image, &[]);
-        composite.set_bind_group(2, &targets.mask, &[]);
+        composite.set_bind_group(2, targets.coverage(), &[]);
         composite.draw(0..3, 0..1);
         composite
     }
@@ -1153,14 +1220,14 @@ impl Gpu {
                 let mut pass = self.pass(
                     encoder,
                     frame,
-                    &screen.view,
+                    Plane::Scene(&screen.view),
                     w::LoadOp::Load,
                     w::Operations {
                         load: w::LoadOp::Load,
                         store: w::StoreOp::Store,
                     },
                 );
-                pass.set_pipeline(&self.pipelines[mode as usize]);
+                pass.set_pipeline(&self.scene_pipelines()[mode as usize]);
                 pass.set_bind_group(1, &scratch.image, &[]);
                 let i = 2 * band as u32 + shift;
                 pass.draw(0..3, i..i + 1);
@@ -1185,11 +1252,15 @@ impl Gpu {
         {
             self.targets = Some(self.targets(size));
         }
+        self.prepare_samples();
         let effect = frame.effect;
         let defocus = effect.defocus.iter().any(|&z| z > 0.);
         let focus = defocus || effect.focus.iter().any(Option::is_some);
         let preserve = frame.water.is_some() || frame.feedback.is_some() || focus;
-        let filtered = preserve
+        // Resolve each camera independently before copying to the shared
+        // window. Clearing the second scene must preserve the first view.
+        let filtered = self.samples() > 1
+            || preserve
             || effect.time.is_some()
             || effect.negate
             || effect.zoom_alpha != 0
@@ -1315,7 +1386,7 @@ impl Gpu {
         let mut pass = self.pass(
             &mut encoder,
             &frame,
-            color,
+            Plane::Scene(color),
             if filtered {
                 w::LoadOp::Clear(w::Color::BLACK)
             } else {
@@ -1336,7 +1407,7 @@ impl Gpu {
             let mut accumulation = self.pass(
                 &mut encoder,
                 &frame,
-                &targets.accumulation,
+                Plane::Mask,
                 w::LoadOp::Clear(w::Color::TRANSPARENT),
                 w::Operations {
                     load: w::LoadOp::Load,
@@ -1349,7 +1420,7 @@ impl Gpu {
             pass = self.pass(
                 &mut encoder,
                 &frame,
-                color,
+                Plane::Scene(color),
                 w::LoadOp::Load,
                 w::Operations {
                     load: w::LoadOp::Load,
@@ -1360,8 +1431,11 @@ impl Gpu {
                     },
                 },
             );
-            pass.set_pipeline(&self.pipelines[Mode::Shadow as usize]);
+            pass.set_pipeline(&self.scene_pipelines()[Mode::Shadow as usize]);
             pass.set_bind_group(1, &targets.mask, &[]);
+            if targets.edges.is_some() {
+                pass.set_bind_group(2, targets.coverage(), &[]);
+            }
             pass.draw(0..3, 0..1);
         }
         if let Some(feedback) = &frame.feedback {
@@ -1415,21 +1489,21 @@ impl Gpu {
                 let Some(plane) = plane else { continue };
                 let reduced = targets.reduced[plane.level].as_ref().unwrap();
                 let mut down = self.color_pass(&mut encoder, reduced);
-                down.set_pipeline(&self.pipelines[Mode::Reduce as usize]);
+                down.set_pipeline(&self.scene_pipelines()[Mode::Reduce as usize]);
                 down.set_bind_group(1, image, &[]);
                 down.draw(0..3, 0..1);
                 drop(down);
                 let mut composite = self.pass(
                     &mut encoder,
                     &frame,
-                    view,
+                    Plane::Scene(view),
                     w::LoadOp::Load,
                     w::Operations {
                         load: w::LoadOp::Load,
                         store: w::StoreOp::Store,
                     },
                 );
-                composite.set_pipeline(&self.pipelines[mode as usize]);
+                composite.set_pipeline(&self.scene_pipelines()[mode as usize]);
                 composite.set_bind_group(1, &reduced.image, &[]);
                 composite.draw(0..3, 0..1);
             }
@@ -1437,7 +1511,7 @@ impl Gpu {
             pass = self.pass(
                 &mut encoder,
                 &frame,
-                history.map_or(&output, |h| &h.images[0].view),
+                Plane::Output(history.map_or(&output, |h| &h.images[0].view)),
                 load,
                 w::Operations {
                     load: w::LoadOp::Clear(0.),
@@ -1459,7 +1533,7 @@ impl Gpu {
                 pass = self.pass(
                     &mut encoder,
                     &frame,
-                    &output,
+                    Plane::Output(&output),
                     load,
                     w::Operations {
                         load: w::LoadOp::Clear(0.),
@@ -1491,6 +1565,20 @@ impl Gpu {
     }
 
     pub(super) fn batch(&self, pass: &mut w::RenderPass<'_>, mesh: &Mesh, range: Range<usize>) {
+        self.draw_batches(pass, mesh, range, self.scene_pipelines());
+    }
+
+    pub(super) fn overlay(&self, pass: &mut w::RenderPass<'_>, mesh: &Mesh, range: Range<usize>) {
+        self.draw_batches(pass, mesh, range, &self.pipelines);
+    }
+
+    fn draw_batches(
+        &self,
+        pass: &mut w::RenderPass<'_>,
+        mesh: &Mesh,
+        range: Range<usize>,
+        pipelines: &Pipelines,
+    ) {
         let mut bound = (false, false);
         for batch in &mesh.batches[range] {
             let texture = self.material(batch.image);
@@ -1510,7 +1598,7 @@ impl Gpu {
                 pass.set_bind_group(0, binding, &[]);
             }
             pass.set_bind_group(1, &texture.binding, &[]);
-            pass.set_pipeline(&self.pipelines[batch.mode as usize]);
+            pass.set_pipeline(&pipelines[batch.mode as usize]);
             pass.draw_indexed(batch.indices.clone(), 0, 0..1);
             if batch.fringe {
                 let fringe = if batch.mode == Mode::RigidOpaque {
@@ -1518,7 +1606,7 @@ impl Gpu {
                 } else {
                     Mode::Fringe
                 };
-                pass.set_pipeline(&self.pipelines[fringe as usize]);
+                pass.set_pipeline(&pipelines[fringe as usize]);
                 pass.draw_indexed(batch.indices.clone(), 0, 0..1);
             }
         }

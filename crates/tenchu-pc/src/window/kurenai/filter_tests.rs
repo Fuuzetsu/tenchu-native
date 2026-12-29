@@ -45,19 +45,23 @@ fn kurenai_filter_presets_and_retro() {
     assert!(Runtime::Kurenai.unavailable(Item::Magnification).is_none());
     assert!(Item::Magnification.change_setting(&mut settings, 2));
     assert_eq!(settings.graphics.magnification, 2);
-    for (index, label) in [
-        (presets::MODERN_HIGH, "8x aniso"),
-        (presets::MODERN_ULTRA, "16x aniso"),
+    for (index, label, samples) in [
+        (presets::MODERN_HIGH, "8x aniso", 2),
+        (presets::MODERN_ULTRA, "16x aniso", 4),
     ] {
         settings.set_visual_preset(index);
         assert_eq!(displayed(Runtime::Kurenai, &settings), label);
         assert_eq!(settings.graphics.magnification, 1);
+        assert_eq!(settings.graphics.samples, samples);
+        assert!(Runtime::Kurenai.unavailable(Item::Antialiasing).is_none());
         settings.retro = true;
         assert_eq!(displayed(Runtime::Kurenai, &settings.rendering()), "PS2");
         assert_eq!(settings.rendering().graphics.magnification, 0);
+        assert_eq!(settings.rendering().graphics.samples, 1);
         assert_eq!(displayed(Runtime::Kurenai, &settings), label);
     }
     settings.set_visual_preset(0);
+    assert_eq!(settings.graphics.samples, 1);
     assert_eq!(displayed(Runtime::Kurenai, &settings), "PS2");
 }
 
@@ -181,7 +185,9 @@ fn kurenai_disc_filter_split_and_retro() -> Result<()> {
         Graphics::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
     })?;
     let target = g.gpu.capture_target([1024, 384]);
-    let mut draw = |level, closeup, tag: &str| -> Result<Vec<u8>> {
+    let samples = crate::settings::edit::supported_samples(g.gpu.sample_counts(), 4);
+    let mut draw = |level, closeup, samples, tag: &str| -> Result<Vec<u8>> {
+        g.options.samples = samples;
         g.options.filtering = level;
         g.options.magnification = closeup;
         g.draw(&assets, &w, &target)?;
@@ -197,12 +203,18 @@ fn kurenai_disc_filter_split_and_retro() -> Result<()> {
         }
         capture::read_pixels(&g.gpu.device, &g.gpu.queue, &target)
     };
-    let source = draw(0, 0, "ps2")?;
-    assert!(source == draw(1, 0, "")?);
-    let tri = draw(2, 0, "trilinear")?;
-    let modern = draw(6, 1, "16x")?;
-    let pixel = draw(1, 3, "pixel")?;
-    for (tag, frame) in [("trilinear", &tri), ("16x", &modern), ("pixel", &pixel)] {
+    let source = draw(0, 0, 1, "ps2")?;
+    assert!(source == draw(1, 0, 1, "")?);
+    let tri = draw(2, 0, 1, "trilinear")?;
+    let modern = draw(6, 1, 1, "16x")?;
+    let pixel = draw(1, 3, 1, "pixel")?;
+    let aa = draw(0, 0, samples, "msaa")?;
+    assert!(aa.chunks_exact(4).all(|p| p[3] == 255));
+    let mut modes = vec![("trilinear", &tri), ("16x", &modern), ("pixel", &pixel)];
+    if samples > 1 {
+        modes.push(("msaa", &aa));
+    }
+    for (tag, frame) in modes {
         let mut changed = [0usize; 2];
         for (i, (a, b)) in source
             .chunks_exact(4)
@@ -216,8 +228,9 @@ fn kurenai_disc_filter_split_and_retro() -> Result<()> {
         eprintln!("{tag} changed {changed:?} pixels");
         assert!(changed.iter().all(|&n| n > 100));
     }
-    assert!(source == draw(0, 0, "")?);
-    assert!(modern == draw(6, 1, "")?);
+    assert!(source == draw(0, 0, 1, "")?);
+    assert!(modern == draw(6, 1, 1, "")?);
+    assert!(aa == draw(0, 0, samples, "")?);
     assert!(snapshot()? == state);
     Ok(())
 }

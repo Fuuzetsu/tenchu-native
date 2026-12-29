@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai optional scene anti-aliasing (2026-12-30)
+
+The shared F1 sample setting, Modern High and Ultra presets and F8 are
+desktop features. tenchu-rfd/src/gpu/options.rs supplied the adapter
+checks. RFD still checks RGBA8 and Depth24PlusStencil8, while Kurenai
+checks the display format, R8 mask and Depth32Float together. Only
+gameplay and in-engine scene draws use the optional sample planes.
+Original, the HUD, menus, movies, texture copies, reduced captures and
+the final history and presentation targets retain single sampling.
+The Kurenai water, camouflage and shadow tests described below still
+use their own order and source comparisons. Multisampled composites
+use the count or destination bit of each covered sample. The water
+downsample reads the resolved plane. This is an optional desktop
+presentation choice. No emulated gameplay or save data is changed.
+
 ## Kurenai optional player bleeding (2026-12-30)
 
 Reuse tenchu-core game/bleeding.rs State for isolated probability,

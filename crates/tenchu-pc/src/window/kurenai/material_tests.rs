@@ -105,6 +105,15 @@ fn kurenai_water_uses_both_masks_and_preserves_depth() -> Result<()> {
             .unwrap();
         Gpu::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
     })?;
+    test_water(&mut gpu)?;
+    gpu.set_samples(4);
+    if gpu.samples() > 1 {
+        test_water(&mut gpu)?;
+    }
+    Ok(())
+}
+
+fn test_water(gpu: &mut Gpu) -> Result<()> {
     let target = gpu.capture_target([192, 112]);
     let texture = gpu.upload(&[Image {
         size: [6, 1],
@@ -145,7 +154,7 @@ fn kurenai_water_uses_both_masks_and_preserves_depth() -> Result<()> {
         batches: 1..3,
         lines: mesh.water_rows(&rows, gpu::Water::STAGE),
     };
-    mesh.upload(&gpu);
+    mesh.upload(gpu);
     gpu.draw(&target, &view, [0., 0., 64., 112.], true, |gpu, pass| {
         mesh.bind(pass);
         gpu.batch(pass, &mesh, 3..4);

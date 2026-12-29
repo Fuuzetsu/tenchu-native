@@ -100,7 +100,7 @@ impl Panel {
                         debug: &session.debug,
                         paused: session.paused,
                         lights: 0,
-                        samples: &[1],
+                        samples: &session.sample_counts,
                     },
                     Some(&session.presets.library),
                     None,

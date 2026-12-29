@@ -228,8 +228,11 @@ impl Runtime {
                 Item::Magnification => {
                     "Choose how nearby scenery and models look with Bilinear or higher. Crisp sharpens edges, Cubic smooths curves and Pixel shows individual texels. PS2 and F8 keep the original look."
                 }
+                Item::Antialiasing => {
+                    "Smooth polygon edges during gameplay and in-engine scenes. Higher sample counts use more GPU memory. The HUD and menus keep their original sampling. F8 temporarily turns this off."
+                }
                 Item::Preset => {
-                    "Select a shared visual preset. Kurenai applies fog, textures, filtering, exposure, shading, character shadows, cinematic bars and high-definition text."
+                    "Select a shared visual preset. Kurenai applies fog, textures, filtering, edge anti-aliasing, exposure, shading, character shadows, cinematic bars and high-definition text."
                 }
                 _ => fallback,
             };
@@ -884,7 +887,7 @@ impl Runtime {
                 | DetectionDamageLimit | AttackAssist | IndependentAttacks | Filtering
                 | Bleeding | BleedingDetails | BleedChance | BleedSeconds | BleedDamage
                 | BandageLoadout | Bandages | UseBandage | MedicineBleeding | Magnification
-                | ResetTweaks | GameplayPreset | AssetPack | ReloadAssets => None,
+                | Antialiasing | ResetTweaks | GameplayPreset | AssetPack | ReloadAssets => None,
                 _ => Some("This setting is unavailable in Kurenai."),
             };
         }

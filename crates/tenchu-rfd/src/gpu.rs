@@ -36,7 +36,7 @@ pub type Vegetation = HashMap<usize, std::sync::Arc<[PlantVertex]>>;
 use crate::{Command, Draw, Game};
 use data::{Batch, Uniforms};
 use display::Display;
-pub use options::{CollisionView, Options, sample_counts};
+pub use options::{CollisionView, Options, sample_counts, sample_counts_for};
 use pipeline::Key;
 use resources::{Buffers, Depth, Image};
 use std::{

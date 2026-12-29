@@ -136,19 +136,20 @@ impl Benchmarks {
             || ARTWORK.to_owned(),
             |art| format!("{ARTWORK} + {} local replacements", art.textures.len()),
         );
+        let samples = graphics.gpu.sample_counts();
         let mut run = shared::Run::new(
             (),
             options,
             settings,
             &graphics.gpu.device,
-            &[1],
+            samples,
             adapter,
             size,
             graphics.gpu.format,
             artwork.clone(),
             CLIPS.len(),
         );
-        run.kurenai();
+        run.kurenai(samples);
         run.artwork = artwork;
         self.graphics = Some(Box::new(graphics.benchmark()));
         self.ui.run = Some(run);

@@ -65,6 +65,7 @@ struct Session {
     touch: crate::touch::Overlay,
     pads: Pads,
     settings: Settings,
+    sample_counts: Vec<u32>,
     store: Store,
     debug: crate::debug::Debug,
     sounds: sounds::Sounds,
@@ -144,6 +145,7 @@ impl Session {
             pads: Default::default(),
             touch: crate::touch::Overlay::ps2(),
             settings,
+            sample_counts: vec![1],
             store,
             debug: Default::default(),
             sounds: Default::default(),
@@ -561,6 +563,7 @@ impl ApplicationHandler for Application {
         crate::android::preparing_graphics(false);
         match view {
             Ok(view) => {
+                self.session.sample_counts = view.graphics.gpu.sample_counts().to_vec();
                 self.session.reset_input();
                 self.view = Some(view);
             }

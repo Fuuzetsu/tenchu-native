@@ -593,6 +593,7 @@ impl Session {
             Edit::Campaign(id) => {
                 self.campaign.switch(&mut self.panel.campaigns, id)?;
                 self.death = Default::default();
+                self.cinematic = Default::default();
                 self.cancel_pick();
                 self.clear_history();
                 self.pads = Default::default();
@@ -769,6 +770,9 @@ impl Session {
         let camera = self.debug.camera.or(self.debug.follow_camera);
         let mut options = Self::render_options(&s, camera);
         options.network_view = self.network_view();
+        if !self.settings.retro && s.graphics.stealth_camera {
+            options.cinematic = self.cinematic.sample(&self.campaign);
+        }
         let lighting = &s.graphics.lighting;
         if !self.settings.retro
             && !self.multiplayer.active()
@@ -820,6 +824,7 @@ impl Session {
             shading: g.shading,
             shadows: g.lighting.shadows,
             debug_light: None,
+            cinematic: [None; 2],
             camera: camera.map(|c| View {
                 eye: c.position,
                 target: c.position + c.forward() * 100.,

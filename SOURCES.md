@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai cinematic camera handoff (2026-12-30)
+
+The optional F1 control follows Tenchu Native's window/darkness/cinematic.rs
+12-tick easing and visuals/stealth_camera.rs shortest orbit. Identify only
+the technique task from the attacker's single and double stealth actions
+0x4b through 0x59 (odd IDs in the supplied Japanese player action table).
+Sample its original lens, quake and roll and use the same read-only stage
+obstruction queries as the game camera. Only the rendering projection changes.
+
 ## Kurenai offline music during a host pause (2026-12-30)
 
 Use the existing MusicWhilePaused option from tenchu-pc/src/window.rs

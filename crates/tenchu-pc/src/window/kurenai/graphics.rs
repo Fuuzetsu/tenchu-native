@@ -77,6 +77,7 @@ pub(super) struct Options {
     pub shadows: bool,
     pub debug_light: Option<Light>,
     pub all_areas: bool,
+    pub cinematic: [Option<(tenchu_kurenai::player::View, f32)>; 2],
     pub camera: Option<tenchu_kurenai::player::View>,
     pub focal: f32,
 }
@@ -102,6 +103,7 @@ impl Default for Options {
             shadows: true,
             debug_light: None,
             all_areas: false,
+            cinematic: [None; 2],
             camera: None,
             focal: 0.,
         }
@@ -131,10 +133,14 @@ impl Options {
     }
 
     pub fn projection(&self, world: &World, index: usize) -> Projection {
-        self.camera.filter(|_| index == 0).map_or_else(
-            || world.projection_for(index),
-            |v| Projection::player(v, self.focal),
-        )
+        if let Some(view) = self.camera.filter(|_| index == 0) {
+            Projection::player(view, self.focal)
+        } else if let Some((view, focal)) = self.cinematic[index] {
+            let (_, center, roll) = world.sky_camera(index, None);
+            Projection::camera(view, focal, center, roll)
+        } else {
+            world.projection_for(index)
+        }
     }
 }
 
@@ -538,6 +544,12 @@ impl Graphics {
             .to_array();
         let camera = self.options.camera.filter(|_| index == 0);
         let view = self.options.projection(world, index);
+        let mut sky = world.sky_camera(index, camera);
+        if camera.is_none()
+            && let Some((pose, _)) = self.options.cinematic[index]
+        {
+            sky.0 = pose;
+        }
         let draw_scene = !game.hidden && !self.options.collision_only;
         let resident = &world.streaming.resident;
         let (batches, chunks, visible) = if draw_scene && camera.is_some() && self.options.all_areas
@@ -620,7 +632,7 @@ impl Graphics {
                 &mut self.frame,
                 world,
                 index,
-                camera,
+                sky,
                 aspect,
                 |image, layers| stage.materials.clouds(&mut self.gpu, image, layers),
             );
@@ -654,7 +666,7 @@ impl Graphics {
         let captures = if draw_scene {
             // GIF priority 0 in task order. Moon (49), system track (60),
             // moving curtains (9400), then the ordinary particle tasks.
-            stage.overlay.moons(&mut self.frame, world, index, camera);
+            stage.overlay.moons(&mut self.frame, world, index, sky);
             if prompts.board {
                 self.frame.curtain([0., 0., 512., 224.], fog.depth);
             }

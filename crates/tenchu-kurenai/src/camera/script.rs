@@ -45,6 +45,13 @@ impl Camera {
         self.script.is_some()
     }
 
+    /// Only the attacking player's stealth actions trigger a cinematic handoff.
+    pub fn stealth_shot(&self, player: usize) -> bool {
+        self.script.as_ref().is_some_and(|s| s.actors.is_some())
+            && matches!(self.technique_driver,
+                Some((id, 0x4b | 0x4d | 0x4f | 0x51 | 0x53 | 0x55 | 0x57 | 0x59)) if id == player)
+    }
+
     // EvCam sets cameraKind to 1. TechCam uses 0 and binds its two actors.
     pub(crate) fn event_camera(&self) -> bool {
         self.script.as_ref().is_some_and(|s| s.actors.is_none())

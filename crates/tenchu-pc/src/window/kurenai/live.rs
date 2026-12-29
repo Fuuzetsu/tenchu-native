@@ -3,6 +3,8 @@
 mod benchmark;
 #[cfg(not(target_os = "android"))]
 pub(crate) use benchmark::command as benchmark_command;
+#[path = "cinematic.rs"]
+mod cinematic;
 #[path = "custom_audio.rs"]
 mod custom_audio;
 #[path = "death.rs"]
@@ -56,6 +58,7 @@ use winit::{
 struct Session {
     campaign: Campaign,
     death: death::Wait,
+    cinematic: cinematic::Cameras,
     benchmarks: benchmark::Benchmarks,
     artwork: super::artwork::Library,
     rewind: crate::window::rewind::native::Rewind<Session>,
@@ -162,6 +165,7 @@ impl Session {
             focused: true,
             paused: false,
             death: Default::default(),
+            cinematic: Default::default(),
             capture: false,
             panel: Default::default(),
             presets,
@@ -389,6 +393,7 @@ impl Session {
                 self.clear_history();
             }
             self.death_tick();
+            self.cinematic.advance(&self.campaign, &self.settings);
             self.record_state();
             let mut motors = [[0; 2]; 4];
             let mut gains = [0.; 4];

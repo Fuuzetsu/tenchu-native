@@ -107,8 +107,14 @@ impl Overlay {
         captures
     }
 
-    pub fn moons(&self, mesh: &mut Mesh, world: &World, index: usize, free: Option<View>) {
-        world.moons(index, free, |page, sprite| {
+    pub fn moons(
+        &self,
+        mesh: &mut Mesh,
+        world: &World,
+        index: usize,
+        sky: (View, glam::Vec2, f32),
+    ) {
+        world.moons_from(index, sky, |page, sprite| {
             if let Some(&page) = self.pages.get(&page) {
                 mesh.effect(page.scene, render::Blend::Alpha, sprite);
             }
@@ -120,13 +126,12 @@ impl Overlay {
         mesh: &mut Mesh,
         world: &World,
         index: usize,
-        free: Option<View>,
+        (view, center, roll): (View, glam::Vec2, f32),
         aspect: super::Aspect,
         clouds: impl FnOnce(usize, tenchu_kurenai::scenery::SkyLayers) -> usize,
     ) {
         let partner = world.partner.as_deref().filter(|_| index == 1);
         let player = partner.map_or(&world.player, |p| &p.player);
-        let (view, center, roll) = world.sky_camera(index, free);
         let environment = &world.display.environment;
         if let Some(sky) = &environment.sky
             && let Some(&page) = self.slots.get(&0)

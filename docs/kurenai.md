@@ -208,6 +208,11 @@ adjusts both players’ gauges, inventory and targeting marks from 75%
 to 125%. The F1 panel has its own scale. Selecting **Original** resets
 both options to 4:3 and 100%. Use **F8** to toggle the comparison.
 
+**Cinematic stealth-kill camera** in **F1 → Graphics** pans between
+gameplay and the Japanese disc’s stealth shots. Each hero has a separate
+transition in co-op. Modern High and Ultra enable the effect. Original
+and F8 use the disc’s cuts. Movement, detection and timing are unchanged.
+
 **Edge anti-aliasing** smooths 3D edges in both local views. Modern
 High requests 2× and Modern Ultra requests 4×. Available sample counts
 depend on your graphics adapter. F8 and Original use one sample.

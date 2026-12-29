@@ -57,7 +57,7 @@ impl Projection {
         Self::camera(view, focal_length, Vec2::splat(2048.), 0.)
     }
 
-    pub(crate) fn camera(view: View, focal_length: f32, center: Vec2, roll: f32) -> Self {
+    pub fn camera(view: View, focal_length: f32, center: Vec2, roll: f32) -> Self {
         Self::camera_depth(view, focal_length, center, roll, 230000000.)
     }
 

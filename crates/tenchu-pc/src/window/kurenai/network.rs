@@ -16,6 +16,7 @@ use tenchu_kurenai::{menu::Request, mission::GameMode, save::mission_number};
 
 struct Offline {
     campaign: Campaign,
+    cinematic: super::cinematic::Cameras,
     pads: Pads,
     debug: crate::debug::Debug,
     paused: bool,
@@ -127,6 +128,7 @@ impl Session {
     fn restore_offline(&mut self) {
         if let Some(offline) = self.network.offline.take() {
             self.campaign = offline.campaign;
+            self.cinematic = offline.cinematic;
             self.pads = offline.pads;
             self.debug = offline.debug;
             self.paused = offline.paused;
@@ -159,6 +161,7 @@ impl Session {
             self.restore_offline();
             self.network.offline = Some(Box::new(Offline {
                 campaign: std::mem::replace(&mut self.campaign, room),
+                cinematic: std::mem::take(&mut self.cinematic),
                 pads: std::mem::take(&mut self.pads),
                 debug: std::mem::take(&mut self.debug),
                 paused: std::mem::take(&mut self.paused),
@@ -212,6 +215,7 @@ impl Session {
         while let Some(samples) = stream.tick(client, |raw, mut timer, check| {
             self.campaign.read(&mut self.pads, raw.map(Some));
             let pcm = self.campaign.tick(&mut self.pads.ports, &mut timer)?;
+            self.cinematic.advance(&self.campaign, &self.settings);
             let done = self.campaign.world().is_none();
             let digest = (check && !done)
                 .then(|| checksum(&self.campaign, &self.pads))

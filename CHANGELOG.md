@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s **Cinematic stealth-kill camera** smooths the transition
+  into and out of stealth shots, including both co-op cameras.
+
 - Kurenai supports **Music while paused** during offline missions.
   F3, F1 and switching windows can keep the music playing while
   gameplay and effects stay paused.

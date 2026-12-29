@@ -38,14 +38,22 @@ impl World {
         (camera.view(), quake.center, quake.roll)
     }
 
-    pub fn moons(&self, index: usize, free: Option<View>, mut emit: impl FnMut(usize, Primitive)) {
+    pub fn moons(&self, index: usize, free: Option<View>, emit: impl FnMut(usize, Primitive)) {
+        self.moons_from(index, self.sky_camera(index, free), emit);
+    }
+
+    pub fn moons_from(
+        &self,
+        index: usize,
+        (view, center, roll): (View, Vec2, f32),
+        mut emit: impl FnMut(usize, Primitive),
+    ) {
         let game = &self.mission.game;
         let moons = &self.display.environment.moons;
         if moons.is_empty() || game.shutdown() || game.event_active {
             return;
         }
         let areas = self.objects.moon_areas[index];
-        let (view, center, roll) = self.sky_camera(index, free);
         let projection = Projection::camera(view, 500., center, roll);
         // Inserting before equal-priority tasks reverses the creation order.
         for moon in moons.iter().rev() {

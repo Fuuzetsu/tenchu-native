@@ -52,6 +52,9 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Kurenai {
             return match item {
+                Item::StealthCamera => {
+                    "Pan into and out of each hero’s stealth-kill shots. The game still uses the original camera for aiming and detection. Original and F8 keep the cuts."
+                }
                 Item::WaitAfterDeath => {
                     "Wait before Game Over after a local mission defeat. On Easy, answer the continue prompt first. Press Enter, Start or menu confirm to proceed."
                 }
@@ -923,7 +926,7 @@ impl Runtime {
         #[cfg(not(target_arch = "wasm32"))]
         if self == Self::Kurenai {
             return match item {
-                WaitAfterDeath | LiveDeathScene => None,
+                WaitAfterDeath | LiveDeathScene | StealthCamera => None,
                 CircleAction | GuardControls | BackSpecial | MusicWhilePaused => None,
                 ReinforcementsPerCall
                 | ReinforcementLimit

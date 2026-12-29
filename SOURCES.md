@@ -61,6 +61,10 @@ among the heroes. Episode 2 layout 2 places a wrapped rope at
 (10178.94, -1600, -5567.52). Ayame previously picked it up and lacked
 a receiver callback on contact. JP fixtures exercise both directions
 of pickup, handoff, copied equipment, menu and practice eligibility.
+During a cord hold the victim checks damageOwner for the attacker's
+action. damageSource remains the item and is passed to the life update
+at motion index 280. The guard follows the owner through that update
+even if the other co-op hero steps closer.
 
 ## Kurenai co-op entry into story scenes (2026-12-30)
 

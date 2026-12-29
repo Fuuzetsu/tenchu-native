@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- A guard caught by Rin’s rope in Kurenai co-op stays attached
+  to her attack when the other player comes closer.
+
 - Kurenai quick launches now respect the saved effects volume.
   Restoring a state preserves the episode’s music selection and
   clash sounds. Earlier development states and recordings are

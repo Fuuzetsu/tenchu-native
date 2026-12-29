@@ -887,6 +887,60 @@ fn kurenai_disc_coop_remote_fire_scroll() {
     assert!(flight && blast, "flight {flight}, ground hit {blast}");
 }
 
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_cord_owner() {
+    use tenchu_kurenai::{input::TRIANGLE, world::ActorEdit};
+    let mut w = load(0, false);
+    let mut port = Port::default();
+    for _ in 0..16 {
+        step(&mut w, &port);
+    }
+    w.mission.game.flags = 0;
+    w.mission.enemy_control = 1;
+    let (source, _, _) = active_guard(&w);
+    let pos = w.partner.as_ref().unwrap().player.actor.position + Vec3::new(-185., 0., -116.);
+    let id = w.spawn_actor(source, pos, 270, &mut || 7).unwrap();
+    // Ayame is much closer to the victim than Rin, who launched the rope.
+    w.edit_actor(0, ActorEdit::Move(pos + Vec3::X * 70.))
+        .unwrap();
+    let bag = &mut w.partner.as_mut().unwrap().player.actor.inventory;
+    assert!(bag.add(0x2748, 1));
+    bag.selected = bag.active().iter().position(|s| s.item == 0x2748).unwrap() as i8;
+    for tick in 0..=345 {
+        port.update(Pad {
+            buttons: if tick < 48 { TRIANGLE } else { 0 },
+            ..Default::default()
+        });
+        step(&mut w, &port);
+        if tick == 64 {
+            let rope = w
+                .mission
+                .items
+                .items
+                .iter()
+                .find(|i| i.code == 0x2748)
+                .unwrap();
+            let body = w.mission.combat.object_mut(Some(id)).unwrap();
+            body.position = rope.body.position;
+            body.body = Hit::Sphere {
+                center: body.position,
+                radius: 10.,
+            };
+        }
+        if tick >= 65 {
+            let c = &w.roster.get(id - 0x100).unwrap().unit.actor;
+            assert_eq!((c.action, c.motion, c.target), (0x47, 228, Some(1)));
+            if tick == 66 {
+                assert_eq!(w.partner.as_ref().unwrap().player.actor.motion, 227);
+                assert_ne!(c.damage.source, Some(1));
+                assert_eq!(c.damage.owner, Some(1));
+            }
+        }
+    }
+    assert_eq!(w.mission.score.stealth_types[7], 1);
+}
+
 fn active_guard(w: &World) -> (usize, u16, f32) {
     w.actor_templates()
         .find_map(|(i, d)| {

@@ -1311,6 +1311,119 @@ fn kurenai_disc_coop_carry() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_contested_combat() {
+    use tenchu_assets::kurenai::sequence::Attack;
+    use tenchu_kurenai::input::CIRCLE;
+
+    let blade = Attack {
+        slot: 0,
+        shape: 1,
+        radius: 10,
+        height: 0,
+        damage: 1,
+        impact: 0,
+        offset: [0; 3],
+        flags: 0x100000,
+        bones: [0; 2],
+    };
+    // Both heroes attempt the same guard, then repeat with only P2.
+    for (clash, owner) in [(true, 0), (true, 1), (false, 0), (false, 1)] {
+        let mut w = load(0, false);
+        for _ in 0..12 {
+            step(&mut w, &Port::default());
+        }
+        let (place, _, _) = active_guard(&w);
+        let pos = w.player.actor.position + Vec3::X * 200.;
+        let distance = if clash { 110. } else { 60. };
+        let id = w
+            .spawn_actor(place, pos - Vec3::Z * distance, 180, &mut || 7)
+            .unwrap();
+        w.mission.master.precaution = 17;
+        w.mission.pending_precaution = 17;
+        w.mission.enemy_control = 1;
+        w.mission.random = Default::default();
+        let guard = &mut w.roster.get_mut(id - 0x100).unwrap().unit;
+        let partner = w.partner.as_mut().unwrap();
+        if clash {
+            guard.actor.strike.slots[0] = Some(blade);
+            guard.actor.strike.flags = blade.flags;
+            guard.weapons.attach(&guard.actor);
+        } else {
+            // A boosted Hard-mode guard always escapes the first reversible grab.
+            guard.actor.change_action(1);
+            guard.actor.guard.boost = 75;
+            w.mission.difficulty = 2;
+            w.data.rates.level[2].offset_reversal = 0.;
+            partner.data.rates.level[2].offset_reversal = 0.;
+        }
+        guard.actor.update_contact(&mut w.mission.combat, false);
+        let mut controls = [Port::default(), Port::default()];
+        for (i, (p, camera)) in [
+            (&mut w.player, &w.camera),
+            (&mut partner.player, &partner.camera),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            p.actor.position = pos + Vec3::X * if i == 0 { -30. } else { 30. };
+            p.actor.stage_position = p.actor.position;
+            p.actor.previous_stage_position = p.actor.position;
+            p.actor.rotation.y = 0.;
+            p.model.set_position(p.actor.position);
+            p.model.set_direction(p.actor.rotation);
+            if i >= owner {
+                if clash {
+                    p.actor.strike.slots[0] = Some(blade);
+                    p.actor.strike.flags = blade.flags;
+                    p.weapons.attach(&p.actor);
+                } else {
+                    let (x, y) = camera.view().yaw.sin_cos();
+                    controls[i].update(Pad {
+                        buttons: CIRCLE,
+                        left: [(127. + 127. * x) as u8, (127. + 127. * y) as u8],
+                        ..Default::default()
+                    });
+                }
+            }
+            w.mission.combat.players.swap(0, i);
+            p.actor.update_contact(&mut w.mission.combat, true);
+            w.mission.combat.players.swap(0, i);
+        }
+        for t in 0..=250 {
+            let [a, b] = &controls;
+            w.tick_coop([a, b], [Control::default(); 2], &mut || 0)
+                .unwrap();
+            let guard = &w.roster.get(id - 0x100).unwrap().unit.actor;
+            let heroes = [&w.player.actor, &w.partner.as_ref().unwrap().player.actor];
+            let (actor, other) = (heroes[owner], heroes[1 - owner]);
+            assert_eq!(other.offset_partner, None);
+            match t {
+                0 => {
+                    assert_eq!(guard.damage.source, Some(owner));
+                    assert_eq!(actor.damage.target, Some(id));
+                    assert_eq!(actor.action, if clash { 0x4a } else { 0x42 });
+                    assert!(!matches!(other.action, 0x42..=0x47 | 0x4a));
+                }
+                1 if clash => {
+                    assert_eq!(actor.offset_partner, Some(id));
+                    assert_eq!(guard.offset_partner, Some(owner));
+                }
+                2 if !clash => assert_eq!((actor.action, guard.action), (0x49, 0x48)),
+                250 => {
+                    assert_eq!((actor.action, other.action), (1, 1));
+                    assert_eq!((actor.offset_partner, guard.offset_partner), (None, None));
+                }
+                _ => (),
+            }
+            for control in &mut controls {
+                control.update(Pad::default());
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_place_guard() {
     use tenchu_kurenai::world::ActorEdit;
     let mut w = load(0, false);

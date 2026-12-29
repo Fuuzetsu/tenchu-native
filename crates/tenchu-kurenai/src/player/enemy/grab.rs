@@ -88,6 +88,9 @@ impl Actor {
             return Ok(false);
         }
         for index in 0..m.combat.targets.len() {
+            if m.combat.pair_claimed(index) {
+                continue;
+            }
             let t = m.combat.targets[index];
             let Some(kind) = Kind::select(&t) else {
                 continue;

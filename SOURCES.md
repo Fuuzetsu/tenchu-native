@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai co-op clashes and guard escapes (2026-12-30)
+
+The supplied Japanese decompilation at 8ba3a030, in
+`src/character/{weapon_clash,enemy_clash_player,enemy_clash_enemy,
+offset_selection,offset_escape}.c`, stores one peer per actor. The clash
+and grab selectors change the guard's action before the offset links
+exist. In the native two-player extension, reserve that guard for the
+first pair before the second selector can roll for a clash or change
+the guard's 0x800000 escape bit. One-player selection and the original
+lock writes on out-of-range candidates remain unchanged.
+
+The SLPS-25384 two-controller state fixture exercises simultaneous
+claims against a spawned guard, P2 alone, the Hard-mode escape and
+both heroes' return to neutral.
+
 ## Kurenai partner alert and conversation tests (2026-12-30)
 
 Use src/character/{enemy_master_main,enemy_talk_run,warp_checks}.c at

@@ -104,6 +104,13 @@ impl Opponent {
 }
 
 impl Combat {
+    /// The first co-op callback can change a guard's action a field before
+    /// either actor installs its offset link. Do not let a second selector
+    /// replace the pair or write its escape lock during that interval.
+    pub(crate) fn pair_claimed(&self, index: usize) -> bool {
+        self.players[1].is_some() && matches!(self.targets[index].action, 0x42..=0x47 | 0x4a)
+    }
+
     pub fn near_target(&self, position: Vec3, mut range_squared: f32) -> Option<&Opponent> {
         let mut nearest = None;
         for o in self.players.iter().flatten().chain(&self.targets) {

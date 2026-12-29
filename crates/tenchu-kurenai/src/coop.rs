@@ -233,9 +233,18 @@ impl Partner {
     }
 
     pub fn hud_quads(&self, roster: &Roster, projection: &Projection) -> Vec<Quad> {
+        self.placed_hud(roster, projection, Default::default())
+    }
+
+    pub fn placed_hud(
+        &self,
+        roster: &Roster,
+        projection: &Projection,
+        layout: crate::hud::Layout,
+    ) -> Vec<Quad> {
         if self.visible && !self.stealth.hide_hud() {
             self.hud
-                .quads_with_lock(&self.lock_gauge, &self.player, roster, projection)
+                .quads_with_lock(&self.lock_gauge, &self.player, roster, projection, layout)
         } else {
             Vec::new()
         }

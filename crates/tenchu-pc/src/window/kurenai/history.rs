@@ -60,9 +60,12 @@ impl Session {
             .restore(checkpoint, imported, recorded.is_some())?;
         self.debug.clear_trail();
         self.sync_practice(true);
-        if let Some((graphics, retro)) = visuals {
+        if let Some((graphics, retro, sharp_text, widescreen, hud_size)) = visuals {
             self.settings.graphics = graphics;
             self.settings.retro = retro;
+            self.settings.sharp_text = sharp_text;
+            self.settings.kurenai_widescreen = widescreen;
+            self.settings.kurenai_hud_size = hud_size.clamp(75, 125);
         }
         self.pads = pads;
         self.paused = true;
@@ -252,6 +255,19 @@ mod tests {
         assert!(tick(&mut s)? == pcm);
         assert_eq!(s.pads.ports[1].digital.pressed & L1, 0);
         assert!(bytes(&s)? == next);
+
+        let snapshot = s
+            .campaign
+            .checkpoint(&s.pads, &s.settings, &mut Recorder::default())?;
+        s.settings.kurenai_widescreen = true;
+        s.settings.sharp_text = true;
+        s.settings.kurenai_hud_size = 85;
+        s.restore_checkpoint(snapshot.decode()?, Some(false), false)?;
+        assert!(s.settings.kurenai_widescreen && s.settings.sharp_text);
+        assert_eq!(s.settings.kurenai_hud_size, 85);
+        s.restore_checkpoint(snapshot.decode()?, Some(true), false)?;
+        assert!(!s.settings.kurenai_widescreen && !s.settings.sharp_text);
+        assert_eq!(s.settings.kurenai_hud_size, 100);
 
         for _ in 0..65 {
             tick(&mut s)?;

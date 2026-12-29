@@ -1,5 +1,8 @@
 //! GPU assets live for the duration of a stage. A draw samples the last
 //! completed tick, including the game camera, stage visibility and cast.
+#[path = "aspect.rs"]
+mod aspect;
+pub(super) use aspect::Aspect;
 #[path = "actors.rs"]
 mod actors;
 #[path = "geometry.rs"]
@@ -10,7 +13,6 @@ mod gpu;
 mod overlay;
 use actors::Actors;
 use geometry::{Mesh, Page};
-use glam::{Mat4, Vec4};
 use gpu::Gpu;
 use std::{ops::Range, path::Path};
 use tenchu_assets::{
@@ -30,6 +32,8 @@ use tenchu_kurenai::{
 #[derive(Clone, Copy)]
 pub(super) struct Options {
     pub network_view: Option<usize>,
+    pub widescreen: bool,
+    pub hud_scale: f32,
     pub hud: bool,
     pub collision_only: bool,
     pub curtains: bool,
@@ -46,6 +50,8 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             network_view: None,
+            widescreen: false,
+            hud_scale: 1.,
             hud: true,
             collision_only: false,
             curtains: true,
@@ -119,27 +125,6 @@ struct Pages {
     pages: Vec<Page>,
     characters: std::collections::HashMap<u16, usize>,
     base: usize,
-}
-
-pub(super) fn clip(lens: Mat4) -> [[f32; 4]; 4] {
-    let gs_to_clip = Mat4::from_cols(
-        Vec4::X / 256.,
-        Vec4::NEG_Y / 112.,
-        Vec4::Z / 230000000.,
-        Vec4::new(-2048. / 256., 2048. / 112., 0., 1.),
-    );
-    (gs_to_clip * lens).to_cols_array_2d()
-}
-
-pub(super) fn viewport([w, height]: [f32; 2], index: usize, count: usize) -> [f32; 4] {
-    let width = w / count as f32;
-    let scale = (width / 4.).min(height / 3.);
-    [
-        width * index as f32 + (width - scale * 4.) * 0.5,
-        (height - scale * 3.) * 0.5,
-        scale * 4.,
-        scale * 3.,
-    ]
 }
 
 fn fade(frame: &mut Mesh, fade: &Fade) {
@@ -217,8 +202,8 @@ impl Graphics {
         }
         self.gpu.draw(
             target,
-            &[[0.; 4]; 6],
-            viewport([target.width() as f32, target.height() as f32], 0, 1),
+            &gpu::SCREEN,
+            Aspect::Original.viewport([target.width() as f32, target.height() as f32], 0, 1),
             true,
             |gpu, pass| {
                 if !self.frame.batches.is_empty() {
@@ -260,7 +245,7 @@ impl Graphics {
             unreachable!()
         };
         self.frame.clear();
-        let mut uniforms = [[0.; 4]; 6];
+        let mut uniforms = gpu::SCREEN;
         uniforms[5][1] = 1.;
         let draw = |frame: &mut Mesh, pages: &[Page], quads: &[Quad]| -> Result<()> {
             for q in quads {
@@ -280,7 +265,7 @@ impl Graphics {
         draw(&mut self.frame, &pages.pages, back)?;
         if let Some(preview) = preview {
             let view = preview.projection;
-            uniforms[..4].copy_from_slice(&clip(view.matrix));
+            uniforms[..4].copy_from_slice(&Aspect::Original.clip(view.matrix));
             for layer in &art.backdrops {
                 let offset = if layer.follow_eye {
                     view.eye
@@ -318,7 +303,7 @@ impl Graphics {
         self.gpu.draw(
             target,
             &uniforms,
-            viewport([target.width() as f32, target.height() as f32], 0, 1),
+            Aspect::Original.viewport([target.width() as f32, target.height() as f32], 0, 1),
             true,
             |gpu, pass| {
                 self.frame.bind(pass);
@@ -427,7 +412,8 @@ impl Graphics {
             .scene
             .visible_mask(&world.streaming.resident, world.background_mask(player));
         let fog = world.display.fog.current;
-        let [x, y, z, w] = clip(view.matrix);
+        let aspect = self.options.aspect(world);
+        let [x, y, z, w] = aspect.clip(view.matrix);
         let [r, g, b] = fog.color.map(|c| f32::from(c) / 255.);
         let uniforms = [
             x,
@@ -441,13 +427,14 @@ impl Graphics {
                 f32::from(!self.options.textures),
                 f32::from(!self.options.shading),
             ],
+            [aspect.horizontal(), 0., 0., 0.],
         ];
         self.frame.clear();
         if draw_scene {
             self.frame.rect([0., 0., 512., 224.], [r, g, b, 1.]);
             stage
                 .overlay
-                .background(&mut self.frame, world, index, camera);
+                .background(&mut self.frame, world, index, camera, aspect);
         }
         let background = self.frame.batches.len();
         if draw_scene {
@@ -474,7 +461,15 @@ impl Graphics {
         self.frame.wires(&self.wires[index]);
         if !game.hidden && self.options.hud && camera.is_none() {
             if world.show_hud {
-                stage.overlay.hud(&mut self.frame, world, index);
+                stage.overlay.hud(
+                    &mut self.frame,
+                    world,
+                    index,
+                    tenchu_kurenai::hud::Layout {
+                        margin: aspect.margin(),
+                        scale: self.options.hud_scale,
+                    },
+                );
             }
             stage
                 .overlay
@@ -541,6 +536,7 @@ impl Graphics {
             gpu::ScreenEffect {
                 time: (camera.is_none() && !self.options.collision_only && !game.paused).then_some(
                     gpu::FrameTime {
+                        aspect,
                         episode: world.mission.episode,
                         layout: if count == 1 { index } else { 2 },
                         tick: world.mission.total_count,
@@ -589,7 +585,7 @@ impl Graphics {
                 effect,
                 target,
                 view: &uniforms,
-                rect: viewport(
+                rect: aspect.viewport(
                     [target.width() as f32, target.height() as f32],
                     if count == 1 { 0 } else { index },
                     count,
@@ -713,6 +709,7 @@ mod tests {
             [-1., 1., 0., 1.],
             [0.; 4],
             [0., 1., 1., 0.],
+            [1., 0., 0., 0.],
         ];
         let target = gpu.capture_target([512, 224]);
         let effect = gpu::ScreenEffect {
@@ -807,7 +804,7 @@ mod tests {
             gpu.layers(
                 gpu::Frame {
                     target: &target,
-                    view: &[[0.; 4]; 6],
+                    view: &gpu::SCREEN,
                     rect: [slot as f32 * 512., 0., 512., 224.],
                     clear: slot == 0,
                     effect,
@@ -841,11 +838,12 @@ mod tests {
                 gpu.layers(
                     gpu::Frame {
                         target: &target,
-                        view: &[[0.; 4]; 6],
+                        view: &gpu::SCREEN,
                         rect: [slot as f32 * 512., 0., 512., 224.],
                         clear: slot == 0,
                         effect: gpu::ScreenEffect {
                             time: Some(gpu::FrameTime {
+                                aspect: Aspect::Original,
                                 episode: 3,
                                 layout: 2,
                                 tick,

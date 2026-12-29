@@ -324,11 +324,12 @@ fn scene(
     d: &Debug,
     index: usize,
     view: tenchu_kurenai::projection::Projection,
+    aspect: graphics::Aspect,
 ) -> Builder {
-    let matrix = Mat4::from_cols_array_2d(&graphics::clip(view.matrix));
+    let matrix = Mat4::from_cols_array_2d(&aspect.clip(view.matrix));
     let mut normal = matrix.transpose();
     normal.z_axis = normal.w_axis - normal.z_axis;
-    let mut b = Builder::new(normal.transpose(), 4. / 3., d.xray);
+    let mut b = Builder::new(normal.transpose(), aspect.ratio(), d.xray);
     if d.collision || d.collision_only {
         terrain(&mut b, w, view.eye);
     }
@@ -358,6 +359,22 @@ fn finish(b: Builder, vertices: &mut Vec<WireVertex>) -> Vec<Label> {
         color: v.color,
     }));
     result.labels
+}
+
+fn fit_labels(labels: &mut [Label], [left, top, width, height]: [f32; 4], size: egui::Vec2) {
+    for Label(anchor, _, _) in labels {
+        match anchor {
+            Anchor::Projected([x, y]) | Anchor::SmallProjected([x, y]) => {
+                *x = (left + *x * width) / size.x;
+                *y = (top + *y * height) / size.y;
+            }
+            Anchor::TopLeft([x, y]) => {
+                *x += left;
+                *y += top;
+            }
+            _ => {}
+        }
+    }
 }
 
 impl Session {
@@ -481,10 +498,11 @@ impl Session {
         if size.x <= 0. || size.y <= 0. {
             return;
         }
+        let aspect = opts.aspect(w);
         for index in 0..count {
             let view = opts.projection(w, index);
-            let mut b = scene(w, d, index, view);
-            let [left, top, width, height] = graphics::viewport([size.x, size.y], index, count);
+            let mut b = scene(w, d, index, view, aspect);
+            let [left, top, width, height] = aspect.viewport([size.x, size.y], index, count);
             if d.sound_triggers {
                 self.sounds.draw(
                     ctx,
@@ -495,19 +513,7 @@ impl Session {
                 );
             }
             let mut labels = finish(b, &mut graphics.wires[index]);
-            for Label(anchor, _, _) in &mut labels {
-                match anchor {
-                    Anchor::Projected([x, y]) | Anchor::SmallProjected([x, y]) => {
-                        *x = (left + *x * width) / size.x;
-                        *y = (top + *y * height) / size.y;
-                    }
-                    Anchor::TopLeft([x, y]) => {
-                        *x += left;
-                        *y += top;
-                    }
-                    _ => {}
-                }
-            }
+            fit_labels(&mut labels, [left, top, width, height], size);
             debug::overlay::paint_labels(ctx, &labels);
         }
     }
@@ -524,9 +530,106 @@ mod tests {
         d: &Debug,
         index: usize,
         view: tenchu_kurenai::projection::Projection,
+        aspect: graphics::Aspect,
         vertices: &mut Vec<WireVertex>,
     ) -> Vec<Label> {
-        finish(scene(w, d, index, view), vertices)
+        finish(scene(w, d, index, view, aspect), vertices)
+    }
+
+    fn check_wide(
+        assets: &Assets<impl tenchu_assets::ReadAt>,
+        w: &mut World,
+        g: &mut Graphics,
+    ) -> tenchu_assets::Result<()> {
+        use graphics::Aspect;
+        let target = g.gpu.capture_target([1024, 288]);
+        let mut debug = Debug::default();
+        debug.hitboxes = true;
+        debug.labels = true;
+        debug.xray = true;
+        let render = |g: &mut Graphics, wide, hud, name| {
+            g.options.widescreen = wide;
+            g.options.hud = hud;
+            let aspect = g.options.aspect(w);
+            assert!((aspect == Aspect::Wide) == wide);
+            for index in 0..2 {
+                let wires = &mut g.wires[index];
+                wires.clear();
+                let camera = w.projection_for(index);
+                let mut labels = build(w, &debug, index, camera, aspect, wires);
+                fit_labels(
+                    &mut labels,
+                    aspect.viewport([1024., 288.], index, 2),
+                    egui::vec2(1024., 288.),
+                );
+                let mut checked = 0;
+                for actor in w.actors() {
+                    let key = format!("#{}  ", actor.id);
+                    let Some(Label(Anchor::SmallProjected([x, y]), _, _)) =
+                        labels.iter().find(|l| l.1.starts_with(&key))
+                    else {
+                        continue;
+                    };
+                    let p = camera
+                        .project(actor.position - Vec3::Y * (actor.height + 24.))
+                        .unwrap();
+                    let center = 256. + index as f32 * 512.;
+                    assert!((1024. * x - center - (p.x - 2048.) * 0.75).abs() < 0.125);
+                    assert!((288. * y - 144. - (p.y - 2048.) * (288. / 224.)).abs() < 0.125);
+                    checked += 1;
+                }
+                assert!(checked > 0);
+            }
+            g.draw(assets, w, &target)?;
+            if let Some(path) = std::env::var_os("TENCHU_MODEL_REVIEW") {
+                crate::capture::read_image(
+                    &g.gpu.device,
+                    &g.gpu.queue,
+                    &target,
+                    &std::path::Path::new(&path).join(format!("kurenai-{name}.png")),
+                )?;
+            }
+            crate::capture::read_pixels(&g.gpu.device, &g.gpu.queue, &target)
+        };
+        let ordinary = render(g, false, false, "split-4x3")?;
+        let expanded = render(g, true, false, "split-16x9")?;
+        let cockpit = render(g, true, true, "split-hud")?;
+        g.options.hud_scale = 1.25;
+        let large = render(g, true, true, "split-hud125")?;
+        for index in 0..2 {
+            let mut different = 0;
+            let mut edges = 0;
+            let mut hud_changes = 0;
+            for y in 0..288 {
+                for x in 0..512 {
+                    let at = 4 * (1024 * y + 512 * index + x);
+                    let rgb = at..at + 3;
+                    let a = &ordinary[rgb.clone()];
+                    let b = &expanded[rgb.clone()];
+                    if (64..448).contains(&x) {
+                        different += usize::from(a.iter().zip(b).any(|(a, b)| a.abs_diff(*b) > 8));
+                    } else {
+                        assert_eq!(a, &[0, 0, 0]);
+                        edges += usize::from(b != [0, 0, 0]);
+                    }
+                    hud_changes += usize::from(cockpit[rgb.clone()] != large[rgb]);
+                }
+            }
+            // The original 384-pixel center should remain aligned, including
+            // the projected wire overlays, except for raster edge rounding.
+            assert!(different < 1106, "center changed by {different} pixels");
+            assert!(edges > 3600, "only {edges} side pixels");
+            assert!(hud_changes > 50, "only {hud_changes} HUD pixels changed");
+        }
+        w.mission.in_cutscene = true;
+        assert!(g.options.aspect(w) == Aspect::Original);
+        w.mission.in_cutscene = false;
+        w.mission.game.cutscene_status = 1;
+        assert!(g.options.aspect(w) == Aspect::Original);
+        w.mission.game.cutscene_status = 0;
+        g.options = Default::default();
+        g.wires = Default::default();
+        Ok(())
     }
 
     #[test]
@@ -561,6 +664,7 @@ mod tests {
             Graphics::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
         })?;
         super::super::pick::check_split(&w, g.options);
+        check_wide(&assets, &mut w, &mut g)?;
         let target = g.gpu.capture_target([768, 288]);
         let read = |g: &mut Graphics| -> tenchu_assets::Result<Vec<u8>> {
             g.draw(&assets, &w, &target)?;
@@ -573,7 +677,14 @@ mod tests {
         d.inspect_actor = true;
         d.selected_actor = w.player.actor.id;
         d.xray = true;
-        let labels = build(&w, &d, 1, w.projection_for(1), &mut g.wires[1]);
+        let labels = build(
+            &w,
+            &d,
+            1,
+            w.projection_for(1),
+            g.options.aspect(&w),
+            &mut g.wires[1],
+        );
         assert!(labels.iter().any(|l| l.1.contains("Actor #")));
         assert!(!g.wires[1].is_empty());
         let hit = read(&mut g)?;
@@ -585,7 +696,14 @@ mod tests {
         assert!(changed > 50);
         d.xray = false;
         g.wires[1].clear();
-        build(&w, &d, 1, w.projection_for(1), &mut g.wires[1]);
+        build(
+            &w,
+            &d,
+            1,
+            w.projection_for(1),
+            g.options.aspect(&w),
+            &mut g.wires[1],
+        );
         assert_ne!(read(&mut g)?, hit);
         let mut inspect = Debug::default();
         inspect.sight = true;
@@ -610,15 +728,36 @@ mod tests {
         let mut bounds = Vec::new();
         path.record_trail(1, eye);
         path.record_trail(2, eye + Vec3::X * 200.);
-        build(&w, &path, 1, projection, &mut bounds);
+        build(
+            &w,
+            &path,
+            1,
+            projection,
+            graphics::Aspect::Original,
+            &mut bounds,
+        );
         assert!(!bounds.is_empty());
         bounds.clear();
         path.clear_trail();
-        build(&w, &path, 1, projection, &mut bounds);
+        build(
+            &w,
+            &path,
+            1,
+            projection,
+            graphics::Aspect::Original,
+            &mut bounds,
+        );
         assert!(bounds.is_empty());
         for i in 0..2 {
             bounds.clear();
-            let labels = build(&w, &inspect, i, projection, &mut bounds);
+            let labels = build(
+                &w,
+                &inspect,
+                i,
+                projection,
+                g.options.aspect(&w),
+                &mut bounds,
+            );
             assert!(
                 labels
                     .iter()
@@ -629,7 +768,14 @@ mod tests {
         d.collision = true;
         d.patrols = true;
         d.events = true;
-        build(&w, &d, 0, w.projection_for(0), &mut g.wires[0]);
+        build(
+            &w,
+            &d,
+            0,
+            w.projection_for(0),
+            g.options.aspect(&w),
+            &mut g.wires[0],
+        );
         assert!(
             g.wires[0]
                 .iter()

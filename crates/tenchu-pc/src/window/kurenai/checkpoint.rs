@@ -23,7 +23,7 @@ pub(in crate::window::kurenai) struct Checkpoint {
     story_after_tutorial: bool,
     pub(in crate::window::kurenai) pads: Pads,
     #[serde(with = "crate::savestate::json")]
-    pub(in crate::window::kurenai) graphics: (crate::settings::Graphics, bool),
+    pub(in crate::window::kurenai) graphics: (crate::settings::Graphics, bool, bool, bool, u16),
     world: Box<WorldSnapshot>,
     audio: Box<AudioSnapshot>,
 }
@@ -62,8 +62,14 @@ impl Campaign {
         out.value(&run.story_after_tutorial)?;
         out.value(pads)?;
         out.shared(
-            &serde_json::to_string(&(&settings.graphics, settings.retro))
-                .map_err(|e| e.to_string())?,
+            &serde_json::to_string(&(
+                &settings.graphics,
+                settings.retro,
+                settings.sharp_text,
+                settings.kurenai_widescreen,
+                settings.kurenai_hud_size,
+            ))
+            .map_err(|e| e.to_string())?,
         )?;
         run.world.capture(out)?;
         self.audio.capture(out)?;

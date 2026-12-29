@@ -324,6 +324,7 @@ pub(super) fn lock(
     gauge: &LockGauge,
     roster: &Roster,
     projection: &Projection,
+    layout: super::Layout,
     output: &mut Vec<Quad>,
 ) {
     let Some(enemy) = gauge
@@ -342,6 +343,7 @@ pub(super) fn lock(
     let Some(p) = projection.project(Vec4::from(data.lock_point).truncate()) else {
         return;
     };
+    let first = output.len();
     let x = (p.x * 16.) as i32 - 0x7000;
     let y = (p.y * 16.) as i32 - 0x7900;
     output.push(sprite(
@@ -362,6 +364,7 @@ pub(super) fn lock(
         [154., 22., 154., 22.],
         color,
     ));
+    layout.place(&mut output[first..], [x as f32 / 16., y as f32 / 16.], 0.);
 }
 
 #[cfg(test)]

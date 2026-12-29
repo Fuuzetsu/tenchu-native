@@ -92,10 +92,18 @@ pub(super) struct Focus {
     pub level: usize,
 }
 
+pub(super) type Uniforms = [[f32; 4]; 7];
+
+pub(super) const SCREEN: Uniforms = {
+    let mut view = [[0.; 4]; 7];
+    view[6][0] = 1.;
+    view
+};
+
 pub(super) struct Frame<'a> {
     pub effect: ScreenEffect,
     pub target: &'a w::Texture,
-    pub view: &'a [[f32; 4]; 6],
+    pub view: &'a Uniforms,
     pub rect: [f32; 4],
     pub clear: bool,
 }
@@ -108,6 +116,7 @@ struct ImageTarget {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct FrameTime {
+    pub aspect: super::Aspect,
     pub episode: i16,
     pub layout: usize,
     pub tick: u32,
@@ -181,7 +190,7 @@ impl Gpu {
         let shader = device.create_shader_module(w::include_wgsl!("stage.wgsl"));
         let camera = device.create_buffer(&w::BufferDescriptor {
             label: Some("Kurenai camera"),
-            size: 176,
+            size: 192,
             usage: w::BufferUsages::UNIFORM | w::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -498,7 +507,7 @@ impl Gpu {
     pub fn draw(
         &mut self,
         target: &w::Texture,
-        view: &[[f32; 4]; 6],
+        view: &Uniforms,
         rect: [f32; 4],
         clear: bool,
         draw: impl FnOnce(&Self, &mut w::RenderPass<'_>),
@@ -763,8 +772,11 @@ impl Gpu {
                     f32::from(continuous),
                 ],
             ];
-            self.queue
-                .write_buffer(&self.camera, 96, bytemuck::cast_slice(&parameters));
+            self.queue.write_buffer(
+                &self.camera,
+                size_of::<Uniforms>() as u64,
+                bytemuck::cast_slice(&parameters),
+            );
         }
         let targets = self.targets.as_ref().unwrap();
         self.queue

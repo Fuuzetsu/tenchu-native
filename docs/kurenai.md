@@ -101,6 +101,13 @@ campaign or seeded run stays paused. Esc cancels a measurement.
 **Auto-optimise graphics** tests the visual preset and character shadows
 for a selected frame-rate target.
 
+In **F1 → Graphics**, set **Aspect ratio** to **16:9** for a wider view
+during play. Each local co-op camera shows more scenery on the sides.
+Menus, movies and story scenes keep their 4:3 framing. **HUD size**
+adjusts both players’ gauges, inventory and targeting marks from 75%
+to 125%. The F1 panel has its own scale. Selecting **Original** resets
+both options to 4:3 and 100%. Use **F8** to toggle the comparison.
+
 Open **F1 → Experiment** for local practice. **God mode** prevents
 ordinary damage to both players and keeps hit reactions. Item costs,
 falls into the void and scripted deaths still apply. **Never noticed**

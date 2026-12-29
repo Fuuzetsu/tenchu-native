@@ -2,6 +2,7 @@ struct Camera {
     projection: mat4x4<f32>,
     fog: vec4<f32>,
     rate: vec4<f32>,
+    display: vec4<f32>,
     viewport: vec4<f32>,
     effect: vec4<f32>,
     defocus: vec4<f32>,
@@ -33,14 +34,17 @@ struct Output {
 }
 
 @vertex fn projected(in: Vertex) -> Output {
-    let p = (in.position.xy - vec2(2048.)) * vec2(1./256., -1./112.);
+    let p = (in.position.xy - vec2(2048.)) * vec2(view.display.x/256., -1./112.);
     let clip = vec4(p, in.position.z / 230000000., 1.) / in.position.w;
     return Output(clip, in.uv, in.color, in.cutoff, 0.);
 }
 
 @vertex fn screen(in: Vertex) -> Output {
     let p = in.position.xy * vec2(1./256., -1./112.) + vec2(-1., 1.);
-    return Output(vec4(p, 1., 1.), in.uv, in.color, in.cutoff, 0.);
+    // Whole-screen fills cover the wide viewport. Authored UI and sky
+    // coordinates retain their original pixel aspect ratio.
+    let x = select(p.x, p.x * view.display.x, in.position.w != 0.);
+    return Output(vec4(x, p.y, 1., 1.), in.uv, in.color, in.cutoff, 0.);
 }
 
 fn full_vertex(index: u32, depth: f32) -> Output {

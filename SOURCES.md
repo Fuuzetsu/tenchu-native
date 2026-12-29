@@ -1,5 +1,13 @@
 # Source provenance
 
+## Kurenai desktop framing (2026-12-30)
+
+The optional 16:9 camera follows Tenchu Native’s RFD widescreen framing
+and the existing Kurenai GS projection. The horizontal extension, HUD
+scale and placement are PC display choices. They reuse the Kurenai
+cockpit, panorama and projected indicator coordinates without changing
+the native camera, visibility tests or combat.
+
 ## Kurenai desktop audio preferences (2026-12-30)
 
 The F1 editor extends tenchu-pc's existing combat shortcuts, RFD mission

@@ -21,6 +21,35 @@ mod inventory;
 mod life;
 mod sensor;
 
+/// A display-only adjustment in native 512 by 224 coordinates. A wider
+/// frame extends equally far beyond the left and right edges.
+#[derive(Clone, Copy)]
+pub struct Layout {
+    pub margin: f32,
+    pub scale: f32,
+}
+
+impl Default for Layout {
+    fn default() -> Self {
+        Self {
+            margin: 0.,
+            scale: 1.,
+        }
+    }
+}
+
+impl Layout {
+    fn place(self, quads: &mut [Quad], [x, y]: [f32; 2], shift: f32) {
+        if self.scale == 1. && shift == 0. {
+            return;
+        }
+        for p in quads.iter_mut().flat_map(|q| &mut q.xy) {
+            p[0] += shift + (p[0] - x) * (self.scale - 1.);
+            p[1] += (p[1] - y) * (self.scale - 1.);
+        }
+    }
+}
+
 #[derive(serde::Serialize)]
 pub struct Hud {
     #[serde(skip)]
@@ -128,10 +157,21 @@ impl Hud {
         roster: &Roster,
         projection: &Projection,
     ) -> Vec<Quad> {
+        self.placed(m, player, roster, projection, Layout::default())
+    }
+
+    pub fn placed(
+        &self,
+        m: &Mission,
+        player: &Player,
+        roster: &Roster,
+        projection: &Projection,
+        layout: Layout,
+    ) -> Vec<Quad> {
         if m.stealth.hide_hud() {
             return Vec::new();
         }
-        self.quads_with_lock(&m.lock_gauge, player, roster, projection)
+        self.quads_with_lock(&m.lock_gauge, player, roster, projection, layout)
     }
 
     pub(crate) fn quads_with_lock(
@@ -140,12 +180,22 @@ impl Hud {
         player: &Player,
         roster: &Roster,
         projection: &Projection,
+        layout: Layout,
     ) -> Vec<Quad> {
         let mut output = Vec::new();
         self.items.draw(&self.data, player, &mut output);
+        for q in &mut output {
+            // The aiming mark shares the inventory task but follows the lens.
+            if q.page == 4 {
+                layout.place(std::slice::from_mut(q), [256., 112.], 0.);
+            } else {
+                layout.place(std::slice::from_mut(q), [512., 224.], layout.margin);
+            }
+        }
         if !self.visible {
             return output;
         }
+        let frame = output.len();
         // InitializeCockpitTask switches to CockpitMainTask on its second tick.
         if self.frames > 2 {
             output.push(sprite(
@@ -155,11 +205,24 @@ impl Hud {
                 [128; 4],
             ));
         }
-        life::lock(&self.data, gauge, roster, projection, &mut output);
+        layout.place(&mut output[frame..], [0., 224.], -layout.margin);
+        life::lock(&self.data, gauge, roster, projection, layout, &mut output);
+        let bars = output.len();
         self.enemies.draw(&self.data, &mut output);
+        // Up to five consecutive enemy bars share the same row.
+        let mut fit = layout;
+        if fit.scale > 1. {
+            let right = output[bars..].iter().map(|q| q.xy[1][0]).fold(0., f32::max);
+            fit.scale = fit.scale.min((512. + 2. * layout.margin) / (right + 8.));
+        }
+        fit.place(&mut output[bars..], [0., 0.], -layout.margin);
+        let life = output.len();
         self.life.draw(&mut output);
         self.sensor.draw(&self.data, &mut output);
+        layout.place(&mut output[life..], [0., 224.], -layout.margin);
+        let scrolls = output.len();
         output.extend_from_slice(&self.scrolls.quads);
+        layout.place(&mut output[scrolls..], [512., 0.], layout.margin);
         output
     }
 }

@@ -634,7 +634,11 @@ impl Session {
                 match edit {
                     Edit::Preference(change) => change.apply(&mut self.settings),
                     Edit::Preset(choice) => {
-                        self.presets.library.apply(choice, &mut self.settings)?
+                        self.presets.library.apply(choice, &mut self.settings)?;
+                        if choice == settings::library::Choice::Builtin(0) {
+                            KurenaiWidescreen.reset_setting(&mut self.settings);
+                            KurenaiHudSize.reset_setting(&mut self.settings);
+                        }
                     }
                     Edit::Change(item, delta) => {
                         if !item.change_setting(&mut self.settings, delta) {
@@ -672,6 +676,8 @@ impl Session {
         let g = &s.graphics;
         super::super::graphics::Options {
             network_view: None,
+            widescreen: s.kurenai_widescreen,
+            hud_scale: f32::from(s.kurenai_hud_size) / 100.,
             collision_only: false,
             hud: s.show_hud,
             curtains: !g.hide_cinematic_bars,

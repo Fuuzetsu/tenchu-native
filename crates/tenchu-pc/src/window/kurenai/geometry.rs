@@ -184,7 +184,7 @@ impl Mesh {
         let start = self.indices.len() as u32;
         self.vertices.extend(
             [[left, top], [right, top], [left, bottom], [right, bottom]].map(|[x, y]| Vertex {
-                position: [x, y, 0., 1.],
+                position: [x, y, 0., f32::from(left != 0. || right != 512.)],
                 uv: [0.; 2],
                 color,
                 cutoff: 0.,
@@ -328,13 +328,15 @@ impl Mesh {
         let first = self.vertices.len() as u32;
         let start = self.indices.len() as u32;
         let mode = Mode::screen(q.blend.register());
+        let fill =
+            q.page == tenchu_assets::kurenai::ui::SOLID && q.xy[0][0] == 0. && q.xy[1][0] == 512.;
         for i in 0..4 {
             let [x, y] = q.xy[i];
             let uv = std::array::from_fn(|j| {
                 (q.uv[i][j] - f32::from(page.origin[j])) / page.size[j] as f32
             });
             self.vertices.push(Vertex {
-                position: [x, y, 0., 1.],
+                position: [x, y, 0., f32::from(!fill)],
                 uv,
                 color: q.color[i].map(|v| f32::from(v) / 128.),
                 cutoff: q.blend.cutoff(),

@@ -43,6 +43,18 @@ impl Landscape {
         target: [f32; 3],
         center_y: f32,
     ) -> impl Iterator<Item = LandscapeQuad> {
+        self.quads_from(eye, target, center_y, 0.)
+    }
+
+    /// Include the previous strip when a wider host viewport exposes
+    /// pixels to the left of the source framebuffer.
+    pub fn quads_from(
+        &self,
+        eye: [f32; 3],
+        target: [f32; 3],
+        center_y: f32,
+        left_edge: f32,
+    ) -> impl Iterator<Item = LandscapeQuad> {
         let [x, y, z] = difference(target, eye);
         let mut yaw = x.atan2(z);
         let (s, c) = (-yaw).sin_cos();
@@ -71,11 +83,11 @@ impl Landscape {
             if left > 640. {
                 left -= span;
                 right -= span;
-            } else if right < 0. {
+            } else if right < left_edge {
                 left += span;
                 right += span;
             }
-            if left > 640. || right < 0. {
+            if left > 640. || right < left_edge {
                 return None;
             }
             let column = i % columns;

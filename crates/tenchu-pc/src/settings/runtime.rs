@@ -782,13 +782,17 @@ impl Runtime {
                 | PlayerPosition | CameraPosition | ActorPosition | SnapFloor | Teleport
                 | MoveActor | KillActor | RemoveActor | PickTeleport | PickActorPosition
                 | ClickKill | ClickTeleport | LoadState | RewindHistory | RewindSpeed
-                | Randomizer | Rewind | KurenaiPlayer | KurenaiHealth | KurenaiSkills | GodMode
-                | Stealth | Armor | GiveItems | ClearItems | Inventory(_) | RememberExperiment
-                | RememberItems | ReduceItemCounts | SightDistance | KeepEnemiesActive => None,
+                | Randomizer | Rewind | KurenaiPlayer | KurenaiWidescreen | KurenaiHudSize
+                | KurenaiHealth | KurenaiSkills | GodMode | Stealth | Armor | GiveItems
+                | ClearItems | Inventory(_) | RememberExperiment | RememberItems
+                | ReduceItemCounts | SightDistance | KeepEnemiesActive => None,
                 _ => Some("This setting is unavailable in Kurenai."),
             };
         }
-        if matches!(item, KurenaiPlayer | KurenaiHealth | KurenaiSkills) {
+        if matches!(
+            item,
+            KurenaiPlayer | KurenaiHealth | KurenaiSkills | KurenaiWidescreen | KurenaiHudSize
+        ) {
             return Some("Only available in Kurenai.");
         }
         #[cfg(not(target_arch = "wasm32"))]

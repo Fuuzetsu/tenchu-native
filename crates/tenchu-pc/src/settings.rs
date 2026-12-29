@@ -151,6 +151,8 @@ pub struct Settings {
     pub graphics: Graphics,
     pub rfd_fast_loading: bool,
     pub rfd_widescreen: bool,
+    pub kurenai_widescreen: bool,
+    pub kurenai_hud_size: u16,
     pub rfd_all_areas: bool,
     pub rfd_unlock_multiplayer: bool,
     pub cutscene_speed: u16,
@@ -272,6 +274,8 @@ impl Default for Settings {
             graphics: Graphics::default(),
             rfd_fast_loading: true,
             rfd_widescreen: false,
+            kurenai_widescreen: false,
+            kurenai_hud_size: 100,
             rfd_all_areas: false,
             rfd_unlock_multiplayer: false,
             cutscene_speed: 1,
@@ -437,6 +441,7 @@ impl Settings {
         if ![0, 1, 2, 4, 8, 16].contains(&self.cutscene_speed) {
             self.cutscene_speed = 1;
         }
+        self.kurenai_hud_size = self.kurenai_hud_size.clamp(75, 125);
         self.graphics.validate();
     }
 
@@ -461,6 +466,8 @@ impl Settings {
             ..Default::default()
         };
         original.sharp_text = false;
+        original.kurenai_widescreen = false;
+        original.kurenai_hud_size = 100;
         original.player_model.clear();
         original.rfd_bodies = Default::default();
         original.rfd_weapons = [0; 2];

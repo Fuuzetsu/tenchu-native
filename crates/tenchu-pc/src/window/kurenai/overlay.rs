@@ -64,7 +64,14 @@ impl Overlay {
         }
     }
 
-    pub fn background(&self, mesh: &mut Mesh, world: &World, index: usize, free: Option<View>) {
+    pub fn background(
+        &self,
+        mesh: &mut Mesh,
+        world: &World,
+        index: usize,
+        free: Option<View>,
+        aspect: super::Aspect,
+    ) {
         let partner = world.partner.as_deref().filter(|_| index == 1);
         let (camera, quake, player) = partner
             .map_or((&world.camera, &world.mission.quake, &world.player), |p| {
@@ -105,7 +112,12 @@ impl Overlay {
         if let Some(landscape) = &environment.landscape
             && landscape.visible(view.eye.into(), view.yaw, part)
         {
-            for quad in landscape.quads(view.eye.into(), view.target.into(), center.y) {
+            for quad in landscape.quads_from(
+                view.eye.into(),
+                view.target.into(),
+                center.y,
+                -aspect.margin(),
+            ) {
                 if let Some(&page) = self.slots.get(&quad.slot) {
                     mesh.panorama(page, quad, landscape);
                 }
@@ -113,15 +125,24 @@ impl Overlay {
         }
     }
 
-    pub fn hud(&self, mesh: &mut Mesh, world: &World, index: usize) {
+    pub fn hud(
+        &self,
+        mesh: &mut Mesh,
+        world: &World,
+        index: usize,
+        layout: tenchu_kurenai::hud::Layout,
+    ) {
         let projection = world.projection_for(index);
         let quads = if let Some(partner) = world.partner.as_deref().filter(|_| index == 1) {
-            partner.hud_quads(&world.roster, &projection)
+            partner.placed_hud(&world.roster, &projection, layout)
         } else {
-            world
-                .display
-                .hud
-                .quads(&world.mission, &world.player, &world.roster, &projection)
+            world.display.hud.placed(
+                &world.mission,
+                &world.player,
+                &world.roster,
+                &projection,
+                layout,
+            )
         };
         self.quads(mesh, quads);
     }

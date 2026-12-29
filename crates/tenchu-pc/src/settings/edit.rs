@@ -94,6 +94,7 @@ impl Item {
     pub fn slider(self) -> Option<Slider> {
         let (min, max, step, scale) = match self {
             Self::EnemyExecutions => (0, 100, 5, 1),
+            Self::KurenaiHudSize => (75, 125, 5, 1),
             Self::ExecutionRange => (25, 500, 25, 1),
             Self::BurningVolume => (0, 100, 5, 1),
             Self::BurningRange => (500, 30000, 500, 1),
@@ -306,6 +307,7 @@ impl Item {
             Self::LiveDeathScene => &mut settings.live_death_scene,
             Self::RfdFastLoading => &mut settings.rfd_fast_loading,
             Self::RfdWidescreen => &mut settings.rfd_widescreen,
+            Self::KurenaiWidescreen => &mut settings.kurenai_widescreen,
             Self::RfdAllAreas => &mut settings.rfd_all_areas,
             Self::RfdUnlockMultiplayer => &mut settings.rfd_unlock_multiplayer,
             Self::ShopLighting => &mut settings.graphics.shop_lighting,
@@ -332,6 +334,7 @@ impl Item {
     fn number(self, settings: &mut Settings) -> Option<&mut u16> {
         Some(match self {
             Self::BleedChance => &mut settings.bleeding.chance,
+            Self::KurenaiHudSize => &mut settings.kurenai_hud_size,
             Self::SeverStealth => &mut settings.dismemberment.stealth_head,
             Self::RfdStealthHead(index) => settings.rfd_stealth_heads.get_mut(index)?,
             Self::NativeStealthHead(index) if index < 4 => {

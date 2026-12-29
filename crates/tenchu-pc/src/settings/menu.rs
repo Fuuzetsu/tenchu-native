@@ -378,6 +378,8 @@ pub enum Item {
     Sharpen,
     FogTint,
     Haze,
+    KurenaiWidescreen,
+    KurenaiHudSize,
     KurenaiPlayer,
     KurenaiHealth,
     KurenaiSkills,
@@ -3263,6 +3265,18 @@ pub fn rows_for(
         ));
     }
     if runtime == super::runtime::Runtime::Kurenai && page == Page::Graphics {
+        entries.push((
+            Item::KurenaiWidescreen,
+            "Aspect ratio",
+            if s.kurenai_widescreen { "16:9" } else { "4:3" }.into(),
+            "16:9 reveals more scenery on each side of the player. Menus, movies, story scenes and the F8 comparison retain 4:3 framing.",
+        ));
+        entries.push((
+            Item::KurenaiHudSize,
+            "HUD size",
+            format!("{}%", s.kurenai_hud_size),
+            "Resize health bars, the alert gauge and inventory for both players. Target indicators stay on the subject. F8 restores 100%.",
+        ));
         entries.push((
             Item::Shadows,
             "Character shadows",

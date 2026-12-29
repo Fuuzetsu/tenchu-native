@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s samurai now show a shuriken while holding it. Interrupting
+  a flute attack no longer drops a dart the player can collect.
+
 - In Kurenai co-op the overhead bowgun volley now follows the boss’s
   target when the bolts begin to fall. The four surrounding shots
   stay centered on that spot even if the boss switches targets.

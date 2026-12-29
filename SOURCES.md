@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai interrupted ammunition (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{enemy_lifecycle,bs02_attacks,bs05_bowgun,em15_blowgun,
+item_use_aimed_throw}.c` and `src/item/{definitions,initialize,main,held,
+behavior_support,lifecycle,delete,display_request}.c`. The shakuhachi
+dart shares held step 3 with the other launcher rounds. This step requests
+deletion on an interrupted action. The hide flag controls the model request
+separately, so a samurai shuriken remains visible in the hand. The Japanese
+fixtures distinguish an inactive shooter from a retiring one and check the
+delay through NinguKill while the preceding machine gun shot keeps moving.
+
 ## Kurenai co-op overhead bowgun volley (2026-12-30)
 
 At 8ba3a03, src/character/bs05_bowgun.c and src/item/bowgun.c

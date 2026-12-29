@@ -47,14 +47,12 @@ impl Item {
                 self.visible = true;
                 return;
             }
-            if matches!(
-                self.code,
-                0x2717 | 0x271b | 0x2747 | 0x276b..=0x276f | 0x2771
-            ) {
+            if matches!(self.code, 0x2717 | 0x271b | 0x2747 | 0x276b..=0x2771) {
                 if self.code != 0x276b {
                     self.body.flags |= 0x8000;
                 }
                 self.step = 3;
+                self.visible = self.body.flags & 0x8000 == 0;
                 return;
             }
             if self.code == 0x2714 {
@@ -98,7 +96,7 @@ impl Item {
                 self.visible = true;
                 return;
             }
-            if matches!(self.code, 0x2719 | 0x2770) {
+            if self.code == 0x2719 {
                 self.body.position = Vec3::ZERO;
                 self.angles = Vec3::ZERO;
             }
@@ -145,7 +143,7 @@ impl Item {
                 self.interrupt(ctx);
             }
         }
-        self.visible = !matches!(self.step, 3 | 4) && self.body.flags & 0x8000 == 0;
+        self.visible = self.body.flags & 0x8000 == 0;
     }
 
     pub(super) fn interrupt(&mut self, ctx: &mut Update) {

@@ -631,6 +631,10 @@ impl World {
                 let scene = crate::particles::Scene {
                     display,
                     player,
+                    partner_view: partner
+                        .as_deref()
+                        .filter(|p| p.visible && m.game.cutscene_status & 1 == 0)
+                        .map(|p| p.camera.projection(&p.quake)),
                     cast: story.as_ref().map(|s| &s.cast),
                 };
                 m.run_particles(stage, data, projection, Some(scene), timer);

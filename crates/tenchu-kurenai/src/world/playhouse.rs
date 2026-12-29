@@ -214,6 +214,7 @@ impl Playhouse {
             Some(crate::particles::Scene {
                 display: &w.display,
                 player: &w.player,
+                partner_view: None,
                 cast: w.story.as_ref().map(|s| &s.cast),
             }),
             timer,

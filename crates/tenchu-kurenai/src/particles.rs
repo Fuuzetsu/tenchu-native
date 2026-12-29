@@ -145,6 +145,16 @@ struct Step<'a> {
 }
 
 impl Step<'_> {
+    // Passing the visibility check advances animation, including projectile movement.
+    fn in_view(&self, test: impl Fn(Projection) -> bool) -> bool {
+        test(self.projection)
+            || self
+                .scene
+                .as_ref()
+                .and_then(|s| s.partner_view)
+                .is_some_and(test)
+    }
+
     fn light(&mut self, position: Vec3, color: [f32; 3], radius: f32) {
         // lightEffectLightSet also accepts count 17. The EE writes one
         // slot past glbLight, which we retain in the candidate sequence.
@@ -230,16 +240,15 @@ impl Effects {
         task
     }
 
-    fn add_hit(&mut self, combat: &mut Combat, position: Vec3) {
+    fn add_hit(&mut self, combat: &mut Combat, position: Vec3, owner: Option<usize>) {
         let id = 0x3000000 + self.next_id;
         self.next_id = (self.next_id + 1) & 0xffffff;
         let task = self.last_animation();
-        let player = combat.players[0].map(|p| p.id);
-        let (category, flags, damage, radius, height, owner) = match task.kind {
-            174 => (0x2738, 0x2604a, 15., 10., -20., player),
-            270 => (0x2738, 0x2604a, 50., 40., -100., player),
-            227 => (10125, 0x22140, 0., 60., 0., task.owner),
-            239 | 240 => (10126, 0x2604a, 8., 0., 0., task.owner),
+        let (category, flags, damage, radius, height) = match task.kind {
+            174 => (0x2738, 0x2604a, 15., 10., -20.),
+            270 => (0x2738, 0x2604a, 50., 40., -100.),
+            227 => (10125, 0x22140, 0., 60., 0.),
+            239 | 240 => (10126, 0x2604a, 8., 0., 0.),
             _ => unreachable!(),
         };
         let mut o = Opponent {
@@ -274,15 +283,15 @@ impl Effects {
             for kind in [177, 176, 174] {
                 self.create(kind, Some(owner), position, angles).velocity = velocity;
             }
-            self.add_hit(combat, position);
+            self.add_hit(combat, position, Some(owner));
         }
         self.create(179, Some(owner), position, Vec3::NEG_Y);
     }
 
-    fn impact(&mut self, combat: &mut Combat, position: Vec3) {
+    fn impact(&mut self, combat: &mut Combat, position: Vec3, owner: Option<usize>) {
         self.create(269, None, position, Vec3::ZERO);
         self.create(270, None, position, Vec3::ZERO).bone_index = 8;
-        self.add_hit(combat, position - Vec3::Y * 50.);
+        self.add_hit(combat, position - Vec3::Y * 50., owner);
         self.create(271, None, position, Vec3::ZERO);
         self.create(272, None, position, Vec3::ZERO);
     }
@@ -551,15 +560,17 @@ impl Animation {
                     } else if self.kind == 11 {
                         true
                     } else if status::attached(self.kind) || self.kind == 245 {
-                        render::attached_visible(ctx.projection, p, self.position, recipe)
+                        ctx.in_view(|view| render::attached_visible(view, p, self.position, recipe))
                     } else if !matches!(recipe.primitive, 2 | 3 | 5 | 6 | 29 | 30) {
-                        ctx.projection.particle_range(p.position)
+                        ctx.in_view(|view| view.particle_range(p.position))
                     } else {
-                        ctx.projection.billboard(
-                            p.position,
-                            p.size.truncate(),
-                            recipe.rotating.then_some(p.angle),
-                        )
+                        ctx.in_view(|view| {
+                            view.billboard(
+                                p.position,
+                                p.size.truncate(),
+                                recipe.rotating.then_some(p.angle),
+                            )
+                        })
                     };
             if active {
                 if let Some(rgb) = tint {
@@ -817,7 +828,7 @@ impl Mission {
                     continue;
                 }
                 let impact = match task {
-                    Task::Animation(a) => a.tick(&mut ctx),
+                    Task::Animation(a) => a.tick(&mut ctx).map(|pos| (pos, a.owner)),
                     Task::Firework(f) => {
                         f.tick(&mut ctx);
                         None
@@ -839,8 +850,8 @@ impl Mission {
                         None
                     }
                 };
-                if let Some(position) = impact {
-                    effects.impact(ctx.combat, position);
+                if let Some((position, owner)) = impact {
+                    effects.impact(ctx.combat, position, owner);
                     ctx.events.push(HitEvent::GroundEffect {
                         kind: 127,
                         position,

@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai claymores detect player two. A co-op fire scroll can travel
+  beyond the first camera's view, and ground hits belong to the caster.
+
 - In Kurenai, **F1 → Camera → Always load all areas** lets the free
   camera explore scenery beyond the rooms loaded for play. Animations
   in unloaded rooms stay frozen.

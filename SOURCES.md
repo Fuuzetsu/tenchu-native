@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai co-op scroll projectiles and claymores (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/character/{near_target,
+attachment_mine_sight,effect_hit_projectile_create}.c, src/item/claymore.c,
+src/particle/{task_render,task_update,create_hit,create_hit_simple}.c.
+Check both registered players before the existing enemy scan with bone 1,
+the original angle and visibility checks and a single hit-phase advance.
+Use the scroll caster in place of glbPlayer for both projectile 174 and
+the detached impact hit 270. Keep 270's visual task unattached. A live
+second game camera can pass the animation visibility gate. Count each
+particle once, independent of rendered views and diagnostic cameras.
+
 ## Kurenai optional mode exit timing (2026-12-30)
 
 tenchu-kurenai-decomp 8ba3a03 src/tutorial/menu.c, src/pause/actions.c

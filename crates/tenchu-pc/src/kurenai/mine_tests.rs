@@ -4,7 +4,12 @@ use tenchu_kurenai::{combat::Opponent, input::TRIANGLE, mission::HitEvent};
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_mines() {
-    for code in [0x2718, 0x271f, 0x2722] {
+    for (code, partner) in [
+        (0x2718, false),
+        (0x271f, false),
+        (0x271f, true),
+        (0x2722, false),
+    ] {
         fixture(|stage, data, mut player, control| {
             let mut m = Mission::new(0, 1);
             m.register_player(&mut player.actor);
@@ -39,11 +44,12 @@ fn kurenai_disc_mines() {
                         let p = item.body.position;
                         let (s, c) = item.angles.y.sin_cos();
                         let target = p - Vec3::new(s, 0., c) * 150.;
-                        m.combat.poses.entry(88).or_default().bones[1] =
+                        let id = if partner { 1 } else { 88 };
+                        m.combat.poses.entry(id).or_default().bones[1] =
                             glam::Mat4::from_translation(target - Vec3::Y * 80.);
-                        m.combat.targets.push(Opponent {
-                            id: 88,
-                            category: 100,
+                        let contact = Opponent {
+                            id,
+                            category: if partner { 1 } else { 100 },
                             position: p,
                             stage_position: p,
                             body: Hit::Sphere {
@@ -51,7 +57,12 @@ fn kurenai_disc_mines() {
                                 radius: 20.,
                             },
                             ..Default::default()
-                        });
+                        };
+                        if partner {
+                            m.combat.players[1] = Some(contact);
+                        } else {
+                            m.combat.targets.push(contact);
+                        }
                     }
                     if let Some(o) = m.combat.object(Some(item.id))
                         && let Hit::Cylinder { radius, .. } = o.strike.hits[0]

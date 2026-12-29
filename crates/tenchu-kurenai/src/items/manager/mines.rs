@@ -216,8 +216,11 @@ impl Item {
                 if *ctx.phase & 3 != 0 {
                     return;
                 }
-                if ctx.combat.players[0]
+                if ctx
+                    .combat
+                    .players
                     .iter()
+                    .flatten()
                     .chain(&ctx.combat.targets)
                     .any(|o| self.senses(ctx, o))
                 {

@@ -84,7 +84,7 @@ impl Mission {
                 let hit = effects.at_bone(227, owner, model, 23);
                 hit.bone_index = 40;
                 let center = sand_center(hit.position, model.matrix);
-                effects.add_hit(&mut self.combat, center);
+                effects.add_hit(&mut self.combat, center, Some(owner));
                 if let Some(layers) = sand_surface(self.episode, position) {
                     for kind in layers {
                         effects.at_bone(kind, owner, model, 23);
@@ -107,7 +107,7 @@ impl Mission {
                         let layer = effects.at_bone(kind, owner, model, 4);
                         layer.bone_index = 33;
                         let center = layer.position;
-                        effects.add_hit(&mut self.combat, center);
+                        effects.add_hit(&mut self.combat, center, Some(owner));
                     }
                 }
             }

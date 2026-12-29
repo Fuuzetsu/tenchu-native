@@ -12,6 +12,7 @@ use tenchu_assets::kurenai::{
 pub(crate) struct Scene<'a> {
     pub display: &'a Display,
     pub player: &'a Player,
+    pub partner_view: Option<crate::projection::Projection>,
     pub cast: Option<&'a Cast>,
 }
 

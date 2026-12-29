@@ -584,3 +584,49 @@ fn kurenai_disc_coop_simultaneous_defeat() {
     }
     assert_eq!(w.mission.combat.players.map(|p| p.unwrap().id), [0, 1]);
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_remote_fire_scroll() {
+    use tenchu_kurenai::{input::TRIANGLE, world::ActorEdit};
+    let mut w = load(0, false);
+    let mut port = Port::default();
+    for _ in 0..12 {
+        step(&mut w, &port);
+    }
+    let caster = w.partner.as_ref().unwrap().player.actor.position;
+    let remote = (0..w.roster.slot_count())
+        .filter_map(|i| w.roster.get(i))
+        .map(|e| e.unit.actor.stage_position)
+        .find(|p| p.distance(caster) > 4000. && !w.stage.object_visible(caster.into(), (*p).into()))
+        .unwrap();
+    w.edit_actor(0, ActorEdit::Move(remote)).unwrap();
+    let bag = &mut w.partner.as_mut().unwrap().player.actor.inventory;
+    assert!(bag.add(0x2738, 1));
+    bag.selected = bag.active().iter().position(|s| s.item == 0x2738).unwrap() as i8;
+    let mut flight = false;
+    let mut blast = false;
+    for t in 0..180 {
+        port.update(Pad {
+            buttons: if t == 0 { TRIANGLE } else { 0 },
+            ..Default::default()
+        });
+        step(&mut w, &port);
+        for hit in w
+            .mission
+            .combat
+            .targets
+            .iter()
+            .filter(|o| o.category == 0x2738)
+        {
+            assert_eq!(hit.owner, Some(1));
+            assert!(w.projection_for(0).eye.distance(hit.position) > 3000.);
+            if hit.strike.damage == 15. {
+                flight = true;
+            } else if hit.strike.damage == 50. {
+                blast = true;
+            }
+        }
+    }
+    assert!(flight && blast, "flight {flight}, ground hit {blast}");
+}

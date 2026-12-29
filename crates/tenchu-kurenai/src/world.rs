@@ -477,7 +477,9 @@ impl World {
             if !partner_dead {
                 m.tick_episode(player, roster, data, stage, *show_hud, camera.scripted())?;
             }
-            m.tick_team_control(stage, data, player, port, partner_dead)?;
+            if !control.observe_death || !m.game.death_waiting() {
+                m.tick_team_control(stage, data, player, port, partner_dead)?;
+            }
             m.story_requests(data, player, partner.as_deref(), roster)?;
         } else if *phase == Phase::Running
             && let Some(round) = round

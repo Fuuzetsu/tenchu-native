@@ -530,3 +530,103 @@ fn kurenai_disc_practice_guard_roles() -> Result<()> {
     assert_eq!(restored.kurenai_reinforcement_limit, 0);
     std::fs::remove_dir_all(root).map_err(|e| e.to_string())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_wait_after_death() -> Result<()> {
+    use tenchu_kurenai::{
+        game::Screen,
+        input::{CROSS, Pad},
+    };
+    let root = std::env::temp_dir().join(format!("tenchu-krn-death-{}", std::process::id()));
+    std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+    for easy in [true, false] {
+        let mut s = Session::with_campaign(
+            campaign(!easy)?,
+            Settings::default(),
+            Store {
+                path: root.join("settings.json"),
+            },
+            Players::Keyboard,
+            None,
+            crate::settings::library::Manager::new(root.join("presets.json")),
+        );
+        s.sync_practice(false);
+        s.edit(Edit::Change(Item::LiveDeathScene, 1));
+        s.practice_edit(&Edit::Change(Item::MultiTargetAttacks, 1))?;
+        assert!(s.settings.wait_after_death && s.settings.live_death_scene);
+        let tick = |s: &mut Session, buttons| -> Result<()> {
+            s.pads.ports[0].update(Pad {
+                buttons,
+                ..Default::default()
+            });
+            s.campaign.tick(&mut s.pads.ports, &mut || 7)?;
+            s.death_tick();
+            Ok(())
+        };
+        for _ in 0..12 {
+            tick(&mut s, 0)?;
+        }
+        let w = s.campaign.world_mut().unwrap();
+        w.mission.difficulty = if easy { 0 } else { 1 };
+        let victim = if let Some(p) = w.partner.as_mut() {
+            &mut p.player
+        } else {
+            &mut w.player
+        };
+        victim.actor.life = 0.;
+        victim.actor.change_action(0x20);
+        let mut declined = false;
+        for _ in 0..600 {
+            let g = &s.campaign.world().unwrap().mission.game;
+            let decline = g.screen == Screen::Continue && g.prompt_alpha >= 128.;
+            if decline {
+                assert!(easy && !s.holding_death());
+                declined = true;
+            }
+            tick(&mut s, if decline { CROSS } else { 0 })?;
+            if s.holding_death() {
+                break;
+            }
+        }
+        assert_eq!(declined, easy);
+        assert!(s.holding_death());
+        assert_eq!(
+            s.campaign.world().unwrap().mission.game.screen,
+            Screen::Playing
+        );
+        let capture = |s: &Session| {
+            s.campaign
+                .checkpoint(&s.pads, &s.settings, &mut Recorder::default())
+        };
+        let before = capture(&s)?;
+        let count = s.campaign.world().unwrap().mission.total_count;
+        for _ in 0..90 {
+            s.observe_death(false)?;
+            assert!(s.holding_death());
+        }
+        assert_eq!(s.campaign.world().unwrap().mission.total_count, count + 90);
+        if easy {
+            s.death_pad(tenchu_core::input::START);
+        } else {
+            s.key(winit::keyboard::KeyCode::Enter, true);
+        }
+        assert!(!s.holding_death());
+        s.restore_death()?;
+        assert_eq!(s.campaign.world().unwrap().mission.total_count, count);
+        assert!(capture(&s)?.bytes()? == before.bytes()?);
+        assert!(s.campaign.world().unwrap().mission.practice.multi_target);
+        for _ in 0..90 {
+            tick(&mut s, 0)?;
+            assert!(!s.holding_death());
+            if s.campaign.world().unwrap().mission.game.screen == Screen::GameOver {
+                break;
+            }
+        }
+        assert_eq!(
+            s.campaign.world().unwrap().mission.game.screen,
+            Screen::GameOver
+        );
+    }
+    std::fs::remove_dir_all(root).map_err(|e| e.to_string())
+}

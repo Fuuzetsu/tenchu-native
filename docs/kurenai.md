@@ -149,6 +149,13 @@ single continue penalty. On Normal and Hard, defeat opens Game Over.
 Each hero can still use their own substitution item after a combat death.
 Falling into a pit bypasses that item.
 
+In solo and local co-op, turn on **F1 → General → Wait after death** to
+hold the scene before Game Over. On Easy this takes effect only after
+you decline Continue. Press Enter, Start or the menu confirm button
+to proceed. **Keep world running after death** lets you watch guards
+and effects while you wait. Saving a state or resuming the game
+returns to the moment the wait began, preserving your retry.
+
 Training, Survival and Boss Practice are single-player.
 
 ## Network co-op

@@ -188,6 +188,14 @@ impl Session {
             }
             return;
         }
+        if pressed
+            && !self.menu_active()
+            && self.holding_death()
+            && matches!(key, Key::Enter | Key::NumpadEnter)
+        {
+            self.confirm_death();
+            return;
+        }
         if pressed && self.controls.capturing() {
             self.controls.editor_key(key);
             return;
@@ -275,16 +283,19 @@ impl Session {
                 if row == RETRY && self.campaign.world().is_none() {
                     return;
                 }
+                let request = launcher.request;
+                let costumes = launcher.costumes;
+                if let Err(e) = self.restore_death() {
+                    self.notice = Some(e);
+                    return;
+                }
                 let result = if row == TITLE {
                     self.campaign.main_menu()
                 } else if row == RETRY {
                     self.campaign.retry()
                 } else {
-                    self.campaign.launch_with_costumes(
-                        launcher.request,
-                        players != Players::Solo,
-                        launcher.costumes,
-                    )
+                    self.campaign
+                        .launch_with_costumes(request, players != Players::Solo, costumes)
                 };
                 match result {
                     Ok(()) => {
@@ -564,7 +575,10 @@ impl Session {
             Edit::Campaign(_) if self.randomizer.active() => {
                 return Err("End the practice run before switching campaigns.".into());
             }
-            Edit::Multiplayer => self.open_room(),
+            Edit::Multiplayer => {
+                self.restore_death()?;
+                self.open_room();
+            }
             Edit::CombatSound(event) => self.audio_action(event),
             Edit::Controls => {
                 self.controls.clear();
@@ -578,6 +592,7 @@ impl Session {
             }
             Edit::Campaign(id) => {
                 self.campaign.switch(&mut self.panel.campaigns, id)?;
+                self.death = Default::default();
                 self.cancel_pick();
                 self.clear_history();
                 self.pads = Default::default();

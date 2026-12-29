@@ -52,6 +52,12 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Kurenai {
             return match item {
+                Item::WaitAfterDeath => {
+                    "Wait before Game Over after a local mission defeat. On Easy, answer the continue prompt first. Press Enter, Start or menu confirm to proceed."
+                }
+                Item::LiveDeathScene => {
+                    "Let the stage, actors and effects run while you wait. The extra time does not affect a retry. Also enables Wait after death."
+                }
                 Item::CircleAction => {
                     "PS2 layout uses the assignments in Kurenai Options. Crouch swaps Circle with the current crouch button. Block / grab moves the guard action to Circle. Menus keep the PS2 buttons."
                 }
@@ -914,6 +920,7 @@ impl Runtime {
         #[cfg(not(target_arch = "wasm32"))]
         if self == Self::Kurenai {
             return match item {
+                WaitAfterDeath | LiveDeathScene => None,
                 CircleAction | GuardControls | BackSpecial => None,
                 ReinforcementsPerCall
                 | ReinforcementLimit

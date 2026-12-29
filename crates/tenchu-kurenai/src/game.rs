@@ -175,6 +175,12 @@ impl Default for GameControl {
 }
 
 impl GameControl {
+    /// The next controller field starts the game-over fade. Easy reaches
+    /// step 101 only after the player declines the continue prompt.
+    pub fn death_waiting(&self) -> bool {
+        self.continuing && !self.special_end && matches!(self.step, 100 | 101)
+    }
+
     pub fn save(&mut self, slot: usize, actor: usize, point: Start) {
         self.slots[slot] = Checkpoint {
             actor,

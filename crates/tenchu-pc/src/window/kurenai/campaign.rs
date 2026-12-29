@@ -697,6 +697,31 @@ impl Campaign {
         Ok(())
     }
 
+    pub(super) fn observe_death(
+        &mut self,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<[[i16; 2]; audio::FRAMES]> {
+        let Process::Game(run) = &mut self.process else {
+            return Err("No Kurenai mission to observe.".into());
+        };
+        if !run.world.mission.game.death_waiting() {
+            return Err("No Kurenai defeat to observe.".into());
+        }
+        let input = Control {
+            observe_death: true,
+            pad: self.save.settings.controls(),
+            ..Default::default()
+        };
+        let pause = self.audio.tick_world(
+            &self.assets,
+            &mut run.world,
+            [&Port::default(), &Port::default()],
+            [input; 2],
+            timer,
+        )?;
+        self.audio.tick_after_tasks(&self.assets, pause, false)
+    }
+
     pub fn tick(
         &mut self,
         [port, second]: &mut [Port; 2],

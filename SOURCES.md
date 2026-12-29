@@ -1,5 +1,13 @@
 # Source provenance
 
+## Kurenai offline death hold (2026-12-30)
+
+The Japanese GameCtrlContinueTask in src/game/continue.c and its caller
+in src/game/control.c (tenchu-kurenai-decomp 8ba3a03) place the Normal
+and Hard failure fade at step 100 and a declined Easy continue at 101.
+The optional viewer follows Tenchu Native's RFD death controls. It retains
+the existing world, controller and sound checkpoint for the original fade.
+
 ## Kurenai read-only variant selection during audio restores (2026-12-30)
 
 The local F1 replacement library is native host functionality. Reuse

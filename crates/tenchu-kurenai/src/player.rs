@@ -277,6 +277,7 @@ impl View {
 #[derive(Clone, Copy, Default)]
 pub struct Control {
     pub pad: Controls,
+    pub observe_death: bool,
     pub view: View,
     pub game_flags: u32,
     pub port: u8,

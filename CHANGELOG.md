@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **F1 → General** in Kurenai lets you freeze the scene before Game
+  Over or keep watching the guards. Time spent watching leaves the
+  retry and saved state unchanged in solo and local co-op.
+
 - Close walls and floors in Kurenai now clip at the PS2 camera
   boundaries, including separate views in co-op and widescreen.
 

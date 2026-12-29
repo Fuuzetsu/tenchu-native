@@ -109,6 +109,7 @@ impl Session {
             .map(|_| std::mem::take(&mut checkpoint.graphics));
         self.campaign
             .restore(checkpoint, imported, recorded.is_some())?;
+        self.death = Default::default();
         self.debug.clear_trail();
         self.sync_practice(true);
         if let Some((graphics, retro, sharp_text, widescreen, hud_size)) = visuals {
@@ -130,6 +131,7 @@ impl Session {
 
     fn state_file(&mut self, path: &Path, save: bool) -> Result<()> {
         if save {
+            self.restore_death()?;
             let snapshot =
                 self.campaign
                     .checkpoint(&self.pads, &self.settings, &mut Recorder::default())?;

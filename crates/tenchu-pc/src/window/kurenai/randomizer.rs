@@ -71,6 +71,7 @@ impl Session {
             self.randomizer
                 .prepare(&self.campaign, UserFile::KurenaiRandomizer.path()?)?;
         }
+        self.restore_death()?;
         let editor = &mut self.randomizer.setup.as_mut().unwrap().editor;
         if editor.open {
             editor.open = false;

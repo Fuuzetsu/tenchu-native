@@ -5,6 +5,8 @@ mod benchmark;
 pub(crate) use benchmark::command as benchmark_command;
 #[path = "custom_audio.rs"]
 mod custom_audio;
+#[path = "death.rs"]
+mod death;
 #[path = "history.rs"]
 mod history;
 #[path = "inspection.rs"]
@@ -53,6 +55,7 @@ use winit::{
 
 struct Session {
     campaign: Campaign,
+    death: death::Wait,
     benchmarks: benchmark::Benchmarks,
     artwork: super::artwork::Library,
     rewind: crate::window::rewind::native::Rewind<Session>,
@@ -156,6 +159,7 @@ impl Session {
             last: Instant::now(),
             focused: true,
             paused: false,
+            death: Default::default(),
             capture: false,
             panel: Default::default(),
             presets,
@@ -256,6 +260,11 @@ impl Session {
             self.controller(update.menu_pressed);
         }
         let menu = self.menu_active();
+        if !menu && self.focused && self.holding_death() {
+            self.death_pad(update.menu_pressed);
+        }
+        let waiting = self.holding_death();
+        let frozen = waiting && !self.settings.live_death_scene;
         let blocked = self.dialog.active()
             || self.panel.combat_sounds.open
             || self.randomizer.open()
@@ -278,7 +287,8 @@ impl Session {
             );
         }
         let speed = self.speed();
-        let silent = blocked || self.paused || self.debug.photo_mode || speed != 100 || step;
+        let silent =
+            frozen || blocked || self.paused || self.debug.photo_mode || speed != 100 || step;
         if let Some(pcm) = &mut self.audio {
             pcm.configure(
                 if silent {
@@ -289,10 +299,11 @@ impl Session {
                 self.settings.volume,
             );
         }
-        if blocked || self.paused || self.debug.photo_mode {
+        if waiting || blocked || self.paused || self.debug.photo_mode {
             self.controls.xbox_feedback([[0; 2]; 4], [0.; 4]);
         }
-        if self.preview(elapsed, step) || (blocked || self.debug.photo_mode || self.paused) && !step
+        if self.preview(elapsed, step)
+            || (frozen || blocked || self.debug.photo_mode || self.paused) && !step
         {
             self.clock.discard_host_backlog();
             self.follow_actor(elapsed.as_secs_f32());
@@ -314,6 +325,15 @@ impl Session {
             self.clock.elapse(elapsed.min(Duration::from_millis(250)));
         }
         while self.clock.step_at_rate(rate).is_some() {
+            if self.holding_death() {
+                self.observe_death(!silent)?;
+                if step {
+                    self.clock.discard_host_backlog();
+                    break;
+                }
+                continue;
+            }
+            self.restore_death()?;
             let neutral = menu || self.debug.camera.is_some() || !self.focused;
             self.bandage_input(if neutral {
                 [false; 4]
@@ -357,6 +377,7 @@ impl Session {
                 self.sync_practice(false);
                 self.clear_history();
             }
+            self.death_tick();
             self.record_state();
             let mut motors = [[0; 2]; 4];
             let mut gains = [0.; 4];
@@ -375,7 +396,7 @@ impl Session {
             {
                 self.debug.return_camera();
             }
-            if step || self.speed() != speed {
+            if step || self.speed() != speed || self.holding_death() {
                 self.clock.discard_host_backlog();
                 break;
             }

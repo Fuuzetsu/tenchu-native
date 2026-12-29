@@ -120,7 +120,20 @@ impl Panel {
                             ui.label(format!("{:.0} FPS", session.fps));
                         });
                 }
-                if let Some(message) = &session.notice {
+                if session.holding_death() {
+                    egui::Area::new("kurenai-defeat".into())
+                        .anchor(egui::Align2::CENTER_BOTTOM, [0., -24.])
+                        .show(ctx, |ui| {
+                            egui::Frame::popup(ui.style()).show(ui, |ui| {
+                                if ui
+                                    .button("Continue to Game Over  ·  Enter / Start")
+                                    .clicked()
+                                {
+                                    session.confirm_death();
+                                }
+                            });
+                        });
+                } else if let Some(message) = &session.notice {
                     egui::Area::new("kurenai-notice".into())
                         .anchor(egui::Align2::CENTER_BOTTOM, [0., -24.])
                         .show(ctx, |ui| {

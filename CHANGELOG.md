@@ -11,7 +11,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   guards, the life and detection gauges and item selection. WASD moves,
   Alt slows movement and the arrow keys operate the item selector. The
   direct launch reads the active campaign and leaves progress unchanged.
-  Audio, several stage objects, menus and visual effects are in development.
+  Doors and moving objects update collision, and wind affects clothing.
+  Audio, menus and some visual effects are in development.
 
 - `tenchu-native render-kurenai GAME.iso OUTPUT.png` renders Japanese
   Kurenai from disc with animated characters, weapons, stage textures,

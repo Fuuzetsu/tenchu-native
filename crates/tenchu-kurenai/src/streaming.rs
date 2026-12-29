@@ -22,6 +22,7 @@ pub struct Streaming {
     pub plan: Plan,
     pub layout: Layout,
     pub resident: Residency,
+    pub animations: crate::scenery::Animations,
     pub event: i8,
     pub entered: i8,
     pub door_locks: u32,
@@ -68,6 +69,7 @@ impl Streaming {
         Ok(Self {
             plan: assets.streaming(stage)?,
             resident: layout.initial(),
+            animations: Default::default(),
             layout,
             event: -1,
             entered: -1,
@@ -263,6 +265,7 @@ impl Streaming {
                         format!("Missing Kurenai background model {file}/{index}")
                     })?;
                     self.resident.install(model);
+                    self.animations.install(model);
                     if index + 1 < models.len() {
                         self.step = Step::Model(index + 1);
                         break;

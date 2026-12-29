@@ -15,7 +15,6 @@ use tenchu_kurenai::{
 
 #[derive(Hash, PartialEq, Eq, Clone, Copy)]
 enum Key {
-    Character(u16),
     Weapon(u16),
     Prop(u32, bool),
 }
@@ -26,7 +25,10 @@ struct Part {
 }
 
 #[derive(Default)]
-pub(super) struct Actors(HashMap<Key, Option<Part>>);
+pub(super) struct Actors {
+    objects: HashMap<Key, Option<Part>>,
+    characters: HashMap<u16, usize>,
+}
 
 struct Drawing<'a, S> {
     actors: &'a mut Actors,
@@ -41,11 +43,10 @@ struct Drawing<'a, S> {
 
 impl<S: ReadAt> Drawing<'_, S> {
     fn part(&mut self, key: Key) -> Result<Option<&Part>> {
-        Ok(match self.actors.0.entry(key) {
+        Ok(match self.actors.objects.entry(key) {
             Entry::Occupied(e) => e.into_mut(),
             Entry::Vacant(e) => {
                 let skin = match key {
-                    Key::Character(slot) => self.assets.skin(slot)?,
                     Key::Weapon(kind) => self.assets.weapon_skin(kind)?,
                     Key::Prop(id, stage) => {
                         self.assets.prop_skin(self.world.stage.episode, id, stage)?
@@ -63,10 +64,16 @@ impl<S: ReadAt> Drawing<'_, S> {
         .as_ref())
     }
 
-    fn rigid(&mut self, key: Key, matrix: Mat4, light: &ModelLighting) -> Result<()> {
+    fn rigid(&mut self, key: Key, matrix: Mat4, light: &ModelLighting, alpha: f32) -> Result<()> {
         self.part(key)?;
-        if let Some(part) = &self.actors.0[&key] {
-            skin::draw_weapon(&part.skin, matrix, |mat, tri| {
+        if let Some(part) = &self.actors.objects[&key] {
+            skin::draw_weapon(&part.skin, matrix, |mut mat, mut tri| {
+                if alpha < 1. {
+                    mat.blend = true;
+                    for vertex in &mut tri {
+                        vertex.color[3] *= alpha;
+                    }
+                }
                 self.mesh.triangle(part.base, light, mat, tri)
             });
         }
@@ -94,34 +101,37 @@ impl<S: ReadAt> Drawing<'_, S> {
             {
                 let def = prop.definition;
                 if let Some(matrix) = skin::prop_matrix(prop, model) {
-                    self.rigid(Key::Prop(def.model, def.stage), matrix, &light)?;
+                    self.rigid(Key::Prop(def.model, def.stage), matrix, &light, 1.)?;
                 }
             }
             if !track.visible {
                 return Ok(());
             }
         }
-        let key = Key::Character(id);
-        self.part(key)?;
-        let Some(part) = &self.actors.0[&key] else {
+        let Some(skin) = self.world.display.skins.get(&id) else {
             return Ok(());
         };
-        if !skin::visible(&part.skin, model, self.view.eye, track.is_some()) {
+        if !skin::visible(skin, model, self.view.eye, track.is_some()) {
             return Ok(());
         }
+        let base = *self
+            .actors
+            .characters
+            .entry(id)
+            .or_insert_with(|| self.gpu.upload(&skin.textures));
         skin::draw(
-            &part.skin,
+            skin,
             model,
             self.view.eye,
             self.view.focal_length,
             |mat, tri| {
-                self.mesh.triangle(part.base, &light, mat, tri);
+                self.mesh.triangle(base, &light, mat, tri);
             },
         );
         if let Some(weapons) = weapons {
             for mount in std::iter::once(&weapons.primary).chain(&weapons.secondary) {
                 if mount.visible {
-                    self.rigid(Key::Weapon(mount.kind), mount.matrix, &light)?;
+                    self.rigid(Key::Weapon(mount.kind), mount.matrix, &light, 1.)?;
                 }
             }
         }
@@ -130,7 +140,7 @@ impl<S: ReadAt> Drawing<'_, S> {
 
     fn player(&mut self, p: &Player, track: Option<&Track>) -> Result<()> {
         self.model(
-            p.actor.model_resource,
+            self.world.display.archive(p.actor.model_resource),
             &p.model,
             p.actor.stage_position,
             Some(&p.weapons),
@@ -159,6 +169,16 @@ impl Actors {
             view: world.projection(),
             mesh,
         };
+        for instance in &world.objects.models {
+            let origin = instance.matrix.w_axis.truncate().to_array();
+            let light = environment.model_lighting(origin, origin, lights);
+            drawing.rigid(
+                Key::Prop(instance.model, true),
+                instance.matrix,
+                &light,
+                instance.alpha,
+            )?;
+        }
         let cast = world.story.as_ref().map(|s| &s.cast);
         drawing.player(&world.player, cast.map(|c| &c.player).filter(|t| t.active))?;
         if let Some(cast) = cast {

@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai object and character task order (2026-12-29)
+
+The combined nominal update follows tenchu-kurenai-decomp 8ba3a03
+src/stage/display.c, src/model/{list_display,skin_request}.c and
+src/scene/character_list.c. Wind samples, lanterns, water clocks and
+clothing advance with the game tasks independently of frame submission.
+The PC prop pass uses the resulting stage poses and drawing flags.
+Animation clocks alone do not yet render the accumulated surfaces.
+
 ## Kurenai stage wind (2026-12-29)
 
 The stage wind task uses tenchu-kurenai-decomp 8ba3a03

@@ -202,7 +202,10 @@ pub fn visible(skin: &Skin, model: &Model, eye: Vec3, in_cutscene: bool) -> bool
     } else {
         1225.
     };
-    model.render_flags & 0x3000 == 0 && distance <= 16000000. && (in_cutscene || distance > near)
+    !model.skipped_request
+        && model.render_flags & 0x3000 == 0
+        && distance <= 16000000.
+        && (in_cutscene || distance > near)
 }
 
 /// Advance a submitted model once on a running simulation tick. Calls to

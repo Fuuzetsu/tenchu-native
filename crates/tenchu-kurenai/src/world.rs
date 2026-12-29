@@ -29,6 +29,7 @@ pub enum Phase {
 pub struct World {
     pub stage: Stage,
     pub display: Display,
+    pub objects: crate::objects::Objects,
     pub streaming: Streaming,
     pub story: Option<Story>,
     pub camera: Camera,
@@ -51,7 +52,7 @@ impl World {
         rack: &Rack,
     ) -> Result<Self> {
         let episode = u8::try_from(mission.episode).map_err(|_| "Invalid Kurenai world episode")?;
-        let stage = assets.stage(episode)?;
+        let mut stage = assets.stage(episode)?;
         let mut data = Resources::load(assets, hero)?;
         let layout = assets.enemy_layout(episode, pattern)?;
         data.load_enemies(assets, &layout)?;
@@ -68,13 +69,21 @@ impl World {
             } else {
                 None
             };
+        let mut streaming = Streaming::new(assets, &stage)?;
+        let objects =
+            crate::objects::Objects::new(assets, &mut stage, &mut streaming, &mut mission)?;
         Ok(Self {
+            objects,
+            display: Display::load(
+                assets,
+                &stage,
+                &data,
+                story.as_ref(),
+                costume,
+                player.actor.maximum_life,
+            )?,
             story,
-            display: Display::new(
-                assets.environment(&stage)?,
-                crate::hud::Hud::load(assets, player.actor.maximum_life)?,
-            ),
-            streaming: Streaming::new(assets, &stage)?,
+            streaming,
             stage,
             camera: Camera::new(&player, &data.camera),
             data,
@@ -110,6 +119,7 @@ impl World {
             story,
             stage,
             display,
+            objects,
             streaming,
             data,
             mission: m,
@@ -137,6 +147,7 @@ impl World {
             // EnemyHitTask is created by gameDirectGame after its own priority has passed.
             m.quake.eye = Some(camera.view().eye);
             if *phase != Phase::Player {
+                display.wind.tick(&mut m.random, timer);
                 m.combat.contacts(m.game.flags);
             }
             match phase {
@@ -146,6 +157,7 @@ impl World {
                     } else {
                         m.game.fade.remaining = -1;
                     }
+                    objects.initialize(m, timer);
                     m.register_player(&mut player.actor);
                     player.store_pose(data, m);
                     if stage.episode >= 21 {
@@ -241,6 +253,8 @@ impl World {
                 story.as_ref().is_some_and(Story::reading),
             )?;
             m.game.record_position(stage, player);
+            display.wind.region(player.actor.position);
+            objects.cut = story.as_ref().map_or(0, |s| s.director.playback.cut);
             if !paused && m.game.cutscene_status & 1 == 0 {
                 let position = player.actor.position.into();
                 let visibility = streaming.layout.visibility(
@@ -255,6 +269,7 @@ impl World {
                     .flicker
                     .tick(&mut display.lights, |n| m.random.integer(n, timer()));
             }
+            objects.tick(stage, streaming, player, roster, m, timer);
         }
         if !paused {
             if *phase != Phase::Player {
@@ -308,7 +323,94 @@ impl World {
         if !paused {
             display.fog.advance();
         }
-        m.game.fade.tick(paused);
+        let alpha = m.game.fade.tick(paused);
+        display.wind.events(&m.hit_events);
+        display.highlight = if paused {
+            [96; 4]
+        } else {
+            std::array::from_fn(|_| 90 + m.random.integer(38, timer()) as u8)
+        };
+        if !paused && alpha != 128 && !m.game.hidden {
+            let projection = story
+                .as_ref()
+                .and_then(Story::projection)
+                .unwrap_or_else(|| camera.projection(&m.quake));
+            let scene = m.game.cutscene_status & 1 != 0;
+            if !scene || story.as_ref().is_some_and(|s| s.cast.player.visible) {
+                display.advance(
+                    display.archive(player.actor.model_resource),
+                    &mut player.model,
+                    projection,
+                    scene,
+                    &mut m.random,
+                    timer,
+                );
+            }
+            if scene {
+                if let Some(story) = story {
+                    for actor in story
+                        .cast
+                        .members
+                        .iter_mut()
+                        .rev()
+                        .filter(|a| a.track.active && a.track.visible)
+                    {
+                        display.advance(
+                            actor.archive,
+                            &mut actor.model,
+                            projection,
+                            true,
+                            &mut m.random,
+                            timer,
+                        );
+                    }
+                }
+            } else {
+                for slot in (0..roster.slot_count()).rev() {
+                    if let Some(e) = roster.get_mut(slot).filter(|e| !e.state.sleep) {
+                        display.advance(
+                            e.unit.actor.model_resource,
+                            &mut e.unit.model,
+                            projection,
+                            false,
+                            &mut m.random,
+                            timer,
+                        );
+                    }
+                }
+                if let Some(e) = &mut roster.semimaru
+                    && !e.state.sleep
+                {
+                    display.advance(
+                        e.unit.actor.model_resource,
+                        &mut e.unit.model,
+                        projection,
+                        false,
+                        &mut m.random,
+                        timer,
+                    );
+                }
+            }
+        }
+        if *phase == Phase::Running {
+            let visibility = streaming.layout.visibility(
+                stage,
+                player.actor.position.into(),
+                m.game.cutscene_status,
+                m.game.judgment,
+                objects.cut,
+            );
+            let mask = if alpha == 128 {
+                0
+            } else {
+                visibility.background
+            };
+            streaming
+                .animations
+                .tick(&streaming.layout, &streaming.resident, mask, paused, |n| {
+                    m.random.integer(n, timer())
+                });
+        }
         m.total_count = m.total_count.wrapping_add(1);
         Ok(())
     }

@@ -47,12 +47,12 @@ fn kurenai_disc_world_startup() {
     };
     step(&mut w, &mut draws);
     assert_eq!(w.phase(), Phase::Enemies);
-    assert_eq!((draws, w.mission.game.fade.remaining), (0, 59));
+    assert_eq!((draws, w.mission.game.fade.remaining), (8, 59));
     assert_eq!(w.mission.combat.poses.len(), 1);
     assert_eq!(w.mission.enemies.alive, 0);
     step(&mut w, &mut draws);
     assert_eq!(w.phase(), Phase::Objects);
-    assert_eq!((draws, w.mission.enemies.alive), (14, 14));
+    assert_eq!((draws, w.mission.enemies.alive), (31, 14));
     assert!(w.mission.combat.targets.is_empty());
     assert!(w.roster.semimaru.is_none());
     assert_eq!(w.mission.items.phase, 0);
@@ -64,13 +64,16 @@ fn kurenai_disc_world_startup() {
     assert_eq!(w.mission.items.items.len(), 1);
     assert_eq!(w.mission.score.enemies, 13);
 
+    assert_eq!(w.streaming.animations.water(8).len(), 112);
+    let before = draws;
     let frame = w.player.model.frame;
     w.mission.game.paused = true;
     for _ in 0..16 {
         step(&mut w, &mut draws);
     }
-    // The first map display initializes 17 flickering light slots.
-    assert_eq!(draws, 14 + 17);
+    // Frame water continues sampling distorted source lines while paused.
+    assert_eq!(draws - before, 7221);
+    assert_eq!(w.display.highlight, [96; 4]);
     assert_eq!(w.player.model.frame, frame);
     assert_eq!(
         (
@@ -96,7 +99,7 @@ fn kurenai_disc_world_startup() {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_world_combat() {
-    for (enabled, expected_draws, life) in [(true, 8263, 61.27639), (false, 8216, 51.6802)] {
+    for (enabled, expected_draws, life) in [(true, 10799, 73.097275), (false, 10744, 72.5551)] {
         let mut w = load(12);
         w.mission.tech_camera_enabled = enabled;
         let mut alert = None;
@@ -105,12 +108,12 @@ fn kurenai_disc_world_combat() {
         for tick in 1..=540 {
             w.tick(&Default::default(), Default::default(), &mut || {
                 draws += 1;
-                7
+                2
             })
             .unwrap();
             // The camera, flickering lights and alert flames share the damage RNG.
-            assert_eq!(w.camera.scripted(), enabled && (231..262).contains(&tick));
-            if tick == 262 && enabled {
+            assert_eq!(w.camera.scripted(), enabled && (244..456).contains(&tick));
+            if tick == 456 && enabled {
                 assert_eq!(
                     (w.mission.game.fade.mode, w.mission.game.fade.remaining),
                     (0x20000000, 14)

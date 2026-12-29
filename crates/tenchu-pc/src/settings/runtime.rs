@@ -39,6 +39,7 @@ impl Runtime {
                 Page::Actor,
                 Page::Simulation,
                 Page::Experiment,
+                Page::Bleeding,
                 Page::Vibration,
             ]
         } else {
@@ -49,6 +50,18 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Kurenai {
             return match item {
+                Item::Bleeding => {
+                    "Enemy attacks, shuriken and darts can cause a wound. Each hero has separate supplies and a countdown. Pausing and story scenes stop blood loss. Repeated hits refresh the duration. This setting is saved separately for Kurenai."
+                }
+                Item::BleedingDetails => {
+                    "Show seconds remaining beside the red drop. Two dashes mean the wound lasts until treated. Use the item selector and Triangle or the Bandage shortcut."
+                }
+                Item::Bandages => {
+                    "Edit the current practice player's bandages. In local co-op, choose a player in Experiment."
+                }
+                Item::UseBandage => {
+                    "Treat the practice player on the next gameplay tick. Stand, run or crouch on the ground. You can also select a bandage with D-pad left or right and press Triangle, or use the Bandage shortcut."
+                }
                 Item::LightRadius => {
                     "Set the radius of the movable light in metres. Stage lights keep their original range."
                 }
@@ -869,7 +882,9 @@ impl Runtime {
                 | ReduceItemCounts | SightDistance | KeepEnemiesActive | MultiTargetAttacks
                 | QuickShurikenDodge | StrictCorpseSight | DetectionDamage
                 | DetectionDamageLimit | AttackAssist | IndependentAttacks | Filtering
-                | Magnification | ResetTweaks | GameplayPreset | AssetPack | ReloadAssets => None,
+                | Bleeding | BleedingDetails | BleedChance | BleedSeconds | BleedDamage
+                | BandageLoadout | Bandages | UseBandage | MedicineBleeding | Magnification
+                | ResetTweaks | GameplayPreset | AssetPack | ReloadAssets => None,
                 _ => Some("This setting is unavailable in Kurenai."),
             };
         }

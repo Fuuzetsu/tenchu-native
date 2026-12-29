@@ -285,6 +285,19 @@ still determines the attacker's reaction. Each target checks damage
 separately. This option starts off and is saved separately for Kurenai.
 Seeded runs use a temporary setting. Network rooms use the original rule.
 
+**F1 → Bleeding** optionally adds wounds from enemy attacks, shuriken
+and darts. A red drop marks a wound. Enable **Detailed bleeding status**
+to see seconds remaining. Set the duration to zero for wounds that last
+until treated. Blood loss leaves at least 1 HP and pauses during scenes.
+
+Each hero carries separate bandages outside the normal bag. Cycle past
+the first or last item with the D-pad and press Triangle, or use the
+**Bandage** binding (B by default). Stand, run or crouch on the ground
+to apply one. Healing potions also treat wounds unless you disable that
+option. **Carried bandages** edits the current practice player's count.
+**Bandages per mission** applies on the next start. F7 uses temporary
+rules. Network rooms keep bleeding disabled.
+
 Select a **Practice player** in local co-op to refill health, try that
 hero's techniques, change armour protection or edit supplies. Each bag
 holds seven types including the grappling hook. Use zero to remove a
@@ -374,7 +387,7 @@ Each campaign has its own Kurenai save file and five mid-mission state
 slots. Select a slot under **F1 → Simulation**. Loading pauses the game.
 Press F3 to resume. Regular campaign saves and savestates are separate.
 Older Kurenai development states and rewind clips from before
-`kurenai-jp-10` are incompatible. Regular campaign saves still load.
+`kurenai-jp-11` are incompatible. Regular campaign saves still load.
 
 Set a nonzero history length under **F1 → Simulation** before using rewind.
 The timeline lets you seek, review either direction or export a clip.

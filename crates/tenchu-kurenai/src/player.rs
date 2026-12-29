@@ -686,6 +686,7 @@ impl Player {
             c.rotation = self.model.rotation;
         } else {
             self.read_input(port, control);
+            self.actor.tick_wound(mission, &mut self.input.buttons);
         }
         self.actor.recover();
         if self.actor.action_flags & 0x4080000004 == 0 && self.climb_stamina < 6000 {

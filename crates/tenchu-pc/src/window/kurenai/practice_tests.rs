@@ -33,6 +33,35 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
         assert!(s.practice_edit(&Edit::Change(item, step))?);
         Ok(())
     };
+    assert!(Runtime::Kurenai.pages().contains(&Page::Bleeding));
+    let wounds = rows_for(
+        Runtime::Kurenai,
+        Page::Bleeding,
+        &s.settings,
+        &s.debug,
+        false,
+    );
+    assert!(wounds.iter().any(|r| r.item == UseBandage));
+    change(&mut s, Bleeding, 1)?;
+    change(&mut s, BleedChance, 15)?;
+    change(&mut s, BleedDamage, 2)?;
+    change(&mut s, BandageLoadout, 1)?;
+    let opts = s.store.load()?;
+    assert!(opts.kurenai_bleeding.enabled);
+    assert_eq!(
+        (opts.kurenai_bleeding.chance, opts.kurenai_bleeding.damage),
+        (100, 3)
+    );
+    assert!(!opts.bleeding.enabled && !opts.rfd_bleeding.enabled);
+    assert_eq!(s.debug.bandages, Some(3));
+    change(&mut s, KurenaiPlayer, 1)?;
+    change(&mut s, Bandages, -1)?;
+    assert_eq!(s.debug.bandages, Some(2));
+    assert!(s.practice_edit(&Edit::Change(UseBandage, 1)).is_err());
+    change(&mut s, KurenaiPlayer, 1)?;
+    assert_eq!(s.debug.bandages, Some(3));
+    s.practice_edit(&Edit::Reset(Bleeding))?;
+    assert_eq!(s.debug.bandages, None);
     assert!(Runtime::Kurenai.pages().contains(&Page::Experiment));
     let rows = rows_for(
         Runtime::Kurenai,

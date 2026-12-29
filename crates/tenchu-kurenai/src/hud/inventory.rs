@@ -114,9 +114,14 @@ impl ItemsDisplay {
                 carry.full_message_time = carry.full_message_time.wrapping_sub(1);
             }
             if c.action_flags & 0x200000028280 == 0 && m.game.flags & 1 == 0 {
-                self.select(carry, items, player.input.buttons, repeat, || {
-                    m.game.sound(crate::audio::Event::Sound(27))
-                })?;
+                self.select(
+                    carry,
+                    &mut c.wound,
+                    items,
+                    player.input.buttons,
+                    repeat,
+                    || m.game.sound(crate::audio::Event::Sound(27)),
+                )?;
             }
         }
         self.visible = visible;
@@ -166,6 +171,7 @@ impl ItemsDisplay {
     fn select(
         &mut self,
         carry: &mut Inventory,
+        wound: &mut crate::wounds::Wound,
         items: &Items,
         buttons: Buttons,
         repeat: u16,
@@ -194,6 +200,7 @@ impl ItemsDisplay {
                     .position(|slot| i32::from(slot.item) == carry.quick[1])
                 {
                     sound();
+                    wound.deselect();
                     carry.last_cursor = i as i8;
                     carry.selected = carry.last_cursor;
                     carry.previous = -128;
@@ -202,6 +209,7 @@ impl ItemsDisplay {
             }
             0x1000 => {
                 sound();
+                wound.deselect();
                 carry.last_cursor = 0;
                 carry.selected = 0;
                 carry.previous = -128;
@@ -216,7 +224,12 @@ impl ItemsDisplay {
             self.repeat_delay = 0;
         }
         if carry.deferred & 0xc0000000 == 0 {
-            if carry.selected == -1 {
+            if count == 0
+                && matches!(direction, 1 | 2)
+                && wound.select(&mut carry.last_cursor, count, direction == 2)
+            {
+                sound();
+            } else if carry.selected == -1 {
                 if direction != 0 {
                     sound();
                     carry.last_cursor = if carry.previous >= count {
@@ -229,6 +242,9 @@ impl ItemsDisplay {
                 }
             } else {
                 match direction {
+                    1 | 2 if wound.select(&mut carry.last_cursor, count, direction == 2) => {
+                        sound();
+                    }
                     2 if count > 1 => {
                         sound();
                         carry.last_cursor += 1;
@@ -276,7 +292,12 @@ impl ItemsDisplay {
         self.full = false;
     }
 
-    pub(super) fn draw(&self, data: &HudData, output: &mut Vec<Quad>) {
+    pub(super) fn draw(
+        &self,
+        data: &HudData,
+        wound: &crate::wounds::Wound,
+        output: &mut Vec<Quad>,
+    ) {
         if self.full {
             output.push(sprite(
                 2,
@@ -308,6 +329,7 @@ impl ItemsDisplay {
                 );
             }
         }
+        super::wounds::bandages(output, data, wound, self.slots.len());
         let mut bounds = [-12i32, 12];
         for (i, item) in self.acquired.iter().enumerate() {
             if let Some(uv) = item.and_then(|code| data.icon(code)) {

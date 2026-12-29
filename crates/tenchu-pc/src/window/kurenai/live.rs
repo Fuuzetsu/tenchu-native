@@ -312,7 +312,13 @@ impl Session {
             self.clock.elapse(elapsed.min(Duration::from_millis(250)));
         }
         while self.clock.step_at_rate(rate).is_some() {
-            let samples = if menu || self.debug.camera.is_some() || !self.focused {
+            let neutral = menu || self.debug.camera.is_some() || !self.focused;
+            self.bandage_input(if neutral {
+                [false; 4]
+            } else {
+                self.controls.xbox_bandages()
+            });
+            let samples = if neutral {
                 [
                     Some(Default::default()),
                     self.campaign.coop.then(Default::default),

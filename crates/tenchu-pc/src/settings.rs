@@ -157,6 +157,7 @@ pub struct Settings {
     pub kurenai_independent_attacks: bool,
     pub kurenai_quick_shuriken_dodge: bool,
     pub kurenai_strict_corpse_sight: bool,
+    pub kurenai_bleeding: tenchu_core::game::bleeding::Settings,
     pub kurenai_damage_escalation: tenchu_core::ai::escalation::Settings,
     pub kurenai_attack_assist: bool,
     pub kurenai_hud_size: u16,
@@ -287,6 +288,7 @@ impl Default for Settings {
             kurenai_independent_attacks: false,
             kurenai_quick_shuriken_dodge: false,
             kurenai_strict_corpse_sight: false,
+            kurenai_bleeding: Default::default(),
             kurenai_damage_escalation: Default::default(),
             kurenai_attack_assist: false,
             kurenai_hud_size: 100,
@@ -440,6 +442,7 @@ impl Settings {
         self.environment_sight.validate();
         self.damage_escalation.validate();
         self.rfd_damage_escalation.validate();
+        self.kurenai_bleeding.validate();
         self.kurenai_damage_escalation.validate();
         self.rfd_reinforcement_limit = self
             .rfd_reinforcement_limit

@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai optional player bleeding (2026-12-30)
+
+Reuse tenchu-core game/bleeding.rs State for isolated probability,
+refresh, treatment and damage, with the RFD wounds.rs approach to
+fractional HP and an extra selection between real items. The JP
+extension runs the common clock every second active player field.
+Kurenai contact categories and life awards are those used by the
+existing mission/life.rs, items/manager/projectile.rs and player/item.rs
+ports. No retail timer or RNG reads, stock entries, save-card fields or
+network controls were added. The HUD uses new solid shapes and the
+disc-backed number path. This rule is disabled in Original gameplay.
+
 ## Kurenai clipped legacy fans (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/vu/legacy.vsm VCTGS_S_LOOP,

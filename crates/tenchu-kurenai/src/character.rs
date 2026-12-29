@@ -49,6 +49,7 @@ pub struct Character {
     pub death_cause: u8,
     pub life: f32,
     pub previous_life: f32,
+    pub wound: crate::wounds::Wound,
     pub maximum_life: f32,
     pub control_type: u8,
     pub model_resource: u16,

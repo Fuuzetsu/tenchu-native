@@ -970,3 +970,72 @@ fn kurenai_disc_spear_trap() {
         assert_ne!(strike(&w).unwrap().id, shot.id);
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_bandages() {
+    use tenchu_core::game::bleeding::Settings;
+    use tenchu_kurenai::{
+        combat::Opponent,
+        input::{RIGHT, TRIANGLE},
+    };
+    for hook in [false, true] {
+        let mut w = load(0, false);
+        for _ in 0..12 {
+            step(&mut w, &Port::default());
+        }
+        w.mission.game.flags = 0;
+        let settings = Settings {
+            enabled: true,
+            chance: 100,
+            bandages: 1,
+            ..Default::default()
+        };
+        let attacker = Opponent {
+            category: 1000,
+            id: 256,
+            ..Default::default()
+        };
+        for c in [
+            &mut w.player.actor,
+            &mut w.partner.as_mut().unwrap().player.actor,
+        ] {
+            if hook {
+                let kit = tenchu_kurenai::save::Save::default().loadout(Hero::Rin);
+                c.inventory.preset(&kit.chosen);
+            }
+            c.wound.configure(settings, c.id as u32);
+            w.mission.lose_life(c, 2., Some(&attacker), 0, &mut || 7);
+            assert!(c.wound.state().unwrap().active);
+        }
+        let mut port = Port::default();
+        port.update(Pad {
+            buttons: RIGHT,
+            ..Default::default()
+        });
+        step(&mut w, &port);
+        let partner = w.partner.as_ref().unwrap();
+        assert!(partner.player.actor.wound.selected());
+        assert!(!w.player.actor.wound.selected());
+        assert!(!partner.placed_hud(Default::default()).is_empty());
+        port.update(Pad {
+            buttons: TRIANGLE,
+            ..Default::default()
+        });
+        step(&mut w, &port);
+        for _ in 0..7 {
+            port.update(Pad::default());
+            step(&mut w, &port);
+        }
+        let p = &w.partner.as_ref().unwrap().player.actor;
+        assert_eq!(p.inventory.count(10000), u8::from(hook));
+        assert_ne!(p.action, 0x61);
+        let other = p.wound.state().unwrap();
+        assert_eq!((other.active, other.bandages), (false, 0));
+        let first = w.player.actor.wound.state().unwrap();
+        assert_eq!((first.active, first.bandages), (true, 1));
+        w.player.actor.wound.input(true);
+        step(&mut w, &port);
+        assert!(!w.player.actor.wound.state().unwrap().active);
+    }
+}

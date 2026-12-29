@@ -92,6 +92,38 @@ pub struct Slider {
 
 impl Item {
     #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn change_bleeding(
+        self,
+        settings: &mut tenchu_core::game::bleeding::Settings,
+        step: i32,
+        reset: bool,
+    ) {
+        use Item::*;
+        let defaults = tenchu_core::game::bleeding::Settings::default();
+        let (value, default) = match self {
+            Bleeding => {
+                settings.enabled = !reset && !settings.enabled;
+                return;
+            }
+            MedicineBleeding => {
+                settings.medicine = reset || !settings.medicine;
+                return;
+            }
+            BleedChance => (&mut settings.chance, defaults.chance),
+            BleedSeconds => (&mut settings.seconds, defaults.seconds),
+            BleedDamage => (&mut settings.damage, defaults.damage),
+            BandageLoadout => (&mut settings.bandages, defaults.bandages),
+            _ => unreachable!(),
+        };
+        let slider = self.slider().unwrap();
+        *value = if reset {
+            default
+        } else {
+            (i32::from(*value) + step * slider.step).clamp(slider.min, slider.max) as u16
+        };
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn change_escalation(
         self,
         escalation: &mut tenchu_core::ai::escalation::Settings,

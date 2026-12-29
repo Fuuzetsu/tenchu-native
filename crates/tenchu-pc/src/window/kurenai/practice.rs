@@ -66,6 +66,7 @@ impl Session {
     fn refresh_equipment(&mut self) {
         let debug = &mut self.debug;
         debug.inventory.clear();
+        debug.bandages = None;
         debug.inventory_unlimited = false;
         let Some(world) = self.campaign.world_mut() else {
             return;
@@ -78,6 +79,7 @@ impl Session {
             return;
         };
         debug.kurenai.hero = hero as usize;
+        debug.bandages = c.wound.state().map(|s| s.bandages);
         let mask = unlocked_abilities(hero, 0x1fff);
         debug.kurenai.skills = c.abilities & mask == mask;
         debug.armor = c.status & 1 != 0;
@@ -101,7 +103,10 @@ impl Session {
         world
             .mission
             .set_practice(gameplay::kurenai_options(&self.settings, debug));
+        let bleeding = gameplay::kurenai_bleeding(&self.settings, debug);
+        let seed = world.mission.episode as u32;
         for (hero, c) in players(world) {
+            c.wound.configure(bleeding, seed << 8 | hero as u32);
             let counts = saved
                 .kurenai_items(hero)
                 .filter(|_| !self.randomizer.active());
@@ -118,6 +123,14 @@ impl Session {
         }
     }
 
+    pub(super) fn bandage_input(&mut self, held: [bool; 4]) {
+        if let Some(world) = self.campaign.world_mut() {
+            for ((_, c), pressed) in players(world).zip(held) {
+                c.wound.input(pressed);
+            }
+        }
+    }
+
     pub(super) fn sync_practice(&mut self, restored: bool) {
         if self.multiplayer.active() {
             return;
@@ -126,6 +139,7 @@ impl Session {
         let fresh = self.debug.kurenai.generation != Some(generation);
         let Some(world) = self.campaign.world_mut() else {
             self.debug.kurenai = Default::default();
+            self.debug.bandages = None;
             self.debug.inventory.clear();
             self.debug.sight_percent = self.settings.sight_percent;
             return;
@@ -192,6 +206,7 @@ impl Session {
             d.kurenai.quick_shuriken_dodge = false;
             d.kurenai.strict_corpse_sight = false;
             d.kurenai.damage_escalation = Default::default();
+            d.kurenai.bleeding = Default::default();
         } else {
             self.settings.keep_enemies_active = preset.active;
             self.settings.kurenai_multi_target_attacks = false;
@@ -200,6 +215,7 @@ impl Session {
             self.settings.kurenai_quick_shuriken_dodge = false;
             self.settings.kurenai_strict_corpse_sight = false;
             self.settings.kurenai_damage_escalation = Default::default();
+            self.settings.kurenai_bleeding = Default::default();
             self.settings.sight_percent = preset.sight;
             self.settings.cutscene_speed = preset.cutscene_speed(&self.settings);
             self.settings
@@ -207,8 +223,8 @@ impl Session {
                 .capture(Runtime::Kurenai, d, Item::GameplayPreset, false);
             self.settings.experiment.armor = false;
         }
-        self.refresh_equipment();
         self.apply_practice(false);
+        self.refresh_equipment();
         if !self.randomizer.active() {
             self.store.write(&self.settings)?;
         }
@@ -245,6 +261,15 @@ impl Session {
                 | IndependentAttacks
                 | QuickShurikenDodge
                 | StrictCorpseSight
+                | Bleeding
+                | BleedingDetails
+                | BleedChance
+                | BleedSeconds
+                | BleedDamage
+                | BandageLoadout
+                | Bandages
+                | UseBandage
+                | MedicineBleeding
                 | DetectionDamage
                 | DetectionDamageLimit
                 | SightDistance
@@ -294,6 +319,19 @@ impl Session {
                     (_, false) => &mut self.settings.kurenai_strict_corpse_sight,
                 };
                 *value = !reset && !*value;
+            }
+            Bleeding | MedicineBleeding | BleedChance | BleedSeconds | BleedDamage
+            | BandageLoadout => {
+                let options = if seeded {
+                    &mut self.debug.kurenai.bleeding
+                } else {
+                    &mut self.settings.kurenai_bleeding
+                };
+                item.change_bleeding(options, delta, reset);
+            }
+            BleedingDetails => {
+                self.settings.bleeding_details = !reset && !self.settings.bleeding_details;
+                self.store.write(&self.settings)?;
             }
             DetectionDamage | DetectionDamageLimit => {
                 let options = if seeded {
@@ -361,6 +399,21 @@ impl Session {
                         self.debug.kurenai.player =
                             usize::from(!reset && self.debug.kurenai.coop && player == 0)
                     }
+                    Bandages | UseBandage => {
+                        let (_, c) = current(world, &self.debug)?;
+                        if item == Bandages {
+                            let current =
+                                self.debug.bandages.ok_or("Enable Player bleeding first.")?;
+                            let count = if reset {
+                                gameplay::kurenai_bleeding(&self.settings, &self.debug).bandages
+                            } else {
+                                (i32::from(current) + delta).clamp(0, 99) as u16
+                            };
+                            c.wound.set_bandages(count)?;
+                        } else if !reset {
+                            c.wound.request_bandage()?;
+                        }
+                    }
                     KurenaiHealth => {
                         if !reset {
                             world.refill_health(player)?;
@@ -392,7 +445,6 @@ impl Session {
                 }
             }
         }
-        self.refresh_equipment();
         if !seeded {
             self.settings
                 .experiment
@@ -403,9 +455,7 @@ impl Session {
             && saved.remember_items
             && !saved.reduce_item_counts;
         self.apply_practice(restore);
-        if restore {
-            self.refresh_equipment();
-        }
+        self.refresh_equipment();
         if !seeded
             && (previous != saved
                 || matches!(
@@ -418,6 +468,12 @@ impl Session {
                         | StrictCorpseSight
                         | DetectionDamage
                         | DetectionDamageLimit
+                        | Bleeding
+                        | MedicineBleeding
+                        | BleedChance
+                        | BleedSeconds
+                        | BleedDamage
+                        | BandageLoadout
                         | AttackAssist
                 ))
         {

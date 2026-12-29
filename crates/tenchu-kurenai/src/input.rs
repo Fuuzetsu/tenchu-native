@@ -52,7 +52,7 @@ impl Buttons {
         self.buffered = history.iter().fold(0, |bits, &mask| bits | mask);
     }
 
-    fn disable(&mut self, mask: u16) {
+    pub(crate) fn disable(&mut self, mask: u16) {
         self.held &= !mask;
         self.pressed &= !mask;
         self.buffered &= !mask;

@@ -20,6 +20,7 @@ mod fire;
 mod inventory;
 mod life;
 mod sensor;
+mod wounds;
 
 /// A display-only adjustment in native 512 by 224 coordinates. A wider
 /// frame extends equally far beyond the left and right edges.
@@ -27,6 +28,7 @@ mod sensor;
 pub struct Layout {
     pub margin: f32,
     pub scale: f32,
+    pub bleeding_details: bool,
 }
 
 impl Default for Layout {
@@ -34,6 +36,7 @@ impl Default for Layout {
         Self {
             margin: 0.,
             scale: 1.,
+            bleeding_details: false,
         }
     }
 }
@@ -204,7 +207,8 @@ impl Hud {
         layout: Layout,
     ) -> Vec<Quad> {
         let mut output = Vec::new();
-        self.items.draw(&self.data, &mut output);
+        self.items
+            .draw(&self.data, &player.actor.wound, &mut output);
         layout.place(&mut output, [512., 224.], layout.margin);
         if !self.visible {
             return output;
@@ -232,10 +236,15 @@ impl Hud {
         fit.place(&mut output[bars..], [0., 0.], -layout.margin);
         let life = output.len();
         self.life.draw(&mut output);
+        if let Some(state) = player.actor.wound.state() {
+            wounds::status(&mut output, &self.data, state, layout.bleeding_details);
+        }
         layout.place(&mut output[life..], [0., 224.], -layout.margin);
         // Priority 11 visits the newer lock and life tasks before the cursor.
         let cursor = output.len();
-        self.items.draw_cursor(&mut output);
+        if !player.actor.wound.selected() {
+            self.items.draw_cursor(&mut output);
+        }
         layout.place(&mut output[cursor..], [512., 224.], layout.margin);
         let sensor = output.len();
         self.sensor.draw(&self.data, &mut output);

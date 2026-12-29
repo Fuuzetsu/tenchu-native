@@ -224,6 +224,7 @@ impl Player {
                 };
                 c.previous_life = c.life;
                 c.life = (c.life + amount).min(c.maximum_life);
+                c.wound.heal(true);
             }
         }
         if !matches!(code, 0x2724 | 0x2712) {

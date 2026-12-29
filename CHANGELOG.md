@@ -5,9 +5,13 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai adds optional **F1 → Bleeding** with separate wounds and
+  bandages for each local player. Select a bandage with the D-pad or
+  press B to treat a wound.
+
 - Kurenai releases a hero’s grip when leaving a ledge. Music volume
   changes take effect at the next sound transfer. Rewind clips and
-  mid-mission states now require `kurenai-jp-10`. Campaign files
+  mid-mission states now require `kurenai-jp-11`. Campaign files
   remain compatible.
 
 - Kurenai now updates faces and hands during damage, stealth

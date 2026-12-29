@@ -778,6 +778,7 @@ impl Session {
             all_areas: false,
             sharp_text: s.sharp_text,
             hud_scale: f32::from(s.kurenai_hud_size) / 100.,
+            bleeding_details: s.bleeding_details,
             collision_only: false,
             hud: s.show_hud,
             curtains: !g.hide_cinematic_bars,

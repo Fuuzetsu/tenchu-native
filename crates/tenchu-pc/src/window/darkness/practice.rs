@@ -366,26 +366,10 @@ impl Practice {
                     (i32::from(*value) + step * slider.step).clamp(slider.min, slider.max) as u16
                 };
             }
-            Bleeding => settings.rfd_bleeding.enabled = !reset && !settings.rfd_bleeding.enabled,
             BleedingDetails => settings.bleeding_details = !reset && !settings.bleeding_details,
-            MedicineBleeding => {
-                settings.rfd_bleeding.medicine = reset || !settings.rfd_bleeding.medicine
-            }
-            BleedChance | BleedSeconds | BleedDamage | BandageLoadout => {
-                let s = &mut settings.rfd_bleeding;
-                let initial = tenchu_core::game::bleeding::Settings::default();
-                let (value, default) = match item {
-                    BleedChance => (&mut s.chance, initial.chance),
-                    BleedSeconds => (&mut s.seconds, initial.seconds),
-                    BleedDamage => (&mut s.damage, initial.damage),
-                    _ => (&mut s.bandages, initial.bandages),
-                };
-                let slider = item.slider().unwrap();
-                *value = if reset {
-                    default
-                } else {
-                    (i32::from(*value) + step * slider.step).clamp(slider.min, slider.max) as u16
-                };
+            Bleeding | MedicineBleeding | BleedChance | BleedSeconds | BleedDamage
+            | BandageLoadout => {
+                item.change_bleeding(&mut settings.rfd_bleeding, step, reset);
             }
             Bandages => {
                 let count = game

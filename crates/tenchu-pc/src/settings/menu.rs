@@ -498,6 +498,8 @@ pub fn rows_for(
 ) -> Vec<Row> {
     let bleeding = if runtime == super::runtime::Runtime::Darkness {
         s.rfd_bleeding
+    } else if runtime == super::runtime::Runtime::Kurenai {
+        super::gameplay::kurenai_bleeding(s, d)
     } else {
         s.bleeding
     };

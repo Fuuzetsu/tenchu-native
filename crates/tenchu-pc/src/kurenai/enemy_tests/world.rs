@@ -391,6 +391,7 @@ fn kurenai_disc_lock_gauge() {
             let layout = tenchu_kurenai::hud::Layout {
                 margin: 96.,
                 scale: 1.5,
+                ..Default::default()
             };
             let wide = w.display.hud.placed(&w.mission, &w.player, layout);
             assert_eq!(wide[index].xy[0], [x - 28.125, y - 1.875]);

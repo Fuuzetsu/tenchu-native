@@ -30,6 +30,7 @@ pub struct KurenaiPractice {
     pub independent_attacks: bool,
     pub quick_shuriken_dodge: bool,
     pub strict_corpse_sight: bool,
+    pub bleeding: tenchu_core::game::bleeding::Settings,
     pub damage_escalation: tenchu_core::ai::escalation::Settings,
     pub player: usize,
     pub hero: usize,

@@ -18,7 +18,7 @@ pub(super) fn label(target: Target) -> Option<&'static str> {
         Walk => "Walk / L3",
         Sheathe => "R3",
         LookUp | LookDown | LookLeft | LookRight => target.description().0,
-        Bandage | NextStyle => return None,
+        NextStyle => return None,
         _ => return super::xbox::label(target),
     })
 }

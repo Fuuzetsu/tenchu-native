@@ -350,6 +350,8 @@ mod tests {
         // the slot and recording by their header even with a short body.
         let start = bytes(&s)?;
         for signature in [
+            "kurenai-jp-10",
+            "kurenai-jp-10/coop/seed",
             "kurenai-jp-9",
             "kurenai-jp-9/seed",
             "kurenai-jp-9/coop/seed",

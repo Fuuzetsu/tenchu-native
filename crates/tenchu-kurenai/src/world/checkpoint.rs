@@ -74,6 +74,8 @@ impl WorldSnapshot {
                 .compatible(&world.mission.particles.stage, &world.data.effects)
             && self.streaming.compatible(&world.streaming)
             && self.roster.compatible(&world.roster)
+            && self.player.actor.wound.valid()
+            && self.partner.as_ref().is_none_or(|p| p.player.actor.wound.valid())
             && self.partner.is_some() == world.partner.is_some()
             && self.round.is_some() == world.round.is_some()
             && self.tutorial.is_some() == world.tutorial.is_some()

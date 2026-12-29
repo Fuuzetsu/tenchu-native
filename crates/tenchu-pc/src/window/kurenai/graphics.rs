@@ -57,6 +57,7 @@ pub(super) struct Options {
     pub widescreen: bool,
     pub sharp_text: bool,
     pub hud_scale: f32,
+    pub bleeding_details: bool,
     pub hud: bool,
     pub collision_only: bool,
     pub curtains: bool,
@@ -80,6 +81,7 @@ impl Default for Options {
             widescreen: false,
             sharp_text: false,
             hud_scale: 1.,
+            bleeding_details: false,
             hud: true,
             collision_only: false,
             curtains: true,
@@ -632,6 +634,7 @@ impl Graphics {
                     tenchu_kurenai::hud::Layout {
                         margin: aspect.margin(),
                         scale: self.options.hud_scale,
+                        bleeding_details: self.options.bleeding_details,
                     },
                 );
             }

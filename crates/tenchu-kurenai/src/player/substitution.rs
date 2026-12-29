@@ -141,6 +141,7 @@ impl Player {
                 c.previous_life = c.life;
                 m.player_life.previous = c.life;
                 c.life = m.player_life.maximum;
+                c.wound.heal(false);
                 m.player_life.current = c.life;
                 self.substitution.task = false;
                 self.weapons.event(Event::Weapon(true), c, &mut self.model);

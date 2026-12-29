@@ -54,7 +54,7 @@ pub struct Partner {
 
 #[derive(serde::Deserialize)]
 pub(crate) struct PartnerSnapshot {
-    player: Player,
+    pub(crate) player: Player,
     camera: Camera,
     quake: Quake,
     fog: FogState,

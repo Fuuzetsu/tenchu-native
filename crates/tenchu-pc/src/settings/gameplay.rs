@@ -67,6 +67,17 @@ pub fn current(settings: &Settings, debug: &Debug) -> Option<usize> {
     current_for(Runtime::Gaisen, settings, debug)
 }
 
+pub(crate) fn kurenai_bleeding(
+    settings: &Settings,
+    debug: &Debug,
+) -> tenchu_core::game::bleeding::Settings {
+    if debug.kurenai.seeded {
+        debug.kurenai.bleeding
+    } else {
+        settings.kurenai_bleeding
+    }
+}
+
 pub(crate) fn kurenai_options(
     settings: &Settings,
     debug: &Debug,
@@ -123,6 +134,7 @@ pub fn current_for(runtime: Runtime, settings: &Settings, debug: &Debug) -> Opti
             Runtime::Kurenai => {
                 let opts = kurenai_options(settings, debug);
                 opts.keep_active == p.active
+                    && !kurenai_bleeding(settings, debug).enabled
                     && !opts.damage_escalation.enabled()
                     && !opts.strict_corpse_sight
                     && !opts.quick_shuriken_dodge

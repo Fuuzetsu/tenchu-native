@@ -300,6 +300,13 @@ impl Mission {
                 };
                 c.life -= loss;
                 if player {
+                    if c.life >= 1.
+                        && loss > 0.
+                        && cause.owner != Some(c.id)
+                        && let Some(source) = source
+                    {
+                        c.wound.hit(source.category);
+                    }
                     self.score.player_damage();
                 } else if owned {
                     self.score.enemy_hits = self.score.enemy_hits.wrapping_add(1);
@@ -314,6 +321,7 @@ impl Mission {
                 self.enemy_control |= 0x10;
             }
             if player {
+                c.wound.heal(false);
                 c.action_flags2 |= 0x800000;
             } else {
                 c.behavior_state = 1;

@@ -39,6 +39,7 @@ pub mod streaming;
 pub mod tutorial;
 pub mod wind;
 pub mod world;
+pub mod wounds;
 
 #[cfg(test)]
 mod fixtures;

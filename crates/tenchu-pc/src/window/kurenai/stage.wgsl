@@ -90,6 +90,42 @@ fn material_pixel(uv: vec2f) -> vec4f {
     return vec4f(vec3f(rgb) / 255., 0.);
 }
 
+@fragment fn water_mask(in: Output) -> @location(0) vec4f {
+    let alpha = textureSample(image, image_sampler, in.uv).a * in.color.a;
+    if alpha < in.cutoff { discard; }
+    return vec4f(f32(u32(round(alpha * 128.)) | 128u) / 255.);
+}
+
+fn water_sample(uv: vec2f) -> vec4f {
+    let size = view.viewport.zw;
+    let pixel = view.viewport.xy + clamp(uv * size, vec2(0.5), size - 0.5);
+    let at = pixel / vec2f(textureDimensions(image));
+    let color = textureSampleLevel(image, image_sampler, at, 0.);
+    let alpha = textureSampleLevel(previous, image_sampler, at, 0.).r;
+    return vec4f(color.rgb, alpha);
+}
+
+@fragment fn ripples(in: Output) -> @location(0) vec4f {
+    // The horizontal line's ALPHA FIX=128 overwrites the original
+    // sprite where sampled framebuffer alpha passes GEQUAL 128.
+    var color = water_sample(in.uv);
+    if color.a < 0.5 {
+        let ratio = (in.clip.xy - 0.5) / (in.color.xy - 0.5);
+        let pixel = vec2(0., 0.5) + ratio * vec2(511.5, 223.);
+        color = water_sample(pixel / vec2(512., 224.));
+        if color.a < 0.5 { discard; }
+    }
+    return vec4f(color.rgb, 1.);
+}
+
+@fragment fn water_composite(in: Output) -> @location(0) vec4f {
+    if textureLoad(previous, vec2i(in.clip.xy), 0).r == 0. { discard; }
+    // The final sprite runs between the centers of the two outer texels.
+    let size = vec2f(textureDimensions(image));
+    let uv = (in.uv * (size - 1.) + 0.5) / size;
+    return textureSampleLevel(image, image_sampler, uv, 0.);
+}
+
 fn full_vertex(index: u32, depth: f32) -> Output {
     let points = array(vec2(-1.,-1.), vec2(3.,-1.), vec2(-1.,3.));
     let position = points[index];

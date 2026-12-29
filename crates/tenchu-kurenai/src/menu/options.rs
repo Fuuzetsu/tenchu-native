@@ -263,6 +263,7 @@ impl Options {
         let layer = self.petals.as_ref()?.layer()?;
         Some(Preview {
             projection: option_view(),
+            water: &[],
             actors: Vec::new(),
             behind: if self.page == Page::Bright { 0 } else { 2 },
             light: None,

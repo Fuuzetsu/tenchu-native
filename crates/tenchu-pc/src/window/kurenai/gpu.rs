@@ -19,6 +19,7 @@ pub(super) enum Mode {
     RgbOpaque,
     RgbAlpha,
     RgbAdd,
+    WaterMask,
     Effect,
     EffectAdd,
     EffectSubtract,
@@ -36,7 +37,9 @@ pub(super) enum Mode {
     Masked,
     TextureCopy,
     TextureAdd,
+    Ripples,
     Shadow,
+    WaterComposite,
     ScreenEffect,
     Copy,
     Reduce,
@@ -52,6 +55,9 @@ impl Mode {
         let (src_factor, dst_factor, operation) = match self {
             Self::Opaque
             | Self::RgbOpaque
+            | Self::WaterMask
+            | Self::Ripples
+            | Self::WaterComposite
             | Self::TextureCopy
             | Self::Flat
             | Self::Mask
@@ -116,7 +122,25 @@ pub(super) const SCREEN: Uniforms = {
     view
 };
 
+pub(super) struct Surface {
+    pub batches: Range<usize>,
+    pub lines: Range<u32>,
+}
+
+pub(super) struct Water<'a> {
+    pub mesh: &'a Mesh,
+    pub rows: &'a Mesh,
+    pub surfaces: &'a [Surface],
+    pub size: [u32; 2],
+}
+
+impl Water<'_> {
+    pub const STAGE: [u32; 2] = [128, 112];
+    pub const MONZEN: [u32; 2] = [256, 224];
+}
+
 pub(super) struct Frame<'a> {
+    pub water: Option<Water<'a>>,
     pub materials: Option<&'a super::materials::Materials>,
     pub effect: ScreenEffect,
     pub target: &'a w::Texture,
@@ -167,6 +191,7 @@ struct Targets {
     accumulation: w::TextureView,
     mask: w::BindGroup,
     screen: Option<ImageTarget>,
+    water: Option<ImageTarget>,
     scratch: Option<ImageTarget>,
     reduced: [Option<ImageTarget>; 3],
 }
@@ -186,7 +211,7 @@ pub(crate) struct Gpu {
     clamped: w::BindGroup,
     images: w::BindGroupLayout,
     textures: Vec<w::BindGroup>,
-    pipelines: [w::RenderPipeline; 39],
+    pipelines: [w::RenderPipeline; 42],
     targets: Option<Targets>,
 }
 
@@ -305,6 +330,7 @@ impl Gpu {
             Mode::RgbOpaque,
             Mode::RgbAlpha,
             Mode::RgbAdd,
+            Mode::WaterMask,
             Mode::Effect,
             Mode::EffectAdd,
             Mode::EffectSubtract,
@@ -322,7 +348,9 @@ impl Gpu {
             Mode::Masked,
             Mode::TextureCopy,
             Mode::TextureAdd,
+            Mode::Ripples,
             Mode::Shadow,
+            Mode::WaterComposite,
             Mode::ScreenEffect,
             Mode::Copy,
             Mode::Reduce,
@@ -341,6 +369,11 @@ impl Gpu {
             );
             let volume = matches!(mode, Mode::VolumeAdd | Mode::VolumeSubtract);
             let texture = matches!(mode, Mode::TextureCopy | Mode::TextureAdd);
+            let depth = !texture && !matches!(mode, Mode::Reduce | Mode::Ripples);
+            let feedback_texture = matches!(
+                mode,
+                Mode::ScreenEffect | Mode::WaterComposite | Mode::Ripples
+            );
             let full = mode as usize >= Mode::Shadow as usize;
             let vertex = if matches!(mode, Mode::FarDefocus | Mode::NearDefocus) {
                 "defocus_band"
@@ -350,7 +383,7 @@ impl Gpu {
                 "far_focus"
             } else if full {
                 "full_screen"
-            } else if texture {
+            } else if texture || mode == Mode::Ripples {
                 "material_sprite"
             } else if overlay {
                 "screen"
@@ -362,6 +395,9 @@ impl Gpu {
             let fragment = match mode {
                 Mode::TextureCopy => "material_copy",
                 Mode::TextureAdd => "material_add",
+                Mode::WaterMask => "water_mask",
+                Mode::Ripples => "ripples",
+                Mode::WaterComposite => "water_composite",
                 Mode::Shadow => "shadow",
                 Mode::ScreenEffect => "screen_effect",
                 Mode::Copy => "copy_frame",
@@ -390,11 +426,7 @@ impl Gpu {
             }];
             device.create_render_pipeline(&w::RenderPipelineDescriptor {
                 label: Some("Kurenai textured triangles"),
-                layout: Some(if mode == Mode::ScreenEffect {
-                    &feedback
-                } else {
-                    &layout
-                }),
+                layout: Some(if feedback_texture { &feedback } else { &layout }),
                 vertex: w::VertexState {
                     module: &shader,
                     entry_point: Some(vertex),
@@ -405,7 +437,7 @@ impl Gpu {
                     module: &shader,
                     entry_point: Some(fragment),
                     targets: &[Some(w::ColorTargetState {
-                        format: if volume {
+                        format: if volume || mode == Mode::WaterMask {
                             w::TextureFormat::R8Unorm
                         } else if texture {
                             w::TextureFormat::Rgba8Unorm
@@ -426,11 +458,11 @@ impl Gpu {
                     cull_mode: (mode == Mode::Weapon).then_some(w::Face::Back),
                     ..Default::default()
                 },
-                depth_stencil: (!texture && mode != Mode::Reduce).then_some(w::DepthStencilState {
+                depth_stencil: depth.then_some(w::DepthStencilState {
                     format: w::TextureFormat::Depth32Float,
                     depth_write_enabled: !overlay
                         && !projected
-                        && mode != Mode::Fringe
+                        && !matches!(mode, Mode::Fringe | Mode::WaterMask)
                         && !framebuffer
                         && !rgb,
                     depth_compare: if matches!(mode, Mode::NearFocus | Mode::NearDefocus) {
@@ -577,6 +609,7 @@ impl Gpu {
         self.layers(
             Frame {
                 materials: None,
+                water: None,
                 effect: ScreenEffect::default(),
                 target,
                 view,
@@ -585,7 +618,7 @@ impl Gpu {
             },
             None,
             draw,
-            |_, _, _| {},
+            |_, _, _, _| {},
             |_, _| {},
         );
     }
@@ -630,6 +663,7 @@ impl Gpu {
             mask,
             history: None,
             screen: None,
+            water: None,
             scratch: None,
             reduced: Default::default(),
         }
@@ -741,6 +775,69 @@ impl Gpu {
         pass
     }
 
+    fn frame_water<'a>(
+        &self,
+        encoder: &'a mut w::CommandEncoder,
+        frame: &Frame,
+        water: &Water,
+        surface: &Surface,
+    ) -> w::RenderPass<'a> {
+        let targets = self.targets.as_ref().unwrap();
+        let screen = targets.screen.as_ref().unwrap();
+        let ripples = targets.water.as_ref().unwrap();
+        let depth = w::Operations {
+            load: w::LoadOp::Load,
+            store: w::StoreOp::Store,
+        };
+
+        // AlphaIsZero and FBA_1 mark fragments that survived the model's
+        // GS TEST. Use the shadow-count plane after shadow compositing to
+        // retain that bit without changing the destination alpha channel.
+        let mut mask = self.pass(
+            encoder,
+            frame,
+            &targets.accumulation,
+            w::LoadOp::Clear(w::Color::TRANSPARENT),
+            depth,
+        );
+        water.mesh.bind(&mut mask);
+        mask.set_pipeline(&self.pipelines[Mode::WaterMask as usize]);
+        for batch in &water.mesh.batches[surface.batches.clone()] {
+            mask.set_bind_group(
+                0,
+                if batch.clamp {
+                    &self.clamped
+                } else {
+                    &self.global
+                },
+                &[],
+            );
+            mask.set_bind_group(1, &self.textures[batch.image], &[]);
+            mask.draw_indexed(batch.indices.clone(), 0, 0..1);
+        }
+        drop(mask);
+        let mut model = self.pass(encoder, frame, &screen.view, w::LoadOp::Load, depth);
+        water.mesh.bind(&mut model);
+        self.batch(&mut model, water.mesh, surface.batches.clone());
+        drop(model);
+
+        // Both the initial downsample and its jittered line replacement
+        // use TEST AREF=128 against the framebuffer texture.
+        let mut lines = self.color_pass(encoder, ripples);
+        water.rows.bind(&mut lines);
+        lines.set_pipeline(&self.pipelines[Mode::Ripples as usize]);
+        lines.set_bind_group(1, &screen.image, &[]);
+        lines.set_bind_group(2, &targets.mask, &[]);
+        lines.draw_indexed(surface.lines.clone(), 0, 0..1);
+        drop(lines);
+        let mut composite = self.pass(encoder, frame, &screen.view, w::LoadOp::Load, depth);
+        composite.set_pipeline(&self.pipelines[Mode::WaterComposite as usize]);
+        composite.set_bind_group(1, &ripples.image, &[]);
+        composite.set_bind_group(2, &targets.mask, &[]);
+        composite.draw(0..3, 0..1);
+        composite
+    }
+
     fn defocus(
         &self,
         encoder: &mut w::CommandEncoder,
@@ -798,7 +895,7 @@ impl Gpu {
         frame: Frame,
         volumes: Option<&Mesh>,
         scene: impl FnOnce(&Self, &mut w::RenderPass<'_>) -> T,
-        foreground: impl FnOnce(&Self, &mut w::RenderPass<'_>, T),
+        mut foreground: impl FnMut(&Self, &mut w::RenderPass<'_>, &mut T, usize),
         overlay: impl FnOnce(&Self, &mut w::RenderPass<'_>),
     ) {
         let start = self.profile.as_ref().map(|_| std::time::Instant::now());
@@ -813,7 +910,8 @@ impl Gpu {
         let effect = frame.effect;
         let defocus = effect.defocus.iter().any(|&z| z > 0.);
         let focus = defocus || effect.focus.iter().any(Option::is_some);
-        let filtered = effect.time.is_some()
+        let filtered = frame.water.is_some()
+            || effect.time.is_some()
             || effect.negate
             || effect.zoom_alpha != 0
             || focus
@@ -838,6 +936,24 @@ impl Gpu {
             .history
             .as_ref()
             .is_some_and(|h| h.continuous);
+        if let Some(water) = &frame.water {
+            let [width, height] = water.size;
+            let size = w::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            };
+            if self
+                .targets
+                .as_ref()
+                .unwrap()
+                .water
+                .as_ref()
+                .is_none_or(|image| image.texture.size() != size)
+            {
+                self.targets.as_mut().unwrap().water = Some(self.screen_target(size));
+            }
+        }
         if filtered {
             if self.targets.as_ref().unwrap().screen.is_none() {
                 let screen = self.screen_target(size);
@@ -910,14 +1026,14 @@ impl Gpu {
             },
             w::Operations {
                 load: w::LoadOp::Clear(0.),
-                store: if volumes.is_some() || focus {
+                store: if volumes.is_some() || focus || frame.water.is_some() {
                     w::StoreOp::Store
                 } else {
                     w::StoreOp::Discard
                 },
             },
         );
-        let remaining = scene(self, &mut pass);
+        let mut remaining = scene(self, &mut pass);
         if let Some(mesh) = volumes {
             drop(pass);
             let mut accumulation = self.pass(
@@ -940,7 +1056,7 @@ impl Gpu {
                 w::LoadOp::Load,
                 w::Operations {
                     load: w::LoadOp::Load,
-                    store: if focus {
+                    store: if focus || frame.water.is_some() {
                         w::StoreOp::Store
                     } else {
                         w::StoreOp::Discard
@@ -951,7 +1067,18 @@ impl Gpu {
             pass.set_bind_group(1, &targets.mask, &[]);
             pass.draw(0..3, 0..1);
         }
-        foreground(self, &mut pass, remaining);
+        // Submit each wet model at its own position in the display list,
+        // with the geometry on either side kept in its original order.
+        let mut part = 0;
+        if let Some(water) = &frame.water {
+            for surface in water.surfaces {
+                foreground(self, &mut pass, &mut remaining, part);
+                drop(pass);
+                pass = self.frame_water(&mut encoder, &frame, water, surface);
+                part += 1;
+            }
+        }
+        foreground(self, &mut pass, &mut remaining, part);
         if let Some(screen) = screen {
             drop(pass);
             if defocus {

@@ -94,3 +94,294 @@ fn kurenai_background_alpha_write_masks_and_clamp() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a graphics adapter"]
+fn kurenai_water_uses_both_masks_and_preserves_depth() -> Result<()> {
+    let mut gpu = pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .unwrap();
+        Gpu::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+    })?;
+    let target = gpu.capture_target([192, 112]);
+    let texture = gpu.upload(&[Image {
+        size: [6, 1],
+        rgba: [0, 255, 255, 255, 255, 255]
+            .into_iter()
+            .flat_map(|a| [255, 255, 255, a])
+            .collect(),
+    }]);
+    let mut view = gpu::SCREEN;
+    view[..4].copy_from_slice(&glam::Mat4::IDENTITY.to_cols_array_2d());
+    view[5][1] = 1.;
+    let mut mesh = Mesh::default();
+    let mut near = quad(0.9, 0., [0, 255, 0]);
+    for v in &mut near.vertices {
+        v.position[0] = v.position[0].max(0.5);
+    }
+    mesh.scenery_batch(0, &near, 0x44, Vec3::ZERO, true);
+    let mut top = quad(0.7, 1., [255, 0, 0]);
+    let mut bottom = quad(0.7, 0., [0, 0, 255]);
+    for v in &mut top.vertices {
+        v.position[1] = v.position[1].max(0.);
+    }
+    top.texture = Some(0);
+    bottom.texture = Some(0);
+    mesh.scenery_batch(texture, &top, 0x44, Vec3::ZERO, true);
+    mesh.scenery_batch(texture, &bottom, 0x44, Vec3::ZERO, true);
+    mesh.scenery_batch(0, &quad(0.6, 1., [72, 81, 36]), 0x44, Vec3::ZERO, true);
+
+    let rows: Vec<_> = (0..112)
+        .map(|i| {
+            let y = if i < 56 { 168. } else { 56. };
+            tenchu_kurenai::scenery::WaterRow {
+                uv: [[0., y], [512., y]],
+            }
+        })
+        .collect();
+    let surface = gpu::Surface {
+        batches: 1..3,
+        lines: mesh.water_rows(&rows, gpu::Water::STAGE),
+    };
+    mesh.upload(&gpu);
+    gpu.draw(&target, &view, [0., 0., 64., 112.], true, |gpu, pass| {
+        mesh.bind(pass);
+        gpu.batch(pass, &mesh, 3..4);
+    });
+    gpu.layers(
+        gpu::Frame {
+            water: Some(gpu::Water {
+                mesh: &mesh,
+                rows: &mesh,
+                surfaces: &[surface],
+                size: gpu::Water::STAGE,
+            }),
+            materials: None,
+            effect: Default::default(),
+            view: &view,
+            target: &target,
+            rect: [64., 0., 128., 112.],
+            clear: false,
+        },
+        None,
+        |gpu, pass| {
+            mesh.bind(pass);
+            gpu.batch(pass, &mesh, 0..1);
+        },
+        |gpu, pass, _, part| {
+            if part == 1 {
+                mesh.bind(pass);
+                gpu.batch(pass, &mesh, 3..4);
+            }
+        },
+        |_, _| {},
+    );
+    let pixels = crate::capture::read_pixels(&gpu.device, &gpu.queue, &target)?;
+    let at = |x: usize, y: usize| {
+        let offset = (x + y * 192) * 4;
+        &pixels[offset..offset + 3]
+    };
+    // Untouched partner, alpha-rejected hole, two displaced source rows.
+    assert_eq!(at(32, 25), [72, 81, 36]);
+    assert_eq!(at(72, 25), [72, 81, 36]);
+    assert_eq!(at(124, 25), [0, 0, 255]);
+    assert_eq!(at(124, 90), [255, 0, 0]);
+    // The near green object is dry. The top-right jitter sample hits it
+    // and fails AREF=128, leaving the unperturbed red sample intact.
+    assert_eq!(at(180, 90), [0, 255, 0]);
+    assert_eq!(at(180, 25), [255, 0, 0]);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_water_and_monzen() -> Result<()> {
+    use tenchu_kurenai::{mission::GameMode, player::View, results::Results};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut graphics = pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .unwrap();
+        Graphics::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+    })?;
+    let target = graphics.gpu.capture_target([320, 240]);
+    let pixels = |graphics: &Graphics| {
+        crate::capture::read_pixels(&graphics.gpu.device, &graphics.gpu.queue, &target)
+    };
+    let changed = |a: &[u8], b: &[u8]| {
+        a.chunks_exact(4)
+            .zip(b.chunks_exact(4))
+            .filter(|(a, b)| a[..3] != b[..3])
+            .count()
+    };
+    let review = |graphics: &Graphics, tag: &str| -> Result<()> {
+        if let Some(path) = std::env::var_os("TENCHU_MODEL_REVIEW") {
+            crate::capture::read_image(
+                &graphics.gpu.device,
+                &graphics.gpu.queue,
+                &target,
+                &Path::new(&path).join(format!("kurenai-water-{tag}.png")),
+            )?;
+        }
+        Ok(())
+    };
+    let mut save = Save::default();
+    let mut wet = Vec::new();
+    for episode in [0, 22] {
+        let loadout = save.loadout(Hero::Ayame);
+        let mut world = loadout.load_world(&assets, 0, Mission::new(episode, 1), &save)?;
+        world.story = None;
+        world.mission.mode = GameMode::Preview;
+        world.mission.game.hidden = false;
+        world.mission.game.cutscene_status = 0;
+        world.mission.game.fade.alpha = 0.;
+        let scene = assets.scenery(&world.stage)?;
+        for chunk in &scene.chunks {
+            if chunk.flags & 0x8000_0000 == 0 {
+                continue;
+            }
+            assert!(chunk.late());
+            assert_eq!(chunk.batches.len(), 1);
+            let face = &chunk.batches[0];
+            wet.push((episode, chunk.file, chunk.model, face.indices.len() / 3));
+            // Look down onto the largest triangle of each mapped wet
+            // surface. Use an isolated slot with the preview mask.
+            let [a, b, c] = face
+                .indices
+                .chunks_exact(3)
+                .map(|tri| {
+                    std::array::from_fn(|i| Vec3::from(face.vertices[tri[i] as usize].position))
+                })
+                .max_by_key(|&[a, b, c]| (b - a).cross(c - a).length_squared().to_bits())
+                .unwrap();
+            let aim = (a + b + c) / 3.;
+            let radius = (a - b).length().max(200.);
+            graphics.options.camera = Some(View {
+                eye: aim + Vec3::new(0., -0.65, -0.25) * radius,
+                target: aim,
+                ..Default::default()
+            });
+            graphics.options.focal = 360.;
+            let entry = scene
+                .layout
+                .entries(chunk.file)
+                .iter()
+                .find(|m| m.model == chunk.model)
+                .unwrap();
+            let stream = &mut world.streaming;
+            stream.resident = Default::default();
+            stream.resident.install(entry);
+            stream.animations.install(entry);
+            let mut random = world.mission.random;
+            stream
+                .animations
+                .tick(&stream.layout, &stream.resident, u32::MAX, false, |n| {
+                    random.integer(n, 7)
+                });
+            assert_eq!(stream.animations.water(chunk.model).len(), 112);
+            let rng = world.mission.random;
+            graphics.draw(&assets, &world, &target)?;
+            let with = pixels(&graphics)?;
+            review(&graphics, &format!("{episode}-{}-on", chunk.file))?;
+            graphics.draw(&assets, &world, &target)?;
+            assert_eq!(changed(&with, &pixels(&graphics)?), 0);
+            assert_eq!(rng, world.mission.random);
+            let stream = &mut world.streaming;
+            stream.animations.tick(
+                &stream.layout,
+                &stream.resident,
+                0,
+                true,
+                |_| unreachable!(),
+            );
+            graphics.draw(&assets, &world, &target)?;
+            let without = pixels(&graphics)?;
+            review(&graphics, &format!("{episode}-{}-off", chunk.file))?;
+            let count = changed(&with, &without);
+            assert!(count > 100, "{wet:?} -> {count} changed pixels");
+        }
+    }
+    assert_eq!(
+        wet,
+        [
+            (0, 0, 8, 133),
+            (0, 3, 9, 105),
+            (0, 5, 11, 84),
+            (0, 7, 9, 243),
+            (22, 0, 8, 292)
+        ]
+    );
+    let loadout = save.loadout(Hero::Ayame);
+    let mut world = loadout.load_world(&assets, 0, Mission::new(0, 2), &save)?;
+    world.mission.mode = GameMode::AllMissions;
+    world.mission.game.next_episode = Some(1);
+    world.mission.score.secret = -450;
+    world.mission.score.scrolls[2] = 1;
+    let mut result = Results::new(&mut world, 0, loadout, &mut save)?;
+    assert_eq!(result.score.rank(), 0);
+    let art = assets.menu_art(result.screen(0))?;
+    let tables = assets.save_tables()?;
+    for _ in 0..800 {
+        result.tick(&mut save, &tables, &art, &Default::default(), &mut || 7)?;
+        if result.panel.awaiting_input() {
+            break;
+        }
+    }
+    let preview = result.preview().unwrap();
+    assert_eq!(preview.water.len(), 224);
+    let rng = result.random;
+    let render = |graphics: &mut Graphics, water: bool| -> Result<_> {
+        let mut preview = result.preview().unwrap();
+        if !water {
+            preview.water = &[];
+        }
+        graphics.menu(
+            &art,
+            &result.draw(&art),
+            &result.fade,
+            Some(preview),
+            &target,
+        )?;
+        pixels(graphics)
+    };
+    let still = render(&mut graphics, false)?;
+    review(&graphics, "monzen-off")?;
+    let warped = render(&mut graphics, true)?;
+    review(&graphics, "monzen-on")?;
+    let count = changed(&still, &warped);
+    assert!(count > 100, "{count} changed Monzen pixels");
+    assert_eq!(changed(&warped, &render(&mut graphics, true)?), 0);
+    assert_eq!(result.random, rng);
+    let old = preview.water.to_vec();
+    // Isolate the display-list clients of the random stream. The
+    // background's first row precedes the character attachment update.
+    result.panel.effects.clear();
+    let mut calls = 0;
+    result.tick(&mut save, &tables, &art, &Default::default(), &mut || {
+        calls += 1;
+        7
+    })?;
+    let next = result.preview().unwrap().water;
+    assert_ne!(next, old);
+    let mut expected = rng;
+    // Four weapon highlights, two Y samples at row zero, then two low edge repairs.
+    for _ in 0..8 {
+        expected.draw(7);
+    }
+    let u = [
+        expected.integer(7 << 4, 7),
+        0x1ff8 - expected.integer(7 << 4, 7),
+    ];
+    assert_eq!(next[0].uv, u.map(|x| [x as f32 / 16., 1.]));
+    let repairs = next
+        .iter()
+        .flat_map(|r| r.uv)
+        .filter(|uv| uv[1] == 1.)
+        .count();
+    assert_eq!(calls, 4 + 4 * 224 + repairs + 1);
+    Ok(())
+}

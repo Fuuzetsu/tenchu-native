@@ -115,6 +115,37 @@ impl Mesh {
         (mesh, ranges, materials)
     }
 
+    /// One horizontal textured line per accumulation-buffer scanline.
+    /// Submit as single-pixel strips to avoid line rasterization differences.
+    pub fn water_rows(
+        &mut self,
+        rows: &[tenchu_kurenai::scenery::WaterRow],
+        size: [u32; 2],
+    ) -> Range<u32> {
+        debug_assert_eq!(rows.len(), size[1] as usize);
+        let [w, h] = size.map(|n| n as f32);
+        let start = self.indices.len() as u32;
+        for (row, line) in rows.iter().enumerate() {
+            let first = self.vertices.len() as u32;
+            for i in 0..4 {
+                // GS line samples start at X=0, GPU strips at X=0.5.
+                let [u, v] = std::array::from_fn(|j| {
+                    line.uv[i & 1][j] - (line.uv[1][j] - line.uv[0][j]) * (0.5 / w)
+                });
+                let y = 1. - 2. * (row + (i >> 1)) as f32 / rows.len() as f32;
+                self.vertices.push(Vertex {
+                    position: [[-1., 1.][i & 1], y, 0., 1.],
+                    uv: [u / 512., v / 224.],
+                    color: [w, h, 0., 0.],
+                    cutoff: 0.,
+                });
+            }
+            self.indices.extend([0, 1, 2, 2, 1, 3].map(|i| first + i));
+        }
+        self.screen_boundary();
+        start..self.indices.len() as u32
+    }
+
     pub fn scenery_batch(
         &mut self,
         base: usize,

@@ -78,6 +78,7 @@ impl Players {
         Some(Preview {
             projection,
             actors: vec![self.models.as_ref()?[self.selected].preview()],
+            water: &[],
             behind: 0,
             layers: self.effects.as_ref()?.layers(),
             light: projection.project(LIGHT),

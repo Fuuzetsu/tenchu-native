@@ -28,6 +28,8 @@ pub struct PreviewActor<'a> {
 pub struct Preview<'a> {
     pub projection: Projection,
     pub actors: Vec<PreviewActor<'a>>,
+    /// Monzen's first backdrop carries the frame-water flag.
+    pub water: &'a [crate::scenery::WaterRow],
     pub behind: usize,
     pub(crate) light: Option<glam::Vec4>,
     pub(crate) layers: Vec<render::menu::Layer<'a>>,

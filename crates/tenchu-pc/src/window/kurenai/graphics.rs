@@ -275,10 +275,12 @@ impl Graphics {
             .split_at_checked(behind)
             .ok_or("Missing Kurenai preview layers")?;
         draw(&mut self.frame, &pages.pages, back)?;
+        let mut water = None;
         if let Some(preview) = preview {
             let view = preview.projection;
             uniforms[..4].copy_from_slice(&Aspect::Original.clip(view.matrix));
-            for layer in &art.backdrops {
+            for (i, layer) in art.backdrops.iter().enumerate() {
+                let start = self.frame.batches.len();
                 let offset = if layer.follow_eye {
                     view.eye
                 } else {
@@ -287,6 +289,12 @@ impl Graphics {
                 for batch in &layer.batches {
                     self.frame
                         .scenery_batch(pages.base, batch, 0x44, offset, true);
+                }
+                if i == 0 && !preview.water.is_empty() {
+                    water = Some(gpu::Surface {
+                        batches: start..self.frame.batches.len(),
+                        lines: self.frame.water_rows(preview.water, gpu::Water::MONZEN),
+                    });
                 }
             }
             for actor in &preview.actors {
@@ -316,15 +324,46 @@ impl Graphics {
         draw(&mut self.frame, &pages.pages, front)?;
         fade(&mut self.frame, transition);
         self.frame.upload(&self.gpu);
-        self.gpu.draw(
-            target,
-            &uniforms,
-            Aspect::Original.viewport([target.width() as f32, target.height() as f32], 0, 1),
-            true,
-            |gpu, pass| {
-                self.frame.bind(pass);
-                gpu.batch(pass, &self.frame, 0..self.frame.batches.len());
+        self.gpu.layers(
+            gpu::Frame {
+                water: water.as_ref().map(|surface| gpu::Water {
+                    mesh: &self.frame,
+                    rows: &self.frame,
+                    surfaces: std::slice::from_ref(surface),
+                    size: gpu::Water::MONZEN,
+                }),
+                materials: None,
+                effect: Default::default(),
+                target,
+                view: &uniforms,
+                rect: Aspect::Original.viewport(
+                    [target.width() as f32, target.height() as f32],
+                    0,
+                    1,
+                ),
+                clear: true,
             },
+            None,
+            |gpu, pass| {
+                let end = water
+                    .as_ref()
+                    .map_or(self.frame.batches.len(), |s| s.batches.start);
+                self.frame.bind(pass);
+                gpu.batch(pass, &self.frame, 0..end);
+            },
+            |gpu, pass, _, part| {
+                if part == 1
+                    && let Some(surface) = &water
+                {
+                    self.frame.bind(pass);
+                    gpu.batch(
+                        pass,
+                        &self.frame,
+                        surface.batches.end..self.frame.batches.len(),
+                    );
+                }
+            },
+            |_, _| {},
         );
         Ok(())
     }
@@ -555,6 +594,19 @@ impl Graphics {
             &mut self.frame,
             tenchu_kurenai::messages::overlay(world, &stage.messages, ui.pause, ui.subtitles),
         );
+        let mut surfaces = Vec::new();
+        if draw_scene {
+            for &i in &visible {
+                let model = &stage.scene.chunks[i];
+                let rows = world.streaming.animations.water(model.model);
+                if model.flags & 0x8000_0000 != 0 && !rows.is_empty() {
+                    surfaces.push(gpu::Surface {
+                        batches: stage.chunks[i].clone(),
+                        lines: self.frame.water_rows(rows, gpu::Water::STAGE),
+                    });
+                }
+            }
+        }
         self.frame.upload(&self.gpu);
         let stealth = world
             .partner
@@ -613,6 +665,12 @@ impl Graphics {
         };
         self.gpu.layers(
             gpu::Frame {
+                water: (!surfaces.is_empty()).then_some(gpu::Water {
+                    mesh: &stage.stage,
+                    rows: &self.frame,
+                    surfaces: &surfaces,
+                    size: gpu::Water::STAGE,
+                }),
                 materials: draw_scene.then_some(&stage.materials),
                 effect,
                 target,
@@ -639,12 +697,20 @@ impl Graphics {
                 }
                 visible
             },
-            |gpu, pass, visible| {
+            |gpu, pass, visible, part| {
                 if draw_scene {
-                    self.frame.bind(pass);
-                    gpu.batch(pass, &self.frame, effects..wires);
+                    if part == 0 {
+                        self.frame.bind(pass);
+                        gpu.batch(pass, &self.frame, effects..wires);
+                    }
                     stage.stage.bind(pass);
-                    for i in visible {
+                    for i in visible.by_ref() {
+                        if surfaces
+                            .get(part)
+                            .is_some_and(|s| s.batches == stage.chunks[i])
+                        {
+                            return;
+                        }
                         gpu.batch(pass, &stage.stage, stage.chunks[i].clone());
                     }
                 }
@@ -760,6 +826,7 @@ mod tests {
         let mut draw = |effect| {
             gpu.layers(
                 gpu::Frame {
+                    water: None,
                     materials: None,
                     target: &target,
                     view: &view,
@@ -772,7 +839,7 @@ mod tests {
                     mesh.bind(pass);
                     gpu.batch(pass, &mesh, 0..mesh.batches.len());
                 },
-                |_, _, _| {},
+                |_, _, _, _| {},
                 |_, _| {},
             );
             crate::capture::read_pixels(&gpu.device, &gpu.queue, &target).unwrap()
@@ -836,6 +903,7 @@ mod tests {
         {
             gpu.layers(
                 gpu::Frame {
+                    water: None,
                     materials: None,
                     target: &target,
                     view: &gpu::SCREEN,
@@ -848,7 +916,7 @@ mod tests {
                     mesh.bind(pass);
                     gpu.batch(pass, &mesh, 0..2);
                 },
-                |_, _, _| {},
+                |_, _, _, _| {},
                 |gpu, pass| {
                     mesh.bind(pass);
                     gpu.batch(pass, &mesh, 2..3);
@@ -871,6 +939,7 @@ mod tests {
             for slot in 0..2 {
                 gpu.layers(
                     gpu::Frame {
+                        water: None,
                         materials: None,
                         target: &target,
                         view: &gpu::SCREEN,
@@ -896,7 +965,7 @@ mod tests {
                             gpu.batch(pass, &mesh, slot..slot + 1);
                         }
                     },
-                    |_, _, _| {},
+                    |_, _, _, _| {},
                     |_, _| {},
                 );
             }

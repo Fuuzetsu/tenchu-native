@@ -1,5 +1,21 @@
 # Source provenance
 
+## Kurenai frame water (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03
+src/model/{background_display,background_initialize,background_water,
+background_water_parameters,skin_pass_packets,list_insert}.c,
+src/graphics/{framebuffer_texture,accumulation_texture,framebuffer_write,
+textured_primitives}.c and src/menu/{result_monzen,result_monzen_data}.c.
+AlphaIsZero and FBA mark the visible water geometry. The initial sprite
+and randomized scanlines test sampled framebuffer alpha before the final
+sprite tests destination alpha. The PC renderer stores that alpha in the
+shadow-count plane after shadow compositing. It samples only the current
+viewport, preserving the stage’s 128 × 112 and Monzen’s 256 × 224
+accumulation dimensions. Both use the portable frame_water packet rows.
+Monzen requests the two backdrops at sort key zero before the skins.
+Its first backdrop consumes random samples once per visible game tick.
+
 ## Kurenai Story re-entry and gallery timing (2026-12-30)
 
 tenchu-kurenai-decomp 8ba3a03 src/process/{selection,narration}.c

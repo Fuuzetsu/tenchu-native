@@ -52,7 +52,7 @@ impl Item {
             }
             if matches!(
                 self.code,
-                0x2717 | 0x271b | 0x276b | 0x2747 | 0x276f | 0x2771
+                0x2717 | 0x271b | 0x2747 | 0x276b..=0x276f | 0x2771
             ) {
                 if self.code != 0x276b {
                     self.body.flags |= 0x8000;

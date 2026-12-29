@@ -1,6 +1,7 @@
 mod battle;
 mod boss;
 mod bs02;
+mod bs05;
 mod defense;
 mod grab;
 mod idle;

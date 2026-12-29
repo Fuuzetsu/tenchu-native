@@ -62,21 +62,20 @@ impl Item {
             ItemResponse::Reflect(owner) | ItemResponse::Deflect(owner)
                 if matches!(
                     self.code,
-                    0x2713 | 0x2768 | 0x2769 | 0x276a | 0x2770
+                    0x2768
                         ..=0x2772
+                            | 0x2713
                             | 0x2717
                             | 0x271b
                             | 0x272f
-                            | 0x276b
                             | 0x2742
+                            | 0x2747
                             | 0x274d
                             | 0x2765
-                            | 0x2747
-                            | 0x276f
                 ) =>
             {
                 self.owner = Some(owner);
-                self.state = if matches!(self.code, 0x2742 | 0x2747 | 0x2772)
+                self.state = if matches!(self.code, 0x2742 | 0x2747 | 0x276e | 0x2772)
                     || matches!(response, ItemResponse::Reflect(_))
                 {
                     if self.code == 0x272f {

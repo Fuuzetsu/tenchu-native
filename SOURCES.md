@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai BS05 bowgun (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/character/{action_tables,
+boss_attacks,boss_special,bs05_bowgun}.c, src/item/{bowgun,
+spread_bowgun,spread_projectiles,held,enemy_weapons,definitions,
+target_move}.c and include/spread_flight.h. The back step latches
+the next attack from the second boss's life. Straight and aimed
+bolts check that threshold again when registered. Falling bolts
+target the primary player after the upward timer expires. Children
+enter the ordinary task list one per tick and keep separate IDs.
+
 ## Kurenai BS02 attacks (2026-12-29)
 
 Used the user's tenchu-kurenai-decomp 8ba3a03 src/character/{action_tables,

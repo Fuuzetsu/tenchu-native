@@ -583,3 +583,113 @@ fn kurenai_disc_bs02_bursts() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_bowgun() {
+    use tenchu_kurenai::mission::HitEvent;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    for (action, life) in [
+        (0x35, 1.),
+        (0x35, 2.),
+        (0x36, 2.),
+        (0x37, 1.),
+        (0x38, 2.),
+        (0x3a, 1.),
+        (0x3a, 2.),
+    ] {
+        let (mut p, mut m, mut roster) =
+            attacking_guard(&assets, &stage, &mut data, 7, action, 350.);
+        p.tick(
+            &data,
+            &stage,
+            &Default::default(),
+            Default::default(),
+            &mut m,
+            &mut || 0,
+        )
+        .unwrap();
+        roster.get_mut(1).unwrap().unit.actor.target = Some(p.actor.id);
+        let partner = &mut roster.get_mut(0).unwrap().unit.actor;
+        partner.definition = 6;
+        partner.life = life;
+        let mut shots = vec![];
+        let mut changes = vec![];
+        let mut signals = vec![];
+        let mut idle = None;
+        for tick in 1..=400 {
+            m.hit_events.clear();
+            if idle.is_none() {
+                roster
+                    .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                    .unwrap();
+            }
+            m.tick_items_with_roster(&stage, &data, &mut p, Some(&mut roster), &mut || 0)
+                .unwrap();
+            let a = &roster.get(1).unwrap().unit.actor;
+            for event in &m.hit_events {
+                if let HitEvent::ItemEffect { item, kind: 0xa9 } = *event {
+                    let o = m.combat.targets.iter().find(|o| o.id == item).unwrap();
+                    shots.push((tick, o.strike.id, o.strike.flags, o.velocity, o.position));
+                }
+                if let HitEvent::Communication { kind, frames, .. } = *event {
+                    signals.push((tick, kind, frames));
+                }
+            }
+            if changes.last().is_none_or(|&(_, motion)| motion != a.motion) {
+                changes.push((tick, a.motion));
+            }
+            if a.action == 1 && idle.is_none() {
+                idle = Some(tick);
+            }
+            if idle.is_some() && m.items.items.is_empty() {
+                break;
+            }
+        }
+        assert!(idle.is_some() && m.items.items.is_empty());
+        let times: Vec<_> = shots.iter().map(|s| s.0).collect();
+        match action {
+            0x35 => {
+                assert_eq!(times, [60, 75, 90]);
+                assert_eq!(signals, [(1, 1, 30)]);
+                let expected = if life == 1. { 0x406000b } else { 0x402000b };
+                assert!(
+                    shots
+                        .iter()
+                        .all(|s| s.2 == expected && s.3 == glam::Vec3::NEG_Z * 20.)
+                );
+            }
+            0x36 => {
+                assert_eq!(times, [64; 8]);
+                assert!(shots.iter().all(|s| s.1 == shots[0].1 && s.2 == 0x402000b));
+                assert!(shots.windows(2).all(|pair| pair[0].3.x < pair[1].3.x));
+            }
+            0x37 => {
+                assert_eq!(times, [60, 75, 90, 105, 120]);
+                assert!(shots.iter().all(|s| s.3.y > 3.));
+            }
+            0x38 => {
+                assert_eq!(idle, Some(76));
+                assert_eq!(signals, [(85, 6, 20)]);
+                assert_eq!(times, [25, 87, 88, 89, 90]);
+                assert_eq!(shots[0].3.y, -20.);
+                assert!(shots[1..].iter().all(|s| s.2 == 0x402800b
+                    && s.3.y == 20.
+                    && s.4.y == p.actor.stage_position.y - 900.));
+                assert_eq!(shots[1].4 - shots[2].4, glam::Vec3::Z * 120.);
+                assert_eq!(shots[3].4 - shots[4].4, glam::Vec3::X * 120.);
+            }
+            _ if life == 1. => {
+                assert_eq!(changes[1], (34, 84));
+                assert_eq!(times, [93, 108, 123]);
+            }
+            _ => {
+                assert_eq!(changes[1], (34, 87));
+                assert_eq!(times, [97; 8]);
+            }
+        }
+    }
+}

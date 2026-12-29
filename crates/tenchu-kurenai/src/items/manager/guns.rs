@@ -177,13 +177,18 @@ impl Item {
             ctx.events.push(HitEvent::Sound(self.id, 0x39));
             self.body.velocity = self.direction * 24.;
         }
+        self.advance_round(ctx, 1., 0.01);
+    }
+
+    pub(super) fn advance_round(&mut self, ctx: &mut Update, decay: f32, gravity: f32) {
         let hit = super::spread::dart_sweep(
             ctx.stage,
             &mut self.body.position,
             self.body.radius,
             self.body.velocity,
         );
-        self.body.velocity.y += 0.01;
+        self.body.velocity *= decay;
+        self.body.velocity.y += gravity;
         self.angles = super::projectile::orientation(self.body.velocity);
         if hit != 0 {
             self.state = State::Bound;

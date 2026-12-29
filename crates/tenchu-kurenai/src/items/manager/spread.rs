@@ -129,37 +129,42 @@ pub(super) fn dart_sweep(stage: &Stage, p: &mut Vec3, radius: f32, movement: Vec
 impl Item {
     fn spread_start(&mut self, ctx: &mut Update) {
         self.body.radius = 10.;
-        self.speed = if self.code == 0x2772 { 20. } else { 32. };
+        let bolt = self.code == 0x276e;
+        self.speed = if self.code == 0x2742 { 32. } else { 20. };
         self.speed -= ctx.fraction() * 2.;
-        if ctx.owner.actor.status & 0x40 != 0 {
+        if !bolt && ctx.owner.actor.status & 0x40 != 0 {
             self.speed *= 1.5;
         }
         self.angles.y += ctx.owner.actor.rotation.y;
         self.blade.heading = self.angles.y;
         self.enter(ctx.combat);
         let o = ctx.combat.object_mut(Some(self.id)).unwrap();
-        o.strike.flags = if self.code == 0x2772 {
-            0x402000c
-        } else {
-            0x2000c
+        (o.strike.flags, o.strike.damage) = match self.code {
+            0x276e => (0x402000b, 5.),
+            0x2772 => (0x402000c, 30.),
+            _ => (0x2000c, 30.),
         };
-        o.strike.damage = 30.;
         o.strike.id = self.blade.shared_id;
         o.collision_flags |= 4;
         o.attack_filter |= 2;
+        if bolt {
+            self.body.position.y += 30.;
+        }
         ctx.events.push(HitEvent::ItemEffect {
             item: self.id,
-            kind: 0x67,
+            kind: if bolt { 0xa9 } else { 0x67 },
         });
-        self.drift = -(ctx.fraction() * 4. - 2.);
-        if let Some(aim) = self.aim_point {
-            self.drift += 18. * aim.y;
+        if !bolt {
+            self.drift = -(ctx.fraction() * 4. - 2.);
+            if let Some(aim) = self.aim_point {
+                self.drift += 18. * aim.y;
+            }
+            if self.child_index == 0 {
+                ctx.events.push(HitEvent::Sound(self.id, 0x33));
+            }
         }
         // sweepStart aliases the retained normal at item offset 0x570.
         self.body.normal = self.body.position;
-        if self.child_index == 0 {
-            ctx.events.push(HitEvent::Sound(self.id, 0x33));
-        }
         self.step = 1;
     }
 
@@ -223,20 +228,28 @@ impl Item {
                     self.step = 2;
                 }
             }
-            self.blade_steer(0.001);
+            self.blade_steer(if self.code == 0x276e { 0.0004 } else { 0.001 });
         }
-        let alternate = reflected || self.code == 0x2772;
+        let alternate = reflected || self.code != 0x2742;
         let hit = self.blade_sweep(ctx, alternate);
         if hit != 0 {
             if !alternate {
                 self.body.flags |= 0x200000;
             }
-            self.state = if hit == 2 { State::Water } else { State::Stay };
+            self.state = if hit == 2 && self.code != 0x276e {
+                State::Water
+            } else {
+                State::Stay
+            };
             self.step = 0;
         }
         ctx.combat.object_mut(Some(self.id)).unwrap().strike.hits[0] = Hit::Sphere {
             center: self.body.position,
-            radius: if reflected { 5. } else { 30. },
+            radius: if reflected || self.code == 0x276e {
+                5.
+            } else {
+                30.
+            },
         };
         self.visible = true;
     }

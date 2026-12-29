@@ -8,6 +8,7 @@ mod arrow;
 mod attachment;
 mod bees;
 pub use bees::{Bee, Swarm};
+mod bolt;
 mod bombs;
 mod caltrops;
 mod fireworks;
@@ -291,6 +292,8 @@ impl Manager {
 struct Update<'a> {
     stage: &'a Stage,
     total_count: u32,
+    primary: (Vec3, f32),
+    bs04_alive: bool,
     eye: Vec3,
     aim: Vec3,
     clear_arrow: &'a mut bool,
@@ -435,8 +438,17 @@ impl Item {
                 ctx.spark(self.id, 0x69, self.body.position);
                 self.body.flags |= 0x200008;
             }
-            State::Reflected | State::Release if matches!(self.code, 0x2742 | 0x2772) => {
+            State::Reflected | State::Release if matches!(self.code, 0x2742 | 0x276e | 0x2772) => {
                 self.spread_blade(ctx)
+            }
+            State::Release | State::Reflected | State::Knocked | State::Drop
+                if matches!(self.code, 0x276c..=0x276e) =>
+            {
+                self.bolt(ctx)
+            }
+            State::Bound | State::Stay if matches!(self.code, 0x276c..=0x276e) => {
+                self.shuriken_effect(ctx, 0x68);
+                self.body.flags |= 8;
             }
             State::Release | State::Reflected | State::Knocked if self.code == 0x2771 => {
                 self.machine_gun(ctx)
@@ -520,16 +532,7 @@ impl Item {
             State::Water
                 if !matches!(
                     self.code,
-                    0x2735
-                        | 0x2714
-                        | 0x271f
-                        | 0x2722
-                        | 0x2738
-                        | 0x2745
-                        | 0x276b
-                        | 0x276f
-                        | 0x2770
-                        | 0x2771
+                    0x2735 | 0x2714 | 0x271f | 0x2722 | 0x2738 | 0x2745 | 0x276b..=0x2771
                 ) =>
             {
                 self.sink(ctx)
@@ -714,9 +717,15 @@ impl Mission {
         manager.phase = manager.phase.wrapping_add(1);
         manager.hit_phase = manager.phase;
         manager.place(data, &self.selection, &mut self.random, timer);
+        let primary = (player.actor.stage_position, player.actor.rotation.y);
         let mut break_probe_used = false;
         let mut i = 0;
         while i < manager.items.len() {
+            let bs04_alive = manager.items[i].code == 0x276c
+                && manager.items[i].step == 0
+                && roster
+                    .as_deref()
+                    .is_some_and(crate::enemy::Roster::bs04_alive);
             let owner = manager.items[i]
                 .owner
                 .and_then(|id| roster.as_deref_mut()?.by_id_mut(id))
@@ -820,7 +829,11 @@ impl Mission {
             } else if item.code == 0x272e {
                 manager.fan_tick(i, &mut self.random, timer);
             } else {
+                let add_bolt =
+                    item.code == 0x276d && item.state == State::Release && item.step == 2;
                 let mut ctx = Update {
+                    primary,
+                    bs04_alive,
                     incense_change: None,
                     model_loading: manager.model_loading,
                     swarms: &mut manager.swarms,
@@ -876,6 +889,9 @@ impl Mission {
                 if let Some(enter) = change {
                     let id = item.id;
                     manager.update_incense(id, enter);
+                }
+                if add_bolt {
+                    manager.add_bolt(i);
                 }
             }
             i += 1;

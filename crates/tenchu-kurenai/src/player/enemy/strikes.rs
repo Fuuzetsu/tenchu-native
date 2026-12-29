@@ -54,6 +54,7 @@ impl Enemy {
             (0x36, 8) => a.stamp(data, player, m, timer),
             (0x37, 12) => a.earthquake(data),
             (0x38, 6) | (0x39, 5 | 6) | (0x35 | 0x36, 12) => a.throw_windup(data),
+            (0x35..=0x38, 7) => self.bowgun(roster, data, player, m, timer),
             (0x34, 7) => a.fixed_attack(data, 0x5e, 0, 10),
             (0x40, 4) | (0x38, 12) => a.fixed_attack(data, 0x55, 0, 9),
             (0x41, 49) => self.dog_sleep(data),
@@ -117,6 +118,12 @@ impl Enemy {
             (0x37, 11 | 13 | 14) => (0x66, 0x41, None, false),
             (0x37, 5 | 10) => (0x66, 0x34, Some(0x35), true),
             (0x39, 2) => (0x66, 0x34, Some(0x37), true),
+            (0x3a, 7) => {
+                if a.actor.step == 0 {
+                    a.attack.step_attack = if roster.bs04_alive() { 0x36 } else { 0x35 };
+                }
+                (0x66, a.attack.step_attack, None, false)
+            }
             (0x3c, 6) => (0x66, 0x37, Some(0x38), true),
             (0x37, 31 | 57) => (0x65, 0x33, Some(0x42), false),
             (0x38, 10) | (0x39, 8) => (0x65, 0x35, Some(0x42), false),

@@ -12,6 +12,7 @@ pub mod math;
 pub mod mission;
 pub mod motion;
 pub mod player;
+pub mod projection;
 pub mod random;
 pub mod score;
 

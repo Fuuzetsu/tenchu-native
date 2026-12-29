@@ -9,6 +9,7 @@ use sha2::{Digest, Sha256};
 
 pub mod collision;
 mod crawl;
+pub mod effects;
 pub use crawl::CrawlRegion;
 pub mod input;
 pub mod items;

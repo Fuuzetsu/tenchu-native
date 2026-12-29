@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai particle definitions and projection (2026-12-29)
+
+Read-only tenchu-kurenai-decomp 8ba3a03, include/{effect_parameters,
+texture_animation}.h, src/camera/{aim,setup,view,projection,clip}.c,
+src/vu/resident.vsm projectPosition, src/math/vu_projection.c RPSCA1 and
+src/particle/{task_render,draw_billboard,draw_billboard_rotated}.c.
+Read the two 355-row arrays at SLPS_253.84 0x357b70 and 0x3ddf90.
+Project against the nominal Japanese viewport using supplied eye and
+target. RPSCA1 compares the pre-divide W after vftoi0, leaves Z out of
+the mask, and truncates XY at four fractional bits. The signed rotated
+extent tests can accept a billboard after a half turn. SDK camera
+matrix rounding, zoom, shake, roll and split views need later checks.
+
 ## Kurenai disguise and magic item actions (2026-12-29)
 
 Read-only tenchu-kurenai-decomp 8ba3a03, src/character/{item_disguise_models,

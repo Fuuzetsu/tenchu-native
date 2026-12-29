@@ -101,6 +101,27 @@ mod tests {
 
     #[test]
     #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_effects() {
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+        let effects = assets.effects().unwrap();
+        assert_eq!(effects.len(), 355);
+        assert_eq!(effects.iter().map(|e| e.count).sum::<usize>(), 2982);
+        assert_eq!(effects.iter().filter(|e| e.rotating).count(), 136);
+        let flame = &effects[174];
+        assert_eq!(
+            (flame.count, flame.duration, flame.material_duration),
+            (6, [70, 70], 16)
+        );
+        assert_eq!(
+            (flame.texture.uv, flame.texture.extent),
+            ([0, 96], [32, 32])
+        );
+        assert_eq!(effects[270].duration, [80, 80]);
+    }
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
     fn kurenai_disc_stages() {
         let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
         let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();

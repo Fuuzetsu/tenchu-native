@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai technique names and player textures (2026-12-30)
+
+Used the same Kurenai decomp revision and disc as the save work below.
+The hero and episode page directories follow `src/scene/episode{,_tables}.c`
+and the indexed K2Tx reader. The registered upload slot and GS page can
+have the same number. Split screen retains a second plaque and Ranbu atlas.
+Ported sequence command 30, segmented reveal, skipped rows, signed alpha
+thresholds, held-button skip and 12.4 vertex and UV coordinates from
+`src/character/{sequence_events,pad_mapping}.c` and
+`src/menu/work_name{,_sprite}.c`. Trim, completion flash and HSync writes
+follow `src/character/{player_stealth_check,player_stealth_event,player_clash_effect}.c`
+and `src/graphics/screen_cover.c`. The host owns framebuffer effects.
+
 ## Kurenai fireworks (2026-12-30)
 
 tenchu-kurenai-decomp 8ba3a03 src/item/fireworks.c and

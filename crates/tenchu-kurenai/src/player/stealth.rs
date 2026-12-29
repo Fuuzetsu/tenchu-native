@@ -1,4 +1,5 @@
 use super::{Player, Resources};
+mod effects;
 mod event;
 mod multiple;
 mod search;
@@ -13,6 +14,7 @@ pub struct Stealth {
     pub timer: u16,
     pub opacity: f32,
     pub event: Option<KillEvent>,
+    presentation: effects::Presentation,
 }
 
 impl Default for Stealth {
@@ -22,6 +24,7 @@ impl Default for Stealth {
             timer: 0,
             opacity: 0.,
             event: None,
+            presentation: Default::default(),
         }
     }
 }
@@ -152,6 +155,7 @@ impl Player {
             m.hit_events.push(HitEvent::SimpleEffect(52));
         }
         m.game.shift_locks = m.game.shift_locks.wrapping_add(1);
+        m.game.timer_stopped = true;
         m.stealth.event = Some(KillEvent::new(first.id, action, score_type as i16));
         true
     }

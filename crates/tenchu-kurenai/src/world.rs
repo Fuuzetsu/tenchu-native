@@ -266,6 +266,11 @@ impl World {
             }
             if *phase != Phase::Player && !m.game.event_active {
                 roster.tick_stealth_event(data, player, m, false)?;
+                m.stealth.tick_names(port, control.pad.mapping);
+                if let Some(p) = partner.as_deref_mut() {
+                    p.stealth
+                        .tick_names(second_port, second_control.pad.mapping);
+                }
                 display
                     .hud
                     .tick_items(m, player, &data.items, *show_hud, port.repeat)?;

@@ -299,7 +299,7 @@ impl Mesh {
                 position: [x, y, 0., 1.],
                 uv,
                 color: q.color[i].map(|v| f32::from(v) / 128.),
-                cutoff: 0.,
+                cutoff: q.blend.cutoff(),
             });
         }
         self.indices.extend([0, 1, 2, 2, 1, 3].map(|i| first + i));

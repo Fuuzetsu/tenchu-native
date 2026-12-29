@@ -4,6 +4,12 @@ use crate::{Result, darkness, pixels::Image, slice, u16_le, u32_le};
 /// Color-only primitives do not select a texture.
 pub const SOLID: usize = usize::MAX;
 
+/// The GTEX upload table and resident GS pages both have low numbered
+/// entries. Reserve a disjoint range for quads selecting an upload slot.
+pub const RELOADED: usize = 4096;
+pub const TECHNIQUE: [usize; 2] = [RELOADED + 6, RELOADED + 202];
+pub const RANBU: [usize; 2] = [7, RELOADED + 203];
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Blend {
     #[default]
@@ -12,12 +18,22 @@ pub enum Blend {
     Add,
     Subtract,
     Custom(u64),
+    AlphaTest(u8),
 }
 
 impl Blend {
+    /// GS TEST with ATST=GREATER compares before converting 0x80 to
+    /// full opacity. Threshold 128 must reject even saturated texels.
+    pub fn cutoff(self) -> f32 {
+        match self {
+            Self::AlphaTest(value) => (2. * f32::from(value) + 1.) / 255.,
+            _ => 0.,
+        }
+    }
+
     pub const fn register(self) -> Option<u64> {
         match self {
-            Self::Opaque => None,
+            Self::Opaque | Self::AlphaTest(_) => None,
             Self::Alpha => Some(0x44),
             Self::Add => Some(0x48),
             Self::Subtract => Some(0x42),
@@ -39,6 +55,15 @@ pub struct Quad {
 }
 
 impl Quad {
+    /// Slots 100 and higher retain the direct numbering used by prompts.
+    pub fn slot(&self) -> Option<i32> {
+        match self.page {
+            SOLID | 0..100 => None,
+            RELOADED.. => Some((self.page - RELOADED) as i32),
+            page => Some(page as i32),
+        }
+    }
+
     /// Both rectangles use left, top, right, bottom endpoints.
     pub fn rect(page: usize, xy: [f32; 4], uv: [f32; 4], color: [u8; 4], blend: Blend) -> Self {
         let corners = |[l, t, r, b]: [f32; 4]| [[l, t], [r, t], [l, b], [r, b]];

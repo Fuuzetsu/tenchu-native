@@ -81,6 +81,7 @@ pub(super) struct Interface<'a> {
 
 struct Stage {
     episode: u8,
+    heroes: (Hero, Option<Hero>),
     scene: Scenery,
     chunks: Vec<Range<usize>>,
     stage: Mesh,
@@ -321,12 +322,19 @@ impl Graphics {
         ui: Interface,
         target: &wgpu::Texture,
     ) -> Result<()> {
-        if !matches!(&self.scene, Scene::Stage(s) if s.episode == world.stage.episode) {
+        let heroes = (
+            world.data.definition.hero,
+            world.partner.as_ref().map(|p| p.data.definition.hero),
+        );
+        if !matches!(&self.scene, Scene::Stage(s) if s.episode == world.stage.episode && s.heroes == heroes)
+        {
             self.gpu.release_scene();
             let mut scene = assets.scenery(&world.stage)?;
             let (stage, chunks) = Mesh::scenery(&mut self.gpu, &mut scene);
-            let overlay =
-                overlay::Overlay::new(&mut self.gpu, assets.scene_textures(world.stage.episode)?);
+            let overlay = overlay::Overlay::new(
+                &mut self.gpu,
+                assets.scene_textures_for(world.stage.episode, heroes.0, heroes.1)?,
+            );
             let round = if let Some(round) = &world.round {
                 let mut art = assets.menu_art(round.screen())?;
                 let base = self.gpu.upload(&art.pages);
@@ -341,6 +349,7 @@ impl Graphics {
                 messages: assets.messages(world.stage.episode)?,
                 round,
                 episode: world.stage.episode,
+                heroes,
                 overlay,
                 scene,
                 chunks,
@@ -475,7 +484,7 @@ impl Graphics {
         }
         stage.overlay.quads(
             &mut self.frame,
-            tenchu_kurenai::messages::prompts(world, &stage.messages),
+            tenchu_kurenai::messages::prompts_for(world, &stage.messages, index),
         );
         fade(&mut self.frame, &game.fade);
         if let Some(result) = ui.result {

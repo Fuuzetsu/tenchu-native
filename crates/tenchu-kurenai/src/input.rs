@@ -216,7 +216,7 @@ impl Mapping {
     pub fn new(indices: [u8; 8]) -> Option<Self> {
         indices.iter().all(|&i| i < 8).then_some(Self(indices))
     }
-    fn apply(self, buttons: u16) -> u16 {
+    pub(crate) fn apply(self, buttons: u16) -> u16 {
         let mut result = buttons & 0xff00;
         for (mask, index) in ACTIONS.into_iter().zip(self.0) {
             if buttons & mask != 0 {

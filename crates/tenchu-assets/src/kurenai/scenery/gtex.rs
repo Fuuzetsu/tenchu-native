@@ -1,4 +1,5 @@
 use super::Assets;
+use crate::kurenai::player::Hero;
 use crate::{ReadAt, Result, kurenai::ui, pixels::Image, u16_le, u32_le};
 
 pub struct SceneTexture {
@@ -11,7 +12,7 @@ pub struct SceneTexture {
 }
 
 impl SceneTexture {
-    fn decode(data: &[u8], slot: i32, alpha: u32) -> Result<Self> {
+    pub(crate) fn decode(data: &[u8], slot: i32, alpha: u32) -> Result<Self> {
         let image = ui::texture(data, alpha)?;
         Ok(Self {
             page: u16_le(data, 24)?,
@@ -24,6 +25,56 @@ impl SceneTexture {
 }
 
 impl<S: ReadAt> Assets<S> {
+    /// Include the hero-specific uploads from stages 7 and 10 of
+    /// _sceneALWAYS_Read. A partner needs a distinct plaque and Ranbu page.
+    pub fn scene_textures_for(
+        &self,
+        episode: u8,
+        hero: Hero,
+        partner: Option<Hero>,
+    ) -> Result<Vec<SceneTexture>> {
+        let mut textures = self.scene_textures(episode)?;
+        let entry = self.disc.find("ARC/GTEX.BIN")?;
+        let archive = self.disc.file(&entry);
+        for (index, actor) in [Some(hero), partner].into_iter().flatten().enumerate() {
+            let (ranbu, player) = match actor {
+                Hero::Ayame => (0x2b6930, 0x2b5f70),
+                Hero::Rin => (0x2b6b70, 0x2b5fb0),
+            };
+            let mut load = |row: &[u8], slot| -> Result<()> {
+                let offset = u32_le(row, 0)?;
+                let data = archive.read(offset.into(), u32_le(row, 4)? as usize)?;
+                textures.push(
+                    SceneTexture::decode(&data, slot, u32_le(row, 8)?)
+                        .map_err(|e| format!("Player GTEX.BIN at {offset:#x}: {e}"))?,
+                );
+                Ok(())
+            };
+            if episode < 18 {
+                let row = self.table(ranbu + usize::from(episode) * 32, 16)?;
+                let slot = if index == 0 {
+                    -1
+                } else {
+                    (ui::RANBU[index] - ui::RELOADED) as i32
+                };
+                load(row, slot)?;
+            }
+            for row in self.object(player, 16)? {
+                if u32_le(row, 8)? == u32::MAX {
+                    break;
+                }
+                let slot = match u32_le(row, 12)? {
+                    6 => (ui::TECHNIQUE[index] - ui::RELOADED) as i32,
+                    7 if index != 0 => continue,
+                    8 if index != 0 && hero == Hero::Ayame => continue,
+                    id => id as i32,
+                };
+                load(row, slot)?;
+            }
+        }
+        Ok(textures)
+    }
+
     /// Common and episode graphics from _sceneALWAYS_Read, in load order.
     pub fn scene_textures(&self, episode: u8) -> Result<Vec<SceneTexture>> {
         let address = match episode {

@@ -76,6 +76,10 @@ impl Player {
                     mission.boss_hit(c.id, &self.model, kind, bone);
                     self.events.push(command.event);
                 }
+                Event::Technique(technique) => {
+                    mission.stealth.technique(technique, c.definition);
+                    self.events.push(command.event);
+                }
                 Event::StealthCloth(enabled) => {
                     if enabled {
                         c.action_flags2 |= 0x400000000;

@@ -39,6 +39,8 @@ impl Roster {
         m: &mut Mission,
         shutdown: bool,
     ) -> Result<()> {
+        m.stealth.presentation.trim = m.stealth.event.is_some();
+        m.stealth.presentation.flash = false;
         let Some(event) = m.stealth.event.as_mut() else {
             return Ok(());
         };
@@ -85,10 +87,12 @@ impl Roster {
         if event.step == 3 {
             event.flash_frames = event.flash_frames.wrapping_sub(1);
             if event.flash_frames > 0 {
+                m.stealth.presentation.flash = true;
                 m.hit_events.push(HitEvent::StealthFlash);
                 return Ok(());
             }
         }
+        m.game.timer_stopped = false;
         m.game.shift_locks = m.game.shift_locks.saturating_sub(1);
         m.hit_events.push(HitEvent::StealthBlur(0));
         m.stealth.event = None;

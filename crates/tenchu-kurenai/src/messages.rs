@@ -90,12 +90,25 @@ pub fn subtitles(director: &Director, enabled: bool) -> Vec<Quad> {
 /// The game-over sheet occupies slot 100. Episode-specific messages
 /// use the ordinary cockpit pages, including the restored slot 9.
 pub fn prompts(world: &World, data: &Messages) -> Vec<Quad> {
-    if let Some(tutorial) = &world.tutorial {
-        return tutorial.quads().to_vec();
-    }
+    prompts_for(world, data, 0)
+}
+
+/// Shared game messages plus the selected player's stealth presentation.
+pub fn prompts_for(world: &World, data: &Messages, index: usize) -> Vec<Quad> {
     let mut out = Vec::new();
     let m = &world.mission;
     let g = &m.game;
+    if !g.event_active {
+        if index == 0 {
+            m.stealth.draw_stealth(0, g.paused, &mut out);
+        } else if let Some(p) = world.partner.as_deref() {
+            p.stealth.draw_stealth(1, g.paused, &mut out);
+        }
+    }
+    if let Some(tutorial) = &world.tutorial {
+        out.extend_from_slice(tutorial.quads());
+        return out;
+    }
     let mut draw = |page, s: Sprite, alpha| out.push(sprite(page, s, s.pos, tint(alpha)));
     match g.screen {
         Screen::Continue => {

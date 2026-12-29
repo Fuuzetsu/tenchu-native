@@ -200,6 +200,7 @@ fn kurenai_disc_stealth_entry() {
         assert_eq!(rolls, count);
         assert_eq!(m.game.shift_locks, 2);
         assert_eq!(m.evaluation.stealth_kills, 0);
+        assert!(m.game.timer_stopped);
         assert!(p.stealth_target(&data, &stage, &m).is_none());
         assert_eq!(
             m.hit_events.contains(&HitEvent::SimpleEffect(52)),
@@ -236,6 +237,7 @@ fn kurenai_disc_stealth_entry() {
         }
         roster.tick_stealth_event(&data, &p, &mut m, false).unwrap();
         assert!(m.stealth.event.is_none());
+        assert!(!m.game.timer_stopped);
         assert_eq!(m.game.shift_locks, 1);
     }
 }
@@ -678,5 +680,48 @@ fn kurenai_disc_carry() {
         assert_eq!(m.combat.corpses.ids().collect::<Vec<_>>(), [id]);
         assert!(m.combat.target(Some(id)).is_none());
         assert_eq!(roster.get(0).unwrap().unit.actor.offset_partner, None);
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_stealth_atlases() {
+    use tenchu_assets::kurenai::{
+        hud::HudData,
+        ui::{Blend, Quad, RANBU, SOLID, TECHNIQUE},
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    for (episode, hero, partner, offset) in [
+        (0, Hero::Ayame, Hero::Rin, 0),
+        (17, Hero::Rin, Hero::Ayame, 18),
+    ] {
+        let textures = assets
+            .scene_textures_for(episode, hero, Some(partner))
+            .unwrap();
+        let slot = |page| Quad::rect(page, [0.; 4], [0.; 4], [128; 4], Blend::Alpha).slot();
+        let image = |page| match slot(page) {
+            Some(id) => textures.iter().find(|t| t.slot == id).unwrap(),
+            None => HudData::texture(&textures, page).unwrap(),
+        };
+        assert_eq!(slot(SOLID), None);
+        assert_eq!(slot(100), Some(100));
+        assert_eq!(image(RANBU[0]).id, 5 + offset + u16::from(episode));
+        assert_eq!(image(RANBU[1]).id, 23 - offset + u16::from(episode));
+        for (i, id) in if offset == 0 { [1, 2] } else { [2, 1] }
+            .into_iter()
+            .enumerate()
+        {
+            let name = image(TECHNIQUE[i]);
+            assert_eq!((name.id, name.page, name.image.size), (id, 1, [256, 256]));
+            assert!(
+                name.image
+                    .rgba
+                    .chunks_exact(4)
+                    .any(|p| p[3] > 0 && p[3] < 255)
+            );
+        }
+        assert_eq!(textures.iter().filter(|t| t.slot == 7).count(), 1);
+        assert_eq!(textures.iter().filter(|t| t.slot == 8).count(), 1);
     }
 }

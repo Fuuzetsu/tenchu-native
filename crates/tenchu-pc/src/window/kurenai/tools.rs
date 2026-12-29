@@ -503,9 +503,9 @@ impl Session {
                 self.actor_tool(item)?;
             }
             Edit::Change(
-                item @ (Target(_) | PlayerPosition | CameraPosition | SnapFloor | Hitboxes
-                | Collision | CollisionOnly | Events | Labels | Patrols | Xray
-                | InspectActor),
+                item @ (Target(_) | PlayerPosition | CameraPosition | SnapFloor | Hitboxes | Sight
+                | SightStance | Collision | CollisionOnly | Events | Labels | Patrols
+                | Xray | InspectActor),
                 delta,
             ) => {
                 let world = self
@@ -515,8 +515,8 @@ impl Session {
                 self.debug.change_tool(world, item, delta)?;
             }
             Edit::Reset(
-                item @ (Target(_) | SnapFloor | Hitboxes | Collision | CollisionOnly | Events
-                | Labels | Patrols | Xray | InspectActor),
+                item @ (Target(_) | SnapFloor | Hitboxes | Sight | SightStance | Collision
+                | CollisionOnly | Events | Labels | Patrols | Xray | InspectActor),
             ) => {
                 if let Some(world) = self.campaign.world() {
                     self.debug.reset_tool(world, item)?;

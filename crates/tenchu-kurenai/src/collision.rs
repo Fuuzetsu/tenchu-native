@@ -253,6 +253,17 @@ pub fn enemy_eyes(
     mask: u32,
     exclude: u32,
 ) -> bool {
+    eye_terrain(stage, origin, direction).is_none()
+        && Query {
+            mask,
+            exclude,
+            player: false,
+        }
+        .search(&stage.groups, origin, direction, Search::Eyes)
+        .line
+        .is_none()
+}
+fn eye_terrain(stage: &crate::Stage, origin: Vec3, direction: Vec3) -> Option<Vec3> {
     let ground = crate::ground::Ground::new(stage);
     let spacing = ground.grid_size();
     let count = (direction.length() / spacing) as i32;
@@ -260,21 +271,29 @@ pub fn enemy_eyes(
     let mut probe = origin + step;
     for _ in 0..count {
         let Some(cell) = ground.quad(probe) else {
-            return false;
+            return Some(probe);
         };
         if cell.vertices.iter().any(|corner| corner.y < probe.y) {
-            return false;
+            return Some(probe);
         }
         probe += step;
     }
+    None
+}
+
+/// Clip a diagnostic sight ray at the closest blocking object or terrain sample.
+/// The actual eyes check only asks whether any object is in the way.
+pub fn sight_limit(stage: &crate::Stage, origin: Vec3, direction: Vec3) -> Vec3 {
+    let end = eye_terrain(stage, origin, direction).unwrap_or(origin + direction);
     Query {
-        mask,
-        exclude,
+        mask: !0x10,
+        exclude: 0x4010,
         player: false,
     }
-    .search(&stage.groups, origin, direction, Search::Eyes)
+    .search(&stage.groups, origin, direction, Search::Line)
     .line
-    .is_none()
+    .filter(|hit| hit.distance < origin.distance(end))
+    .map_or(end, |hit| hit.position)
 }
 
 #[cfg(test)]

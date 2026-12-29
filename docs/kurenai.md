@@ -141,6 +141,15 @@ outlines show active attacks. Enable X-ray to see through walls, or
 enable Collision only to hide the stage and characters. Terrain and
 object lines cover roughly 20 metres around the camera.
 
+Turn on **Enemy sight bounds** to see horizontal and vertical sections
+through each active guard's eyes. Terrain and objects shorten the rays.
+Red means a clear view of the hero on that side of the screen. A blue
+line ends at an obstruction. Yellow means the target is outside the
+guard's current range or angle, and grey means the target is hidden.
+The **Sight target stance** preview changes range while keeping the
+hero's current pose. Inspect a guard for distance and visibility.
+Guards check targets on their own schedule, so an alert can follow later.
+
 Each campaign has its own Kurenai save file and five mid-mission state
 slots. Select a slot under **F1 → Simulation**. Loading pauses the game.
 Press F3 to resume. Regular campaign saves and savestates are separate.

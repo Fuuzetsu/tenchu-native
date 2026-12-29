@@ -97,6 +97,12 @@ impl Runtime {
                 Item::Events => {
                     "Show nonzero event regions near the camera. Regions that extend vertically beyond the grid are clipped to 20 metres."
                 }
+                Item::Sight => {
+                    "Show each active guard’s horizontal and vertical sight limits clipped by terrain and objects. Red means a clear view, blue marks a blocked ray and grey indicates an invisible target."
+                }
+                Item::SightStance => {
+                    "Player follows the local hero in this view. Stand and Sneak preview the detection range for that stance while keeping the current pose, alert state and visibility rules."
+                }
                 Item::Hitboxes => "Cyan marks contact volumes. Amber shows active attack shapes.",
                 Item::Labels => "Show each active actor’s ID, model and health.",
                 Item::Patrols => {
@@ -765,14 +771,14 @@ impl Runtime {
                 | FocusActor | Actor | FollowActor | FollowDistance | Overhead | SaveCamera
                 | RestoreCamera | Preset | Retro | HideCinematicBars | Fog | FogDistance
                 | Textures | Exposure | Shading | Hitboxes | Collision | CollisionOnly | Events
-                | Labels | Patrols | Xray | InspectActor | Shadows | StateSlot | SaveState
-                | Target(0..=2) | PlayerPosition | CameraPosition | ActorPosition | SnapFloor
-                | Teleport | MoveActor | KillActor | RemoveActor | PickTeleport
-                | PickActorPosition | ClickKill | ClickTeleport | LoadState | RewindHistory
-                | RewindSpeed | Randomizer | Rewind | KurenaiPlayer | KurenaiHealth
-                | KurenaiSkills | GodMode | Stealth | Armor | GiveItems | ClearItems
-                | Inventory(_) | RememberExperiment | RememberItems | ReduceItemCounts
-                | SightDistance | KeepEnemiesActive => None,
+                | Labels | Patrols | Sight | SightStance | Xray | InspectActor | Shadows
+                | StateSlot | SaveState | Target(0..=2) | PlayerPosition | CameraPosition
+                | ActorPosition | SnapFloor | Teleport | MoveActor | KillActor | RemoveActor
+                | PickTeleport | PickActorPosition | ClickKill | ClickTeleport | LoadState
+                | RewindHistory | RewindSpeed | Randomizer | Rewind | KurenaiPlayer
+                | KurenaiHealth | KurenaiSkills | GodMode | Stealth | Armor | GiveItems
+                | ClearItems | Inventory(_) | RememberExperiment | RememberItems
+                | ReduceItemCounts | SightDistance | KeepEnemiesActive => None,
                 _ => Some("This setting is unavailable in Kurenai."),
             };
         }

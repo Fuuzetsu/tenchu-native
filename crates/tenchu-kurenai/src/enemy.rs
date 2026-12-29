@@ -27,6 +27,7 @@ mod perception;
 mod pursuit;
 mod semimaru;
 mod sight;
+pub use sight::{Sight, SightStance};
 mod signals;
 mod tactics;
 mod tail;

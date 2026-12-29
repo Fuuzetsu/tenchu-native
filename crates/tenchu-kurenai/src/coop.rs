@@ -359,18 +359,9 @@ impl Partner {
 impl Enemy {
     // Compare the same sight test for both heroes without committing
     // either probe. The scheduled AI task updates its own perception.
-    fn sees_candidate(
-        &mut self,
-        data: &Resources,
-        stage: &Stage,
-        m: &Mission,
-        hero: &Player,
-    ) -> bool {
-        let c = &self.unit.actor;
-        let state = (c.flags, c.target_distance);
-        let seen = self.sees_player(data, stage, m, hero);
-        (self.unit.actor.flags, self.unit.actor.target_distance) = state;
-        seen
+    fn sees_candidate(&self, data: &Resources, stage: &Stage, m: &Mission, hero: &Player) -> bool {
+        self.sight(data, m, hero, crate::enemy::SightStance::Player)
+            .is_some_and(|s| s.sees(stage))
     }
 
     fn pick_player(&mut self, stage: &Stage, lead: &Player, p: &Partner, m: &Mission) -> bool {

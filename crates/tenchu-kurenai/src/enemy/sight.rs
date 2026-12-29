@@ -38,6 +38,31 @@ fn posture(range: f32, action: u64, behavior: u16) -> f32 {
     range
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum SightStance {
+    Player,
+    Stand,
+    Sneak,
+}
+
+pub struct Sight {
+    pub eye: Vec3,
+    pub facing: f32,
+    pub horizontal: f32,
+    pub vertical: f32,
+    pub range: f32,
+    pub distance: f32,
+    pub hidden: bool,
+    pub target: Option<Vec3>,
+}
+
+impl Sight {
+    pub fn sees(&self, stage: &Stage) -> bool {
+        self.target
+            .is_some_and(|target| enemy_eyes(stage, self.eye, target - self.eye, !0x10, 0x4010))
+    }
+}
+
 impl Enemy {
     pub fn check_tailing(&mut self, m: &mut Mission, player: &Character) {
         let c = &mut self.unit.actor;
@@ -68,9 +93,29 @@ impl Enemy {
         m: &Mission,
         player: &Actor,
     ) -> bool {
-        let c = &mut self.unit.actor;
-        if (m.game.fade.alpha + 0.5) as i32 == 128 || c.action_flags & 0x2000000000000 != 0 {
+        let Some(sight) = self.sight(data, m, player, SightStance::Player) else {
             return false;
+        };
+        let c = &mut self.unit.actor;
+        c.target_distance = sight.distance;
+        c.flags &= !0x8000000;
+        if sight.hidden {
+            c.flags |= 0x8000000;
+        }
+        sight.sees(stage)
+    }
+
+    /// Stand and Sneak override just the target action bits for inspection.
+    pub fn sight(
+        &self,
+        data: &Resources,
+        m: &Mission,
+        player: &Actor,
+        stance: SightStance,
+    ) -> Option<Sight> {
+        let c = &self.unit.actor;
+        if (m.game.fade.alpha + 0.5) as i32 == 128 || c.action_flags & 0x2000000000000 != 0 {
+            return None;
         }
         let def = data.character(c);
         let t = &player.actor;
@@ -80,16 +125,21 @@ impl Enemy {
         let target_height = ((if alert < 8 { 0.3 } else { 0.5 }) * t.height).abs();
         let d = t.stage_position - Vec3::Y * target_height - c.stage_position;
         let distance = d.length();
+        let action = match stance {
+            SightStance::Player => t.action_flags,
+            SightStance::Stand => 0,
+            SightStance::Sneak => 2,
+        };
         let mut range = def.sight_range;
         let (mut scale, vertical, mut horizontal) = if alert == 17 || c.behavior_state >= 14 {
-            if t.action_flags & 0x100000000000 != 0 {
+            if action & 0x100000000000 != 0 {
                 range *= 0.33333334;
                 (1.0, 1.0, 1.0)
             } else {
                 (1.1, 2.0, 1.2)
             }
         } else {
-            range = posture(range, t.action_flags, c.behavior_state);
+            range = posture(range, action, c.behavior_state);
             (1.0, 1.0, 1.0)
         };
         if m.difficulty == 0 {
@@ -100,39 +150,47 @@ impl Enemy {
             scale *= 0.3;
             horizontal *= 0.3;
         }
-        c.target_distance = distance;
-        c.flags &= !0x8000000;
-        if t.alive_check() != 1
+        let hidden = t.alive_check() != 1
             || !c.companion() && m.ignore_player()
             || (m.game.cutscene_status & 4 == 0
                 && match t.invisibility() {
                     0 => false,
                     1 => def.category != 5100,
                     _ => true,
-                })
-        {
-            c.flags |= 0x8000000;
-            return false;
-        }
+                });
         if m.practice.sight_percent != 100 && !c.companion() {
             range *= f32::from(m.practice.sight_percent) / 100.;
         }
-        if distance >= range * scale {
-            return false;
+        let mut sight = Sight {
+            eye,
+            facing: PI + self.unit.model.rotation.y,
+            horizontal: if locked || c.behavior_state >= 14 {
+                PI
+            } else {
+                def.horizontal_sight * horizontal
+            },
+            vertical: if locked {
+                FRAC_PI_2
+            } else {
+                def.vertical_sight * vertical
+            },
+            range: range * scale,
+            distance,
+            hidden,
+            target: None,
+        };
+        if hidden || distance >= sight.range {
+            return Some(sight);
         }
         if !locked {
-            let yaw = wrap(d.x.atan2(d.z) - (PI + self.unit.model.rotation.y));
+            let yaw = wrap(d.x.atan2(d.z) - sight.facing);
             let radius = wrap(t.radius.atan2(distance));
-            if c.behavior_state < 14 && !overlaps(yaw, radius, def.horizontal_sight * horizontal) {
-                return false;
+            if c.behavior_state < 14 && !overlaps(yaw, radius, sight.horizontal) {
+                return Some(sight);
             }
             let pitch = wrap(d.y.atan2((d.x * d.x + d.z * d.z).sqrt()));
-            if !overlaps(
-                pitch,
-                wrap(target_height.atan2(distance)),
-                def.vertical_sight * vertical,
-            ) {
-                return false;
+            if !overlaps(pitch, wrap(target_height.atan2(distance)), sight.vertical) {
+                return Some(sight);
             }
         }
         let target = if t.action_flags & 0x20000000 != 0 {
@@ -153,7 +211,8 @@ impl Enemy {
             };
             player.model.bone_position(bone)
         };
-        enemy_eyes(stage, eye, target - eye, !0x10, 0x4010)
+        sight.target = Some(target);
+        Some(sight)
     }
 
     pub fn nearest(&mut self, roster: &Roster, stage: &Stage, player: &Actor, range: f32) -> usize {

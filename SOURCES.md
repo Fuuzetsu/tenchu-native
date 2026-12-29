@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai sight inspection (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/character/{enemy_visibility,
+attachment_eyes,warp_checks}.c and src/math/{direction,vu_vector}.c
+define the target pose, posture, angular limits, range, body overlap
+and visibility tests. The native co-op check queries both players
+without touching flags or distances. The F1 preview samples eye-level
+and vertical arcs and uses the nearest blocking BOH face for display.
+Gameplay retains the original BOH_EyesCheck search and target schedule.
+
 ## Kurenai framebuffer effects (2026-12-30)
 
 tenchu-kurenai-decomp 8ba3a03 src/display/effects.c, src/system/frame.c,

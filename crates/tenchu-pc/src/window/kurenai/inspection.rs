@@ -76,6 +76,99 @@ fn hitboxes(b: &mut Builder, w: &World) {
     }
 }
 
+fn sight(b: &mut Builder, w: &World, d: &Debug, index: usize) {
+    use tenchu_kurenai::{collision::sight_limit, enemy::SightStance};
+    let stance = match d.sight_stance {
+        1 => SightStance::Stand,
+        2 => SightStance::Sneak,
+        _ => SightStance::Player,
+    };
+    let player = w
+        .partner
+        .as_deref()
+        .filter(|p| index == 1 && p.visible)
+        .map_or(&w.player, |p| &p.player);
+    for slot in 0..w.roster.slot_count() {
+        let Some(e) = w.roster.get(slot) else {
+            continue;
+        };
+        let c = &e.unit.actor;
+        if e.state.sleep || c.life < 1. || c.flags & 0x4000 != 0 || e.state.retire_step.is_some() {
+            continue;
+        }
+        let Some(s) = e.sight(&w.data, &w.mission, player, stance) else {
+            continue;
+        };
+        let visible = s.sees(&w.stage);
+        if d.inspect_actor && c.id == d.selected_actor {
+            let state = if s.hidden {
+                "hidden"
+            } else if visible {
+                "clear"
+            } else if s.target.is_some() {
+                "blocked"
+            } else {
+                "outside"
+            };
+            b.labels.push(Label(
+                Anchor::TopLeft([10., 100.]),
+                format!(
+                    "P{} sight   {:.1} / {:.1} m   {state}",
+                    index + 1,
+                    s.distance * 0.01,
+                    s.range * 0.01
+                ),
+                [0.9, 0.9, 0.7],
+            ));
+        }
+        if s.range <= 0. {
+            continue;
+        }
+        let color = if visible {
+            [1., 0.3, 0.18]
+        } else if s.hidden {
+            [0.65; 3]
+        } else {
+            [1., 0.88, 0.25]
+        };
+        // Horizontal and vertical sections through the eye. Each sample
+        // uses the ground grid and the same face filters as the sight test.
+        for (width, steps, level) in [(s.horizontal, 32, true), (s.vertical, 12, false)] {
+            let mut last = None;
+            for i in 0..=steps {
+                let angle = width * (2. * i as f32 / steps as f32 - 1.);
+                let (yaw, pitch) = if level {
+                    (s.facing + angle, 0.)
+                } else {
+                    (s.facing, angle)
+                };
+                let (x, z) = yaw.sin_cos();
+                let (y, flat) = pitch.sin_cos();
+                let ray = Vec3::new(x * flat, y, z * flat) * s.range;
+                let end = sight_limit(&w.stage, s.eye, ray);
+                if let Some(p) = last {
+                    b.line(p, end, color);
+                }
+                if i % (steps / 4) == 0 {
+                    b.line(s.eye, end, color);
+                }
+                last = Some(end);
+            }
+        }
+        if let Some(target) = s.target {
+            if visible {
+                b.line(s.eye, target, [1., 0.1, 0.1]);
+            } else {
+                b.line(
+                    s.eye,
+                    sight_limit(&w.stage, s.eye, target - s.eye),
+                    [0.4, 0.75, 1.],
+                );
+            }
+        }
+    }
+}
+
 fn patrols(b: &mut Builder, w: &World) {
     let ground = Ground::new(&w.stage);
     for i in 0..w.roster.slot_count() {
@@ -229,6 +322,7 @@ fn actors(b: &mut Builder, w: &World, d: &Debug) {
 fn build(
     w: &World,
     d: &Debug,
+    index: usize,
     view: tenchu_kurenai::projection::Projection,
     vertices: &mut Vec<WireVertex>,
 ) -> Vec<Label> {
@@ -244,6 +338,9 @@ fn build(
     }
     if d.hitboxes {
         hitboxes(&mut b, w);
+    }
+    if d.sight {
+        sight(&mut b, w, d, index);
     }
     if d.patrols {
         patrols(&mut b, w);
@@ -353,6 +450,7 @@ impl Session {
                 || d.collision_only
                 || d.events
                 || d.hitboxes
+                || d.sight
                 || d.patrols
                 || d.labels
                 || d.inspect_actor)
@@ -371,7 +469,7 @@ impl Session {
         }
         for index in 0..count {
             let view = opts.projection(w, index);
-            let mut labels = build(w, d, view, &mut graphics.wires[index]);
+            let mut labels = build(w, d, index, view, &mut graphics.wires[index]);
             let [left, top, width, height] = graphics::viewport([size.x, size.y], index, count);
             for Label(anchor, _, _) in &mut labels {
                 match anchor {
@@ -441,7 +539,7 @@ mod tests {
         d.inspect_actor = true;
         d.selected_actor = w.player.actor.id;
         d.xray = true;
-        let labels = build(&w, &d, w.projection_for(1), &mut g.wires[1]);
+        let labels = build(&w, &d, 1, w.projection_for(1), &mut g.wires[1]);
         assert!(labels.iter().any(|l| l.1.contains("Actor #")));
         assert!(!g.wires[1].is_empty());
         let hit = read(&mut g)?;
@@ -453,12 +551,41 @@ mod tests {
         assert!(changed > 50);
         d.xray = false;
         g.wires[1].clear();
-        build(&w, &d, w.projection_for(1), &mut g.wires[1]);
+        build(&w, &d, 1, w.projection_for(1), &mut g.wires[1]);
         assert_ne!(read(&mut g)?, hit);
+        let mut inspect = Debug::default();
+        inspect.sight = true;
+        inspect.xray = true;
+        let e = (0..w.roster.slot_count())
+            .filter_map(|i| w.roster.get(i))
+            .find(|e| !e.state.sleep && e.unit.actor.flags & 0x4000 == 0 && e.unit.actor.life > 0.)
+            .unwrap();
+        inspect.selected_actor = e.unit.actor.id;
+        inspect.inspect_actor = true;
+        let eye = e.unit.actor.stage_position;
+        let projection = tenchu_kurenai::projection::Projection::player(
+            tenchu_kurenai::player::View {
+                eye: eye - Vec3::Y * 1500.,
+                target: eye,
+                ..Default::default()
+            },
+            450.,
+        );
+        let mut bounds = Vec::new();
+        for i in 0..2 {
+            bounds.clear();
+            let labels = build(&w, &inspect, i, projection, &mut bounds);
+            assert!(
+                labels
+                    .iter()
+                    .any(|l| l.1.contains(&format!("P{} sight", i + 1)))
+            );
+            assert!(!bounds.is_empty());
+        }
         d.collision = true;
         d.patrols = true;
         d.events = true;
-        build(&w, &d, w.projection_for(0), &mut g.wires[0]);
+        build(&w, &d, 0, w.projection_for(0), &mut g.wires[0]);
         assert!(
             g.wires[0]
                 .iter()

@@ -332,6 +332,13 @@ fn kurenai_disc_enemy_sight() {
             .unwrap();
     }
     let e = roster.get_mut(1).unwrap();
+    use tenchu_kurenai::enemy::SightStance;
+    let preview = |stance| e.sight(&data, &m, &p, stance).unwrap();
+    let stand = preview(SightStance::Stand);
+    let sneak = preview(SightStance::Sneak);
+    assert!(stand.range > 0. && stand.horizontal < std::f32::consts::PI);
+    assert_eq!(sneak.range, stand.range * 0.6666667);
+    assert!(preview(SightStance::Player).sees(&stage));
     m.total_count = 14;
     e.select_target(&others, &data, &stage, &m, &p);
     assert_eq!(e.unit.actor.target_distance, 10000000.);
@@ -343,6 +350,12 @@ fn kurenai_disc_enemy_sight() {
         (40000. + (0.3 * p.actor.height).powi(2)).sqrt()
     );
     e.unit.model.set_direction(Vec3::Y * std::f32::consts::PI);
+    let locked = e.sight(&data, &m, &p, SightStance::Player).unwrap();
+    assert_eq!(
+        (locked.horizontal, locked.vertical),
+        (std::f32::consts::PI, std::f32::consts::FRAC_PI_2)
+    );
+    assert!(locked.sees(&stage));
     assert!(e.sees_player(&data, &stage, &m, &p));
     e.unit.actor.flags &= !0x80000000;
     assert!(!e.sees_player(&data, &stage, &m, &p));

@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai, **F1 → Overlays** can show guard sight bounds, preview
+  standing or sneaking and explain blocked views for either player.
+
 - Kurenai stages and story scenes now blend frames using their own
   color settings. Stealth zoom uses the previous view when available.
 

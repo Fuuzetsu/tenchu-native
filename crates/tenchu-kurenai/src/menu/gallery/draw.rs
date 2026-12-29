@@ -24,7 +24,7 @@ impl Gallery {
         }
         for i in 0..7 {
             let selected = self.selected == i;
-            let q = part(page, g.menu[2 * i + 1 + usize::from(!selected)]);
+            let q = part(page, g.menu[2 * i + 1 + usize::from(!selected)]).glyph();
             out.push(if self.locked(i) {
                 region(
                     q,
@@ -43,7 +43,7 @@ impl Gallery {
         } else {
             self.selected
         };
-        out.push(part(art.extra(3), g.comments[comment]));
+        out.push(part(art.extra(3), g.comments[comment]).glyph());
     }
 
     fn draw_ability(&self, out: &mut Vec<Quad>, art: &Art, save: &Save, g: &GalleryGraphics) {
@@ -65,7 +65,7 @@ impl Gallery {
         }
         let base = 5 + 13 * self.hero;
         for i in 0..13 {
-            let q = part(page, parts[base + i]);
+            let q = part(page, parts[base + i]).glyph();
             let q = if self.unlocked(save, i) {
                 q
             } else {
@@ -162,13 +162,16 @@ impl Gallery {
             };
             let x = 372. + 8. * i as f32;
             let u = 304.5 + 8. * f32::from(digit);
-            out.push(Quad::rect(
-                page,
-                [x, 77., x + 8., 86.],
-                [u, 204.5, u + 7., 221.5],
-                [128; 4],
-                Blend::Alpha,
-            ));
+            out.push(
+                Quad::rect(
+                    page,
+                    [x, 77., x + 8., 86.],
+                    [u, 204.5, u + 7., 221.5],
+                    [128; 4],
+                    Blend::Alpha,
+                )
+                .glyph(),
+            );
         }
         out.push(part(page, s[3]));
         if self.section == Section::Pictures && self.step >= 302 {
@@ -209,18 +212,15 @@ impl Gallery {
                 continue;
             }
             let y = 119 + i as i16 * 32;
-            out.push(sprite(page, s[21 + self.row + i], [22, y], [128; 4]));
+            out.push(sprite(page, s[21 + self.row + i], [22, y], [128; 4]).glyph());
             for (variant, rank) in mission.rank[self.hero].iter().enumerate() {
                 let texture = match rank[self.level] {
                     rank @ 0..=4 => [44, 39][self.hero] + rank as usize,
                     _ => 49,
                 };
-                out.push(sprite(
-                    page,
-                    s[texture],
-                    [118 + 92 * variant as i16, y],
-                    [128; 4],
-                ));
+                out.push(
+                    sprite(page, s[texture], [118 + 92 * variant as i16, y], [128; 4]).glyph(),
+                );
             }
             let (points, time, color) = if let Some((score, time)) =
                 best(mission, self.hero, self.level)
@@ -247,13 +247,16 @@ impl Gallery {
                     };
                     let x = x + 8. * j as f32;
                     let [u, v] = g.digits[digit].map(|n| f32::from(n) + 0.5);
-                    out.push(Quad::rect(
-                        page,
-                        [x, y, x + 8., y + 12.],
-                        [u, v, u + 7., v + 23.],
-                        color,
-                        Blend::Alpha,
-                    ));
+                    out.push(
+                        Quad::rect(
+                            page,
+                            [x, y, x + 8., y + 12.],
+                            [u, v, u + 7., v + 23.],
+                            color,
+                            Blend::Alpha,
+                        )
+                        .glyph(),
+                    );
                 }
             }
         }

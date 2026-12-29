@@ -252,12 +252,15 @@ fn number(
         };
         let left = x + i as i32 * 8;
         let height = if tall { 10 } else { 6 };
-        output.push(sprite(
-            0,
-            [left, y, left + 8, y + height].map(|v| v as f32),
-            uv,
-            color,
-        ));
+        output.push(
+            sprite(
+                0,
+                [left, y, left + 8, y + height].map(|v| v as f32),
+                uv,
+                color,
+            )
+            .glyph(),
+        );
         // DispCockpitNumber reuses the digit register for screen X.
         previous = left + 0x700;
     }

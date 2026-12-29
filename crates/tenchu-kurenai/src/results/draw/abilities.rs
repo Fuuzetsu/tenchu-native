@@ -21,7 +21,7 @@ fn number(out: &mut Vec<Quad>, page: usize, text: &str, mut x: f32, y: i32, larg
             }
             _ => [368., 80.5, 383., 103.],
         };
-        out.push(rect(page, [x, y, x + 16., y + h], uv));
+        out.push(rect(page, [x, y, x + 16., y + h], uv).glyph());
         x += dx;
     }
 }

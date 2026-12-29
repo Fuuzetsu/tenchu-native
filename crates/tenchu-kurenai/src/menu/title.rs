@@ -457,7 +457,7 @@ impl Title {
                 let tex = id * 2 + usize::from(row != 2);
                 let y = (row * 38 + 254) as i16 + self.draw_offset;
                 let mut draw = |i: usize| {
-                    let mut q = sprite(words, art.title[i], [128, y], [128; 4]);
+                    let mut q = sprite(words, art.title[i], [128, y], [128; 4]).glyph();
                     for (j, c) in q.color.iter_mut().enumerate() {
                         c[3] = row_alpha(if j < 2 { y } else { y + art.title[i].size[1] }, j >= 2);
                     }
@@ -470,22 +470,28 @@ impl Title {
             }
         } else {
             if self.copyright > 0. {
-                out.push(Quad::rect(
-                    words,
-                    [68., 157.5, 444., 209.5],
-                    [0., 180., 375., 283.],
-                    tint(self.copyright),
-                    alpha,
-                ));
+                out.push(
+                    Quad::rect(
+                        words,
+                        [68., 157.5, 444., 209.5],
+                        [0., 180., 375., 283.],
+                        tint(self.copyright),
+                        alpha,
+                    )
+                    .glyph(),
+                );
             }
             if self.start_alpha > 0. {
-                out.push(Quad::rect(
-                    glyphs,
-                    [132., 131., 380., 155.],
-                    [0., 448., 247., 495.],
-                    tint(self.start_alpha),
-                    alpha,
-                ));
+                out.push(
+                    Quad::rect(
+                        glyphs,
+                        [132., 131., 380., 155.],
+                        [0., 448., 247., 495.],
+                        tint(self.start_alpha),
+                        alpha,
+                    )
+                    .glyph(),
+                );
             }
         }
         for p in &self.blood {

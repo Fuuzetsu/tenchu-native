@@ -52,6 +52,10 @@ pub struct Artwork {
 }
 use tenchu_assets::{ReadAt, Result};
 
+/// Shared magnification functions for WGSL shaders with `image` and
+/// `image_sampler` bindings.
+pub const MAGNIFY: &str = include_str!("gpu/magnify.wgsl");
+
 const COLOR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth24PlusStencil8;
 const WHITE: u32 = u32::MAX;

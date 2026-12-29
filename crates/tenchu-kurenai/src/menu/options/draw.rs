@@ -31,7 +31,10 @@ fn toggle(
         } else if left == (i == 1) {
             opacity >>= 1;
         }
-        out.push(offset(alpha(q, opacity), dx));
+        out.push(offset(
+            alpha(if i < 2 { q.glyph() } else { q }, opacity),
+            dx,
+        ));
     }
 }
 
@@ -41,13 +44,16 @@ fn numbers(out: &mut Vec<Quad>, art: &Art, y: f32, a: u8, scale: f32, digits: &[
     for &d in digits {
         if d != 255 {
             let u = f32::from(d) * 8. + 0.5;
-            out.push(Quad::rect(
-                art.page(10),
-                [x, y, x + w, y + 12. * scale],
-                [u, 284.5, u + 7., 307.5],
-                [128, 128, 128, a],
-                Blend::Alpha,
-            ));
+            out.push(
+                Quad::rect(
+                    art.page(10),
+                    [x, y, x + w, y + 12. * scale],
+                    [u, 284.5, u + 7., 307.5],
+                    [128, 128, 128, a],
+                    Blend::Alpha,
+                )
+                .glyph(),
+            );
         }
         x += w;
     }
@@ -107,7 +113,7 @@ impl Options {
                 8 | 9 if !self.initial => 128,
                 _ => a,
             };
-            out.push(alpha(q, opacity));
+            out.push(alpha(q, opacity).glyph());
         }
         let selected = match self.state {
             State::Prompt => g.first[5],
@@ -116,7 +122,7 @@ impl Options {
             _ => help,
         };
         out.push(alpha(
-            selected.quad(art),
+            selected.quad(art).glyph(),
             if intro {
                 (128 - (60 - t).clamp(0, 10) * 128 / 10) as u8
             } else {
@@ -210,7 +216,7 @@ impl Options {
             } else {
                 a
             };
-            out.push(alpha(s.quad(art), opacity));
+            out.push(alpha(s.quad(art), opacity).glyph());
         }
         match self.page {
             Page::Sound => {

@@ -139,7 +139,7 @@ impl Runtime {
                     "Hide the letterbox bars on in-engine Kurenai story scenes."
                 }
                 Item::Preset => {
-                    "Select a shared visual preset. Kurenai applies fog, textures, exposure, shading, character shadows and cinematic bars."
+                    "Select a shared visual preset. Kurenai applies fog, textures, exposure, shading, character shadows, cinematic bars and high-definition text."
                 }
                 _ => fallback,
             };
@@ -783,8 +783,8 @@ impl Runtime {
                 | MoveActor | KillActor | RemoveActor | PickTeleport | PickActorPosition
                 | ClickKill | ClickTeleport | LoadState | RewindHistory | RewindSpeed
                 | Randomizer | Rewind | KurenaiPlayer | KurenaiWidescreen | KurenaiHudSize
-                | KurenaiHealth | KurenaiSkills | GodMode | Stealth | Armor | GiveItems
-                | ClearItems | Inventory(_) | RememberExperiment | RememberItems
+                | SharpText | KurenaiHealth | KurenaiSkills | GodMode | Stealth | Armor
+                | GiveItems | ClearItems | Inventory(_) | RememberExperiment | RememberItems
                 | ReduceItemCounts | SightDistance | KeepEnemiesActive => None,
                 _ => Some("This setting is unavailable in Kurenai."),
             };

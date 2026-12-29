@@ -18,13 +18,16 @@ fn numbers(out: &mut Vec<Quad>, page: usize, x: f32, y: f32, text: &str, practic
         let u = f32::from(n) * 8. + 128.5;
         let v = if practice { 276.5 } else { 204.5 };
         let x = x + 8. * i as f32;
-        out.push(Quad::rect(
-            page,
-            [x, y, x + 8., y + 12.],
-            [u, v, u + 7., v + 23.],
-            [128; 4],
-            Blend::Alpha,
-        ));
+        out.push(
+            Quad::rect(
+                page,
+                [x, y, x + 8., y + 12.],
+                [u, v, u + 7., v + 23.],
+                [128; 4],
+                Blend::Alpha,
+            )
+            .glyph(),
+        );
     }
 }
 

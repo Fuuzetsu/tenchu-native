@@ -108,6 +108,13 @@ adjusts both players’ gauges, inventory and targeting marks from 75%
 to 125%. The F1 panel has its own scale. Selecting **Original** resets
 both options to 4:3 and 100%. Use **F8** to toggle the comparison.
 
+**High-definition text** in the same panel sharpens the original
+Japanese subtitles, pause objectives, training text, HUD numbers,
+results and selected menu labels. The filter follows each glyph even
+on pages shared with pictures. Modern Low through Modern Ultra and
+Showcase enable it. Original and the F8 comparison use the disc’s
+original sampling. Movie frames keep their embedded lettering.
+
 Open **F1 → Experiment** for local practice. **God mode** prevents
 ordinary damage to both players and keeps hit reactions. Item costs,
 falls into the void and scripted deaths still apply. **Never noticed**

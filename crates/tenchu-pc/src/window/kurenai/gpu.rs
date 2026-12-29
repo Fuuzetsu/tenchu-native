@@ -187,7 +187,14 @@ impl Gpu {
             )
             .await
             .map_err(|e| e.to_string())?;
-        let shader = device.create_shader_module(w::include_wgsl!("stage.wgsl"));
+        let shader = device.create_shader_module(w::ShaderModuleDescriptor {
+            label: Some("Kurenai stage"),
+            source: w::ShaderSource::Wgsl(
+                [tenchu_rfd::gpu::MAGNIFY, include_str!("stage.wgsl")]
+                    .concat()
+                    .into(),
+            ),
+        });
         let camera = device.create_buffer(&w::BufferDescriptor {
             label: Some("Kurenai camera"),
             size: 192,
@@ -320,6 +327,7 @@ impl Gpu {
                 Mode::FarDefocus | Mode::NearDefocus => "defocus_shift",
                 Mode::Fringe => "fringe",
                 Mode::Brighten => "brighten",
+                _ if overlay => "ui",
                 _ => "main",
             };
             let mask = if mode == Mode::Mask {

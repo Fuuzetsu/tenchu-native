@@ -30,12 +30,15 @@ fn icon(out: &mut Vec<Quad>, art: &Art, id: usize, xy: [i32; 4]) {
 fn digits(out: &mut Vec<Quad>, art: &Art, x: i32, y: i32, n: i32) {
     for (offset, digit) in [(0, n / 10), (11, n % 10)] {
         if digit != 0 || offset != 0 {
-            out.push(part(
-                art.page(3),
-                [x + offset, y, 13, 16],
-                [digit * 19, 209, 20, 20],
-                [128; 4],
-            ));
+            out.push(
+                part(
+                    art.page(3),
+                    [x + offset, y, 13, 16],
+                    [digit * 19, 209, 20, 20],
+                    [128; 4],
+                )
+                .glyph(),
+            );
         }
     }
 }
@@ -69,12 +72,7 @@ fn label(out: &mut Vec<Quad>, art: &Art, menu: &ItemSelect) {
         }
     };
     icon(out, art, item, [33, 171, 38, 48]);
-    out.push(part(
-        page,
-        [81, 171, 410, height],
-        [0, v, 512, height],
-        [128; 4],
-    ));
+    out.push(part(page, [81, 171, 410, height], [0, v, 512, height], [128; 4]).glyph());
 }
 
 fn cursor(page: usize, s: ItemSprite, art: &Art, hero: Hero, frame: &ItemFrame) -> Quad {

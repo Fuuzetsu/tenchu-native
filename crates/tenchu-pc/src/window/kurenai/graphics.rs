@@ -9,6 +9,9 @@ mod actors;
 mod geometry;
 #[path = "gpu.rs"]
 mod gpu;
+#[cfg(test)]
+#[path = "lettering_tests.rs"]
+mod lettering_tests;
 #[path = "overlay.rs"]
 mod overlay;
 use actors::Actors;
@@ -33,6 +36,7 @@ use tenchu_kurenai::{
 pub(super) struct Options {
     pub network_view: Option<usize>,
     pub widescreen: bool,
+    pub sharp_text: bool,
     pub hud_scale: f32,
     pub hud: bool,
     pub collision_only: bool,
@@ -51,6 +55,7 @@ impl Default for Options {
         Self {
             network_view: None,
             widescreen: false,
+            sharp_text: false,
             hud_scale: 1.,
             hud: true,
             collision_only: false,
@@ -247,6 +252,7 @@ impl Graphics {
         self.frame.clear();
         let mut uniforms = gpu::SCREEN;
         uniforms[5][1] = 1.;
+        uniforms[6][1] = f32::from(self.options.sharp_text);
         let draw = |frame: &mut Mesh, pages: &[Page], quads: &[Quad]| -> Result<()> {
             for q in quads {
                 let page = if q.page == SOLID {
@@ -427,7 +433,12 @@ impl Graphics {
                 f32::from(!self.options.textures),
                 f32::from(!self.options.shading),
             ],
-            [aspect.horizontal(), 0., 0., 0.],
+            [
+                aspect.horizontal(),
+                f32::from(self.options.sharp_text),
+                0.,
+                0.,
+            ],
         ];
         self.frame.clear();
         if draw_scene {

@@ -52,9 +52,16 @@ pub struct Quad {
     pub uv: [[f32; 2]; 4],
     pub color: [[u8; 4]; 4],
     pub blend: Blend,
+    /// Disc glyph or lettering, even if this page also holds illustration.
+    pub glyph: bool,
 }
 
 impl Quad {
+    pub fn glyph(mut self) -> Self {
+        self.glyph = true;
+        self
+    }
+
     /// Slots 100 and higher retain the direct numbering used by prompts.
     pub fn slot(&self) -> Option<i32> {
         match self.page {
@@ -73,6 +80,7 @@ impl Quad {
             uv: corners(uv),
             color: [color; 4],
             blend,
+            glyph: false,
         }
     }
 }

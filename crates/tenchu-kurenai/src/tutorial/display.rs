@@ -26,7 +26,13 @@ impl Line {
 impl Tutorial {
     pub(super) fn tile(&mut self, page: usize, tile: usize) {
         let s = self.tables.menu[tile];
-        self.quads.push(sprite(COMMON + page, s, s.pos, [128; 4]));
+        let q = sprite(COMMON + page, s, s.pos, [128; 4]);
+        // Row titles, descriptions and lesson headings.
+        self.quads.push(if (3..=30).contains(&tile) {
+            q.glyph()
+        } else {
+            q
+        });
     }
 
     pub(super) fn background(&mut self) {
@@ -78,12 +84,15 @@ impl Tutorial {
             self.tile(2, tile);
         }
         let s = self.tables.explanation;
-        self.quads.push(sprite(
-            self.tables.lessons[self.lesson].first + self.page,
-            s,
-            s.pos,
-            [128; 4],
-        ));
+        self.quads.push(
+            sprite(
+                self.tables.lessons[self.lesson].first + self.page,
+                s,
+                s.pos,
+                [128; 4],
+            )
+            .glyph(),
+        );
     }
 
     pub(super) fn prompt(&mut self) {
@@ -93,13 +102,16 @@ impl Tutorial {
             self.pulse_falling = !self.pulse_falling;
         }
         let mut text = |x: f32, u: f32| {
-            self.quads.push(Quad::rect(
-                COMMON + 2,
-                [x, 8., x + 127., 24.],
-                [u, 276., u + 127., 307.],
-                [128, 128, 128, self.pulse_alpha as u8],
-                Blend::Alpha,
-            ))
+            self.quads.push(
+                Quad::rect(
+                    COMMON + 2,
+                    [x, 8., x + 127., 24.],
+                    [u, 276., u + 127., 307.],
+                    [128, 128, 128, self.pulse_alpha as u8],
+                    Blend::Alpha,
+                )
+                .glyph(),
+            )
         };
         text(371., 128.);
         if self.lesson == 3 {
@@ -118,13 +130,16 @@ impl Tutorial {
                     } else {
                         line.scroll
                     });
-                self.quads.push(Quad::rect(
-                    line.page,
-                    [x, 31., x + 255., 41.],
-                    [0.5, line.v + 0.5, 255.5, line.v + 19.5],
-                    [128; 4],
-                    Blend::Alpha,
-                ));
+                self.quads.push(
+                    Quad::rect(
+                        line.page,
+                        [x, 31., x + 255., 41.],
+                        [0.5, line.v + 0.5, 255.5, line.v + 19.5],
+                        [128; 4],
+                        Blend::Alpha,
+                    )
+                    .glyph(),
+                );
                 if !paused {
                     line.scroll += 1;
                     if line.scroll == 256 {

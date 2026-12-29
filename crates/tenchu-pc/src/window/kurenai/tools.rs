@@ -677,6 +677,7 @@ impl Session {
         super::super::graphics::Options {
             network_view: None,
             widescreen: s.kurenai_widescreen,
+            sharp_text: s.sharp_text,
             hud_scale: f32::from(s.kurenai_hud_size) / 100.,
             collision_only: false,
             hud: s.show_hud,

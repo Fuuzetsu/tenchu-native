@@ -3272,6 +3272,12 @@ pub fn rows_for(
             "16:9 reveals more scenery on each side of the player. Menus, movies, story scenes and the F8 comparison retain 4:3 framing.",
         ));
         entries.push((
+            Item::SharpText,
+            "High-definition text",
+            on(s.sharp_text),
+            "Sharpen disc lettering in subtitles, pause objectives, HUD numbers and selected menu labels. F8 restores the original edges.",
+        ));
+        entries.push((
             Item::KurenaiHudSize,
             "HUD size",
             format!("{}%", s.kurenai_hud_size),

@@ -30,13 +30,16 @@ impl Text<'_> {
             let v = base + h * f32::from(row) + 0.5;
             let x = x as f32 + i as f32 * 12.;
             let y = y as f32 * 0.5;
-            self.out.push(Quad::rect(
-                self.art.page(29),
-                [x, y, x + w, y + h * 0.5],
-                [u, v, u + w - 1., v + h - 1.],
-                color,
-                Blend::Alpha,
-            ));
+            self.out.push(
+                Quad::rect(
+                    self.art.page(29),
+                    [x, y, x + w, y + h * 0.5],
+                    [u, v, u + w - 1., v + h - 1.],
+                    color,
+                    Blend::Alpha,
+                )
+                .glyph(),
+            );
         }
     }
 

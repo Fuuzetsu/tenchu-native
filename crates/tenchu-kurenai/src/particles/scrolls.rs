@@ -37,13 +37,16 @@ fn value(out: &mut Vec<Quad>, p: &Particle, mut count: u32) {
         let u = (count % 10) as f32 * 14. + 0.5;
         count /= 10;
         x -= 2. * w;
-        out.push(Quad::rect(
-            0,
-            [x - w, y - h, x + w, y + h],
-            [u, 228.5, u + 14., 256.5],
-            p.color,
-            Blend::Alpha,
-        ));
+        out.push(
+            Quad::rect(
+                0,
+                [x - w, y - h, x + w, y + h],
+                [u, 228.5, u + 14., 256.5],
+                p.color,
+                Blend::Alpha,
+            )
+            .glyph(),
+        );
         if count == 0 {
             break;
         }

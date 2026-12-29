@@ -14,13 +14,16 @@ struct Digits<'a> {
 impl Digits<'_> {
     fn draw(&self, out: &mut Vec<Quad>, x: f32, y: f32, index: usize) {
         let w = self.width;
-        out.push(Quad::rect(
-            self.page,
-            [x, y, x + w, y + w],
-            self.glyphs[index],
-            self.color,
-            Blend::Alpha,
-        ));
+        out.push(
+            Quad::rect(
+                self.page,
+                [x, y, x + w, y + w],
+                self.glyphs[index],
+                self.color,
+                Blend::Alpha,
+            )
+            .glyph(),
+        );
     }
 
     fn number(&self, out: &mut Vec<Quad>, mut x: f32, y: f32, mut value: u32, digits: usize) {

@@ -336,7 +336,7 @@ impl Mesh {
                 (q.uv[i][j] - f32::from(page.origin[j])) / page.size[j] as f32
             });
             self.vertices.push(Vertex {
-                position: [x, y, 0., f32::from(!fill)],
+                position: [x, y, -f32::from(q.glyph), f32::from(!fill)],
                 uv,
                 color: q.color[i].map(|v| f32::from(v) / 128.),
                 cutoff: q.blend.cutoff(),

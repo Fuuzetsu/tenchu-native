@@ -10,8 +10,8 @@ struct Camera {
     flags: vec4<f32>,
 }
 @group(0) @binding(0) var<uniform> view: Camera;
-@group(0) @binding(1) var filtering: sampler;
-@group(1) @binding(0) var material: texture_2d<f32>;
+@group(0) @binding(1) var image_sampler: sampler;
+@group(1) @binding(0) var image: texture_2d<f32>;
 @group(2) @binding(0) var previous: texture_2d<f32>;
 
 struct Vertex {
@@ -44,7 +44,26 @@ struct Output {
     // Whole-screen fills cover the wide viewport. Authored UI and sky
     // coordinates retain their original pixel aspect ratio.
     let x = select(p.x, p.x * view.display.x, in.position.w != 0.);
-    return Output(vec4(x, p.y, 1., 1.), in.uv, in.color, in.cutoff, 0.);
+    // Screen sprites have no world depth. Negative Z tags lettering.
+    return Output(vec4(x, p.y, 1., 1.), in.uv, in.color, in.cutoff, in.position.z);
+}
+
+@fragment fn ui(in: Output) -> @location(0) vec4<f32> {
+    var texel = textureSample(image, image_sampler, in.uv);
+    // Match RFD's coverage filter. Fade to ordinary sampling as strokes
+    // shrink, before applying the game's per-vertex opacity.
+    let size = vec2f(textureDimensions(image));
+    let dx = dpdx(in.uv) * size;
+    let dy = dpdy(in.uv) * size;
+    if view.display.y > 0. && in.depth < 0. {
+        let glyph = closeup(in.uv, abs(dx) + abs(dy), size, 2u);
+        let sharp = vec4f(glyph.rgb, smoothstep(0.12, 0.88, glyph.a));
+        let major = max(length(dx), length(dy));
+        texel = mix(sharp, texel, smoothstep(1., 2., major));
+    }
+    let c = texel * in.color;
+    if c.a < in.cutoff { discard; }
+    return c;
 }
 
 fn full_vertex(index: u32, depth: f32) -> Output {
@@ -74,7 +93,7 @@ fn full_vertex(index: u32, depth: f32) -> Output {
     let uv = point / vec2(512.,height);
     if any(uv < vec2(0.)) || any(uv >= vec2(1.)) {discard;}
     let at = view.viewport.xy + uv * view.viewport.zw * vec2(1.,223.5/224.);
-    let rgb = textureLoad(material, vec2<i32>(at), 0).rgb;
+    let rgb = textureLoad(image, vec2<i32>(at), 0).rgb;
     return vec4(rgb, 24./128.);
 }
 
@@ -89,18 +108,18 @@ fn full_vertex(index: u32, depth: f32) -> Output {
 @fragment fn reduce_frame(in: Output) -> @location(0) vec4<f32> {
     let pos = clamp(in.uv * view.viewport.zw, vec2(0.5), view.viewport.zw - 0.5);
     let at = view.viewport.xy + pos;
-    return textureSampleLevel(material, filtering, at / vec2<f32>(textureDimensions(material)), 0.);
+    return textureSampleLevel(image, image_sampler, at / vec2<f32>(textureDimensions(image)), 0.);
 }
 
 @fragment fn apply_focus(in: Output) -> @location(0) vec4<f32> {
-    let edge = 0.5 / vec2<f32>(textureDimensions(material));
-    return textureSampleLevel(material, filtering, clamp(in.uv, edge, 1. - edge), 0.);
+    let edge = 0.5 / vec2<f32>(textureDimensions(image));
+    return textureSampleLevel(image, image_sampler, clamp(in.uv, edge, 1. - edge), 0.);
 }
 
 // The final mask pass clears bit 15 of PSMCT16S. TEXA 0x8030 then
 // supplies alpha 48 for nonzero pixels and zero for black.
 @fragment fn shadow(in:Output) -> @location(0) vec4<f32> {
-    if textureLoad(material,vec2<i32>(in.clip.xy),0).r==0. {discard;}
+    if textureLoad(image,vec2<i32>(in.clip.xy),0).r==0. {discard;}
     return vec4(0.,0.,0.,48./128.);
 }
 
@@ -109,12 +128,12 @@ fn negate(color: vec3<f32>) -> vec3<f32> {
 }
 
 @fragment fn copy_frame(in: Output) -> @location(0) vec4<f32> {
-    return textureLoad(material, vec2<i32>(in.clip.xy), 0);
+    return textureLoad(image, vec2<i32>(in.clip.xy), 0);
 }
 
 @fragment fn screen_effect(in: Output) -> @location(0) vec4<f32> {
     let pixel = in.clip.xy;
-    let original = textureLoad(material, vec2<i32>(pixel), 0);
+    let original = textureLoad(image, vec2<i32>(pixel), 0);
     var color = negate(original.rgb);
     let size = view.viewport.zw;
     let pos = (pixel - view.viewport.xy) / size * vec2(512.,224.);
@@ -137,7 +156,7 @@ fn negate(color: vec3<f32>) -> vec3<f32> {
             let inset = vec2(3.,1.5);
             let source = pos + inset * (1. - 2. * pos / vec2(512.,height));
             let at = view.viewport.xy + clamp(source * size / vec2(512.,224.), vec2(0.5), size - 0.5);
-            let zoom = textureSampleLevel(previous, filtering, at / vec2<f32>(textureDimensions(previous)), 0.);
+            let zoom = textureSampleLevel(previous, image_sampler, at / vec2<f32>(textureDimensions(previous)), 0.);
             color = mix(color, select(negate(zoom.rgb), zoom.rgb, view.flags.w > 0.), view.effect.x);
         }
     }
@@ -145,7 +164,7 @@ fn negate(color: vec3<f32>) -> vec3<f32> {
 }
 
 fn sample_color(in: Output) -> vec4<f32> {
-    let texel = textureSample(material, filtering, in.uv);
+    let texel = textureSample(image, image_sampler, in.uv);
     var c = texel * in.color;
     // scFogSet uses bits 8..14 of the low depth halfword.
     if in.depth > 0. {

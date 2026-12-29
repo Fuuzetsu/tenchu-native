@@ -162,13 +162,13 @@ impl Missions {
         let hero = r.hero as usize;
         if r.mode == GameMode::Story && !self.alternate {
             out.push(alpha(
-                g.player[hero].quad(art),
+                g.player[hero].quad(art).glyph(),
                 (128 - self.drawn.hero * 8) as u8,
             ));
         }
         self.face_quads(out, r, art);
         if self.warning > 0 {
-            let mut q = g.warning.quad(art);
+            let mut q = g.warning.quad(art).glyph();
             let center = (q.xy[0][1] + q.xy[2][1]) * 0.5;
             let h = fixed((q.xy[2][1] - center) * f32::from(self.warning) / 8.);
             for (i, v) in q.xy.iter_mut().enumerate() {
@@ -179,9 +179,9 @@ impl Missions {
         let a = (self.drawn.mission * 8) as u8;
         let ep = r.episode as usize;
         for (id, opacity) in [(ep, 128 - a), (self.previous, a)] {
-            out.push(alpha(g.mission[id].quad(art), opacity));
+            out.push(alpha(g.mission[id].quad(art).glyph(), opacity));
             if self.alternate {
-                out.push(alpha(g.mission[id + 18].quad(art), opacity));
+                out.push(alpha(g.mission[id + 18].quad(art).glyph(), opacity));
             }
         }
         if self.alternate {
@@ -199,7 +199,7 @@ impl Missions {
         }
         let count = if r.mode == GameMode::Story { 1 } else { 3 };
         for layout in &g.layout[1..=count] {
-            out.push(layout.quad(art));
+            out.push(layout.quad(art).glyph());
         }
         for i in 0..count {
             if i as i16 > self.max_layout {

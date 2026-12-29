@@ -203,11 +203,11 @@ impl Players {
             return;
         }
         let offset = (self.angle.sin() * 5.) as i32;
-        for (x, y, w, h, u, v, tw, th) in [
-            (182 - offset, 182, 24, 32, 192, 120, 24, 30),
-            (300 + offset, 182, 24, 32, 216, 120, 24, 30),
-            (128, 15, 256, 96, 0, 0, 256, 96),
-            (128, 205, 256, 24, 0, 96, 256, 24),
+        for (x, y, w, h, u, v, tw, th, label) in [
+            (182 - offset, 182, 24, 32, 192, 120, 24, 30, false),
+            (300 + offset, 182, 24, 32, 216, 120, 24, 30, false),
+            (128, 15, 256, 96, 0, 0, 256, 96, true),
+            (128, 205, 256, 24, 0, 96, 256, 24, true),
             (
                 208,
                 175,
@@ -217,15 +217,17 @@ impl Players {
                 120,
                 96,
                 62,
+                true,
             ),
         ] {
-            out.push(Quad::rect(
+            let q = Quad::rect(
                 art.page(1),
                 [x, y, x + w - 1, y + ((h - 1) >> 1)].map(|n| n as f32),
                 [u, v, u + tw - 1, v + th - 1].map(|n| n as f32 + 0.5),
                 [128; 4],
                 Blend::Alpha,
-            ));
+            );
+            out.push(if label { q.glyph() } else { q });
         }
     }
 }

@@ -65,6 +65,7 @@ pub fn kanji(line: &[u16], x: i16, y: i16, size: u8) -> impl Iterator<Item = Qua
                 WHITE,
                 Blend::Add,
             )
+            .glyph()
         })
 }
 
@@ -181,7 +182,7 @@ fn game_messages(world: &World, data: &Messages, out: &mut Vec<Quad>) {
 }
 
 fn pause_label(s: Sprite, alpha: u8) -> Quad {
-    let mut quad = sprite(PAUSE, s, s.pos, [128, 128, 128, alpha]);
+    let mut quad = sprite(PAUSE, s, s.pos, [128, 128, 128, alpha]).glyph();
     // setSprPauseStrings omits the half-texel bias on the first corner.
     quad.uv[0][0] -= 0.5;
     quad.uv[0][1] -= 0.5;
@@ -220,13 +221,16 @@ fn debug_line(out: &mut Vec<Quad>, y: f32, text: &str) {
         let u = f32::from(cell % 32) * 8.;
         let v = f32::from(cell / 32) * 16.;
         let x = 16. + column as f32 * 8.;
-        out.push(Quad::rect(
-            34,
-            [x, y, x + 7., y + 7.],
-            [u + 0.5, v + 0.5, u + 7.5, v + 15.5],
-            WHITE,
-            Blend::Add,
-        ));
+        out.push(
+            Quad::rect(
+                34,
+                [x, y, x + 7., y + 7.],
+                [u + 0.5, v + 0.5, u + 7.5, v + 15.5],
+                WHITE,
+                Blend::Add,
+            )
+            .glyph(),
+        );
     }
 }
 
@@ -258,23 +262,29 @@ pub fn overlay(world: &World, data: &Messages, pause: &Pause, enabled: bool) -> 
             }
         }
         if pause.blink {
-            out.push(Quad::rect(
-                PAUSE,
-                [128., 24., 383., 48.],
-                [0.5, 0.5, 255.5, 47.5],
-                WHITE,
-                Blend::Alpha,
-            ));
+            out.push(
+                Quad::rect(
+                    PAUSE,
+                    [128., 24., 383., 48.],
+                    [0.5, 0.5, 255.5, 47.5],
+                    WHITE,
+                    Blend::Alpha,
+                )
+                .glyph(),
+            );
         }
     }
     if let Some(alpha) = pause.loading {
-        out.push(Quad::rect(
-            201,
-            [318., 135., 512., 199.],
-            [0.5, 0.5, 194.5, 128.5],
-            [128, 128, 128, alpha],
-            Blend::Alpha,
-        ));
+        out.push(
+            Quad::rect(
+                201,
+                [318., 135., 512., 199.],
+                [0.5, 0.5, 194.5, 128.5],
+                [128, 128, 128, alpha],
+                Blend::Alpha,
+            )
+            .glyph(),
+        );
     }
     if let Some((score, ticks)) = world.score_display {
         debug_line(&mut out, 148., &format!("SCORE:{score}"));

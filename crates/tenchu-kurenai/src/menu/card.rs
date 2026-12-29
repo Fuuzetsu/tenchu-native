@@ -280,7 +280,11 @@ impl Card {
         let prompt = (self.prompt > 0).then_some(27);
         for index in [self.message, self.secondary, prompt].into_iter().flatten() {
             let sprite = art.options.card[usize::from(index)];
-            out.push(sprite.uploaded(art.extra(sprite.page), sprite.x, sprite.y));
+            out.push(
+                sprite
+                    .uploaded(art.extra(sprite.page), sprite.x, sprite.y)
+                    .glyph(),
+            );
         }
     }
 }

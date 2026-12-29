@@ -1,5 +1,13 @@
 # Source provenance
 
+## Kurenai lettering (2026-12-30)
+
+The optional high-definition text filter reuses Tenchu Native’s
+tenchu-rfd/src/gpu/magnify.wgsl and follows the glyph coverage ramp
+in draw.wgsl. Kurenai’s original glyph calls, sprite tables and GTEX
+font pages select the lettering in each atlas. The filter runs before
+the source vertex color, opacity and GS blending.
+
 ## Kurenai Tekagi (2026-12-30)
 
 tenchu-kurenai-decomp 8ba3a03 src/character/player_{jump,fall,

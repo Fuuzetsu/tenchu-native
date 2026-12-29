@@ -550,8 +550,8 @@ impl World {
                     crate::objects::Spy::RESOURCE,
                     &mut spy.model,
                     projection,
-                    false,
-                    &mut m.random,
+                    None,
+                    m,
                     timer,
                 );
             }
@@ -560,8 +560,8 @@ impl World {
                     display.archive(player.actor.model_resource),
                     &mut player.model,
                     projection,
-                    scene,
-                    &mut m.random,
+                    Some(&player.actor),
+                    m,
                     timer,
                 );
             }
@@ -578,8 +578,8 @@ impl World {
                             actor.archive,
                             &mut actor.model,
                             projection,
-                            true,
-                            &mut m.random,
+                            None,
+                            m,
                             timer,
                         );
                     }
@@ -590,8 +590,8 @@ impl World {
                         p.archive(),
                         &mut p.player.model,
                         p.camera.projection(&p.quake),
-                        false,
-                        &mut m.random,
+                        Some(&p.player.actor),
+                        m,
                         timer,
                     );
                 }
@@ -601,8 +601,8 @@ impl World {
                             e.unit.actor.model_resource,
                             &mut e.unit.model,
                             projection,
-                            false,
-                            &mut m.random,
+                            Some(&e.unit.actor),
+                            m,
                             timer,
                         );
                     }
@@ -614,8 +614,8 @@ impl World {
                         e.unit.actor.model_resource,
                         &mut e.unit.model,
                         projection,
-                        false,
-                        &mut m.random,
+                        Some(&e.unit.actor),
+                        m,
                         timer,
                     );
                 }

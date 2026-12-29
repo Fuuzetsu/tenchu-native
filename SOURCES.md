@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai burning actors and ambient interpolation (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/particle/{create_hit,burning_call,
+burning_create,burning_manager,burning_update,burning_pause,burning_draw}.c
+sets a ten-body limit and refreshes the same actor on repeated ignition.
+Eleven bones each carry six flames. Only the first bright flame consumes
+a bone displacement. The root tests the episode planes from
+src/particle/ground_effect.c to shorten the remaining lifetime in water.
+src/model/{skin_initialize,skin_draw}.c and src/math/interpolation.c
+apply the burn tint to ambient color only, with a 0.2 blend during play
+and direct assignment during scenes. The model retains this color across
+display ticks. Weapons continue using their separate material.
+
 ## Kurenai two-player rooms (2026-12-30)
 
 This optional mode reuses Tenchu Native’s confirmed-input sessions, relay

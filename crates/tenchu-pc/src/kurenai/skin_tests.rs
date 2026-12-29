@@ -1380,3 +1380,131 @@ fn kurenai_disc_bomb_layers() {
             .all(|t| !matches!(t, Task::Explosion(_)))
     );
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_burning_body() {
+    use tenchu_kurenai::{
+        combat::{Hit, Opponent, Strike},
+        items::Rack,
+        mission::Mission,
+        particles::{
+            Task,
+            render::{self, Blend, Primitive, Texture},
+        },
+        player::{Control, View},
+        projection::Projection,
+        world::World,
+    };
+    let mut w = World::load(
+        &assets(),
+        Hero::Ayame,
+        0,
+        Mission::new(0, 1),
+        0,
+        &Rack::from_save([-1; 100]),
+    )
+    .unwrap();
+    w.story = None;
+    w.mission.game.cutscene_status = 0;
+    w.mission.game.cutscene_mode = 0;
+    w.mission.game.hidden = false;
+    for _ in 0..8 {
+        w.tick(&Default::default(), Control::default(), &mut || 0)
+            .unwrap();
+    }
+    w.mission.game.flags = 0;
+    w.mission.particles.no_blood = true;
+    let center = w.player.actor.position;
+    let position = center + Vec3::Z * 80.;
+    let actor = w.player.actor.id;
+    w.mission.combat.targets.push(Opponent {
+        id: 11,
+        category: 1000,
+        position,
+        stage_position: position,
+        life: 100.,
+        strike: Strike {
+            id: 1,
+            flags: 0x4001,
+            damage: 2.,
+            hits: [
+                Hit::Sphere {
+                    center,
+                    radius: 20.,
+                },
+                Hit::None,
+            ],
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    let view = View {
+        eye: center + Vec3::new(-400., -240., 0.),
+        target: center - Vec3::Y * 80.,
+        ..Default::default()
+    };
+    let control = Control {
+        view,
+        ..Default::default()
+    };
+    let projection = Projection::player(view, 450.);
+    w.mission.combat.contacts(0);
+    w.player
+        .tick(
+            &w.data,
+            &w.stage,
+            &Default::default(),
+            control,
+            &mut w.mission,
+            &mut || 0,
+        )
+        .unwrap();
+    let mut flames = 0;
+    for tick in 0..16 {
+        let mut count = 0;
+        w.mission
+            .tick_particles(&w.stage, &w.data, projection, &mut || {
+                count += 1;
+                0
+            });
+        let effects = &w.mission.particles;
+        let burning = effects.tasks.iter().find_map(|task| match task {
+            Task::Burning(b) => Some(b),
+            _ => None,
+        });
+        if tick == 0 {
+            assert_eq!(count, 330);
+            assert_eq!(burning.unwrap().remaining, 119);
+            assert_eq!(effects.burning_shade(actor), 0.25);
+            assert_eq!(effects.lights[0].radius, 200.);
+        }
+        if tick == 1 {
+            render::draw(&w, projection, center, |page, blend, prim| {
+                if let (Texture::Page(5), Blend::Add, Primitive::Quad(q)) = (page, blend, prim)
+                    && q[0].uv == [32.5, 96.5]
+                {
+                    assert_eq!(q[0].color, [112, 112, 112, 0]);
+                    assert_ne!(q[3].color[3], 0);
+                    flames += 1;
+                }
+            });
+            // The first village pool is at -1480. Only the root bone is sampled.
+            w.mission.combat.poses.get_mut(&actor).unwrap().bones[1]
+                .w_axis
+                .y = -1479.;
+        }
+        if tick == 2 {
+            assert_eq!(burning.unwrap().remaining, 12);
+        }
+        if tick == 3 {
+            assert_eq!(count, 132);
+            assert_eq!(effects.burning_shade(actor), 40. / 128.);
+        }
+        if tick == 15 {
+            assert!(burning.is_none());
+            assert_eq!(effects.burning_shade(actor), 1.);
+        }
+    }
+    assert!(flames > 10);
+}

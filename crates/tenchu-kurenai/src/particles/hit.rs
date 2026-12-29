@@ -7,6 +7,10 @@ impl Effects {
         let (owner, layers): (Option<usize>, &[u16]) = match kind {
             60 => (Some(actor), &[15, 16, 17]),
             61 | 62 => (Some(actor), &[18, 19]),
+            64 => {
+                self.ignite(actor);
+                return;
+            }
             65 => (Some(actor), &[57, 58, 56]),
             66 => (Some(actor), &[59]),
             67 => (Some(actor), &[60]),

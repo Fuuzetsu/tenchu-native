@@ -140,13 +140,15 @@ impl<S: ReadAt> Drawing<'_, S> {
             .characters
             .entry(id)
             .or_insert_with(|| self.gpu.upload(&skin.textures));
+        let mut actor_light = light;
+        actor_light.ambient = model.ambient_color;
         skin::draw(
             skin,
             model,
             self.view.eye,
             self.view.focal_length,
             |mat, tri| {
-                self.mesh.triangle(base, &light, mat, tri);
+                self.mesh.triangle(base, &actor_light, mat, tri);
             },
         );
         if let Some(weapons) = weapons {

@@ -34,6 +34,7 @@ pub struct Model {
     pub lod: u8,
     pub flags: u32,
     pub render_flags: u32,
+    pub ambient_color: [f32; 3],
     pub skipped_request: bool,
     pub frame: f32,
     pub index: i32,
@@ -68,6 +69,7 @@ impl Model {
             lod: 1,
             flags: 0x80000000,
             render_flags: 0,
+            ambient_color: [0.; 3],
             skipped_request: false,
             frame: 0.0,
             index: 0,
@@ -85,6 +87,7 @@ impl Model {
         self.index = 0;
         self.bind_ready = false;
         self.render_flags = 6;
+        self.ambient_color = [0.; 3];
         self.parts = rig.parts;
         self.shapes = Default::default();
         self.attachments = Default::default();

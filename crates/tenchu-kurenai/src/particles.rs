@@ -4,6 +4,7 @@ mod animation;
 mod arrow;
 mod blood;
 mod boss;
+mod burning;
 mod emit;
 mod explosion;
 mod hit;
@@ -21,6 +22,7 @@ use crate::{
 };
 pub use animation::Particle;
 pub use arrow::{ArrowExplosion, Flare, Layer};
+pub use burning::Burning;
 pub use explosion::{Blast, Explosion};
 use glam::{Mat4, Vec3};
 use std::f32::consts::FRAC_PI_4;
@@ -42,6 +44,7 @@ pub enum Task {
     Animation(Box<Animation>),
     Arrow(ArrowExplosion),
     Explosion(Explosion),
+    Burning(Burning),
 }
 
 impl Task {
@@ -629,6 +632,10 @@ impl Mission {
                 }
                 let impact = match task {
                     Task::Animation(a) => a.tick(&mut ctx),
+                    Task::Burning(b) => {
+                        b.tick(&mut ctx);
+                        None
+                    }
                     Task::Explosion(a) => {
                         let layers = a.tick(&mut ctx);
                         let origin = a.origin;
@@ -655,6 +662,7 @@ impl Mission {
             Task::Animation(a) => a.phase != Phase::Done,
             Task::Arrow(a) => a.remaining >= 0,
             Task::Explosion(a) => !a.done,
+            Task::Burning(b) => !b.bones.is_empty(),
         });
         for task in effects.tasks.iter_mut().rev() {
             if let Task::Animation(a) = task {

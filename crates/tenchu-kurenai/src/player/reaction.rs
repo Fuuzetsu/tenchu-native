@@ -194,6 +194,7 @@ impl Player {
         }
         if flags & 0x4000 != 0 {
             effect(0x40);
+            m.particles.ignite(c.id);
         }
         if flags & 0x8000000 != 0 {
             effect(0xa3);

@@ -144,19 +144,29 @@ fn kurenai_disc_ground_fire() {
             }
         }
         assert_eq!(trace[1], (6, (13, 8)));
-        assert_eq!(trace.last(), Some(&(88, (0, 0))));
         if front {
-            assert_eq!(draws, 6054);
+            // The second contact refreshes the first burning body. Its
+            // per-flame random draws share the ground-fire stream.
+            assert_eq!(draws, 20050);
             assert_eq!(sizes.len(), 8);
             assert!(sizes.iter().all(|s| s.0 == 33));
             sizes.sort_by_key(|s| s.1);
             assert_eq!(sizes[0].2, 0.5);
             assert!((sizes[1].2 - 2.6103668).abs() < 0.0001);
-            assert!(trace.contains(&(66, (9, 0))));
-            assert_eq!(health.len(), 2);
+            assert!(trace.contains(&(66, (10, 0))));
+            assert_eq!(trace.last(), Some(&(88, (1, 0))));
+            let [tenchu_kurenai::particles::Task::Burning(body)] = m.particles.tasks.as_slice()
+            else {
+                panic!()
+            };
+            assert_eq!((body.owner, body.remaining), (p.actor.id, 59));
+            assert_eq!(health.len(), 3);
             assert_eq!(health[1].0, 37);
             assert!((health[1].1 - 94.117065).abs() < 0.001);
+            assert_eq!(health[2].0, 65);
+            assert!((health[2].1 - 87.87803).abs() < 0.001);
         } else {
+            assert_eq!(trace.last(), Some(&(88, (0, 0))));
             assert_eq!(draws, 4246);
             assert!(sizes.is_empty());
             assert!(trace.contains(&(87, (8, 0))));

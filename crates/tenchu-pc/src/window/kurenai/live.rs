@@ -1,26 +1,21 @@
 //! Native window and 60 Hz pad sampling for Kurenai.
-use super::graphics::Graphics;
+use super::{
+    campaign::{Campaign, Disc},
+    graphics::Graphics,
+};
 use crate::{
+    audio::output::{Pcm, PcmMode},
     controls::Controls,
     kurenai::save::Storage,
     settings::{Settings, Store},
-    source::DiscSource,
 };
 use std::{
     sync::Arc,
     time::{Duration, Instant},
 };
-use tenchu_assets::{Result, kurenai::player::Hero};
+use tenchu_assets::Result;
 use tenchu_core::clock::GameClock;
-use tenchu_kurenai::{
-    Assets,
-    game::{Exit, Screen},
-    input::{Context, Pads, START},
-    mission::Mission,
-    player::Control,
-    save::{Save, mission_number},
-    world::World,
-};
+use tenchu_kurenai::input::Pads;
 use winit::{
     application::ApplicationHandler,
     event::{ElementState, WindowEvent},
@@ -29,13 +24,9 @@ use winit::{
     window::{Fullscreen, Window, WindowId},
 };
 
-type Disc = Assets<DiscSource>;
-
 struct Session {
-    assets: Disc,
-    save: Save,
-    layout: u8,
-    world: Box<World>,
+    campaign: Campaign,
+    audio: Option<Pcm>,
     controls: Controls,
     pads: Pads,
     settings: Settings,
@@ -46,27 +37,16 @@ struct Session {
     capture: bool,
 }
 
-fn start(assets: &Disc, save: &Save, episode: u8, layout: u8) -> Result<Box<World>> {
-    let hero = Hero::for_episode(episode).ok_or("Unknown Kurenai story episode")?;
-    let loadout = save.loadout(hero);
-    Ok(Box::new(loadout.load_world(
-        assets,
-        layout,
-        Mission::new(episode.into(), 1),
-        save,
-    )?))
-}
-
 impl Session {
-    fn new(assets: Disc, episode: u8, layout: u8) -> Result<Self> {
+    fn new(assets: Disc, quick: Option<(u8, u8)>) -> Result<Self> {
         let settings = Store::new()?.load()?;
-        let save = Storage::new()?.load()?.unwrap_or_default();
-        let world = start(&assets, &save, episode, layout)?;
+        let campaign = Campaign::open(assets, Storage::new()?, quick)?;
+        let audio = Pcm::new()
+            .inspect_err(|e| eprintln!("Audio unavailable. {e}"))
+            .ok();
         Ok(Self {
-            assets,
-            save,
-            layout,
-            world,
+            campaign,
+            audio,
             controls: Controls::new(),
             pads: Default::default(),
             settings,
@@ -86,12 +66,7 @@ impl Session {
     }
 
     fn retry(&mut self) -> Result<()> {
-        self.world = start(
-            &self.assets,
-            &self.save,
-            self.world.stage.episode,
-            self.layout,
-        )?;
+        self.campaign.retry()?;
         self.paused = false;
         self.reset_input();
         Ok(())
@@ -102,66 +77,51 @@ impl Session {
         let elapsed = now.duration_since(self.last);
         self.last = now;
         self.controls.poll(self.focused);
+        if let Some(pcm) = &mut self.audio {
+            pcm.configure(
+                if !self.focused || self.paused {
+                    PcmMode::Paused
+                } else {
+                    PcmMode::Game
+                },
+                self.settings.volume,
+            );
+        }
         if !self.focused {
             return Ok(());
         }
         self.clock.elapse(elapsed.min(Duration::from_millis(250)));
         while self.clock.step_at_rate(60).is_some() {
-            let w = &mut self.world;
-            let g = &w.mission.game;
-            let scene = w.mission.in_cutscene || g.cutscene_status & 0x31 != 0;
-            let context = if scene || g.stage_read_status & 2 != 0 {
-                None
-            } else if self.paused {
-                Some(Context::Paused)
-            } else {
-                Some(Context::Gameplay)
-            };
             let pad = self.controls.kurenai_pad();
-            self.pads.read([Some(pad), None], context, &w.data.tables);
-            let port = &self.pads.ports[0];
-            if matches!(g.screen, Screen::Leaving(_)) {
-                continue;
-            }
-            if !scene && g.screen == Screen::Playing && port.digital.pressed & START != 0 {
+            if self
+                .campaign
+                .read(&mut self.pads, [Some(pad), None], self.paused)
+            {
                 self.paused = !self.paused;
                 continue;
             }
             if self.paused {
                 continue;
             }
-            let control = Control {
-                pad: self.save.settings.controls(),
-                ..Default::default()
-            };
             // TIMER0_MODE=0x83. The source resets COUNT at frame entry.
             // Host elapsed HSync periods cannot reproduce the EE cycle trace.
             let start = Instant::now();
-            w.tick(port, control, &mut || {
+            let samples = self.campaign.tick(&mut self.pads.ports[0], &mut || {
                 (start.elapsed().as_nanos() * 15734 / 1_000_000_000) as u16
             })?;
+            if let Some(pcm) = &self.audio {
+                pcm.write(&samples.map(|frame| frame.map(|s| f32::from(s) / 32768.)));
+            }
         }
         Ok(())
     }
 
     fn caption(&self) -> String {
-        let episode = self.world.stage.episode;
-        let state = if self.paused {
-            " · Paused"
-        } else {
-            match self.world.mission.game.screen {
-                Screen::Playing => "",
-                Screen::GameOver | Screen::Leaving(Exit::GameOver) => " · Game over · F6 to retry",
-                Screen::Continue => " · Continue? Circle / Cross",
-                Screen::Leaving(Exit::ItemSelect) => " · F6 to retry",
-                Screen::Leaving(Exit::Results) => " · Mission complete",
-            }
-        };
-        format!(
-            "Tenchu Native · Kurenai · Mission {} · Layout {}{state}",
-            mission_number(episode),
-            self.layout + 1
-        )
+        let mut title = self.campaign.caption();
+        if self.paused {
+            title.push_str(" · Paused");
+        }
+        title
     }
 }
 
@@ -223,8 +183,7 @@ impl View {
         } else {
             wgpu::PresentMode::AutoNoVsync
         };
-        let graphics =
-            Graphics::new(&adapter, config.format, &session.assets, &session.world).await?;
+        let graphics = Graphics::new(&adapter, config.format).await?;
         surface.configure(&graphics.gpu.device, &config);
         Ok(Self {
             window,
@@ -259,8 +218,7 @@ impl View {
             Err(wgpu::SurfaceError::Timeout) => return Ok(()),
             Err(e) => return Err(e.to_string()),
         };
-        self.graphics
-            .draw(&session.assets, &session.world, &frame.texture)?;
+        session.campaign.draw(&mut self.graphics, &frame.texture)?;
         self.window.pre_present_notify();
         frame.present();
         if std::mem::take(&mut session.capture) {
@@ -268,8 +226,7 @@ impl View {
                 .graphics
                 .gpu
                 .capture_target([self.config.width, self.config.height]);
-            self.graphics
-                .draw(&session.assets, &session.world, &target)?;
+            session.campaign.draw(&mut self.graphics, &target)?;
             let gpu = &self.graphics.gpu;
             let path = crate::capture::screenshot_path("kurenai")?;
             crate::capture::read_image(&gpu.device, &gpu.queue, &target, &path)?;
@@ -370,10 +327,10 @@ impl ApplicationHandler for Application {
     }
 }
 
-pub(super) fn run(assets: Disc, episode: u8, layout: u8) -> Result<()> {
+pub(super) fn run(assets: Disc, quick: Option<(u8, u8)>) -> Result<()> {
     let events = EventLoop::new().map_err(|e| e.to_string())?;
     let mut app = Application {
-        session: Session::new(assets, episode, layout)?,
+        session: Session::new(assets, quick)?,
         view: None,
         error: None,
     };

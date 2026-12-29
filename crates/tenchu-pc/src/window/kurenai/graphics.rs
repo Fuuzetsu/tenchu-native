@@ -9,46 +9,160 @@ mod gpu;
 #[path = "overlay.rs"]
 mod overlay;
 use actors::Actors;
-use geometry::Mesh;
+use geometry::{Mesh, Page};
 use glam::{Mat4, Vec4};
 use gpu::Gpu;
 use std::{ops::Range, path::Path};
 use tenchu_assets::{
     ReadAt, Result,
-    kurenai::{player::Hero, scenery::Scenery},
+    kurenai::{
+        menu::{Art, Screen},
+        player::Hero,
+        scenery::{ModelLighting, Scenery},
+        skin::Skin,
+        ui::{Quad, SOLID},
+    },
 };
-use tenchu_kurenai::{Assets, mission::Mission, player::Control, save::Save, world::World};
+use tenchu_kurenai::{
+    Assets, game::Fade, mission::Mission, motion::Model, player::Control, projection::Projection,
+    save::Save, skin, world::World,
+};
 
 pub(super) struct Graphics {
     pub(super) gpu: Gpu,
+    scene: Scene,
+    frame: Mesh,
+}
+
+enum Scene {
+    Empty,
+    Stage(Box<Stage>),
+    Menu(Box<Pages>),
+}
+
+struct Stage {
+    episode: u8,
     scene: Scenery,
     chunks: Vec<Range<usize>>,
     stage: Mesh,
     actors: Actors,
     overlay: overlay::Overlay,
-    frame: Mesh,
+}
+
+struct Pages {
+    screen: Screen,
+    pages: Vec<Page>,
+    characters: [Option<(Skin, usize)>; 2],
+}
+
+fn clip(lens: Mat4) -> [[f32; 4]; 4] {
+    let gs_to_clip = Mat4::from_cols(
+        Vec4::X / 256.,
+        Vec4::NEG_Y / 112.,
+        Vec4::Z / 230000000.,
+        Vec4::new(-2048. / 256., 2048. / 112., 0., 1.),
+    );
+    (gs_to_clip * lens).to_cols_array_2d()
+}
+
+fn viewport(target: &wgpu::Texture) -> [f32; 4] {
+    let width = target.width() as f32;
+    let height = target.height() as f32;
+    let scale = (width / 4.).min(height / 3.);
+    [
+        (width - scale * 4.) * 0.5,
+        (height - scale * 3.) * 0.5,
+        scale * 4.,
+        scale * 3.,
+    ]
+}
+
+fn fade(frame: &mut Mesh, fade: &Fade) {
+    if fade.alpha >= 0.5 {
+        let [r, g, b, _] = fade.color.to_le_bytes().map(|c| f32::from(c) / 255.);
+        frame.rect([0., 0., 512., 224.], [r, g, b, fade.alpha.round() / 128.]);
+    }
 }
 
 impl Graphics {
-    pub async fn new(
-        adapter: &wgpu::Adapter,
-        format: wgpu::TextureFormat,
-        assets: &Assets<impl ReadAt>,
-        world: &World,
-    ) -> Result<Self> {
-        let mut gpu = Gpu::new(adapter, format).await?;
-        let mut scene = assets.scenery(&world.stage)?;
-        let (stage, chunks) = Mesh::scenery(&mut gpu, &mut scene);
-        let overlay = overlay::Overlay::new(&mut gpu, assets.scene_textures(world.stage.episode)?);
+    pub async fn new(adapter: &wgpu::Adapter, format: wgpu::TextureFormat) -> Result<Self> {
         Ok(Self {
-            overlay,
-            gpu,
-            scene,
-            chunks,
-            stage,
-            actors: Actors::default(),
+            gpu: Gpu::new(adapter, format).await?,
+            scene: Scene::Empty,
             frame: Mesh::default(),
         })
+    }
+
+    pub fn menu(
+        &mut self,
+        assets: &Assets<impl ReadAt>,
+        art: &Art,
+        quads: &[Quad],
+        transition: &Fade,
+        player: Option<(Hero, &Model, Projection)>,
+        target: &wgpu::Texture,
+    ) -> Result<()> {
+        if !matches!(&self.scene, Scene::Menu(p) if p.screen == art.screen) {
+            self.gpu.release_scene();
+            let base = self.gpu.upload(&art.pages);
+            self.scene = Scene::Menu(Box::new(Pages {
+                screen: art.screen,
+                pages: art
+                    .pages
+                    .iter()
+                    .enumerate()
+                    .map(|(i, image)| Page {
+                        image: base + i,
+                        size: image.size,
+                        origin: [0; 2],
+                    })
+                    .collect(),
+                characters: [None, None],
+            }));
+        }
+        let Scene::Menu(pages) = &mut self.scene else {
+            unreachable!()
+        };
+        self.frame.clear();
+        let mut uniforms = [[0.; 4]; 6];
+        if let Some((hero, model, view)) = player {
+            uniforms[..4].copy_from_slice(&clip(view.matrix));
+            let slot = &mut pages.characters[hero as usize];
+            if slot.is_none() {
+                let mut skin = assets
+                    .skin(if hero == Hero::Ayame { 0 } else { 5 })?
+                    .ok_or("Missing selector model")?;
+                let base = self.gpu.upload(&skin.textures);
+                for image in &mut skin.textures {
+                    image.rgba = Vec::new();
+                }
+                *slot = Some((skin, base));
+            }
+            let (skin, base) = slot.as_ref().unwrap();
+            let lights = selector_lights(model);
+            skin::draw(skin, model, view.eye, view.focal_length, |mat, tri| {
+                self.frame.triangle(*base, &lights, mat, tri)
+            });
+        }
+        for q in quads {
+            let page = if q.page == SOLID {
+                Page::SOLID
+            } else {
+                *pages
+                    .pages
+                    .get(q.page)
+                    .ok_or("Missing Kurenai menu texture")?
+            };
+            self.frame.quad(page, q);
+        }
+        fade(&mut self.frame, transition);
+        self.frame.upload(&self.gpu);
+        self.gpu
+            .draw(target, &uniforms, viewport(target), |gpu, pass| {
+                self.frame.bind(pass);
+                gpu.batch(pass, &self.frame, 0..self.frame.batches.len());
+            });
+        Ok(())
     }
 
     pub fn draw(
@@ -57,10 +171,28 @@ impl Graphics {
         world: &World,
         target: &wgpu::Texture,
     ) -> Result<()> {
+        if !matches!(&self.scene, Scene::Stage(s) if s.episode == world.stage.episode) {
+            self.gpu.release_scene();
+            let mut scene = assets.scenery(&world.stage)?;
+            let (stage, chunks) = Mesh::scenery(&mut self.gpu, &mut scene);
+            let overlay =
+                overlay::Overlay::new(&mut self.gpu, assets.scene_textures(world.stage.episode)?);
+            self.scene = Scene::Stage(Box::new(Stage {
+                episode: world.stage.episode,
+                overlay,
+                scene,
+                chunks,
+                stage,
+                actors: Actors::default(),
+            }));
+        }
+        let Scene::Stage(stage) = &mut self.scene else {
+            unreachable!()
+        };
         let game = &world.mission.game;
         let player = world.player.actor.position.to_array();
         let cut = world.story.as_ref().map_or(0, |s| s.director.playback.cut);
-        let visible = self.scene.visible_in_cut(
+        let visible = stage.scene.visible_in_cut(
             &world.streaming.resident,
             &world.stage,
             player,
@@ -69,14 +201,7 @@ impl Graphics {
             cut,
         );
         let fog = world.display.fog.current;
-        let lens = world.projection().matrix;
-        let gs_to_clip = Mat4::from_cols(
-            Vec4::X / 256.,
-            Vec4::NEG_Y / 112.,
-            Vec4::Z / 230000000.,
-            Vec4::new(-2048. / 256., 2048. / 112., 0., 1.),
-        );
-        let [x, y, z, w] = (gs_to_clip * lens).to_cols_array_2d();
+        let [x, y, z, w] = clip(world.projection().matrix);
         let [r, g, b] = fog.color.map(|c| f32::from(c) / 255.);
         let uniforms = [
             x,
@@ -89,11 +214,11 @@ impl Graphics {
         self.frame.clear();
         if !game.hidden {
             self.frame.rect([0., 0., 512., 224.], [r, g, b, 1.]);
-            self.overlay.background(&mut self.frame, world);
+            stage.overlay.background(&mut self.frame, world);
         }
         let background = self.frame.batches.len();
         if !game.hidden {
-            self.actors.draw(
+            stage.actors.draw(
                 &mut self.gpu,
                 assets,
                 world,
@@ -104,7 +229,7 @@ impl Graphics {
         }
         let overlay = self.frame.batches.len();
         if !game.hidden && world.show_hud {
-            self.overlay.hud(&mut self.frame, world);
+            stage.overlay.hud(&mut self.frame, world);
         }
         if let Some(story) = &world.story
             && game.cutscene_status & 1 != 0
@@ -122,44 +247,53 @@ impl Graphics {
                     .rect(curtain.edges.map(|n| n as f32), [0., 0., 0., 1.]);
             }
         }
-        if game.fade.alpha >= 0.5 {
-            let [r, g, b, _] = game.fade.color.to_le_bytes().map(|c| f32::from(c) / 255.);
-            self.frame.rect(
-                [0., 0., 512., 224.],
-                [r, g, b, game.fade.alpha.round() / 128.],
-            );
-        }
+        fade(&mut self.frame, &game.fade);
         self.frame.upload(&self.gpu);
-        let width = target.width() as f32;
-        let height = target.height() as f32;
-        let scale = (width / 4.).min(height / 3.);
-        let rect = [
-            (width - scale * 4.) * 0.5,
-            (height - scale * 3.) * 0.5,
-            scale * 4.,
-            scale * 3.,
-        ];
-        self.gpu.draw(target, &uniforms, rect, |gpu, pass| {
-            if !game.hidden {
-                self.frame.bind(pass);
-                gpu.batch(pass, &self.frame, 0..background);
-                self.stage.bind(pass);
-                let mut visible = visible.peekable();
-                while let Some(i) = visible.next_if(|&i| !self.scene.chunks[i].late()) {
-                    gpu.batch(pass, &self.stage, self.chunks[i].clone());
+        self.gpu
+            .draw(target, &uniforms, viewport(target), |gpu, pass| {
+                if !game.hidden {
+                    self.frame.bind(pass);
+                    gpu.batch(pass, &self.frame, 0..background);
+                    stage.stage.bind(pass);
+                    let mut visible = visible.peekable();
+                    while let Some(i) = visible.next_if(|&i| !stage.scene.chunks[i].late()) {
+                        gpu.batch(pass, &stage.stage, stage.chunks[i].clone());
+                    }
+                    self.frame.bind(pass);
+                    gpu.batch(pass, &self.frame, background..overlay);
+                    stage.stage.bind(pass);
+                    for i in visible {
+                        gpu.batch(pass, &stage.stage, stage.chunks[i].clone());
+                    }
                 }
                 self.frame.bind(pass);
-                gpu.batch(pass, &self.frame, background..overlay);
-                self.stage.bind(pass);
-                for i in visible {
-                    gpu.batch(pass, &self.stage, self.chunks[i].clone());
-                }
-            }
-            self.frame.bind(pass);
-            gpu.batch(pass, &self.frame, overlay..self.frame.batches.len());
-        });
+                gpu.batch(pass, &self.frame, overlay..self.frame.batches.len());
+            });
         Ok(())
     }
+}
+
+fn selector_lights(model: &Model) -> ModelLighting {
+    let mut light = ModelLighting {
+        ambient: [0.2; 3],
+        directions: [[0.; 3]; 3],
+        colors: [[0.; 3]; 3],
+        strength: 1.,
+    };
+    for (i, (position, brightness, radius)) in [
+        ([1., -74.15, -43.55], 1.5, 40.),
+        ([-41., 1.2, -40.], 0.7, 90.),
+        ([41., 1.2, -40.], 0.5, 90.),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let delta = glam::Vec3::from(position) - model.position;
+        light.directions[i] = delta.normalize_or_zero().to_array();
+        let f = (radius / delta.length()).min(1.);
+        light.colors[i] = [brightness * (f * f); 3];
+    }
+    light
 }
 
 pub(crate) fn render(
@@ -185,7 +319,7 @@ pub(crate) fn render(
             .request_adapter(&Default::default())
             .await
             .ok_or("No graphics adapter")?;
-        Graphics::new(&adapter, wgpu::TextureFormat::Rgba8Unorm, &assets, &world).await
+        Graphics::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
     })?;
     let image = graphics.gpu.capture_target([1024, 768]);
     graphics.draw(&assets, &world, &image)?;
@@ -216,7 +350,7 @@ mod tests {
                 .request_adapter(&Default::default())
                 .await
                 .unwrap();
-            Graphics::new(&adapter, wgpu::TextureFormat::Rgba8Unorm, &assets, &world)
+            Graphics::new(&adapter, wgpu::TextureFormat::Rgba8Unorm)
                 .await
                 .unwrap()
         });

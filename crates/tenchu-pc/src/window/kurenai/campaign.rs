@@ -1,0 +1,462 @@
+//! Host side of the PS2 process transitions. Keep the loadout that entered
+//! gameplay until results have returned spare items to the character's rack.
+use super::graphics::Graphics;
+use crate::{kurenai::save::Storage, source::DiscSource};
+use tenchu_assets::{
+    Result,
+    kurenai::{
+        input::InputTables,
+        menu::{Art, Screen as Page},
+        player::Hero,
+        save::Tables,
+    },
+};
+use tenchu_kurenai::{
+    Assets,
+    audio::{self, Audio, Music},
+    game::{Exit, Screen},
+    input::{Context, Pads, Port, START},
+    menu::{self, Action, Menu, Request, Tick},
+    mission::Mission,
+    player::Control,
+    random::Random,
+    results::{self, Destination, Results},
+    save::{Loadout, Save, mission_number},
+    world::World,
+};
+
+pub(super) type Disc = Assets<DiscSource>;
+
+struct Run {
+    request: Request,
+    loadout: Loadout,
+    world: World,
+}
+
+enum Process {
+    Menu(Box<Menu>),
+    Game(Box<Run>),
+    Results(Box<Results>, u8),
+}
+
+impl Process {
+    fn page(&self) -> Option<Page> {
+        match self {
+            Self::Menu(menu) => Some(menu.screen()),
+            Self::Results(score, costume) => Some(score.screen(*costume)),
+            Self::Game(_) => None,
+        }
+    }
+}
+
+pub(super) struct Campaign {
+    assets: Disc,
+    storage: Storage,
+    save: Save,
+    quick: bool,
+    process: Process,
+    art: Option<Art>,
+    tables: Tables,
+    inputs: InputTables,
+    random: Random,
+    flags: u32,
+    audio: Audio,
+    events: Vec<menu::Event>,
+}
+
+fn hero(episode: u8) -> Result<Hero> {
+    Hero::for_episode(episode).ok_or_else(|| "Unknown Kurenai story episode".into())
+}
+
+impl Campaign {
+    pub fn open(assets: Disc, storage: Storage, quick: Option<(u8, u8)>) -> Result<Self> {
+        let save = storage.load()?.unwrap_or_default();
+        let mut game = Self {
+            tables: assets.save_tables()?,
+            inputs: assets.input_tables()?,
+            audio: Audio::load(&assets)?,
+            assets,
+            storage,
+            save,
+            quick: quick.is_some(),
+            process: Process::Menu(Box::new(Menu::title(false))),
+            art: None,
+            random: Random::default(),
+            flags: 0,
+            events: Vec::new(),
+        };
+        game.configure_audio();
+        if let Some((episode, layout)) = quick {
+            let request = Request {
+                episode,
+                layout,
+                hero: hero(episode)?,
+                ..Default::default()
+            };
+            game.start(request, game.save.loadout(request.hero))?;
+        }
+        game.load_art()?;
+        Ok(game)
+    }
+
+    fn configure_audio(&mut self) {
+        let s = &self.save.settings;
+        self.audio
+            .configure(s.effects_volume, s.music_volume, s.surround);
+    }
+
+    fn load_art(&mut self) -> Result<()> {
+        let page = self.process.page();
+        if self.quick && page == Some(Page::Title) {
+            self.save = self.storage.load()?.unwrap_or_default();
+            self.configure_audio();
+            self.quick = false;
+        }
+        if page != self.art.as_ref().map(|a| a.screen) {
+            self.art = page.map(|page| self.assets.menu_art(page)).transpose()?;
+        }
+        Ok(())
+    }
+
+    fn start(&mut self, request: Request, loadout: Loadout) -> Result<()> {
+        let mut m = Mission::new(request.episode.into(), request.difficulty);
+        m.mode = request.mode;
+        m.random = self.random;
+        let world = loadout.load_world(&self.assets, request.layout, m, &self.save)?;
+        self.process = Process::Game(Box::new(Run {
+            request,
+            loadout,
+            world,
+        }));
+        self.art = None;
+        Ok(())
+    }
+
+    pub fn retry(&mut self) -> Result<()> {
+        if let Process::Game(run) = &self.process {
+            self.random = run.world.mission.random;
+            self.start(run.request, run.loadout.clone())?;
+        }
+        Ok(())
+    }
+
+    pub fn caption(&self) -> String {
+        let title = "Tenchu Native · Kurenai";
+        match &self.process {
+            Process::Menu(_) => title.into(),
+            Process::Results(..) => format!("{title} · Results"),
+            Process::Game(run) => {
+                let state = match run.world.mission.game.screen {
+                    Screen::GameOver => " · Game over · Start to retry / Cross to quit",
+                    Screen::Continue => " · Continue? Circle / Cross",
+                    _ => "",
+                };
+                format!(
+                    "{title} · Mission {} · Layout {}{state}",
+                    mission_number(run.request.episode),
+                    run.request.layout + 1
+                )
+            }
+        }
+    }
+
+    pub fn read(
+        &self,
+        pads: &mut Pads,
+        samples: [Option<tenchu_kurenai::input::Pad>; 2],
+        paused: bool,
+    ) -> bool {
+        let mut allow_pause = false;
+        let context = match &self.process {
+            Process::Game(run) => {
+                let m = &run.world.mission;
+                let g = &m.game;
+                allow_pause =
+                    !m.in_cutscene && g.cutscene_status & 0x31 == 0 && g.screen == Screen::Playing;
+                if g.cutscene_status & 0x30 != 0
+                    || g.stage_read_status & 4 != 0
+                    || run.world.streaming.load_pause
+                {
+                    None
+                } else if paused {
+                    Some(Context::Paused)
+                } else {
+                    Some(Context::Gameplay)
+                }
+            }
+            _ => Some(match self.process.page() {
+                Some(Page::Title) => Context::Title,
+                Some(Page::Items) => Context::ItemSelect,
+                Some(Page::Missions) => Context::MissionSelect,
+                _ => Context::Other,
+            }),
+        };
+        pads.read(samples, context, &self.inputs);
+        allow_pause && pads.ports[0].digital.pressed & START != 0
+    }
+
+    fn action(&mut self, action: Action) -> Result<()> {
+        match action {
+            Action::Play(request, loadout) => self.start(request, *loadout)?,
+            Action::Load => {
+                if let Some(save) = self.storage.load()? {
+                    self.save = save;
+                    self.configure_audio();
+                }
+            }
+            Action::Save => self.storage.write(&mut self.save)?,
+            Action::Narration(_) | Action::TitleMovie => self.audio.music(Music::Stop),
+            Action::Tutorial | Action::Practice | Action::Gallery => (),
+        }
+        Ok(())
+    }
+
+    fn leave(&mut self, exit: Exit) -> Result<()> {
+        let Process::Game(run) = &mut self.process else {
+            unreachable!()
+        };
+        self.random = run.world.mission.random;
+        self.audio.music(Music::Stop);
+        self.process = match exit {
+            Exit::Results => {
+                let costume = run.loadout.costume(run.request.mode, &self.save);
+                let results = Results::new(
+                    &mut run.world,
+                    run.request.layout,
+                    run.loadout.clone(),
+                    &mut self.save,
+                )?;
+                Process::Results(Box::new(results), costume)
+            }
+            Exit::ItemSelect => {
+                self.save.game.collect(&run.world.mission);
+                Process::Menu(Box::new(Menu::items(run.request, &self.save)))
+            }
+            Exit::GameOver => {
+                self.save.game.collect(&run.world.mission);
+                if !self.quick {
+                    self.storage.auto_save(&mut self.save, &self.tables)?;
+                }
+                Process::Menu(Box::new(Menu::title(false)))
+            }
+        };
+        Ok(())
+    }
+
+    fn finish(&mut self, destination: Destination) -> Result<()> {
+        let Process::Results(score, _) = &self.process else {
+            unreachable!()
+        };
+        self.random = score.random;
+        let mut request = Request {
+            episode: score.episode,
+            layout: score.layout,
+            mode: score.mode,
+            hero: score.hero,
+            difficulty: score.difficulty,
+        };
+        if !self.quick {
+            self.storage.auto_save(&mut self.save, &self.tables)?;
+        }
+        self.process = match destination {
+            Destination::NextEpisode(episode) => {
+                request.episode = episode;
+                request.hero = hero(episode)?;
+                self.save.game.narration(episode);
+                Process::Menu(Box::new(Menu::items(request, &self.save)))
+            }
+            Destination::ItemSelect => Process::Menu(Box::new(Menu::items(request, &self.save))),
+            Destination::MissionSelect => Process::Menu(Box::new(Menu::missions(request))),
+            Destination::PlayerSelect => Process::Menu(Box::new(Menu::players(request))),
+            Destination::TitleMovie => Process::Menu(Box::new(Menu::title(false))),
+        };
+        Ok(())
+    }
+
+    pub fn tick(
+        &mut self,
+        port: &mut Port,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<[[i16; 2]; audio::FRAMES]> {
+        let mut paused = false;
+        let mut flags = 0;
+        match &mut self.process {
+            Process::Menu(menu) => {
+                let last = &self.save.settings;
+                let volume = (last.effects_volume, last.music_volume, last.surround);
+                let action = menu.tick(&mut Tick {
+                    save: &mut self.save,
+                    tables: &self.tables,
+                    art: self.art.as_ref().unwrap(),
+                    port,
+                    flags: &mut self.flags,
+                    random: &mut self.random,
+                    timer,
+                    events: &mut self.events,
+                })?;
+                let s = &self.save.settings;
+                if volume != (s.effects_volume, s.music_volume, s.surround) {
+                    self.configure_audio();
+                }
+                for event in self.events.iter().copied() {
+                    let sound = match event {
+                        menu::Event::Vibration(s, l, n) => {
+                            if self.save.settings.vibration {
+                                port.vibration.request(s, l, n);
+                            }
+                            continue;
+                        }
+                        menu::Event::Music { id, repeat } => audio::Event::Music(if repeat {
+                            Music::Loop(id)
+                        } else {
+                            Music::Once(id)
+                        }),
+                        menu::Event::StopMusic => audio::Event::Music(Music::Stop),
+                        menu::Event::Sound(id, 0) => audio::Event::Sound(id),
+                        menu::Event::Sound(id, voice) => audio::Event::Voice(id, voice),
+                    };
+                    self.audio
+                        .event(&self.assets, sound, &mut self.random, timer)?;
+                }
+                if let Some(action) = action {
+                    self.action(action)?;
+                }
+            }
+            Process::Game(run) => {
+                let control = Control {
+                    pad: self.save.settings.controls(),
+                    ..Default::default()
+                };
+                run.world.tick(port, control, timer)?;
+                let m = &mut run.world.mission;
+                self.audio.events(
+                    &self.assets,
+                    m.game.requests.iter().copied(),
+                    &mut m.random,
+                    timer,
+                )?;
+                flags = m.game.flags;
+                paused = m.game.paused;
+                if let Screen::Leaving(exit) = m.game.screen {
+                    self.leave(exit)?;
+                }
+            }
+            Process::Results(score, _) => {
+                let destination = score.tick(&mut self.save, &self.tables, port, timer)?;
+                for event in score.events.iter().copied() {
+                    let sound = match event {
+                        results::Event::PlayMusic(id) => audio::Event::Music(Music::Loop(id)),
+                        results::Event::StopMusic => audio::Event::Music(Music::Stop),
+                        results::Event::Sound(id, voice) => audio::Event::Voice(id, voice),
+                        results::Event::StopVoice => audio::Event::StopVoice(1),
+                        results::Event::AbilityVoice(number) => {
+                            audio::Event::Cutscene { block: 18, number }
+                        }
+                        results::Event::LoadAbility(_) => continue,
+                    };
+                    self.audio
+                        .event(&self.assets, sound, &mut score.random, timer)?;
+                }
+                if let Some(destination) = destination {
+                    self.finish(destination)?;
+                }
+            }
+        }
+        self.load_art()?;
+        self.audio.tick_with_flags(&self.assets, paused, flags)
+    }
+
+    pub fn draw(&self, graphics: &mut Graphics, target: &wgpu::Texture) -> Result<()> {
+        match &self.process {
+            Process::Game(run) => graphics.draw(&self.assets, &run.world, target),
+            Process::Menu(menu) => {
+                let art = self.art.as_ref().unwrap();
+                graphics.menu(
+                    &self.assets,
+                    art,
+                    &menu.draw(&self.save, art),
+                    menu.fade(),
+                    menu.selected_player(),
+                    target,
+                )
+            }
+            Process::Results(score, _) => {
+                let art = self.art.as_ref().unwrap();
+                graphics.menu(
+                    &self.assets,
+                    art,
+                    &score.draw(art),
+                    &score.fade,
+                    None,
+                    target,
+                )
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tenchu_kurenai::{input::CIRCLE, save::CARD_FILE};
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_campaign_save_and_direct_start() {
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let root = std::env::temp_dir().join(format!("tenchu-krn-route-{}", std::process::id()));
+        std::fs::create_dir(&root).unwrap();
+        let file = root.join(CARD_FILE);
+        let open = |quick| {
+            let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+            Campaign::open(assets, Storage::at(file.clone()), quick).unwrap()
+        };
+        let mut c = open(None);
+        let mut p = Port::default();
+        let mut audible = false;
+        for _ in 0..240 {
+            let out = c.tick(&mut p, &mut || 7).unwrap();
+            audible |= out.iter().any(|pair| *pair != [0, 0]);
+        }
+        assert!(audible);
+        let request = Request::default();
+        let mut loadout = c.save.loadout(request.hero);
+        loadout.take(&c.tables.item_menu, 10008).unwrap();
+        c.action(Action::Play(request, Box::new(loadout))).unwrap();
+        c.tick(&mut p, &mut || 7).unwrap();
+        let Process::Game(run) = &mut c.process else {
+            panic!()
+        };
+        assert_eq!(run.world.data.definition.hero, Hero::Rin);
+        run.world.mission.game.next_episode = Some(1);
+        run.world.mission.score.scrolls = [1, 2, 2, 1, 3];
+        c.leave(Exit::Results).unwrap();
+        c.load_art().unwrap();
+        assert!(!file.exists());
+        for _ in 0..1600 {
+            p.digital.pressed = CIRCLE;
+            c.tick(&mut p, &mut || 7).unwrap();
+            if let Process::Menu(menu) = &c.process {
+                assert_eq!(menu.request.hero, Hero::Ayame);
+                assert_eq!(menu.request.episode, 1);
+                break;
+            }
+        }
+        assert_eq!(c.process.page(), Some(Page::Items));
+        let before = std::fs::read(&file).unwrap();
+        let progress = Save::decode(&before).unwrap().game;
+        assert_eq!(progress.missions[0].available, 1);
+        assert_eq!(progress.missions[1].available, 0);
+        drop(c);
+
+        let mut quick = open(Some((3, 1)));
+        quick.save.game.characters[1].stock[31] = 9;
+        quick.retry().unwrap();
+        quick.leave(Exit::GameOver).unwrap();
+        quick.load_art().unwrap();
+        assert_eq!(quick.process.page(), Some(Page::Title));
+        assert_eq!(quick.save.game, progress);
+        assert_eq!(std::fs::read(&file).unwrap(), before);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+}

@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai campaign host (2026-12-29)
+
+The PC process sequence follows tenchu-kurenai-decomp 8ba3a03
+src/process/{game,result,selection,narration,interludes,save}.c,
+src/game/selection.c, src/menu/player_select.c and src/pad/read.c.
+Menus and result pages own PS2 scene textures, use the same fixed field
+coordinates and GS blending as the HUD, and switch art after updates.
+Host storage stands in for the active memory card, with writes disabled
+for direct mission starts. The shared 48 kHz output consumes a block per
+logic tick. The standalone movies, staff roll, tutorial, gallery, practice
+and the selector and rank backgrounds need additional tasks.
+
 ## Kurenai results UI (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/menu/result_{sprite,text,text_data,

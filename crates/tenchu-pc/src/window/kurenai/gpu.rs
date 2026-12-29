@@ -225,6 +225,10 @@ impl Gpu {
         Ok(gpu)
     }
 
+    pub fn release_scene(&mut self) {
+        self.textures.truncate(1);
+    }
+
     pub fn upload(&mut self, images: &[Image]) -> usize {
         let base = self.textures.len();
         for image in images {

@@ -1,3 +1,4 @@
+mod campaign;
 mod graphics;
 mod live;
 
@@ -13,7 +14,7 @@ pub(crate) fn command(args: &[OsString]) -> Result<()> {
         "Usage: tenchu-native play-kurenai GAME.iso [--episode 0..17] [--layout 1..3]"
     };
     let options = args.get(2 + usize::from(render)..).ok_or(usage)?;
-    let mut episode = 0;
+    let mut episode = None;
     let mut layout = 0;
     let mut ticks = 120;
     for pair in options.chunks(2) {
@@ -23,9 +24,10 @@ pub(crate) fn command(args: &[OsString]) -> Result<()> {
         let value = n.to_str().ok_or(usage)?;
         match key.to_str() {
             Some("--episode") => {
-                episode = value.parse::<u8>().ok().filter(|&n| n < 18).ok_or(usage)?
+                episode = Some(value.parse::<u8>().ok().filter(|&n| n < 18).ok_or(usage)?)
             }
             Some("--layout") if !render => {
+                episode.get_or_insert(0);
                 layout = value
                     .parse::<u8>()
                     .ok()
@@ -39,8 +41,8 @@ pub(crate) fn command(args: &[OsString]) -> Result<()> {
     }
     let assets = Assets::open(crate::source::open_disc(Path::new(&args[1]))?)?;
     if render {
-        graphics::render(assets, args[2].as_ref(), episode, ticks)
+        graphics::render(assets, args[2].as_ref(), episode.unwrap_or(0), ticks)
     } else {
-        live::run(assets, episode, layout)
+        live::run(assets, episode.map(|n| (n, layout)))
     }
 }

@@ -5,15 +5,16 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
-- `tenchu-native play-kurenai GAME.iso` starts the Japanese PS2 game
-  directly in a mission. Use `--episode 0..17` and `--layout 1..3` to choose
-  a start. Supports keyboard and controller input, animated story scenes,
-  guards, the life and detection gauges and item selection. WASD moves,
-  Alt slows movement and the arrow keys operate the item selector. The
-  direct launch reads the active campaign and leaves progress unchanged.
-  Doors and moving objects update collision, wind affects clothing,
-  torches can cause damage and the episode 16 informant reacts to contact.
-  Audio, menus and some visual effects are in development.
+- `tenchu-native play-kurenai GAME.iso` opens the Japanese PS2 title.
+  Story mode includes setup, mission and item selection, in-engine
+  cutscenes, results, rewards and campaign saves. The game plays music
+  and menu sounds from disc. Press P for Start, Shift for Circle and
+  Space for Cross. WASD moves, Alt slows movement and arrows select
+  items. Doors and moving objects update collision, torches cause
+  damage and the episode 16 informant reacts to contact.
+  Use `--episode 0..17` and `--layout 1..3` for a direct launch
+  that leaves the campaign unchanged. Movies, extra modes and some
+  graphics and audio are still in development.
 
 - `tenchu-native render-kurenai GAME.iso OUTPUT.png` renders Japanese
   Kurenai from disc with animated characters, weapons, stage textures,

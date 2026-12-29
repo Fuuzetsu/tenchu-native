@@ -121,3 +121,32 @@ impl<S: ReadAt> Assets<S> {
         Ok(jumps)
     }
 }
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Weapon {
+    pub model: i32,
+    pub radius: f32,
+    pub flags: u32,
+    pub start: [f32; 3],
+    pub end: [f32; 3],
+}
+
+impl<S: ReadAt> Assets<S> {
+    pub fn weapons(&self) -> Result<[Weapon; 38]> {
+        use crate::darkness::collision::point;
+        let mut weapons = [Weapon::default(); 38];
+        for (weapon, row) in weapons
+            .iter_mut()
+            .zip(self.table(0x34ff80, 38 * 48)?.chunks_exact(48))
+        {
+            *weapon = Weapon {
+                model: u32_le(row, 0)? as i32,
+                radius: float(row, 4)?,
+                flags: u32_le(row, 8)?,
+                start: point(row, 16)?,
+                end: point(row, 32)?,
+            };
+        }
+        Ok(weapons)
+    }
+}

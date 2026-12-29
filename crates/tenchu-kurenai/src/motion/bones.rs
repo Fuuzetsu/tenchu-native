@@ -147,11 +147,11 @@ pub(super) fn quaternion_matrix(q: Vec4) -> Mat4 {
     )
 }
 
-pub(super) fn transform(matrix: Mat4, v: Vec4) -> Vec4 {
+pub(crate) fn transform(matrix: Mat4, v: Vec4) -> Vec4 {
     matrix.x_axis * v.x + matrix.y_axis * v.y + matrix.z_axis * v.z + matrix.w_axis * v.w
 }
 
-pub(super) fn product(a: Mat4, b: Mat4) -> Mat4 {
+pub(crate) fn product(a: Mat4, b: Mat4) -> Mat4 {
     Mat4::from_cols(
         transform(a, b.x_axis),
         transform(a, b.y_axis),
@@ -160,7 +160,7 @@ pub(super) fn product(a: Mat4, b: Mat4) -> Mat4 {
     )
 }
 
-pub(super) fn orientation(angles: Vec3, origin: Vec3) -> Mat4 {
+pub(crate) fn orientation(angles: Vec3, origin: Vec3) -> Mat4 {
     let mut matrix = product(
         Mat4::from_rotation_y(angles.y),
         Mat4::from_rotation_x(angles.x),

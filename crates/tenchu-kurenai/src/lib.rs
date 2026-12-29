@@ -3,6 +3,7 @@ pub use tenchu_assets::kurenai::{Assets, Stage};
 
 pub mod character;
 pub mod collision;
+pub mod combat;
 pub mod ground;
 pub mod input;
 pub mod math;

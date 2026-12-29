@@ -1,7 +1,8 @@
 //! Gameplay skeleton and KMTv playback. A motion frame is one game tick at speed 1.
 //! A packed key row spans two frames.
 use crate::math::wrap;
-use bones::{Bone, WORK, orientation, product, transform, unpack};
+use bones::{Bone, WORK, unpack};
+pub(crate) use bones::{orientation, product, transform};
 use glam::{Mat4, Vec2, Vec3};
 use tenchu_assets::kurenai::motion::{BONES, Clip, Frame, Rig};
 use tenchu_assets::kurenai::sequence::Command;

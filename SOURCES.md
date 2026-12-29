@@ -1,5 +1,32 @@
 # Source provenance
 
+## Kurenai weapon tasks and attack registration (2026-12-29)
+
+Adapted from the user's tenchu-kurenai-decomp `7ad678e`,
+`src/character/{attack,attack_ids,effect_lifetime,sequence_events,
+player_initialize,player_main,weapon,weapon_create,weapon_lifecycle,
+weapon_modelled,weapon_unmodelled,weapon_hit}.c`,
+`src/{collision/object,math/interpolation,model/legacy_matrix,
+motion/bone_queries,motion/orientation_parameter,motion/matrices}.c`.
+WeaponTable is read from SLPS-25384 at 0x34ff80. Each actor owns two
+hit slots sharing the most recently activated damage, flags and ID.
+The player task registers hits before the later weapon tasks advance
+their transforms. Weapon effects end on action change.
+
+Checked the retail MIPS instructions in the supplied executable. The
+unprototyped calls in weaponHitParamSet pass a promoted weight in a3
+(0x1cef08) but MimeTrans uses f12 (0x12d710). On the ordinary player
+path motionUpdateBone loads the model scale into f12 at 0x14403c.
+A radius argument replaces it after each vector, sphere or cylinder.
+At normal scale this samples the tip. A reduced-scale fixture checks
+slot ordering. This is static analysis, pending runtime comparison.
+
+Additional tests exercise dual activation, attack counter wrap, the
+difference between the two heroes' late jump attacks, landing across
+a motion change, trail state, and restoration. Hit registration does
+not yet resolve inter-actor contact or damage. Model-resource task
+waits, weapon drawing and spline rendering are pending.
+
 ## Kurenai crouch abilities (2026-12-29)
 
 Reference is the user's tenchu-kurenai-decomp at `7ad678e` in

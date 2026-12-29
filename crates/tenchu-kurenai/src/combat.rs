@@ -1,0 +1,162 @@
+//! Attack state shared by the character tasks and collision pass.
+use crate::character::Character;
+use glam::Vec3;
+use tenchu_assets::{Result, kurenai::sequence::Attack};
+
+pub mod weapon;
+
+#[derive(Default)]
+pub struct Combat {
+    pub attack_id: u16,
+    pub power_up: u8,
+}
+
+impl Combat {
+    pub fn next_id(&mut self) -> u16 {
+        self.attack_id = self.attack_id.wrapping_add(1);
+        if self.attack_id >= 50000 {
+            self.attack_id = 0;
+        }
+        self.attack_id
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Hit {
+    #[default]
+    None,
+    Vector {
+        start: Vec3,
+        end: Vec3,
+        radius: f32,
+    },
+    Sphere {
+        center: Vec3,
+        radius: f32,
+    },
+    Cylinder {
+        center: Vec3,
+        radius: f32,
+        height: f32,
+    },
+    Box {
+        center: Vec3,
+        extent: Vec3,
+    },
+}
+
+#[derive(Debug, Default)]
+pub struct Strike {
+    pub slots: [Option<Attack>; 2],
+    pub hits: [Hit; 2],
+    pub damage: f32,
+    pub flags: u32,
+    pub impact_time: i16,
+    pub id: u16,
+    pub hit_object: Option<usize>,
+}
+
+impl Strike {
+    pub fn active(&self) -> bool {
+        self.slots.iter().flatten().any(|a| a.shape as i8 != 0)
+    }
+
+    pub fn disable(&mut self, slot: i32) -> Result<()> {
+        *self
+            .slots
+            .get_mut(slot as usize)
+            .ok_or("Invalid Kurenai attack slot")? = None;
+        Ok(())
+    }
+}
+
+impl Character {
+    pub fn attack_on(
+        &mut self,
+        attack: Attack,
+        combat: &mut Combat,
+        status: u16,
+        weapon: u16,
+        player_abilities: Option<u32>,
+    ) -> Result<()> {
+        let slot = self
+            .strike
+            .slots
+            .get_mut(attack.slot as usize)
+            .ok_or("Invalid Kurenai attack slot")?;
+        let mut flags = attack.flags;
+        let mut factor = 1.0;
+        for (mask, boost) in [(2, 2.4), (4, 1.5), (0x40, 1.25), (0x100, 1.25)] {
+            if status & mask != 0 {
+                factor *= boost;
+            }
+        }
+        if flags & 0x3f == 1 && weapon == 4 {
+            flags |= 0x40000;
+            factor *= 0.6;
+        }
+        let mut damage = f32::from(attack.damage);
+        if let Some(abilities) = player_abilities {
+            if abilities & 0x200 != 0 && self.motion == 0x5d {
+                flags = (flags & !0x40) | 0x380;
+            }
+            if combat.power_up & 1 != 0 {
+                damage = 1000.0;
+            }
+        }
+        self.collision_flags |= 4;
+        self.strike.flags = flags;
+        self.strike.damage = damage * factor;
+        self.strike.impact_time = attack.impact << 3;
+        self.strike.id = combat.next_id();
+        *slot = Some(attack);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn swing(slot: i16) -> Attack {
+        Attack {
+            slot,
+            shape: slot + 1,
+            radius: 0,
+            height: 0,
+            damage: 8,
+            impact: 20,
+            offset: [0; 3],
+            flags: 0x9041,
+            bones: [0; 2],
+        }
+    }
+
+    #[test]
+    fn the_second_hand_replaces_damage_and_id_for_both_slots() {
+        let mut c = Character {
+            motion: 0x5d,
+            ..Default::default()
+        };
+        let mut combat = Combat {
+            attack_id: 49998,
+            power_up: 1,
+        };
+        c.attack_on(swing(0), &mut combat, 4, 4, Some(0x200))
+            .unwrap();
+        assert_eq!(
+            (c.strike.id, c.strike.flags, c.strike.impact_time),
+            (49999, 0x49381, 160)
+        );
+        assert!((c.strike.damage - 900.0).abs() < 0.0001);
+        c.attack_on(swing(1), &mut combat, 0, 2, None).unwrap();
+        assert_eq!(
+            (c.strike.id, c.strike.flags, c.strike.damage),
+            (0, 0x9041, 8.0)
+        );
+        c.strike.disable(1).unwrap();
+        assert!(c.strike.active());
+        assert_eq!(c.strike.id, 0);
+        assert_eq!(c.collision_flags & 4, 4);
+    }
+}

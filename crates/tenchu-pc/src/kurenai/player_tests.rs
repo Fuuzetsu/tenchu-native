@@ -2,6 +2,7 @@ use super::*;
 use glam::Vec3;
 use tenchu_assets::kurenai::sequence::Event;
 use tenchu_kurenai::{
+    combat::{Combat, Hit},
     input::{CIRCLE, CROSS, L3, Pad, Port, R1, R2, SQUARE},
     player::{Control, Effect, Player, Resources, Target, View, unlocked_abilities},
 };
@@ -29,6 +30,7 @@ fn fixture(mut test: impl FnMut(&tenchu_kurenai::Stage, &Resources, Player, Cont
 fn kurenai_disc_run_walk() {
     fixture(|stage, data, mut player, control| {
         let mut port = Port::default();
+        let mut combat = Combat::default();
         let mut feet = Vec::new();
         for tick in 0..23 {
             let y = match tick {
@@ -41,7 +43,9 @@ fn kurenai_disc_run_walk() {
                 ..Pad::default()
             });
             let before = player.actor.position;
-            player.tick(data, stage, &port, control).unwrap();
+            player
+                .tick(data, stage, &port, control, &mut combat)
+                .unwrap();
             let c = &player.actor;
             let distance = (c.position - before).with_y(0.0).length();
             if player.events.contains(&Event::Foot { kind: 1, bone: 3 }) {
@@ -80,19 +84,24 @@ fn kurenai_disc_run_walk() {
 fn kurenai_disc_guard_release() {
     fixture(|stage, data, mut player, control| {
         let mut port = Port::default();
+        let mut combat = Combat::default();
         for _ in 0..8 {
             port.update(Pad {
                 buttons: CIRCLE,
                 ..Pad::default()
             });
-            player.tick(data, stage, &port, control).unwrap();
+            player
+                .tick(data, stage, &port, control, &mut combat)
+                .unwrap();
         }
         assert_eq!((player.actor.action, player.actor.motion), (0, 0x12));
         assert!(player.model.held());
         assert_ne!(player.actor.action_flags2 & 8, 0);
         for tick in 0..7 {
             port.update(Pad::default());
-            player.tick(data, stage, &port, control).unwrap();
+            player
+                .tick(data, stage, &port, control, &mut combat)
+                .unwrap();
             assert_eq!(player.actor.action, 1);
             assert_eq!(player.model.blending(), tick < 5);
         }
@@ -107,6 +116,7 @@ fn kurenai_disc_guard_release() {
 fn kurenai_disc_lock_turn() {
     fixture(|stage, data, mut player, mut control| {
         let mut port = Port::default();
+        let mut combat = Combat::default();
         let origin = player.actor.position;
         control.lock_target = Some(Target {
             id: 1,
@@ -118,7 +128,9 @@ fn kurenai_disc_lock_turn() {
                 left: [127, 254],
                 ..Pad::default()
             });
-            player.tick(data, stage, &port, control).unwrap();
+            player
+                .tick(data, stage, &port, control, &mut combat)
+                .unwrap();
             assert_eq!(player.actor.action, 2);
             if tick == 2 {
                 assert!((player.actor.rotation.y - (stage.start.yaw - 0.41887903)).abs() < 1e-6);
@@ -140,6 +152,7 @@ fn kurenai_disc_jump() {
         for running in [false, true] {
             let mut player = Player::new(data, stage.start).unwrap();
             let mut port = Port::default();
+            let mut combat = Combat::default();
             let landing = match (running, data.definition.hero) {
                 (true, _) => 42,
                 (false, Hero::Ayame) => 46,
@@ -152,7 +165,9 @@ fn kurenai_disc_jump() {
                     left: [127, if running && tick < 37 { 254 } else { 127 }],
                     ..Pad::default()
                 });
-                player.tick(data, stage, &port, control).unwrap();
+                player
+                    .tick(data, stage, &port, control, &mut combat)
+                    .unwrap();
                 let c = &player.actor;
                 assert_eq!(player.sounds.contains(&79), tick == launch);
                 if tick == launch && running {
@@ -191,6 +206,7 @@ fn kurenai_disc_air_actions() {
         {
             let mut player = Player::new(data, stage.start).unwrap();
             let mut port = Port::default();
+            let mut combat = Combat::default();
             for tick in 0..=land {
                 port.update(Pad {
                     buttons: if tick == 0 {
@@ -202,7 +218,9 @@ fn kurenai_disc_air_actions() {
                     },
                     ..Pad::default()
                 });
-                player.tick(data, stage, &port, control).unwrap();
+                player
+                    .tick(data, stage, &port, control, &mut combat)
+                    .unwrap();
                 if tick == press + 1 {
                     assert_eq!(player.actor.motion, flight);
                 }
@@ -223,9 +241,12 @@ fn kurenai_disc_fall() {
             start.position[1] -= drop;
             let mut player = Player::new(data, start).unwrap();
             let mut port = Port::default();
+            let mut combat = Combat::default();
             for tick in 0..=end {
                 port.update(Pad::default());
-                player.tick(data, stage, &port, control).unwrap();
+                player
+                    .tick(data, stage, &port, control, &mut combat)
+                    .unwrap();
                 let c = &player.actor;
                 if tick < end {
                     assert_eq!(c.action, 0x19);
@@ -272,6 +293,7 @@ fn kurenai_disc_ledge() {
         ] {
             let mut player = Player::new(data, start).unwrap();
             let mut port = Port::default();
+            let mut combat = Combat::default();
             for tick in 0..=end {
                 port.update(Pad {
                     left: if tick < 21 || (tick >= 66 && left[0] != 0) {
@@ -281,7 +303,9 @@ fn kurenai_disc_ledge() {
                     },
                     ..Pad::default()
                 });
-                player.tick(data, stage, &port, control).unwrap();
+                player
+                    .tick(data, stage, &port, control, &mut combat)
+                    .unwrap();
                 let c = &player.actor;
                 if tick == catch {
                     assert_eq!((c.action, c.step, c.ledge.flags), (0x1a, 0, 0x20));
@@ -329,6 +353,7 @@ fn kurenai_disc_crouch_rolls() {
         ] {
             let mut player = Player::new(data, stage.start).unwrap();
             let mut port = Port::default();
+            let mut combat = Combat::default();
             for tick in 0..=61 {
                 port.update(Pad {
                     buttons: match tick {
@@ -344,7 +369,9 @@ fn kurenai_disc_crouch_rolls() {
                     ..Pad::default()
                 });
                 let before = player.actor.position;
-                player.tick(data, stage, &port, control).unwrap();
+                player
+                    .tick(data, stage, &port, control, &mut combat)
+                    .unwrap();
                 let c = &player.actor;
                 let moved = (c.position - before).length();
                 if tick == 7 && motion == 111 {
@@ -382,6 +409,7 @@ fn kurenai_disc_step() {
             ([0, 127], 104),
         ] {
             let mut port = Port::default();
+            let mut combat = Combat::default();
             let mut player = Player::new(data, stage.start).unwrap();
             for tick in 0..=30 {
                 let before = player.actor.position;
@@ -395,7 +423,9 @@ fn kurenai_disc_step() {
                     },
                     ..Pad::default()
                 });
-                player.tick(data, stage, &port, control).unwrap();
+                player
+                    .tick(data, stage, &port, control, &mut combat)
+                    .unwrap();
                 let c = &player.actor;
                 if tick == 1 || tick == 2 {
                     let distance = (c.position - before).length();
@@ -455,6 +485,7 @@ fn kurenai_disc_crawl_through() {
             let mut player = Player::new(data, start).unwrap();
             player.actor.change_action(8);
             let mut port = Port::default();
+            let mut combat = Combat::default();
             for tick in 0..=exit + 24 {
                 port.update(Pad {
                     buttons: R1,
@@ -462,7 +493,9 @@ fn kurenai_disc_crawl_through() {
                     ..Pad::default()
                 });
                 let before = player.actor.position;
-                player.tick(data, stage, &port, control).unwrap();
+                player
+                    .tick(data, stage, &port, control, &mut combat)
+                    .unwrap();
                 let c = &player.actor;
                 match tick {
                     7 => assert_eq!(c.action, 9),
@@ -498,13 +531,16 @@ fn kurenai_disc_wall_attach() {
         for (axis, motion, x) in [(0, 138, 4955.0), (254, 137, 5028.5)] {
             let mut player = Player::new(data, start).unwrap();
             let mut port = Port::default();
+            let mut combat = Combat::default();
             for tick in 0..=89 {
                 port.update(Pad {
                     buttons: if tick < 75 { R1 } else { 0 },
                     left: [if (21..=70).contains(&tick) { axis } else { 127 }, 127],
                     ..Pad::default()
                 });
-                player.tick(data, stage, &port, control).unwrap();
+                player
+                    .tick(data, stage, &port, control, &mut combat)
+                    .unwrap();
                 let c = &player.actor;
                 match tick {
                     0 => assert_eq!(c.action, 0x1c),
@@ -548,12 +584,15 @@ fn kurenai_disc_wall_release() {
                 player.abilities = unlocked_abilities(data.definition.hero, 1 << 9);
             }
             let mut port = Port::default();
+            let mut combat = Combat::default();
             for tick in 0..=62 {
                 port.update(Pad {
                     buttons: R1 | if tick == 21 { key } else { 0 },
                     ..Pad::default()
                 });
-                player.tick(data, stage, &port, control).unwrap();
+                player
+                    .tick(data, stage, &port, control, &mut combat)
+                    .unwrap();
                 let c = &player.actor;
                 if tick == 22 && key == CROSS {
                     assert_eq!((c.action, c.step), (0xf, 0));
@@ -582,6 +621,7 @@ fn kurenai_disc_ceiling() {
         for (ability, precaution, release) in [(0, 0, 0), (4, 16, 0), (4, 0, 141), (4, 0, 1300)] {
             let mut player = Player::new(data, start).unwrap();
             let mut port = Port::default();
+            let mut combat = Combat::default();
             control.pending_precaution = precaution;
             player.abilities = unlocked_abilities(data.definition.hero, ability);
             let end = match release {
@@ -601,7 +641,9 @@ fn kurenai_disc_ceiling() {
                     },
                     ..Pad::default()
                 });
-                player.tick(data, stage, &port, control).unwrap();
+                player
+                    .tick(data, stage, &port, control, &mut combat)
+                    .unwrap();
                 let c = &player.actor;
                 if release == 0 {
                     assert_ne!(c.action, 0x66);
@@ -645,6 +687,7 @@ fn kurenai_disc_whistle_and_search() {
     fixture(|stage, data, mut player, control| {
         let hero = data.definition.hero;
         let mut port = Port::default();
+        let mut combat = Combat::default();
         player.abilities =
             unlocked_abilities(hero, if hero == Hero::Rin { 1 << 10 } else { 1 << 9 });
         for tick in 0..=122 {
@@ -652,7 +695,9 @@ fn kurenai_disc_whistle_and_search() {
                 buttons: R1 | if (9..61).contains(&tick) { CIRCLE } else { 0 },
                 ..Pad::default()
             });
-            player.tick(data, stage, &port, control).unwrap();
+            player
+                .tick(data, stage, &port, control, &mut combat)
+                .unwrap();
             assert_eq!(
                 player.searching_map(),
                 hero == Hero::Rin && (10..61).contains(&tick)
@@ -677,6 +722,7 @@ fn kurenai_disc_concealment() {
             return;
         }
         let mut port = Port::default();
+        let mut combat = Combat::default();
         player.abilities = unlocked_abilities(Hero::Ayame, 1 << 12);
         for tick in 0..=374 {
             let buttons = match tick {
@@ -689,7 +735,9 @@ fn kurenai_disc_concealment() {
                 buttons,
                 ..Pad::default()
             });
-            player.tick(data, stage, &port, control).unwrap();
+            player
+                .tick(data, stage, &port, control, &mut combat)
+                .unwrap();
             let hidden = (63..374).contains(&tick);
             assert_eq!(player.status & 0x10 != 0, hidden);
             assert_eq!(player.model.render_flags & 0x20000 != 0, hidden);
@@ -723,6 +771,7 @@ fn kurenai_disc_hide_run() {
         for cancel in [0, CIRCLE, CROSS] {
             let mut player = Player::new(data, stage.start).unwrap();
             let mut port = Port::default();
+            let mut combat = Combat::default();
             player.abilities = unlocked_abilities(Hero::Rin, 1 << 11);
             for tick in 0..=72 {
                 let key = match tick {
@@ -742,7 +791,9 @@ fn kurenai_disc_hide_run() {
                     ..Pad::default()
                 });
                 let old = player.actor.position;
-                player.tick(data, stage, &port, control).unwrap();
+                player
+                    .tick(data, stage, &port, control, &mut combat)
+                    .unwrap();
                 let c = &player.actor;
                 let distance = (c.position - old).with_y(0.0).length();
                 match tick {
@@ -762,5 +813,97 @@ fn kurenai_disc_hide_run() {
                 }
             }
         }
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_weapon_history() {
+    fixture(|stage, data, mut player, control| {
+        let mut port = Port::default();
+        let mut combat = Combat::default();
+        let rin = data.definition.hero == Hero::Rin;
+        for tick in 0..=110 {
+            port.update(Pad {
+                buttons: match tick {
+                    0 => CROSS,
+                    37 => SQUARE,
+                    _ => 0,
+                },
+                ..Pad::default()
+            });
+            let sword = &player.weapons.primary;
+            let start = sword.current.end;
+            let end = sword.previous.end;
+            player
+                .tick(data, stage, &port, control, &mut combat)
+                .unwrap();
+            let strike = &player.actor.strike;
+            // Ayame lands before motion 82 reaches its attack command on frame 15.
+            if rin && (46..54).contains(&tick) {
+                assert_eq!((strike.id, strike.damage, strike.flags), (2, 8.0, 0x9001));
+                assert_eq!(
+                    strike.hits[0],
+                    Hit::Vector {
+                        start,
+                        end,
+                        radius: 40.0
+                    }
+                );
+                assert!(matches!(strike.hits[1], Hit::Vector { radius: 40.0, .. }));
+                if tick == 46 {
+                    assert!(
+                        (start.x - 2748.5388).abs() < 0.001 && (end.y + 1702.9763).abs() < 0.001
+                    );
+                }
+                if tick == 48 {
+                    assert_eq!(player.actor.motion, 83);
+                }
+            } else {
+                assert_eq!(strike.hits, [Hit::None; 2]);
+            }
+            if tick == 54 && rin {
+                assert_eq!(player.weapons.flags, 7);
+            }
+        }
+        assert_eq!(player.weapons.flags, u16::from(rin));
+        assert_eq!(player.weapons.primary.visible, rin);
+        assert_eq!(combat.attack_id, if rin { 2 } else { 0 });
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_dual_weapon_weights() {
+    fixture(|_, data, mut player, _| {
+        if data.definition.hero != Hero::Rin {
+            return;
+        }
+        let mut combat = Combat::default();
+        let c = &mut player.actor;
+        player.model.scale = 0.5;
+        let w = &mut player.weapons;
+        w.update(&player.model, &data.weapons);
+        for event in &data.clip(82).unwrap().sequence.as_ref().unwrap().commands {
+            if let Event::AttackOn(attack) = event.event
+                && attack.damage == 8
+            {
+                c.attack_on(attack, &mut combat, 0, w.primary.kind, Some(0))
+                    .unwrap();
+            }
+        }
+        w.finish_action(c, &mut player.model, 0);
+        let [Hit::Vector { start: a, .. }, Hit::Vector { start: b, .. }] = c.strike.hits else {
+            panic!("both hands should have active swings");
+        };
+        let first = w.primary.current;
+        let second = w.secondary.as_ref().unwrap().current;
+        assert_ne!(first.start, first.end);
+        assert_eq!(a, (first.start + first.end) * 0.5);
+        assert_ne!(second.start, second.end);
+        assert_eq!(b, second.end);
+        c.change_action(8);
+        w.finish_action(c, &mut player.model, 0);
+        assert_eq!(c.strike.hits, [Hit::None; 2]);
     });
 }

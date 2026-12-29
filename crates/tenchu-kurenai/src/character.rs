@@ -23,6 +23,8 @@ pub struct Character {
     pub radius: f32,
     pub height: f32,
     pub life: f32,
+    pub strike: crate::combat::Strike,
+    pub collision_flags: u16,
     pub ledge: Ledge,
     pub body_radius: f32,
     pub attachment: Attachment,

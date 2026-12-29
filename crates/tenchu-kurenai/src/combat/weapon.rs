@@ -1,0 +1,257 @@
+//! Weapon transforms update at task priority 9300, after the player at 100.
+//! Hit registration therefore uses the preceding pair of transforms.
+use super::{Hit, Strike};
+use crate::{
+    character::Character,
+    motion::{Model, orientation, product, transform},
+};
+use glam::{Mat4, Vec3};
+use std::f32::consts::{FRAC_PI_2, PI};
+use tenchu_assets::{
+    Result,
+    kurenai::{player::Weapon, sequence::Event},
+};
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Segment {
+    pub start: Vec3,
+    pub end: Vec3,
+}
+
+impl Segment {
+    fn sample(&self, weight: f32) -> Vec3 {
+        if weight >= 1.0 {
+            self.end
+        } else if weight <= 0.0 {
+            self.start
+        } else {
+            self.start * (1.0 - weight) + self.end * weight
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct Mount {
+    pub kind: u16,
+    pub hand: u8,
+    pub bone: usize,
+    pub matrix: Mat4,
+    local: Mat4,
+    pub current: Segment,
+    pub previous: Segment,
+    pub radius: f32,
+    pub visible: bool,
+}
+
+impl Mount {
+    fn new(kind: u16, bone: usize) -> Self {
+        let (hand, x, y) = match kind {
+            28 => (3, -2.8797932, 1.3962634),
+            20 => (1, FRAC_PI_2, PI),
+            22 | 36 if bone != 5 => (2, 0.0, PI),
+            2 | 4 | 23 if bone != 5 => (2, PI, PI),
+            11 | 13 => (2, PI, PI),
+            35 => (2, 0.0, 0.0),
+            0 | 16 => (0, 0.0, 0.0),
+            _ => (1, 0.0, 0.0),
+        };
+        Self {
+            kind,
+            hand,
+            bone,
+            matrix: Mat4::IDENTITY,
+            local: orientation(Vec3::new(x, y, 0.0), Vec3::ZERO),
+            current: Segment::default(),
+            previous: Segment::default(),
+            radius: 0.0,
+            visible: false,
+        }
+    }
+
+    fn update(&mut self, model: &Model, definition: &Weapon, flags: u16) {
+        self.previous = self.current;
+        self.radius = definition.radius;
+        let mut parent = model.bone(self.bone);
+        if !matches!(self.bone, 0 | 1 | 4..=7) {
+            parent = Mat4::from_cols(
+                -parent.z_axis,
+                -parent.y_axis,
+                -parent.x_axis,
+                parent.w_axis,
+            );
+        }
+        let modelled = !matches!(self.kind, 0 | 16 | 37);
+        self.matrix = if modelled {
+            product(parent, self.local)
+        } else {
+            parent
+        };
+        let point = |v: [f32; 3]| transform(self.matrix, Vec3::from(v).extend(1.0)).truncate();
+        self.current = Segment {
+            start: point(definition.start),
+            end: point(definition.end),
+        };
+        self.visible = modelled
+            && (flags & 1 != 0 || flags & 8 == 0 && definition.flags & 0x80000000 != 0)
+            && !(flags & 0x10 != 0 && self.hand == 2);
+    }
+}
+
+#[derive(Debug)]
+pub struct Weapons {
+    pub primary: Mount,
+    pub secondary: Option<Mount>,
+    pub flags: u16,
+    pub restore: u16,
+    action: Option<i32>,
+}
+
+impl Weapons {
+    pub fn new(kind: u16) -> Result<Self> {
+        if kind >= 38 {
+            return Err(format!("Invalid Kurenai weapon {kind}"));
+        }
+        let second = match kind {
+            20 => Some((28, 9)),
+            22 | 36 => Some((22, 7)),
+            2 | 4 | 23 => Some((kind, 7)),
+            10 | 12 | 15 => Some((kind + 1, 7)),
+            14 => Some((35, 7)),
+            8 => Some((37, 5)),
+            _ => None,
+        };
+        Ok(Self {
+            primary: Mount::new(kind, if kind == 20 { 4 } else { 5 }),
+            secondary: second.map(|(k, b)| Mount::new(k, b)),
+            flags: 0,
+            restore: 0,
+            action: None,
+        })
+    }
+
+    pub fn equip(&mut self, kind: u16) -> Result<()> {
+        let new = Self::new(kind)?;
+        self.primary = new.primary;
+        self.secondary = new.secondary;
+        Ok(())
+    }
+
+    pub fn attach(&mut self, actor: &Character) {
+        self.action = (actor.action_flags2 & 0x1000000 == 0).then_some(actor.action);
+    }
+
+    pub fn event(&mut self, event: Event, actor: &Character, model: &mut Model, status: u16) {
+        match event {
+            Event::Weapon(true) => {
+                self.flags |= 1;
+                self.restore &= !2;
+                if status & 0x80 == 0 {
+                    model.parts &= !0x80;
+                }
+                self.attach(actor);
+            }
+            Event::Weapon(false) | Event::HideWeaponOnce => {
+                self.flags &= !1;
+                model.parts |= 0x80;
+                if event == Event::HideWeaponOnce {
+                    self.restore |= 2;
+                    self.attach(actor);
+                }
+            }
+            Event::AfterImage { enabled, slot } => {
+                let mask = if slot == 0 { 2 } else { 4 };
+                if enabled {
+                    self.flags |= mask;
+                    self.attach(actor);
+                } else {
+                    self.flags &= !mask;
+                }
+            }
+            _ => (),
+        }
+    }
+
+    pub fn finish_action(&mut self, actor: &mut Character, model: &mut Model, status: u16) {
+        if self.action.is_some_and(|action| action != actor.action) {
+            actor.strike.slots = [None; 2];
+            self.flags &= !6;
+            if self.restore & 1 != 0 {
+                self.event(Event::Weapon(false), actor, model, status);
+            }
+            if self.restore & 2 != 0 {
+                self.event(Event::Weapon(true), actor, model, status);
+            }
+        }
+        self.hit_shapes(&mut actor.strike, model);
+    }
+
+    pub fn update(&mut self, model: &Model, definitions: &[Weapon; 38]) {
+        self.primary
+            .update(model, &definitions[self.primary.kind as usize], self.flags);
+        if let Some(mount) = &mut self.secondary {
+            mount.update(model, &definitions[mount.kind as usize], self.flags);
+        }
+    }
+
+    fn hit_shapes(&self, strike: &mut Strike, model: &Model) {
+        // The unprototyped MimeTrans call passes its constant in a3. The
+        // callee reads f12, left by ScaleMatrix and then by each radius call.
+        let mut weight = model.scale;
+        for (slot, hit) in strike.slots.iter().zip(&mut strike.hits) {
+            let Some(attack) = slot else {
+                *hit = Hit::None;
+                continue;
+            };
+            let shape = attack.shape as i8;
+            let bone = |i: usize| model.bone_position(attack.bones[i] as usize);
+            *hit = match shape {
+                1 | 2 => {
+                    let weapon = if shape == 1 {
+                        &self.primary
+                    } else if let Some(other) = &self.secondary {
+                        other
+                    } else {
+                        continue;
+                    };
+                    let start = weapon.current.sample(weight);
+                    let end = weapon.previous.sample(weight);
+                    weight = weapon.radius;
+                    Hit::Vector {
+                        start,
+                        end,
+                        radius: weapon.radius,
+                    }
+                }
+                3 | 4 | 6 | 7 => {
+                    let center = if shape <= 4 {
+                        bone(0)
+                    } else {
+                        let [x, y, z] = attack.offset.map(f32::from);
+                        transform(model.bone(0), Vec3::new(-x, y, -z).extend(1.0)).truncate()
+                    };
+                    let radius = f32::from(attack.radius);
+                    weight = radius;
+                    if matches!(shape, 3 | 6) {
+                        Hit::Sphere { center, radius }
+                    } else {
+                        Hit::Cylinder {
+                            center,
+                            radius,
+                            height: f32::from(attack.height),
+                        }
+                    }
+                }
+                5 => {
+                    let a = bone(0);
+                    let b = bone(1);
+                    let center = (b + a) * 0.5;
+                    Hit::Box {
+                        center,
+                        extent: a.max(b) - center,
+                    }
+                }
+                _ => Hit::None,
+            };
+        }
+    }
+}

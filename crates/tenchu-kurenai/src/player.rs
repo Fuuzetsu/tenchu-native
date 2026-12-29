@@ -2,6 +2,7 @@
 use crate::{
     Assets, Stage,
     character::Character,
+    combat::{Combat, weapon::Weapons},
     input::{CommandHistory, Controls, L1, PlayerInput, Port, R2, Restrictions},
     math::{sin_cos, wrap},
     motion::Model,
@@ -17,7 +18,7 @@ use tenchu_assets::{
         Start,
         input::InputTables,
         motion::{Bank, Clip, Rig},
-        player::{Hero, Jump, PlayerDefinition},
+        player::{Hero, Jump, PlayerDefinition, Weapon},
         sequence::Event,
     },
 };
@@ -36,6 +37,7 @@ pub struct Resources {
     pub definition: PlayerDefinition,
     pub tables: InputTables,
     pub jumps: [Jump; 13],
+    pub weapons: [Weapon; 38],
     rigs: BTreeMap<u16, Rig>,
     banks: BTreeMap<u16, Bank>,
 }
@@ -74,6 +76,7 @@ impl Resources {
         Ok(Self {
             definition,
             jumps: assets.jumps()?,
+            weapons: assets.weapons()?,
             tables,
             rigs,
             banks,
@@ -144,7 +147,7 @@ pub struct Player {
     pub status: u16,
     pub status_time: i16,
     pub abilities: u32,
-    pub weapon: u16,
+    pub weapons: Weapons,
     pub move_direction: f32,
     pub camera_dummy_height: Option<f32>,
     pub camera_action: u8,
@@ -188,6 +191,10 @@ impl Player {
         model.set_direction(actor.rotation);
         model.set_position(actor.position);
         model.select(data.clip(0)?, actor.position, actor.rotation, 0);
+        let mut weapons = Weapons::new(def.weapon)?;
+        weapons.event(Event::Weapon(def.hero == Hero::Rin), &actor, &mut model, 0);
+        weapons.restore = u16::from(def.hero == Hero::Ayame);
+        weapons.attach(&actor);
         Ok(Self {
             actor,
             model,
@@ -197,7 +204,7 @@ impl Player {
             status: 0,
             status_time: 0,
             abilities: 0,
-            weapon: def.weapon,
+            weapons,
             camera_dummy_height: None,
             move_direction: 0.0,
             camera_action: 0,
@@ -336,7 +343,7 @@ impl Player {
                 port.angle,
                 self.move_heading,
                 c.rotation.y,
-                self.abilities & 0x80 != 0 && self.weapon == 2,
+                self.abilities & 0x80 != 0 && self.weapons.primary.kind == 2,
             );
         }
         if c.action_flags & 4 != 0 || c.action_flags2 & 8 != 0 || self.input.buttons.held & L1 != 0
@@ -415,6 +422,7 @@ impl Player {
         stage: &Stage,
         port: &Port,
         control: Control,
+        combat: &mut Combat,
     ) -> Result<()> {
         self.events.clear();
         self.effects.clear();
@@ -427,6 +435,9 @@ impl Player {
             self.climb_stamina = 6000;
         }
         self.update_concealment();
+        if self.actor.action != 0x51 {
+            self.weapons.flags &= !0x10;
+        }
         if self.offset_prohibition > 0 {
             self.offset_prohibition -= 1;
         }
@@ -458,7 +469,7 @@ impl Player {
             action => return Err(format!("Unimplemented Kurenai player action {action:#x}")),
         }
         if !crawling {
-            self.sequence(data)?;
+            self.sequence(data, combat, control.port == 0)?;
         }
         let motion = self.actor.motion;
         if self.model.tick(data.clip(motion)?, false) {
@@ -491,6 +502,12 @@ impl Player {
             self.actor.position = self.actor.stage_position - self.actor.body_offset;
         }
         self.model.set_position(self.actor.position);
+        if !crawling && self.actor.action_flags2 & 0x100000000000 == 0 {
+            self.model.finish_pose(true);
+        }
+        self.weapons
+            .finish_action(&mut self.actor, &mut self.model, self.status);
+        self.weapons.update(&self.model, &data.weapons);
         if crawling {
             if self.actor.action_flags & 0x40000 == 0 {
                 self.crawl.task = false;
@@ -505,9 +522,6 @@ impl Player {
         } else if self.actor.action_flags & 0x10 != 0 {
             self.offset_prohibition = 20;
             self.offset_state = self.offset_state.wrapping_add(1);
-        }
-        if self.actor.action_flags2 & 0x100000000000 == 0 {
-            self.model.finish_pose(true);
         }
         self.actor.action_flags2 &= !0x100000000000;
         Ok(())

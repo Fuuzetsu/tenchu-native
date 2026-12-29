@@ -3,6 +3,7 @@ use crate::input::{Controls, Mapping};
 
 mod card;
 mod item_select;
+pub(crate) use item_select::Frame as ItemFrame;
 pub use item_select::{ItemChoice, ItemSelect, Strip};
 mod loadout;
 mod progress;

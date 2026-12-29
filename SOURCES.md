@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai initial setup and selectors (2026-12-29)
+
+Ported tenchu-kurenai-decomp 8ba3a03 src/process/{title,option,
+selection,narration}.c, src/menu/option_*.c, mission_select_*.c,
+player_select*.c, item_select_{data,main,draw,title,pause,background,
+wave,sprites,create}.c, sprite{,_scroll}.c, src/graphics/sprite.c and
+src/texture/animation.c. Read sprite descriptors, cursor grids, mission
+map positions, item coordinates and texture addresses from SLPS-25384.
+Player select reads the clips and camera from ARC/PLSEL.BIN and uses the
+character rigs. Draw stock with the item-select camera and previous-frame
+cursor position. Artwork and sound banks are assumed resident at each
+screen handoff. Scrolling strip parity uses the selector's local tick.
+Player-select background scenery, cutscene effect rendering in the
+selectors and hardware memory-card dialogs remain separate.
+
 ## Kurenai voice and music tasks (2026-12-29)
 
 Translated tenchu-kurenai-decomp 8ba3a03 src/system/frame.c,

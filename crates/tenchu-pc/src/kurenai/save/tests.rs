@@ -522,3 +522,182 @@ fn kurenai_disc_frontend_textures_and_title() {
                 && q.xy.iter().flatten().all(|v| v.is_finite()))
     );
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_first_options_to_story_loadout() {
+    use tenchu_assets::kurenai::{menu::Screen, player::Hero, ui::SOLID};
+    use tenchu_kurenai::{
+        input::{CIRCLE, CROSS, Port, R1, START},
+        menu::{Action, Menu, Request, Tick},
+        random::Random,
+    };
+    let assets = disc();
+    let tables = assets.save_tables().unwrap();
+    let mut save = Save::default();
+    let mut rng = Random::default();
+    let mut menu = Menu::title(true);
+    let mut flags = 0;
+    let mut events = Vec::new();
+    let mut maxima = [0; 4];
+    let mut resident = None;
+    let mut tick = |menu: &mut Menu, buttons| {
+        if resident
+            .as_ref()
+            .is_none_or(|a: &tenchu_assets::kurenai::menu::Art| a.screen != menu.screen())
+        {
+            resident = Some(assets.menu_art(menu.screen()).unwrap());
+        }
+        let art = resident.as_ref().unwrap();
+        let mut port = Port::default();
+        port.digital.pressed = buttons;
+        port.menu_repeat = buttons;
+        let action = menu
+            .tick(&mut Tick {
+                save: &mut save,
+                tables: &tables,
+                art,
+                port: &port,
+                flags: &mut flags,
+                random: &mut rng,
+                timer: &mut || 0,
+                events: &mut events,
+            })
+            .unwrap();
+        let quads = menu.draw(&save, art);
+        assert!(
+            quads
+                .iter()
+                .all(|q| (q.page == SOLID || q.page < art.pages.len())
+                    && q.xy.iter().flatten().all(|v| v.is_finite()))
+        );
+        let idx = match art.screen {
+            Screen::Title => 0,
+            Screen::Options => 1,
+            Screen::Missions => 2,
+            Screen::Items => 3,
+            _ => unreachable!(),
+        };
+        maxima[idx] = maxima[idx].max(quads.len());
+        action
+    };
+    for _ in 0..3 {
+        tick(&mut menu, 0);
+    }
+    tick(&mut menu, CIRCLE);
+    for _ in 0..110 {
+        tick(&mut menu, 0);
+    }
+    assert_eq!(menu.screen(), Screen::Options);
+    tick(&mut menu, START);
+    for _ in 0..13 {
+        tick(&mut menu, 0);
+    }
+    tick(&mut menu, CIRCLE);
+    for _ in 0..18 {
+        tick(&mut menu, 0);
+    }
+    tick(&mut menu, CROSS);
+    tick(&mut menu, 0);
+    tick(&mut menu, CROSS);
+    tick(&mut menu, 0);
+    assert_eq!(menu.screen(), Screen::Missions);
+    for _ in 0..20 {
+        tick(&mut menu, 0);
+    }
+    tick(&mut menu, R1);
+    tick(&mut menu, CIRCLE);
+    for _ in 0..44 {
+        tick(&mut menu, 0);
+    }
+    tick(&mut menu, CIRCLE);
+    let narration = (0..60).find_map(|_| tick(&mut menu, 0));
+    assert!(matches!(narration, Some(Action::Narration(0))));
+    assert_eq!(menu.screen(), Screen::Items);
+    for _ in 0..64 {
+        tick(&mut menu, 0);
+    }
+    tick(&mut menu, CIRCLE);
+    tick(&mut menu, START);
+    let Some(Action::Play(request, loadout)) = (0..68).find_map(|_| tick(&mut menu, 0)) else {
+        panic!()
+    };
+    assert_eq!(
+        request,
+        Request {
+            hero: Hero::Rin,
+            difficulty: 2,
+            ..Default::default()
+        }
+    );
+    assert_eq!(loadout.chosen[1].item, 10001);
+    assert_eq!(loadout.chosen[1].count, 1);
+    assert_eq!(save.game.movies[1], 0);
+    assert!(!save.settings.show_initial_options && !save.settings.show_initial_mission_select);
+    assert!(maxima.iter().all(|&n| n > 8), "{maxima:?}");
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_player_switch_and_camera() {
+    use tenchu_assets::kurenai::{menu::Screen, player::Hero};
+    use tenchu_kurenai::{
+        input::{CIRCLE, Port, RIGHT},
+        menu::{Menu, Request, Tick},
+        mission::GameMode,
+        random::Random,
+    };
+    let assets = disc();
+    let art = assets.menu_art(Screen::Players).unwrap();
+    let tables = assets.save_tables().unwrap();
+    let mut save = Save::default();
+    let mut rng = Random::default();
+    let mut menu = Menu::players(Request {
+        mode: GameMode::AllMissions,
+        ..Default::default()
+    });
+    let mut tick = |menu: &mut Menu, buttons| {
+        let mut port = Port::default();
+        port.digital.pressed = buttons;
+        port.menu_repeat = buttons;
+        menu.tick(&mut Tick {
+            save: &mut save,
+            tables: &tables,
+            art: &art,
+            port: &port,
+            flags: &mut 0,
+            random: &mut rng,
+            timer: &mut || 0,
+            events: &mut Vec::new(),
+        })
+        .unwrap();
+        assert!(
+            menu.draw(&save, &art)
+                .iter()
+                .all(|q| q.page < art.pages.len())
+        );
+    };
+    for _ in 0..42 {
+        tick(&mut menu, 0);
+    }
+    assert_eq!(menu.selected_player().unwrap().0, Hero::Ayame);
+    tick(&mut menu, RIGHT);
+    for _ in 0..120 {
+        tick(&mut menu, 0);
+    }
+    assert_eq!(menu.selected_player().unwrap().0, Hero::Rin);
+    let eye = menu.selected_player().unwrap().2.eye;
+    tick(&mut menu, CIRCLE);
+    for _ in 0..12 {
+        tick(&mut menu, 0);
+    }
+    assert_ne!(menu.selected_player().unwrap().2.eye, eye);
+    for _ in 0..150 {
+        if menu.screen() != Screen::Players {
+            break;
+        }
+        tick(&mut menu, 0);
+    }
+    assert_eq!(menu.screen(), Screen::Missions);
+    assert_eq!(menu.request.hero, Hero::Rin);
+}

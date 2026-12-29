@@ -23,6 +23,7 @@ pub struct Strip {
     pub scale: f32,
     pub speed: i32,
     pub alpha: u8,
+    pub(crate) v: u16,
     age: i32,
     duration: i32,
 }
@@ -36,7 +37,7 @@ impl Strip {
         self.alpha = 0;
     }
 
-    fn tick(&mut self, random: &mut Random, timer: &mut impl FnMut() -> u16) {
+    fn tick(&mut self, odd: bool, random: &mut Random, timer: &mut impl FnMut() -> u16) {
         let delta = (128 / self.duration) as u8;
         self.alpha = if self.age <= self.duration / 2 {
             self.alpha.wrapping_add(delta)
@@ -47,10 +48,30 @@ impl Strip {
         if self.age >= self.duration {
             self.start(random, timer);
         }
+        if odd {
+            self.v = if self.speed > 0 {
+                let v = self.v + self.speed as u16;
+                if v >= 512 { 0 } else { v }
+            } else if self.v == 0 {
+                512
+            } else {
+                self.v - 1
+            };
+        }
         if self.scale < 1.2 {
             self.scale -= 0.002;
         }
     }
+}
+
+/// The game submits the cursor at the preceding selection, and advances
+/// strip animation and the pulse only after submitting the frame.
+pub(crate) struct Frame {
+    pub strips: [Strip; 16],
+    pub angle: f32,
+    pub pulse: u8,
+    pub cursor: u8,
+    pub wave: [f32; 2],
 }
 
 pub struct ItemSelect {
@@ -67,7 +88,11 @@ pub struct ItemSelect {
     pub title_alpha: [u8; 2],
     pub cursor_angle: f32,
     pub sounds: Vec<u8>,
-    step: u8,
+    pub(crate) step: u8,
+    pub(crate) frame: Option<Frame>,
+    previous_item: u8,
+    wave: [f32; 2],
+    ticks: u32,
     repeat: u8,
     choice: ItemChoice,
 }
@@ -89,6 +114,10 @@ impl ItemSelect {
             cursor_angle: 0.,
             sounds: Vec::new(),
             step: 0,
+            frame: None,
+            previous_item: 0,
+            wave: [0., PI],
+            ticks: 0,
             repeat: 0,
             choice: ItemChoice::MissionSelect,
         }
@@ -242,6 +271,7 @@ impl ItemSelect {
         timer: &mut impl FnMut() -> u16,
     ) -> Result<Option<ItemChoice>> {
         self.sounds.clear();
+        self.ticks = self.ticks.wrapping_add(1);
         self.commands(menu, flags)?;
         let mut draw = false;
         match self.step {
@@ -291,10 +321,26 @@ impl ItemSelect {
             for alpha in &mut self.title_alpha {
                 *alpha = random.integer(24, timer()) as u8 + 56;
             }
+            self.frame = Some(Frame {
+                strips: self.strips,
+                angle: self.cursor_angle,
+                pulse: self.pulse,
+                cursor: self.previous_item,
+                wave: self.wave,
+            });
+            if self.item != 0
+                && menu.status[self.loadout.hero as usize][self.cursor] == 1
+                && self.unlocked[self.cursor]
+            {
+                self.previous_item = self.item;
+            }
+            for angle in &mut self.wave {
+                *angle = wrap(PI / 90. + *angle);
+            }
             self.pulse = self.pulse.saturating_sub(1);
             self.cursor_angle = wrap(self.cursor_angle + PI * (8. / 180.));
             for strip in &mut self.strips {
-                strip.tick(random, timer);
+                strip.tick(self.ticks & 1 != 0, random, timer);
             }
             if self.error_ticks == 0 {
                 self.error = None;

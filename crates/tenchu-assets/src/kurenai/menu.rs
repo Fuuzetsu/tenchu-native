@@ -1,6 +1,12 @@
 //! Scene texture directories for the Japanese title, selectors and results.
+mod definitions;
+mod items;
+pub use items::{ItemGraphics, ItemSprite};
+mod players;
 use super::{Assets, player::Hero, ui};
 use crate::{ReadAt, Result, darkness::float, i16_le, pixels::Image, u16_le, u32_le};
+pub use definitions::{Definition, MissionGraphics, OptionGraphics};
+pub use players::PlayerGraphics;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Screen {
@@ -33,6 +39,10 @@ impl Sprite {
 pub struct Art {
     pub screen: Screen,
     pub pages: Vec<Image>,
+    pub players: Option<Box<PlayerGraphics>>,
+    pub options: Box<OptionGraphics>,
+    pub items: Box<ItemGraphics>,
+    pub missions: Box<MissionGraphics>,
     pub title: [Sprite; 13],
     pub glyphs: [Sprite; 5],
     pub scroll: [f32; 14],
@@ -64,6 +74,10 @@ impl Art {
             let index = self.pages.len();
             if u32_le(row, 12)? as i32 == -2 {
                 self.extra.push(index);
+                let page = u16_le(&bytes, 24)? as usize;
+                if let Some(slot) = self.mapping.get_mut(page) {
+                    *slot = Some(index);
+                }
             } else {
                 let page = u16_le(&bytes, 24)? as usize;
                 *self
@@ -98,6 +112,10 @@ impl<S: ReadAt> Assets<S> {
         let mut art = Art {
             screen,
             pages: Vec::new(),
+            players: None,
+            options: Box::new(self.option_graphics()?),
+            items: Box::new(self.item_graphics()?),
+            missions: Box::new(self.mission_graphics()?),
             title: self.menu_sprites(0x2c35d0)?,
             glyphs: self.menu_sprites(0x2c36b0)?,
             scroll,
@@ -110,6 +128,7 @@ impl<S: ReadAt> Assets<S> {
             Screen::Title => art.read(self, GRAPHICS, 0x2b5ee0)?,
             Screen::Options => art.read(self, "ARC/OPTION.BIN", 0x2b8940)?,
             Screen::Players => {
+                art.players = Some(Box::new(self.player_graphics()?));
                 art.read(self, GRAPHICS, 0x2b6db0)?;
                 art.read(self, "ARC/PLSEL.BIN", 0x2b6df0)?;
             }

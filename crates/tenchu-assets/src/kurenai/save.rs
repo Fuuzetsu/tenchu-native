@@ -23,7 +23,10 @@ pub struct ItemMenu {
 }
 
 impl<S: ReadAt> Assets<S> {
-    fn save_rows<const N: usize, const WIDTH: usize>(&self, at: usize) -> Result<[[u8; WIDTH]; N]> {
+    pub(super) fn save_rows<const N: usize, const WIDTH: usize>(
+        &self,
+        at: usize,
+    ) -> Result<[[u8; WIDTH]; N]> {
         let bytes = self.table(at, N * WIDTH)?;
         Ok(*bytes.as_chunks::<WIDTH>().0.first_chunk().unwrap())
     }

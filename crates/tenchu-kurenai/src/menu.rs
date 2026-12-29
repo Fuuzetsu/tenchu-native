@@ -1,9 +1,26 @@
 //! Front-end updates with resident textures. The host clocks and presents these
 //! separately, including any requested sound or movie.
+mod items;
+mod missions;
+mod options;
+mod players;
 mod title;
-use crate::{input::Port, random::Random, save::Save};
+use crate::{
+    game::Fade,
+    input::Port,
+    mission::GameMode,
+    motion::Model,
+    projection::Projection,
+    random::Random,
+    save::{ItemChoice, ItemSelect, Loadout, Save},
+};
+use missions::Missions;
+use options::{Options, Outcome};
+use players::Players;
+use tenchu_assets::Result;
 use tenchu_assets::kurenai::{
-    menu::{Art, Sprite},
+    menu::{Art, Screen, Sprite},
+    player::Hero,
     save::Tables,
     ui::{Blend, Quad},
 };
@@ -14,6 +31,7 @@ pub enum Event {
     Music { id: u8, repeat: bool },
     StopMusic,
     Sound(u16, u8),
+    Vibration(i16, i16, i32),
 }
 
 pub struct Tick<'a> {
@@ -56,4 +74,247 @@ fn sprite(page: usize, s: Sprite, at: [i16; 2], color: [u8; 4]) -> Quad {
         color,
         Blend::Alpha,
     )
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Request {
+    pub mode: GameMode,
+    pub episode: u8,
+    pub difficulty: i16,
+    pub layout: u8,
+    pub hero: Hero,
+}
+
+impl Default for Request {
+    fn default() -> Self {
+        Self {
+            mode: GameMode::Story,
+            episode: 0,
+            difficulty: 1,
+            layout: 0,
+            hero: Hero::Rin,
+        }
+    }
+}
+
+#[derive(Debug)]
+pub enum Action {
+    Play(Request, Box<Loadout>),
+    Narration(u8),
+    TitleMovie,
+    Tutorial,
+    Gallery,
+    Practice,
+    Save,
+    Load,
+}
+
+enum State {
+    Title(Box<Title>),
+    Options(Options, Choice),
+    Players(Players),
+    Missions(Missions),
+    Items(Box<ItemSelect>),
+}
+
+pub struct Menu {
+    pub request: Request,
+    state: State,
+}
+
+impl Menu {
+    pub fn title(resume: bool) -> Self {
+        Self {
+            request: Request::default(),
+            state: State::Title(Box::new(Title::new(resume))),
+        }
+    }
+
+    pub fn players(request: Request) -> Self {
+        Self {
+            request,
+            state: State::Players(Players::default()),
+        }
+    }
+
+    pub fn missions(request: Request) -> Self {
+        Self {
+            request,
+            state: State::Missions(Missions::default()),
+        }
+    }
+
+    pub fn items(request: Request, save: &Save) -> Self {
+        Self {
+            request,
+            state: State::Items(Box::new(ItemSelect::new(save.loadout(request.hero)))),
+        }
+    }
+
+    pub fn screen(&self) -> Screen {
+        match self.state {
+            State::Title(_) => Screen::Title,
+            State::Players(_) => Screen::Players,
+            State::Options(..) => Screen::Options,
+            State::Missions(_) => Screen::Missions,
+            State::Items(_) => Screen::Items,
+        }
+    }
+
+    pub fn fade(&self) -> &Fade {
+        match &self.state {
+            State::Title(page) => &page.fade,
+            State::Players(page) => &page.fade,
+            State::Options(page, _) => &page.fade,
+            State::Missions(page) => &page.fade,
+            State::Items(page) => &page.fade,
+        }
+    }
+
+    pub fn selected_player(&self) -> Option<(Hero, &Model, Projection)> {
+        match &self.state {
+            State::Players(page) => page.scene(),
+            _ => None,
+        }
+    }
+
+    pub fn draw(&self, save: &Save, art: &Art) -> Vec<Quad> {
+        let mut out = Vec::new();
+        if art.screen == self.screen() {
+            match &self.state {
+                State::Title(page) => page.draw(&mut out, save, art),
+                State::Players(page) => page.draw(&mut out, art),
+                State::Options(page, _) => page.draw(&mut out, save, art),
+                State::Missions(page) => page.draw(&mut out, &self.request, save, art),
+                State::Items(page) => items::draw(&mut out, art, page),
+            }
+        }
+        out
+    }
+
+    /// Resume with this same menu after host-side actions (e.g. a movie).
+    /// When a screen changes, replace Tick::art before the following update.
+    pub fn tick(&mut self, tick: &mut Tick) -> Result<Option<Action>> {
+        tick.events.clear();
+        if tick.art.screen != self.screen() {
+            return Err("Missing Kurenai selector art".into());
+        }
+        match &mut self.state {
+            State::Title(page) => {
+                if let Some(choice) = page.tick(tick) {
+                    match choice {
+                        Choice::Story | Choice::Tutorial
+                            if tick.save.settings.show_initial_options =>
+                        {
+                            self.state =
+                                State::Options(Options::new(choice == Choice::Story), choice);
+                        }
+                        Choice::Options => self.state = State::Options(Options::new(true), choice),
+                        Choice::Story => *self = Self::missions(Request::default()),
+                        Choice::AllMissions => {
+                            *self = Self::players(Request {
+                                mode: GameMode::AllMissions,
+                                ..Default::default()
+                            })
+                        }
+                        other => {
+                            *self = Self::title(other != Choice::Movie);
+                            return Ok(Some(match other {
+                                Choice::Tutorial => Action::Tutorial,
+                                Choice::Practice => Action::Practice,
+                                Choice::Gallery => Action::Gallery,
+                                Choice::Movie => Action::TitleMovie,
+                                _ => unreachable!(),
+                            }));
+                        }
+                    }
+                }
+            }
+            State::Options(page, choice) => {
+                if let Some(outcome) = page.tick(tick) {
+                    match outcome {
+                        Outcome::Save => return Ok(Some(Action::Save)),
+                        Outcome::Load => return Ok(Some(Action::Load)),
+                        _ => {
+                            let tutorial =
+                                outcome == Outcome::Tutorial || *choice == Choice::Tutorial;
+                            *self = if *choice == Choice::Story {
+                                Self::missions(Request::default())
+                            } else {
+                                Self::title(true)
+                            };
+                            if tutorial {
+                                return Ok(Some(Action::Tutorial));
+                            }
+                        }
+                    }
+                }
+            }
+            State::Players(page) => {
+                if let Some(confirmed) = page.tick(tick) {
+                    *self = if let Some(hero) = confirmed {
+                        Self::missions(Request {
+                            hero,
+                            ..self.request
+                        })
+                    } else {
+                        Self::title(true)
+                    };
+                }
+            }
+            State::Missions(page) => {
+                if self.request.episode >= 18
+                    || !(0..=2).contains(&self.request.difficulty)
+                    || self.request.layout > 2
+                {
+                    return Err("Invalid Kurenai mission selector request".into());
+                }
+                if let Some(confirmed) = page.tick(&mut self.request, tick) {
+                    if !confirmed {
+                        *self = if self.request.mode == GameMode::Story {
+                            Self::title(true)
+                        } else {
+                            Self::players(self.request)
+                        };
+                    } else {
+                        *self = Self::items(self.request, tick.save);
+                        if self.request.mode == GameMode::Story {
+                            tick.save.game.narration(self.request.episode);
+                            return Ok(Some(Action::Narration(self.request.episode)));
+                        }
+                    }
+                }
+            }
+            State::Items(page) => {
+                match page.step {
+                    12 => tick.events.push(Event::Music {
+                        id: 4,
+                        repeat: true,
+                    }),
+                    202 => tick.events.push(Event::StopMusic),
+                    _ => (),
+                }
+                let choice = page.tick(
+                    &tick.tables.item_menu,
+                    tick.port,
+                    tick.flags,
+                    tick.random,
+                    &mut tick.timer,
+                )?;
+                tick.events
+                    .extend(page.sounds.iter().map(|&id| Event::Sound(id.into(), 0)));
+                match choice {
+                    Some(ItemChoice::MissionSelect) => *self = Self::missions(self.request),
+                    Some(ItemChoice::Play) => {
+                        return Ok(Some(Action::Play(
+                            self.request,
+                            Box::new(page.loadout.clone()),
+                        )));
+                    }
+                    None => (),
+                }
+            }
+        }
+        Ok(None)
+    }
 }

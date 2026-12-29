@@ -1,7 +1,58 @@
 //! ClipChk compares truncated integer coordinates. An object is rejected
 //! only if all eight corners share at least one failed half-space.
 use crate::{motion::transform, projection::Projection};
-use glam::Vec3;
+use glam::{Mat4, Vec3};
+use tenchu_assets::kurenai::skin::{Geometry, Skin};
+
+/// Legacy request sites. Mounted models use their parent's light and a
+/// fixed squared distance of 10000 during _modelDataDisplayOld.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum RigidGroup {
+    Stage,
+    Scene,
+    Item,
+    Mounted,
+}
+
+impl RigidGroup {
+    /// Return (group, resource) in modelListAdd order. The divide path
+    /// bypasses _modelLODsetOld, but still uses the same request clip test.
+    pub fn request(
+        self,
+        skin: &Skin,
+        matrix: Mat4,
+        view: &Projection,
+        margin: f32,
+        paused: bool,
+    ) -> Option<(u8, u16)> {
+        let Geometry::Object { flags, bounds, .. } = &skin.geometry else {
+            return None;
+        };
+        let mut group = match self {
+            Self::Stage => 2,
+            Self::Scene => 0x802,
+            Self::Item | Self::Mounted => 0x1002,
+        };
+        if flags & 1 == 0 {
+            group |= 0x4000;
+            if !paused
+                && self != Self::Mounted
+                && view.eye.distance_squared(matrix.w_axis.truncate()) as i32 >= 25_000_000
+            {
+                return None;
+            }
+        }
+        if group & 0x800 == 0 {
+            // The EE transforms two corners first. ClipChk expands them
+            // into a box in world space even when the model is rotated.
+            let world = bounds.map(|p| transform(matrix, Vec3::from(p).extend(1.)).truncate());
+            if !intersects_view(view, world, margin) {
+                return None;
+            }
+        }
+        Some(((group >> 12) as u8, skin.resource))
+    }
+}
 
 #[derive(Clone, Copy)]
 struct Limits {
@@ -33,6 +84,19 @@ impl Limits {
 }
 
 pub(crate) fn clip_flags(view: &Projection, bounds: [Vec3; 2]) -> u32 {
+    check(view, bounds, SCREEN)
+}
+
+/// A wider presentation only changes the two horizontal screen planes.
+pub fn intersects_view(view: &Projection, bounds: [Vec3; 2], margin: f32) -> bool {
+    let mut screen = SCREEN;
+    let extra = margin.ceil() as i32;
+    screen.min[0] -= extra;
+    screen.max[0] += extra;
+    check(view, bounds, screen) != 0
+}
+
+fn check(view: &Projection, bounds: [Vec3; 2], screen: Limits) -> u32 {
     let mut common = [0xff; 2];
     let mut outside = [0; 2];
     for i in 0..8 {
@@ -44,7 +108,7 @@ pub(crate) fn clip_flags(view: &Projection, bounds: [Vec3; 2]) -> u32 {
             (clip.y * q) as i32,
             (clip.z * q) as i32,
         ];
-        for (j, limits) in [SCREEN, EXTENDED].iter().enumerate() {
+        for (j, limits) in [screen, EXTENDED].iter().enumerate() {
             let flags = limits.outcode(point, clip.w as i32 > 0);
             common[j] &= flags;
             outside[j] |= flags;

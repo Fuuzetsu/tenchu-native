@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai rigid requests (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 include/model_legacy.h and
+src/model/{legacy_initialize,legacy_select,legacy_matrix,legacy_request,
+legacy_display,legacy_control,list_insert,list_display}.c supply the
+TgKP header fields, two transformed box corners, request groups, resource
+keys, clip and distance checks. The runtime reads those fields from
+SLPS-25384 CHARA.BIN, CMDL.BIN and each SSP. src/stage/background_props.c,
+src/cutscene/prop_transform.c, src/item/{manager,display_request,knuckle,
+held}.c and src/character/{weapon_create,weapon_modelled,player_initialize}.c
+select the request path, attachment handling and equal-priority insertion.
+Camera margins for wider presentation affect the displayed view alone.
+
 ## Kurenai local co-op equipment (2026-12-30)
 
 SLPS-25384 item select, character stock, equipment and result storage

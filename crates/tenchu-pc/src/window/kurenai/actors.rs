@@ -15,7 +15,7 @@ use tenchu_kurenai::{
     motion::Model,
     player::Player,
     projection::Projection,
-    skin,
+    skin::{self, RigidGroup},
     world::{SkinActor, World},
 };
 
@@ -41,7 +41,23 @@ pub(super) struct Actors {
     cloth: Vec<usize>,
 }
 
+enum Packet<'a> {
+    Skin {
+        id: u16,
+        model: &'a Model,
+        light: ModelLighting,
+    },
+    Rigid {
+        key: Key,
+        matrix: Mat4,
+        light: ModelLighting,
+        tint: [f32; 4],
+    },
+}
+
 struct Drawing<'a, S> {
+    queue: Vec<((u8, u16), Packet<'a>)>,
+    margin: f32,
     actors: &'a mut Actors,
     gpu: &'a mut Gpu,
     assets: &'a Assets<S>,
@@ -53,7 +69,7 @@ struct Drawing<'a, S> {
     materials: &'a mut Materials,
 }
 
-impl<S: ReadAt> Drawing<'_, S> {
+impl<'a, S: ReadAt> Drawing<'a, S> {
     fn part(&mut self, key: Key) -> Result<Option<&Part>> {
         Ok(match self.actors.objects.entry(key) {
             Entry::Occupied(e) => e.into_mut(),
@@ -78,14 +94,49 @@ impl<S: ReadAt> Drawing<'_, S> {
         .as_ref())
     }
 
-    fn rigid(
+    fn request(
         &mut self,
+        group: RigidGroup,
         key: Key,
         matrix: Mat4,
-        light: &ModelLighting,
+        light: ModelLighting,
         tint: [f32; 4],
     ) -> Result<()> {
-        self.part(key)?;
+        let view = self.view;
+        let margin = self.margin;
+        let paused = self.world.mission.game.paused;
+        if let Some(part) = self.part(key)?
+            && let Some(order) = group.request(&part.skin, matrix, &view, margin, paused)
+        {
+            self.queue.push((
+                order,
+                Packet::Rigid {
+                    key,
+                    matrix,
+                    light,
+                    tint,
+                },
+            ));
+        }
+        Ok(())
+    }
+
+    fn display(&mut self) {
+        self.queue.sort_by_key(|(order, _)| *order);
+        for (_, packet) in std::mem::take(&mut self.queue) {
+            match packet {
+                Packet::Skin { id, model, light } => self.model(id, model, light),
+                Packet::Rigid {
+                    key,
+                    matrix,
+                    light,
+                    tint,
+                } => self.rigid(key, matrix, &light, tint),
+            }
+        }
+    }
+
+    fn rigid(&mut self, key: Key, matrix: Mat4, light: &ModelLighting, tint: [f32; 4]) {
         if let Some(part) = &self.actors.objects[&key] {
             let blade = (part.skin.texture_slots > 1
                 && matches!(key,Key::Weapon(kind) if kind!=13))
@@ -116,13 +167,40 @@ impl<S: ReadAt> Drawing<'_, S> {
                 self.mesh.triangle(base, light, mat, tri)
             });
         }
-        Ok(())
     }
 
-    fn model(
+    fn model(&mut self, id: u16, model: &Model, light: ModelLighting) {
+        let skin = &self.world.display.skins[&id];
+        let base = *self
+            .actors
+            .characters
+            .entry(id)
+            .or_insert_with(|| self.gpu.upload_actor(id, &skin.textures));
+        let mut actor_light = light;
+        actor_light.ambient = model.ambient_color;
+        let start = (model.render_flags & 0x20000 != 0).then(|| self.mesh.screen_boundary());
+        skin::draw(
+            skin,
+            model,
+            self.view.eye,
+            self.view.focal_length,
+            |mat, tri| {
+                self.mesh.triangle(base, &actor_light, mat, tri);
+            },
+        );
+        if let Some(start) = start {
+            let end = self.mesh.screen_boundary();
+            if start != end {
+                self.actors.camouflage.push(start..end);
+            }
+        }
+    }
+
+    fn character(
         &mut self,
+        order: (u8, u16),
         id: u16,
-        model: &Model,
+        model: &'a Model,
         position: Vec3,
         weapons: Option<&Weapons>,
         track: Option<&Track>,
@@ -149,7 +227,13 @@ impl<S: ReadAt> Drawing<'_, S> {
             {
                 let def = prop.definition;
                 if let Some(matrix) = skin::prop_matrix(prop, model) {
-                    self.rigid(Key::Prop(def.model, def.stage), matrix, &light, [1.; 4])?;
+                    self.request(
+                        RigidGroup::Scene,
+                        Key::Prop(def.model, def.stage),
+                        matrix,
+                        light,
+                        [1.; 4],
+                    )?;
                 }
             }
             if !track.visible {
@@ -162,49 +246,46 @@ impl<S: ReadAt> Drawing<'_, S> {
         if self.world.mission.game.fade.models_hidden() {
             return Ok(());
         }
-        if !skin::visible(skin, model, self.view.eye, track.is_some()) {
+        // The knuckles check lastRequestFrame even if the owner's bounds
+        // missed the view. Equal-priority tasks run newest first.
+        if !model.skipped_request
+            && let Some(pair) =
+                weapons.and_then(|w| w.knuckles(model, self.world.mission.game.cutscene_status))
+        {
+            for matrix in pair.into_iter().rev() {
+                self.request(RigidGroup::Mounted, Key::Knuckle, matrix, light, [1.; 4])?;
+            }
+        }
+        if !skin::visible(skin, model, self.view.eye, track.is_some())
+            || (track.is_none()
+                && !skin::intersects_view(&self.view, model.world_bounds, self.margin))
+        {
             return Ok(());
         }
-        let base = *self
-            .actors
-            .characters
-            .entry(id)
-            .or_insert_with(|| self.gpu.upload_actor(id, &skin.textures));
-        let mut actor_light = light;
-        actor_light.ambient = model.ambient_color;
-        let start = (model.render_flags & 0x20000 != 0).then(|| self.mesh.screen_boundary());
-        skin::draw(
-            skin,
-            model,
-            self.view.eye,
-            self.view.focal_length,
-            |mat, tri| {
-                self.mesh.triangle(base, &actor_light, mat, tri);
-            },
-        );
-        if let Some(start) = start {
-            let end = self.mesh.screen_boundary();
-            if start != end {
-                self.actors.camouflage.push(start..end);
-            }
-        }
+        self.queue.push((order, Packet::Skin { id, model, light }));
         if let Some(weapons) = weapons {
-            for mount in std::iter::once(&weapons.primary).chain(&weapons.secondary) {
+            for mount in weapons
+                .secondary
+                .iter()
+                .chain(std::iter::once(&weapons.primary))
+            {
                 if mount.visible {
-                    self.rigid(Key::Weapon(mount.kind), mount.matrix, &light, [1.; 4])?;
-                }
-            }
-            if let Some(pair) = weapons.knuckles(model, self.world.mission.game.cutscene_status) {
-                for matrix in pair {
-                    self.rigid(Key::Knuckle, matrix, &light, [1.; 4])?;
+                    self.request(
+                        RigidGroup::Mounted,
+                        Key::Weapon(mount.kind),
+                        mount.matrix,
+                        light,
+                        [1.; 4],
+                    )?;
                 }
             }
         }
         Ok(())
     }
 
-    fn player(&mut self, p: &Player, track: Option<&Track>) -> Result<()> {
-        self.model(
+    fn player(&mut self, order: (u8, u16), p: &'a Player, track: Option<&Track>) -> Result<()> {
+        self.character(
+            order,
             self.world.display.archive(p.actor.model_resource),
             &p.model,
             p.actor.stage_position,
@@ -254,6 +335,8 @@ impl Actors {
             });
         }
         let mut drawing = Drawing {
+            queue: Vec::new(),
+            margin: options.aspect(world).margin(),
             actors: self,
             gpu,
             assets,
@@ -267,32 +350,28 @@ impl Actors {
         for instance in &world.objects.models {
             let origin = instance.matrix.w_axis.truncate().to_array();
             let light = environment.model_lighting(origin, origin, lights);
-            drawing.rigid(
+            drawing.request(
+                RigidGroup::Stage,
                 Key::Prop(instance.model, true),
                 instance.matrix,
-                &light,
+                light,
                 [1., 1., 1., instance.alpha],
             )?;
         }
-        for item in world.item_models(view.eye, viewer) {
-            let origin = item.matrix.w_axis.truncate().to_array();
-            let light = environment.model_lighting(origin, origin, lights);
-            drawing.rigid(
-                Key::Item(item.slot, item.index),
-                item.matrix,
-                &light,
-                item.color,
-            )?;
-        }
         let cast = world.story.as_ref().map(|s| &s.cast);
-        for actor in world.skin_order() {
+        for (order, actor) in world.skin_requests() {
             match actor {
                 SkinActor::Player => {
-                    drawing.player(&world.player, cast.map(|c| &c.player).filter(|t| t.active))?;
+                    drawing.player(
+                        order,
+                        &world.player,
+                        cast.map(|c| &c.player).filter(|t| t.active),
+                    )?;
                 }
                 SkinActor::Member(index) => {
                     let actor = &cast.unwrap().members[index];
-                    drawing.model(
+                    drawing.character(
+                        order,
                         actor.archive,
                         &actor.model,
                         actor.model.translation,
@@ -302,7 +381,8 @@ impl Actors {
                 }
                 SkinActor::Spy => {
                     let model = &world.objects.spy.as_deref().unwrap().model;
-                    drawing.model(
+                    drawing.character(
+                        order,
                         tenchu_kurenai::objects::Spy::RESOURCE,
                         model,
                         model.translation,
@@ -312,11 +392,12 @@ impl Actors {
                 }
                 SkinActor::Animal(index) => {
                     let (slot, model) = world.animals.model(index).unwrap();
-                    drawing.model(slot, model, model.translation, None, None)?;
+                    drawing.character(order, slot, model, model.translation, None, None)?;
                 }
                 SkinActor::Partner => {
                     let p = world.partner.as_deref().unwrap();
-                    drawing.model(
+                    drawing.character(
+                        order,
                         p.archive(),
                         &p.player.model,
                         p.player.actor.stage_position,
@@ -325,13 +406,107 @@ impl Actors {
                     )?;
                 }
                 SkinActor::Enemy(slot) => {
-                    drawing.player(&world.roster.get(slot).unwrap().unit, None)?
+                    drawing.player(order, &world.roster.get(slot).unwrap().unit, None)?
                 }
                 SkinActor::Semimaru => {
-                    drawing.player(&world.roster.semimaru.as_deref().unwrap().unit, None)?
+                    drawing.player(order, &world.roster.semimaru.as_deref().unwrap().unit, None)?
                 }
             }
         }
+        for item in world.item_models(view.eye, viewer) {
+            let origin = item.matrix.w_axis.truncate().to_array();
+            let light = environment.model_lighting(origin, origin, lights);
+            drawing.request(
+                if item.mounted {
+                    RigidGroup::Mounted
+                } else {
+                    RigidGroup::Item
+                },
+                Key::Item(item.slot, item.index),
+                item.matrix,
+                light,
+                item.color,
+            )?;
+        }
+        drawing.display();
         Ok(())
     }
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_actor_submission() -> Result<()> {
+    use super::{Graphics, Hero, Mission, Save, Scene};
+    use tenchu_kurenai::{items::Item, player::View};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let save = Save::default();
+    let mut world = save
+        .loadout(Hero::Rin)
+        .load_world(&assets, 0, Mission::new(0, 1), &save)?;
+    world.story = None;
+    world.mission.game.cutscene_status = 0;
+    world.mission.game.cutscene_mode = 0;
+    for _ in 0..8 {
+        world.tick(&Default::default(), Default::default(), &mut || 7)?;
+    }
+    world.mission.game.hidden = false;
+    world.mission.game.fade.alpha = 0.;
+    // Insert colored rice before a dropped sword. The shared weapon
+    // resource sorts ahead of general items regardless of creation order.
+    let position = world.player.actor.position;
+    for code in [0x2718, 0x2764] {
+        let mut item = Item::default();
+        item.code = code;
+        item.body.position = position;
+        item.visible = true;
+        world.mission.items.items.push(item);
+    }
+    let mut graphics = pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .unwrap();
+        Graphics::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+    })?;
+    graphics.options.camera = Some(View {
+        eye: position + Vec3::new(-300., -250., 0.),
+        target: position - Vec3::Y * 80.,
+        ..Default::default()
+    });
+    graphics.options.focal = 450.;
+    let target = graphics.gpu.capture_target([323, 243]);
+    let seed = world.mission.random;
+    for cloaked in [false, true] {
+        if cloaked {
+            world.player.model.render_flags |= 0x20000;
+        }
+        graphics.draw(&assets, &world, &target)?;
+        let Scene::Stage(stage) = &graphics.scene else {
+            unreachable!()
+        };
+        let find = |base: usize, skin: &Skin| {
+            let pages = base..base + skin.textures.len();
+            graphics
+                .frame
+                .batches
+                .iter()
+                .position(|b| pages.contains(&b.image))
+                .unwrap()
+        };
+        let actors = &stage.actors;
+        let archive = world.display.archive(world.player.actor.model_resource);
+        let hero = find(actors.characters[&archive], &world.display.skins[&archive]);
+        let item = |code: usize| {
+            let (slot, index) = world.data.items.world[code - 0x2710].legacy.unwrap();
+            let part = actors.objects[&Key::Item(slot, index)].as_ref().unwrap();
+            find(part.base, &part.skin)
+        };
+        let (sword, rice) = (item(0x2764), item(0x2718));
+        assert!(sword < rice);
+        assert!(if cloaked { rice < hero } else { hero < sword });
+    }
+    assert_eq!(world.mission.random, seed);
+    Ok(())
 }

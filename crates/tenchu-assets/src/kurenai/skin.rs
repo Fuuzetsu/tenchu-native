@@ -35,7 +35,12 @@ pub struct Skin {
 
 pub enum Geometry {
     Character(Box<Character>),
-    Object { index: u16, mesh: Mesh },
+    Object {
+        index: u16,
+        flags: u8,
+        bounds: [[f32; 3]; 2],
+        mesh: Mesh,
+    },
 }
 
 pub type Mesh = Vec<Batch>;

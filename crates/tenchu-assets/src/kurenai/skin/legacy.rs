@@ -90,9 +90,13 @@ impl<S: ReadAt> Assets<S> {
             .character_file(slot, 0)?
             .ok_or("Missing Kurenai legacy archive")?;
         let model = legacy_model(&data, slot, index)?.ok_or("Missing Kurenai legacy model")?;
-        use crate::kurenai::vector;
-        Ok([vector(model, 32)?, vector(model, 16)?])
+        bounds(model)
     }
+}
+
+fn bounds(model: &[u8]) -> Result<[[f32; 3]; 2]> {
+    use crate::kurenai::vector;
+    Ok([vector(model, 32)?, vector(model, 16)?])
 }
 
 fn legacy(data: &[u8], slot: u16, index: u16) -> Result<Option<Skin>> {
@@ -116,6 +120,11 @@ fn legacy(data: &[u8], slot: u16, index: u16) -> Result<Option<Skin>> {
         resource: slot,
         textures,
         texture_slots: slots,
-        geometry: Geometry::Object { index, mesh },
+        geometry: Geometry::Object {
+            index,
+            flags: model[4],
+            bounds: bounds(model)?,
+            mesh,
+        },
     }))
 }

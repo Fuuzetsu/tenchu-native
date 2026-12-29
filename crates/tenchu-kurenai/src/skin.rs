@@ -5,6 +5,7 @@ mod visibility;
 pub use attachment::Attachments;
 pub use cloth::{Fabric, StageCloth};
 pub(crate) use visibility::clip_flags;
+pub use visibility::{RigidGroup, intersects_view};
 pub mod shadow;
 mod shapes;
 pub use shapes::Shape;

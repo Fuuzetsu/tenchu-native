@@ -50,6 +50,13 @@ impl World {
     /// modelListAdd inserts before strictly greater keys. Ties keep task
     /// order, even after an enemy slot has been vacated and reused.
     pub fn skin_order(&self) -> impl Iterator<Item = SkinActor> + use<> {
+        let mut queue = self.skin_requests();
+        queue.sort_by_key(|&(key, _)| key);
+        queue.into_iter().map(|(_, actor)| actor)
+    }
+
+    /// Task order before inserting rigid models, including attached weapons.
+    pub fn skin_requests(&self) -> Vec<((u8, u16), SkinActor)> {
         let mut queue = Vec::new();
         let scene = self.mission.game.cutscene_status & 1 != 0;
         self.visit_skins(|owner, resource, model| {
@@ -74,8 +81,7 @@ impl World {
             };
             queue.push(((group, priority), owner));
         });
-        queue.sort_by_key(|&(key, _)| key);
-        queue.into_iter().map(|(_, actor)| actor)
+        queue
     }
 
     fn visit_skins(&self, mut add: impl FnMut(SkinActor, u16, &Model)) {

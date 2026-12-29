@@ -14,6 +14,7 @@ pub struct ItemModel {
     pub slot: u16,
     pub index: u16,
     pub matrix: Mat4,
+    pub mounted: bool,
     /// Multipliers relative to mcoldef (128,128,128,128).
     pub color: [f32; 4],
 }
@@ -87,15 +88,16 @@ impl Item {
         ))
     }
 
-    fn matrix(&self, world: &World) -> (Mat4, Vec3) {
+    fn matrix(&self, world: &World) -> (Mat4, Vec3, bool) {
         if let State::Spear(shaft) = self.state {
             return (
                 orientation(self.angles, shaft.translation),
                 shaft.translation,
+                false,
             );
         }
-        if let Some(mounted) = self.mounted(world) {
-            return mounted;
+        if let Some((matrix, position)) = self.mounted(world) {
+            return (matrix, position, true);
         }
         let mut p = self.body.position;
         let mut angles = self.angles;
@@ -108,7 +110,11 @@ impl Item {
                 p = matrix.w_axis.truncate();
             }
             let base = orientation(parent.angles, p);
-            return (product(base, Mat4::from_rotation_y(self.angles.y)), p);
+            return (
+                product(base, Mat4::from_rotation_y(self.angles.y)),
+                p,
+                false,
+            );
         }
         if self.code == 0x2713
             && (self.spin != 0. || self.angles.z != 0.)
@@ -119,12 +125,12 @@ impl Item {
             m = product(Mat4::from_rotation_z(angles.z), m);
             m = product(Mat4::from_rotation_y(angles.y), m);
             m.w_axis = p.extend(1.);
-            return (m, p);
+            return (m, p, false);
         }
         if self.hive_open() {
             angles = Vec3::ZERO;
         }
-        (orientation(angles, p), p)
+        (orientation(angles, p), p, false)
     }
 
     pub(crate) fn spear_shadow(&self, world: &World, viewer: Vec3) -> Option<[Vec3; 4]> {
@@ -132,7 +138,7 @@ impl Item {
             return None;
         }
         let trap = world.stage.spear.as_ref()?;
-        let (matrix, _) = self.matrix(world);
+        let (matrix, ..) = self.matrix(world);
         let [a, b] = trap.bounds.map(|p| {
             crate::motion::transform(matrix, Vec3::from(p).extend(1.))
                 .truncate()
@@ -150,7 +156,7 @@ impl Item {
         } else if !self.visible && !self.culled_attachment {
             return None;
         }
-        let (matrix, position) = self.matrix(world);
+        let (matrix, position, mounted) = self.matrix(world);
         if (!trap || world.mission.game.paused)
             && !self.direct_request()
             && display_check(
@@ -181,6 +187,7 @@ impl Item {
             slot,
             index,
             matrix,
+            mounted,
             color: [r, g, b, self.alpha].map(|v| v / 128.),
         })
     }
@@ -205,6 +212,7 @@ impl World {
                     slot: 78,
                     index: 14,
                     matrix: orientation(Vec3::Y * bee.yaw, bee.position),
+                    mounted: false,
                     color: [1., 1., 1., swarm.alpha / 128.],
                 })
         });

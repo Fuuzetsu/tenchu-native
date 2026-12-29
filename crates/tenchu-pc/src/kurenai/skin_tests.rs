@@ -116,6 +116,62 @@ fn kurenai_disc_legacy_models() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_rigid_requests() {
+    use tenchu_kurenai::{player::View, projection::Projection, skin::RigidGroup::*};
+    let assets = assets();
+    let view = Projection::player(
+        View {
+            target: Vec3::Z,
+            ..View::default()
+        },
+        450.,
+    );
+    let weapon = assets.legacy_skin(77, 1).unwrap().unwrap();
+    let shuriken = assets.legacy_skin(78, 3).unwrap().unwrap();
+    let prop = assets.prop_skin(0, 1, true).unwrap().unwrap();
+    let scene = assets.prop_skin(0, 1, false).unwrap().unwrap();
+    let center = Mat4::from_translation(Vec3::Z * 500.);
+    assert_eq!(
+        Stage.request(&prop, center, &view, 0., false),
+        Some((0, 0x800))
+    );
+    assert_eq!(
+        Item.request(&weapon, center, &view, 0., false),
+        Some((5, 77))
+    );
+    assert_eq!(
+        Item.request(&shuriken, center, &view, 0., false),
+        Some((5, 78))
+    );
+    assert_eq!(
+        Stage.request(&prop, center.inverse(), &view, 0., false),
+        None
+    );
+    assert_eq!(
+        Scene.request(&scene, center.inverse(), &view, 0., false),
+        Some((0, 0x800))
+    );
+
+    // At -45 degrees the two transformed corners align in X, leaving
+    // the whole submitted box beyond the original right edge.
+    let edge = Mat4::from_translation(Vec3::new(65., 0., 100.));
+    let turn = edge * Mat4::from_rotation_y(-std::f32::consts::FRAC_PI_4);
+    assert!(Item.request(&shuriken, edge, &view, 0., false).is_some());
+    assert!(Item.request(&shuriken, turn, &view, 0., false).is_none());
+    assert!(
+        Item.request(&shuriken, turn, &view, 256. / 3., false)
+            .is_some()
+    );
+
+    let far = Mat4::from_translation(Vec3::Z * 5000.);
+    assert!(Item.request(&weapon, far, &view, 0., false).is_none());
+    assert!(Mounted.request(&weapon, far, &view, 0., false).is_some());
+    assert!(Item.request(&weapon, far, &view, 0., true).is_some());
+    assert!(Stage.request(&prop, far, &view, 0., false).is_some());
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_item_models() {
     use tenchu_kurenai::{
         items::{Item, Rack},
@@ -168,6 +224,8 @@ fn kurenai_disc_item_models() {
     let models: Vec<_> = w.item_models(p, p).collect();
     assert_eq!(models.len(), 2);
     assert_eq!((models[0].slot, models[0].index), (78, 6));
+    assert!(models[0].mounted);
+    assert!(!models[1].mounted);
     assert!((models[0].matrix.w_axis.truncate() - p - Vec3::X * 40.).length() < 0.001);
     assert_eq!(models[1].color, [6. / 128., 23. / 128., 33. / 128., 0.5]);
     assert_eq!(w.item_models(p, p).collect::<Vec<_>>(), models);

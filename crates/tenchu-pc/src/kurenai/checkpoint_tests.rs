@@ -141,6 +141,107 @@ fn kurenai_disc_checkpoint_player_banks() -> Result<()> {
     Ok(())
 }
 
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_custom_audio_preserves_the_source_timeline() -> Result<()> {
+    use std::sync::Arc;
+    use tenchu_assets::audio::stream::Clip;
+    use tenchu_kurenai::audio::CustomAudio;
+
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let clip = |value: i16| {
+        Some(Arc::new(Clip {
+            rate: 24000,
+            frames: vec![[value, -value]; 29],
+        }))
+    };
+    let clips = CustomAudio {
+        block: clip(7000),
+        clash: clip(-7000),
+        mission: clip(8000),
+        boss: clip(9000),
+        finale: clip(10000),
+    };
+    for (request, expected) in [
+        (Music::Loop(10), Some(8000)),
+        (Music::Loop(21), Some(8000)),
+        (Music::Loop(22), Some(9000)),
+        (Music::Loop(23), Some(9000)),
+        (Music::Loop(24), Some(10000)),
+        (Music::Loop(25), Some(10000)),
+        (Music::Loop(9), None),
+        (Music::Loop(26), None),
+        (Music::Once(10), None),
+    ] {
+        let mut disc = Audio::load(&assets)?;
+        let mut custom = Audio::load(&assets)?;
+        custom.set_custom_audio(clips.clone());
+        disc.music(request);
+        custom.music(request);
+        for index in 0..9 {
+            if index == 5 {
+                custom.restore(&assets, audio_state(&disc)?.decode::<AudioSnapshot>()?)?;
+            }
+            if index == 8 {
+                custom.set_custom_audio(CustomAudio::default());
+            }
+            let original = disc.tick(&assets, false)?;
+            let output = custom.tick(&assets, false)?;
+            if let Some(sample) = expected
+                && (2..8).contains(&index)
+            {
+                assert!(output.iter().all(|&pair| pair == [sample - 1, -sample]));
+                assert!(output != original);
+            } else {
+                assert!(output == original);
+            }
+            assert!(audio_state(&disc)?.bytes()? == audio_state(&custom)?.bytes()?);
+        }
+    }
+
+    let mut world = World::load(
+        &assets,
+        Hero::Ayame,
+        0,
+        Mission::new(0, 1),
+        0,
+        &Rack::from_save([-1; 100]),
+    )?;
+    world.mission.game.requests.clear();
+    world.mission.hit_events.clear();
+    for (action, sound, sign) in [
+        (0x1d, 38, 1),
+        (0x1d, 41, 1),
+        (0x1f, 39, 1),
+        (0x4a, 38, -1),
+        (0x4a, 40, -1),
+    ] {
+        let mut custom = Audio::load(&assets)?;
+        custom.set_custom_audio(clips.clone());
+        custom.begin_world(&assets, &world)?;
+        world.player.actor.action = action;
+        world.player.sounds.push(sound);
+        custom.world(&assets, &mut world, &mut || 8723)?;
+        let mut disc = Audio::load(&assets)?;
+        disc.restore(&assets, audio_state(&custom)?.decode::<AudioSnapshot>()?)?;
+        let output = custom.tick(&assets, false)?;
+        let original = disc.tick(&assets, false)?;
+        let audible: Vec<_> = output.iter().filter(|&&v| v != [0, 0]).collect();
+        assert_eq!(audible.len(), 58);
+        assert!(
+            audible
+                .iter()
+                .all(|v| v[0].signum() == sign && v[1].signum() == -sign)
+        );
+        assert!(original != output);
+        assert!(audio_state(&disc)?.bytes()? == audio_state(&custom)?.bytes()?);
+        custom.set_custom_audio(Default::default());
+        assert!(custom.tick(&assets, false)? == disc.tick(&assets, false)?);
+    }
+    Ok(())
+}
+
 fn world_state(world: &World) -> Result<Snapshot> {
     let mut capture = Recorder::default();
     world.capture(&mut capture)?;

@@ -64,18 +64,28 @@ fn kurenai_disc_sound_banks_and_stream_archive() {
         108
     );
     let mut frames = 0;
+    let mut beginnings = Vec::new();
     for i in 0..75 {
         let track = assets.music_track(i).unwrap();
         let first = assets.music_read(&track, 0, 2).unwrap();
         let final_half = 2 + (track.halves() - 3) / 4 * 4;
         let last = assets.music_read(&track, final_half, 4).unwrap();
         assert_eq!(first.len(), 2 * HALF_FRAMES);
+        beginnings.push(first);
         assert_eq!(last.len(), 4 * HALF_FRAMES);
         let used = track.frames() as usize - HALF_FRAMES * final_half as usize;
         assert!(last[used..].iter().all(|&frame| frame == [0; 2]));
         frames += track.frames();
     }
     assert_eq!(frames, 320010496);
+    let (disc, cues) = assets.into_music_catalog().unwrap();
+    assert_eq!(cues.len(), 75);
+    for (cue, first) in cues.iter().zip(beginnings) {
+        let mut stream = tenchu_assets::audio::stream::Stream::open(&disc, cue).unwrap();
+        let clip = stream.next(&disc).unwrap().unwrap();
+        assert_eq!(clip.rate, 48000);
+        assert!(clip.frames.starts_with(&first));
+    }
 }
 
 #[test]

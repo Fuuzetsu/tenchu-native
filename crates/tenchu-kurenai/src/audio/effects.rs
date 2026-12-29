@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use super::{Assets, Bank, Random, ReadAt, Result};
 use tenchu_assets::{
-    audio::adpcm::Sample,
+    audio::{adpcm::Sample, stream::Clip},
     kurenai::audio::{Parameter, Sounds},
 };
 
@@ -61,6 +61,10 @@ pub(super) struct Effects {
     #[serde(skip)]
     parameters: Vec<Parameter>,
     #[serde(skip)]
+    pub(super) custom: [Option<Arc<Clip>>; 2],
+    #[serde(skip)]
+    clash_voices: u32,
+    #[serde(skip)]
     common: Sounds,
     #[serde(skip)]
     player: Sounds,
@@ -96,6 +100,8 @@ impl Effects {
     fn new(parameters: Vec<Parameter>, common: Sounds) -> Self {
         Self {
             parameters,
+            custom: Default::default(),
+            clash_voices: 0,
             common,
             player: Sounds::default(),
             player_bank: None,
@@ -184,6 +190,7 @@ impl Effects {
             if !self.in_use(voice) {
                 // GetVoice clears the entire mask on success.
                 self.used &= 1 << voice;
+                self.clash_voices &= !(1 << voice);
                 let ctrl = &mut self.controls[voice as usize];
                 if *ctrl >= 0 {
                     *ctrl = 2;
@@ -192,6 +199,10 @@ impl Effects {
             }
         }
         None
+    }
+
+    pub(super) fn mark_clash(&mut self, voice: u8) {
+        self.clash_voices |= 1 << voice;
     }
 
     fn mapped(&self, sound: u16) -> Option<u16> {
@@ -356,13 +367,19 @@ impl Effects {
             }
         }
         let mut sum = [0; 2];
-        for voice in &mut self.voices {
-            if let Some([left, right]) = voice.frame() {
+        for (i, voice) in self.voices.iter_mut().enumerate() {
+            let replacement = match voice.id {
+                38 if self.clash_voices & (1 << i) != 0 => self.custom[1].as_deref(),
+                38 | 39 | 41 => self.custom[0].as_deref(),
+                40 => self.custom[1].as_deref(),
+                _ => None,
+            };
+            if let Some([left, right]) = voice.frame(replacement) {
                 sum[0] += left;
                 sum[1] += right;
             }
         }
-        let cue = self.cue.frame().unwrap_or([0; 2]);
+        let cue = self.cue.frame(None).unwrap_or([0; 2]);
         if paused {
             return cue;
         }
@@ -415,7 +432,7 @@ impl Voice {
         self.sample = None;
     }
 
-    fn frame(&mut self) -> Option<[i32; 2]> {
+    fn frame(&mut self, replacement: Option<&Clip>) -> Option<[i32; 2]> {
         let sample = self.sample.as_ref()?;
         let length = sample.frames.len();
         let mut index = (self.phase >> 12) as usize;
@@ -438,11 +455,19 @@ impl Voice {
                 .unwrap_or(a as i16),
         );
         let value = a + (((b - a) * (self.phase as i32 & 0xfff)) >> 12);
+        let stereo = replacement
+            .and_then(|clip| {
+                let frame = self.phase.checked_div(u64::from(self.pitch))?;
+                super::custom::sample(clip, frame, false)
+            })
+            .map_or([value; 2], |pair| pair.map(i32::from));
         self.phase += u64::from(self.pitch);
         // All effect voices use ADSR1=0x000f, ADSR2=0x1fc0 (held sustain).
         let level = [14336, 28672, 32767, 16383][self.age];
         self.age = (self.age + 1).min(3);
-        Some(self.gain.map(|gain| scale((value * level) >> 15, gain)))
+        Some(std::array::from_fn(|c| {
+            scale((stereo[c] * level) >> 15, self.gain[c])
+        }))
     }
 }
 
@@ -525,6 +550,7 @@ impl Effects {
     }
 
     pub(super) fn reuse(&mut self, old: &mut Self) {
+        self.custom = std::mem::take(&mut old.custom);
         self.parameters = std::mem::take(&mut old.parameters);
         self.common = std::mem::take(&mut old.common);
         if self.player_bank == old.player_bank {

@@ -3,7 +3,14 @@ use std::sync::Arc;
 
 use super::Assets;
 use crate::{
-    ReadAt, Result, audio::adpcm::Sample, check_span, disc::Entry, i16_le, u16_le, u32_le,
+    ReadAt, Result,
+    audio::{
+        adpcm::Sample,
+        stream::{Encoding, Track as Cue},
+    },
+    check_span,
+    disc::{Disc, Entry},
+    i16_le, u16_le, u32_le,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -163,6 +170,24 @@ impl<S: ReadAt> Assets<S> {
             offset,
             bytes,
         })
+    }
+
+    /// Transfer the open disc to the host music picker. Only cue numbers
+    /// need to be saved. The shared PCM loader handles the stereo stripes.
+    pub fn into_music_catalog(self) -> Result<(Disc<S>, Vec<Cue>)> {
+        let mut cues = Vec::with_capacity(75);
+        for id in 0..75 {
+            let track = self.music_track(id)?;
+            cues.push(Cue {
+                encoding: Encoding::Ps2Pcm,
+                path: "BIN/2.BIN".into(),
+                channel: 0,
+                start: track.offset,
+                end: track.offset + track.bytes,
+                repeat: true,
+            });
+        }
+        Ok((self.disc, cues))
     }
 
     /// Read up to one ring starting at a half boundary, padding the final

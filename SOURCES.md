@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai local combat and music shortcuts (2026-12-30)
+
+Source cue assignments come from tenchu-kurenai-decomp 8ba3a03
+`src/character/{enemy_damage_helpers,enemy_damage_guard,guard_transition,
+enemy_clash_player,enemy_clash_enemy}.c`, `src/game/episode_{control,events}.c`,
+`src/boss_practice/control.c`, `src/survival/{stage_control,boss_control}.c`
+and the Japanese executable's `BsTRANING_TBL`. The native shortcut
+extension follows the source-clock substitution approach in
+`tenchu-rfd/src/audio/custom.rs`. The disc voices and streams continue
+to run independently of the user's clips. Guard contact and the clash
+finish share sound 38, distinguished by action 0x4a. The 75 stream
+entries in `BG_POS_TBL` and `BG_SIZE_TBL` use the existing Ps2Pcm loader.
+
 ## Kurenai cutscene particle cues (2026-12-30)
 
 tenchu-kurenai-decomp 8ba3a03 src/cutscene/{character_commands,

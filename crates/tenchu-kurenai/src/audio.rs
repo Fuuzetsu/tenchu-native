@@ -2,8 +2,10 @@
 //! clock, even if there is no audio device. Pitch variation uses game RNG.
 mod ambient;
 mod checkpoint;
+mod custom;
 mod effects;
 pub use checkpoint::AudioSnapshot;
+pub use custom::CustomAudio;
 mod events;
 mod spatial;
 mod stream;

@@ -1,6 +1,10 @@
 //! GameBGMCtrl and the independent SPU2 block-transfer consumer.
 use super::{Assets, Music, ReadAt, Result};
-use tenchu_assets::kurenai::audio::{HALF_FRAMES, Track};
+use std::sync::Arc;
+use tenchu_assets::{
+    audio::stream::Clip,
+    kurenai::audio::{HALF_FRAMES, Track},
+};
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Status {
@@ -34,6 +38,8 @@ pub(super) struct Controller {
     pub track: Option<u8>,
     #[serde(skip)]
     stream: Option<Stream>,
+    #[serde(skip)]
+    pub(super) custom: [Option<Arc<Clip>>; 3],
     maximum: [u16; 2],
 }
 
@@ -47,6 +53,7 @@ impl Default for Controller {
             status: Status::Idle,
             track: None,
             stream: None,
+            custom: Default::default(),
             maximum: [0x7ffe; 2],
         }
     }
@@ -162,7 +169,22 @@ impl Controller {
             return Ok([0; 2]);
         }
         let stream = self.stream.as_mut().unwrap();
-        let sample = stream.dma[stream.cursor.index];
+        let index = stream.cursor.index;
+        // Keep one-shot cutscenes, tutorial and menu music on the disc path.
+        // self.last survives the start of a fade after self.track is cleared.
+        let clip = match self.last {
+            Music::Loop(10..=21) => self.custom[0].as_deref(),
+            Music::Loop(22 | 23) => self.custom[1].as_deref(),
+            Music::Loop(24 | 25) => self.custom[2].as_deref(),
+            _ => None,
+        };
+        let sample = clip
+            .and_then(|clip| {
+                let half = stream.cursor.dma[index / HALF_FRAMES]?;
+                let frame = u64::from(half) * HALF_FRAMES as u64 + (index % HALF_FRAMES) as u64;
+                super::custom::sample(clip, frame, true)
+            })
+            .unwrap_or(stream.dma[index]);
         let output = if stream.cursor.pause_requested {
             [0; 2]
         } else {

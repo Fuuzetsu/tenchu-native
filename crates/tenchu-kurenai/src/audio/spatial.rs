@@ -111,6 +111,16 @@ impl Spatial {
         }
     }
 
+    // The winning strike in action 0x4a shares sound 38 with guard
+    // contacts. Mark the original spatial channel until it is reallocated.
+    pub(super) fn mark_clash(&self, effects: &mut Effects, actor: usize) {
+        for task in &self.tasks {
+            if task.sound == 38 && task.object == Some(actor) {
+                effects.mark_clash(task.voice);
+            }
+        }
+    }
+
     pub fn stop_loop(&mut self, effects: &mut Effects, actor: usize, sound: u16) {
         if let Some(index) = self.tasks.iter().position(|t| {
             t.sound == sound && matches!(t.looping,Some(Loop::Object(id)) if id == actor)

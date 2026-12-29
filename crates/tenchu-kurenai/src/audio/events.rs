@@ -156,6 +156,9 @@ impl Audio {
                         false,
                     );
                 }
+                if actor.actor.action == 0x4a {
+                    self.spatial.mark_clash(&mut self.effects, actor.actor.id);
+                }
             }
             for (id, point) in objects.sounds.drain(..) {
                 self.position(id as u16, point);

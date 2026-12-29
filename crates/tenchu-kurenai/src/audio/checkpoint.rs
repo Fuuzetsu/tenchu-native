@@ -48,6 +48,7 @@ impl Audio {
         state.ambient.reload(assets, &self.ambient)?;
         state.effects.reload(assets, &self.effects)?;
         state.music.reload(assets, state.cursor, &mut self.music)?;
+        state.music.custom = std::mem::take(&mut self.music.custom);
         state.effects.reuse(&mut self.effects);
         state.ambient.reuse(&mut self.ambient);
         *self = Self {

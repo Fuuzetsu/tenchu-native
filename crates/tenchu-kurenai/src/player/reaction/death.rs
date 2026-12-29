@@ -164,6 +164,7 @@ impl Player {
         let c = &mut self.actor;
         if c.action_flags2 & 0x4000000 == 0 {
             let position = self.model.bone_position(20);
+            m.particles.kill_blood(c.id, &self.model);
             self.effects.push(Effect::Hit {
                 id: 55,
                 position: Some(position),

@@ -77,6 +77,7 @@ impl Round {
             }
             _ => return Err("Invalid Kurenai timed round".into()),
         }
+        m.particles.kill_practice_blood();
         m.game.cutscene_status = 4;
         Ok(Self {
             request,

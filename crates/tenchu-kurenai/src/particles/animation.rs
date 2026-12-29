@@ -7,6 +7,7 @@ use tenchu_assets::kurenai::effects::{Range, Recipe};
 pub struct Particle {
     pub position: Vec3,
     pub(super) previous: Vec3,
+    pub(super) axis: Vec3,
     pub velocity: Vec3,
     pub acceleration: Vec3,
     pub size: Vec3,
@@ -34,7 +35,27 @@ fn sample(range: &Range, axis: usize, r: f32) -> f32 {
 pub(super) fn random_phase(kind: u16) -> bool {
     matches!(
         kind,
-        82 | 95 | 100 | 101 | 174 | 176 | 177 | 187 | 188 | 236 | 284 | 287 | 295 | 296 | 340
+        6 | 7
+            | 8
+            | 20
+            | 23
+            | 105
+            | 294
+            | 82
+            | 95
+            | 100
+            | 101
+            | 174
+            | 176
+            | 177
+            | 187
+            | 188
+            | 236
+            | 284
+            | 287
+            | 295
+            | 296
+            | 340
     )
 }
 
@@ -52,7 +73,7 @@ impl Particle {
         let (position, velocity, acceleration) = (self.position, self.velocity, self.acceleration);
         self.position = transform(rotation, position.extend(1.)).truncate() + origin;
         self.velocity = transform(rotation, velocity.extend(1.)).truncate();
-        self.acceleration = if matches!(kind, 93 | 94 | 96..=99 | 227 | 236 | 290) {
+        self.acceleration = if matches!(kind, 93 | 94 | 96..=99 | 227 | 236 | 290 | 294) {
             acceleration
         } else {
             transform(rotation, acceleration.extend(1.)).truncate()
@@ -64,6 +85,12 @@ impl Particle {
             self.position.y = ctx.ground.height(self.position).y - 10.;
         }
         self.previous = self.position;
+        if !restart && matches!(kind, 126 | 281) {
+            self.stain(ctx, kind);
+        }
+        if kind == 179 {
+            self.axis = Vec3::NEG_Y;
+        }
     }
 
     pub(crate) fn sample(
@@ -171,6 +198,9 @@ impl Particle {
                 *channel = (f32::from(colors[0][i]) * (1. - weight)
                     + f32::from(colors[1][i]) * weight) as u8;
             }
+        }
+        if matches!(kind, 126 | 127 | 281) {
+            return;
         }
         let t = &r.texture;
         let pic = self.picture as u32;

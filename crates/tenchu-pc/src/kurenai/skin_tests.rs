@@ -956,3 +956,109 @@ fn kurenai_disc_item_particles() {
     assert!(launch.is_some() && impact.is_some());
     assert!(w.mission.particles.tasks.is_empty());
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_hit_spray() {
+    use tenchu_kurenai::{
+        combat::{Hit, Opponent, Strike},
+        input::Port,
+        items::Rack,
+        mission::Mission,
+        particles::Task,
+        player::{Control, Player},
+        projection::Projection,
+        save::Save,
+        world::World,
+    };
+    let w = World::load(
+        &assets(),
+        Hero::Ayame,
+        0,
+        Mission::new(0, 1),
+        0,
+        &Rack::from_save([-1; 100]),
+    )
+    .unwrap();
+    for allow in [false, true] {
+        let mut m = Mission::new(0, 1);
+        let mut save = Save::default();
+        save.settings.restricted_content = allow;
+        save.apply(&mut m);
+        let mut player = Player::new(&w.data, w.stage.start).unwrap();
+        m.register_player(&mut player.actor);
+        let center = player.actor.position;
+        let position = center + Vec3::Z * 80.;
+        m.combat.targets.push(Opponent {
+            id: 11,
+            category: 1000,
+            position,
+            stage_position: position,
+            life: 100.,
+            strike: Strike {
+                id: 1,
+                flags: 1,
+                damage: 200.,
+                hits: [
+                    Hit::Sphere {
+                        center,
+                        radius: 20.,
+                    },
+                    Hit::None,
+                ],
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        let mut control = Control::default();
+        control.view.eye = center + Vec3::Z * 800.;
+        control.view.target = center;
+        let view = Projection::player(control.view, 450.);
+        m.combat.contacts(0);
+        player
+            .tick(
+                &w.data,
+                &w.stage,
+                &Port::default(),
+                control,
+                &mut m,
+                &mut || 0,
+            )
+            .unwrap();
+        let mut draws = [0; 3];
+        for frame in &mut draws {
+            m.tick_particles(&w.stage, &w.data, view, &mut || {
+                *frame += 1;
+                0
+            });
+        }
+        let tasks = &m.particles.tasks;
+        if !allow {
+            assert!(tasks.is_empty());
+            assert_eq!(draws, [0; 3]);
+            continue;
+        }
+        assert_eq!(tasks.len(), 4);
+        let Task::Animation(mark) = &tasks[3] else {
+            panic!()
+        };
+        assert_eq!(mark.kind, 126);
+        assert!(matches!(
+            mark.particles[0].uv,
+            [0x90, 0x20] | [0x80, 0x30] | [0x90, 0x30]
+        ));
+        // Delayed droplets resample in pairs. The floor decal draws
+        // two extra random values for the surface angle and picture.
+        assert_eq!(draws, [0, 6 * 19 + 4 * 18 + 19, 2 * 19]);
+        m.particles.kill_practice_blood();
+        for _ in 0..2 {
+            m.tick_particles(&w.stage, &w.data, view, &mut || 0);
+        }
+        assert!(
+            !m.particles
+                .tasks
+                .iter()
+                .any(|t| matches!(t,Task::Animation(a) if a.kind==126))
+        );
+    }
+}

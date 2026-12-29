@@ -65,7 +65,12 @@ fn kurenai_disc_arrows() {
                     });
                     if let Some(start) = blast {
                         let age = tick - start;
-                        let count = m.particles.tasks.len();
+                        let count = m
+                            .particles
+                            .tasks
+                            .iter()
+                            .filter(|t| matches!(t, Task::Arrow(_)))
+                            .count();
                         if layers.last().is_none_or(|&(_, n)| n != count) {
                             layers.push((age, count));
                         }
@@ -96,7 +101,14 @@ fn kurenai_disc_arrows() {
                 assert!(m.items.items.is_empty());
                 if fire && hold >= 0 {
                     assert_eq!(layers, [(0, 4), (60, 3), (80, 2), (160, 1), (240, 0)]);
-                    assert_eq!(draws, 10880);
+                    // The aimed blast hits the archer. Its spray, floor
+                    // mark and two delayed pairs use the same timer.
+                    let spray = if hold == 45 {
+                        6 * 19 + 4 * 18 + 19 + 4 * 19
+                    } else {
+                        0
+                    };
+                    assert_eq!(draws, 10880 + spray);
                 } else {
                     assert_eq!(draws, 0);
                 }

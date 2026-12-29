@@ -92,6 +92,7 @@ impl Player {
                 if other.action_flags2 & 0x200000000 != 0 {
                     m.hit_events.push(HitEvent::StealthCut(0, 0));
                     let position = self.model.bone_position(10);
+                    m.particles.kill_blood(self.actor.id, &self.model);
                     self.effects.push(Effect::Hit {
                         id: 55,
                         position: Some(position),

@@ -2,6 +2,7 @@
 //! their projectile hit tasks at 23001. Equal priority runs newest first.
 mod animation;
 mod arrow;
+mod blood;
 mod boss;
 mod emit;
 pub mod render;
@@ -24,6 +25,8 @@ use tenchu_assets::kurenai::effects::Recipe;
 
 #[derive(Debug, Default)]
 pub struct Effects {
+    pub no_blood: bool,
+    blood: blood::Blood,
     pub tasks: Vec<Task>,
     pub wind: Vec3,
     pub paralysis: u8,
@@ -48,6 +51,7 @@ impl Task {
 
 #[derive(Debug)]
 pub struct Animation {
+    argument: u8,
     pub kind: u16,
     pub position: Vec3,
     pub velocity: Vec3,
@@ -75,6 +79,9 @@ enum Phase {
 }
 
 struct Step<'a> {
+    stage: &'a Stage,
+    blood_pool: u8,
+    practice_reset: bool,
     items: &'a crate::items::Manager,
     recipes: &'a [Recipe],
     ground: Ground<'a>,
@@ -107,6 +114,7 @@ impl Effects {
             rotation = product(Mat4::from_rotation_z(angles.z), rotation);
         }
         self.tasks.push(Task::Animation(Animation {
+            argument: 0,
             kind,
             owner,
             item: None,
@@ -210,6 +218,15 @@ impl Animation {
         };
     }
 
+    fn initialize(&self, p: &mut Particle, ctx: &mut Step) {
+        p.setup(ctx, self.kind, self.position, self.rotation, false);
+        if matches!(self.kind, 2 | 7 | 8 | 13 | 14)
+            && let Some(pose) = self.owner.and_then(|id| ctx.combat.poses.get(&id))
+        {
+            p.spray(self.kind, pose.bones[20].w_axis.truncate());
+        }
+    }
+
     fn tick(&mut self, ctx: &mut Step) -> Option<Vec3> {
         self.frame.samples.clear();
         let recipe = &ctx.recipes[usize::from(self.kind)];
@@ -231,10 +248,10 @@ impl Animation {
                 }
                 for index in 0..recipe.count.min(16) {
                     let mut particle = Particle::default();
-                    if self.kind == 227 {
+                    if matches!(self.kind, 2 | 227) {
                         particle.delay = (index / 2) as u16;
                     }
-                    particle.setup(ctx, self.kind, self.position, self.rotation, false);
+                    self.initialize(&mut particle, ctx);
                     self.particles.push(particle);
                 }
                 self.frames = recipe.duration[1];
@@ -248,29 +265,36 @@ impl Animation {
                 self.phase = Phase::Play;
             }
             Phase::Play => {
+                if (self.kind == 281 && self.argument == ctx.blood_pool)
+                    || (matches!(self.kind, 126 | 127 | 281) && ctx.practice_reset)
+                {
+                    self.phase = Phase::Reset;
+                    return None;
+                }
                 self.delay = self.delay.saturating_sub(1);
                 if self.delay != 0 {
                     return None;
                 }
-                if self.kind == 227 {
+                if matches!(self.kind, 2 | 227) {
                     for i in 0..self.particles.len() {
                         if self.particles[i].delay != 0 {
                             self.particles[i].delay -= 1;
                             if self.particles[i].delay == 0 {
-                                self.bone_origin(ctx.combat);
-                                self.particles[i].setup(
-                                    ctx,
-                                    self.kind,
-                                    self.position,
-                                    self.rotation,
-                                    false,
-                                );
+                                if self.kind == 227 {
+                                    self.bone_origin(ctx.combat);
+                                }
+                                let mut particle = Particle::default();
+                                self.initialize(&mut particle, ctx);
+                                self.particles[i] = particle;
                                 self.frames = recipe.duration[1];
                             }
                         }
                     }
                 }
-                if matches!(self.kind, 236 | 284 | 285 | 287) {
+                if matches!(
+                    self.kind,
+                    6 | 7 | 8 | 20 | 23 | 105 | 236 | 284 | 285 | 287 | 294
+                ) {
                     self.bone_origin(ctx.combat);
                 }
                 // tnTaskEffectPause runs before tnEffectMove. Retain that
@@ -375,6 +399,10 @@ impl Animation {
                 }
                 let p = &mut self.particles[index];
                 match self.kind {
+                    7 | 8 => {
+                        p.position =
+                            self.position + crate::math::normalized(p.position - self.position)
+                    }
                     174 | 176 | 177 => {
                         let mut restart = index != 0;
                         if index == 0 {
@@ -412,6 +440,14 @@ impl Animation {
                     p.setup(ctx, self.kind, self.position, self.rotation, true);
                 }
                 match self.kind {
+                    6 | 20 => p.velocity *= p.life as f32 * 0.2 / recipe.duration[0] as f32 + 0.8,
+                    7 | 8 => p.velocity *= 0.8,
+                    23 | 105 => {
+                        let fraction = p.life as f32 / recipe.duration[0] as f32;
+                        p.size.x *= fraction * 0.8;
+                        p.size.y *= fraction;
+                    }
+                    2 | 13 | 14 | 294 => p.velocity *= 0.965,
                     180 | 239 | 240 | 286 | 290 | 340 => p.velocity *= 0.9,
                     82 | 95 | 174 | 176 | 177 | 188 | 227 | 236 => p.velocity *= 0.95,
                     96 | 97 | 163 | 295 | 296 => p.velocity *= 0.98,
@@ -419,7 +455,12 @@ impl Animation {
                 }
                 if matches!(
                     self.kind,
-                    82 | 93
+                    6 | 20
+                        | 23
+                        | 105
+                        | 294
+                        | 82
+                        | 93
                         | 94
                         | 99
                         | 174
@@ -441,6 +482,9 @@ impl Animation {
                 }
             }
             let particle = &mut self.particles[index];
+            if self.kind == 281 {
+                continue;
+            }
             particle.life -= 1;
             if particle.life == 0 && recipe.repeat {
                 particle.setup(ctx, self.kind, self.position, self.rotation, false);
@@ -460,6 +504,9 @@ impl Mission {
     ) {
         let effects = &mut self.particles;
         let mut ctx = Step {
+            stage,
+            blood_pool: effects.blood.pool,
+            practice_reset: effects.blood.practice_reset,
             items: &self.items,
             recipes: &data.effects,
             ground: Ground::new(stage),

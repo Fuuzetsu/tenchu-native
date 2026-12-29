@@ -198,6 +198,10 @@ impl Player {
         if flags & 0x8000000 != 0 {
             effect(0xa3);
         }
+        // The optional enemy streak selects its layer before the sound draw.
+        if flags & 0x2000 == 0 {
+            m.hit_spray(self, data, position, Vec3::Y * yaw, timer);
+        }
         let sound = match flags & 0x3f {
             1 | 2 => data.sounds[0][(m.random.draw(timer()) & 3) as usize],
             12 | 14..=16 => data.sounds[0][0],

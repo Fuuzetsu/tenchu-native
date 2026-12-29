@@ -46,7 +46,13 @@ pub(super) fn sand_center(position: Vec3, rotation: Mat4) -> Vec3 {
 }
 
 impl Effects {
-    fn at_bone(&mut self, kind: u16, owner: usize, model: &Model, bone: usize) -> &mut Animation {
+    pub(super) fn at_bone(
+        &mut self,
+        kind: u16,
+        owner: usize,
+        model: &Model,
+        bone: usize,
+    ) -> &mut Animation {
         let task = self.create(kind, Some(owner), model.bone_position(bone), Vec3::ZERO);
         task.bone_index = bone as i32;
         task
@@ -99,7 +105,7 @@ impl Mission {
 
 impl Animation {
     pub(super) fn floor_layer(&self) -> bool {
-        matches!(self.kind, 93 | 94 | 99)
+        matches!(self.kind, 90 | 93 | 94 | 99 | 126 | 127 | 281)
     }
 
     pub(super) fn bone_origin(&mut self, combat: &Combat) {
@@ -112,12 +118,15 @@ impl Animation {
             .get(self.bone_index as usize)
             .unwrap_or(&pose.bones[0]);
         self.position = bone.w_axis.truncate();
+        if matches!(self.kind, 7 | 8) {
+            return;
+        }
         self.rotation = match self.kind {
-            236 => Mat4 {
+            236 | 237 | 294 => Mat4 {
                 w_axis: glam::Vec4::W,
                 ..*bone
             },
-            238 | 284..=287 => Mat4::IDENTITY,
+            6 | 20 | 23 | 105 | 238 | 284..=287 => Mat4::IDENTITY,
             _ => orientation(pose.angles, Vec3::ZERO),
         };
     }

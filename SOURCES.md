@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai hit spray and ground marks (2026-12-29)
+
+tenchu-kurenai-decomp 8ba3a03 src/particle/{create_hit,kill_blood,wall_blood,
+ground_effect}.c gates blood at system restriction four and reserves the
+next eight wall slots and rolling pool indices. Droplets use bone 20,
+the floor or BOH surface normal and the random picture from
+src/particle/animation_{position,delay,end,special}.c. Enemy streak selection
+precedes damage sounds per src/character/effect_lifetime.c and the character
+damage callbacks. These effects update independently of the PC redraw rate.
+
 ## Kurenai menu preview compositing (2026-12-29)
 
 The renderer reads Preview and menu backdrop batches from the PC-independent

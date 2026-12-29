@@ -912,6 +912,7 @@ impl Player {
         mission.combat.poses.insert(
             self.actor.id,
             crate::combat::Pose {
+                weapon_flags: self.weapons.flags,
                 height: self.actor.height,
                 body_bottom: data.character(&self.actor).bottom,
                 world_bounds: self.model.world_bounds,

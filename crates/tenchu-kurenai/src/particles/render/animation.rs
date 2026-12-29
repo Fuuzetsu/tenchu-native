@@ -146,7 +146,7 @@ impl Draw<'_> {
             }
             9 | 23 => {
                 let normal = if mode == 9 {
-                    Vec3::NEG_Y
+                    p.axis
                 } else {
                     normalized(p.velocity)
                 };

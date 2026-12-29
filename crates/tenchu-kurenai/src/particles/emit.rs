@@ -27,6 +27,7 @@ fn simple_effect(kind: u16) -> &'static [u16] {
 
 impl Mission {
     pub(crate) fn emit_particles(&mut self) {
+        self.particles.wall_clock();
         for &event in &self.hit_events {
             match event {
                 HitEvent::ItemEffect { item, kind } => {
@@ -40,6 +41,9 @@ impl Mission {
                             task.item = Some(item.id);
                         }
                     }
+                }
+                HitEvent::GroundEffect { kind: 55, position } => {
+                    self.particles.blood_pool(position)
                 }
                 HitEvent::GroundEffect { kind, position } => {
                     self.particles.simple(kind, position);

@@ -49,6 +49,7 @@ pub struct Extras {
 impl Save {
     pub fn apply(&self, mission: &mut Mission) {
         mission.stealth.enabled = self.settings.stealth_kills;
+        mission.particles.no_blood = self.settings.restriction() == 4;
         mission.boss_status = self.game.bosses.map(|boss| boss.status as i8);
         mission.cutscene_unlock = self.game.cutscenes;
         mission.costumes = std::array::from_fn(|i| self.game.characters[i].selected_costume as u8);

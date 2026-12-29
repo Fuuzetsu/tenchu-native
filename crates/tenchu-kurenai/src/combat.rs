@@ -13,6 +13,7 @@ pub mod weapon;
 
 #[derive(Default)]
 pub struct Pose {
+    pub weapon_flags: u16,
     pub height: f32,
     pub body_bottom: f32,
     pub world_bounds: [Vec3; 2],

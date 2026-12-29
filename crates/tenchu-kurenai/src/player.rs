@@ -428,6 +428,7 @@ impl Player {
         control: Control,
         combat: &mut Combat,
     ) -> Result<()> {
+        self.actor.read_contact(combat, control.port == 0);
         self.events.clear();
         self.effects.clear();
         self.whistle_requested = false;
@@ -490,6 +491,7 @@ impl Player {
             }
         }
         self.set_world_position(data);
+        self.actor.player_bodies(combat, control.port);
         if self.actor.action_flags2 & 0x800 != 0 {
             self.model.set_direction(self.actor.rotation);
         }
@@ -514,6 +516,7 @@ impl Player {
         }
         self.weapons
             .finish_action(&mut self.actor, &mut self.model, self.status);
+        self.actor.update_contact(combat, control.port == 0);
         self.weapons.update(&self.model, &data.weapons);
         if crawling {
             if self.actor.action_flags & 0x40000 == 0 {

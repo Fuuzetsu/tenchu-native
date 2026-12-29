@@ -236,6 +236,7 @@ impl Weapons {
                     } else {
                         Hit::Cylinder {
                             center,
+                            offset: Vec3::ZERO,
                             radius,
                             height: f32::from(attack.height),
                         }

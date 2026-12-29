@@ -3,13 +3,32 @@ use crate::character::Character;
 use glam::Vec3;
 use tenchu_assets::{Result, kurenai::sequence::Attack};
 
+mod contacts;
+mod shapes;
 pub mod weapon;
 
-#[derive(Default)]
 pub struct Combat {
     pub attack_id: u16,
     pub power_up: u8,
     pub targets: Vec<Opponent>,
+    pub players: [Option<Opponent>; 2],
+    pub breakables: Vec<Opponent>,
+    pub spikes: Vec<Opponent>,
+    range: [f32; 2],
+}
+
+impl Default for Combat {
+    fn default() -> Self {
+        Self {
+            attack_id: 0,
+            power_up: 0,
+            players: [None; 2],
+            targets: Vec::new(),
+            breakables: Vec::new(),
+            spikes: Vec::new(),
+            range: [300.0, 200.0],
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -22,8 +41,19 @@ pub struct Opponent {
     pub radius: f32,
     pub life: f32,
     pub flags: u32,
+    pub priority: u8,
+    pub yaw: f32,
     pub action_flags: u64,
     pub action_flags2: u64,
+    pub body: Hit,
+    pub strike: Strike,
+    pub last_hit: Option<usize>,
+    pub hit_confirmed: u8,
+    pub collision_flags: u16,
+    pub attack_filter: u8,
+    pub owner: Option<usize>,
+    pub chase_exempt: bool,
+    pub spikes: [Option<usize>; 4],
 }
 
 impl Opponent {
@@ -62,6 +92,7 @@ pub enum Hit {
     },
     Cylinder {
         center: Vec3,
+        offset: Vec3,
         radius: f32,
         height: f32,
     },
@@ -71,7 +102,7 @@ pub enum Hit {
     },
 }
 
-#[derive(Debug, Default)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct Strike {
     pub slots: [Option<Attack>; 2],
     pub hits: [Hit; 2],

@@ -1,5 +1,30 @@
 # Source provenance
 
+## Kurenai hit tests and contact order (2026-12-29)
+
+Adapted from the supplied tenchu-kurenai-decomp at `7ad678e`,
+`src/collision/{hit_dispatch,hit_shapes,hit_segments,hit_lists,
+hit_queries,hit_task,hit_prepare,hit_main,hit_caltrops,object}.c`,
+`src/math/{line_geometry,vu_vector,distance,direction}.c`,
+`src/character/{hit_entry,collision,collision_priority,
+collision_response,player_main,player_crawl}.c` and
+`include/{game_object,game_character,hit_shape_ops,ps2_vector}.h`.
+The hit task precedes player logic. Registered records hold the
+preceding attack shapes and body. Only player slot zero participates
+in this pass. Enemy lists retain the original one-pass or heap order,
+including the unusual child index. The attack gates for enemy pairs
+inspect the first slot twice. Reversed endpoint tests, vector/box
+argument alias, one-way and owner filtering, four caltrop children
+and the definition 49 priority exception are intentional.
+
+Tests include the partially sorted early-out, overlapping breakables,
+slot asymmetry, grazing, signed projection and effects of pushing.
+The disc fixture uses a stationary target and real motion commands,
+with contact on four consecutive ticks for Ayame and one for Rin.
+It checks the contact records only. Damage, spawning and the live
+task loop are pending. The math uses the portable scalar operations
+also used for stage queries and awaits hardware comparison.
+
 ## Kurenai ground attacks and specials (2026-12-29)
 
 The user's tenchu-kurenai-decomp `7ad678e` provides

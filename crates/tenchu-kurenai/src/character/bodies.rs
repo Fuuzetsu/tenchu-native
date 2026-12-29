@@ -1,0 +1,238 @@
+use super::Character;
+use crate::{
+    combat::{Combat, Hit, Opponent},
+    math::{sin_cos, wrap},
+};
+use glam::Vec3;
+
+impl Character {
+    fn body(&self, position: Vec3) -> Hit {
+        Hit::Cylinder {
+            center: position,
+            offset: self.body_offset,
+            radius: self.radius,
+            height: self.height,
+        }
+    }
+
+    fn priority(&self, player: bool) -> u8 {
+        u8::from(self.collision_class == 2) * 2 + u8::from(player)
+    }
+
+    pub fn enter_hit_list(&mut self, combat: &mut Combat, player: bool) {
+        if self.action_flags2 & 0x1000 == 0 {
+            return;
+        }
+        self.action_flags2 &= !0x1000;
+        let entry = Opponent {
+            id: self.id,
+            ..Default::default()
+        };
+        if player {
+            combat.players[0] = Some(entry);
+        } else {
+            combat.targets.push(entry);
+        }
+        self.update_contact(combat, player);
+    }
+
+    pub fn leave_hit_list(&mut self, combat: &mut Combat, player: bool) {
+        if self.action_flags2 & 0x1000 != 0 {
+            return;
+        }
+        self.action_flags2 |= 0x1000;
+        if player {
+            combat.players[0] = None;
+        } else if let Some(i) = combat.targets.iter().position(|t| t.id == self.id) {
+            combat.targets.remove(i);
+        }
+    }
+
+    fn contact<'a>(&self, combat: &'a mut Combat, player: bool) -> Option<&'a mut Opponent> {
+        if self.action_flags2 & 0x1000 != 0 {
+            return None;
+        }
+        if player {
+            combat.players[0].as_mut()
+        } else {
+            combat.targets.iter_mut().find(|t| t.id == self.id)
+        }
+    }
+
+    pub fn update_contact(&self, combat: &mut Combat, player: bool) {
+        let Some(object) = self.contact(combat, player) else {
+            return;
+        };
+        object.category = self.category;
+        object.definition = self.definition;
+        object.position = self.position;
+        object.stage_position = self.stage_position;
+        object.radius = self.radius;
+        object.life = self.life;
+        object.flags = self.flags;
+        object.yaw = self.rotation.y;
+        object.priority = self.priority(player);
+        object.action_flags = self.action_flags;
+        object.action_flags2 = self.action_flags2;
+        object.body = self.body(self.position);
+        object.strike = self.strike;
+        object.collision_flags = self.collision_flags;
+        object.last_hit = self.last_hit;
+        object.hit_confirmed = self.hit_confirmed;
+    }
+
+    pub fn read_contact(&mut self, combat: &mut Combat, player: bool) {
+        let Some(object) = self.contact(combat, player) else {
+            return;
+        };
+        self.strike.hit_object = object.strike.hit_object;
+        self.last_hit = object.last_hit;
+        self.hit_confirmed = object.hit_confirmed;
+        self.flags = (self.flags & !0x1000000) | (object.flags & 0x1000000);
+    }
+
+    fn collide(&mut self, other: &Opponent, position: Vec3, player: bool) {
+        let priority = self.priority(player) > other.priority;
+        if self.action_flags & 0x48 != 0 {
+            if !priority || other.definition != 49 {
+                self.movement.x = 0.0;
+                self.movement.z = 0.0;
+            }
+            return;
+        }
+        let delta = position - self.previous_stage_position;
+        if priority {
+            let factor = if other.definition == 49 { 0.5 } else { 0.7 };
+            self.movement.x -= factor * delta.x;
+            self.movement.z -= factor * delta.z;
+            return;
+        }
+        let origin = position - delta.with_y(0.0);
+        let v = other.stage_position - origin;
+        let radius = other.radius + self.radius;
+        let strength = 0.05 * ((v.x * v.x + v.z * v.z) - radius * radius).abs().sqrt();
+        let (sin, cos) = sin_cos(wrap(v.x.atan2(v.z)));
+        let factor = if strength > 0.5 { 0.7 } else { 1.0 };
+        for (axis, push) in [(0, strength * -sin), (2, strength * -cos)] {
+            if (self.movement[axis] > 0.0 && push > 0.0)
+                || (self.movement[axis] < 0.0 && push < 0.0)
+            {
+                continue;
+            }
+            self.movement[axis] += 0.8 * push - factor * delta[axis];
+        }
+    }
+
+    fn enemy_contact<'a>(
+        &self,
+        combat: &'a mut Combat,
+        position: Vec3,
+        skip: Option<usize>,
+    ) -> Option<&'a mut Opponent> {
+        let query = self.body(position);
+        let maximum = position.z + self.radius;
+        combat
+            .targets
+            .iter_mut()
+            .filter(|t| Some(t.id) != skip)
+            .take_while(|t| t.position.z - t.radius <= maximum)
+            .find(|t| query.intersects(t.body))
+            .filter(|t| (100..10000).contains(&t.category))
+    }
+
+    pub(crate) fn player_bodies(&mut self, combat: &mut Combat, port: u8) {
+        self.flags &= !0x3000000;
+        if self.flags & 0x40 != 0 {
+            return;
+        }
+        let position = self.movement + self.position;
+        if let Some(other) = self.enemy_contact(combat, position, None) {
+            self.collide(other, position, port == 0);
+            self.flags |= 0x2000000;
+            if other.flags & 0x8000000 == 0 {
+                other.flags |= 0x1000000;
+            }
+        }
+    }
+
+    pub fn enemy_bodies(&mut self, combat: &mut Combat) {
+        self.flags &= !0x3000000;
+        if self.flags & 0x40 != 0 {
+            return;
+        }
+        let position = self.movement + self.position;
+        if let Some(other) = self.enemy_contact(combat, position, Some(self.id)) {
+            self.collide(other, position, false);
+            self.flags |= 0x2000000;
+            let angle = (other.yaw - self.rotation.y).abs();
+            if (2.7925267..=3.4906585).contains(&angle) {
+                self.flags |= 0x4000000;
+            } else {
+                self.flags &= !0x4000000;
+            }
+        }
+        let query = Hit::Cylinder {
+            center: position,
+            offset: Vec3::ZERO,
+            radius: self.radius,
+            height: self.height,
+        };
+        if let Some(other) = &combat.players[0]
+            && other.category != 0
+            && query.intersects(other.body)
+            && other.action_flags & 0x80000000000 == 0
+        {
+            self.collide(other, position, false);
+            if self.flags & 0x8000000 == 0 || self.action_flags & 0x40000000000 != 0 {
+                self.flags |= 0x1000000;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fixed_actors_stop_except_against_definition_49_at_higher_priority() {
+        let mut c = Character {
+            action_flags: 8,
+            movement: Vec3::ONE,
+            ..Default::default()
+        };
+        let mut other = Opponent {
+            definition: 49,
+            ..Default::default()
+        };
+        c.collide(&other, Vec3::ONE, true);
+        assert_eq!(c.movement, Vec3::ONE);
+        c.collide(&other, Vec3::ONE, false);
+        assert_eq!(c.movement, Vec3::Y);
+        c.action_flags = 0;
+        c.movement = Vec3::ONE;
+        c.collide(&other, Vec3::ONE, true);
+        assert_eq!(c.movement, Vec3::new(0.5, 1.0, 0.5));
+        other.definition = 2;
+        c.movement = Vec3::ONE;
+        c.collide(&other, Vec3::ONE, true);
+        assert_eq!(c.movement, Vec3::new(0.3, 1.0, 0.3));
+    }
+
+    #[test]
+    fn moving_away_keeps_that_axis_even_while_the_other_is_corrected() {
+        let mut c = Character {
+            radius: 25.0,
+            movement: Vec3::new(1.0, 0.0, 3.0),
+            ..Default::default()
+        };
+        let other = Opponent {
+            stage_position: Vec3::new(-15.0, 0.0, 20.0),
+            radius: 25.0,
+            ..Default::default()
+        };
+        c.collide(&other, c.movement, false);
+        assert_eq!(c.movement.x, 1.0);
+        assert!(c.movement.z < 0.0);
+    }
+}

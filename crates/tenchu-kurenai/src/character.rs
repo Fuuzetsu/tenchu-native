@@ -4,6 +4,7 @@ use glam::{Vec2, Vec3};
 use tenchu_assets::kurenai::{Start, player::PlayerDefinition};
 
 mod attachment;
+mod bodies;
 pub use attachment::Attachment;
 mod floor;
 mod hanging;
@@ -14,6 +15,7 @@ mod walls;
 
 #[derive(Debug, Default)]
 pub struct Character {
+    pub id: usize,
     pub position: Vec3,
     pub stage_position: Vec3,
     pub previous_stage_position: Vec3,
@@ -24,6 +26,11 @@ pub struct Character {
     pub height: f32,
     pub life: f32,
     pub strike: crate::combat::Strike,
+    pub category: i16,
+    pub definition: u16,
+    pub collision_class: i8,
+    pub last_hit: Option<usize>,
+    pub hit_confirmed: u8,
     pub collision_flags: u16,
     pub ledge: Ledge,
     pub body_radius: f32,
@@ -54,6 +61,9 @@ impl Character {
             previous_stage_position: position,
             rotation: Vec3::Y * start.yaw,
             life: definition.life,
+            category: definition.category,
+            definition: definition.hero as u16,
+            collision_class: definition.collision_class,
             radius: definition.radius,
             body_radius: definition.radius,
             height: -definition.bottom,

@@ -289,3 +289,52 @@ fn kurenai_disc_squat_and_turn_strikes() {
         }
     });
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_first_contact() {
+    fixture(|stage, data, mut player, control| {
+        let mut combat = Combat::default();
+        let mut port = Port::default();
+        let mut enemy = tenchu_kurenai::character::Character {
+            id: 10,
+            category: 1000,
+            radius: 30.0,
+            height: -150.0,
+            life: 100.0,
+            action_flags2: 0x1000,
+            position: Vec3::new(2620.0, -1508.0, -7773.0),
+            ..Default::default()
+        };
+        enemy.stage_position = enemy.position;
+        enemy.enter_hit_list(&mut combat, false);
+        player.actor.enter_hit_list(&mut combat, true);
+        let mut hit_ticks = Vec::new();
+        for tick in 0..25 {
+            combat.contacts(0);
+            port.update(Pad {
+                buttons: if tick == 0 { SQUARE } else { 0 },
+                ..Default::default()
+            });
+            player
+                .tick(data, stage, &port, control, &mut combat)
+                .unwrap();
+            enemy.read_contact(&mut combat, false);
+            if let Some(id) = player.actor.strike.hit_object {
+                assert_eq!(id, 10);
+                assert_eq!(
+                    (enemy.last_hit, enemy.hit_confirmed),
+                    (Some(player.actor.id), 1)
+                );
+                hit_ticks.push(tick);
+            }
+        }
+        match data.definition.hero {
+            Hero::Ayame => assert_eq!(hit_ticks, [16, 17, 18, 19]),
+            Hero::Rin => assert_eq!(hit_ticks, [15]),
+        }
+        enemy.leave_hit_list(&mut combat, false);
+        player.actor.leave_hit_list(&mut combat, true);
+        assert!(combat.players[0].is_none() && combat.targets.is_empty());
+    });
+}

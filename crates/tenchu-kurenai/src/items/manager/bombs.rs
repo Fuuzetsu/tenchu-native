@@ -25,7 +25,7 @@ impl Item {
         }
     }
 
-    fn bomb_contact(&mut self, ctx: &Update) -> bool {
+    pub(super) fn bomb_contact(&mut self, ctx: &Update) -> bool {
         let Some(target) = ctx.combat.object(self.object_hit(ctx.combat)) else {
             return false;
         };
@@ -36,7 +36,11 @@ impl Item {
             let delta = target.stage_position - self.body.position;
             if wrap(delta.x.atan2(delta.z) - target.yaw).abs() <= FRAC_PI_2 {
                 self.owner = Some(target.id);
-                self.state = State::Knocked;
+                self.state = if self.code == 0x2736 {
+                    State::DropStay
+                } else {
+                    State::Knocked
+                };
                 self.step = 0;
                 self.body.flags |= 0x200;
                 return false;

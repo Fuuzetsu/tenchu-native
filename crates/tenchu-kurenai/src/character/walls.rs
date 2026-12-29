@@ -17,7 +17,7 @@ pub(super) fn xz_squared(v: Vec3) -> f32 {
 }
 
 #[derive(Default)]
-struct Corrections {
+pub(crate) struct Corrections {
     min: Vec2,
     max: Vec2,
 }
@@ -29,7 +29,11 @@ impl Corrections {
         self.max = self.max.max(correction);
     }
 
-    fn result(&self) -> Vec2 {
+    pub(crate) fn any(&self) -> bool {
+        self.min != Vec2::ZERO || self.max != Vec2::ZERO
+    }
+
+    pub(crate) fn result(&self) -> Vec2 {
         let mut v = self.min + self.max;
         for i in 0..2 {
             if self.min[i] < 0.0 && self.max[i] > 0.0 {
@@ -317,27 +321,7 @@ impl Character {
     }
 
     fn round_corrections(&mut self, ground: &Ground, p: Vec3) -> Corrections {
-        let mut corrections = Corrections::default();
-        let size = ground.grid_size();
-        let count = ((2.0 * self.radius) / size) as i32 + 2;
-        let mut sample = p;
-        sample.z -= self.radius;
-        for _ in 0..count {
-            sample.x = p.x - self.radius;
-            for _ in 0..count {
-                let Some(quad) = ground.quad(sample) else {
-                    // A miss drops accumulated corrections but retains the normal.
-                    return Corrections::default();
-                };
-                if let Some((normal, square)) = quad.wall_projection(p, size, self.radius) {
-                    corrections.add(normal * (self.radius - square.sqrt()));
-                    self.wall_normal += normal;
-                }
-                sample.x += size;
-            }
-            sample.z += size;
-        }
-        corrections
+        ground.round_corrections(p, self.radius, &mut self.wall_normal)
     }
 
     fn ground_round(&mut self, ground: &Ground, p: Vec3) {
@@ -367,5 +351,36 @@ impl crate::ground::Quad {
             }
         }
         None
+    }
+}
+
+impl Ground<'_> {
+    pub(crate) fn round_corrections(
+        &self,
+        p: Vec3,
+        radius: f32,
+        normal_sum: &mut Vec3,
+    ) -> Corrections {
+        let mut corrections = Corrections::default();
+        let size = self.grid_size();
+        let count = ((2.0 * radius) / size) as i32 + 2;
+        let mut sample = p;
+        sample.z -= radius;
+        for _ in 0..count {
+            sample.x = p.x - radius;
+            for _ in 0..count {
+                let Some(quad) = self.quad(sample) else {
+                    // A miss drops accumulated corrections but retains the normal.
+                    return Corrections::default();
+                };
+                if let Some((normal, square)) = quad.wall_projection(p, size, radius) {
+                    corrections.add(normal * (radius - square.sqrt()));
+                    *normal_sum += normal;
+                }
+                sample.x += size;
+            }
+            sample.z += size;
+        }
+        corrections
     }
 }

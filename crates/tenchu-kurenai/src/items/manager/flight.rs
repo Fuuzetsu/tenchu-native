@@ -80,7 +80,7 @@ impl Item {
             }
         } else if hit & GROUND != 0 {
             if dropping
-                && (matches!(self.code, 0x2718 | 0x2720 | 0x274b)
+                && (matches!(self.code, 0x2718 | 0x2720 | 0x2736 | 0x274b)
                     || matches!(self.code, 0x2715 | 0x2723) && self.body.flags & 0x400 != 0)
             {
                 State::DropStay
@@ -294,7 +294,13 @@ impl Item {
                 self.remove(ctx.combat);
             }
             self.speed *= 0.002;
-            self.body.velocity.y *= 0.002;
+            if self.code == 0x2736 {
+                self.body.flags |= 0x10000;
+                self.body.velocity = Vec3::Y;
+                self.direction = Vec3::ZERO;
+            } else {
+                self.body.velocity.y *= 0.002;
+            }
             self.gravity = 0.2;
             self.frames = 180;
             self.step = 1;

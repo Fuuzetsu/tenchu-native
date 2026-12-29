@@ -150,7 +150,7 @@ impl Player {
         }
         match self.item.code {
             0x2715 | 0x2719 | 0x2720 | 0x2723 | 0x274b => self.throw_item(data, control, m),
-            0x2718 | 0x271f | 0x2722 | 0x2745 => self.place_item(data, m),
+            0x2718 | 0x271f | 0x2722 | 0x2736 | 0x2745 => self.place_item(data, m),
             0x2710 => self.hook_action(data, stage, control.view, m),
             0x2711 | 0x2712 | 0x2724 | 0x2744 | 0x274f | 0x2750 => self.recovery_item(data, m),
             code => Err(format!("Unimplemented Kurenai item {code:#x}")),

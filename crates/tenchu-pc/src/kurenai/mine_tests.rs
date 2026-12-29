@@ -188,3 +188,91 @@ fn kurenai_disc_fireworks() {
         }
     });
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_mouse() {
+    fixture(|stage, data, _, control| {
+        for release in [40, 140, 150, 550] {
+            let mut start = stage.start;
+            if matches!(release, 140 | 150) {
+                start.position = [if release == 140 { 10570. } else { 10680. }, -1900., 437.5];
+                start.yaw = std::f32::consts::FRAC_PI_2;
+            }
+            let mut player = Player::new(data, start).unwrap();
+            let mut m = Mission::new(0, 1);
+            m.register_player(&mut player.actor);
+            let mut port = Port::default();
+            player.actor.inventory.add(0x2736, 1);
+            let mut pose = vec![];
+            let mut moments = vec![];
+            let mut last = 0;
+            let mut end = 0;
+            for tick in 0..640 {
+                m.combat.contacts(0);
+                m.hit_events.clear();
+                port.update(Pad {
+                    buttons: if tick < release { TRIANGLE } else { 0 },
+                    left: if release == 150 && (35..80).contains(&tick) {
+                        [127, 254]
+                    } else {
+                        [127, 127]
+                    },
+                    ..Default::default()
+                });
+                player
+                    .tick(data, stage, &port, control, &mut m, &mut || 0)
+                    .unwrap();
+                m.tick_items(stage, data, &mut player, &mut || 0);
+                if player.actor.motion != last {
+                    last = player.actor.motion;
+                    pose.push((tick, last));
+                }
+                for e in &m.hit_events {
+                    if let HitEvent::Effect { kind, .. } | HitEvent::ItemEffect { kind, .. } = e {
+                        moments.push((tick, *kind));
+                    }
+                }
+                let Some(item) = m.items.items.first() else {
+                    end = tick;
+                    break;
+                };
+                if release == 150 {
+                    match tick {
+                        35 => assert!((item.angles.y - 1.5009832).abs() < 1e-6),
+                        46..=80 => {
+                            assert_eq!(item.frames, 866);
+                            if tick == 80 {
+                                assert!((item.body.position.y + 1509.).abs() < 0.01);
+                            }
+                        }
+                        _ => (),
+                    }
+                }
+            }
+            assert_eq!(pose[0], (0, 0x7b));
+            match release {
+                40 => {
+                    assert_eq!(pose[1], (40, 0x7c));
+                    assert_eq!(moments, [(29, 0x70), (82, 0x75)]);
+                    assert_eq!(end, 95);
+                }
+                140 => {
+                    assert!(moments.is_empty());
+                    assert_eq!(end, 42);
+                    assert_eq!(player.actor.inventory.count(0x2736), 1);
+                }
+                150 => {
+                    assert_eq!(pose[1], (150, 0x7c));
+                    assert_eq!(moments, [(29, 0x70), (198, 0x75)]);
+                    assert_eq!(end, 211);
+                }
+                _ => {
+                    assert_eq!(moments, [(29, 0x70), (330, 0x70), (481, 0x74), (522, 0x75)]);
+                    assert_eq!(pose[1..], [(481, 0x7c), (483, 0x29), (510, 0x2a)]);
+                    assert_eq!(end, 535);
+                }
+            }
+        }
+    });
+}

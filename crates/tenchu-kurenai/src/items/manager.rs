@@ -7,6 +7,7 @@ mod fireworks;
 mod flight;
 mod lures;
 mod mines;
+mod mouse;
 mod pickup;
 mod placement;
 use super::physics::{Body, DEEP_WATER, GROUND};
@@ -112,6 +113,9 @@ pub struct Item {
     blast_radius: f32,
     firework_distance: f32,
     pub rocket_position: Vec3,
+    loop_group: u8,
+    mouse_speed: f32,
+    travel: f32,
     pub aim_point: Option<Vec3>,
     pub effect_position: Vec3,
     pub body: Body,
@@ -284,7 +288,7 @@ impl Item {
         match self.state {
             State::Held if self.code == 0x2710 => self.hook(ctx),
             State::HookFlight | State::HookWait | State::HookPull => self.hook(ctx),
-            State::Held if matches!(self.code, 0x2718 | 0x271f | 0x2722 | 0x2745) => {
+            State::Held if matches!(self.code, 0x2718 | 0x271f | 0x2722 | 0x2736 | 0x2745) => {
                 self.planting(ctx)
             }
             State::Held => self.held(ctx),
@@ -292,6 +296,7 @@ impl Item {
             State::Bound if self.code != 0x2735 => self.flight(ctx),
             State::Stay if matches!(self.code, 0x2715 | 0x2720 | 0x2723) => self.bomb_stay(ctx),
             State::Stay if matches!(self.code, 0x2718 | 0x2722) => self.ground_item(ctx),
+            State::Stay if self.code == 0x2736 => self.mouse(ctx),
             State::Stay if self.code == 0x2745 => self.fireworks(ctx),
             State::Stay if self.code == 0x271f => self.claymore(ctx),
             State::Stay if self.code == 0x2719 => self.rice_stay(ctx),
@@ -488,6 +493,9 @@ impl Mission {
             {
                 item.state = State::Kill;
                 item.body.flags |= 0x200008;
+                if item.code == 0x2736 {
+                    item.body.flags |= 0x10000;
+                }
                 if item.code == 0x2719 {
                     item.remove_rice(&mut self.combat, &mut manager.rice);
                 } else {

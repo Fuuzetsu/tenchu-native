@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai wind-up mouse steering and fuse (2026-12-29)
+
+Reference: user-provided tenchu-kurenai-decomp 8ba3a03, src/character/
+item_use_placed.c and src/item/{placement,placement_floor,mechanical_mouse,
+mechanical_mouse_water,mouse_collision,ground_round,object_hit,delete}.c.
+The terrain round query shares character wall projection and extrema. The
+mouse uses its own BOH probes, steering, twice-decremented ground fuse,
+airborne pause and burning attack. The unassigned terrain attribute on
+a missed grid probe defaults to zero. Disc fixtures exercise steering
+over a drop, release, failed placement and ignition beside the owner.
+
 ## Kurenai planted items and fireworks (2026-12-29)
 
 Reference: user-provided tenchu-kurenai-decomp 8ba3a03, src/character/

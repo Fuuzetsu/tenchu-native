@@ -42,7 +42,7 @@ impl Item {
         };
         p += c.position - direction * 20.;
         p.y = origin.y;
-        let down = Vec3::Y * 1000.;
+        let down = Vec3::Y * if self.code == 0x2736 { 200. } else { 1000. };
         let mut found = false;
         let query = Query {
             mask: 0x60000,

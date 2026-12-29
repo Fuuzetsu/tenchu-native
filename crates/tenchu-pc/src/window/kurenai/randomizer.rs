@@ -237,7 +237,20 @@ mod tests {
                 .stage_showcase(&run, Some(tab));
             let _ = ctx.run(Default::default(), |ctx| s.show_randomizer(ctx));
         }
+        s.settings.keep_enemies_active = true;
+        s.settings.sight_percent = 200;
+        s.settings.experiment.remember = true;
+        s.settings.experiment.god_mode = true;
         s.start_roll(run.clone())?;
+        s.sync_practice(false);
+        assert_eq!(
+            s.campaign.world().unwrap().mission.practice,
+            tenchu_kurenai::practice::Options::default()
+        );
+        s.edit(Edit::Change(crate::settings::menu::Item::SightDistance, 1));
+        assert_eq!(s.debug.sight_percent, 125);
+        assert_eq!(s.settings.sight_percent, 200);
+        assert!(!s.store.path.exists());
         assert!(!s.randomizer.open() && s.randomizer.active());
         assert!(!s.controls.keyboard_first() && !s.paused);
         assert!(s.campaign.world().unwrap().partner.is_none());

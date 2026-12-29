@@ -9,6 +9,8 @@ mod network;
 mod panel;
 #[path = "pick.rs"]
 mod pick;
+#[path = "practice.rs"]
+mod practice;
 #[path = "randomizer.rs"]
 mod randomizer;
 #[path = "tools.rs"]
@@ -192,6 +194,7 @@ impl Session {
             self.update_room(elapsed);
             return Ok(());
         }
+        self.sync_practice(false);
         self.campaign.disconnected |= update.disconnected;
         if self.menu_active() && !self.randomizer.open() && update.menu_pressed != 0 {
             self.controller(update.menu_pressed);
@@ -288,6 +291,7 @@ impl Session {
             }
             if previous != self.campaign.generation {
                 self.cancel_pick();
+                self.sync_practice(false);
                 self.clear_history();
             }
             self.record_state();

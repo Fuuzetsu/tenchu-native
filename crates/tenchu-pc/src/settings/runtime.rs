@@ -19,6 +19,7 @@ impl Runtime {
                 Page::Camera,
                 Page::Actor,
                 Page::Simulation,
+                Page::Experiment,
                 Page::Vibration,
             ]
         } else {
@@ -30,6 +31,39 @@ impl Runtime {
         if self == Self::Kurenai {
             return match item {
                 Item::Step => "Advance one 60 Hz update, then remain paused.",
+                Item::RememberExperiment => {
+                    "Remember God mode, Never noticed, armour and click tools across missions. These switches are shared by the games."
+                }
+                Item::RememberItems => {
+                    "Restore edited supply counts for each Kurenai hero at the start of a local mission. Turning this off forgets remembered counts for all games."
+                }
+                Item::ReduceItemCounts => {
+                    "Spend remembered stacks normally until retry. Turn off to keep the selected counts fixed."
+                }
+                Item::GodMode => {
+                    "Prevent damage to both local players while retaining hit reactions. Item costs, falls into the void and scripted deaths still apply."
+                }
+                Item::Stealth => {
+                    "Hide both players from ordinary enemy sight and noise checks. Direct hits, bodies and scripted events still affect guards."
+                }
+                Item::Armor => {
+                    "Apply armour damage protection without changing outfits. Reset restores the original equipment."
+                }
+                Item::GiveItems => {
+                    "Pack six compatible supplies for the selected player. Keeps the grappling hook and special items."
+                }
+                Item::ClearItems => {
+                    "Remove editable supplies. Keeps the grappling hook, weapons, special items and campaign stock."
+                }
+                Item::Inventory(_) => {
+                    "Edit a stack from 0 to 25. A bag holds seven types including the hook. Reset forgets the remembered count."
+                }
+                Item::KeepEnemiesActive => {
+                    "Let distant guards think and move beyond their usual range. Scripted holds still apply. Changes RNG and encounters."
+                }
+                Item::SightDistance => {
+                    "Scale Kurenai guard sight range. Facing, posture, difficulty and terrain still apply."
+                }
                 Item::Actor => {
                     "Choose an actor by ID, or click a body in the free camera to select it."
                 }
@@ -549,7 +583,7 @@ impl Runtime {
                     "Carry God mode, Never noticed, armour protection and click tools to the next mission. These preferences are shared across games."
                 }
                 Item::RememberItems => {
-                    "Restore edited counts each mission. Each game keeps its own list. Turning this off forgets all three lists and keeps your current bag."
+                    "Restore edited counts each mission. Each game keeps its own list. Turning this off forgets every list and keeps your current bag."
                 }
                 Item::GodMode => {
                     "Prevent combat damage to both local players. Reactions, item costs and scripted deaths still run."
@@ -735,9 +769,15 @@ impl Runtime {
                 | Target(0..=2) | PlayerPosition | CameraPosition | ActorPosition | SnapFloor
                 | Teleport | MoveActor | KillActor | RemoveActor | PickTeleport
                 | PickActorPosition | ClickKill | ClickTeleport | LoadState | RewindHistory
-                | RewindSpeed | Randomizer | Rewind => None,
+                | RewindSpeed | Randomizer | Rewind | KurenaiPlayer | KurenaiHealth
+                | KurenaiSkills | GodMode | Stealth | Armor | GiveItems | ClearItems
+                | Inventory(_) | RememberExperiment | RememberItems | ReduceItemCounts
+                | SightDistance | KeepEnemiesActive => None,
                 _ => Some("This setting is unavailable in Kurenai."),
             };
+        }
+        if matches!(item, KurenaiPlayer | KurenaiHealth | KurenaiSkills) {
+            return Some("Only available in Kurenai.");
         }
         #[cfg(not(target_arch = "wasm32"))]
         if matches!(

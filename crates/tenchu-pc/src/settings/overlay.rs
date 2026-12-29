@@ -466,7 +466,7 @@ fn show_on_screen(
                                             let selected = menu.row == index;
                                             let text =
                                                 RichText::new(match (runtime, row.item) {
-                                                    (Runtime::Darkness, Item::GiveItems) => "Pack six supplies",
+                                                    (Runtime::Darkness|Runtime::Kurenai, Item::GiveItems) => "Pack six supplies",
                                                     (Runtime::Darkness, Item::BlobShadows) => "Xbox stencil shadows",
                                                     _ => row.label,
                                                 }).color(if selected {
@@ -790,7 +790,9 @@ fn widget(
         return response;
     }
     if let Some(mut slider) = item.slider() {
-        if runtime == Runtime::Darkness && matches!(item, Item::Inventory(_)) {
+        if matches!(runtime, Runtime::Darkness | Runtime::Kurenai)
+            && matches!(item, Item::Inventory(_))
+        {
             slider.max = 25;
         } else if runtime == Runtime::Darkness && item == Item::ReinforcementLimit {
             slider.max = i32::from(tenchu_assets::darkness::layout::ACTOR_SLOTS);

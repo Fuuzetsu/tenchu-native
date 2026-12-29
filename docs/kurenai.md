@@ -95,6 +95,27 @@ not overwrite campaign saves.
 | F11, F12 | Save or load the selected state slot |
 | Ctrl+F12 | Start or stop rewind preview |
 
+Open **F1 → Experiment** for local practice. **God mode** prevents
+ordinary damage to both players and keeps hit reactions. Item costs,
+falls into the void and scripted deaths still apply. **Never noticed**
+suppresses ordinary guard sight and noise checks. Guards can still
+react to bodies, direct hits and story events. **F1 → Simulation** also
+lets you scale sight distance or keep distant guards moving. These
+options can change encounters and the sequence of random draws.
+
+Select a **Practice player** in local co-op to refill health, try that
+hero's techniques, change armour protection or edit supplies. Each bag
+holds seven types including the grappling hook. Use zero to remove a
+supply or pack up to 25. Practice supplies stay out of the campaign
+stock. Results return the displaced counts and ordinary loot. Technique
+edits leave the saved unlocks alone.
+
+**Remember item counts** restores edits on the next mission or retry.
+Ayame and Rin each have a separate list. Turn **Reduce counts on use**
+off to hold edited stacks at their saved counts. **F7** ignores these
+preferences and starts each attempt with the roll’s own supplies. Practice
+controls are unavailable in network rooms.
+
 Use **F1 → Teleport / actor** during offline play. Set the destination
 in centimetres or copy an actor or free camera position. Lower Y values
 are higher. Floor snapping starts a metre above the destination.

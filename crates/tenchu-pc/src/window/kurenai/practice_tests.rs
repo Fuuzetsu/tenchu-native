@@ -1,0 +1,200 @@
+use super::super::{Campaign, Disc, Players, Settings, Storage, Store};
+use super::*;
+use crate::{
+    rewind::Recorder,
+    settings::menu::{Page, rows_for},
+};
+use tenchu_kurenai::{enemy::Noise, mission::GameMode};
+
+fn campaign(coop: bool) -> Result<Campaign> {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let disc = Disc::open(crate::source::open_disc(path.as_ref())?)?;
+    Campaign::open(disc, Storage::volatile(), Some((0, 0)), coop)
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
+    use Item::*;
+    let root = std::env::temp_dir().join(format!("tenchu-krn-practice-{}", std::process::id()));
+    std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+    let mut s = Session::with_campaign(
+        campaign(true)?,
+        Settings::default(),
+        Store {
+            path: root.join("settings.json"),
+        },
+        Players::Keyboard,
+        None,
+        crate::settings::library::Manager::new(root.join("presets.json")),
+    );
+    s.sync_practice(false);
+    let change = |s: &mut Session, item, step| -> Result<()> {
+        assert!(s.practice_edit(&Edit::Change(item, step))?);
+        Ok(())
+    };
+    assert!(Runtime::Kurenai.pages().contains(&Page::Experiment));
+    let rows = rows_for(
+        Runtime::Kurenai,
+        Page::Experiment,
+        &s.settings,
+        &s.debug,
+        false,
+    );
+    assert!(rows.iter().any(|r| r.item == KurenaiPlayer));
+    let w = s.campaign.world_mut().unwrap();
+    assert_eq!(w.mission.practice, Options::default());
+    assert!(w.partner.is_some());
+    let mut heroes = Vec::new();
+    for (hero, c) in players(w) {
+        heroes.push(hero);
+        c.life = 15.;
+    }
+    for item in [GodMode, Stealth, KeepEnemiesActive, RememberExperiment] {
+        change(&mut s, item, 1)?;
+    }
+    change(&mut s, SightDistance, -2)?;
+    let w = s.campaign.world_mut().unwrap();
+    assert_eq!(
+        w.mission.practice,
+        Options {
+            god_mode: true,
+            stealth: true,
+            keep_active: true,
+            sight_percent: 50
+        }
+    );
+    let other = &mut w.partner.as_deref_mut().unwrap().player.actor;
+    assert!(!w.mission.lose_life(other, 200., None, 0, &mut || 0));
+    assert_eq!(other.life, 15.);
+    change(&mut s, Armor, 1)?;
+    assert_ne!(s.campaign.world().unwrap().player.actor.status & 1, 0);
+    s.practice_edit(&Edit::Reset(Armor))?;
+    assert_eq!(s.campaign.world().unwrap().player.actor.status & 1, 0);
+    let actor = &mut s.campaign.world_mut().unwrap().player.actor;
+    let action = actor.action;
+    actor.action = 0x61;
+    assert!(s.practice_edit(&Edit::Change(GiveItems, 1)).is_err());
+    s.campaign.world_mut().unwrap().player.actor.action = action;
+    for (slot, delta) in [4, -3].into_iter().enumerate() {
+        if slot == 1 {
+            change(&mut s, KurenaiPlayer, 1)?;
+        }
+        for item in [KurenaiHealth, KurenaiSkills, GiveItems] {
+            change(&mut s, item, 1)?;
+        }
+        change(&mut s, Inventory(0), delta)?;
+        let w = s.campaign.world_mut().unwrap();
+        let (hero, c) = current(w, &s.debug)?;
+        assert_eq!(hero, heroes[slot]);
+        assert_eq!(c.life, c.maximum_life);
+        assert_eq!(c.abilities, unlocked_abilities(hero, 0x1fff));
+        assert_eq!(c.inventory.active().len(), 7);
+        assert_eq!(c.inventory.count(10000), 1);
+        assert_eq!(c.inventory.count(10001), [14, 7][slot]);
+        assert_eq!(
+            c.inventory
+                .count(if hero == Hero::Ayame { 10016 } else { 10019 }),
+            10
+        );
+    }
+    change(&mut s, RememberItems, 1)?;
+    change(&mut s, ReduceItemCounts, 1)?;
+    change(&mut s, ClickKill, 1)?;
+    let preferences = s.store.load()?;
+    assert_eq!(preferences.experiment, s.settings.experiment);
+    assert!(preferences.experiment.click_kill);
+    s.campaign.retry()?;
+    s.sync_practice(false);
+    assert!(s.debug.god_mode && s.debug.stealth && s.debug.click_kill);
+    let w = s.campaign.world_mut().unwrap();
+    for (slot, (_, c)) in players(w).enumerate() {
+        assert!(c.inventory.scatter(10001));
+        assert_eq!(c.inventory.count(10001), [14, 7][slot]);
+        assert_eq!(c.abilities, s.debug.kurenai.initial_skills[slot]);
+    }
+    let state = s
+        .campaign
+        .checkpoint(&s.pads, &s.settings, &mut Recorder::default())?;
+    s.campaign.restore(state.decode()?, false, false)?;
+    s.sync_practice(true);
+    let bag = &mut s.campaign.world_mut().unwrap().player.actor.inventory;
+    assert!(bag.scatter(10001));
+    assert_eq!(bag.count(10001), 14);
+    change(&mut s, ReduceItemCounts, 1)?;
+    let bag = &mut s.campaign.world_mut().unwrap().player.actor.inventory;
+    assert!(bag.scatter(10001));
+    assert_eq!(bag.count(10001), 13);
+    change(&mut s, ClearItems, 1)?;
+    assert_eq!(
+        s.campaign
+            .world()
+            .unwrap()
+            .player
+            .actor
+            .inventory
+            .active()
+            .len(),
+        1
+    );
+    change(&mut s, RememberItems, 1)?;
+    assert!(preferences.experiment.kurenai_items(heroes[0]).is_some());
+    assert!(s.settings.experiment.kurenai_items(heroes[0]).is_none());
+    let mut request = s.campaign.quick_request();
+    request.mode = GameMode::AllMissions;
+    let mut room = s.campaign.for_network(request)?;
+    let w = room.world_mut().unwrap();
+    assert_eq!(w.mission.practice, Options::default());
+    for (_, c) in players(w) {
+        assert_eq!(c.inventory.active().len(), 1);
+    }
+    std::fs::remove_dir_all(root).map_err(|e| e.to_string())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_practice_guard_perception() -> Result<()> {
+    let mut game = campaign(false)?;
+    let mut pads = super::super::Pads::default();
+    for _ in 0..16 {
+        game.tick(&mut pads.ports, &mut || 0)?;
+    }
+    let w = game.world_mut().unwrap();
+    let id = (0..w.roster.slot_count())
+        .find(|&i| {
+            w.roster
+                .get(i)
+                .is_some_and(|e| (1000..5000).contains(&e.unit.actor.category))
+        })
+        .ok_or("No Kurenai patrol")?;
+    let guard = w.roster.get_mut(id).unwrap();
+    let t = &w.player;
+    let m = &mut w.mission;
+    let visible = |e: &mut tenchu_kurenai::enemy::Enemy, m: &tenchu_kurenai::mission::Mission| {
+        e.sees_player(&w.data, &w.stage, m, t)
+    };
+    m.master.precaution = 17;
+    m.game.fade.alpha = 0.;
+    guard.unit.actor.stage_position = t.actor.stage_position + glam::Vec3::Z * 50.;
+    m.master.noises[0] = Noise {
+        kind: 1,
+        position: t.actor.stage_position,
+        range_squared: 1000000.,
+        frames: 5,
+    };
+    assert!(visible(guard, m));
+    assert!(guard.noise(m).is_some());
+    m.practice.sight_percent = 0;
+    assert!(!visible(guard, m));
+    assert!(guard.noise(m).is_some());
+    m.practice.sight_percent = 100;
+    m.practice.stealth = true;
+    assert!(!visible(guard, m));
+    assert!(guard.noise(m).is_none());
+    m.game.cutscene_status = 4;
+    assert!(visible(guard, m));
+    m.practice.keep_active = true;
+    guard.state.sleep = true;
+    assert!(!guard.begin_tick(&w.data, &w.stage, m, &t.actor));
+    Ok(())
+}

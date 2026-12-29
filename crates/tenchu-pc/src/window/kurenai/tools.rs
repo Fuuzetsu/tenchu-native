@@ -452,6 +452,9 @@ impl Session {
         if let Some(error) = RUNTIME.unavailable_edit(&edit) {
             return Err(error.into());
         }
+        if self.practice_edit(&edit)? {
+            return Ok(());
+        }
         match edit {
             Edit::Randomizer | Edit::Change(Randomizer, _) => self.toggle_randomizer()?,
             Edit::Multiplayer | Edit::Campaign(_) if self.randomizer.active() => {
@@ -491,13 +494,7 @@ impl Session {
                 });
                 return self.apply_edit(Edit::Preset(list[index].0));
             }
-            Edit::Change(
-                item @ (ClickKill | PickActorPosition | ClickTeleport | PickTeleport),
-                _,
-            ) => self.arm_pick(item)?,
-            Edit::Reset(ClickKill | ClickTeleport) => {
-                self.cancel_pick();
-            }
+            Edit::Change(item @ (PickActorPosition | PickTeleport), _) => self.arm_pick(item)?,
             Edit::Coordinate(axis, value) => self.debug.target[axis] = value,
             Edit::Change(
                 item @ (ActorPosition | MoveActor | KillActor | RemoveActor | Teleport),

@@ -17,6 +17,7 @@ pub struct Experiment {
     gaisen_items: [Option<u8>; 19],
     tenchu2_items: [Option<u8>; 21],
     darkness_items: [Option<u8>; 30],
+    kurenai_items: [tenchu_kurenai::practice::Counts; 2],
 }
 
 #[derive(Default, Deserialize)]
@@ -33,6 +34,7 @@ struct SavedExperiment {
     gaisen_items: [Option<u8>; 19],
     tenchu2_items: [Option<u8>; 21],
     darkness_items: [Option<u8>; 30],
+    kurenai_items: [tenchu_kurenai::practice::Counts; 2],
 }
 
 impl Default for Experiment {
@@ -64,6 +66,9 @@ impl From<SavedExperiment> for Experiment {
             gaisen_items: saved.gaisen_items,
             tenchu2_items: saved.tenchu2_items,
             darkness_items: saved.darkness_items.map(|count| count.map(|n| n.min(25))),
+            kurenai_items: saved
+                .kurenai_items
+                .map(|items| items.map(|count| count.map(|n| n.min(25)))),
         };
         if !remember_items {
             experiment.forget_items();
@@ -78,6 +83,7 @@ impl Experiment {
         self.gaisen_items.fill(None);
         self.tenchu2_items.fill(None);
         self.darkness_items.fill(None);
+        self.kurenai_items = Default::default();
     }
 
     pub fn persistent(&self) -> bool {
@@ -98,17 +104,42 @@ impl Experiment {
         self.remember_items.then_some(self.darkness_items)
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn kurenai_items(
+        &self,
+        hero: tenchu_assets::kurenai::player::Hero,
+    ) -> Option<tenchu_kurenai::practice::Counts> {
+        self.remember_items
+            .then_some(self.kurenai_items[hero as usize])
+    }
+
     pub fn capture(&mut self, runtime: Runtime, debug: &mut Debug, item: Item, reset: bool) {
+        if runtime == Runtime::Kurenai && item == Item::RememberItems && self.remember_items {
+            for (saved, pending) in self
+                .kurenai_items
+                .iter_mut()
+                .zip(&mut debug.kurenai.pending)
+            {
+                for (slot, edit) in saved.iter_mut().zip(pending) {
+                    if let Some(count) = edit.take() {
+                        *slot = Some(count);
+                    }
+                }
+            }
+            return;
+        }
         let saved: &mut [Option<u8>] = match runtime {
             Runtime::Gaisen => &mut self.gaisen_items,
             Runtime::Tenchu2 => &mut self.tenchu2_items,
             Runtime::Darkness => &mut self.darkness_items,
-            Runtime::Kurenai => return,
+            Runtime::Kurenai => &mut self.kurenai_items[debug.kurenai.hero],
         };
         match item {
             Item::Inventory(_) | Item::GiveItems | Item::ClearItems => {
-                let edits = if self.remember_items {
+                let edits: &mut [Option<u8>] = if self.remember_items {
                     saved
+                } else if runtime == Runtime::Kurenai {
+                    &mut debug.kurenai.pending[debug.kurenai.hero]
                 } else {
                     &mut debug.pending_items
                 };
@@ -133,11 +164,13 @@ impl Experiment {
             Item::RememberItems => {
                 self.forget_items();
                 debug.pending_items.fill(None);
+                debug.kurenai.pending = Default::default();
                 return;
             }
             Item::ResetTweaks | Item::Reset => {
                 *self = Self::default();
                 debug.pending_items.fill(None);
+                debug.kurenai.pending = Default::default();
                 return;
             }
             Item::RememberExperiment

@@ -378,6 +378,9 @@ pub enum Item {
     Sharpen,
     FogTint,
     Haze,
+    KurenaiPlayer,
+    KurenaiHealth,
+    KurenaiSkills,
 }
 
 impl Item {
@@ -394,6 +397,7 @@ impl Item {
                 | Self::SaveState
                 | Self::LoadState
                 | Self::Rewind
+                | Self::KurenaiHealth
                 | Self::GiveItems
                 | Self::ClearItems
                 | Self::ClearBlood
@@ -1128,6 +1132,21 @@ pub fn rows_for(
                     on(s.experiment.reduce_item_counts),
                     "Spend items normally until the next stage or retry. Turn off to hold edited counts at their saved values during play. Untouched items always work normally.",
                 ));
+            }
+            if runtime == super::runtime::Runtime::Kurenai {
+                if d.kurenai.seeded {
+                    rows.clear();
+                }
+                if d.kurenai.coop {
+                    rows.push((Item::KurenaiPlayer,"Practice player",format!("{} · {}",d.kurenai.player+1,["Ayame","Rin"][d.kurenai.hero]),"Choose whose bag, health and skills to edit. God mode and Never noticed apply to both local players."));
+                }
+                rows.push((
+                    Item::KurenaiHealth,
+                    "Refill health",
+                    "Refill".into(),
+                    "Restore the selected living player's current health to their maximum.",
+                ));
+                rows.push((Item::KurenaiSkills,"All techniques",on(d.kurenai.skills),"Temporarily unlock the selected hero's native techniques for this mission. Story progress and the save card stay unchanged."));
             }
             rows.extend([
                 (
@@ -2888,7 +2907,13 @@ pub fn rows_for(
             (
                 Item::KeepEnemiesActive,
                 "Keep all enemies active",
-                on(s.keep_enemies_active),
+                on(
+                    if runtime == super::runtime::Runtime::Kurenai && d.kurenai.seeded {
+                        d.kurenai.keep_active
+                    } else {
+                        s.keep_enemies_active
+                    },
+                ),
                 "GAMEPLAY EDIT: distant enemies keep thinking and patrolling. Each placed guard can call once per alert; recruits cannot call. Reinforcements need terrain cover. Ends recording.",
             ),
             (

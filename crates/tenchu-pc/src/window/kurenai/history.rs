@@ -58,6 +58,7 @@ impl Session {
             .map(|_| std::mem::take(&mut checkpoint.graphics));
         self.campaign
             .restore(checkpoint, imported, recorded.is_some())?;
+        self.sync_practice(true);
         if let Some((graphics, retro)) = visuals {
             self.settings.graphics = graphics;
             self.settings.retro = retro;

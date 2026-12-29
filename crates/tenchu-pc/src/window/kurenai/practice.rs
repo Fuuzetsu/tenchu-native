@@ -1,0 +1,311 @@
+//! F1 edits the offline world. Network sessions run with empty practice
+//! options and the normal inventory. A seeded run starts with its own bag.
+use super::{Result, Session};
+use crate::{
+    debug::{Debug, InventorySlot},
+    randomizer::Source,
+    settings::{menu::Item, overlay::Edit, runtime::Runtime},
+};
+use tenchu_assets::kurenai::{items::BASE, player::Hero};
+use tenchu_kurenai::{
+    character::Character,
+    player::unlocked_abilities,
+    practice::{Counts, Options, SUPPLIES, allows},
+    world::World,
+};
+
+fn players(world: &mut World) -> impl Iterator<Item = (Hero, &mut Character)> {
+    std::iter::once((world.data.definition.hero, &mut world.player.actor)).chain(
+        world
+            .partner
+            .as_deref_mut()
+            .map(|p| (p.data.definition.hero, &mut p.player.actor)),
+    )
+}
+
+fn current<'a>(world: &'a mut World, debug: &Debug) -> Result<(Hero, &'a mut Character)> {
+    players(world)
+        .nth(debug.kurenai.player)
+        .ok_or_else(|| "Select a local Kurenai player.".into())
+}
+
+fn equipment(world: &mut World, debug: &Debug, item: Item, delta: i32) -> Result<()> {
+    let (hero, c) = current(world, debug)?;
+    if c.action == 0x61 {
+        return Err("Wait for the current item action to finish before editing the bag.".into());
+    }
+    let bag = &mut c.inventory;
+    let mut counts = Counts::default();
+    if let Item::Inventory(index) = item {
+        let slot = debug
+            .inventory
+            .iter()
+            .find(|slot| slot.id == index)
+            .ok_or("Unknown Kurenai supply.")?;
+        counts[index] = Some((i32::from(slot.count) + delta).clamp(0, 25) as u8);
+    } else {
+        let protected = bag
+            .active()
+            .iter()
+            .filter(|slot| !SUPPLIES.iter().any(|&id| BASE + i16::from(id) == slot.item))
+            .count();
+        let kit = [1, 3, 4, 5, 9, if hero == Hero::Ayame { 16 } else { 19 }];
+        let kit = &kit[..kit.len().min(bag.slots.len() - protected)];
+        for (n, code) in counts.iter_mut().zip(SUPPLIES) {
+            *n = Some(if item == Item::GiveItems && kit.contains(&code) {
+                10
+            } else {
+                0
+            });
+        }
+    }
+    bag.edit_supplies(hero, &counts)
+}
+
+impl Session {
+    fn refresh_equipment(&mut self) {
+        let debug = &mut self.debug;
+        debug.inventory.clear();
+        debug.inventory_unlimited = false;
+        let Some(world) = self.campaign.world_mut() else {
+            return;
+        };
+        debug.kurenai.coop = world.partner.is_some();
+        if !debug.kurenai.coop {
+            debug.kurenai.player = 0
+        }
+        let Ok((hero, c)) = current(world, debug) else {
+            return;
+        };
+        debug.kurenai.hero = hero as usize;
+        let mask = unlocked_abilities(hero, 0x1fff);
+        debug.kurenai.skills = c.abilities & mask == mask;
+        debug.armor = c.status & 1 != 0;
+        for (id, code) in SUPPLIES.into_iter().enumerate() {
+            if allows(hero, code) {
+                debug.inventory.push(InventorySlot {
+                    id,
+                    name: Source::Kurenai.item_names()[code as usize],
+                    count: c.inventory.count(BASE + i16::from(code)),
+                });
+            }
+        }
+    }
+
+    fn apply_practice(&mut self, restore_counts: bool) {
+        let Some(world) = self.campaign.world_mut() else {
+            return;
+        };
+        let debug = &self.debug;
+        let saved = self.settings.experiment;
+        world.mission.practice = Options {
+            god_mode: debug.god_mode,
+            stealth: debug.stealth,
+            sight_percent: debug.sight_percent,
+            keep_active: if debug.kurenai.seeded {
+                debug.kurenai.keep_active
+            } else {
+                self.settings.keep_enemies_active
+            },
+        };
+        for (hero, c) in players(world) {
+            let counts = saved
+                .kurenai_items(hero)
+                .filter(|_| !self.randomizer.active());
+            if restore_counts
+                && let Some(counts) = &counts
+                && let Err(error) = c.inventory.edit_supplies(hero, counts)
+            {
+                self.notice = Some(error);
+                c.inventory.hold_supplies(None);
+                continue;
+            }
+            c.inventory
+                .hold_supplies(counts.as_ref().filter(|_| !saved.reduce_item_counts));
+        }
+    }
+
+    pub(super) fn sync_practice(&mut self, restored: bool) {
+        if self.multiplayer.active() {
+            return;
+        }
+        let generation = self.campaign.generation;
+        let fresh = self.debug.kurenai.generation != Some(generation);
+        let Some(world) = self.campaign.world_mut() else {
+            self.debug.kurenai = Default::default();
+            self.debug.inventory.clear();
+            self.debug.sight_percent = self.settings.sight_percent;
+            return;
+        };
+        if fresh {
+            let saved = self.settings.experiment;
+            let debug = &mut self.debug;
+            debug.kurenai = Default::default();
+            debug.kurenai.generation = Some(generation);
+            let seeded = self.randomizer.active();
+            debug.kurenai.seeded = seeded;
+            debug.god_mode = !seeded && saved.remember && saved.god_mode;
+            debug.stealth = !seeded && saved.remember && saved.stealth;
+            debug.sight_percent = if seeded {
+                100
+            } else {
+                self.settings.sight_percent
+            };
+            debug.click_kill = false;
+            debug.click_teleport = false;
+            if !seeded {
+                saved.restore_tools(debug);
+            }
+            for (i, (_, c)) in players(world).enumerate() {
+                debug.kurenai.initial_armor[i] = c.status & 1 != 0;
+                debug.kurenai.initial_skills[i] = c.abilities;
+                if saved.remember && !restored && !seeded {
+                    c.status = (c.status & !1) | u16::from(saved.armor);
+                }
+            }
+        }
+        if fresh || restored {
+            self.apply_practice(fresh && !restored);
+        }
+        if fresh || restored || self.panel.open {
+            self.refresh_equipment();
+        }
+    }
+
+    pub(super) fn practice_edit(&mut self, edit: &Edit) -> Result<bool> {
+        use Item::*;
+        let (item, delta, reset) = match *edit {
+            Edit::Change(item, d) => (item, d, false),
+            Edit::Reset(item) => (item, 0, true),
+            _ => return Ok(false),
+        };
+        if !matches!(
+            item,
+            RememberExperiment
+                | RememberItems
+                | ReduceItemCounts
+                | GodMode
+                | Stealth
+                | Armor
+                | Inventory(_)
+                | GiveItems
+                | ClearItems
+                | KurenaiPlayer
+                | KurenaiHealth
+                | KurenaiSkills
+                | KeepEnemiesActive
+                | SightDistance
+                | ClickTeleport
+                | ClickKill
+        ) {
+            return Ok(false);
+        }
+        if self.multiplayer.active() {
+            return Err("Practice controls are disabled in network rooms.".into());
+        }
+        self.sync_practice(false);
+        self.refresh_equipment();
+        let previous = self.settings.experiment;
+        let seeded = self.randomizer.active();
+        if seeded && matches!(item, RememberExperiment | RememberItems | ReduceItemCounts) {
+            return Err("End the seeded run before changing remembered practice settings.".into());
+        }
+        match item {
+            RememberExperiment | RememberItems | ReduceItemCounts => {
+                if reset {
+                    item.reset_setting(&mut self.settings);
+                } else {
+                    item.change_setting(&mut self.settings, delta);
+                }
+            }
+            KeepEnemiesActive if seeded => {
+                self.debug.kurenai.keep_active = !reset && !self.debug.kurenai.keep_active;
+            }
+            KeepEnemiesActive => {
+                self.settings.keep_enemies_active = !reset && !self.settings.keep_enemies_active
+            }
+            SightDistance => {
+                self.debug.sight_percent = if reset {
+                    100
+                } else {
+                    (i32::from(self.debug.sight_percent) + delta * 25).clamp(0, 400) as u16
+                };
+                if !seeded {
+                    self.settings.sight_percent = self.debug.sight_percent;
+                }
+            }
+            ClickTeleport | ClickKill => {
+                if reset {
+                    self.cancel_pick();
+                } else {
+                    self.arm_pick(item)?;
+                }
+            }
+            GodMode => self.debug.god_mode = !reset && !self.debug.god_mode,
+            Stealth => self.debug.stealth = !reset && !self.debug.stealth,
+            _ => {
+                let world = self
+                    .campaign
+                    .world_mut()
+                    .ok_or("Start a local mission to edit the player.")?;
+                let player = self.debug.kurenai.player;
+                match item {
+                    KurenaiPlayer => {
+                        self.debug.kurenai.player =
+                            usize::from(!reset && self.debug.kurenai.coop && player == 0)
+                    }
+                    KurenaiHealth => {
+                        if !reset {
+                            world.refill_health(player)?;
+                        }
+                    }
+                    KurenaiSkills => {
+                        let (hero, c) = current(world, &self.debug)?;
+                        c.abilities = if reset || self.debug.kurenai.skills {
+                            self.debug.kurenai.initial_skills[player]
+                        } else {
+                            unlocked_abilities(hero, 0x1fff)
+                        };
+                    }
+                    Armor => {
+                        let (_, c) = current(world, &self.debug)?;
+                        let enabled = if reset {
+                            self.debug.kurenai.initial_armor[player]
+                        } else {
+                            !self.debug.armor
+                        };
+                        c.status = (c.status & !1) | u16::from(enabled);
+                    }
+                    Inventory(_) | GiveItems | ClearItems => {
+                        if !reset {
+                            equipment(world, &self.debug, item, delta)?;
+                        }
+                    }
+                    _ => unreachable!(),
+                }
+            }
+        }
+        self.refresh_equipment();
+        if !seeded {
+            self.settings
+                .experiment
+                .capture(Runtime::Kurenai, &mut self.debug, item, reset);
+        }
+        let saved = self.settings.experiment;
+        let restore = matches!(item, RememberItems | ReduceItemCounts)
+            && saved.remember_items
+            && !saved.reduce_item_counts;
+        self.apply_practice(restore);
+        if restore {
+            self.refresh_equipment();
+        }
+        if !seeded && (previous != saved || matches!(item, KeepEnemiesActive | SightDistance)) {
+            self.store.write(&self.settings)?;
+        }
+        Ok(true)
+    }
+}
+
+#[cfg(test)]
+#[path = "practice_tests.rs"]
+mod tests;

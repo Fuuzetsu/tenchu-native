@@ -21,7 +21,25 @@ pub struct InventorySlot {
     pub count: u8,
 }
 
+#[derive(Default)]
+pub struct KurenaiPractice {
+    pub seeded: bool,
+    pub keep_active: bool,
+    pub player: usize,
+    pub hero: usize,
+    pub coop: bool,
+    pub skills: bool,
+    pub pending: [tenchu_kurenai::practice::Counts; 2],
+    #[cfg(not(target_arch = "wasm32"))]
+    pub generation: Option<u64>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub initial_armor: [bool; 2],
+    #[cfg(not(target_arch = "wasm32"))]
+    pub initial_skills: [u32; 2],
+}
+
 pub struct Debug {
+    pub kurenai: KurenaiPractice,
     pub tenchu2_difficulty: tenchu_core::ai::Difficulty,
     pub tenchu2_english_cinematics: bool,
     pub state_slot: u8,
@@ -118,6 +136,7 @@ impl Default for Debug {
             actors_edited: false,
             click_teleport: false,
             click_kill: false,
+            kurenai: Default::default(),
             god_mode: false,
             stealth: false,
             inventory: Vec::new(),

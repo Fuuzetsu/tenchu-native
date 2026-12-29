@@ -5,6 +5,13 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s local **F1 → Experiment** controls can change guard awareness
+  and activation, protect the players and provide separate practice
+  supplies in co-op. Network games keep the standard rules.
+
+- Kurenai’s concealment cyclone now plays its looping effect and stops
+  when the object expires. Clashes and magic attacks show their flashes.
+
 - Kurenai missions apply depth blur past the active camera’s focus
   distance. Each co-op view follows its own camera.
 

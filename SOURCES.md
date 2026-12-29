@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai startup card check (2026-12-30)
+
+`src/process/startup.c`, `src/save/{load_menu,menu_requests,message_display}.c`
+and `include/memory_card_menu.h` in tenchu-kurenai-decomp 8ba3a03 govern
+the scene 10 check, card status polling and messages before the company
+logo. Japanese SLPS-25384 supplies the nine MEMCARDJ.BIN sheets. PC
+campaigns use a named native file. A missing file is an empty slot, an
+inaccessible path is unavailable and data damage is reported on load.
+Continuing after a skipped slot suspends automatic writes until an
+explicit successful operation. PS2 card formatting, cluster allocation
+and physical card I/O timing have no direct native counterpart.
+
 ## Kurenai sight inspection (2026-12-30)
 
 tenchu-kurenai-decomp 8ba3a03 src/character/{enemy_visibility,

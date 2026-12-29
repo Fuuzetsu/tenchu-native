@@ -150,6 +150,7 @@ pub enum Action {
 }
 
 enum State {
+    Startup(card::Card, Fade),
     Title(Box<Title>),
     Options(Options, Choice),
     Players(Players),
@@ -165,6 +166,13 @@ pub struct Menu {
 }
 
 impl Menu {
+    pub fn startup() -> Self {
+        Self {
+            request: Request::default(),
+            state: State::Startup(card::Card::new(card::Operation::Startup), Fade::default()),
+        }
+    }
+
     pub fn title(resume: bool) -> Self {
         Self {
             request: Request::default(),
@@ -233,6 +241,7 @@ impl Menu {
 
     pub fn screen(&self) -> Screen {
         match self.state {
+            State::Startup(..) => Screen::Startup,
             State::Title(_) => Screen::Title,
             State::Players(_) => Screen::Players,
             State::Options(..) => Screen::Options,
@@ -246,6 +255,7 @@ impl Menu {
 
     pub fn fade(&self) -> &Fade {
         match &self.state {
+            State::Startup(_, fade) => fade,
             State::Title(page) => &page.fade,
             State::Players(page) => &page.fade,
             State::Options(page, _) => &page.fade,
@@ -267,6 +277,7 @@ impl Menu {
         let mut out = Vec::new();
         if art.screen == self.screen() {
             match &self.state {
+                State::Startup(card, _) => card.draw(&mut out, art),
                 State::Title(page) => page.draw(&mut out, save, art),
                 State::Players(page) => page.draw(&mut out, art),
                 State::Options(page, _) => page.draw(&mut out, save, art),
@@ -287,6 +298,11 @@ impl Menu {
             return Err("Missing Kurenai selector art".into());
         }
         match &mut self.state {
+            State::Startup(card, _) => {
+                if card.tick(tick) {
+                    *self = Self::title(false);
+                }
+            }
             State::Title(page) => {
                 if let Some(choice) = page.tick(tick) {
                     match choice {
@@ -321,7 +337,11 @@ impl Menu {
                 if let Some(outcome) = page.tick(tick) {
                     match outcome {
                         Outcome::Save | Outcome::Load => {
-                            page.card = Some(card::Card::new(outcome == Outcome::Save));
+                            page.card = Some(card::Card::new(if outcome == Outcome::Save {
+                                card::Operation::Save
+                            } else {
+                                card::Operation::Load
+                            }));
                         }
                         _ => {
                             let tutorial =

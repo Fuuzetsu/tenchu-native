@@ -4,7 +4,10 @@ use crate::{
     storage,
 };
 use chrono::{Datelike, Local, Timelike};
-use std::{cell::RefCell, path::PathBuf};
+use std::{
+    cell::{Cell, RefCell},
+    path::PathBuf,
+};
 use tenchu_assets::Result;
 use tenchu_kurenai::{
     menu::{CardReply, CardRequest, Menu},
@@ -18,6 +21,7 @@ enum Slot {
 
 pub struct Storage {
     slot: Slot,
+    suspend_auto_save: Cell<bool>,
 }
 
 impl Storage {
@@ -28,6 +32,7 @@ impl Storage {
     pub fn at(path: PathBuf) -> Self {
         Self {
             slot: Slot::File(path),
+            suspend_auto_save: Cell::new(false),
         }
     }
 
@@ -35,6 +40,7 @@ impl Storage {
     pub fn volatile() -> Self {
         Self {
             slot: Slot::Volatile(RefCell::default()),
+            suspend_auto_save: Cell::new(false),
         }
     }
 
@@ -59,29 +65,64 @@ impl Storage {
         self.read_slot().map_err(|(_, error)| error)
     }
 
-    /// Service the options dialog after Menu::tick. A quick launch or
-    /// unavailable campaign has no active slot. Keep the previous profile on
-    /// every load failure, and never overwrite a damaged card image.
+    /// Direct launches, including an F1 launch during startup, need the
+    /// profile before the dialog finishes. A failed read is handled by
+    /// the startup dialog, or by a later manual load in a direct launch.
+    pub fn initial(&self) -> Save {
+        match self.read_slot() {
+            Ok(save) => save.unwrap_or_default(),
+            Err(_) => {
+                self.suspend_auto_save.set(true);
+                Save::default()
+            }
+        }
+    }
+
+    /// Service the startup or options dialog after Menu::tick. Only an
+    /// explicit retry, load or save may resume writes to a skipped slot.
     pub fn service_card(&self, menu: &mut Menu, save: &mut Save, available: bool) {
         let Some(request) = menu.card_request() else {
             return;
         };
-        let reply = if available {
-            self.card_operation(request, save)
-        } else {
-            CardReply::Unavailable
-        };
+        if !available {
+            menu.card_reply(CardReply::Unavailable);
+            return;
+        }
+        let reply = self.card_operation(request, save);
+        if reply == CardReply::Complete {
+            self.suspend_auto_save.set(false);
+        } else if request != CardRequest::Poll
+            && menu.screen() == tenchu_assets::kurenai::menu::Screen::Startup
+        {
+            match reply {
+                CardReply::Empty => self.suspend_auto_save.set(false),
+                CardReply::Damaged | CardReply::Unavailable | CardReply::Failed => {
+                    self.suspend_auto_save.set(true)
+                }
+                _ => (),
+            }
+        }
         menu.card_reply(reply);
     }
 
     fn card_operation(&self, request: CardRequest, save: &mut Save) -> CardReply {
+        // MemCardCheck(1) keeps polling while the error prompt is visible.
+        // A slot need only be accessible, not decodable, for this operation.
+        #[cfg(not(target_arch = "wasm32"))]
+        if let (CardRequest::Poll, Slot::File(path)) = (request, &self.slot) {
+            return match std::fs::File::open(path).and_then(|file| file.metadata()) {
+                Ok(metadata) if metadata.is_file() => CardReply::Present,
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => CardReply::Empty,
+                _ => CardReply::Unavailable,
+            };
+        }
         let profile = match self.read_slot() {
             Ok(profile) => profile,
             Err((reply, _)) => return reply,
         };
         match request {
-            CardRequest::Check if profile.is_some() => CardReply::Present,
-            CardRequest::Check => CardReply::Empty,
+            CardRequest::Check | CardRequest::Poll if profile.is_some() => CardReply::Present,
+            CardRequest::Check | CardRequest::Poll => CardReply::Empty,
             CardRequest::Load => {
                 if let Some(loaded) = profile {
                     *save = loaded;
@@ -105,7 +146,7 @@ impl Storage {
         save: &mut Save,
         tables: &tenchu_assets::kurenai::save::Tables,
     ) -> Result<bool> {
-        if !save.settings.auto_save {
+        if !save.settings.auto_save || self.suspend_auto_save.get() {
             return Ok(false);
         }
         save.game.check_gallery(tables);

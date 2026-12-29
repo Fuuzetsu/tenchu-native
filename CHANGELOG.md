@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai checks campaign storage before the company logo and offers
+  recovery when the save is missing or unreadable. Skipping a damaged
+  save protects that file from automatic writes.
+
 - In Kurenai, **F1 → Overlays** can show guard sight bounds, preview
   standing or sneaking and explain blocked views for either player.
 

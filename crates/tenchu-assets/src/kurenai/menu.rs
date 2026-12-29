@@ -18,6 +18,7 @@ pub use round::RoundGraphics;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Screen {
+    Startup,
     Title,
     Options,
     Players,
@@ -155,10 +156,12 @@ impl<S: ReadAt> Assets<S> {
         const RESULTS: &str = "ARC/RESULTS.BIN";
         match screen {
             Screen::Title => art.read(self, GRAPHICS, 0x2b5ee0)?,
-            Screen::Options => {
-                art.read(self, "ARC/OPTION.BIN", 0x2b8940)?;
-                // Scene 10 is resident alongside the options. Its nine
-                // texture sheets occupy the extra texture buffers.
+            Screen::Startup | Screen::Options => {
+                if screen == Screen::Options {
+                    art.read(self, "ARC/OPTION.BIN", 0x2b8940)?;
+                }
+                // Scene 10 also runs over the options. Its nine texture
+                // sheets occupy the extra texture buffers.
                 let mapping = art.mapping;
                 art.read(self, "ARC/MEMCARDJ.BIN", 0x2b7d10)?;
                 art.mapping = mapping;

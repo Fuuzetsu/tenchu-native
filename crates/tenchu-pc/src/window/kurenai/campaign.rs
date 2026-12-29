@@ -69,6 +69,7 @@ pub(super) struct Campaign {
     backup: Option<Box<Save>>,
     pub(super) coop: bool,
     process: Process,
+    company_pending: bool,
     movie: Option<Sequence>,
     playhouse: Option<Box<Playhouse>>,
     pub disconnected: bool,
@@ -109,7 +110,7 @@ impl Campaign {
         quick: Option<(u8, u8)>,
         coop: bool,
     ) -> Result<Self> {
-        let save = storage.load()?.unwrap_or_default();
+        let save = storage.initial();
         let mut game = Self {
             tables: assets.save_tables()?,
             inputs: assets.input_tables()?,
@@ -120,7 +121,8 @@ impl Campaign {
             backup: quick.map(|_| Box::new(save.clone())),
             coop,
             save,
-            process: Process::Menu(Box::new(Menu::title(false))),
+            process: Process::Menu(Box::new(Menu::startup())),
+            company_pending: false,
             art: None,
             movie: None,
             playhouse: None,
@@ -265,7 +267,11 @@ impl Campaign {
     }
 
     pub fn intro(&mut self) {
-        self.play_movie(Part::Company);
+        if self.process.page() == Some(Page::Startup) {
+            self.company_pending = true;
+        } else {
+            self.play_movie(Part::Company);
+        }
     }
 
     fn play_movie(&mut self, part: Part) {
@@ -608,6 +614,7 @@ impl Campaign {
             Process::Menu(menu) => {
                 let last = &self.save.settings;
                 let volume = (last.effects_volume, last.music_volume, last.surround);
+                let startup = menu.screen() == Page::Startup;
                 let action = menu.tick(&mut Tick {
                     save: &mut self.save,
                     tables: &self.tables,
@@ -620,6 +627,12 @@ impl Campaign {
                 })?;
                 self.storage
                     .service_card(menu, &mut self.save, self.backup.is_none());
+                if startup
+                    && menu.screen() == Page::Title
+                    && std::mem::take(&mut self.company_pending)
+                {
+                    self.play_movie(Part::Company);
+                }
                 let s = &self.save.settings;
                 if volume != (s.effects_volume, s.music_volume, s.surround) {
                     self.configure_audio();
@@ -763,6 +776,10 @@ impl Campaign {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "startup_tests.rs"]
+mod startup_tests;
 
 #[cfg(test)]
 mod tests {

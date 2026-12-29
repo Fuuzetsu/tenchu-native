@@ -112,6 +112,12 @@ item at the end. Other inventory stays separate. Either player can find
 the Beniya spy in episode 16. The encounter waits until player one is
 free to enter a story scene.
 
+Both players share a defeat. On Easy, player one can press Circle to
+continue. Player two rejoins near player one, and the team incurs a
+single continue penalty. On Normal and Hard, defeat opens Game Over.
+Each hero can still use their own substitution item after a combat death.
+Falling into a pit bypasses that item.
+
 Training, Survival and Boss Practice are single-player.
 
 ## Network co-op

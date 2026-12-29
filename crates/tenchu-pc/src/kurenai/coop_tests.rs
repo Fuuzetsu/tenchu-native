@@ -440,3 +440,147 @@ fn kurenai_disc_coop_shared_route_item() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_pitfall_continue() {
+    use tenchu_kurenai::{game::Screen, input::CIRCLE, world::ActorEdit};
+    let mut w = load(5, false);
+    w.mission.difficulty = 0;
+    let idle = Port::default();
+    for _ in 0..12 {
+        step(&mut w, &idle);
+    }
+    w.edit_actor(1, ActorEdit::Move(Vec3::new(6750., -1599., -4650.)))
+        .unwrap();
+    let p = w.partner.as_mut().unwrap();
+    assert!(p.player.actor.inventory.add(10036, 1));
+    for _ in 0..210 {
+        step(&mut w, &idle);
+        if w.mission.game.prompt_alpha >= 128. {
+            break;
+        }
+    }
+    let p = w.partner.as_ref().unwrap();
+    assert!(p.player.actor.pitfall);
+    assert_eq!(p.player.actor.alive_check(), 3);
+    assert!(w.mission.combat.players[1].is_none());
+    assert_eq!(w.mission.game.screen, Screen::Continue);
+    assert_eq!(w.mission.game.prompt_alpha, 128.);
+    let host = w.player.actor.position;
+    let mut confirm = Port::default();
+    confirm.update(Pad {
+        buttons: CIRCLE,
+        ..Default::default()
+    });
+    step(&mut w, &confirm);
+    assert_eq!(w.mission.game.step, 2);
+    w.tick_coop([&confirm, &idle], [Control::default(); 2], &mut || 7)
+        .unwrap();
+    assert_eq!(w.mission.game.step, 50);
+    for _ in 0..120 {
+        step(&mut w, &idle);
+        if !w.mission.game.timer_stopped {
+            break;
+        }
+    }
+    assert_eq!(w.mission.game.screen, Screen::Playing);
+    assert!(!w.mission.game.timer_stopped);
+    assert_eq!(w.mission.score.continues, 1);
+    assert_eq!(w.player.actor.position, host);
+    let p = w.partner.as_ref().unwrap();
+    assert!(!p.player.actor.pitfall);
+    assert_eq!(p.player.actor.inventory.count(10036), 1);
+    assert_eq!(p.player.actor.alive_check(), 1);
+    assert_eq!(p.player_life.current, p.player.actor.maximum_life);
+    assert!(p.player.actor.position.distance(host) < 150.);
+    assert_eq!(w.mission.combat.players.map(|p| p.unwrap().id), [0, 1]);
+    assert!(w.mission.combat.poses.contains_key(&1));
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_defeat_and_revival() {
+    use tenchu_kurenai::game::Screen;
+    let idle = Port::default();
+    for medicine in [false, true] {
+        let mut w = load(0, false);
+        for _ in 0..12 {
+            step(&mut w, &idle);
+        }
+        let c = &mut w.partner.as_mut().unwrap().player.actor;
+        if medicine {
+            assert!(c.inventory.add(10036, 1));
+        }
+        c.life = 0.;
+        c.change_action(0x20);
+        let mut substituting = false;
+        for _ in 0..660 {
+            step(&mut w, &idle);
+            let c = &w.partner.as_ref().unwrap().player.actor;
+            substituting |= c.action == 0x65;
+            if w.mission.game.screen == Screen::GameOver || (substituting && c.action == 1) {
+                break;
+            }
+        }
+        let c = &w.partner.as_ref().unwrap().player.actor;
+        assert_eq!(w.mission.score.continues, 0);
+        assert_eq!(c.inventory.count(10036), 0);
+        assert_eq!(w.player.actor.alive_check(), 1);
+        if medicine {
+            assert!(substituting);
+            assert_eq!(c.action, 1, "substitution step {}", c.step);
+            assert_eq!(c.life, c.maximum_life);
+            assert_eq!(w.mission.combat.players.map(|p| p.unwrap().id), [0, 1]);
+            assert_eq!(c.alive_check(), 1);
+            assert!(!w.mission.game.timer_stopped);
+            assert_eq!(w.mission.game.screen, Screen::Playing);
+        } else {
+            assert_eq!(w.mission.game.screen, Screen::GameOver);
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_simultaneous_defeat() {
+    use tenchu_kurenai::{game::Screen, input::CIRCLE};
+    let mut w = load(0, false);
+    let idle = Port::default();
+    for _ in 0..12 {
+        step(&mut w, &idle);
+    }
+    w.mission.difficulty = 0;
+    for c in [
+        &mut w.player.actor,
+        &mut w.partner.as_mut().unwrap().player.actor,
+    ] {
+        c.life = 0.;
+        c.change_action(0x20);
+    }
+    for _ in 0..500 {
+        step(&mut w, &idle);
+        if w.mission.game.prompt_alpha >= 128. {
+            break;
+        }
+    }
+    assert_eq!(w.mission.game.screen, Screen::Continue);
+    assert_eq!(w.mission.game.prompt_alpha, 128.);
+    let mut confirm = Port::default();
+    confirm.update(Pad {
+        buttons: CIRCLE,
+        ..Default::default()
+    });
+    w.tick_coop([&confirm, &idle], [Control::default(); 2], &mut || 7)
+        .unwrap();
+    for _ in 0..125 {
+        step(&mut w, &idle);
+    }
+    assert!(w.gameplay());
+    assert_eq!(w.mission.score.continues, 1);
+    for c in [&w.player.actor, &w.partner.as_ref().unwrap().player.actor] {
+        assert_eq!(c.life, c.maximum_life);
+        assert_eq!(c.alive_check(), 1);
+    }
+    assert_eq!(w.mission.combat.players.map(|p| p.unwrap().id), [0, 1]);
+}

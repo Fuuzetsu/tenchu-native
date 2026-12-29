@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Either Kurenai co-op player can now trigger Continue or Game Over.
+  Continuing on Easy brings both players back together.
+
 - Choose local Kurenai Story co-op from F6 or the Quick button on
   touchscreen devices. The campaign uses the usual save slot.
 

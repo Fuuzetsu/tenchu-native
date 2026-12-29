@@ -226,6 +226,18 @@ impl Mission {
         }
     }
 
+    pub(crate) fn prepare_continue(&mut self, player: &mut Player) -> Warp {
+        self.end_poison(&mut player.actor);
+        if self.game.cutscene_status & 4 == 0 {
+            player.actor.action_flags &= !0x40000;
+        }
+        if player.actor.death_cause == 1 {
+            Warp::Continue
+        } else {
+            Warp::Direct
+        }
+    }
+
     fn restore_checkpoints(&mut self, data: &Resources, player: &mut Player) -> Result<()> {
         self.score.continues = self.score.continues.wrapping_add(1);
         self.game.requests.push(Request::ClearBattleEffects);
@@ -235,20 +247,13 @@ impl Mission {
             if !slot.active {
                 continue;
             }
-            if !battle || i == 0 {
-                self.end_poison(&mut player.actor);
-            }
             if i == 0 {
-                if !battle {
-                    player.actor.action_flags &= !0x40000;
-                }
-                let kind = if player.actor.death_cause == 1 {
-                    Warp::Continue
-                } else {
-                    Warp::Direct
-                };
+                let kind = self.prepare_continue(player);
                 player.warp(data, self, slot.point, kind)?;
             } else {
+                if !battle {
+                    self.end_poison(&mut player.actor);
+                }
                 self.game.requests.push(Request::WarpBoss {
                     actor: slot.actor,
                     point: slot.point,
@@ -267,13 +272,24 @@ impl Mission {
         player: &mut Player,
         port: &Port,
     ) -> Result<()> {
+        self.tick_team_control(stage, data, player, port, false)
+    }
+
+    pub(crate) fn tick_team_control(
+        &mut self,
+        stage: &Stage,
+        data: &Resources,
+        player: &mut Player,
+        port: &Port,
+        partner_dead: bool,
+    ) -> Result<()> {
         if self.game.continuing {
             return self.continue_task(data, player, port.digital.pressed);
         }
         if matches!(self.game.screen, Screen::Leaving(_)) {
             return Ok(());
         }
-        let dead = player.actor.alive_check() > 1;
+        let dead = partner_dead || player.actor.alive_check() > 1;
         if dead {
             if self.in_cutscene || self.game.paused {
                 return Ok(());

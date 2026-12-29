@@ -340,7 +340,7 @@ impl Partner {
         stage: &Stage,
         lead: &Player,
         scene: bool,
-        warp: bool,
+        warp: Option<Warp>,
     ) -> Result<()> {
         if scene {
             if self.visible {
@@ -349,12 +349,13 @@ impl Partner {
             }
             return Ok(());
         }
-        if self.visible && !warp {
+        if self.visible && warp.is_none() {
             return Ok(());
         }
         let point = alongside(stage, lead, self.player.actor.body_radius);
         self.selected(m, |p, m| {
-            p.player.warp(&p.data, m, point, Warp::Neutral)?;
+            p.player
+                .warp(&p.data, m, point, warp.unwrap_or(Warp::Neutral))?;
             p.player.actor.enter_hit_list(&mut m.combat, true);
             p.player.actor.update_contact(&mut m.combat, true);
             p.player.store_pose(&p.data, m);

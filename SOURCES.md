@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai co-op defeat and continuation (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/game/{control,continue}.c and
+src/character/{warp_checks,warp,item_use_magic,item_use_substitution}.c.
+The disc checks one character. The native cooperative mode applies
+Player_AliveCheck to both active characters before episode control and
+retains the original single decision, controller zero, penalty and set
+of boss checkpoints. A successful continue runs the poison and warp logic
+for each hero. The second spawn uses the existing co-op placement next
+to the lead even if the lead's coordinates are unchanged.
+
 ## Kurenai frame water (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03

@@ -12,7 +12,7 @@ use crate::{
     input::Port,
     items::Rack,
     mission::{GameMode, Mission},
-    player::{Control, Player, Resources},
+    player::{Control, Player, Resources, Warp},
     projection::Projection,
     streaming::Streaming,
     tutorial::{self, Tutorial},
@@ -374,7 +374,7 @@ impl World {
                 {
                     let scene = m.game.cutscene_status & 1 != 0
                         || story.as_ref().is_some_and(|s| s.cast.player.active);
-                    p.sync(m, stage, player, scene, false)?;
+                    p.sync(m, stage, player, scene, None)?;
                     if p.visible {
                         let begin = m.hit_events.len();
                         p.tick_actor(
@@ -404,9 +404,15 @@ impl World {
             }
         }
         let before_story = player.actor.position;
+        let continues = m.score.continues;
         if *phase != Phase::Player && stage.episode < 21 {
-            m.tick_episode(player, roster, data, stage, *show_hud, camera.scripted())?;
-            m.tick_story_control(stage, data, player, port)?;
+            let partner_dead = partner
+                .as_deref()
+                .is_some_and(|p| p.visible && p.player.actor.alive_check() > 1);
+            if !partner_dead {
+                m.tick_episode(player, roster, data, stage, *show_hud, camera.scripted())?;
+            }
+            m.tick_team_control(stage, data, player, port, partner_dead)?;
             m.story_requests(data, player, partner.as_deref(), roster)?;
         } else if *phase == Phase::Running
             && let Some(round) = round
@@ -454,11 +460,24 @@ impl World {
                 *show_hud = tutorial.show_hud();
             }
             m.game.record_position(stage, player);
+            // The lead can already be standing on the continue point.
+            let resumed = continues != m.score.continues;
             if let Some(p) = partner.as_deref_mut()
                 && !paused
-                && before_story != player.actor.position
+                && (resumed || before_story != player.actor.position)
             {
-                p.sync(m, stage, player, m.game.cutscene_status & 1 != 0, true)?;
+                let warp = if resumed {
+                    p.selected(m, |p, m| m.prepare_continue(&mut p.player))
+                } else {
+                    Warp::Neutral
+                };
+                p.sync(
+                    m,
+                    stage,
+                    player,
+                    m.game.cutscene_status & 1 != 0,
+                    Some(warp),
+                )?;
             }
             display.wind.region(player.actor.position);
             objects.cut = story.as_ref().map_or(0, |s| s.director.playback.cut);

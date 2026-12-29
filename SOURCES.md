@@ -1,5 +1,21 @@
 # Source provenance
 
+## Kurenai guard and light damage actions (2026-12-29)
+
+Ported from the supplied `tenchu-kurenai-decomp` at `8ba3a03`,
+`src/character/{action_tables,player_main,player_item_deflection,enemy_damage_guard,
+enemy_damage_normal,enemy_damage_init,enemy_damage_helpers,enemy_status_entry,
+enemy_damage_effects,enemy_sound,enemy_selector_data,sequence_events}.c`.
+The player task now receives mission state and samples the gameplay timer
+at the random draws, including voice variants and cut sounds. The
+Japanese disc supplies both voice tables and the 23 sound groups.
+Uninitialized vectors reused by the original effect code are recorded as
+absent until a trace can establish their values. Effects, audio and other
+tasks' reactions are requests. The direct fixtures for both heroes check
+seven reactions through their return to neutral, including movement,
+motion end, life loss and the number of RNG calls. Heavy damage, death,
+other status actions and game-wide task scheduling remain separate work.
+
 ## Kurenai contact damage dispatch (2026-12-29)
 
 Adapted from the user's `tenchu-kurenai-decomp` at `8ba3a03`,

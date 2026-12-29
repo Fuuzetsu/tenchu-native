@@ -74,6 +74,7 @@ impl Character {
         object.stage_position = self.stage_position;
         object.radius = self.radius;
         object.life = self.life;
+        object.chase_exempt = self.chase_exempt;
         object.flags = self.flags;
         object.yaw = self.rotation.y;
         object.priority = self.priority(player);

@@ -2,7 +2,7 @@
 use crate::{
     Assets, Stage,
     character::Character,
-    combat::{Combat, weapon::Weapons},
+    combat::weapon::Weapons,
     input::{CommandHistory, Controls, L1, PlayerInput, Port, R2, Restrictions},
     math::{sin_cos, wrap},
     motion::Model,
@@ -31,8 +31,10 @@ mod crawl;
 mod hanging;
 mod jump;
 mod locomotion;
+mod reaction;
 mod sequence;
 mod skills;
+mod sound;
 pub use skills::{Effect, unlocked_abilities};
 
 pub struct Resources {
@@ -41,6 +43,7 @@ pub struct Resources {
     pub jumps: [Jump; 13],
     pub weapons: [Weapon; 38],
     pub rates: EnemyRates,
+    pub sounds: [[u16; 4]; 23],
     rigs: BTreeMap<u16, Rig>,
     banks: BTreeMap<u16, Bank>,
 }
@@ -81,6 +84,7 @@ impl Resources {
             jumps: assets.jumps()?,
             weapons: assets.weapons()?,
             rates: assets.enemy_rates()?,
+            sounds: assets.enemy_sounds()?,
             tables,
             rigs,
             banks,
@@ -405,10 +409,12 @@ impl Player {
         stage: &Stage,
         port: &Port,
         control: Control,
-        combat: &mut Combat,
+        mission: &mut crate::mission::Mission,
+        timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         self.actor.control_type = control.port;
-        self.actor.read_contact(combat, control.port == 0);
+        self.actor
+            .read_contact(&mut mission.combat, control.port == 0);
         self.events.clear();
         self.effects.clear();
         self.whistle_requested = false;
@@ -431,9 +437,20 @@ impl Player {
         if self.offset_prohibition > 0 {
             self.offset_prohibition -= 1;
         }
-        if !crawling && self.actor.action_flags & 0x200 == 0 {
+        if !crawling
+            && self.actor.action_flags & 0x200 == 0
+            && !mission.damage_hit(
+                &mut self.actor,
+                &self.model,
+                stage,
+                self.input.buttons.held,
+                &data.rates,
+                timer,
+            )
+        {
             self.command_check(data, port, control);
         }
+        let combat = &mut mission.combat;
         match self.actor.action {
             0 => self.guard(data, stage, control)?,
             1 => self.neutral(data, stage, control, combat)?,
@@ -451,6 +468,8 @@ impl Player {
             0x1a => self.hanging(data, stage)?,
             0x1b => self.drop_ledge(data)?,
             0x1c => self.attached(data, control)?,
+            0x1d..=0x1f | 0x31 | 0x3c | 0x48 | 0x49 => self.guard_hit(data, mission)?,
+            0x24 | 0x28 => self.light_damage(data, mission, timer)?,
             0x32 => self.jump_attack(data)?,
             0x33..=0x37 => self.melee(data, control, combat)?,
             0x38 => self.conceal(data)?,
@@ -462,7 +481,7 @@ impl Player {
             action => return Err(format!("Unimplemented Kurenai player action {action:#x}")),
         }
         if !crawling {
-            self.sequence(data, combat)?;
+            self.sequence(data, mission, timer)?;
         }
         let motion = self.actor.motion;
         if self.model.tick(data.clip(motion)?, false) {
@@ -476,7 +495,7 @@ impl Player {
             }
         }
         self.set_world_position(data);
-        self.actor.player_bodies(combat, control.port);
+        self.actor.player_bodies(&mut mission.combat, control.port);
         if self.actor.action_flags2 & 0x800 != 0 {
             self.model.set_direction(self.actor.rotation);
         }
@@ -500,7 +519,8 @@ impl Player {
             self.model.finish_pose(true);
         }
         self.weapons.finish_action(&mut self.actor, &mut self.model);
-        self.actor.update_contact(combat, control.port == 0);
+        self.actor
+            .update_contact(&mut mission.combat, control.port == 0);
         self.weapons.update(&self.model, &data.weapons);
         if crawling {
             if self.actor.action_flags & 0x40000 == 0 {

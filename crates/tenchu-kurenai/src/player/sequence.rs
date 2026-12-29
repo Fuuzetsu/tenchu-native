@@ -1,5 +1,5 @@
 use super::{Player, Resources};
-use crate::{combat::Combat, math::wrap};
+use crate::{math::wrap, mission::Mission};
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 use tenchu_assets::{Result, kurenai::sequence::Event};
 
@@ -16,7 +16,12 @@ const DIRECTIONS: [f32; 8] = [
 const GUARD: [u64; 5] = [1 << 47, 1 << 48, 1 << 21, 1 << 46, 1 << 51];
 
 impl Player {
-    pub(super) fn sequence(&mut self, data: &Resources, combat: &mut Combat) -> Result<()> {
+    pub(super) fn sequence(
+        &mut self,
+        data: &Resources,
+        mission: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
         let c = &mut self.actor;
         let clip = data.clip(c.motion)?;
         for command in self.model.commands(clip, &mut c.action_flags2) {
@@ -31,7 +36,7 @@ impl Player {
                     self.motion_event = (self.motion_event | set) & !clear
                 }
                 Event::AttackOn(attack) => {
-                    c.attack_on(attack, combat, self.weapons.primary.kind)?;
+                    c.attack_on(attack, &mut mission.combat, self.weapons.primary.kind)?;
                     self.weapons.attach(c);
                     self.events.push(command.event);
                 }
@@ -71,6 +76,31 @@ impl Player {
                         c.action_flags2 |= 0x400000000;
                     } else {
                         c.action_flags2 &= !0x400000000;
+                    }
+                    self.events.push(command.event);
+                }
+                Event::Voice(_)
+                | Event::VoiceExt(..)
+                | Event::CutSound(_)
+                | Event::EnemySound(..) => {
+                    let sound = match command.event {
+                        Event::Voice(id) => mission.voice_sound(c, data, id as usize, None, timer),
+                        Event::VoiceExt(id, index) => {
+                            mission.voice_sound(c, data, id as usize, Some(index as usize), timer)
+                        }
+                        Event::CutSound(id) => {
+                            let index = (mission.random.draw(timer()) & 3) as usize;
+                            data.sounds.get(id as usize).map(|row| row[index])
+                        }
+                        Event::EnemySound(id, index) => data
+                            .sounds
+                            .get(id as usize)
+                            .and_then(|row| row.get(index as usize))
+                            .copied(),
+                        _ => unreachable!(),
+                    };
+                    if let Some(sound) = sound {
+                        self.sounds.push(sound);
                     }
                     self.events.push(command.event);
                 }

@@ -61,6 +61,13 @@ pub enum HitEvent {
         position: Vec3,
         angles: Vec3,
     },
+    Noise {
+        position: Vec3,
+        range_squared: f32,
+        kind: i16,
+        difficulty: i16,
+    },
+    Injured(usize),
     Sound(usize, u16),
     BearDamage(usize, usize),
 }
@@ -87,7 +94,7 @@ impl Character {
 }
 
 impl Mission {
-    pub(super) fn actor_response(&mut self, id: usize, response: ActorResponse) {
+    pub(crate) fn actor_response(&mut self, id: usize, response: ActorResponse) {
         self.hit_events.push(HitEvent::Actor(id, response));
     }
 
@@ -246,6 +253,17 @@ impl Mission {
 }
 
 impl Mission {
+    pub(crate) fn injured(&mut self, c: &mut Character) {
+        if c.control_type != 0 && !c.chase_exempt && c.life >= 1.0 {
+            if c.behavior_state < 12 {
+                c.behavior_state = 12;
+                c.behavior_step = 0;
+                c.item_evasion_cooldown = 0;
+            }
+            self.hit_events.push(HitEvent::Injured(c.id));
+        }
+    }
+
     pub fn poison(
         &mut self,
         c: &mut Character,

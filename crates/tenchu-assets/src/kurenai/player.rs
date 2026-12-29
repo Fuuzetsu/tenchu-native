@@ -39,6 +39,7 @@ pub struct PlayerDefinition {
     pub radius: f32,
     pub bottom: f32,
     pub life: f32,
+    pub voices: Option<[[u16; 4]; 33]>,
     pub run: f32,
     pub walk: f32,
     pub backpedal: f32,
@@ -118,6 +119,7 @@ impl<S: ReadAt> Assets<S> {
             radius: float(data, 36)?,
             bottom: float(data, 40)?,
             life: float(data, 44)?,
+            voices: self.voices(self.pointer(address + 32)?)?,
             run: float(data, 48)?,
             walk: float(data, 52)?,
             backpedal: float(data, 56)?,
@@ -223,5 +225,36 @@ impl<S: ReadAt> Assets<S> {
             episode: self.rates(0x34c890)?,
             level: self.rates(0x34ca70)?,
         })
+    }
+}
+
+impl<S: ReadAt> Assets<S> {
+    fn sound_group(&self, address: usize) -> Result<[u16; 4]> {
+        let row = self.table(address, 8)?;
+        Ok([
+            u16_le(row, 0)?,
+            u16_le(row, 2)?,
+            u16_le(row, 4)?,
+            u16_le(row, 6)?,
+        ])
+    }
+
+    fn voices(&self, address: usize) -> Result<Option<[[u16; 4]; 33]>> {
+        if address == 0 {
+            return Ok(None);
+        }
+        let mut voices = [[0; 4]; 33];
+        for (index, voice) in voices.iter_mut().enumerate() {
+            *voice = self.sound_group(address + index * 8)?;
+        }
+        Ok(Some(voices))
+    }
+
+    pub fn enemy_sounds(&self) -> Result<[[u16; 4]; 23]> {
+        let mut table = [[0; 4]; 23];
+        for (index, group) in table.iter_mut().enumerate() {
+            *group = self.sound_group(self.pointer(0x344b90 + index * 4)?)?;
+        }
+        Ok(table)
     }
 }

@@ -161,7 +161,10 @@ impl Player {
                     0..=5 => m
                         .hit_events
                         .push(HitEvent::Xray([2, 1, 5, 3, 7, 6][technique as usize])),
-                    14..=19 => self.events.push(Event::Neate(30)),
+                    14..=19 => {
+                        m.negate(c, 30);
+                        self.events.push(Event::Neate(30));
+                    }
                     7..=9 | 11..=13 | 21..=23 | 25..=27 => {
                         let group = match technique {
                             7..=9 => 6 + (technique - 7) * 2,

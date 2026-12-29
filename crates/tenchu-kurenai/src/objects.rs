@@ -331,7 +331,7 @@ impl Objects {
             partner,
             status,
             mask,
-            paused: m.game.paused,
+            paused: m.game.paused || m.game.player_pauses != 0,
         };
         self.mask = mask;
         if let Some(spy) = &mut self.spy {

@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai stealth pauses and sword effects (2026-12-30)
+
+The priority order and active groups follow `src/task/{dispatch,lifecycle}.c`
+and task creation in `src/{game,stage,hud,camera,character,item,survival}`.
+Used `src/character/{pause,stealth_pause,stealth_presentation,player_negate,
+player_stealth_bonus,player_stealth_event,sequence_events,stealth_cut,
+stealth_plate,stealth_cut_sprite}.c`, `src/math/rotation.c` and
+`src/menu/sprite.c` for the death cue, pause acquisition and release,
+negative and zoom blur controls, command dispatch, RNG, timed cues, sprite
+coordinates and held-button skip. The negative and blur framebuffer
+operations remain at the host boundary. A Japanese disc fixture snapshots
+a hit-induced pause, then compares timeout and held-button release.
+
 ## Kurenai kaiden HUD (2026-12-30)
 
 Compared tenchu-kurenai-decomp 8ba3a03 src/character/player_item_pickup.c,

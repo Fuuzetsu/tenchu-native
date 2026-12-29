@@ -184,7 +184,7 @@ impl Camera {
     ) -> Result<()> {
         self.update_script((player, roster), data, stage, m, timer)?;
         m.quake.tick(&mut m.random, timer);
-        if m.game.event_active {
+        if m.game.event_active || m.game.player_pauses != 0 {
             return Ok(());
         }
         if player.quake_requests != 0 {

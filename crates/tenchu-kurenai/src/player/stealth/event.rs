@@ -50,6 +50,7 @@ impl Roster {
         }
         match event.step {
             0 => {
+                m.stealth.presentation.blur = 64;
                 m.hit_events.push(HitEvent::StealthBlur(64));
                 event.initial_life = player.actor.life;
                 event.step = 1;
@@ -79,6 +80,7 @@ impl Roster {
             _ => (),
         }
         if event.step == 2 {
+            m.stealth.presentation.blur = 0;
             m.hit_events.push(HitEvent::StealthBlur(0));
             m.hit_events.push(HitEvent::KillTechCamera(0));
             event.step = 3;
@@ -92,6 +94,7 @@ impl Roster {
                 return Ok(());
             }
         }
+        m.stealth.presentation.blur = 0;
         m.game.timer_stopped = false;
         m.game.shift_locks = m.game.shift_locks.saturating_sub(1);
         m.hit_events.push(HitEvent::StealthBlur(0));

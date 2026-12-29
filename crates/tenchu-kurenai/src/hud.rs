@@ -124,6 +124,9 @@ impl Hud {
         roster: &Roster,
         projection: &Projection,
     ) -> Vec<Quad> {
+        if m.stealth.hide_hud() {
+            return Vec::new();
+        }
         self.quads_with_lock(&m.lock_gauge, player, roster, projection)
     }
 

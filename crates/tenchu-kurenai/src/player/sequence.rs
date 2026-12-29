@@ -76,6 +76,22 @@ impl Player {
                     mission.boss_hit(c.id, &self.model, kind, bone);
                     self.events.push(command.event);
                 }
+                Event::Neate(frames) => {
+                    mission.negate(c, frames);
+                    self.events.push(command.event);
+                }
+                Event::PauseTrim(frames) | Event::StealthPause(frames) => {
+                    mission.stealth_pause(frames, matches!(command.event, Event::PauseTrim(_)));
+                    self.events.push(command.event);
+                }
+                Event::CutEnemy(side, frames) => {
+                    mission.cut_enemy(side, frames, timer);
+                    self.events.push(command.event);
+                }
+                Event::SwordSlash(kind) => {
+                    mission.sword_slash(kind);
+                    self.events.push(command.event);
+                }
                 Event::Technique(technique) => {
                     mission.stealth.technique(technique, c.definition);
                     self.events.push(command.event);

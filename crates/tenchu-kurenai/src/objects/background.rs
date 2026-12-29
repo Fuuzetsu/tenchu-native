@@ -101,7 +101,7 @@ impl Objects {
         lights: &[Light],
         m: &mut Mission,
     ) {
-        if m.game.paused {
+        if m.game.paused || m.game.player_pauses != 0 {
             return;
         }
         if let Some(torches) = &mut self.torches {

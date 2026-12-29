@@ -320,6 +320,9 @@ impl Roster {
     ) -> Result<()> {
         for i in (0..self.order.len()).rev() {
             let slot = self.order[i];
+            if m.game.player_pauses != 0 {
+                break;
+            }
             if m.game.event_active != (m.game.event_slot == Some(slot)) {
                 continue;
             }

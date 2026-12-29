@@ -98,17 +98,29 @@ pub fn prompts_for(world: &World, data: &Messages, index: usize) -> Vec<Quad> {
     let mut out = Vec::new();
     let m = &world.mission;
     let g = &m.game;
-    if !g.event_active {
-        if index == 0 {
-            m.stealth.draw_stealth(0, g.paused, &mut out);
-        } else if let Some(p) = world.partner.as_deref() {
-            p.stealth.draw_stealth(1, g.paused, &mut out);
-        }
+    let stealth = match index {
+        0 => Some(&m.stealth),
+        1 => world.partner.as_deref().map(|p| &p.stealth),
+        _ => None,
+    }
+    .filter(|_| !g.event_active);
+    if let Some(s) = stealth {
+        s.draw_stealth(m.episode, index, g.paused, &mut out);
     }
     if let Some(tutorial) = &world.tutorial {
         out.extend_from_slice(tutorial.quads());
-        return out;
+    } else {
+        game_messages(world, data, &mut out);
     }
+    if let Some(s) = stealth {
+        s.draw_cuts(m.episode, index, &mut out);
+    }
+    out
+}
+
+fn game_messages(world: &World, data: &Messages, out: &mut Vec<Quad>) {
+    let m = &world.mission;
+    let g = &m.game;
     let mut draw = |page, s: Sprite, alpha| out.push(sprite(page, s, s.pos, tint(alpha)));
     match g.screen {
         Screen::Continue => {
@@ -156,7 +168,6 @@ pub fn prompts_for(world: &World, data: &Messages, index: usize) -> Vec<Quad> {
         }
         _ => (),
     }
-    out
 }
 
 fn pause_label(s: Sprite, alpha: u8) -> Quad {

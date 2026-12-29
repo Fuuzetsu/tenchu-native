@@ -233,7 +233,7 @@ impl Partner {
     }
 
     pub fn hud_quads(&self, roster: &Roster, projection: &Projection) -> Vec<Quad> {
-        if self.visible {
+        if self.visible && !self.stealth.hide_hud() {
             self.hud
                 .quads_with_lock(&self.lock_gauge, &self.player, roster, projection)
         } else {
@@ -291,7 +291,6 @@ impl Partner {
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         self.selected(m, |p, m| {
-            roster.tick_stealth_event(&p.data, &p.player, m, false)?;
             p.hud
                 .tick_items(m, &mut p.player, &p.data.items, show, port.repeat)?;
             m.lock_gauge.tick(roster);

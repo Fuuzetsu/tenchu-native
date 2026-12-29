@@ -235,6 +235,7 @@ impl Tutorial {
             self.status &= !TRANSITION;
             self.state = 0;
             tick.m.particles.kill_practice_blood();
+            tick.hud.scrolls.kill();
             tick.m.items.delete_timer = 10;
             tick.m.selection.acquired.clear();
             tick.hud.reset_enemies();

@@ -226,7 +226,9 @@ impl World {
                 p.quake.eye = Some(p.camera.view().eye);
             }
             if *phase != Phase::Player {
-                display.wind.tick(&mut m.random, timer);
+                if m.game.player_pauses == 0 {
+                    display.wind.tick(&mut m.random, timer);
+                }
                 m.combat.contacts(m.game.flags);
             }
             match phase {
@@ -265,25 +267,34 @@ impl World {
                 Phase::Running => (),
             }
             if *phase != Phase::Player && !m.game.event_active {
-                roster.tick_stealth_event(data, player, m, false)?;
-                m.stealth.tick_names(port, control.pad.mapping);
+                if m.game.player_pauses == 0 {
+                    roster.tick_stealth_event(data, player, m, false)?;
+                    if let Some(p) = partner.as_deref_mut() {
+                        p.selected(m, |p, m| {
+                            roster.tick_stealth_event(&p.data, &p.player, m, false)
+                        })?;
+                    }
+                }
+                m.stealth.tick_early(&mut m.game, port, control.pad.mapping);
                 if let Some(p) = partner.as_deref_mut() {
                     p.stealth
-                        .tick_names(second_port, second_control.pad.mapping);
+                        .tick_early(&mut m.game, second_port, second_control.pad.mapping);
                 }
-                display
-                    .hud
-                    .tick_items(m, player, &data.items, *show_hud, port.repeat)?;
-                m.lock_gauge.tick(roster);
-                if let Some(tutorial) = tutorial {
-                    tutorial.sensor(m);
-                }
-                display.hud.tick(m, *show_hud, timer);
-                if let Some(p) = partner.as_deref_mut() {
-                    p.tick_hud(m, roster, *show_hud, second_port, timer)?;
-                }
-                if let Some(sky) = &display.environment.sky {
-                    display.sky.tick(sky);
+                if m.game.player_pauses == 0 {
+                    display
+                        .hud
+                        .tick_items(m, player, &data.items, *show_hud, port.repeat)?;
+                    m.lock_gauge.tick(roster);
+                    if let Some(tutorial) = tutorial {
+                        tutorial.sensor(m);
+                    }
+                    display.hud.tick(m, *show_hud, timer);
+                    if let Some(p) = partner.as_deref_mut() {
+                        p.tick_hud(m, roster, *show_hud, second_port, timer)?;
+                    }
+                    if let Some(sky) = &display.environment.sky {
+                        display.sky.tick(sky);
+                    }
                 }
                 if let Some(story) = story {
                     let read = story.director.phase == crate::cutscene::Phase::ReadSound;
@@ -299,17 +310,19 @@ impl World {
                         display.hud.reset_enemies();
                     }
                 }
-                if let Some(p) = partner
-                    .as_deref_mut()
-                    .filter(|p| p.data.definition.hero == Hero::Rin)
-                {
-                    p.selected(m, |p, m| {
-                        roster.init_semimaru(&p.data, m, &mut |_| true)?;
-                        roster.tick_semimaru(&p.data, stage, &mut p.player, m, timer)
-                    })?;
-                } else {
-                    roster.init_semimaru(data, m, &mut |_| true)?;
-                    roster.tick_semimaru(data, stage, player, m, timer)?;
+                if m.game.player_pauses == 0 {
+                    if let Some(p) = partner
+                        .as_deref_mut()
+                        .filter(|p| p.data.definition.hero == Hero::Rin)
+                    {
+                        p.selected(m, |p, m| {
+                            roster.init_semimaru(&p.data, m, &mut |_| true)?;
+                            roster.tick_semimaru(&p.data, stage, &mut p.player, m, timer)
+                        })?;
+                    } else {
+                        roster.init_semimaru(data, m, &mut |_| true)?;
+                        roster.tick_semimaru(data, stage, player, m, timer)?;
+                    }
                 }
                 let first = m.hit_events.len();
                 control.view = camera.view();
@@ -322,7 +335,7 @@ impl World {
                     && story.cast.player.active
                 {
                     story.cast.tick_player(player, data, &story.director, m)?;
-                } else {
+                } else if m.game.player_pauses == 0 {
                     player.tick_actor(data, stage, port, control, m, timer)?;
                     if m.game.cutscene_status & 1 != 0
                         && let Some(story) = story
@@ -337,7 +350,9 @@ impl World {
                 {
                     display.hud.scrolls.refresh();
                 }
-                if let Some(p) = partner.as_deref_mut() {
+                if m.game.player_pauses == 0
+                    && let Some(p) = partner.as_deref_mut()
+                {
                     let scene = m.game.cutscene_status & 1 != 0
                         || story.as_ref().is_some_and(|s| s.cast.player.active);
                     p.sync(m, stage, player, scene, false)?;
@@ -361,6 +376,11 @@ impl World {
                 }
                 if let Some(story) = story {
                     story.cast.tick_members(player, &story.director, m)?;
+                }
+                // Priority 150 inserts a new Negate before the older game controller.
+                m.stealth.tick_negate(&mut m.game, player, roster);
+                if let Some(p) = partner.as_deref_mut() {
+                    p.stealth.tick_negate(&mut m.game, &p.player, roster);
                 }
             }
         }
@@ -439,22 +459,24 @@ impl World {
             objects.background(stage, roster, player.actor.position, &display.lights, m);
         }
         if !paused {
-            if *phase != Phase::Player {
+            if m.game.player_pauses == 0
+                && !m.game.event_active
+                && *phase == Phase::Running
+                && let Some(round) = round
+            {
+                round.tick_product(m, port, camera.scripted());
+            }
+            if *phase != Phase::Player && m.game.player_pauses == 0 {
                 if !m.game.event_active {
                     roster.tick_master(data, m, &player.actor)?;
                 }
                 roster.tick_all(data, stage, player, partner.as_deref_mut(), m, timer)?;
             }
-            if !m.game.event_active {
+            if !m.game.event_active && m.game.player_pauses == 0 {
                 player.check_bow(data)?;
                 if let Some(p) = partner.as_deref_mut().filter(|p| p.visible) {
                     p.player.check_bow(&p.data)?;
                     p.player.weapons.update(&p.player.model, &p.data.weapons);
-                }
-                if *phase == Phase::Running
-                    && let Some(round) = round
-                {
-                    round.tick_product(m, port, camera.scripted());
                 }
                 m.tick_swarms(timer);
                 for actor in roster.actors_mut().chain(std::iter::once(&mut *player)) {
@@ -493,11 +515,22 @@ impl World {
                     })?;
                 }
             }
-            if !m.game.event_active {
+            if !m.game.event_active && m.game.player_pauses == 0 {
                 for actor in roster.actors_mut().chain(std::iter::once(&mut *player)) {
                     actor.update_cord();
                 }
                 m.tick_area_hits(&player.actor, false);
+            }
+            if !m.game.event_active {
+                m.tick_assassinations();
+                if let Some(p) = partner.as_deref_mut() {
+                    p.selected(m, |_, m| m.tick_assassinations());
+                }
+                if m.game.player_pauses == 0 || !m.hit_events.is_empty() {
+                    m.emit_particles();
+                }
+            }
+            if !m.game.event_active && m.game.player_pauses == 0 {
                 let projection = story
                     .as_ref()
                     .and_then(Story::projection)
@@ -511,7 +544,6 @@ impl World {
                         .scrolls
                         .tick(m, &p.data.effects, p.player.actor.kaiden_points, timer);
                 }
-                m.emit_particles();
                 m.tick_particles(stage, data, projection, timer);
                 if *phase == Phase::Running {
                     m.tick_stealth_indicator(player, data, stage, *show_hud);
@@ -523,6 +555,13 @@ impl World {
                             m.tick_stealth_indicator(&p.player, &p.data, stage, *show_hud)
                         });
                     }
+                }
+            }
+            if !m.game.event_active {
+                m.stealth.tick_cuts(&mut m.game, port, control.pad.mapping);
+                if let Some(p) = partner.as_deref_mut() {
+                    p.stealth
+                        .tick_cuts(&mut m.game, second_port, second_control.pad.mapping);
                 }
             }
             *phase = match phase {
@@ -560,7 +599,7 @@ impl World {
         } = self;
         let partner = partner.as_deref_mut();
         let paused = m.game.paused;
-        m.tick_clash_flash(paused, false);
+        m.tick_clash_flash(paused || m.game.player_pauses != 0, false);
         if !paused {
             display.fog.advance();
         }

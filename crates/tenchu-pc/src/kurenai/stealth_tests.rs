@@ -285,7 +285,18 @@ fn kurenai_disc_stealth_single() {
             let mut done = false;
             let mut victim_motions = Vec::new();
             let mut camera = tenchu_kurenai::camera::Camera::new(&p, &data.camera);
+            // The motion fixtures count actor ticks. Let group 3 finish any
+            // intervening pauses before dispatching another actor tick.
             for tick in 1..=600 {
+                for _ in 0..180 {
+                    if m.game.player_pauses == 0 {
+                        break;
+                    }
+                    m.stealth.tick_early(&mut m.game, &port, Default::default());
+                    m.stealth.tick_negate(&mut m.game, &p, &roster);
+                    m.stealth.tick_cuts(&mut m.game, &port, Default::default());
+                }
+                assert_eq!(m.game.player_pauses, 0);
                 m.hit_events.clear();
                 m.combat.contacts(0);
                 roster.tick_stealth_event(&data, &p, &mut m, false).unwrap();
@@ -724,4 +735,67 @@ fn kurenai_disc_stealth_atlases() {
         assert_eq!(textures.iter().filter(|t| t.slot == 7).count(), 1);
         assert_eq!(textures.iter().filter(|t| t.slot == 8).count(), 1);
     }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_stealth_impact_pauses_actors_and_round_trips() -> tenchu_assets::Result<()> {
+    use crate::rewind::Recorder;
+    use tenchu_kurenai::{
+        audio::Event,
+        game::Request,
+        input::{CIRCLE, Port},
+        items::Rack,
+        world::World,
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut mission = Mission::new(0, 1);
+    mission.mode = GameMode::Direct;
+    let mut world = World::load(
+        &assets,
+        Hero::Rin,
+        0,
+        mission,
+        0,
+        &Rack::from_save([-1; 100]),
+    )?;
+    let mut port = Port::default();
+    let tick = |w: &mut World, port: &Port| w.tick(port, Default::default(), &mut || 0);
+    for _ in 0..5 {
+        tick(&mut world, &port)?;
+    }
+    world.mission.stealth_effects = 1;
+    tick(&mut world, &port)?;
+    assert!(
+        world
+            .mission
+            .game
+            .requests
+            .contains(&Request::Audio(Event::Sound(0x14)))
+    );
+    assert_eq!(world.mission.game.player_pauses, 0);
+    tick(&mut world, &port)?;
+    assert_eq!(world.mission.game.player_pauses, 1);
+    let frames = |w: &World| (w.player.model.frame, w.mission.stage_ticks);
+    let before = frames(&world);
+    let mut checkpoint = Recorder::default();
+    world.capture(&mut checkpoint)?;
+    let state = checkpoint.finish()?;
+    for _ in 0..30 {
+        tick(&mut world, &port)?;
+        assert_eq!(frames(&world), before);
+    }
+    tick(&mut world, &port)?;
+    assert_eq!(world.mission.game.player_pauses, 0);
+    assert!(!world.mission.game.timer_stopped);
+    world.restore(state.decode()?)?;
+    assert_eq!(world.mission.game.player_pauses, 1);
+    port.digital.held = CIRCLE;
+    tick(&mut world, &port)?;
+    assert_eq!(world.mission.game.player_pauses, 0);
+    assert_eq!(world.mission.stage_ticks, before.1);
+    tick(&mut world, &port)?;
+    assert_eq!(world.mission.stage_ticks, before.1 + 1);
+    Ok(())
 }

@@ -11,7 +11,7 @@ fn fixed(v: f32) -> f32 {
     (v * 16.).trunc() / 16.
 }
 
-fn project(p: Vec3) -> Option<[f32; 2]> {
+pub(crate) fn project(p: Vec3) -> Option<[f32; 2]> {
     if !(1..=0x489c4000).contains(&(p.z as i32)) {
         return None;
     }

@@ -119,6 +119,7 @@ impl Camera {
         }
         let actor = |id| roster.actor(Some(id), player);
         if !m.game.event_active
+            && m.game.player_pauses == 0
             && let Some((id, action)) = self.technique_driver
             && (m.game.cutscene_status & 1 != 0
                 || actor(id).is_none_or(|p| p.actor.action != action))

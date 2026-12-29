@@ -52,13 +52,11 @@ impl Name {
             _ => &[-128, 0, 128],
         };
         let vertical = self.row > 160;
-        let (s, c) = if vertical {
-            FRAC_PI_2.sin_cos()
+        let (origin, angle) = if vertical {
+            ([436., 112.], FRAC_PI_2)
         } else {
-            (0., 1.)
+            ([256., 168.], 0.)
         };
-        let [cx, cy] = if vertical { [436., 112.] } else { [256., 168.] };
-        let fixed = |v: f32| (v * 16.) as i32 as f32 / 16.;
         for (i, edge) in edges.windows(2).enumerate() {
             let [l, r] = [f32::from(edge[0]), f32::from(edge[1])];
             // The five-part row has a 66-pixel final segment sampling 64 texels.
@@ -76,12 +74,7 @@ impl Name {
                 [128; 4],
                 Blend::AlphaTest(self.threshold[i].max(0) as u8),
             );
-            q.xy = q.xy.map(|[x, y]| {
-                [
-                    fixed(1792. + (c * x - s * y) + cx) - 1792.,
-                    fixed(1936. + (s * x + c * y) / 2. + cy) - 1936.,
-                ]
-            });
+            super::transform(&mut q, origin, angle);
             out.push(q);
         }
     }

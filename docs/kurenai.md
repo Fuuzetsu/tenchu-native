@@ -1,0 +1,96 @@
+# Tenchu Kurenai on desktop
+
+This work in progress reads the Japanese PlayStation 2 release **SLPS-25384**.
+The game logic, disc readers and renderer run in Rust. Bring your own ISO.
+No BIOS or extracted game files are needed.
+
+## Starting a session
+
+Drop the ISO onto Tenchu Native, choose it in the desktop disc picker, or run
+the following commands with the path to your image. After the first launch
+you can switch games from the title screen with Left and Right.
+
+```sh
+tenchu-native verify "Tenchu Kurenai.iso"
+tenchu-native play-kurenai "Tenchu Kurenai.iso"
+```
+
+For a first look at gameplay, use **F6** to choose an episode, layout,
+difficulty and number of players. Quick launches use a temporary copy of
+the campaign. Return to the title screen to resume the original save.
+For example, this starts episode 3 with the first enemy layout.
+
+```sh
+tenchu-native play-kurenai "Tenchu Kurenai.iso" --episode 3 --layout 1
+```
+
+Episode numbers are internal story indices from 0 to 17. Branching
+episodes can share a mission number. Layouts run from 1 to 3.
+The menus, voices and subtitles come from the Japanese disc.
+
+## Controls
+
+Use **F1 → General → Controls** to change bindings. In the Japanese menus,
+Circle confirms and Cross goes back. The PC tools have a separate
+confirm button preference.
+
+| Action or PS2 button | Default keyboard |
+| --- | --- |
+| Left stick | W A S D |
+| Walk | Hold left Alt while moving |
+| Directional buttons and inventory | Arrow keys |
+| Circle, Cross | Shift, Space |
+| Square, Triangle | J, E |
+| L1, R1 | Q, K |
+| L2, R2 | Z, C |
+| Start, Select | P, M or Tab |
+
+Press Start during a mission for the in-game pause menu. Hold L1 when
+entering training to use Rin. In the gallery, hold L2 when opening a
+scene to see the hero's armor after obtaining it.
+
+## Local co-op
+
+Select two players in F6 or append one of these options when starting the game.
+
+| Option | Player one | Player two |
+| --- | --- | --- |
+| `--coop` | Keyboard | First controller |
+| `--two-pads` | First controller | Second controller |
+
+Rin and Ayame play the same mission with separate cameras and HUDs.
+Player one handles the menus and story progression. Story scenes use
+one shared view. Training, Survival and Boss Practice are single-player.
+
+## Desktop tools and saves
+
+| Key | Function |
+| --- | --- |
+| F1 | Settings, bindings, campaign files and diagnostics |
+| F2 | Toggle free camera. Drag to look, use WASD and E or Q to fly |
+| F3, F4 | Pause or resume the simulation, advance one tick |
+| F6 | Quick launch, retry or return to title |
+| F8 | Compare original graphics |
+| F9, F10 | Save a screenshot, toggle photo mode |
+| F11, F12 | Save or load the selected state slot |
+| Ctrl+F12 | Start or stop rewind preview |
+
+Each campaign has its own Kurenai save file and five mid-mission state
+slots. Select a slot under **F1 → Simulation**. Loading pauses the game.
+Press F3 to resume. Regular campaign saves and savestates are separate.
+
+Set a nonzero history length under **F1 → Simulation** before using rewind.
+The timeline lets you seek, review either direction or export a clip.
+Resuming at an earlier tick replaces the later history. Imported clips
+resume in practice mode. Recordings contain game data and should be kept
+private.
+
+## Current verification limits
+
+Disc fixtures exercise stage loading, combat, both protagonists, story
+and gallery scenes, training, extra modes, progression and co-op.
+These checks do not establish a complete ordinary playthrough. Visual
+effects, event timing and audio can still differ from the PS2. Host
+timer samples cannot reproduce the exact hardware RNG sequence.
+The native core also builds for WebAssembly. The desktop player is
+the current Kurenai frontend.

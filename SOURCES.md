@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai ground departure timing (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{movement_main,collision_floor_dispatch,collision_player_floor,
+collision_enemy_floor,player_rolling,fall,collision_fall,attachment_hold}.c`.
+Losing the ground during a fixed fall changes the next field's floor
+dispatch. A Rin roll fixture on the Japanese disc crosses the edge of
+BOH group 192 in stage 3. Two positions distinguish an early grab from
+a later valid contact with the sloping lip of group 190.
+
 ## Kurenai split-area SMP animation clocks (2026-12-30)
 
 In the supplied 8ba3a030 sources, `src/stage/{background_stream,background_display}.c`

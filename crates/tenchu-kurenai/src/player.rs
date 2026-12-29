@@ -1037,7 +1037,10 @@ impl Player {
             self.actor.action_flags |= 1;
             self.actor.position += self.actor.movement;
         } else {
-            if self.actor.action_flags & 0x80000044 == 4 {
+            // Player_FloorHitCheck dispatches once. Losing footing on the
+            // ground starts the airborne probes on the following field.
+            let floor_mode = self.actor.action_flags & 0x80000044;
+            if floor_mode == 4 {
                 self.actor.ceiling_height = self.model.world_bounds[0].y;
             }
             self.actor.move_to_floor(
@@ -1045,10 +1048,10 @@ impl Player {
                 mission.total_count.wrapping_add(placement as u32),
                 Some((&mut self.model, mission, &mut self.camera_action)),
             );
-            if self.actor.action_flags & 0x80000044 == 4 {
-                self.air_floor(data, stage, control)?;
-            } else if self.actor.action_flags & 0x44 == 0x44 {
-                self.actor.hanging_floor(stage, &self.model);
+            match floor_mode {
+                4 => self.air_floor(data, stage, control)?,
+                0x44 => self.actor.hanging_floor(stage, &self.model),
+                _ => (),
             }
             self.actor.position = self.actor.stage_position - self.actor.body_offset;
         }

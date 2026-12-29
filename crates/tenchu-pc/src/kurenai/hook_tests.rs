@@ -204,3 +204,49 @@ fn kurenai_disc_hook_under_eave() {
         }
     });
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_roll_across_roof_gap() {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(7).unwrap();
+    let data = Resources::load(&assets, Hero::Rin).unwrap();
+    // Roll off group 192 towards the sloped lip of group 190. At x=7275
+    // the lip only intersects the probe on the field that loses footing.
+    for (x, catch) in [(7275., false), (7250., true)] {
+        let start = Start {
+            position: [x, -1635., -2947.],
+            yaw: std::f32::consts::PI,
+        };
+        let mut p = Player::new(&data, start).unwrap();
+        let mut m = Mission::new(7, 1);
+        m.register_player(&mut p.actor);
+        let port = Port::default();
+        let control = Control::default();
+        let mut tick = |p: &mut Player| {
+            p.tick(&data, &stage, &port, control, &mut m, &mut || 0)
+                .unwrap();
+        };
+        tick(&mut p);
+        tick(&mut p);
+        p.actor.change_action(0x0f);
+        for _ in 0..21 {
+            tick(&mut p);
+        }
+        assert_eq!(p.actor.action_flags & 4, 0);
+        let y = p.actor.position.y;
+        tick(&mut p);
+        assert_eq!((p.actor.action, p.actor.action_flags & 0x44), (0x0f, 4));
+        assert_eq!(p.actor.position.y, y);
+        tick(&mut p);
+        assert_eq!(p.actor.position.y, y + 7.);
+        tick(&mut p);
+        if catch {
+            assert_eq!((p.actor.action, p.actor.step), (0x1a, 0));
+            assert!((p.actor.ledge.anchor.z + 2675.).abs() < 0.01);
+        } else {
+            assert_eq!((p.actor.action, p.actor.step), (0x0f, 1));
+        }
+    }
+}

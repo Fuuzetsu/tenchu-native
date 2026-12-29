@@ -78,7 +78,9 @@ impl Listener {
             if self.surround {
                 ((v * 2.) as i32 as u16) >> 1
             } else {
-                v.abs() as u16
+                // Loop attenuation continues below zero. The EE masks
+                // the absolute value to 16 bits after integer conversion.
+                v.abs() as u32 as u16
             }
         })
     }

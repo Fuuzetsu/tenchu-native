@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai distant loop gain (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/sound/{spatial_initialize,
+spatial_update}.c. ProLogicLoopInit and ProLogicLoopMain retain signed
+attenuation beyond ordinary audible range. The Japanese SLPS_253.84
+instructions at 0x16a320, 0x16a374, 0x16a6f8 and 0x16a74c keep the low
+16 bits after converting the absolute channel gains to integers.
+A fixed camera and moving listener exercise that wrap with the Japanese
+channel 1 item loop, comparing the initial cue and next field of PCM.
+
 The co-op checkpoint uses P2's permanent costume archive throughout
 the temporary model change from tenchu-kurenai-decomp 8ba3a03
 src/character/{item_use_magic,item_disguise_models,status_time}.c. Restore the

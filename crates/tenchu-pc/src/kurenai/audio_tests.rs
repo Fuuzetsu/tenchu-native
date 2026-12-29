@@ -945,6 +945,69 @@ fn kurenai_disc_item_loops_around_pause() -> tenchu_assets::Result<()> {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_distant_loop_gain() -> tenchu_assets::Result<()> {
+    use glam::Vec3;
+    use tenchu_assets::kurenai::player::Hero;
+    use tenchu_kurenai::{
+        audio::{Audio, Event},
+        items::Rack,
+        mission::{HitEvent, Mission},
+        world::World,
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut w = World::load(
+        &assets,
+        Hero::Rin,
+        0,
+        Mission::new(0, 1),
+        0,
+        &Rack::from_save([-1; 100]),
+    )?;
+    w.mission.game.requests.clear();
+    // Keep the loop at the camera's left and change only the listener
+    // distance. The signed attenuation differs by exactly 0x10000.
+    let position = w
+        .projection()
+        .view
+        .inverse()
+        .transform_point3(Vec3::NEG_X * 1024.)
+        .round();
+    let mut record = |distance| -> tenchu_assets::Result<_> {
+        let mut audio = Audio::load(&assets)?;
+        audio.begin_world(&assets, &w)?;
+        audio.event(
+            &assets,
+            Event::Ambient(false),
+            &mut w.mission.random,
+            &mut || 0,
+        )?;
+        w.player.actor.position = position + Vec3::X * distance - Vec3::Y * w.player.actor.height;
+        w.mission.hit_events.clear();
+        w.mission.hit_events.push(HitEvent::LoopSound {
+            item: 0x10001,
+            channel: 1,
+            position,
+        });
+        audio.world(&assets, &mut w, &mut || 0)?;
+        let initial = audio.tick(&assets, false)?;
+        w.mission.hit_events.clear();
+        audio.world(&assets, &mut w, &mut || 0)?;
+        Ok([initial, audio.tick(&assets, false)?])
+    };
+    let near = record(2808.)?;
+    let far = record(11000.)?;
+    for (index, (a, b)) in near.iter().zip(&far).enumerate() {
+        assert!(a.iter().any(|&frame| frame != [0; 2]));
+        for (left, right) in a.iter().zip(b) {
+            assert_eq!(left, right, "item loop field {index}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_loop_arbitration() -> tenchu_assets::Result<()> {
     use tenchu_assets::kurenai::player::Hero;
     use tenchu_kurenai::{

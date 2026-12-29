@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai stage 4 spear trap (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/game/selection.c maps
+episodes 9 and 10 to stage 4. src/item/{manager,create,initialize,main,
+trap_lance,trap_lance_move,hit_registration,lifecycle}.c specify the
+slot, attack sequence, hit registration, pause, reset and shadow.
+Use SLPS-25384 at 0x3776a0 for the six vectors and distances, and the
+item table and WeaponTable for the legacy mesh and bounding corners.
+src/model/{legacy_initialize,legacy_matrix}.c and src/math/orientation.c
+supply the transformed corners and embedded shaft direction.
+
+In co-op either hero in the narrow region can fire the one shared trap.
+Both must leave the wider region for it to arm. Each view uses its own
+player position for the model request and flat shadow test.
+
 ## Kurenai cutscene narration and black boards (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/cutscene/{startup,

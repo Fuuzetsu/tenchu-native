@@ -39,6 +39,21 @@ impl Draw<'_> {
         }
     }
 
+    fn spear_shadow(&mut self, corners: [Vec3; 4], alpha: f32) {
+        let mut positions = [glam::Vec4::ZERO; 4];
+        for (position, p) in positions.iter_mut().zip(corners) {
+            let Some((point, true)) = self.projected(p) else {
+                return;
+            };
+            *position = point.with_w(1.);
+        }
+        (self.emit)(
+            Texture::Solid,
+            Blend::Alpha,
+            quad(positions, [0.; 2], [0.; 2], [0, 0, 0, (alpha / 4.) as u8]),
+        );
+    }
+
     pub(super) fn items(&mut self, world: &World, viewer: Vec3) {
         let manager = &world.mission.items;
         for item in &manager.items {
@@ -66,6 +81,13 @@ impl Draw<'_> {
         }
         if world.mission.game.paused {
             return;
+        }
+        if world.stage.spear.is_some() {
+            for item in &manager.items {
+                if let Some(corners) = item.spear_shadow(world, viewer) {
+                    self.spear_shadow(corners, item.alpha);
+                }
+            }
         }
         // The two slopes accumulate on the same X edge for every queued item.
         let mut offsets = [-6.; 4];

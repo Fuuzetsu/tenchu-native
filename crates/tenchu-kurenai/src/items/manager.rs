@@ -21,6 +21,7 @@ mod mask;
 mod mines;
 mod mouse;
 mod projectile;
+mod spear;
 mod spread;
 mod sticky;
 mod support;
@@ -117,7 +118,7 @@ impl Default for Manager {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 enum State {
     #[default]
     Initialize,
@@ -153,6 +154,7 @@ enum State {
     Water,
     Kill,
     WeaponDrop(usize),
+    Spear(spear::Spear),
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -439,6 +441,10 @@ impl Item {
                 self.planting(ctx)
             }
             State::Held => self.held(ctx),
+            State::Spear(mut shaft) => {
+                shaft.tick(self, ctx);
+                self.state = State::Spear(shaft);
+            }
             State::Mask | State::MaskGrab => self.mask(ctx),
             State::MaskFire => self.mask_fire(ctx),
             State::Top => self.top(ctx),
@@ -839,13 +845,14 @@ impl Mission {
                 if !manager.model_loading {
                     item.state = match item.code {
                         _ if item.mode == 5 => item.initialize_drop(owner, &data.items)?,
+                        spear::CODE => State::Spear(Default::default()),
                         0x2735 => State::Dummy,
                         0x2779 => State::Snorkel,
                         _ if matches!(item.mode, 3 | 11 | 15) => State::Release,
                         _ => State::Held,
                     };
                     item.alpha = 128.0;
-                    item.body.flags = 0;
+                    item.body.flags = u32::from(item.code == spear::CODE);
                     if item.code == 0x2769 {
                         manager.mask_active = true;
                     }

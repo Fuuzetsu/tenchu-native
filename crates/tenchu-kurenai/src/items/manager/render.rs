@@ -1,5 +1,5 @@
 //! NinguModelDispRequest, plus the items which request a legacy matrix directly.
-use super::{Item, State};
+use super::{Item, State, spear};
 use crate::{
     Stage,
     motion::{Model, orientation, product},
@@ -88,6 +88,12 @@ impl Item {
     }
 
     fn matrix(&self, world: &World) -> (Mat4, Vec3) {
+        if let State::Spear(shaft) = self.state {
+            return (
+                orientation(self.angles, shaft.translation),
+                shaft.translation,
+            );
+        }
         if let Some(mounted) = self.mounted(world) {
             return mounted;
         }
@@ -121,12 +127,32 @@ impl Item {
         (orientation(angles, p), p)
     }
 
+    pub(crate) fn spear_shadow(&self, world: &World, viewer: Vec3) -> Option<[Vec3; 4]> {
+        if !matches!(self.state, State::Spear(_)) || !self.visible || !spear::in_view(viewer) {
+            return None;
+        }
+        let trap = world.stage.spear.as_ref()?;
+        let (matrix, _) = self.matrix(world);
+        let [a, b] = trap.bounds.map(|p| {
+            crate::motion::transform(matrix, Vec3::from(p).extend(1.))
+                .truncate()
+                .with_y(trap.shadow_y)
+        });
+        Some([a.with_z(b.z), a, b, b.with_z(a.z)])
+    }
+
     fn model(&self, world: &World, eye: Vec3, viewer: Vec3) -> Option<ItemModel> {
-        if !self.visible && !self.culled_attachment {
+        let trap = matches!(self.state, State::Spear(_));
+        if trap {
+            if !world.mission.game.paused && (!self.visible || !spear::in_view(viewer)) {
+                return None;
+            }
+        } else if !self.visible && !self.culled_attachment {
             return None;
         }
         let (matrix, position) = self.matrix(world);
-        if !self.direct_request()
+        if (!trap || world.mission.game.paused)
+            && !self.direct_request()
             && display_check(
                 &world.stage,
                 world.mission.game.cutscene_status & 1 != 0,

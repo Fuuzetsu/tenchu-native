@@ -1,6 +1,6 @@
 //! Kurenai SMP files hold several independent models per load. The stage
 //! controller checks a model slot by bank before deciding to replace it.
-use super::{Assets, Stage};
+use super::{Assets, Stage, vector};
 use crate::{ReadAt, Result, darkness::float, u16_le, u32_le};
 use std::ops::Range;
 
@@ -318,8 +318,4 @@ impl<S: ReadAt> Assets<S> {
 
 fn difference(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
     std::array::from_fn(|i| a[i] - b[i])
-}
-
-fn vector(data: &[u8], at: usize) -> Result<[f32; 3]> {
-    Ok([float(data, at)?, float(data, at + 4)?, float(data, at + 8)?])
 }

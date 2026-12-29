@@ -53,6 +53,10 @@ pub struct Start {
     pub yaw: f32,
 }
 
+fn vector(data: &[u8], at: usize) -> Result<[f32; 3]> {
+    Ok([float(data, at)?, float(data, at + 4)?, float(data, at + 8)?])
+}
+
 impl<S: ReadAt> Assets<S> {
     pub fn open(disc: Disc<S>) -> Result<Self> {
         let mut executable = read(&disc, "SLPS_253.84", 8 * 1024 * 1024)?;

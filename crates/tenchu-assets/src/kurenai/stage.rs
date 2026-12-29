@@ -19,6 +19,7 @@ pub struct Stage {
     pub pitfalls: Vec<super::Pitfall>,
     pub crawl: Vec<super::CrawlRegion>,
     pub groups: Vec<Group>,
+    pub spear: Option<super::items::SpearTrap>,
 }
 
 impl Stage {
@@ -190,6 +191,9 @@ impl<S: ReadAt> Assets<S> {
             object_visibility,
             pitfalls: self.pitfalls(init, procedures)?,
             crawl: self.crawl_regions(procedures)?,
+            spear: (stage_number(episode) == Some(4))
+                .then(|| self.spear_trap())
+                .transpose()?,
             // Slot 19 has a background row but no gameGetStageNumber mapping.
             groups: match stage_number(episode) {
                 Some(stage) => self.collision(stage)?,

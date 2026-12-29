@@ -5,6 +5,7 @@ fn standing(heights: [f32; 4]) -> (Character, Stage) {
     let p = Vec3::new(110.0, 0.0, -210.0);
     let stage = Stage {
         episode: 0,
+        spear: None,
         start: Start {
             position: p.into(),
             yaw: 0.0,

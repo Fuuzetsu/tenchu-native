@@ -685,3 +685,146 @@ fn kurenai_disc_coop_place_guard() {
     assert_eq!(w.mission.combat.players.map(|p| p.unwrap().id), [0, 1]);
     assert_eq!(w.spawn_actor(source, pos, 0, &mut || 7).unwrap(), id);
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_spear_trap() {
+    use tenchu_kurenai::{
+        input::START,
+        particles::render::{self, Blend, Primitive, Texture},
+        player::View,
+        projection::Projection,
+        world::ActorEdit,
+    };
+
+    for ep in [9, 10] {
+        let mut w = load(ep, true);
+        let idle = Port::default();
+        let mut skip = Port::default();
+        skip.digital.held = START;
+        for _ in 0..160 {
+            w.tick_coop([&skip, &idle], [Control::default(); 2], &mut || 7)
+                .unwrap();
+        }
+        assert_eq!(w.mission.game.flags & 9, 0);
+        let first = w.player.actor.id;
+        let second = w.partner.as_ref().unwrap().player.actor.id;
+        let [runner, other] = if ep == 9 {
+            [first, second]
+        } else {
+            [second, first]
+        };
+        let start = w.player.actor.stage_position;
+        let spear = w
+            .mission
+            .items
+            .items
+            .iter()
+            .find(|i| i.code == 0x2781)
+            .unwrap()
+            .id;
+        let item = |w: &World| w.mission.items.item(spear).unwrap().body.position;
+        let pos = w.floor_below(Vec3::new(510., -1350., -3950.)).unwrap();
+        w.edit_actor(runner, ActorEdit::Move(pos)).unwrap();
+        step(&mut w, &idle);
+        let strike = |w: &World| w.mission.combat.object(Some(spear)).map(|o| o.strike);
+        let shot = strike(&w).unwrap();
+        assert_eq!(
+            (shot.flags, shot.damage, shot.hits[0]),
+            (0x2000c, 10., Hit::None)
+        );
+        assert_eq!(item(&w).x, -120.);
+        for _ in 1..=8 {
+            step(&mut w, &idle);
+        }
+        assert_eq!(
+            strike(&w).unwrap().hits[0],
+            Hit::Sphere {
+                center: Vec3::new(490., -1330., -3950.),
+                radius: 15.,
+            }
+        );
+        let camera = Projection::player(
+            View {
+                eye: Vec3::new(360., -1660., -3400.),
+                target: Vec3::new(360., -1250., -3950.),
+                ..Default::default()
+            },
+            450.,
+        );
+        let model = w
+            .item_models(camera.eye, pos)
+            .find(|i| i.id == spear)
+            .unwrap();
+        assert_eq!((model.slot, model.index), (77, 19));
+        assert_eq!(model.matrix.w_axis.truncate(), item(&w));
+        assert!(!w.item_models(camera.eye, start).any(|i| i.id == spear));
+        let shadow = |viewer| {
+            let mut found = false;
+            render::draw(&w, camera, viewer, |texture, blend, primitive| {
+                if let (Texture::Solid, Blend::Alpha, Primitive::Quad(v)) =
+                    (texture, blend, primitive)
+                    && v.iter().all(|p| p.color == [0, 0, 0, 32])
+                {
+                    found = true;
+                }
+            });
+            found
+        };
+        assert!(shadow(pos) && !shadow(start));
+        step(&mut w, &idle);
+        let runner_state = w.mission.combat.object(Some(runner)).unwrap();
+        assert_eq!(runner_state.last_hit, Some(spear));
+        assert!(runner_state.life < 100.);
+        assert_eq!(w.mission.combat.object(Some(other)).unwrap().life, 100.);
+        for _ in 10..=17 {
+            step(&mut w, &idle);
+        }
+        assert_eq!(item(&w).x, 1130.);
+        assert_eq!(strike(&w).unwrap().id, shot.id);
+        step(&mut w, &idle);
+        assert!(strike(&w).is_none());
+        let lodged = w
+            .item_models(camera.eye, pos)
+            .find(|i| i.id == spear)
+            .unwrap();
+        assert!(
+            (lodged
+                .matrix
+                .w_axis
+                .truncate()
+                .distance(Vec3::new(1320., -1330., -3950.))
+                - 190.)
+                .abs()
+                < 0.001
+        );
+        assert_eq!(lodged.color[3], 127. / 128.);
+
+        // Both stages have a pit under the lane. Wait for the reset
+        // with one player just inside the wider rearm region.
+        w.edit_actor(runner, ActorEdit::Move(start)).unwrap();
+        let edge = w.floor_below(Vec3::new(1280., -1350., -3950.)).unwrap();
+        w.edit_actor(other, ActorEdit::Move(edge)).unwrap();
+        for _ in 19..=136 {
+            step(&mut w, &idle);
+        }
+        assert_eq!(w.mission.items.item(spear).unwrap().alpha, 9.);
+        for _ in 137..=176 {
+            step(&mut w, &idle);
+            assert!(!w.mission.items.item(spear).unwrap().visible);
+        }
+        for _ in 177..=191 {
+            step(&mut w, &idle);
+        }
+        assert_eq!(item(&w).x, -120.);
+        w.edit_actor(runner, ActorEdit::Move(pos)).unwrap();
+        step(&mut w, &idle);
+        assert!(strike(&w).is_none());
+        w.edit_actor(other, ActorEdit::Move(start)).unwrap();
+        w.edit_actor(runner, ActorEdit::Move(start)).unwrap();
+        step(&mut w, &idle);
+        w.edit_actor(runner, ActorEdit::Move(pos)).unwrap();
+        step(&mut w, &idle);
+        assert_ne!(strike(&w).unwrap().id, shot.id);
+    }
+}

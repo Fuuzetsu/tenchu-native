@@ -57,7 +57,7 @@ impl<S: ReadAt> Assets<S> {
     }
 }
 
-fn legacy(data: &[u8], slot: u16, index: u16) -> Result<Option<Skin>> {
+fn legacy_model(data: &[u8], slot: u16, index: u16) -> Result<Option<&[u8]>> {
     if slice(data, 0, 4)? != b"TgKP" {
         return Err(format!("Invalid Kurenai legacy archive {slot}"));
     }
@@ -81,6 +81,24 @@ fn legacy(data: &[u8], slot: u16, index: u16) -> Result<Option<Skin>> {
     if slice(model, 0, 4)? != b"KMDv" {
         return Err("Invalid Kurenai legacy model".into());
     }
+    Ok(Some(model))
+}
+
+impl<S: ReadAt> Assets<S> {
+    pub(crate) fn legacy_bounds(&self, slot: u16, index: u16) -> Result<[[f32; 3]; 2]> {
+        let data = self
+            .character_file(slot, 0)?
+            .ok_or("Missing Kurenai legacy archive")?;
+        let model = legacy_model(&data, slot, index)?.ok_or("Missing Kurenai legacy model")?;
+        use crate::kurenai::vector;
+        Ok([vector(model, 32)?, vector(model, 16)?])
+    }
+}
+
+fn legacy(data: &[u8], slot: u16, index: u16) -> Result<Option<Skin>> {
+    let Some(model) = legacy_model(data, slot, index)? else {
+        return Ok(None);
+    };
     let (textures, slots) = textures::decode(at(data, u32_le(data, 4)?)?, 1)?;
     let group = at(model, u32_le(model, 60)?)?;
     let table = at(model, u32_le(group, 4)?)?;

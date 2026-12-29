@@ -291,6 +291,9 @@ impl World {
                     m.game.timer_stopped = false;
                     m.items
                         .start_placements(item_map.clone(), rack.as_ref().unwrap())?;
+                    if stage.spear.is_some() {
+                        m.items.start_spear()?;
+                    }
                 }
                 Phase::Running => (),
             }

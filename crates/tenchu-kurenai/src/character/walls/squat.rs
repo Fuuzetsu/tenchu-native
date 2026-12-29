@@ -1,6 +1,5 @@
-use super::{Character, Corrections, Ground, Group, Search, normalized, xz_squared};
-use crate::character::ledge::{FLOOR, WALL};
-use crate::collision::Query;
+use super::{Character, Corrections, Ground, Group, Search};
+use crate::character::ledge::FLOOR;
 use glam::Vec3;
 
 impl Character {
@@ -10,21 +9,7 @@ impl Character {
         self.ground_round(ground, destination);
         let mut corrections = Corrections::default();
         corrections.add(self.movement);
-        let horizontal = self.movement.with_y(0.0);
-        let range = self.radius + xz_squared(horizontal).sqrt();
-        let query = Query {
-            player: false,
-            ..WALL
-        };
-        let hits = query.search(
-            groups,
-            origin - Vec3::Y * 60.0,
-            normalized(horizontal) * range,
-            Search::Many {
-                radius: self.radius,
-                capacity: 16,
-            },
-        );
+        let hits = self.low_wall_contacts(groups, origin - Vec3::Y * 60.0);
         for h in hits.line.into_iter().chain(
             hits.contacts
                 .into_iter()

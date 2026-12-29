@@ -79,7 +79,7 @@ impl Character {
         self.stage_position = self.position + self.body_offset;
         let ground = Ground::new(stage);
         self.normal_move(stage, &ground, model);
-        if self.action_flags & 4 == 0 {
+        if self.action_flags & 0x80000004 == 0 {
             self.floor_on_ground(&stage.groups, &ground);
         }
     }

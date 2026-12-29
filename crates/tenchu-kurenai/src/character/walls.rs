@@ -1,4 +1,5 @@
 mod air;
+mod ceiling;
 mod squat;
 use super::Character;
 use crate::{
@@ -110,6 +111,13 @@ impl Character {
             if let Some(model) = model {
                 self.slide(stage, model);
             }
+            false
+        } else if self.action_flags & 0x80000000 != 0 {
+            self.ceiling_walls(
+                groups,
+                ground,
+                model.map_or(self.position, |m| m.translation),
+            );
             false
         } else if self.action == 9 {
             self.squat_walls(groups, ground);
@@ -285,7 +293,25 @@ impl Character {
         self.ground_round(ground, p + self.movement);
     }
 
-    fn ground_round(&mut self, ground: &Ground, p: Vec3) {
+    fn low_wall_contacts(&self, groups: &[Group], position: Vec3) -> crate::collision::Hits {
+        let horizontal = self.movement.with_y(0.0);
+        let range = self.radius + xz_squared(horizontal).sqrt();
+        let query = Query {
+            player: false,
+            ..super::ledge::WALL
+        };
+        query.search(
+            groups,
+            position,
+            normalized(horizontal) * range,
+            Search::Many {
+                radius: self.radius,
+                capacity: 16,
+            },
+        )
+    }
+
+    fn round_corrections(&mut self, ground: &Ground, p: Vec3) -> Corrections {
         let mut corrections = Corrections::default();
         let size = ground.grid_size();
         let count = ((2.0 * self.radius) / size) as i32 + 2;
@@ -296,7 +322,7 @@ impl Character {
             for _ in 0..count {
                 let Some(quad) = ground.quad(sample) else {
                     // A miss drops accumulated corrections but retains the normal.
-                    return;
+                    return Corrections::default();
                 };
                 if let Some((normal, square)) = quad.wall_projection(p, size, self.radius) {
                     corrections.add(normal * (self.radius - square.sqrt()));
@@ -306,7 +332,11 @@ impl Character {
             }
             sample.z += size;
         }
-        let step = corrections.result();
+        corrections
+    }
+
+    fn ground_round(&mut self, ground: &Ground, p: Vec3) {
+        let step = self.round_corrections(ground, p).result();
         self.movement.x += step.x;
         self.movement.z += step.y;
     }

@@ -1,5 +1,21 @@
 # Source provenance
 
+## Kurenai ceiling hold (2026-12-29)
+
+Adapted from tenchu-kurenai-decomp `7ad678e` in the user's workspace,
+`src/character/{collision_ceiling_attach,collision_ceiling_wall,
+collision_normal,collision_floor_dispatch,player_ceiling_action,
+player_initialize,status,player_main,motion_control}.c` and
+`include/application.h`. The ceiling action uses unanchored motion
+selection, terrain and object correction at the model's overhead
+height, separate edge probes and Japanese stamina timing. The two
+warning phases can request camera shake twice during one update.
+
+A fixture using Rin and a stage 0 ceiling compares the ability and
+precaution gates, manual drop, stamina exhaustion and recharging on
+landing. Rumble and camera requests await output integration. Item use
+while hanging and hardware comparison remain to be done.
+
 ## Kurenai attachment to walls (2026-12-29)
 
 Reference is tenchu-kurenai-decomp `7ad678e` from the user's workspace,

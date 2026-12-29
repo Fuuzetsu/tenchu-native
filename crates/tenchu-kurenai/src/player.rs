@@ -23,6 +23,7 @@ use tenchu_assets::{
 };
 
 mod attachment;
+mod ceiling;
 mod crawl;
 mod hanging;
 mod jump;
@@ -150,6 +151,9 @@ pub struct Player {
     crawl: crawl::Crawl,
     wall: attachment::WallPose,
     pub whistle_requested: bool,
+    pub climb_stamina: i16,
+    pub quake_requests: u8,
+    warning: ceiling::Warning,
     hang_turn: hanging::Turn,
     command_speed: f32,
     command_angle: f32,
@@ -198,6 +202,9 @@ impl Player {
             crawl: crawl::Crawl::default(),
             wall: attachment::WallPose::default(),
             whistle_requested: false,
+            climb_stamina: 6000,
+            quake_requests: 0,
+            warning: ceiling::Warning::default(),
             hang_turn: hanging::Turn::default(),
             command_speed: 0.0,
             command_angle: 0.0,
@@ -222,9 +229,20 @@ impl Player {
     }
 
     fn change_motion(&mut self, data: &Resources, motion: i32, blend: i16) -> Result<()> {
+        let anchor = self.actor.action_flags & 0x44 == 4;
+        self.select_motion(data, motion, blend, anchor)
+    }
+
+    fn select_motion(
+        &mut self,
+        data: &Resources,
+        motion: i32,
+        blend: i16,
+        anchor: bool,
+    ) -> Result<()> {
         let clip = data.clip(motion)?;
         let c = &mut self.actor;
-        if c.action_flags & 4 != 0 && c.action_flags & 0x40 == 0 {
+        if anchor {
             c.position.y += self
                 .model
                 .select_anchored(clip, c.position, self.model.rotation, 1);
@@ -394,9 +412,13 @@ impl Player {
     ) -> Result<()> {
         self.events.clear();
         self.whistle_requested = false;
+        self.quake_requests = 0;
         self.sounds.clear();
         let crawling = self.crawl.task;
         self.read_input(port, control);
+        if self.actor.action_flags & 0x4080000004 == 0 && self.climb_stamina < 6000 {
+            self.climb_stamina = 6000;
+        }
         if self.offset_prohibition > 0 {
             self.offset_prohibition -= 1;
         }
@@ -421,6 +443,7 @@ impl Player {
             0x1b => self.drop_ledge(data)?,
             0x1c => self.attached(data, control)?,
             0x32 => self.jump_attack(data)?,
+            0x66 => self.ceiling(data)?,
 
             action => return Err(format!("Unimplemented Kurenai player action {action:#x}")),
         }
@@ -446,11 +469,11 @@ impl Player {
             self.actor.action_flags |= 1;
             self.actor.position += self.actor.movement;
         } else {
-            if self.actor.action_flags & 0x44 == 4 {
+            if self.actor.action_flags & 0x80000044 == 4 {
                 self.actor.ceiling_height = self.model.world_bounds[0].y;
             }
             self.actor.move_to_floor(stage, Some(&mut self.model));
-            if self.actor.action_flags & 0x44 == 4 {
+            if self.actor.action_flags & 0x80000044 == 4 {
                 self.air_floor(data, stage, control)?;
             } else if self.actor.action_flags & 0x44 == 0x44 {
                 self.actor.hanging_floor(stage, &self.model);

@@ -568,3 +568,75 @@ fn kurenai_disc_wall_release() {
         }
     });
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_ceiling() {
+    fixture(|stage, data, _, mut control| {
+        if data.definition.hero != Hero::Rin {
+            return;
+        }
+        let mut start = stage.start;
+        start.position = [1561.1769, -1454.2395, -6334.8433];
+        start.yaw = 0.0;
+        for (ability, precaution, release) in
+            [(0, 0, 0), (0x400, 16, 0), (0x400, 0, 141), (0x400, 0, 1300)]
+        {
+            let mut player = Player::new(data, start).unwrap();
+            let mut port = Port::default();
+            control.pending_precaution = precaution;
+            player.abilities = ability;
+            let end = match release {
+                0 => 22,
+                141 => 197,
+                _ => 1279,
+            };
+            let mut warnings = Vec::new();
+            for tick in 0..=end {
+                port.update(Pad {
+                    buttons: if tick == 0 {
+                        CROSS
+                    } else if tick >= 3 && (tick < release || release == 0) {
+                        R1
+                    } else {
+                        0
+                    },
+                    ..Pad::default()
+                });
+                player.tick(data, stage, &port, control).unwrap();
+                let c = &player.actor;
+                if release == 0 {
+                    assert_ne!(c.action, 0x66);
+                    continue;
+                }
+                for event in &player.events {
+                    if let Event::Vibration { large, frames, .. } = event {
+                        warnings.push((tick, *large, *frames, player.quake_requests));
+                    }
+                }
+                match tick {
+                    21 => assert_eq!((c.action, c.step), (0x66, 0)),
+                    22 => assert_eq!(
+                        (c.motion, player.camera_action, player.climb_stamina),
+                        (219, 15, 5995)
+                    ),
+                    75 => assert_eq!((c.motion, player.camera_action), (221, 16)),
+                    1221 => assert_eq!(player.climb_stamina, 0),
+                    1222 => assert_eq!((c.step, player.climb_stamina), (20, -5)),
+                    1279 => assert_eq!((c.action, player.climb_stamina), (8, 6000)),
+                    _ => (),
+                }
+            }
+            if release == 141 {
+                assert_eq!(warnings, [(141, 0, 1, 0)]);
+                assert_eq!((player.actor.action, player.actor.motion), (0x19, 73));
+            } else if release == 1300 {
+                assert_eq!(
+                    &warnings[..3],
+                    &[(862, 50, 30, 1), (892, 65, 30, 2), (923, 65, 30, 1)]
+                );
+                assert_eq!(warnings.last(), Some(&(1222, 0, 1, 0)));
+            }
+        }
+    });
+}

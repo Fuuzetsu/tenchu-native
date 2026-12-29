@@ -109,7 +109,7 @@ pub struct GameControl {
     pub end: Option<Exit>,
     pub next_episode: Option<u8>,
     exit_choice: Exit,
-    continuing: bool,
+    pub(crate) continuing: bool,
 }
 
 impl Default for GameControl {
@@ -213,7 +213,7 @@ impl GameControl {
 }
 
 impl Mission {
-    fn map_control(&mut self, disabled: bool) {
+    pub(crate) fn map_control(&mut self, disabled: bool) {
         if disabled {
             self.game.flags |= 9;
             self.enemy_control |= 1;

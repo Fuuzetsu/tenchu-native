@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai scene selectors and launch checks (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/stage/{episode_gates,
+create_callbacks,event_blocks}.c, src/game/starting_settings.c and
+src/cutscene/{create,startup,resources,play_start,player_status,lifecycle,
+read_sound}.c. Initial mode keeps the preloaded scene index. Later
+mode 1 stores the selected index before testing the player's readiness.
+Preserve the block-specific default cases, event mask priorities,
+precaution reset, wait flags, map controls and fade. Resource transitions
+currently assume resident data and report music IDs.
+
 ## Kurenai story archive and subtitles (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 include/cutscene.h, src/cutscene/

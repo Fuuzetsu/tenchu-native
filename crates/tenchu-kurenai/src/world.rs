@@ -98,7 +98,7 @@ impl World {
             }
             match phase {
                 Phase::Player => {
-                    if matches!(stage.episode, 0 | 3 | 4 | 11..=13 | 15 | 18..=20) {
+                    if stage.episode < 21 && crate::cutscene::stage_sounds(m.episode) {
                         m.game.fade.start(60, 0x20000001, 0);
                     } else {
                         m.game.fade.remaining = -1;

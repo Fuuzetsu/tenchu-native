@@ -5,6 +5,7 @@ pub mod camera;
 pub mod character;
 pub mod collision;
 pub mod combat;
+pub mod cutscene;
 pub mod enemy;
 pub mod game;
 pub mod ground;

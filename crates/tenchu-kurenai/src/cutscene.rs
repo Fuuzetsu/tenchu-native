@@ -1,0 +1,157 @@
+//! Story CUTMAN task at priority 60.
+mod gates;
+
+use crate::{Stage, enemy::Roster, game::Request, mission::Mission, player::Player};
+use tenchu_assets::{
+    Result,
+    kurenai::cutscene::{Program, Scene},
+};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Phase {
+    Setup,
+    Waiting,
+    Fade,
+    ReadScene,
+    ReadSound,
+    Initialize,
+}
+
+pub struct Director {
+    pub program: Program,
+    pub scene: usize,
+    pub phase: Phase,
+    pub wait_flags: u16,
+    pub next_flags: u16,
+    pub flags: u32,
+    pub sound_reuse: u8,
+    pub music: Option<u16>,
+}
+
+pub(crate) fn stage_sounds(episode: i16) -> bool {
+    matches!(episode, 0 | 3 | 4 | 11..=13 | 15 | 18..)
+}
+
+impl Director {
+    /// Begin with the scene archive and character resources resident.
+    pub fn new(program: Program, m: &mut Mission) -> Result<Self> {
+        let scene = gates::initial(m.episode);
+        if scene >= program.scenes.len() {
+            return Err("Missing Kurenai opening scene".into());
+        }
+        m.game.cutscene_mode = 2;
+        let phase = if stage_sounds(m.episode) {
+            m.game.cutscene_status = 0;
+            Phase::Waiting
+        } else {
+            m.game.cutscene_status = 0x30;
+            m.game.hidden = true;
+            Phase::Setup
+        };
+        Ok(Self {
+            program,
+            scene,
+            phase,
+            wait_flags: 0,
+            next_flags: 0,
+            flags: 0,
+            sound_reuse: 0,
+            music: None,
+        })
+    }
+
+    pub fn current(&self) -> &Scene {
+        &self.program.scenes[self.scene]
+    }
+
+    fn check_start(
+        &mut self,
+        m: &mut Mission,
+        roster: &mut Roster,
+        stage: &Stage,
+        player: &Player,
+    ) -> Result<()> {
+        if self.wait_flags & 1 == 0 {
+            if self.next_flags & 2 != 0 {
+                self.phase = Phase::Fade;
+                return Ok(());
+            }
+            let Some(scene) = gates::select(m, roster, stage, player) else {
+                return Ok(());
+            };
+            if m.game.cutscene_mode == 1 {
+                if scene >= self.program.scenes.len() {
+                    return Err(format!("Invalid Kurenai story scene {scene}"));
+                }
+                self.scene = scene;
+            }
+        }
+        let status = m.game.cutscene_shift(&player.actor);
+        if status == 2 {
+            return Ok(());
+        }
+        if (4..=8).contains(&status)
+            || player.actor.warp_blocked()
+            || m.in_cutscene
+            || m.game.continuing
+        {
+            self.wait_flags |= 1;
+            m.game.cutscene_status |= 0x200;
+            return Ok(());
+        }
+        self.wait_flags &= !1;
+        m.game.cutscene_status &= !0x200;
+        if self.current().definition.fade == 1 {
+            m.game.fade.start(15, 0x40000000, 0);
+        }
+        m.map_control(true);
+        m.game.timer_stopped = true;
+        m.in_cutscene = true;
+        self.phase = Phase::Fade;
+        Ok(())
+    }
+
+    pub fn tick_start(
+        &mut self,
+        m: &mut Mission,
+        roster: &mut Roster,
+        stage: &Stage,
+        player: &Player,
+        setup: bool,
+    ) -> Result<()> {
+        match self.phase {
+            Phase::Setup if !setup => self.phase = Phase::Waiting,
+            Phase::Waiting => self.check_start(m, roster, stage, player)?,
+            Phase::Fade if m.game.fade.finished() => {
+                m.game.hidden = true;
+                m.game.requests.push(Request::FadeMusic);
+                m.game.cutscene_status &= !0x100;
+                self.phase = if m.game.cutscene_mode == 1 {
+                    Phase::ReadScene
+                } else {
+                    Phase::ReadSound
+                };
+            }
+            Phase::ReadScene => self.phase = Phase::ReadSound,
+            Phase::ReadSound => {
+                m.game.hidden = true;
+                m.game.cutscene_status = (m.game.cutscene_status & !4) | 1;
+                self.flags = 2;
+                if self.next_flags & 4 == 0
+                    && self.sound_reuse != 1
+                    && m.game.stage_read_status & 2 != 0
+                {
+                    return Ok(());
+                }
+                self.next_flags &= !6;
+                m.game.cutscene_status &= !0x30;
+                let music = self.current().definition.music;
+                self.music = (music != u32::MAX && m.mode != crate::mission::GameMode::AllMissions)
+                    .then_some(music as u16);
+                self.phase = Phase::Initialize;
+            }
+            _ => (),
+        }
+        Ok(())
+    }
+}

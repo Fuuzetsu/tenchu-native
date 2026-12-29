@@ -401,3 +401,49 @@ fn kurenai_disc_pursuit_camera() {
     advance(&mut w);
     assert_eq!(w.mission.game.stage_events, 2);
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_cutscene_wait() {
+    use tenchu_kurenai::cutscene::{Director, Phase};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut w = running(0);
+    let m = &mut w.mission;
+    let mut task = Director::new(assets.cutscenes(0).unwrap(), m).unwrap();
+    let mut step = |t: &mut Director, m: &mut Mission| {
+        t.tick_start(m, &mut w.roster, &w.stage, &w.player, false)
+            .unwrap()
+    };
+    assert_eq!(task.phase, Phase::Waiting);
+    m.game.cutscene_mode = 1;
+    m.game.judgment = 1;
+    m.game.stage_events = 1;
+    m.game.shift_locks = 1;
+    step(&mut task, m);
+    assert_eq!(m.game.stage_events, 0);
+    assert_eq!(task.scene, 1);
+    assert_eq!((task.wait_flags, m.game.cutscene_status), (1, 0x200));
+    m.game.shift_locks = 0;
+    step(&mut task, m);
+    assert_eq!((task.wait_flags, m.game.cutscene_status), (0, 0));
+    assert!(m.in_cutscene && m.game.timer_stopped);
+    assert_eq!(m.game.flags & 9, 9);
+    assert_eq!(task.phase, Phase::Fade);
+    for _ in 0..16 {
+        step(&mut task, m);
+        assert_eq!(task.phase, Phase::Fade);
+        m.game.fade.tick(false);
+    }
+    step(&mut task, m);
+    assert_eq!(task.phase, Phase::ReadScene);
+    step(&mut task, m);
+    m.game.stage_read_status = 2;
+    step(&mut task, m);
+    assert_eq!(task.phase, Phase::ReadSound);
+    assert_eq!(m.game.cutscene_status, 1);
+    m.game.stage_read_status = 0;
+    step(&mut task, m);
+    assert_eq!(task.phase, Phase::Initialize);
+    assert_eq!(task.music, Some(28));
+}

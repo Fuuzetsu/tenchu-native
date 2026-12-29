@@ -35,6 +35,24 @@ impl Damage {
     }
 }
 
+fn stealth_category(category: i16, model: u16, survival: bool) -> u8 {
+    if survival || (9000..10000).contains(&category) {
+        return 0;
+    }
+    match model {
+        0x17..=0x21 | 0x25..=0x27 => 1,
+        0x22..=0x24 => 2,
+        0x28..=0x2b => 3,
+        _ => 0,
+    }
+}
+
+impl Opponent {
+    pub fn stealth_category(&self, survival: bool) -> u8 {
+        stealth_category(self.category, self.model_resource, survival)
+    }
+}
+
 impl Character {
     pub fn incoming<'a>(&self, mission: &'a Mission) -> Option<&'a Opponent> {
         if self.action_flags2 & 0x800000 != 0
@@ -51,15 +69,7 @@ impl Character {
     }
 
     pub fn stealth_category(&self, survival: bool) -> u8 {
-        if survival || (9000..10000).contains(&self.category) {
-            return 0;
-        }
-        match self.model_resource {
-            0x17..=0x21 | 0x25..=0x27 => 1,
-            0x22..=0x24 => 2,
-            0x28..=0x2b => 3,
-            _ => 0,
-        }
+        stealth_category(self.category, self.model_resource, survival)
     }
 
     pub fn armored_damage(&self, source: &Opponent) -> f32 {

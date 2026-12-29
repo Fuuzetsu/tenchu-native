@@ -43,6 +43,8 @@ mod sequence;
 mod skills;
 mod sound;
 mod status;
+mod stealth;
+pub use stealth::{SecondTarget, Stealth, StealthTarget};
 mod substitution;
 mod swim;
 pub use swim::Swim;

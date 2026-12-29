@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai stealth kill search (2026-12-29)
+
+Ported tenchu-kurenai-decomp 8ba3a03 src/character/player_stealth_search.c,
+the second search in player_stealth_check.c, attachment_assassination.c,
+enemy_stealth_category.c and src/particle/{create_environment,
+animation_special,create_cutscene_simple}.c for the indicator and bonus
+timer. Uses ordered live poses and BOH queries. Disc tests include both
+heroes and a synthetic wall isolating the retained aerial landing flag.
+The indicator updates separately so hiding the HUD does not pause timing.
+
 ## Kurenai tailing mission (2026-12-29)
 
 Added the three separate mission patrol tables at g_pBs00PT_Root

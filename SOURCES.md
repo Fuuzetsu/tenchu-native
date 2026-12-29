@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai interrupted revolving walls (2026-12-30)
+
+Verified tenchu-kurenai-decomp 8ba3a03 src/stage/{rotating_wall,
+rotating_wall_setup,event_stage03,warp_complete}.c and the SLPS-25384
+wall, event and camera tables. The source wall normally releases control
+after its second camera delay. It cannot advance outside its visibility
+mask. Co-op and actor editing can relocate a rider there before the turn
+finishes. End that rider’s wall when a partner is suspended for a scene
+or rejoined at a warp, and after a successful F1 move. Those operations
+replace the rider’s camera. Let any incoming scene or full stage load
+complete its own control handoff. Uninterrupted turns keep the original
+timing and camera events. JP checks cover episode 10 scene 2 interrupting
+P2 at wall 42, both riders during the stage 3 bank read and the stage 4
+turn, and edits which must leave the task intact.
+
 ## Kurenai co-op animal reactions (2026-12-30)
 
 The supplied 8ba3a030 sources in `src/animal/{movement,sequence,steering,chicken}.c`

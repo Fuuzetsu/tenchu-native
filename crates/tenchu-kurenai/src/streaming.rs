@@ -278,6 +278,13 @@ impl Streaming {
         Ok(())
     }
 
+    pub(crate) fn loading_route(&self) -> bool {
+        self.pending.is_some()
+            || self
+                .current
+                .is_some_and(|r| matches!(r.load, Load::Route(_) | Load::Gate))
+    }
+
     pub(crate) fn wall_flags(&self, partner: bool) -> u32 {
         if partner == self.partner_wall {
             self.gimmicks

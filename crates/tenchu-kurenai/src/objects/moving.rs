@@ -43,6 +43,23 @@ fn camera(m: &mut Mission, scene: i8, owner: usize) {
     });
 }
 
+impl super::Objects {
+    /// A relocated rider gets a new camera and can leave the wall outside
+    /// both visibility sets. Retire its task before waiting for another
+    /// visible tick. A scene or map load still owns the game controls.
+    pub(crate) fn interrupt_wall(&mut self, stream: &mut Streaming, partner: bool) -> bool {
+        if stream.partner_wall != partner || stream.gimmicks & 0x40000000 == 0 {
+            return false;
+        }
+        let Some(wall) = self.walls.iter_mut().find(|wall| wall.step != 0) else {
+            return false;
+        };
+        stream.gimmicks &= !0x100;
+        wall.reset(stream);
+        true
+    }
+}
+
 impl Wall {
     pub(super) fn new(data: placements::Wall) -> Self {
         Self {
@@ -135,12 +152,16 @@ impl Wall {
                 return;
             }
             m.hit_events.push(HitEvent::KillEventCamera(owner));
-            stream.partner_wall = false;
-            self.yaw = 0.;
-            stream.gimmicks = stream.gimmicks & !0x40000000 | 0x80000000;
-            self.step = 0;
+            self.reset(stream);
             m.map_control(false);
         }
+    }
+
+    fn reset(&mut self, stream: &mut Streaming) {
+        stream.partner_wall = false;
+        self.yaw = 0.;
+        stream.gimmicks = stream.gimmicks & !0x40000000 | 0x80000000;
+        self.step = 0;
     }
 
     pub(super) fn tick(&mut self, f: &mut Frame, stream: &mut Streaming, m: &mut Mission) {

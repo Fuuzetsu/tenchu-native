@@ -467,6 +467,9 @@ impl World {
                     let scene = m.game.cutscene_status & 1 != 0
                         || story.as_ref().is_some_and(|s| s.cast.player.active);
                     p.sync(m, stage, player, scene, None)?;
+                    if scene {
+                        objects.interrupt_wall(streaming, true);
+                    }
                     if p.visible {
                         let begin = m.hit_events.len();
                         p.tick_actor(
@@ -578,6 +581,7 @@ impl World {
                     m.game.cutscene_status & 1 != 0,
                     Some(warp),
                 )?;
+                objects.interrupt_wall(streaming, true);
             }
             display.wind.region(player.actor.position);
             display.wind.partner_region(

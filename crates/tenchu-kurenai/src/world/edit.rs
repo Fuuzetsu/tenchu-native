@@ -108,23 +108,35 @@ impl World {
         )
     }
 
+    fn moved_hero(&mut self, partner: bool) {
+        if self.objects.interrupt_wall(&mut self.streaming, partner)
+            && !self.streaming.loading_route()
+        {
+            self.mission.map_control(false);
+        }
+    }
+
     pub fn edit_actor(&mut self, id: usize, edit: ActorEdit) -> Result<()> {
         self.check_edit(edit)?;
         let m = &mut self.mission;
         if self.player.actor.id == id {
             let point = destination(&self.player.actor, edit)?;
             self.streaming.teleport(&self.stage, point.position)?;
-            return move_player(&mut self.player, &self.data, &mut self.camera, m, point);
+            move_player(&mut self.player, &self.data, &mut self.camera, m, point)?;
+            self.moved_hero(false);
+            return Ok(());
         }
         if let Some(p) = self
             .partner
             .as_deref_mut()
             .filter(|p| p.visible && p.player.actor.id == id)
         {
-            return p.selected(m, |p, m| {
+            p.selected(m, |p, m| {
                 let point = destination(&p.player.actor, edit)?;
                 move_player(&mut p.player, &p.data, &mut p.camera, m, point)
-            });
+            })?;
+            self.moved_hero(true);
+            return Ok(());
         }
         let slot = id.checked_sub(0x100).ok_or("Select a mission enemy.")?;
         let enemy = self

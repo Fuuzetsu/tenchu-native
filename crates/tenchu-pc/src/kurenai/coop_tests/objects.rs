@@ -160,6 +160,80 @@ fn kurenai_disc_coop_river() -> Result<()> {
     Ok(())
 }
 
+fn start_wall(w: &mut World, rider: usize, position: Vec3) -> Result<()> {
+    use tenchu_kurenai::{
+        input::{Pad, R1},
+        player::Control,
+    };
+    w.edit_actor(rider, ActorEdit::Move(position))?;
+    let a = if rider == 0 {
+        &mut w.player.actor
+    } else {
+        &mut w.partner.as_mut().unwrap().player.actor
+    };
+    a.change_action(0x1c);
+    a.step = 2;
+    a.action_flags |= 8;
+    let mut pads: [Port; 2] = Default::default();
+    for _ in 0..2 {
+        pads[rider].update(Pad {
+            buttons: R1,
+            ..Default::default()
+        });
+        w.tick_coop([&pads[0], &pads[1]], [Control::default(); 2], &mut || 7)?;
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_move_wall_rider() -> Result<()> {
+    for (ep, position) in [
+        (7, Vec3::new(13400., -2000., -1300.)),
+        (9, Vec3::new(4820., -2000., -1300.)),
+    ] {
+        for rider in [0, 1] {
+            let mut w = load(ep, false);
+            for _ in 0..8 {
+                step(&mut w, &Port::default());
+            }
+            w.mission.game.flags = 0;
+            let home = Vec3::from(w.stage.start.position);
+            start_wall(&mut w, rider, position)?;
+            let cameras = |w: &World| {
+                [
+                    w.camera.scripted(),
+                    w.partner.as_ref().unwrap().camera.scripted(),
+                ]
+            };
+            let busy = if ep == 7 { 0x40000100 } else { 0x40000000 };
+            assert_eq!(w.streaming.gimmicks, busy);
+            w.edit_actor(1 - rider, ActorEdit::Move(home))?;
+            assert!(w.edit_actor(rider, ActorEdit::Move(Vec3::NAN)).is_err());
+            assert_eq!(w.streaming.gimmicks, busy);
+            assert_eq!(cameras(&w)[rider], ep == 9);
+            assert_eq!(w.mission.game.flags & 9, 9);
+            w.edit_actor(rider, ActorEdit::Move(home))?;
+            assert_eq!(w.streaming.gimmicks, 0x80000000);
+            assert_eq!(cameras(&w), [false; 2]);
+            if ep == 7 {
+                // The stage 3 gate retains its lock through the bank load.
+                assert_eq!(w.mission.game.stage_read_status, 4);
+                assert_eq!(w.mission.game.flags & 9, 9);
+                for _ in 0..100 {
+                    step(&mut w, &Port::default());
+                    if w.mission.game.stage_read_status == 1 {
+                        break;
+                    }
+                }
+            }
+            assert_eq!(w.mission.game.stage_read_status, 1);
+            assert_eq!(w.mission.game.flags & 9, 0);
+        }
+    }
+    Ok(())
+}
+
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_stone_gate() -> Result<()> {
@@ -222,8 +296,19 @@ fn kurenai_disc_coop_stone_gate() -> Result<()> {
         if step_number == 1 {
             assert_eq!(enabled, [4, 6]);
             assert_eq!(positions, (2525., 2675., 2599., -1002.));
+            // A distant wall rider rejoins at the gate after the scene.
+            // Neither player will see the old wall to tick it to completion.
+            start_wall(&mut w, 1, Vec3::new(4820., -2000., -1300.))?;
+            assert_eq!(w.streaming.gimmicks, 0x40000000);
+            assert!(w.partner.as_ref().unwrap().camera.scripted());
             w.edit_actor(0, ActorEdit::Move(plate))?;
+            assert_eq!(w.streaming.gimmicks, 0x40000000);
         } else {
+            let p = w.partner.as_ref().unwrap();
+            assert_eq!(w.streaming.gimmicks, 0x80000000);
+            assert_eq!(w.mission.game.flags & 9, 0);
+            assert!(!p.camera.scripted());
+            assert_ne!(p.player.wall_state(), 5);
             assert_eq!(enabled, [5, 7]);
             assert_eq!(positions, (2820., 2820., 2899., -999.));
         }

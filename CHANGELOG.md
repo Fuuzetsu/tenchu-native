@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- During turns in Kurenai, throws, carries, and weapon clashes now
+  follow the facing of the character’s animated body.
+
 - Kurenai’s paralysis ring now surrounds the hero caught by the spell
   in co-op, including when player two takes the hit.
 
@@ -20,7 +23,7 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - Kurenai co-op keeps water and animated textures moving in both
   rooms when the heroes separate. Interrupting a revolving wall with
   a scene or an F1 move releases its rider. Development states and
-  rewind clips now require `kurenai-jp-17`. Campaign saves still load.
+  rewind clips now require `kurenai-jp-18`. Campaign saves still load.
 
 - In Kurenai co-op, animals and stage hazards react to either hero.
   Two players can no longer claim the same guard during a grab or

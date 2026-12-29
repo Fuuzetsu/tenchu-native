@@ -36,6 +36,11 @@ impl Limits {
     fn for_disc(executable: &str) -> Self {
         if executable == tenchu_assets::darkness::EXECUTABLE {
             Self::XBOX
+        } else if executable == tenchu_assets::kurenai::EXECUTABLE {
+            Self {
+                rate: 60,
+                bytes: MEMORY_LIMIT,
+            }
         } else {
             Self::default()
         }
@@ -264,6 +269,10 @@ impl History {
             ..Self::default()
         }
     }
+    pub fn rate(&self) -> u32 {
+        self.limits.rate
+    }
+
     pub fn clear(&mut self) {
         *self = Self {
             limits: self.limits,
@@ -481,14 +490,29 @@ mod tests {
 
     #[test]
     fn xbox_history_exports_the_last_tick_and_resumes_after_eviction() -> Result<()> {
-        use tenchu_assets::darkness::EXECUTABLE;
-        let mut history = History::for_disc(EXECUTABLE);
+        exported_history(
+            tenchu_assets::darkness::EXECUTABLE,
+            tenchu_assets::kurenai::EXECUTABLE,
+        )
+    }
+
+    #[test]
+    fn kurenai_preserves_sixty_updates_and_rejects_other_discs() -> Result<()> {
+        exported_history(
+            tenchu_assets::kurenai::EXECUTABLE,
+            tenchu_assets::darkness::EXECUTABLE,
+        )
+    }
+
+    fn exported_history(executable: &str, other: &str) -> Result<()> {
+        let mut history = History::for_disc(executable);
         let value = |i: u64| vec![i as u8; 1024 + (i % 5) as usize * 256];
         for i in 0..66 {
             history.push(i, 1, Snapshot::encode(&value(i))?, None)?;
         }
-        let bytes = history.export_for([5, 65], String::new(), EXECUTABLE)?;
-        let (mut imported, _) = History::import_for(&bytes, EXECUTABLE)?;
+        let bytes = history.export_for([5, 65], String::new(), executable)?;
+        assert!(History::import_for(&bytes, other).is_err());
+        let (mut imported, _) = History::import_for(&bytes, executable)?;
         for source in [&mut history, &mut imported] {
             for index in [60, 0, 29] {
                 assert_eq!(

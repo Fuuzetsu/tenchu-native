@@ -904,6 +904,11 @@ impl World {
         if m.mode != GameMode::Preview || m.game.cutscene_status & 1 != 0 {
             self.advance_skins(views, timer);
         }
+        let rooms = if !models_hidden && self.phase == Phase::Running {
+            self.split_rooms()
+        } else {
+            None
+        };
         let Self {
             mission: m,
             stage,
@@ -914,7 +919,15 @@ impl World {
             phase,
             ..
         } = self;
-        if *phase == Phase::Running || m.mode == GameMode::Preview {
+        if let Some(rooms) = rooms {
+            streaming.animations.tick_rooms(
+                &streaming.layout,
+                &streaming.resident,
+                &rooms,
+                paused,
+                |n| m.random.integer(n, timer()),
+            );
+        } else if *phase == Phase::Running || m.mode == GameMode::Preview {
             let mask = if models_hidden {
                 0
             } else if m.mode == GameMode::Preview {

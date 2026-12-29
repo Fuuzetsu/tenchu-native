@@ -315,3 +315,62 @@ fn kurenai_disc_coop_stone_gate() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_remote_water() -> Result<()> {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = super::Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut w = load(0, false);
+    let scene = assets.scenery(&w.stage)?;
+    let chunk = |file, slot| {
+        scene
+            .chunks
+            .iter()
+            .find(|c| (c.file, c.model) == (file, slot))
+            .unwrap()
+    };
+    let port = Port::default();
+    let inspect = |w: &World| {
+        let s = &w.streaming;
+        let surface = |file, slot| s.animations.surface(&s.resident, chunk(file, slot));
+        let (near, dry) = surface(0, 9);
+        let (_, wet) = surface(3, 9);
+        assert!(dry.is_empty());
+        let (far, _) = surface(3, 10);
+        (near.phase, far.phase, wet.to_vec())
+    };
+    for _ in 0..12 {
+        step(&mut w, &port);
+    }
+    // Two cameras in one room must not advance the scroll twice.
+    assert_eq!(inspect(&w), (10., 0., Vec::new()));
+    let initial = w.streaming.resident;
+    w.edit_actor(1, ActorEdit::Move(assets.stage(1)?.start.position.into()))?;
+    step(&mut w, &port);
+    let (first, second, water) = inspect(&w);
+    assert_eq!((first, second, water.len()), (11., 1., 112));
+    w.mission.game.paused = true;
+    step(&mut w, &port);
+    let (a, b, paused) = inspect(&w);
+    assert_eq!((a, b), (first, second));
+    assert_ne!(water, paused);
+    w.mission.game.paused = false;
+    let checkpoint = capture(&w)?;
+    for _ in 0..6 {
+        step(&mut w, &port);
+    }
+    let end = capture(&w)?;
+    assert_eq!(w.streaming.resident, initial);
+    assert_eq!(inspect(&w).1, 7.);
+    w.restore(checkpoint.decode::<WorldSnapshot>()?)?;
+    assert_eq!(inspect(&w), (first, second, paused));
+    for _ in 0..6 {
+        step(&mut w, &port);
+    }
+    assert!(end.bytes()? == capture(&w)?.bytes()?);
+    w.edit_actor(1, ActorEdit::Move(w.player.actor.position))?;
+    step(&mut w, &port);
+    assert_eq!(inspect(&w), (18., 0., Vec::new()));
+    Ok(())
+}

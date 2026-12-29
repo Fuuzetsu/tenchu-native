@@ -11,6 +11,15 @@ use tenchu_assets::kurenai::{
 pub struct Animations {
     slots: [Animation; 24],
     water: [Vec<WaterRow>; 24],
+    remote: Vec<Remote>,
+}
+
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+struct Remote {
+    file: u8,
+    slot: u8,
+    animation: Animation,
+    water: Vec<WaterRow>,
 }
 
 #[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -40,17 +49,77 @@ impl Animations {
         resident: &Residency,
         mask: u32,
         paused: bool,
+        random: impl FnMut(i32) -> i32,
+    ) {
+        self.tick_rooms(layout, resident, &[(*resident, mask)], paused, random);
+    }
+
+    pub(crate) fn tick_rooms(
+        &mut self,
+        layout: &Layout,
+        resident: &Residency,
+        rooms: &[(Residency, u32)],
+        paused: bool,
         mut random: impl FnMut(i32) -> i32,
     ) {
         for rows in &mut self.water {
             rows.clear();
         }
-        for model in layout.visible_models(resident, mask) {
-            let i = usize::from(model.model);
-            self.slots[i].advance(model.material, model.flags, model.speed, paused);
-            if model.flags & 0x80000000 != 0 {
-                frame_water(&mut self.water[i], 112, 16, 6, &mut random);
+        let contains = |(slots, mask): &(Residency, u32), slot, file| {
+            mask & (1u32 << slot) != 0 && slots.file(slot) == Some(file)
+        };
+        self.remote.retain(|r| {
+            resident.file(r.slot) != Some(r.file)
+                && rooms.iter().any(|room| contains(room, r.slot, r.file))
+        });
+        // Shared draws advance once. Only split rooms can require two
+        // different SMP files at the same slot in one field.
+        for (view, (slots, mask)) in rooms.iter().enumerate() {
+            for model in layout.visible_models(slots, *mask) {
+                let (slot, file) = (model.model, model.file);
+                let wet = model.flags & 0x8000_0000 != 0;
+                if !(wet || (8..=15).contains(&model.material))
+                    || rooms[..view].iter().any(|room| contains(room, slot, file))
+                {
+                    continue;
+                }
+                let (animation, water) = if resident.file(slot) == Some(file) {
+                    let i = usize::from(slot);
+                    (&mut self.slots[i], &mut self.water[i])
+                } else {
+                    let remote = match self
+                        .remote
+                        .iter_mut()
+                        .find(|r| r.slot == slot && r.file == file)
+                    {
+                        Some(r) => r,
+                        None => self.remote.push_mut(Remote {
+                            file,
+                            slot,
+                            animation: Animation::default(),
+                            water: Vec::new(),
+                        }),
+                    };
+                    (&mut remote.animation, &mut remote.water)
+                };
+                animation.advance(model.material, model.flags, model.speed, paused);
+                if wet {
+                    frame_water(water, 112, 16, 6, &mut random);
+                }
             }
+        }
+    }
+
+    pub fn surface(&self, resident: &Residency, chunk: &Chunk) -> (Animation, &[WaterRow]) {
+        if resident.file(chunk.model) == Some(chunk.file) {
+            (self.get(chunk.model), self.water(chunk.model))
+        } else {
+            self.remote
+                .iter()
+                .find(|r| r.slot == chunk.model && r.file == chunk.file)
+                .map_or((Animation::default(), &[]), |r| {
+                    (r.animation, r.water.as_slice())
+                })
         }
     }
 

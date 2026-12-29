@@ -207,7 +207,7 @@ impl StageDraw<'_> {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and a graphics adapter"]
 fn kurenai_disc_stage_slices_the_mission_camera() -> tenchu_assets::Result<()> {
-    use super::super::{Assets, Graphics, Hero, Mission, Save, Scene, areas, gpu};
+    use super::super::{Assets, Graphics, Hero, Mission, Save, Scene, gpu};
     use crate::capture;
 
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
@@ -245,7 +245,8 @@ fn kurenai_disc_stage_slices_the_mission_camera() -> tenchu_assets::Result<()> {
         let Scene::Stage(s) = &mut graphics.scene else {
             unreachable!()
         };
-        let (slots, mask) = areas::room(&world, 0, world.player.actor.position.into(), false);
+        let slots = world.streaming.resident;
+        let mask = world.background_mask(world.player.actor.position.into());
         let visible: Vec<_> = s.scene.visible_mask(&slots, mask).collect();
         let pool = s.stage.vertices.len() as u32;
         let fans = s

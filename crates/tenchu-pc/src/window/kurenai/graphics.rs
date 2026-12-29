@@ -602,7 +602,10 @@ impl Graphics {
                 preview.visible.clone(),
             )
         } else {
-            let (slots, mask) = areas::room(world, index, player, self.options.split(world));
+            let (slots, mask) = world.split_rooms().map_or_else(
+                || (*resident, world.background_mask(player)),
+                |rooms| rooms[index],
+            );
             let visible = stage.scene.visible_mask(&slots, mask).collect();
             (&stage.stage.batches, &stage.chunks, visible)
         };
@@ -839,11 +842,8 @@ impl Graphics {
         if draw_scene {
             for &i in &visible {
                 let model = &stage.scene.chunks[i];
-                let rows = world.streaming.animations.water(model.model);
-                if model.flags & 0x8000_0000 != 0
-                    && !rows.is_empty()
-                    && resident.file(model.model) == Some(model.file)
-                {
+                let (_, rows) = world.streaming.animations.surface(resident, model);
+                if model.flags & 0x8000_0000 != 0 && !rows.is_empty() {
                     surfaces.push(gpu::Surface {
                         batches: chunks[i].clone(),
                         lines: self.frame.water_rows(rows, gpu::Water::STAGE),

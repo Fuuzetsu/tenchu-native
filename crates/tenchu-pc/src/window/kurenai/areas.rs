@@ -1,74 +1,8 @@
-//! Display-only scenery for distant co-op partners and the free camera.
-//! Distant buildings reuse model slots. Only the story streamer owns
-//! their live contents and clocks.
-use super::{Mesh, Scenery, World};
+//! Full-stage preview without changing the active rooms.
+use super::{Mesh, Scenery};
 use std::{cmp::Reverse, ops::Range};
-use tenchu_assets::kurenai::scenery::{Layout, Residency, Visibility};
-
-// STG07 event 93 selects file 12 except in episode ID 17, where event
-// 94 selects file 13. A cutscene can have installed the other variant.
-fn arena_file(resident: &Residency, episode: u8) -> u8 {
-    resident
-        .file(0)
-        .filter(|&file| matches!(file, 12 | 13))
-        .unwrap_or(if episode == 17 { 13 } else { 12 })
-}
-
-fn room_slots(layout: &Layout, resident: Residency, episode: u8, room: Visibility) -> Residency {
-    // An out-of-grid fallback mask is not a request for every file.
-    if matches!(room.areas, 0 | 0x7fff_ffff | u32::MAX) {
-        return resident;
-    }
-    let arena = arena_file(&resident, episode);
-    let mut requested = Residency::default();
-    for model in layout.area_models(room.areas) {
-        if !matches!(model.file, 12 | 13) || model.file == arena {
-            requested.install(model);
-        }
-    }
-    // A neighbouring camera can already have its complete scenery,
-    // including live prefetches beyond its stage mask. Otherwise draw
-    // just its own files to avoid stale pieces from the distant room.
-    if layout
-        .visible_models(&requested, room.background)
-        .any(|m| resident.file(m.model) != Some(m.file))
-    {
-        requested
-    } else {
-        resident
-    }
-}
-
-/// MapManDispTask uses the player's cell for both visibility tables.
-/// Co-op has two cells but still has only one BackMdlCtrlProc queue.
-pub(super) fn room(world: &World, index: usize, player: [f32; 3], split: bool) -> (Residency, u32) {
-    let stream = &world.streaming;
-    let Some(partner) = world
-        .partner
-        .as_deref()
-        .filter(|_| split && world.stage.episode < 18)
-    else {
-        return (stream.resident, world.background_mask(player));
-    };
-    let other = if index == 0 {
-        &partner.player
-    } else {
-        &world.player
-    };
-    let g = &world.mission.game;
-    let visibility = |point| {
-        stream
-            .layout
-            .visibility(&world.stage, point, g.cutscene_status, g.judgment, 0)
-    };
-    let room = visibility(player);
-    let slots = if room.areas == visibility(other.actor.position.into()).areas {
-        stream.resident
-    } else {
-        room_slots(&stream.layout, stream.resident, world.stage.episode, room)
-    };
-    (slots, room.background)
-}
+use tenchu_assets::kurenai::scenery::Residency;
+use tenchu_kurenai::streaming::rooms::arena_file;
 
 #[cfg(test)]
 #[path = "room_tests.rs"]

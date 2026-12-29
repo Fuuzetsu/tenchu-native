@@ -1,7 +1,8 @@
-use super::{Residency, room_slots};
+use super::Residency;
 use crate::capture;
 use glam::Vec3;
 use tenchu_assets::{Result, kurenai::player::Hero};
+use tenchu_kurenai::streaming::rooms::room_slots;
 use tenchu_kurenai::{
     Assets,
     mission::Mission,
@@ -116,7 +117,7 @@ fn kurenai_disc_partner_remote_scenery() -> Result<()> {
             .unwrap();
         Graphics::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
     })?;
-    let mut render = |w: &World, view: Option<usize>, tag: &str| -> Result<_> {
+    let render = |g: &mut Graphics, w: &World, view: Option<usize>, tag: &str| -> Result<_> {
         g.options.network_view = view;
         let width = if view.is_none() { 768 } else { 384 };
         let target = g.gpu.capture_target([width, 288]);
@@ -133,15 +134,15 @@ fn kurenai_disc_partner_remote_scenery() -> Result<()> {
         }
         capture::read_pixels(&g.gpu.device, &g.gpu.queue, &target)
     };
-    let split = render(&w, None, "split")?;
-    let remote = render(&w, Some(1), "remote")?;
+    let split = render(&mut g, &w, None, "split")?;
+    let remote = render(&mut g, &w, Some(1), "remote")?;
     assert_eq!(w.streaming.resident, initial);
     assert_eq!(w.mission.random, random);
     // With the lead in the same cell, both cameras retain the source's
     // partial bank state. Keep the models and camera transforms fixed.
     let start = w.player.actor.position;
     w.player.actor.position = destination;
-    let before = render(&w, Some(1), "stale")?;
+    let before = render(&mut g, &w, Some(1), "stale")?;
     let changed = remote
         .chunks_exact(4)
         .zip(before.chunks_exact(4))
@@ -151,18 +152,18 @@ fn kurenai_disc_partner_remote_scenery() -> Result<()> {
     // The next mission starts in this same building with its native
     // files already loaded. The partner's view must match it exactly.
     w.streaming.resident = loaded;
-    let native = render(&w, Some(1), "native")?;
+    let native = render(&mut g, &w, Some(1), "native")?;
     assert!(remote == native);
     w.player.actor.position = start;
     // P1 now needs the starting room after their banks were evicted.
-    let swapped = render(&w, None, "swapped")?;
+    let swapped = render(&mut g, &w, None, "swapped")?;
     assert!(split == swapped);
     let p = w.partner.as_mut().unwrap();
     for _ in 0..60 {
         p.fog
             .tick(&w.display.environment, [4000., -1000., -10500.], None);
     }
-    let indoor = render(&w, None, "fog")?;
+    let indoor = render(&mut g, &w, None, "fog")?;
     let mut changed = 0;
     for (a, b) in split
         .chunks_exact(768 * 4)
@@ -174,5 +175,30 @@ fn kurenai_disc_partner_remote_scenery() -> Result<()> {
     assert!(changed > 1000, "{changed} changed channels");
     assert_eq!(w.streaming.resident, loaded);
     assert_eq!(w.mission.random, random);
+
+    // The two rooms assign slot 9 to different files. Look at the river
+    // with P2's viewport and keep both transforms fixed for the comparison.
+    w.streaming.resident = initial;
+    let before = w.streaming.animations.clone();
+    w.tick_coop([&Default::default(); 2], [Control::default(); 2], &mut || 7)?;
+    let scene = assets.scenery(&w.stage)?;
+    let river = scene
+        .chunks
+        .iter()
+        .find(|m| (m.file, m.model) == (3, 9))
+        .unwrap();
+    let view = super::super::material_tests::water_view(&river.batches[0]);
+    g.options.cinematic[1] = Some((view, 360.));
+    let active = render(&mut g, &w, Some(1), "river")?;
+    let active_clocks = std::mem::replace(&mut w.streaming.animations, before);
+    let stale = render(&mut g, &w, Some(1), "frozen")?;
+    let changed = active
+        .chunks_exact(4)
+        .zip(stale.chunks_exact(4))
+        .filter(|(a, b)| a[..3] != b[..3])
+        .count();
+    assert!(changed > 100, "{changed} pixels");
+    w.streaming.animations = active_clocks;
+    assert!(render(&mut g, &w, Some(1), "")? == active);
     Ok(())
 }

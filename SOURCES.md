@@ -1,5 +1,21 @@
 # Source provenance
 
+## Kurenai split-area SMP animation clocks (2026-12-30)
+
+In the supplied 8ba3a030 sources, `src/stage/{background_stream,background_display}.c`
+loads the room's file into a slot and queues visible models. The
+`src/model/background_{animation,display,texture_animation,water}.c`
+packet builders advance that slot's texture or redraw a water surface.
+Pausing stops UV motion while water still draws.
+
+For co-op, resolve both directories from the player cells for simulation
+and drawing. Advance each visible file and slot pair once in player
+order. The regular streamer retains its own slots. While the heroes are
+apart, keep a separate clock and water rows for any other visible file
+that reuses a slot. The disc's STG00 files 0 and 3 use slot 9 for
+different materials. Checkpoint both sets of clocks and water rows for
+rewind and rollback. A free camera never requests extra simulation work.
+
 ## Kurenai interrupted revolving walls (2026-12-30)
 
 Verified tenchu-kurenai-decomp 8ba3a03 src/stage/{rotating_wall,

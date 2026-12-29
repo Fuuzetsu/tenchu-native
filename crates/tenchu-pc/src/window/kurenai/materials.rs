@@ -106,13 +106,7 @@ impl Materials {
                 continue;
             };
             let chunk = &scene.chunks[index];
-            // A static camera preview may contain several buildings using
-            // the same slot. Only the installed model owns its UV clock.
-            let animation = if resident.file(chunk.model) == Some(chunk.file) {
-                state.get(chunk.model)
-            } else {
-                Default::default()
-            };
+            let (animation, _) = state.surface(resident, chunk);
             let key = (
                 animation.frame,
                 animation.phase.to_bits(),

@@ -419,9 +419,10 @@ fn kurenai_disc_bell() {
                         ..Default::default()
                     });
                     let pose = m.combat.poses.entry(88).or_default();
-                    pose[7] = p;
-                    pose[9] = p - Vec3::Y * 20.;
-                    pose[10] = p + Vec3::X * 20.;
+                    pose.translation = p;
+                    pose.bones[7] = glam::Mat4::from_translation(p);
+                    pose.bones[9] = glam::Mat4::from_translation(p - Vec3::Y * 20.);
+                    pose.bones[10] = glam::Mat4::from_translation(p + Vec3::X * 20.);
                 }
                 if attach && tick == 73 {
                     assert_eq!(item.hit_target, Some(88));
@@ -459,6 +460,122 @@ fn kurenai_disc_bell() {
             assert_eq!(rings, [if attach { 74 } else { 118 }]);
             assert_eq!(end, if attach { 113 } else { 1363 });
             assert_eq!(player.actor.inventory.count(0x271a), 0);
+        });
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_sticky() {
+    use tenchu_kurenai::input::R3;
+    for attach in [false, true] {
+        fixture(|stage, data, mut player, mut control| {
+            control.view.eye = player.actor.position;
+            let mut port = Port::default();
+            let mut m = Mission::new(0, 1);
+            m.register_player(&mut player.actor);
+            player.actor.inventory.add(0x272f, 1);
+            m.random.add_seed(42);
+            let mut hits = vec![];
+            let mut blasts = vec![];
+            let mut end = 0;
+            for tick in 0..180 {
+                m.combat.contacts(0);
+                m.hit_events.clear();
+                port.update(Pad {
+                    buttons: match tick {
+                        0 => TRIANGLE,
+                        90 if attach => R3,
+                        100 | 110 => R3,
+                        _ => 0,
+                    },
+                    ..Default::default()
+                });
+                player
+                    .tick(data, stage, &port, control, &mut m, &mut || 0)
+                    .unwrap();
+                m.tick_items(stage, data, &mut player, &mut || 0);
+                let Some(item) = m.items.items.first() else {
+                    end = tick;
+                    break;
+                };
+                if tick == 12 {
+                    assert_eq!(m.items.items[1].code, 0x272e);
+                    assert!(m.items.items[1].visible);
+                    assert!(m.items.items[1].angles.y > 0.);
+                }
+                if attach && tick == 32 {
+                    let p = item.body.position;
+                    m.combat.targets.push(tenchu_kurenai::combat::Opponent {
+                        id: 88,
+                        category: 100,
+                        position: p,
+                        stage_position: p,
+                        body: Hit::Sphere {
+                            center: p,
+                            radius: 30.,
+                        },
+                        ..Default::default()
+                    });
+                    let pose = m.combat.poses.entry(88).or_default();
+                    pose.translation = p;
+                    pose.bones[12] = glam::Mat4::from_translation(p - Vec3::Z * 40.);
+                    control.view.eye.x += 5000.;
+                }
+                if attach && tick == 90 {
+                    assert!(!item.visible);
+                    assert_eq!(item.body.position, Vec3::Z * 14.);
+                    assert_ne!(player.input.buttons.pressed & R3, 0);
+                    control.view.eye = player.actor.position;
+                    m.combat.poses.get_mut(&88).unwrap().bones[12].w_axis.x += 75.;
+                }
+                if tick == 100 {
+                    assert_eq!(player.input.buttons.pressed & R3, 0);
+                    if attach {
+                        assert_eq!(item.hit_target, Some(88));
+                        assert_eq!(
+                            item.body.position,
+                            m.combat.poses[&88].bones[12].w_axis.truncate() + Vec3::Z * 14.
+                        );
+                    }
+                }
+                if tick == 110 {
+                    assert_ne!(player.input.buttons.pressed & R3, 0);
+                }
+                if let Some(o) = m.combat.object(Some(item.id))
+                    && let Hit::Sphere {
+                        radius: 120.,
+                        center,
+                    } = o.strike.hits[0]
+                {
+                    assert_eq!(o.strike.flags, 0x10026051);
+                    assert_eq!(o.strike.damage, 45.);
+                    hits.push((tick, center));
+                }
+                for e in &m.hit_events {
+                    if let HitEvent::Effect {
+                        position,
+                        kind: 0x73,
+                        ..
+                    } = e
+                    {
+                        blasts.push((tick, *position));
+                    }
+                }
+            }
+            assert_eq!(end, 126);
+            assert_eq!(blasts.len(), 1);
+            let (tick, origin) = blasts[0];
+            assert_eq!(tick, 101);
+            let center = if attach {
+                assert_eq!(origin, m.combat.poses[&88].bones[12].w_axis.truncate());
+                origin
+            } else {
+                assert_eq!(origin.y, -1518.);
+                origin + Vec3::X * 10.
+            };
+            assert_eq!(hits, [102, 106, 110, 114, 118, 122].map(|t| (t, center)));
+            assert_eq!(m.combat.attack_id, if attach { 3 } else { 2 });
         });
     }
 }

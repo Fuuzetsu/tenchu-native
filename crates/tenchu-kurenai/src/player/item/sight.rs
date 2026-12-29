@@ -112,7 +112,9 @@ impl Player {
             self.item.motion = if tube { 0x7f } else { 0x78 };
             self.item.saved_motion = if tube { 0x80 } else { 0x79 };
         }
-        if matches!(self.item.code, 0x2713 | 0x2716) && self.actor.action_flags & 0x40000 != 0 {
+        if matches!(self.item.code, 0x2713 | 0x2716 | 0x272f)
+            && self.actor.action_flags & 0x40000 != 0
+        {
             return self.crawl_sight(data, stage, control.view, m);
         }
         let held = self.input.buttons.held & TRIANGLE != 0;

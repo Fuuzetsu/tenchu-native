@@ -16,9 +16,19 @@ pub struct Stage {
     pub attributes: [u8; 256],
     pub foot_sounds: [[u16; 13]; 8],
     pub events: Vec<Area>,
+    pub object_visibility: [u32; 32],
     pub pitfalls: Vec<super::Pitfall>,
     pub crawl: Vec<super::CrawlRegion>,
     pub groups: Vec<Group>,
+}
+
+impl Stage {
+    pub fn object_visible(&self, viewer: [f32; 3], position: [f32; 3]) -> bool {
+        let block = |p| self.events.first().map_or(0, |grid| grid.lookup(p));
+        self.object_visibility
+            .get(usize::from(block(viewer)))
+            .is_some_and(|mask| mask & 1u32.wrapping_shl(u32::from(block(position))) != 0)
+    }
 }
 
 pub fn stage_number(episode: u8) -> Option<u8> {
@@ -122,6 +132,11 @@ impl<S: ReadAt> Assets<S> {
         let initial = self.initial_blocks(&entry, self.pointer(init + 8)?)?;
         let material = darkness::read(&self.disc, &self.path(init + 4)?, 4 * 1024 * 1024)?;
         let events = event_blocks(&material)?;
+        let visibility = self.table(self.pointer(init + 48)?, 128)?;
+        let mut object_visibility = [0; 32];
+        for (i, mask) in object_visibility.iter_mut().enumerate() {
+            *mask = u32_le(visibility, i * 4)?;
+        }
         let collision = self.disc.find(&self.path(init + 24)?)?;
         let count = self.pointer(init + 28)?;
         if !(1..=4).contains(&count) {
@@ -161,6 +176,7 @@ impl<S: ReadAt> Assets<S> {
             initial,
             ground,
             events,
+            object_visibility,
             pitfalls: self.pitfalls(init, procedures)?,
             crawl: self.crawl_regions(procedures)?,
             // Slot 19 has a background row but no gameGetStageNumber mapping.

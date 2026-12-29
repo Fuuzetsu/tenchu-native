@@ -15,6 +15,7 @@ fn standing(heights: [f32; 4]) -> (Character, Stage) {
         foot_sounds: [[0; 13]; 8],
         groups: Vec::new(),
         events: Vec::new(),
+        object_visibility: [u32::MAX; 32],
         pitfalls: Vec::new(),
         crawl: Vec::new(),
         initial: Vec::new(),

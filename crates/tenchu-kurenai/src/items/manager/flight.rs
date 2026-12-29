@@ -190,7 +190,7 @@ impl Item {
         self.bounce_count = 0;
     }
 
-    fn drop_start(&mut self, ctx: &mut Update) {
+    pub(super) fn drop_start(&mut self, ctx: &mut Update) {
         self.direction = direction(self.drop_facing);
         self.gravity = 0.5;
         self.drag = 0.06;
@@ -345,7 +345,7 @@ impl Item {
             }
             if matches!(
                 self.code,
-                0x2713 | 0x2716 | 0x2717 | 0x271a | 0x271b | 0x2742
+                0x2713 | 0x2716 | 0x2717 | 0x271a | 0x271b | 0x272f | 0x2742
             ) {
                 if self.code != 0x2713 {
                     self.direction = normalized(self.direction);
@@ -370,7 +370,7 @@ impl Item {
         if self.body.velocity.y
             < if matches!(
                 self.code,
-                0x2713 | 0x2716 | 0x2717 | 0x271a | 0x271b | 0x2742
+                0x2713 | 0x2716 | 0x2717 | 0x271a | 0x271b | 0x272f | 0x2742
             ) {
                 1.
             } else {

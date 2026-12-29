@@ -441,6 +441,9 @@ impl Player {
     ) -> Result<()> {
         control.game_flags |= mission.game.flags;
         control.cutscene_status |= mission.game.cutscene_status;
+        if control.port == 0 {
+            mission.items.eye = control.view.eye;
+        }
         self.actor.control_type = control.port;
         self.actor
             .read_contact(&mut mission.combat, control.port == 0);
@@ -582,7 +585,10 @@ impl Player {
         if self.actor.action_flags2 & 0x1000 == 0 {
             mission.combat.poses.insert(
                 self.actor.id,
-                std::array::from_fn(|i| self.model.bone_position(i)),
+                crate::combat::Pose {
+                    translation: self.model.translation,
+                    bones: std::array::from_fn(|i| self.model.bone(i)),
+                },
             );
         }
         self.weapons.update(&self.model, &data.weapons);

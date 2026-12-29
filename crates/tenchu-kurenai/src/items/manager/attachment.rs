@@ -2,7 +2,7 @@ use super::{DEEP_WATER, GROUND, Hit, HitEvent, Item, State, Update, Vec3};
 use crate::math::{normalized, wrap};
 use std::f32::consts::{FRAC_PI_2, PI};
 
-const END_HOST: u64 = 0x40801000000;
+pub(super) const END_HOST: u64 = 0x40801000000;
 
 impl Item {
     fn attach_contact(&mut self, ctx: &mut Update) -> bool {
@@ -31,8 +31,8 @@ impl Item {
         };
         let mut closest = 1000000.;
         let mut bone = None;
-        for (index, &anchor) in pose.iter().enumerate().skip(8) {
-            let distance = (anchor - p).length_squared();
+        for (index, &anchor) in pose.bones.iter().enumerate().skip(8) {
+            let distance = (anchor.w_axis.truncate() - p).length_squared();
             if distance < closest {
                 bone = Some(index);
                 closest = distance;
@@ -42,13 +42,44 @@ impl Item {
             return false;
         };
         self.attached_bone = index;
-        self.body.position = (p - pose[index]) * if closest <= 400. { 0.7 } else { 0.35 };
+        self.body.position =
+            (p - pose.bones[index].w_axis.truncate()) * if closest <= 400. { 0.7 } else { 0.35 };
+        self.local_position = self.body.position;
         self.hit_target = Some(target.id);
         self.body.flags |= 0x1800;
         self.state = State::Stay;
         self.step = 0;
         self.remove(ctx.combat);
         true
+    }
+
+    pub(super) fn update_attachment(&mut self, ctx: &Update) {
+        let Some(pose) = self.hit_target.and_then(|id| ctx.combat.poses.get(&id)) else {
+            return;
+        };
+        let delta = ctx.eye - pose.translation;
+        let (range, height) = if ctx.cutscene {
+            (1000000., 700.)
+        } else {
+            (6250000., 1500.)
+        };
+        if delta.y.abs() > height {
+            self.visible = false;
+        } else if delta.x * delta.x + delta.z * delta.z < range
+            && ctx
+                .stage
+                .object_visible(ctx.owner.actor.position.into(), pose.translation.into())
+        {
+            self.body.flags &= !0x8000;
+            self.body.position = crate::motion::transform(
+                pose.bones[self.attached_bone],
+                self.local_position.extend(1.),
+            )
+            .truncate();
+        } else {
+            self.body.flags |= 0x8000;
+            self.visible = false;
+        }
     }
 
     fn attach_sweep(&mut self, ctx: &mut Update) {
@@ -68,42 +99,85 @@ impl Item {
         } else {
             State::Stay
         };
-        self.remove(ctx.combat);
+        if self.code == 0x271b {
+            self.remove(ctx.combat);
+        } else {
+            self.body.radius = 10.;
+            if self.state == State::Stay {
+                self.drop_set(ctx);
+                self.enter(ctx.combat);
+                if hit & GROUND != 0 {
+                    self.angles.x = std::f32::consts::FRAC_PI_3;
+                }
+            }
+        }
+    }
+
+    fn attach_start(&mut self, ctx: &mut Update) {
+        let bell = self.code == 0x271b;
+        self.body.flags |= 0x200;
+        if bell {
+            self.body.flags &= !0x40000;
+        } else {
+            self.draw = super::Draw::Remote;
+        }
+        self.body.radius = if bell || self.state == State::Drop {
+            10.
+        } else {
+            5.
+        };
+        self.hit_target = None;
+        self.body.normal = Vec3::ZERO;
+        self.enter(ctx.combat);
+        if self.state == State::Drop {
+            self.drop_start(ctx);
+            self.drift = self.drop_facing;
+            return;
+        }
+        let c = &ctx.owner.actor;
+        self.speed = if c.status & 0x40 != 0 { 36. } else { 24. };
+        self.direction = if let Some(target) = self.aim_point {
+            normalized(target - self.body.position)
+        } else {
+            super::flight::direction(wrap(c.rotation.y + PI / 60.))
+        };
+        self.body.velocity = self.direction * self.speed;
+        ctx.events.push(HitEvent::Sound(self.id, 0x33));
     }
 
     pub(super) fn attach_flight(&mut self, ctx: &mut Update) {
-        let falling = self.state == State::Bound;
+        let state = self.state;
+        let traveling = matches!(state, State::Release | State::Drop);
         if self.step == 0 {
-            self.drift = 0.;
             self.step = 1;
-            if falling {
-                self.body.velocity = Vec3::Y * self.body.velocity.y.max(0.);
+            if state == State::Knocked {
+                self.body.velocity = normalized(-self.direction.with_y(0.)) * 2.;
+                self.body.velocity.y = 12.;
+                self.body.flags &= !0x200;
             } else {
-                self.body.flags = (self.body.flags | 0x200) & !0x40000;
-                self.body.radius = 10.;
-                self.hit_target = None;
-                self.body.normal = Vec3::ZERO;
-                self.enter(ctx.combat);
-                let c = &ctx.owner.actor;
-                self.speed = if c.status & 0x40 != 0 { 36. } else { 24. };
-                self.direction = if let Some(target) = self.aim_point {
-                    normalized(target - self.body.position)
+                self.drift = 0.;
+                if traveling {
+                    self.attach_start(ctx);
                 } else {
-                    super::flight::direction(wrap(c.rotation.y + PI / 60.))
-                };
-                self.body.velocity = self.direction * self.speed;
-                ctx.events.push(HitEvent::Sound(self.id, 0x33));
+                    self.body.velocity = Vec3::Y * self.body.velocity.y.max(0.);
+                }
             }
         } else {
-            if !falling && self.attach_contact(ctx) {
+            if traveling && self.attach_contact(ctx) {
                 return;
             }
-            self.drift += 0.008;
+            if matches!(state, State::Release | State::Bound) {
+                self.drift += 0.008;
+            }
         }
-        if !falling {
+        if traveling {
             let mut delta = self.direction * self.speed;
             if self.body.flags & 0x100 == 0 {
-                let origin = ctx.owner.actor.position;
+                let origin = if state == State::Drop {
+                    ctx.owner.actor.stage_position
+                } else {
+                    ctx.owner.actor.position
+                };
                 delta = (self.body.position + delta) - origin;
                 self.body.position.x = origin.x;
                 self.body.position.z = origin.z;
@@ -113,12 +187,21 @@ impl Item {
             self.body.velocity.z = delta.z;
         }
         self.attach_sweep(ctx);
-        if !falling {
+        if state == State::Drop {
+            self.drift = self.gravity;
+        }
+        if state != State::Bound {
             self.angles = super::projectile::orientation(self.body.velocity);
             if let Some(o) = ctx.combat.object_mut(Some(self.id)) {
                 o.body = Hit::Sphere {
                     center: self.body.position,
-                    radius: 5.,
+                    radius: if state != State::Release {
+                        20.
+                    } else if self.code == 0x271b {
+                        5.
+                    } else {
+                        10.
+                    },
                 };
             }
         }

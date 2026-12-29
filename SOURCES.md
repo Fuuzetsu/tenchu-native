@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai sticky explosives (2026-12-29)
+
+Read-only tenchu-kurenai-decomp 8ba3a03, src/character/item_use_aimed_throw.c,
+src/item/{haze_guruma,haze_guruma_move,haze_guruma_fan,haze_guruma_attachment,
+initialize,drop_move,display_request,visibility}.c, src/model/legacy_{object,
+matrix}.c, include/stage.h and src/stage/{shade_query,display,event_blocks,
+event_query}.c. Resolve object visibility with the first event grid and the
+mask pointer at StageInit + 48 from SLPS_253.84. Use the current primary
+character block pending map task scheduling. A visible attached model
+writes its parent-transformed position back before the remote callback,
+even with no PC frame. Retain the local offset for subsequent requests.
+The fan runs its own RNG and lifetime. Fixtures use a controlled R3 edge,
+a distant camera, a moving host, and a surface offset after a rebound.
+
 ## Kurenai decoy bell (2026-12-29)
 
 Read-only tenchu-kurenai-decomp 8ba3a03, src/character/item_use_bell.c,

@@ -12,6 +12,7 @@ mod mines;
 mod mouse;
 mod projectile;
 mod spread;
+mod sticky;
 pub(crate) use projectile::sight_target;
 mod pickup;
 mod placement;
@@ -32,6 +33,7 @@ const CAPACITY: usize = 128;
 
 pub struct Manager {
     pub items: Vec<Item>,
+    pub eye: Vec3,
     rice: lures::Rice,
     free: Vec<usize>,
     loader: Option<placement::Loader>,
@@ -51,6 +53,7 @@ impl Default for Manager {
     fn default() -> Self {
         Self {
             items: Vec::new(),
+            eye: Vec3::ZERO,
             rice: Default::default(),
             loader: None,
             free: (FIRST_ITEM..FIRST_ITEM + CAPACITY).rev().collect(),
@@ -106,6 +109,7 @@ enum Draw {
     Smoke,
     Rolling,
     Bone,
+    Remote,
 }
 
 #[derive(Debug, Default)]
@@ -146,6 +150,7 @@ pub struct Item {
     pub angles: Vec3,
     pub rope: Option<Rope>,
     pub attached_bone: usize,
+    pub local_position: Vec3,
     pub user_action: i32,
     pub bounce_count: i16,
     bounce_speed: f32,
@@ -219,6 +224,8 @@ impl Manager {
 struct Update<'a> {
     stage: &'a Stage,
     total_count: u32,
+    eye: Vec3,
+    cutscene: bool,
     fireworks_frames: &'a mut i16,
     fireworks_source: &'a mut Vec3,
     rice: &'a mut lures::Rice,
@@ -327,7 +334,12 @@ impl Item {
                 ctx.spark(self.id, 0x69, self.body.position);
                 self.body.flags |= 0x200008;
             }
-            State::Release | State::Bound if self.code == 0x271b => self.attach_flight(ctx),
+            State::Release | State::Bound if matches!(self.code, 0x271b | 0x272f) => {
+                self.attach_flight(ctx)
+            }
+            State::Drop | State::Knocked if self.code == 0x272f => self.attach_flight(ctx),
+            State::Stay if self.code == 0x272f => self.sticky_stay(ctx),
+            State::Explosion if self.code == 0x272f => self.sticky_blast(ctx),
             State::Stay if self.code == 0x271b => self.bell(ctx),
             State::Knocked if self.code == 0x271b => self.projectile(ctx),
             State::Reflected => self.projectile(ctx),
@@ -419,6 +431,9 @@ impl Item {
                 unreachable!()
             }
         }
+        if self.visible && self.body.flags & 0x1800 == 0x1800 && self.hit_target.is_some() {
+            self.update_attachment(ctx);
+        }
         match self.draw {
             Draw::None => (),
             Draw::Dummy => self.dummy_delete(ctx.combat, ctx.phase),
@@ -426,6 +441,7 @@ impl Item {
             Draw::Smoke => self.smoke(ctx),
             Draw::Rolling => self.angles.x = crate::math::wrap(self.angles.x + 0.34906584),
             Draw::Bone => (),
+            Draw::Remote => self.remote_switch(ctx),
         }
         if self.body.flags & 0xc0 != 0
             && let Some(o) = ctx.combat.object_mut(Some(self.id))
@@ -544,7 +560,10 @@ impl Mission {
                     };
                     item.alpha = 128.0;
                     item.body.flags = 0;
-                    if item.code == 0x2718 {
+                    if item.code == 0x272f {
+                        let id = item.id;
+                        let _ = manager.allocate(Some(id), 0x272e);
+                    } else if item.code == 0x2718 {
                         manager.colored_rice = (manager.colored_rice + 1) % 100;
                         let colors = [
                             [44, 44, 44],
@@ -578,10 +597,14 @@ impl Mission {
                 } else {
                     item.remove(&mut self.combat);
                 }
+            } else if item.code == 0x272e {
+                manager.fan_tick(i, &mut self.random, timer);
             } else {
                 item.update(&mut Update {
                     stage,
                     total_count: self.total_count,
+                    eye: manager.eye,
+                    cutscene: self.game.cutscene_status & 1 != 0,
                     fireworks_frames: &mut manager.fireworks_frames,
                     fireworks_source: &mut manager.fireworks_source,
                     owner: player,

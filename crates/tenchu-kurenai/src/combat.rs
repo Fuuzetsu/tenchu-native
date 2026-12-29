@@ -9,11 +9,17 @@ mod contacts;
 mod shapes;
 pub mod weapon;
 
+#[derive(Default)]
+pub struct Pose {
+    pub translation: Vec3,
+    pub bones: [glam::Mat4; BONES],
+}
+
 pub struct Combat {
     pub attack_id: u16,
     pub power_up: u8,
     pub targets: Vec<Opponent>,
-    pub poses: BTreeMap<usize, [Vec3; BONES]>,
+    pub poses: BTreeMap<usize, Pose>,
     pub players: [Option<Opponent>; 2],
     pub breakables: Vec<Opponent>,
     pub spikes: Vec<Opponent>,

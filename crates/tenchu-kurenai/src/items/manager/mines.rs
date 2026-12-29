@@ -171,7 +171,12 @@ impl Item {
         if self.id == target.id || !target.human() {
             return false;
         }
-        let Some(bone) = ctx.combat.poses.get(&target.id).map(|pose| pose[1]) else {
+        let Some(bone) = ctx
+            .combat
+            .poses
+            .get(&target.id)
+            .map(|pose| pose.bones[1].w_axis.truncate())
+        else {
             return false;
         };
         let p = self.body.position;

@@ -1694,6 +1694,22 @@ original f32 accumulation order and one-turn correction. Rust's sin and
 atan2 stand in for the SDK functions. Hardware timing and exact SDK
 transcendental results remain unverified.
 
+## Kurenai save data and options (2026-12-29)
+
+Used the user-supplied tenchu-kurenai-decomp 8ba3a03, include/save.h,
+src/save/{defaults,state,requests,request_data,checksum,read,write,
+menu_requests,time}.c and src/menu/{option_main,option_controls,
+option_config}.c. The SLPS-25384 data file BISLPS-25384Kurenai has
+0x1174 bytes with version 1100. Its XOR covers bytes 0..0x1170,
+excluding the reserved halfword and the checksum. The ISO fixture
+checks a new campaign against glbSaveDataDef at 0x2c0180 before
+the checksum is written.
+
+The PC adapter uses Tenchu Native's campaign catalog, atomic file
+replacement and a host local BCD clock. It accepts individual extracted
+data files. Icons, card images, card formatting and hardware messages
+remain outside this adapter. No save or disc data is bundled.
+
 ## Kurenai disc and ground (2026-12-29)
 
 The user-supplied Japanese Kurenai decomp at `0a13a59af` is the source for

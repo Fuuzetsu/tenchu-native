@@ -94,6 +94,8 @@ pub enum UserFile {
     #[cfg(not(target_arch = "wasm32"))]
     DarknessProgress,
     #[cfg(not(target_arch = "wasm32"))]
+    KurenaiProgress,
+    #[cfg(not(target_arch = "wasm32"))]
     LaunchTitle,
 }
 
@@ -285,6 +287,12 @@ impl UserFile {
                 "TENCHU_RFD_CONFIG",
                 "XDG_CONFIG_HOME",
                 ".config",
+            ),
+            Self::KurenaiProgress => (
+                "tenchu-kurenai.sav",
+                "TENCHU_KURENAI_SAVE",
+                "XDG_DATA_HOME",
+                ".local/share",
             ),
             Self::DarknessProgress => (
                 "return-from-darkness.sav",

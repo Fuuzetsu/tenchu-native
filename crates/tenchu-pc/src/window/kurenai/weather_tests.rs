@@ -367,3 +367,95 @@ fn kurenai_weather_settings_apply_to_visuals_only() {
     settings.graphics.set_preset(0);
     assert_eq!(settings.graphics.weather.mode, WeatherMode::Original);
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_dry_bridge_weather() -> Result<()> {
+    use crate::settings::{Weather, WeatherMode};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let save = Save::default();
+    let mut w = save.loadout(Hero::for_episode(3).unwrap()).load_world(
+        &assets,
+        0,
+        Mission::new(3, 1),
+        &save,
+    )?;
+    w.story = None;
+    w.mission.game.cutscene_status = 0;
+    w.mission.game.cutscene_mode = 0;
+    w.mission.game.hidden = false;
+    for _ in 0..120 {
+        w.tick(&Default::default(), Control::default(), &mut || 7)?;
+    }
+    w.mission.game.fade.alpha = 0.;
+    let state = checkpoint(&w)?;
+    let mut g = pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .unwrap();
+        Graphics::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+    })?;
+    let eye = w.projection().eye;
+    g.options.widescreen = true;
+    g.options.focal = 360.;
+    g.options.camera = Some(tenchu_kurenai::player::View {
+        eye,
+        target: eye + Vec3::new(-340., 80., 25.),
+        ..Default::default()
+    });
+    g.options.samples = crate::settings::edit::supported_samples(g.gpu.sample_counts(), 4);
+    let target = g.gpu.capture_target([1024, 576]);
+    let mut draw = |world: &World, weather: &Weather, tag: &str| -> Result<Vec<u8>> {
+        g.options.weather = weather.clone();
+        g.draw(&assets, world, &target)?;
+        if !tag.is_empty()
+            && let Some(dir) = std::env::var_os("TENCHU_MODEL_REVIEW")
+        {
+            capture::read_image(
+                &g.gpu.device,
+                &g.gpu.queue,
+                &target,
+                &std::path::Path::new(&dir).join(format!("kurenai-weather-bridge-{tag}.png")),
+            )?;
+        }
+        capture::read_pixels(&g.gpu.device, &g.gpu.queue, &target)
+    };
+    let mut settings = Weather::default();
+    let dry = draw(&w, &settings, "original")?;
+    settings.mode = WeatherMode::Clear;
+    assert!(dry == draw(&w, &settings, "")?);
+    settings.mode = WeatherMode::Rain;
+    settings.amount = 0;
+    assert!(dry == draw(&w, &settings, "")?);
+    settings.amount = 100;
+    settings.quality = 2;
+    settings.streaks = 0;
+    assert!(dry == draw(&w, &settings, "")?);
+    settings.streaks = 100;
+    settings.heading = 90;
+    let rain = draw(&w, &settings, "rain")?;
+    assert!(dry != rain);
+    settings.heading = 270;
+    assert!(rain != draw(&w, &settings, "")?);
+    settings.mode = WeatherMode::Snow;
+    settings.wind = 0;
+    let snow = draw(&w, &settings, "snow")?;
+    settings.quality = 0;
+    let low = draw(&w, &settings, "")?;
+    let changed = |pixels: &[u8]| pixels.iter().zip(&dry).filter(|(a, b)| a != b).count();
+    assert!(changed(&snow) > changed(&low));
+    assert!(checkpoint(&w)?.bytes()? == state.bytes()?);
+
+    // Rebuild the same picture from a restored field, even after a seek
+    // and a different amount of work at the intervening camera.
+    settings.quality = 2;
+    for _ in 0..30 {
+        w.tick(&Default::default(), Control::default(), &mut || 7)?;
+    }
+    assert!(snow != draw(&w, &settings, "")?);
+    w.restore(state.decode::<WorldSnapshot>()?)?;
+    assert!(snow == draw(&w, &settings, "")?);
+    Ok(())
+}

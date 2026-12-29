@@ -424,3 +424,128 @@ fn kurenai_disc_surface_detail() -> Result<()> {
     assert!(grade != draw(&mut g, &assets, &w, &target, "")?);
     Ok(())
 }
+
+#[test]
+fn kurenai_blood_settings_follow_the_visual_preset() {
+    use crate::settings::{
+        Blood, BloodStyle, Settings,
+        menu::{Item, Page, rows_for},
+        presets::{MODERN_HIGH, MODERN_ULTRA},
+        runtime::Runtime,
+    };
+    let mut settings = Settings::default();
+    let runtime = Runtime::Kurenai;
+    let page = Page::PersistentEffects;
+    assert!(runtime.pages().contains(&page));
+    let rows = rows_for(runtime, page, &settings, &Default::default(), false);
+    for item in [
+        Item::BloodPreset,
+        Item::BloodHit,
+        Item::BloodGround,
+        Item::BloodDeath,
+        Item::BloodAmount,
+        Item::BloodDeathSize,
+    ] {
+        assert!(rows.iter().any(|row| row.item == item));
+        assert_ne!(runtime.help(item, "fallback"), "fallback");
+    }
+    assert!(rows.iter().all(|row| row.item != Item::BloodRetain));
+    for preset in [MODERN_HIGH, MODERN_ULTRA] {
+        settings.graphics.set_preset(preset);
+        let b = settings.rendering().graphics.blood;
+        assert_eq!([b.hit, b.ground, b.death], [BloodStyle::Modern; 3]);
+        assert!(Item::BloodHit.change_setting(&mut settings, 1));
+        assert_eq!(settings.graphics.blood.hit, BloodStyle::Off);
+        settings.retro = true;
+        assert_eq!(settings.rendering().graphics.blood, Blood::default());
+        settings.retro = false;
+        assert_eq!(settings.rendering().graphics.blood.hit, BloodStyle::Off);
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and graphics adapter"]
+fn kurenai_disc_blood_layers() -> Result<()> {
+    use crate::{rewind::Recorder, settings::BloodStyle};
+    use glam::Vec3;
+    use tenchu_kurenai::{particles::Task, player::View};
+
+    let (mut g, assets, mut w) = coop()?;
+    let c = &mut w.partner.as_mut().unwrap().player.actor;
+    c.life = 0.;
+    c.change_action(0x20);
+    for _ in 0..225 {
+        w.tick_coop(
+            [&Default::default(), &Default::default()],
+            [Control::default(); 2],
+            &mut || 7,
+        )?;
+    }
+    let pool = w
+        .mission
+        .particles
+        .tasks
+        .iter()
+        .find_map(|task| match task {
+            Task::Animation(a) if a.kind == 281 => Some(a),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(pool.particles.len(), 4);
+    g.options.cinematic = [-1., 1.].map(|side| {
+        Some((
+            View {
+                eye: pool.position + Vec3::new(side * 95., -190., 60.),
+                target: pool.position,
+                ..Default::default()
+            },
+            450.,
+        ))
+    });
+    g.options.hud = false;
+    let snapshot = || -> Result<Vec<u8>> {
+        let mut recorder = Recorder::default();
+        w.capture(&mut recorder)?;
+        recorder.finish()?.bytes()
+    };
+    let state = snapshot()?;
+    let target = g.gpu.capture_target([1024, 384]);
+    let original = draw(&mut g, &assets, &w, &target, "blood-original")?;
+    let different = |a: &[u8], b: &[u8]| {
+        let mut changed = [0; 2];
+        for (i, (p, q)) in a.chunks_exact(4).zip(b.chunks_exact(4)).enumerate() {
+            changed[(i % 1024) / 512] += usize::from(p != q);
+        }
+        assert!(
+            changed.into_iter().all(|n| n > 20 && n < 512 * 384 / 2),
+            "{changed:?}"
+        );
+    };
+    g.options.blood.death = BloodStyle::Off;
+    let off = draw(&mut g, &assets, &w, &target, "blood-off")?;
+    different(&original, &off);
+    // Kill spray is still running on the same field as the pool.
+    g.options.blood.hit = BloodStyle::Off;
+    g.options.blood.ground = BloodStyle::Off;
+    let hidden = draw(&mut g, &assets, &w, &target, "blood-hidden")?;
+    different(&off, &hidden);
+    g.options.blood = Default::default();
+    g.options.blood.death = BloodStyle::OriginalHd;
+    let hd = draw(&mut g, &assets, &w, &target, "blood-hd")?;
+    different(&original, &hd);
+    g.options.blood.death = BloodStyle::Modern;
+    let modern = draw(&mut g, &assets, &w, &target, "blood-modern")?;
+    different(&hd, &modern);
+    g.options.blood.death_size = 150;
+    let large = draw(&mut g, &assets, &w, &target, "blood-large")?;
+    different(&modern, &large);
+    g.options.blood.palette = 3;
+    g.options.blood.color = [4, 20, 130];
+    different(&large, &draw(&mut g, &assets, &w, &target, "")?);
+    g.options.blood.amount = 0;
+    assert!(hidden == draw(&mut g, &assets, &w, &target, "")?);
+    g.options.blood = Default::default();
+    assert!(original == draw(&mut g, &assets, &w, &target, "")?);
+    assert!(state == snapshot()?);
+    Ok(())
+}

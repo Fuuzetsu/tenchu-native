@@ -83,7 +83,10 @@ struct Surface {
 }
 
 @vertex fn projected(in: Vertex) -> Output {
-    return Output(gs_position(in.position), in.uv, in.color, in.cutoff, 0.);
+    // Projected particles have no world depth. Negative cutoffs tag
+    // blood treatments, all with the ordinary effect alpha test.
+    let cutoff = select(in.cutoff, 0.5 / 255., in.cutoff < 0.);
+    return Output(gs_position(in.position), in.uv, in.color, cutoff, min(in.cutoff, 0.));
 }
 
 fn screen_vertex(in: Vertex, z: f32) -> Output {
@@ -403,8 +406,22 @@ fn depth_fog(z: f32) -> vec4f {
 }
 
 fn scene_texel(in: Output) -> vec4f {
-    var texel = textureSample(image, image_sampler, in.uv);
-    return magnify_scene(in.uv, in.depth, texel, dpdx(in.uv), dpdy(in.uv));
+    let texel = textureSample(image, image_sampler, in.uv);
+    let du = dpdx(in.uv);
+    let dv = dpdy(in.uv);
+    if in.depth < 0. {
+        let size = vec2f(textureDimensions(image, 0));
+        let dx = du * size;
+        let dy = dv * size;
+        let detail = closeup(in.uv, abs(dx) + abs(dy), size, 2u);
+        let filtered = mix(detail, texel, smoothstep(0.5, 1.5, max(length(dx), length(dy))));
+        if in.depth < -1.5 {
+            let value = max(filtered.r, max(filtered.g, filtered.b));
+            return vec4f(vec3f(mix(0.7, 1.1, value)), filtered.a);
+        }
+        return filtered;
+    }
+    return magnify_scene(in.uv, in.depth, texel, du, dv);
 }
 
 fn magnify_scene(uv: vec2f, depth: f32, base: vec4f, du: vec2f, dv: vec2f) -> vec4f {

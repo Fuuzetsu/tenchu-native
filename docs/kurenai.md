@@ -238,6 +238,13 @@ the same weather clock. Buildings can block rain and snow. These choices
 affect the picture only. Mission scripts, enemy detection, movement and
 sound follow the game. Use **F8** to see the original weather.
 
+In **F1 → Persistent effects**, choose the look of hit spray, floor
+marks and death pools separately. **Original HD** smooths enlarged
+edges. **Modern** uses the selected color palette. Adjust **Blood
+amount** for opacity and **Death pool size** for spread. **F8** shows
+the originals. These options respect the game's content setting and
+leave damage, enemy detection and the **Bleeding** rules unchanged.
+
 Open **F1 → Image effects** to adjust bloom, contact shading, filmic
 tone mapping, contrast, saturation, temperature, gamma, vignette and
 sharpening. **Distance fog color** selects the original stage color

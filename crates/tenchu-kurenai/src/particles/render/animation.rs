@@ -66,7 +66,7 @@ impl Draw<'_> {
         ])
     }
 
-    pub(super) fn animation(&mut self, world: &World, task: &Animation) {
+    pub(super) fn animation(&mut self, world: &World, task: &Animation, pool_scale: f32) {
         let kind = task.kind;
         if task.delay != 0
             || matches!(kind, 5 | 10 | 11)
@@ -80,7 +80,16 @@ impl Draw<'_> {
         } else {
             (task.frame.origin, &task.frame.samples)
         };
-        self.samples(world, kind, parent, samples);
+        if kind == 281 && pool_scale != 1. {
+            // Scale the four stains in the surface plane before projection.
+            let mut scaled = samples.clone();
+            for p in &mut scaled {
+                p.size *= pool_scale;
+            }
+            self.samples(world, kind, parent, &scaled);
+        } else {
+            self.samples(world, kind, parent, samples);
+        }
     }
 
     pub(super) fn samples(&mut self, world: &World, kind: u16, parent: Vec3, samples: &[Particle]) {

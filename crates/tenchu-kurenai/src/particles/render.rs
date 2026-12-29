@@ -138,22 +138,79 @@ pub fn draw_with_precipitation(
     precipitation: bool,
     mut emit: impl FnMut(Texture, Blend, Primitive),
 ) {
-    let mut draw = Draw {
+    draw_layers(
+        world,
         view,
-        emit: &mut emit,
-    };
-    draw.weapons(world);
-    for (kind, origin, samples) in world
-        .mission
-        .particles
-        .stage
-        .frames(&world.display.environment, world.mission.game.paused)
-    {
-        draw.samples(world, kind, origin, samples);
+        viewer,
+        camera,
+        precipitation,
+        1.,
+        |_, texture, blend, primitive| emit(texture, blend, primitive),
+    );
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Layer {
+    Other,
+    BloodSpray,
+    BloodMark,
+    BloodPool,
+}
+
+impl Layer {
+    fn of(task: &super::Task) -> Self {
+        let super::Task::Animation(a) = task else {
+            return Self::Other;
+        };
+        // CreateHitEffect 54, CreateKillBlood 55 and cutscene calls 202/203.
+        match a.kind {
+            2 | 3 | 6..=8 | 13 | 14 | 20 | 23 | 105 | 294 => Self::BloodSpray,
+            126 => Self::BloodMark,
+            281 => Self::BloodPool,
+            _ => Self::Other,
+        }
     }
+}
+
+fn in_layer(
+    view: Projection,
+    layer: Layer,
+    emit: &mut impl FnMut(Layer, Texture, Blend, Primitive),
+    draw: impl FnOnce(&mut Draw<'_>),
+) {
+    draw(&mut Draw {
+        view,
+        emit: &mut |texture, blend, primitive| emit(layer, texture, blend, primitive),
+    });
+}
+
+/// Retain the task layer across projection, including the splines and
+/// subtractive passes that share their sprite page with other effects.
+pub fn draw_layers(
+    world: &World,
+    view: Projection,
+    viewer: Vec3,
+    camera: usize,
+    precipitation: bool,
+    pool_scale: f32,
+    mut emit: impl FnMut(Layer, Texture, Blend, Primitive),
+) {
+    in_layer(view, Layer::Other, &mut emit, |draw| {
+        draw.weapons(world);
+        for (kind, origin, samples) in world
+            .mission
+            .particles
+            .stage
+            .frames(&world.display.environment, world.mission.game.paused)
+        {
+            draw.samples(world, kind, origin, samples);
+        }
+    });
     for priority in [20000, 22000, 23000, 23001] {
         if priority == 22000 {
-            draw.items(world, viewer);
+            in_layer(view, Layer::Other, &mut emit, |draw| {
+                draw.items(world, viewer)
+            });
             continue;
         }
         for task in world
@@ -164,35 +221,37 @@ pub fn draw_with_precipitation(
             .rev()
             .filter(|t| t.priority() == priority)
         {
-            match task {
-                super::Task::Animation(a) => draw.animation(world, a),
+            in_layer(view, Layer::of(task), &mut emit, |draw| match task {
+                super::Task::Animation(a) => draw.animation(world, a, pool_scale),
                 super::Task::Arrow(a) => draw.arrow(a),
                 super::Task::Explosion(a) => draw.explosion(a),
                 super::Task::Burning(b) => draw.burning(world, b),
                 super::Task::Firework(f) => draw.firework(f, world.mission.game.paused),
-            }
+            });
         }
         if priority == 23000 {
-            let weather = &world.mission.particles.stage.weather;
-            let split = world
-                .partner
-                .as_deref()
-                .is_some_and(|p| p.separate_view(&world.mission));
-            let second = camera == 1 && split;
-            let frames = |player| weather.frames(world.mission.game.paused, player);
-            // Bone splashes travel with their actor. Both cameras can see
-            // them, but only one camera-relative field belongs in each view.
-            if precipitation && split {
-                for (kind, origin, samples) in frames(!second).filter(|f| f.0 == 268) {
+            in_layer(view, Layer::Other, &mut emit, |draw| {
+                let weather = &world.mission.particles.stage.weather;
+                let split = world
+                    .partner
+                    .as_deref()
+                    .is_some_and(|p| p.separate_view(&world.mission));
+                let second = camera == 1 && split;
+                let frames = |player| weather.frames(world.mission.game.paused, player);
+                // Bone splashes travel with their actor. Both cameras can see
+                // them, but only one camera-relative field belongs in each view.
+                if precipitation && split {
+                    for (kind, origin, samples) in frames(!second).filter(|f| f.0 == 268) {
+                        draw.samples(world, kind, origin, samples);
+                    }
+                }
+                for (kind, origin, samples) in frames(second) {
+                    if !precipitation && matches!(kind, 143..=145 | 253 | 268) {
+                        continue;
+                    }
                     draw.samples(world, kind, origin, samples);
                 }
-            }
-            for (kind, origin, samples) in frames(second) {
-                if !precipitation && matches!(kind, 143..=145 | 253 | 268) {
-                    continue;
-                }
-                draw.samples(world, kind, origin, samples);
-            }
+            });
         }
     }
 }

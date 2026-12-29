@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai adds **F1 → Persistent effects** for hit spray, floor marks
+  and death pools. Choose the style, color, amount and pool size.
+  Modern High and Ultra use the Modern style. F8 shows the originals.
+
 - **F1 → Weather** in Kurenai adds clear skies, rain, snow, storms,
   blizzards and changing weather. The effects follow both cameras and
   rewind. F8 restores the disc weather.

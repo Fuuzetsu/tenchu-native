@@ -73,6 +73,7 @@ pub(super) struct Options {
     pub exposure: f32,
     pub post: crate::settings::Post,
     pub weather: crate::settings::Weather,
+    pub blood: crate::settings::Blood,
     pub textures: bool,
     pub samples: u32,
     pub filtering: u16,
@@ -104,6 +105,7 @@ impl Default for Options {
             exposure: 1.,
             post: Default::default(),
             weather: Default::default(),
+            blood: Default::default(),
             textures: true,
             samples: 1,
             filtering: 0,
@@ -779,10 +781,14 @@ impl Graphics {
                 }
             }
             let replace = self.options.weather.mode != crate::settings::WeatherMode::Original;
-            let captures =
-                stage
-                    .overlay
-                    .effects(&mut self.frame, world, view, player.into(), index, !replace);
+            let captures = stage.overlay.effects(
+                &mut self.frame,
+                world,
+                view,
+                player.into(),
+                index,
+                (!replace, &self.options.blood),
+            );
             if replace {
                 stage
                     .weather

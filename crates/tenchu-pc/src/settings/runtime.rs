@@ -44,6 +44,7 @@ impl Runtime {
                 Page::Movement,
                 Page::EnemyBehavior,
                 Page::Bleeding,
+                Page::PersistentEffects,
                 Page::Vibration,
             ]
         } else {
@@ -54,6 +55,24 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Kurenai {
             return match item {
+                Item::BloodPreset => {
+                    "Apply the shared Original, Modern or Exaggerated blood preset. Kurenai uses hit spray, floor marks, death pools, amount and pool size. The original content option and combat rules still apply."
+                }
+                Item::BloodHit => {
+                    "Choose Off, Original, Original HD for smoother edges, or Modern for softer colored spray. Includes blade trails from hits and story bursts."
+                }
+                Item::BloodGround => {
+                    "Change the floor marks left by a hit. The game still places the marks and controls their lifetime."
+                }
+                Item::BloodDeath => {
+                    "Choose how the four parts of a death pool are drawn after landing. Off hides the pool."
+                }
+                Item::BloodDeathSize => {
+                    "Scale each part of a death pool around its own point of contact with the floor."
+                }
+                Item::BloodAmount => {
+                    "Set the opacity of hit spray, floor marks and pools. Zero hides all three. This does not change damage or the Bleeding option."
+                }
                 Item::Weather => {
                     "Original keeps PS2 weather. Clear hides rain, splashes and lightning. Other modes draw rain or snow, with lightning during storms and blowing snow in a blizzard. Random starts clear and follows the forecast. Leaves, mist, audio and gameplay keep their original behavior."
                 }
@@ -985,6 +1004,8 @@ impl Runtime {
         #[cfg(not(target_arch = "wasm32"))]
         if self == Self::Kurenai {
             return match item {
+                BloodPreset | BloodHit | BloodGround | BloodDeath | BloodAmount
+                | BloodDeathSize => None,
                 Weather | WeatherAmount | WeatherWind | WeatherHeading | WeatherQuality
                 | WeatherDistance | RainStreaks | ClearWeather | StormLightning | StormBolts
                 | StormInterval => None,

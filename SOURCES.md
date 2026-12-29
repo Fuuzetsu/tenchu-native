@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai blood effects in F1 (2026-12-30)
+
+Kurenai source 8ba3a03, src/particle/create_hit.c, kill_blood.c,
+create_cutscene.c, ground_effect.c and animation_special.c identify
+the hit, blade, kill and scripted bursts, stain 126 and pool 281.
+The Japanese eff_param recipes supply the colors, four pool particles,
+animation and blend passes. Particle slots and timing stay in the
+simulation. The optional presentation follows Tenchu Native's shared
+blood presets, palette and RFD's complementary subtractive tint in
+tenchu-rfd/src/gpu/blood.rs. Both views use the existing Kurenai glyph
+coverage filter for magnification. No artwork is included.
+
 ## Kurenai optional weather on the PC (2026-12-30)
 
 This is an opt-in presentation effect. The PS2 environment tasks remain

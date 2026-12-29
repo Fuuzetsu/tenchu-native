@@ -75,17 +75,18 @@ impl Overlay {
         view: Projection,
         viewer: glam::Vec3,
         camera: usize,
-        precipitation: bool,
+        (precipitation, blood): (bool, &crate::settings::Blood),
     ) -> Vec<(usize, Capture)> {
         let mut captures = Vec::new();
         let mut sampling = false;
-        render::draw_with_precipitation(
+        render::draw_layers(
             world,
             view,
             viewer,
             camera,
             precipitation,
-            |texture, blend, primitive| {
+            f32::from(blood.death_size) / 100.,
+            |layer, texture, blend, primitive| {
                 let active = matches!(texture, Texture::Framebuffer | Texture::Distortion { .. });
                 if sampling && !active {
                     mesh.screen_boundary();
@@ -108,7 +109,7 @@ impl Overlay {
                     Texture::Solid => Some(Page::SOLID),
                 };
                 if let Some(page) = page {
-                    mesh.effect(page, blend, primitive);
+                    mesh.layered_effect(page, blend, primitive, layer, blood);
                 }
             },
         );

@@ -537,6 +537,69 @@ impl Mesh {
         });
     }
 
+    pub fn layered_effect(
+        &mut self,
+        page: Page,
+        blend: Blend,
+        mut primitive: Primitive,
+        layer: tenchu_kurenai::particles::render::Layer,
+        blood: &crate::settings::Blood,
+    ) {
+        use crate::settings::{BloodStyle, blood_palette};
+        use tenchu_kurenai::particles::render::Layer;
+
+        let style = match layer {
+            Layer::Other => return self.effect(page, blend, primitive),
+            Layer::BloodSpray => blood.hit,
+            Layer::BloodMark => blood.ground,
+            Layer::BloodPool => blood.death,
+        };
+        if style == BloodStyle::Off || blood.amount == 0 {
+            return;
+        }
+        if blood.amount != 100 {
+            let vertices: &mut [_] = match &mut primitive {
+                Primitive::Line(v) => v,
+                Primitive::Triangle(v) => v,
+                Primitive::Quad(v) => v,
+            };
+            // Apply before the GS blend path checks for alpha above unity.
+            for v in vertices {
+                v.color[3] = ((u16::from(v.color[3]) * blood.amount + 50) / 100).min(255) as u8;
+            }
+        }
+        let start = self.vertices.len();
+        self.effect(page, blend, primitive);
+        let vertices = &mut self.vertices[start..];
+        match style {
+            BloodStyle::OriginalHd => {
+                for v in vertices {
+                    v.cutoff = -1.;
+                }
+            }
+            BloodStyle::Modern => {
+                // Effect 2 starts at RGB 64/0/0. Its paired subtractive pass
+                // darkens the background by removing the complementary tint.
+                let [r, g, b, mode] = blood_palette::uniform(blood, [64. / 255., 0., 0.]);
+                let mut color = if mode != 0. {
+                    [r, g, b]
+                } else if layer == Layer::BloodSpray {
+                    [0.40, 0.009, 0.018]
+                } else {
+                    [0.32, 0.012, 0.018]
+                };
+                if blend == Blend::Subtract {
+                    color = color.map(|v| (1. - v) * 0.16);
+                }
+                for v in vertices {
+                    v.cutoff = -2.;
+                    v.color[..3].copy_from_slice(&color);
+                }
+            }
+            _ => (),
+        }
+    }
+
     pub fn effect(&mut self, page: Page, blend: Blend, primitive: Primitive) {
         let first = self.vertices.len() as u32;
         let start = self.indices.len() as u32;

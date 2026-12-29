@@ -37,7 +37,7 @@ fn local_import_survives_restart_and_failed_edits() -> Result<()> {
     Ok(())
 }
 
-fn wait(music: &mut Music) -> Result<()> {
+pub(super) fn wait(music: &mut Music) -> Result<()> {
     let start = Instant::now();
     while music.album.as_ref().is_some_and(|a| a.pending.is_some()) {
         if start.elapsed() > Duration::from_secs(30) {

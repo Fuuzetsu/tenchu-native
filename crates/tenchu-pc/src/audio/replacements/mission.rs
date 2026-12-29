@@ -176,8 +176,10 @@ impl Album {
     }
 }
 
+mod episodes;
 #[cfg(test)]
 mod tests;
+pub(crate) use episodes::Episodes;
 
 pub(crate) struct Music {
     store: PathBuf,
@@ -358,10 +360,18 @@ impl Music {
         }
     }
 
-    pub fn show(&mut self, ui: &mut egui::Ui, edits: &mut Vec<Event>) {
-        ui.label("Choose one track for all looping mission music. Menus and one-shot cues keep their own audio.");
+    fn show(&mut self, ui: &mut egui::Ui, edits: &mut Vec<Event>, episode: bool) {
+        if episode {
+            ui.label("Choose a disc track for this episode’s regular mission loops. Your replacement rules under Recent sounds / packs take priority.");
+        } else {
+            ui.label("Choose one track for all looping mission music. Menus and one-shot cues keep their own audio.");
+        }
         ui.horizontal_wrapped(|ui| {
-            ui.strong(&self.title);
+            ui.strong(if episode && self.clip.is_none() {
+                "Using mission settings"
+            } else {
+                &self.title
+            });
             if self.clip.is_some() {
                 if ui.button("Preview").clicked() {
                     edits.push(Event::MissionPreview);
@@ -370,7 +380,14 @@ impl Music {
                     edits.push(Event::Stop);
                 }
             }
-            if ui.button("Original soundtrack").clicked() {
+            if ui
+                .button(if episode {
+                    "Use mission settings"
+                } else {
+                    "Original soundtrack"
+                })
+                .clicked()
+            {
                 edits.push(Event::Stop);
                 if let Err(e) = self.original() {
                     self.error = e;
@@ -401,7 +418,7 @@ impl Music {
                     self.error = e;
                 }
             }
-            if ui.button("Import audio…").clicked() {
+            if !episode && ui.button("Import audio…").clicked() {
                 edits.push(Event::Stop);
                 if let Err(e) = self.pick() {
                     self.error = e;

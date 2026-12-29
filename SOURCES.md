@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai episode soundtrack selections (2026-12-30)
+
+The shared connected-disc picker can assign a track to any of the
+18 story episodes. Local `kurenai-music.episode-NN.json` preferences
+store the source game and cue number only. A selection affects regular
+mission loops and takes priority over general music shortcuts. Recent
+sound and episode replacement rules still apply. The host releases
+inactive track buffers and never copies connected disc cues into
+sound packs, saves or recordings.
+
 ## Kurenai recent sounds and personal packs (2026-12-30)
 
 The F1 Kurenai editor uses tenchu-pc's shared local library, ZIP

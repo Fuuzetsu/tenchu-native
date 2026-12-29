@@ -25,12 +25,15 @@ pub(crate) struct Editor {
     kurenai_store: Option<std::path::PathBuf>,
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) mission: Option<mission::Music>,
+    #[cfg(not(target_arch = "wasm32"))]
+    episodes: mission::Episodes,
 }
 
 impl Editor {
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn connect_kurenai(&mut self, path: std::path::PathBuf, music: mission::Music) {
         self.legacy = true;
+        self.episodes = mission::Episodes::default();
         self.mission = Some(music);
         self.kurenai_store = Some(path);
         self.load_shortcuts();
@@ -39,17 +42,22 @@ impl Editor {
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn kurenai_clips(
         &mut self,
+        episode: Option<u8>,
     ) -> (tenchu_kurenai::audio::CustomAudio, Option<Arc<Clip>>) {
         let fallback = self.mission.as_mut().and_then(|music| {
             music.poll();
             music.clip().cloned()
         });
+        let selected = self
+            .mission
+            .as_ref()
+            .and_then(|music| self.episodes.poll(episode, music));
         let [block, clash] = self.sounds.clips();
         let [boss, finale] = self.sounds.battle_music();
         let clips = tenchu_kurenai::audio::CustomAudio {
             block,
             clash,
-            mission: self.sounds.native_music(),
+            mission: selected.or_else(|| self.sounds.native_music()),
             boss,
             finale,
         };
@@ -106,7 +114,7 @@ impl Editor {
                     let kurenai = self.kurenai_store.is_some();
                     #[cfg(not(target_arch = "wasm32"))]
                     if let Some(music) = &mut self.mission {
-                        ui.collapsing(if kurenai { "Default mission music" } else { "Mission music" }, |ui| music.show(ui, &mut edits));
+                        ui.collapsing(if kurenai { "Default mission music and episodes" } else { "Mission music" }, |ui| self.episodes.show(music, ui, &mut edits));
                         ui.separator();
                     }
                     ui.horizontal_wrapped(|ui| {
@@ -199,10 +207,13 @@ impl Editor {
             }
             #[cfg(not(target_arch = "wasm32"))]
             Event::MissionPreview => {
-                if let Some(clip) = self.mission.as_ref().and_then(|music| music.clip())
+                if let Some(clip) = self
+                    .mission
+                    .as_ref()
+                    .and_then(|music| self.episodes.preview(music))
                     && let Some(output) = output
                 {
-                    output.send(Command::Preview(Some(clip.clone())));
+                    output.send(Command::Preview(Some(clip)));
                 }
                 Ok(())
             }
@@ -224,6 +235,10 @@ impl Editor {
                     }
                 }),
             Event::Stop => {
+                #[cfg(not(target_arch = "wasm32"))]
+                if !self.open {
+                    self.episodes.close();
+                }
                 self.library
                     .apply(crate::audio::library::editor::Event::Stop, output);
                 Ok(())

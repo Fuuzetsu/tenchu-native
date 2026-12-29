@@ -36,7 +36,8 @@ impl Session {
 
     pub(super) fn refresh_audio(&mut self) {
         let editor = &mut self.panel.combat_sounds;
-        let (clips, fallback) = editor.kurenai_clips();
+        let episode = self.campaign.world().map(|world| world.stage.episode);
+        let (clips, fallback) = editor.kurenai_clips(episode);
         self.campaign
             .set_custom_audio(clips, fallback, editor.library.kurenai_runtime());
     }

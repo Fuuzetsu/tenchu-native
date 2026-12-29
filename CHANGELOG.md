@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- During Kurenai’s pursuit mission, grabbing the target as player two now
+  delays the event camera just as it does for player one.
+
 - In Kurenai, **F1 → Contact effects → Detailed rope / hook** draws a
   braided rope along the game’s grapple path, including during pause.
   Modern High and Ultra enable it.

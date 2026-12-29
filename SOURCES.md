@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai co-op pursuit event (2026-12-30)
+
+Checked the supplied 8ba3a030 `src/game/episode_events.c` step 4
+and `src/character/bs00_patrol_setup.c`. The event camera pauses
+the player while the pursuit target continues to move. Apply the
+original `Player_CutSceneShiftCheck` to each present player before
+entering this event. A grab on the boundary now keeps both sides
+of the throw active. Injuring the target still fails the mission.
+SLPS-25384 checks exercise each owner and both game-over choices.
+
 ## Kurenai optional braided grapple line (2026-12-30)
 
 Read the 8ba3a03 JP source in src/item/grappling_hook_draw.c and

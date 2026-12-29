@@ -188,7 +188,7 @@ pub use special::Elimination;
 impl Mission {
     pub(crate) fn tick_episode(
         &mut self,
-        player: &mut Player,
+        (player, partner): (&mut Player, Option<&Character>),
         roster: &mut Roster,
         data: &crate::player::Resources,
         stage: &crate::Stage,
@@ -203,7 +203,7 @@ impl Mission {
         }
         match self.episode {
             2 => return self.eliminate(&player.actor, roster, show_hud),
-            3 => return self.pursuit(&player.actor, roster, data, scripted),
+            3 => return self.pursuit(&player.actor, partner, roster, data, scripted),
             12 => return self.three_bosses(player, roster, data, stage.start),
             _ => (),
         }

@@ -60,6 +60,7 @@ impl Mission {
     pub(super) fn pursuit(
         &mut self,
         c: &Character,
+        partner: Option<&Character>,
         roster: &mut Roster,
         data: &Resources,
         scripted: bool,
@@ -88,7 +89,8 @@ impl Mission {
             4 => {
                 let target = g.target(roster, 1)?;
                 g.pursuit_prompt(target.status_time != 0);
-                if g.cutscene_shift(c) != 1 {
+                // The event runs the pursued actor but pauses both heroes.
+                if g.cutscene_shift(c) != 1 || partner.is_some_and(|p| g.cutscene_shift(p) != 1) {
                     return Ok(());
                 }
                 if self.in_cutscene {

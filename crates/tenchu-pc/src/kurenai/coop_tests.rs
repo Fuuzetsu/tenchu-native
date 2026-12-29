@@ -379,6 +379,78 @@ fn place_hero(w: &mut World, index: usize, position: Vec3, yaw: f32) {
     w.mission.combat.players.swap(0, index);
 }
 
+fn east(yaw: f32, buttons: u16) -> Pad {
+    let (x, y) = (yaw + std::f32::consts::FRAC_PI_2).sin_cos();
+    Pad {
+        buttons,
+        left: [(127. + 127. * x) as u8, (127. + 127. * y) as u8],
+        ..Default::default()
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_pursuit_event_grab() {
+    use std::f32::consts::FRAC_PI_2;
+    use tenchu_kurenai::{
+        game::{Exit, Screen},
+        input::{CIRCLE, CROSS, START},
+    };
+
+    for (owner, button, exit) in [(0, CROSS, Exit::GameOver), (1, START, Exit::ItemSelect)] {
+        let mut w = load(3, false);
+        for _ in 0..12 {
+            step(&mut w, &Port::default());
+        }
+        w.player.actor.inventory.add(10008, 1);
+        w.mission.game.judgment = 1;
+        let slot = w.mission.game.targets[1].unwrap();
+        let target = &mut w.roster.get_mut(slot).unwrap().unit;
+        // Start just outside the event rectangle. The guard walks into
+        // the trigger while the attacker is pressing Circle.
+        let pos = Vec3::new(4140., -1150., -6350.);
+        target.model.set_position(pos);
+        target.actor.position = pos;
+        target.actor.stage_position = pos;
+        target.actor.previous_stage_position = pos;
+        target.actor.update_contact(&mut w.mission.combat, false);
+        place_hero(&mut w, owner, pos - Vec3::X * 64., -FRAC_PI_2);
+        place_hero(&mut w, 1 - owner, pos - Vec3::Z * 220., -FRAC_PI_2);
+        let mut ports = [Port::default(), Port::default()];
+        for t in 0..450 {
+            let mut pads = [Pad::default(); 2];
+            if t == 2 {
+                w.mission.master.precaution = 17;
+                w.mission.pending_precaution = 17;
+                let camera = [&w.camera, &w.partner.as_ref().unwrap().camera][owner];
+                pads[owner] = east(camera.view().yaw, CIRCLE);
+            }
+            if w.mission.game.step == 106 {
+                assert_eq!(w.mission.game.screen, Screen::GameOver);
+                pads[0].buttons = button;
+            }
+            for (port, pad) in ports.iter_mut().zip(pads) {
+                port.update(pad);
+            }
+            w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)
+                .unwrap();
+            let g = &w.mission.game;
+            assert!(!g.event_active);
+            if t == 2 {
+                let heroes = [&w.player.actor, &w.partner.as_ref().unwrap().player.actor];
+                assert_eq!(heroes[owner].action, 0x42);
+                assert_eq!(g.episode_step, 4);
+                assert!(w.roster.get(slot).unwrap().unit.actor.stage_position.x >= 4145.);
+            }
+            if matches!(g.screen, Screen::Leaving(_)) {
+                break;
+            }
+        }
+        assert!(w.mission.game.special_end);
+        assert_eq!(w.mission.game.screen, Screen::Leaving(exit));
+    }
+}
+
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_pursuit_grab() {
@@ -397,14 +469,6 @@ fn kurenai_disc_coop_pursuit_grab() {
     // P1 is on the roof next to the boundary. P2 faces the pursuit target.
     place_hero(&mut w, 0, Vec3::new(12020., -1600., -10560.), -FRAC_PI_2);
     place_partner(&mut w, start, -FRAC_PI_2);
-    let east = |yaw: f32, buttons| {
-        let (x, y) = (yaw + FRAC_PI_2).sin_cos();
-        Pad {
-            buttons,
-            left: [(127. + 127. * x) as u8, (127. + 127. * y) as u8],
-            ..Default::default()
-        }
-    };
     let mut ports = [Port::default(), Port::default()];
     for t in 0..230 {
         if t == 4 {

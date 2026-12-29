@@ -501,11 +501,20 @@ impl World {
         let before_story = player.actor.position;
         let continues = m.score.continues;
         if *phase != Phase::Player && stage.episode < 21 {
-            let partner_dead = partner
+            let second_actor = partner
                 .as_deref()
-                .is_some_and(|p| p.visible && p.player.actor.alive_check() > 1);
+                .filter(|p| p.visible)
+                .map(|p| &p.player.actor);
+            let partner_dead = second_actor.is_some_and(|actor| actor.alive_check() > 1);
             if !partner_dead {
-                m.tick_episode(player, roster, data, stage, *show_hud, camera.scripted())?;
+                m.tick_episode(
+                    (player, second_actor),
+                    roster,
+                    data,
+                    stage,
+                    *show_hud,
+                    camera.scripted(),
+                )?;
             }
             if !control.observe_death || !m.game.death_waiting() {
                 m.tick_team_control(stage, data, player, port, partner_dead)?;

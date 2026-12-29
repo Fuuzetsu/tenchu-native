@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai weapon clashes (2026-12-29)
+
+Reference tenchu-kurenai-decomp 8ba3a03 src/character/player_main.c,
+weapon_clash.c, attachment_assassination.c, enemy_clash_dispatch.c,
+enemy_clash_player.c, enemy_clash_enemy.c, warp_checks.c and
+player_clash_effect.c. Rust uses ordered combat-list snapshots, a paired
+action response and explicit priority 23000 flash ticks. Tests cover the
+three-unit height threshold, rejected roll, pause, independent press and
+buffer checks, both outcomes and follow-up timing.
+
 ## Kurenai ambush and mask counter (2026-12-29)
 
 Reference tenchu-kurenai-decomp 8ba3a03 src/character/enemy_stealth_check.c,

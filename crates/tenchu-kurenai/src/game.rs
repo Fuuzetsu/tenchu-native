@@ -7,6 +7,8 @@ use crate::{
 };
 use tenchu_assets::{Result, kurenai::Start};
 
+mod clash;
+pub use clash::ClashFlash;
 mod fade;
 pub use fade::Fade;
 
@@ -79,6 +81,7 @@ pub struct GameControl {
     pub message_alpha: f32,
     pub color: u32,
     pub fade: Fade,
+    pub clash_flash: ClashFlash,
     pub requests: Vec<Request>,
     pub slots: [Checkpoint; 6],
     pub stage_checkpoint: Option<Start>,
@@ -108,6 +111,7 @@ impl Default for GameControl {
             message_alpha: 0.0,
             color: 0x808080,
             fade: Fade::default(),
+            clash_flash: ClashFlash::default(),
             requests: Vec::new(),
             slots: [Checkpoint::default(); 6],
             stage_checkpoint: None,

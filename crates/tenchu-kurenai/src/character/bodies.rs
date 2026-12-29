@@ -80,6 +80,7 @@ impl Character {
     pub(crate) fn write_contact(&self, object: &mut Opponent, player: bool) {
         object.id = self.id;
         object.step = self.step;
+        object.clash_presses = self.clash.presses;
         object.category = self.category;
         object.definition = self.definition;
         object.motion = self.motion;

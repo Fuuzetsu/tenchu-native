@@ -30,6 +30,8 @@ pub enum ItemResponse {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ActorResponse {
     GrabLock(bool),
+    Clash(usize),
+    ClashOutcome(i16),
     PairedMotion(u8),
     ClearThrow,
     AttackFlags(u32),
@@ -82,6 +84,7 @@ pub enum ActorResponse {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum HitEvent {
+    ClashFlash(u8),
     Xray(u8),
     Ranbu(u16, u8),
     CancelStealth {
@@ -325,6 +328,14 @@ impl Mission {
     ) {
         use ActorResponse::*;
         match response {
+            Clash(source) => {
+                c.change_action(0x4a);
+                c.damage.source = Some(source);
+                c.damage.target = Some(c.id);
+                c.flags |= 0x40;
+                c.action_flags2 |= 0x200;
+            }
+            ClashOutcome(outcome) => c.clash.outcome = outcome,
             AttackFlags(flags) => c.strike.flags = flags,
             ClearThrow => c.action_flags2 &= !0x200000000,
             PairedMotion(motion) => c.paired_motion = motion,

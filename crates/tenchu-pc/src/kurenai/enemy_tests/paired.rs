@@ -726,3 +726,155 @@ fn kurenai_disc_enemy_ambush() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_clashes() {
+    use tenchu_assets::kurenai::sequence::Attack;
+    use tenchu_kurenai::{input::SQUARE, mission::HitEvent};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut stage = assets.stage(0).unwrap();
+    stage.start.yaw = 0.;
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
+    let attack = Attack {
+        slot: 0,
+        shape: 1,
+        radius: 10,
+        height: 0,
+        damage: 1,
+        impact: 0,
+        offset: [0; 3],
+        flags: 0x100000,
+        bones: [0; 2],
+    };
+    for (height, expected) in [(3., 0), (3.01, 0x100000)] {
+        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 15, 1, -110.);
+        let enemy = &mut roster.get_mut(1).unwrap().unit;
+        p.actor.strike.slots[0] = Some(attack);
+        p.actor.strike.flags = attack.flags;
+        enemy.actor.strike = p.actor.strike;
+        enemy.actor.position.y = p.actor.position.y + height;
+        enemy.actor.update_contact(&mut m.combat, false);
+        m.random = Default::default();
+        p.tick(
+            &data,
+            &stage,
+            &Port::default(),
+            Default::default(),
+            &mut m,
+            &mut || 65535,
+        )
+        .unwrap();
+        roster.apply_responses(&data, &mut m, 0).unwrap();
+        assert_ne!(p.actor.action, 0x4a);
+        assert_eq!(
+            roster.get(1).unwrap().unit.actor.strike.flags & 0x100000,
+            expected
+        );
+    }
+    for (presses, follow, end) in [
+        (0, false, 224),
+        (5, false, 224),
+        (5, true, 147),
+        (0, true, 150),
+    ] {
+        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 15, 1, -110.);
+        m.enemy_control = 1;
+        let enemy = &mut roster.get_mut(1).unwrap().unit;
+        for a in [&mut p, &mut *enemy] {
+            a.actor.strike.slots[0] = Some(attack);
+            a.actor.strike.flags = attack.flags;
+            a.weapons.attach(&a.actor);
+        }
+        enemy.actor.update_contact(&mut m.combat, false);
+        let mut port = Port::default();
+        let won = presses > 0;
+        for tick in 0..=end {
+            m.combat.contacts(0);
+            m.hit_events.clear();
+            let buttons = if (tick >= 2 && tick < 2 + presses * 4 && tick % 4 < 2)
+                || (tick >= 146 && follow)
+            {
+                SQUARE
+            } else {
+                0
+            };
+            port.update(Pad {
+                buttons,
+                ..Default::default()
+            });
+            m.random = Default::default();
+            p.tick(
+                &data,
+                &stage,
+                &port,
+                Default::default(),
+                &mut m,
+                &mut || if tick == 122 { 32768 } else { 0 },
+            )
+            .unwrap();
+            roster.apply_responses(&data, &mut m, 0).unwrap();
+            m.random = Default::default();
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || {
+                    if tick > 122 && follow { 65535 } else { 0 }
+                })
+                .unwrap();
+            m.tick_clash_flash(tick == 5, false);
+            let c = &roster.get(1).unwrap().unit.actor;
+            let actions = (p.actor.action, c.action);
+            match tick {
+                0 => assert_eq!(actions, (0x4a, 0x4a)),
+                1 => assert_eq!((p.actor.motion, c.motion), (37, 37)),
+                121 => assert_eq!(
+                    (p.actor.clash.presses, c.clash.presses, p.actor.clash_frames),
+                    (presses, 2, 0)
+                ),
+                122 => {
+                    assert_eq!(
+                        (p.actor.motion, c.motion, c.clash.outcome),
+                        if won { (38, 39, 3) } else { (39, 38, 2) }
+                    );
+                    assert_eq!((p.actor.offset_partner, c.offset_partner), (None, None));
+                }
+                138 => assert!(if won {
+                    p.sounds.contains(&38)
+                } else {
+                    roster.get(1).unwrap().unit.sounds.contains(&38)
+                }),
+                _ if tick == end => assert_eq!(
+                    actions,
+                    match (follow, won) {
+                        (true, true) => (0x33, 0x4a),
+                        (true, false) => (0x4a, 0x33),
+                        _ => (1, 1),
+                    }
+                ),
+                _ => (),
+            }
+            if tick <= 15 {
+                let flashes: Vec<_> = m
+                    .hit_events
+                    .iter()
+                    .filter_map(|e| {
+                        if let HitEvent::ClashFlash(alpha) = e {
+                            Some(*alpha)
+                        } else {
+                            None
+                        }
+                    })
+                    .collect();
+                let expected: &[u8] = match tick {
+                    0 | 15 => &[],
+                    1 => &[255, 255],
+                    2 | 3 => &[255],
+                    // Pausing at tick 5 repeats the first fade level.
+                    4 | 5 => &[230],
+                    _ => &[(230 - 25 * (tick - 5)) as u8],
+                };
+                assert_eq!(flashes, expected);
+            }
+        }
+    }
+}

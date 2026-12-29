@@ -30,6 +30,8 @@ pub use attack::Attack;
 mod attachment;
 mod carry;
 mod ceiling;
+mod clash;
+pub use clash::Clash;
 mod crawl;
 mod enemy;
 mod hanging;
@@ -672,6 +674,7 @@ impl Player {
             && !self.actor.check_paralysis(control, mission.in_cutscene)
             && !self.swimming_check(data, stage)?
             && !self.check_pickup(mission, false)
+            && !self.try_clash(stage, mission, timer)
         {
             self.command_check(data, port, control);
         }
@@ -783,6 +786,8 @@ impl Player {
             _ if self.actor.grab_recovery.is_some() => {
                 self.grab_recover(data, stage, mission, timer)?
             }
+            0x4a if self.actor.control_type == 0 => self.player_clash(data, mission, timer)?,
+            0x4a => self.enemy_clash(data, mission, timer)?,
             0x42 if matches!(self.actor.definition, 0 | 1 | 8 | 11 | 13 | 14) => {
                 self.hero_grab(data, mission)?
             }

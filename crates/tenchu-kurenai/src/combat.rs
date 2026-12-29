@@ -62,6 +62,7 @@ pub struct Opponent {
     pub action: i32,
     pub offset_action: i32,
     pub step: i16,
+    pub clash_presses: i16,
     pub model_resource: u16,
     pub item_flags: u32,
     pub position: Vec3,

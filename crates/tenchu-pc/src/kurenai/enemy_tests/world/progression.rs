@@ -341,3 +341,63 @@ fn kurenai_disc_three_bosses() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_pursuit_camera() {
+    let mut w = running(3);
+    assert_eq!(w.mission.game.episode_step, 3);
+    w.mission.game.judgment = 1;
+    let slot = w.mission.game.targets[1].unwrap();
+    boss(&mut w, 1).status_time = 1;
+    advance(&mut w);
+    assert_eq!(w.mission.game.episode_step, 4);
+    assert_eq!(w.mission.game.prompt_flags, 3);
+    assert_eq!(w.mission.game.message_alpha, 25.6);
+    let a = &mut w.roster.get_mut(slot).unwrap().unit;
+    let point = glam::Vec3::new(4145., -1010., -6340.);
+    a.model.set_position(point);
+    a.actor.position = point;
+    a.actor.stage_position = point;
+    let observer = point - glam::Vec3::Z * 220.;
+    w.player.actor.position = observer;
+    w.player.actor.stage_position = observer;
+    w.player.model.set_position(observer);
+    assert!(w.stage.object_visible(observer.into(), point.into()));
+    advance(&mut w);
+    assert_eq!(w.mission.game.episode_step, 5);
+    assert_eq!(w.mission.game.flags & 9, 9);
+    advance(&mut w);
+    assert!(w.mission.game.event_active);
+    assert_eq!(w.mission.game.event_slot, Some(slot));
+    assert!(w.camera.scripted());
+    let frame = w.player.model.frame;
+    let target_frame = w.roster.get(slot).unwrap().unit.model.frame;
+    let eye = w.camera.view().eye;
+    for i in 1..=121 {
+        advance(&mut w);
+        assert_eq!(w.player.model.frame, frame);
+        assert_eq!(w.camera.scripted(), i < 121);
+        if i == 5 {
+            assert_ne!(w.camera.view().eye, eye);
+            assert_ne!(w.roster.get(slot).unwrap().unit.model.frame, target_frame);
+        }
+    }
+    advance(&mut w);
+    assert!(!w.mission.game.event_active);
+    assert_eq!(w.mission.game.judgment, 2);
+    assert_eq!(
+        boss(&mut w, 1).position.to_array(),
+        [4351., -1010., -5945.3]
+    );
+    assert!(w.roster.get(slot).unwrap().state.sleep);
+    advance(&mut w);
+    assert_eq!(w.mission.game.event_slot, None);
+    assert_eq!(w.mission.game.episode_step, 8);
+    w.mission.game.cutscene_status = 4;
+    advance(&mut w);
+    assert_eq!(w.mission.game.episode_step, 9);
+    boss(&mut w, 0).action_flags |= 0x20;
+    advance(&mut w);
+    assert_eq!(w.mission.game.stage_events, 2);
+}

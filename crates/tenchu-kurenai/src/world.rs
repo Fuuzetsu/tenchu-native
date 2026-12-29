@@ -125,7 +125,7 @@ impl World {
                 }
                 Phase::Running => (),
             }
-            if *phase != Phase::Player {
+            if *phase != Phase::Player && !m.game.event_active {
                 roster.tick_stealth_event(data, player, m, false)?;
                 m.lock_gauge.tick(roster);
                 roster.init_semimaru(data, m, &mut |_| true)?;
@@ -139,7 +139,7 @@ impl World {
             }
         }
         if *phase != Phase::Player && stage.episode < 21 {
-            m.tick_episode(player, roster, data, stage, *show_hud)?;
+            m.tick_episode(player, roster, data, stage, *show_hud, camera.scripted())?;
             m.tick_story_control(stage, data, player, port)?;
             m.story_requests(data, player, roster)?;
         }
@@ -148,29 +148,35 @@ impl World {
         }
         if !paused {
             if *phase != Phase::Player {
-                roster.tick_master(data, m, &player.actor)?;
+                if !m.game.event_active {
+                    roster.tick_master(data, m, &player.actor)?;
+                }
                 roster.tick_all(data, stage, player, m, timer)?;
             }
-            player.check_bow(data)?;
-            m.tick_swarms(timer);
-            for actor in roster.actors_mut().chain(std::iter::once(&mut *player)) {
-                actor.weapons.update(&actor.model, &data.weapons);
-            }
-            if matches!(phase, Phase::Objects | Phase::Running) {
-                m.run_items(stage, data, player, Some(roster), timer)?;
+            if !m.game.event_active {
+                player.check_bow(data)?;
+                m.tick_swarms(timer);
+                for actor in roster.actors_mut().chain(std::iter::once(&mut *player)) {
+                    actor.weapons.update(&actor.model, &data.weapons);
+                }
+                if matches!(phase, Phase::Objects | Phase::Running) {
+                    m.run_items(stage, data, player, Some(roster), timer)?;
+                }
             }
             if *phase == Phase::Player {
                 m.quake.tick(&mut m.random, timer);
             } else {
                 camera.tick((player, roster), &data.camera, stage, port, m, timer)?;
             }
-            for actor in roster.actors_mut().chain(std::iter::once(&mut *player)) {
-                actor.update_cord();
-            }
-            m.tick_area_hits(&player.actor, false);
-            m.tick_particles(stage, data, camera.projection(&m.quake), timer);
-            if *phase == Phase::Running {
-                m.tick_stealth_indicator(player, data, stage, *show_hud);
+            if !m.game.event_active {
+                for actor in roster.actors_mut().chain(std::iter::once(&mut *player)) {
+                    actor.update_cord();
+                }
+                m.tick_area_hits(&player.actor, false);
+                m.tick_particles(stage, data, camera.projection(&m.quake), timer);
+                if *phase == Phase::Running {
+                    m.tick_stealth_indicator(player, data, stage, *show_hud);
+                }
             }
             *phase = match phase {
                 Phase::Player => Phase::Enemies,

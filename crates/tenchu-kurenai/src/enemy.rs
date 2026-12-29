@@ -249,6 +249,9 @@ impl Roster {
     ) -> Result<()> {
         for i in (0..self.order.len()).rev() {
             let slot = self.order[i];
+            if m.game.event_active != (m.game.event_slot == Some(slot)) {
+                continue;
+            }
             if self.get(slot).is_some() {
                 self.run_enemy(slot, data, stage, player, m, timer)?;
             } else {

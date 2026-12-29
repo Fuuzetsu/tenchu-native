@@ -303,7 +303,7 @@ fn kurenai_disc_event_camera() {
         let cuts = w.data.camera.events.scenes[scene].clone();
         w.mission.hit_events.push(HitEvent::EventCamera {
             scene: scene as u8,
-            event_group: scene == 0,
+            event_group: false,
             auto_finish: scene != 1,
         });
         for index in cuts {

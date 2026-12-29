@@ -178,6 +178,7 @@ impl ModeTimer {
 }
 
 mod battles;
+mod pursuit;
 mod special;
 pub use special::Elimination;
 
@@ -189,6 +190,7 @@ impl Mission {
         data: &crate::player::Resources,
         stage: &crate::Stage,
         show_hud: bool,
+        scripted: bool,
     ) -> Result<()> {
         if self.game.continuing
             || matches!(self.game.screen, Screen::Leaving(_))
@@ -198,6 +200,7 @@ impl Mission {
         }
         match self.episode {
             2 => return self.eliminate(&player.actor, roster, show_hud),
+            3 => return self.pursuit(&player.actor, roster, data, scripted),
             12 => return self.three_bosses(player, roster, data, stage.start),
             _ => (),
         }

@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai pursuit event (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/game/{episode_events,continue_draw}.c,
+src/task/{dispatch,lifecycle,system}.c, src/camera/event_*.c and the
+task creation sites for the player, enemy master, enemies, hit manager,
+weapons and items. Episode 4 can suspend ordinary tasks in the middle
+of a tick. The pursuit target and camera use event group 0x80 with
+event number 1. The target stays in that group through its warp, then
+returns to the ordinary schedule. Retain the warning pulse and the
+literal post-fight step 10 versus cleanup case 19.
+
 ## Kurenai elimination and three-boss episodes (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/game/{episode_events,enemy_count}.c,

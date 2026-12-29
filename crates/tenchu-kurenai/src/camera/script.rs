@@ -113,7 +113,8 @@ impl Camera {
             }
         }
         let actor = |id| roster.actor(Some(id), player);
-        if let Some((id, action)) = self.technique_driver
+        if !m.game.event_active
+            && let Some((id, action)) = self.technique_driver
             && (m.game.cutscene_status & 1 != 0
                 || actor(id).is_none_or(|p| p.actor.action != action))
         {
@@ -124,6 +125,9 @@ impl Camera {
         let Some(s) = &mut self.script else {
             return Ok(());
         };
+        if s.event_group && !m.game.event_active {
+            return Ok(());
+        }
         if stop || (s.waiting && s.auto_finish) {
             self.script = None;
             self.reset |= 1;

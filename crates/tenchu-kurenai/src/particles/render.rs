@@ -12,6 +12,7 @@ mod explosion;
 mod fireworks;
 mod items;
 mod spline;
+mod thunder;
 
 #[derive(Default, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct Frame {
@@ -128,6 +129,16 @@ pub fn draw(
                 super::Task::Explosion(a) => draw.explosion(a),
                 super::Task::Burning(b) => draw.burning(world, b),
                 super::Task::Firework(f) => draw.firework(f, world.mission.game.paused),
+            }
+        }
+        if priority == 23000 {
+            for (kind, origin, samples) in world
+                .mission
+                .particles
+                .stage
+                .weather_frames(world.mission.game.paused)
+            {
+                draw.samples(world, kind, origin, samples);
             }
         }
     }

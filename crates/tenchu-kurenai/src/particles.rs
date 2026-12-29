@@ -19,6 +19,7 @@ mod sequence;
 pub(crate) use scrolls::Scrolls;
 mod stage;
 mod status;
+mod weather;
 use crate::{
     Stage,
     combat::{Combat, Hit, Opponent},
@@ -703,7 +704,7 @@ impl Mission {
         stage: &Stage,
         data: &Resources,
         projection: Projection,
-        display: Option<&crate::world::Display>,
+        scene: Option<(&crate::world::Display, &crate::player::Player)>,
         timer: &mut impl FnMut() -> u16,
     ) {
         let effects = &mut self.particles;
@@ -726,7 +727,11 @@ impl Mission {
             timer,
             combat: &mut self.combat,
         };
-        effects.stage.tick(&self.game.requests, &mut ctx, display);
+        effects.stage.tick(
+            &self.game.requests,
+            &mut ctx,
+            scene.map(|(display, _)| display),
+        );
         let count = effects.tasks.len();
         for priority in [20000, 23000, 23001] {
             if priority == 23000 {
@@ -767,6 +772,11 @@ impl Mission {
                         position,
                     });
                 }
+            }
+            if priority == 23000
+                && let Some((display, player)) = scene
+            {
+                effects.stage.weather.tick(&mut ctx, display, player);
             }
         }
         effects.tasks.retain(|task| match task {

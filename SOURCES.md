@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai weather (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/game/direct.c step 100 and
+src/cutscene/museum_player_create.c invoke CreateEffect. The lists
+and priority come from src/particle/{create_environment,task_create,
+create_bone_task}.c. Followed task_{initialize,set,render,update}.c and
+animation_{begin,position,end,special}.c for region gates, camera-relative
+origins, the seven player anchors, Khaos samples, rain floor lookup,
+wandering normals, wind and fade timers. draw_thunder.c constructs the
+bolt, glow and horizon flash with WidthLine. Its local seed depends
+on each strike's X coordinate. The disc tests also track the resulting
+shared random draws during episode 12 combat.
+
 ## Kurenai between-screen save confirmations (2026-12-30)
 
 `src/process/{save,game,result,option,boss_practice,survival,tutorial}.c`

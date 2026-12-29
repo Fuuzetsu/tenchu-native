@@ -589,7 +589,7 @@ impl World {
                         .scrolls
                         .tick(m, &p.data.effects, p.player.actor.kaiden_points, timer);
                 }
-                m.run_particles(stage, data, projection, Some(display), timer);
+                m.run_particles(stage, data, projection, Some((display, player)), timer);
                 if let Some(p) = partner.as_deref_mut().filter(|p| p.visible) {
                     p.player.update_cord();
                 }

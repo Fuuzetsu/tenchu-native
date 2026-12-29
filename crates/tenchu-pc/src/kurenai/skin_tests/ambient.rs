@@ -7,15 +7,15 @@ fn kurenai_disc_stage_particles() {
     let data = assets();
     // Each tuple counts the SSP draws and the second light callback batch
     // separately. Even the later invisible particles consume setup RNG.
-    for (ep, ssp, lights, other, slots) in [
-        (0, 8528, 3120, 8, 163),
-        (3, 722, 1696, 4, 61),
-        (5, 11067, 2392, 4, 86),
-        (7, 816, 3936, 18, 88),
-        (9, 2376, 1216, 30, 110),
-        (12, 2479, 2176, 4, 55),
-        (13, 2666, 2176, 4, 124),
-        (15, 152, 3632, 4, 96),
+    for (ep, ssp, lights, other, slots, second, weather) in [
+        (0, 8528, 3120, 8, 163, 23, 884),
+        (3, 722, 1696, 4, 61, 27, 272),
+        (5, 11067, 2392, 4, 86, 24, 650),
+        (7, 816, 3936, 18, 88, 32, 136),
+        (9, 2376, 1216, 30, 110, 23, 136),
+        (12, 2479, 2176, 4, 55, 22, 238),
+        (13, 2666, 2176, 4, 124, 27, 1620),
+        (15, 152, 3632, 4, 96, 27, 0),
     ] {
         let mut w = World::load(
             &data,
@@ -39,6 +39,9 @@ fn kurenai_disc_stage_particles() {
             .unwrap();
             if frame == 0 {
                 assert_eq!(draws, ssp + lights + other, "episode {ep}");
+            }
+            if frame == 1 {
+                assert_eq!(draws, second + weather, "episode {ep}");
             }
             if frame < 2 {
                 assert_eq!(
@@ -74,8 +77,15 @@ fn kurenai_disc_stage_particles() {
                 });
                 count
             };
-            assert_eq!(geometry(), 14);
-            assert_eq!(geometry(), 14);
+            assert_eq!(
+                stage
+                    .weather_frames(false)
+                    .map(|(k, ..)| k)
+                    .collect::<Vec<_>>(),
+                [43]
+            );
+            assert_eq!(geometry(), 18);
+            assert_eq!(geometry(), 18);
         }
         if ep == 3 {
             // The stage 01 Andon bank passes a capacity of 64.
@@ -122,6 +132,62 @@ fn kurenai_disc_stage_particles() {
             w.tick(&Default::default(), Default::default(), &mut || 4)
                 .unwrap();
             assert_eq!(frame(&w, true), paused);
+        }
+        if ep == 13 {
+            use tenchu_kurenai::{
+                ground::Ground,
+                particles::render::{Primitive, Texture},
+            };
+            let banks = w
+                .mission
+                .particles
+                .stage
+                .weather_frames(false)
+                .collect::<Vec<_>>();
+            assert_eq!(banks.len(), 15);
+            for (bank, bone) in banks.iter().zip([24, 21, 18, 17, 14, 13, 10]) {
+                assert_eq!(
+                    (bank.0, bank.1, bank.2.len()),
+                    (268, w.player.model.bone_position(bone), 2)
+                );
+            }
+            let ground = Ground::new(&w.stage);
+            let drops: Vec<_> = banks
+                .iter()
+                .filter(|b| b.0 == 145)
+                .flat_map(|b| b.2)
+                .collect();
+            assert_eq!(drops.len(), 32);
+            assert!(
+                drops
+                    .iter()
+                    .all(|p| p.position.y == ground.rain_height(p.position).y - 1.5)
+            );
+            let mut bolts = 0;
+            let mut flashes = 0;
+            // The lightning flash only reaches from the top to the horizon.
+            let eye = w.projection().eye;
+            let view = tenchu_kurenai::projection::Projection::player(
+                tenchu_kurenai::player::View {
+                    eye,
+                    target: w.projection().target.with_y(eye.y),
+                    ..Default::default()
+                },
+                450.,
+            );
+            render::draw(&w, view, w.player.actor.position, |texture, _, shape| {
+                if let (Texture::Page(5), Primitive::Quad(q)) = (texture, shape) {
+                    if q[0].uv == [32., 130.] {
+                        bolts += 1;
+                        assert_eq!(q[0].color[3] - q[2].color[3], 8);
+                    }
+                    if q[0].position.z == 32. {
+                        flashes += 1;
+                        assert_eq!((q[0].color[3], q[2].color[3]), (64, 0));
+                    }
+                }
+            });
+            assert_eq!((bolts, flashes), (120, 8));
         }
     }
 }

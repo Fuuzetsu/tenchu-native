@@ -9,6 +9,7 @@ use tenchu_assets::kurenai::scenery::{Environment, Light};
 #[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct StageEffects {
     game_over: game_over::GameOver,
+    pub(super) weather: super::weather::Weather,
     emitters: Vec<Emitter>,
     initialized: bool,
 }
@@ -42,6 +43,7 @@ struct Cycle {
 impl StageEffects {
     pub(crate) fn compatible(&self, live: &Self, recipes: &[Recipe]) -> bool {
         self.game_over.compatible()
+            && self.weather.compatible(&live.weather, recipes)
             && self.emitters.len() == live.emitters.len()
             && self
                 .emitters
@@ -62,7 +64,10 @@ impl StageEffects {
     }
 
     pub(crate) fn new(episode: u8, environment: &Environment, preview: bool) -> Self {
-        let mut pool = Self::default();
+        let mut pool = Self {
+            weather: super::weather::Weather::new(episode),
+            ..Self::default()
+        };
         for (group, record) in environment.effects.iter().enumerate() {
             for index in 0..record.positions.len() {
                 pool.add(
@@ -190,6 +195,10 @@ impl StageEffects {
 
     pub fn game_over(&self) -> &[tenchu_assets::kurenai::ui::Quad] {
         &self.game_over.quads
+    }
+
+    pub fn weather_frames(&self, paused: bool) -> impl Iterator<Item = (u16, Vec3, &[Particle])> {
+        self.weather.frames(paused)
     }
 
     pub(super) fn tick(

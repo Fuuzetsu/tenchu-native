@@ -29,23 +29,30 @@ fn smooth(p: &[[Vec3; 2]], subdivisions: usize) -> Vec<[Vec3; 2]> {
     out
 }
 
-fn width(p: &[Particle], normal: Vec3) -> Vec<[Vec3; 2]> {
+pub(super) fn width(
+    mut points: impl ExactSizeIterator<Item = Vec3>,
+    normal: Vec3,
+    width: f32,
+) -> Vec<[Vec3; 2]> {
     let mut previous = Vec3::ZERO;
-    let mut positions = Vec::with_capacity(p.len());
-    for (i, pair) in p.windows(2).enumerate() {
-        let tangent = normalized(pair[1].position - pair[0].position);
+    let mut positions = Vec::with_capacity(points.len());
+    let Some(mut start) = points.next() else {
+        return positions;
+    };
+    for (i, end) in points.enumerate() {
+        let tangent = normalized(end - start);
         let side = normalized(tangent.cross(normal));
         let offset = if i == 0 {
             side
         } else {
             normalized(previous + side)
-        } * p[0].size.x;
-        positions.push([pair[0].position + offset, pair[0].position - offset]);
+        } * width;
+        positions.push([start + offset, start - offset]);
+        start = end;
         previous = side;
     }
-    let end = p[p.len() - 1].position;
-    let offset = previous * p[0].size.x;
-    positions.push([end + offset, end - offset]);
+    let offset = previous * width;
+    positions.push([start + offset, start - offset]);
     positions
 }
 
@@ -66,7 +73,11 @@ impl Draw<'_> {
             13 | 14 | 345 | 346 | 250 | 252 | 232 => 3,
             _ => 2,
         };
-        let positions = width(particles, self.normal());
+        let positions = width(
+            particles.iter().map(|p| p.position),
+            self.normal(),
+            particles[0].size.x,
+        );
         let samples = smooth(&positions, subdivisions);
         let src = &particles[0];
         let [u, mut v] = src.uv.map(f32::from);

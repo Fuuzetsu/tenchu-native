@@ -171,6 +171,10 @@ impl Particle {
             self.target[i] = sample(&r.target_size, i, rng.fraction(timer()));
         }
         self.size = self.start;
+        if matches!(kind, 146 | 147) {
+            self.start.y = self.start.x;
+            self.target.y = self.target.x;
+        }
         self.frame = 0;
         self.duration = if r.size_duration == r.duration[1] {
             duration
@@ -195,7 +199,7 @@ impl Particle {
             if matches!(kind, 4 | 207 | 225) {
                 self.goal = glam::Vec4::W;
             }
-            self.picture = if matches!(kind, 16 | 38..=40 | 279 | 280) {
+            self.picture = if matches!(kind, 16 | 38..=40 | 145 | 268 | 279 | 280) {
                 0
             } else {
                 rng.integer(r.texture.pictures, timer())
@@ -262,12 +266,18 @@ impl Particle {
         }
         if matches!(
             kind,
-            4 | 30 | 53 | 113 | 123 | 141 | 193 | 214 | 315 | 316 | 318 | 320 | 354
+            4 | 24 | 25 | 30 | 43 | 53 | 113 | 123 | 131..=137 | 141 | 146 | 147 | 193 | 202..=204 | 214 | 226 | 315 | 316 | 318 | 320 | 354
         ) && self.material_ended()
         {
             self.material_frame = 0;
             self.material_duration = self.life;
             *dim = true;
+        }
+        if matches!(kind, 146 | 147) && self.frame == self.duration {
+            self.start = self.size;
+            self.target = Vec3::ZERO;
+            self.frame = 0;
+            self.duration = self.life;
         }
     }
 
@@ -275,7 +285,7 @@ impl Particle {
         if r.rotating {
             self.angle = if matches!(kind, 58 | 179) {
                 wrap(self.frame as f32 * r.spin[1])
-            } else if matches!(kind, 31 | 42 | 119 | 192) {
+            } else if matches!(kind, 31 | 42 | 119 | 147 | 192) {
                 self.spin
             } else {
                 wrap(self.angle + self.spin)

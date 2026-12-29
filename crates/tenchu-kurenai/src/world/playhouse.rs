@@ -208,8 +208,13 @@ impl Playhouse {
             _ => (),
         }
         let view = w.projection();
-        w.mission
-            .run_particles(&w.stage, &w.data, view, Some(&w.display), timer);
+        w.mission.run_particles(
+            &w.stage,
+            &w.data,
+            view,
+            Some((&w.display, &w.player)),
+            timer,
+        );
         w.finish_display(timer);
         Ok(false)
     }

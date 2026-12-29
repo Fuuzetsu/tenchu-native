@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai stages and Playhouse scenes now show the original rain,
+  lightning and falling leaves. Weather also affects combat timing
+  through the game’s shared random sequence.
+
 - Kurenai now asks for confirmation when automatic saving creates or
   overwrites a campaign file. Players can retry or cancel a failed write.
 

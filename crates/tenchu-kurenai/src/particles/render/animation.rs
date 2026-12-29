@@ -95,6 +95,10 @@ impl Draw<'_> {
                 continue;
             }
             switch(&mut blend, recipe, i);
+            if recipe.primitive == 22 {
+                self.thunder(texture, blend, p, extent);
+                continue;
+            }
             if recipe.primitive == 16 {
                 if i == 0 {
                     self.spline(texture, blend, samples, kind, extent);

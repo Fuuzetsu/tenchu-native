@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai story and gallery scenes now show character effects including
+  sparks and delayed smoke. F1 Overlays adds a 30-second player trail,
+  guard noise ranges and clickable ambient sound previews.
+
 - Kurenai displays the episode’s animated loading screen while preparing
   Story and All Missions in the background. Gameplay starts as soon as
   the mission is ready.

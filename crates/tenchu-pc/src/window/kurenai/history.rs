@@ -58,6 +58,7 @@ impl Session {
             .map(|_| std::mem::take(&mut checkpoint.graphics));
         self.campaign
             .restore(checkpoint, imported, recorded.is_some())?;
+        self.debug.clear_trail();
         self.sync_practice(true);
         if let Some((graphics, retro)) = visuals {
             self.settings.graphics = graphics;
@@ -106,11 +107,21 @@ impl Session {
     }
 
     pub(super) fn clear_history(&mut self) {
+        self.debug.clear_trail();
         self.rewind = Default::default();
         self.rewind.sync(&mut self.debug);
     }
 
     pub(super) fn record_state(&mut self) {
+        if let Some(world) = self.campaign.world()
+            && world.phase() == tenchu_kurenai::world::Phase::Running
+            && !world.mission.game.paused
+        {
+            self.debug.record_trail(
+                u64::from(world.mission.total_count),
+                world.player.actor.stage_position,
+            );
+        }
         let seconds = self.settings.rewind_seconds;
         if seconds == 0 || self.campaign.world().is_none() {
             if !self.rewind.history.entries.is_empty() {

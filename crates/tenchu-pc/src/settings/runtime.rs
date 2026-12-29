@@ -31,6 +31,12 @@ impl Runtime {
         if self == Self::Kurenai {
             return match item {
                 Item::Step => "Advance one 60 Hz update, then remain paused.",
+                Item::SoundTriggers => {
+                    "Cyan markers show stage sounds. Click or tap one to preview the resident sample. Orange rings show the horizontal range of noises guards can hear."
+                }
+                Item::Trail => {
+                    "Trace player one's last 1,800 unpaused mission ticks, about 30 seconds at normal speed."
+                }
                 Item::RememberExperiment => {
                     "Remember God mode, Never noticed, armour and click tools across missions. These switches are shared by the games."
                 }
@@ -771,14 +777,14 @@ impl Runtime {
                 | FocusActor | Actor | FollowActor | FollowDistance | Overhead | SaveCamera
                 | RestoreCamera | Preset | Retro | HideCinematicBars | Fog | FogDistance
                 | Textures | Exposure | Shading | Hitboxes | Collision | CollisionOnly | Events
-                | Labels | Patrols | Sight | SightStance | Xray | InspectActor | Shadows
-                | StateSlot | SaveState | Target(0..=2) | PlayerPosition | CameraPosition
-                | ActorPosition | SnapFloor | Teleport | MoveActor | KillActor | RemoveActor
-                | PickTeleport | PickActorPosition | ClickKill | ClickTeleport | LoadState
-                | RewindHistory | RewindSpeed | Randomizer | Rewind | KurenaiPlayer
-                | KurenaiHealth | KurenaiSkills | GodMode | Stealth | Armor | GiveItems
-                | ClearItems | Inventory(_) | RememberExperiment | RememberItems
-                | ReduceItemCounts | SightDistance | KeepEnemiesActive => None,
+                | Labels | Patrols | Trail | SoundTriggers | Sight | SightStance | Xray
+                | InspectActor | Shadows | StateSlot | SaveState | Target(0..=2)
+                | PlayerPosition | CameraPosition | ActorPosition | SnapFloor | Teleport
+                | MoveActor | KillActor | RemoveActor | PickTeleport | PickActorPosition
+                | ClickKill | ClickTeleport | LoadState | RewindHistory | RewindSpeed
+                | Randomizer | Rewind | KurenaiPlayer | KurenaiHealth | KurenaiSkills | GodMode
+                | Stealth | Armor | GiveItems | ClearItems | Inventory(_) | RememberExperiment
+                | RememberItems | ReduceItemCounts | SightDistance | KeepEnemiesActive => None,
                 _ => Some("This setting is unavailable in Kurenai."),
             };
         }

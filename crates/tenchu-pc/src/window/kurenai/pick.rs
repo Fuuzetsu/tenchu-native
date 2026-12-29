@@ -108,6 +108,17 @@ impl Session {
         }
         let d = &self.debug;
         let picking = d.teleport_armed || d.pick_actor_position || d.click_teleport || d.click_kill;
+        if !picking
+            && d.sound_triggers
+            && !d.photo_mode
+            && !self.multiplayer.active()
+            && let Some(message) =
+                self.sounds
+                    .preview(at, self.campaign.mixer(), self.audio.as_ref())
+        {
+            self.notice = Some(message);
+            return true;
+        }
         if (picking || d.camera.is_some())
             && let Err(error) = self.pick(size.map(|n| n as f32), at)
         {

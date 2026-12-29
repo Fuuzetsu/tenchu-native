@@ -8,7 +8,7 @@ use tenchu_kurenai::{combat::Hit, ground::Ground, world::World};
 
 type Color = [f32; 3];
 
-fn ring(b: &mut Builder, center: Vec3, x: Vec3, z: Vec3, color: Color) {
+pub(super) fn ring(b: &mut Builder, center: Vec3, x: Vec3, z: Vec3, color: Color) {
     let mut previous = center + x;
     for i in 1..=20 {
         let (s, c) = (i as f32 * std::f32::consts::TAU / 20.).sin_cos();
@@ -319,13 +319,12 @@ fn actors(b: &mut Builder, w: &World, d: &Debug) {
     }
 }
 
-fn build(
+fn scene(
     w: &World,
     d: &Debug,
     index: usize,
     view: tenchu_kurenai::projection::Projection,
-    vertices: &mut Vec<WireVertex>,
-) -> Vec<Label> {
+) -> Builder {
     let matrix = Mat4::from_cols_array_2d(&graphics::clip(view.matrix));
     let mut normal = matrix.transpose();
     normal.z_axis = normal.w_axis - normal.z_axis;
@@ -345,9 +344,14 @@ fn build(
     if d.patrols {
         patrols(&mut b, w);
     }
+    d.draw_trail(&mut b);
     if d.labels || d.inspect_actor {
         actors(&mut b, w, d);
     }
+    b
+}
+
+fn finish(b: Builder, vertices: &mut Vec<WireVertex>) -> Vec<Label> {
     let result = b.finish();
     vertices.extend(result.geometry.vertices.into_iter().map(|v| WireVertex {
         screen: v.position,
@@ -440,8 +444,16 @@ impl Session {
         self.debug.follow_camera = Some(camera);
     }
 
-    pub(super) fn inspection(&self, ctx: &egui::Context, graphics: &mut Graphics) {
+    pub(super) fn inspection(&mut self, ctx: &egui::Context, graphics: &mut Graphics) {
         let d = &self.debug;
+        self.sounds.begin_frame(
+            self.audio.as_ref(),
+            self.campaign.generation,
+            d.sound_triggers
+                && !d.photo_mode
+                && !self.multiplayer.active()
+                && self.campaign.world().is_some(),
+        );
         for wires in &mut graphics.wires {
             wires.clear();
         }
@@ -452,6 +464,8 @@ impl Session {
                 || d.hitboxes
                 || d.sight
                 || d.patrols
+                || d.show_trail
+                || d.sound_triggers
                 || d.labels
                 || d.inspect_actor)
             || self.multiplayer.active()
@@ -469,8 +483,18 @@ impl Session {
         }
         for index in 0..count {
             let view = opts.projection(w, index);
-            let mut labels = build(w, d, index, view, &mut graphics.wires[index]);
+            let mut b = scene(w, d, index, view);
             let [left, top, width, height] = graphics::viewport([size.x, size.y], index, count);
+            if d.sound_triggers {
+                self.sounds.draw(
+                    ctx,
+                    egui::Rect::from_min_size(egui::pos2(left, top), egui::vec2(width, height)),
+                    &mut b,
+                    self.campaign.mixer(),
+                    w,
+                );
+            }
+            let mut labels = finish(b, &mut graphics.wires[index]);
             for Label(anchor, _, _) in &mut labels {
                 match anchor {
                     Anchor::Projected([x, y]) | Anchor::SmallProjected([x, y]) => {
@@ -494,6 +518,16 @@ mod tests {
     use super::*;
     use tenchu_assets::kurenai::player::Hero;
     use tenchu_kurenai::{Assets, mission::Mission, player::Control, save::Save};
+
+    fn build(
+        w: &World,
+        d: &Debug,
+        index: usize,
+        view: tenchu_kurenai::projection::Projection,
+        vertices: &mut Vec<WireVertex>,
+    ) -> Vec<Label> {
+        finish(scene(w, d, index, view), vertices)
+    }
 
     #[test]
     #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
@@ -571,7 +605,17 @@ mod tests {
             },
             450.,
         );
+        let mut path = Debug::default();
+        path.show_trail = true;
         let mut bounds = Vec::new();
+        path.record_trail(1, eye);
+        path.record_trail(2, eye + Vec3::X * 200.);
+        build(&w, &path, 1, projection, &mut bounds);
+        assert!(!bounds.is_empty());
+        bounds.clear();
+        path.clear_trail();
+        build(&w, &path, 1, projection, &mut bounds);
+        assert!(bounds.is_empty());
         for i in 0..2 {
             bounds.clear();
             let labels = build(&w, &inspect, i, projection, &mut bounds);

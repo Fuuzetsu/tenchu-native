@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai path and sound inspection (2026-12-30)
+
+The F1 overlay reuses Tenchu Native’s debug/trail and the RFD scaled
+sound markers. Emitters are the resident SeEvent channels already
+parsed by audio/ambient. The marker preview reads one copy of the sample
+after the stage exchange table at nominal effect pitch. The orange rings
+read the live enemy master’s four horizontal noise tests including
+frame zero. The overlay is local to desktop and outside simulation state.
+
 ## Kurenai local combat and music shortcuts (2026-12-30)
 
 Source cue assignments come from tenchu-kurenai-decomp 8ba3a03

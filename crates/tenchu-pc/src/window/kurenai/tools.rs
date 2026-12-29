@@ -514,7 +514,7 @@ impl Session {
             Edit::Change(
                 item @ (Target(_) | PlayerPosition | CameraPosition | SnapFloor | Hitboxes | Sight
                 | SightStance | Collision | CollisionOnly | Events | Labels | Patrols
-                | Xray | InspectActor),
+                | Trail | SoundTriggers | Xray | InspectActor),
                 delta,
             ) => {
                 let world = self
@@ -525,7 +525,8 @@ impl Session {
             }
             Edit::Reset(
                 item @ (Target(_) | SnapFloor | Hitboxes | Sight | SightStance | Collision
-                | CollisionOnly | Events | Labels | Patrols | Xray | InspectActor),
+                | CollisionOnly | Events | Labels | Patrols | Trail | SoundTriggers | Xray
+                | InspectActor),
             ) => {
                 if let Some(world) = self.campaign.world() {
                     self.debug.reset_tool(world, item)?;
@@ -755,6 +756,10 @@ mod tests {
             assert!(!rows.is_empty(), "{}", page.title());
             assert!(rows.iter().all(|r| RUNTIME.unavailable(r.item).is_none()));
         }
+        s.apply_edit(Edit::Change(Item::Trail, 1))?;
+        assert!(s.debug.show_trail);
+        s.apply_edit(Edit::Reset(Item::Trail))?;
+        assert!(!s.debug.show_trail);
         s.apply_edit(Edit::Change(Item::Step, 1))?;
         assert!(s.paused && !s.menu_active());
         s.advance()?;

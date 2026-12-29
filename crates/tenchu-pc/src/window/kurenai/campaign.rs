@@ -247,6 +247,10 @@ impl Campaign {
         Ok(())
     }
 
+    pub(super) fn mixer(&self) -> &Audio {
+        &self.audio
+    }
+
     pub fn world(&self) -> Option<&World> {
         if let Process::Game(run) = &self.process {
             Some(&run.world)

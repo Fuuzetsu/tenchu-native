@@ -1,23 +1,8 @@
 use super::*;
 use tenchu_rfd::{SoundKind, SoundTrigger};
 
-const CYAN: Color32 = Color32::from_rgb(57, 226, 252);
-const INK: Color32 = Color32::from_rgb(6, 21, 29);
-
-pub(in crate::window::darkness::inspection) struct Marker {
-    centre: Pos2,
-    label: Rect,
-    scale: f32,
-    trigger: SoundTrigger,
-}
-
-impl Marker {
-    fn distance(&self, cursor: [f32; 2]) -> Option<f32> {
-        let point = Pos2::new(cursor[0] / self.scale, cursor[1] / self.scale);
-        let d = point.distance(self.centre);
-        (d <= 16. || self.label.contains(point)).then_some(d)
-    }
-}
+use crate::window::sound_markers::{self, CYAN};
+pub(in crate::window::darkness::inspection) type Marker = sound_markers::Marker<SoundTrigger>;
 
 impl Overlay {
     fn sound_area(&self, cue: SoundTrigger) {
@@ -39,14 +24,9 @@ impl Overlay {
     }
 
     pub(super) fn sounds(&self, game: &Game, markers: &mut Vec<Marker>, scale: f32) {
-        for trigger in game.sound_triggers() {
+        let points = game.sound_triggers().filter_map(|trigger| {
             self.sound_area(trigger);
-            let Some(centre) = self.point(Vec3::from(trigger.source)) else {
-                continue;
-            };
-            if !self.rect.contains(centre) {
-                continue;
-            }
+            let centre = self.point(Vec3::from(trigger.source))?;
             let name = match trigger.kind {
                 SoundKind::River => "River",
                 SoundKind::Hive => "Hive",
@@ -59,59 +39,9 @@ impl Overlay {
             } else {
                 format!("{name} {}", trigger.sound)
             };
-            let text = self
-                .painter
-                .layout_no_wrap(label, FontId::monospace(12.), CYAN);
-            let size = text.size() + vec2(12., 6.);
-            let above = centre.y > self.rect.top() + size.y + 16.;
-            let mut top = centre.y + if above { -14. - size.y } else { 14. };
-            let left = (centre.x - size.x * 0.5).clamp(
-                self.rect.left(),
-                (self.rect.right() - size.x).max(self.rect.left()),
-            );
-            let mut label = Rect::from_min_size(Pos2::new(left, top), size);
-            for _ in 0..4 {
-                if !markers.iter().any(|m| m.label.expand(1.).intersects(label)) {
-                    break;
-                }
-                top += if above { -size.y - 2. } else { size.y + 2. };
-                label = Rect::from_min_size(Pos2::new(left, top), size);
-            }
-            if self.rect.contains_rect(label) && !markers.iter().any(|m| m.label.intersects(label))
-            {
-                self.painter
-                    .line_segment([centre, label.center()], Stroke::new(1.0_f32, CYAN));
-                self.painter
-                    .rect_filled(label, 3., INK.gamma_multiply(0.94));
-                self.painter.galley(label.min + vec2(6., 3.), text, CYAN);
-            } else {
-                label = Rect::NOTHING;
-            }
-            markers.push(Marker {
-                centre,
-                label,
-                scale,
-                trigger,
-            });
-        }
-        for m in markers {
-            let (fill, icon) = if m.trigger.engaged {
-                (CYAN, INK)
-            } else {
-                (INK, CYAN)
-            };
-            self.painter
-                .circle(m.centre, 9., fill, Stroke::new(1.5_f32, CYAN));
-            self.painter.add(egui::Shape::convex_polygon(
-                vec![
-                    m.centre + vec2(-2.8, -4.5),
-                    m.centre + vec2(4.5, 0.),
-                    m.centre + vec2(-2.8, 4.5),
-                ],
-                icon,
-                Stroke::NONE,
-            ));
-        }
+            Some((centre, label, trigger, trigger.engaged))
+        });
+        sound_markers::paint(&self.painter, self.rect, scale, markers, points);
     }
 }
 
@@ -148,12 +78,7 @@ impl Inspection {
         {
             return Ok(None);
         }
-        let Some((_, cue)) = self
-            .markers
-            .iter()
-            .filter_map(|m| Some((m.distance(cursor)?, m.trigger)))
-            .min_by(|a, b| a.0.total_cmp(&b.0))
-        else {
+        let Some(cue) = sound_markers::pick(&self.markers, cursor) else {
             return Ok(None);
         };
         let id = if self.preview == Some(cue.sound) {

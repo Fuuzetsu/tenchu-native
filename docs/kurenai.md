@@ -156,6 +156,14 @@ The **Sight target stance** preview changes range while keeping the
 hero's current pose. Inspect a guard for distance and visibility.
 Guards check targets on their own schedule, so an alert can follow later.
 
+**Player trail** shows the last 1,800 unpaused mission ticks for player
+one, about 30 seconds at normal speed. Loading a state or rewinding clears
+the path. **Sound triggers** shows full and outer hearing ranges for
+ambient sounds in cyan. Click or tap a marker to preview a sample from
+the loaded stage bank, including while paused. Some locations have no
+sample in the current bank. Orange rings mark noises the guards can
+hear. A guard's reaction also depends on its state and noise group.
+
 The Japanese startup check runs before the company logo. If loading
 fails, retry after checking storage or continue without loading. Skipping
 a damaged file leaves it protected from automatic writes. With auto-save

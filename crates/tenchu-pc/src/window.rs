@@ -23,6 +23,8 @@ pub mod retail;
 mod rewind;
 mod savestate;
 mod settings_reset;
+#[cfg(not(target_arch = "wasm32"))]
+mod sound_markers;
 mod studio;
 mod styles;
 mod tenchu2;

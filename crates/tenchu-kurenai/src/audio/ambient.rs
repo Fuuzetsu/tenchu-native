@@ -64,6 +64,22 @@ impl Channel {
     }
 }
 
+impl super::Audio {
+    /// A selected emitter can remain latched while its channel is inaudible.
+    pub fn emitters(&self) -> impl Iterator<Item = (&Emitter, bool)> {
+        let a = &self.ambient;
+        a.channels
+            .iter()
+            .zip(&a.sources)
+            .flat_map(move |(channel, row)| {
+                let audible = a.active && !a.paused && channel.volume > 1.;
+                row.iter()
+                    .enumerate()
+                    .map(move |(i, source)| (source, audible && channel.selected == Some(i)))
+            })
+    }
+}
+
 impl Ambient {
     pub(super) fn reload(
         &mut self,

@@ -17,6 +17,8 @@ mod pick;
 mod practice;
 #[path = "randomizer.rs"]
 mod randomizer;
+#[path = "sounds.rs"]
+mod sounds;
 #[path = "tools.rs"]
 mod tools;
 
@@ -62,6 +64,7 @@ struct Session {
     settings: Settings,
     store: Store,
     debug: crate::debug::Debug,
+    sounds: sounds::Sounds,
     orbit: crate::navigation::Orbit,
     destination: Option<Destination>,
     notice: Option<String>,
@@ -124,6 +127,7 @@ impl Session {
             settings,
             store,
             debug: Default::default(),
+            sounds: Default::default(),
             orbit: Default::default(),
             destination: None,
             notice: None,

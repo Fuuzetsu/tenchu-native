@@ -89,6 +89,25 @@ pub(super) struct Effects {
     pub stereo: bool,
 }
 
+impl super::Audio {
+    /// One pass through the resident SE sample, outside both voice rings.
+    pub fn ambient_clip(&self, sound: u16) -> Result<Clip> {
+        let fx = &self.effects;
+        if !matches!(fx.other_bank, Some(Bank::Stage { .. })) {
+            return Err("The stage sound bank is not resident.".into());
+        }
+        let sample = fx
+            .mapped(sound)
+            .filter(|id| (3001..4000).contains(id))
+            .and_then(|id| fx.other.samples.get(usize::from(id - 3001)))
+            .ok_or_else(|| format!("Sound {sound} is absent from the current stage bank."))?;
+        Ok(Clip {
+            rate: (super::SAMPLE_RATE * u32::from(PITCH) + 2048) >> 12,
+            frames: sample.frames.iter().map(|&s| [s; 2]).collect(),
+        })
+    }
+}
+
 impl Effects {
     pub fn load(assets: &Assets<impl ReadAt>) -> Result<Self> {
         Ok(Self::new(

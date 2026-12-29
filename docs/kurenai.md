@@ -216,7 +216,10 @@ and F8 use the disc’s cuts. Movement, detection and timing are unchanged.
 
 Open **F1 → Image effects** to adjust bloom, contact shading, filmic
 tone mapping, contrast, saturation, temperature, gamma, vignette and
-sharpening. Modern High and Ultra use these effects on graphics
+sharpening. **Distance fog color** selects the original stage color
+or a tint. **Atmospheric haze** increases the fog between near and far
+surfaces. Both follow the fog switch under Graphics. Modern High and
+Ultra use image effects on graphics
 adapters with floating-point render targets. Each camera processes
 the 3D scene separately, including cutscenes. The HUD and subtitles
 keep their colors. Use **F8** or Original to compare with the disc.

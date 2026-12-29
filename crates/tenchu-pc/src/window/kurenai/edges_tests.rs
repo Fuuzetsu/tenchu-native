@@ -144,7 +144,23 @@ fn kurenai_depth_fog_uses_last_z_writer_before_screen_sprites() -> Result<()> {
     mesh.upload(&gpu);
     for n in gpu.sample_counts().to_vec() {
         gpu.set_samples(n);
-        for (depth, rate) in [(65536., 0.), (65536., 32.), (0., 0.)] {
+        for (depth, rate, haze) in [
+            (65536., 0., false),
+            (65536., 32., false),
+            (0., 0., false),
+            (65536., 0., true),
+        ] {
+            if haze && gpu.post_backend.is_none() {
+                continue;
+            }
+            let post = crate::settings::Post {
+                enabled: haze,
+                haze: 100,
+                filmic: false,
+                bloom: 0,
+                occlusion: 0,
+                ..Default::default()
+            };
             view[4] = [0., 0., 1., depth];
             view[5][0] = rate;
             gpu.layers(
@@ -158,7 +174,10 @@ fn kurenai_depth_fog_uses_last_z_writer_before_screen_sprites() -> Result<()> {
                     }),
                     water: None,
                     materials: None,
-                    effect: Default::default(),
+                    effect: gpu::ScreenEffect {
+                        post: haze.then_some((post, 1.)),
+                        ..Default::default()
+                    },
                     target: &target,
                     view: &view,
                     rect: [0., 0., 128., 64.],
@@ -184,6 +203,12 @@ fn kurenai_depth_fog_uses_last_z_writer_before_screen_sprites() -> Result<()> {
                     255
                 } else {
                     k.max((rate * 2.) as u8)
+                };
+                // Full haze squares the remaining fraction of source light.
+                let k = if haze {
+                    (f32::from(k).powi(2) / 255.).round() as u8
+                } else {
+                    k
                 };
                 assert_eq!(at(i, 1), [255, 255, 0, 255]);
                 let top = at(i, 8);

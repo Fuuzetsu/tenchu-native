@@ -935,7 +935,7 @@ impl Runtime {
             return match item {
                 WaitAfterDeath | LiveDeathScene | StealthCamera => None,
                 Post | Filmic | Bloom | BloomThreshold | Occlusion | OcclusionRadius | Contrast
-                | Saturation | Temperature | Gamma | Vignette | Sharpen => None,
+                | Saturation | Temperature | Gamma | Vignette | Sharpen | FogTint | Haze => None,
                 CircleAction | GuardControls | BackSpecial | MusicWhilePaused => None,
                 ReinforcementsPerCall
                 | ReinforcementLimit

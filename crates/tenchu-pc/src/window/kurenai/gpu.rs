@@ -1547,7 +1547,11 @@ impl Gpu {
         }
         let targets = self.targets.as_ref().unwrap();
         let mut uniforms = *frame.view;
-        uniforms[6][3] = f32::from(grade);
+        // Negative selects the full-size ungraded history in copy_frame.
+        uniforms[6][3] = effect
+            .post
+            .filter(|_| grade)
+            .map_or(-1., |(post, _)| f32::from(post.haze) / 100.);
         self.queue
             .write_buffer(&self.camera, 0, bytemuck::cast_slice(&uniforms));
         let mut encoder = self.device.create_command_encoder(&Default::default());

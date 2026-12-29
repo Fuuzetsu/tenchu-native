@@ -607,7 +607,12 @@ impl Graphics {
         let [x, y, z, w] = aspect.clip(view.matrix);
         let post = (draw_scene && self.options.post.enabled && self.gpu.post_backend.is_some())
             .then_some((self.options.post, self.options.exposure));
-        let [r, g, b] = fog.color.map(|c| f32::from(c) / 255.);
+        let [r, g, b] =
+            if post.is_some() && self.options.fog.is_some() && self.options.post.fog_tint != 0 {
+                self.options.post.fog_color().map(|c| c.powf(1. / 2.2))
+            } else {
+                fog.color.map(|c| f32::from(c) / 255.)
+            };
         let uniforms = [
             x,
             y,

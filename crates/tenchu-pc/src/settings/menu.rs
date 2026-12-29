@@ -3347,6 +3347,21 @@ pub fn rows_for(
             }
         }
     }
+    if runtime == super::runtime::Runtime::Kurenai && page == Page::ImageEffects {
+        let post = &s.graphics.post;
+        entries.push((
+            Item::FogTint,
+            "Distance fog color",
+            ["Disc", "Night blue", "Warm dusk", "Gray mist"][post.fog_tint as usize].into(),
+            "Choose the stage’s original fog or a tint for distant surfaces. Requires fog and image effects.",
+        ));
+        entries.push((
+            Item::Haze,
+            "Atmospheric haze",
+            format!("{}%",post.haze),
+            "Increase fog between near and distant surfaces. Fog distance and the visibility of enemies stay unchanged. Requires fog and image effects.",
+        ));
+    }
     if runtime == super::runtime::Runtime::Kurenai && page == Page::Graphics {
         entries.push((
             Item::KurenaiWidescreen,

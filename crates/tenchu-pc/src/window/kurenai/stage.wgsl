@@ -318,7 +318,9 @@ fn depth_fog(z: f32) -> vec4f {
     let depth = u32(z * view.fog.w);
     if depth < 2u || depth >= 32768u { discard; }
     let keep = max(f32(depth >> 8u), view.rate.x);
-    return vec4f(view.fog.rgb, 1. - keep / 128.);
+    let alpha = 1. - keep / 128.;
+    let haze = max(0., view.display.w);
+    return vec4f(view.fog.rgb, alpha + haze * alpha * (1. - alpha));
 }
 
 @fragment fn fog(in: Output) -> @location(0) vec4f {
@@ -330,7 +332,7 @@ fn depth_fog(z: f32) -> vec4f {
 }
 
 @fragment fn copy_frame(in: Output) -> @location(0) vec4<f32> {
-    if view.display.w > 0. {
+    if view.display.w >= 0. {
         let size = vec2i(textureDimensions(image));
         return textureLoad(image, clamp(vec2i(in.uv * vec2f(size)), vec2i(0), size - 1), 0);
     }

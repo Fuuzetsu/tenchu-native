@@ -1,5 +1,13 @@
 # Source provenance
 
+## Kurenai fog tint and atmospheric haze (2026-12-30)
+
+Reuse the F1 Post palette, the linear-to-display exponent from
+tenchu-rfd/src/gpu/data.rs and the distance curve in gpu/draw.wgsl.
+Apply it after the Japanese depth eligibility test and rate floor for
+each covered sample. The zero tint setting keeps the stage's current
+fog color. No original draw distances or model requests change.
+
 src/scene/{stage,character_tables,character_list}.c, src/model/skin_bind.c
 and src/cutscene/create_character.c preload the supporting cast in
 character slots 16 and 19. JP EpisodeReadTbl at 0x2b5890 includes every

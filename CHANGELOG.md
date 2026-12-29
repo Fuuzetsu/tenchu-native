@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s **F1 → Image effects** adds distance fog colors and
+  atmospheric haze. Both work with split-screen and edge anti-aliasing.
+
 - Kurenai bosses now wear the correct outfits in gameplay and
   cutscenes. Some early All Missions development states with custom
   supporting outfits may no longer load. Campaign saves still work.

@@ -29,6 +29,8 @@ mod hanging;
 mod jump;
 mod locomotion;
 mod sequence;
+mod skills;
+pub use skills::{Effect, unlocked_abilities};
 
 pub struct Resources {
     pub definition: PlayerDefinition,
@@ -140,12 +142,14 @@ pub struct Player {
     pub history: CommandHistory,
     pub matched_commands: u32,
     pub status: u16,
+    pub status_time: i16,
     pub abilities: u32,
     pub weapon: u16,
     pub move_direction: f32,
     pub camera_dummy_height: Option<f32>,
     pub camera_action: u8,
     pub events: Vec<Event>,
+    pub effects: Vec<Effect>,
     pub sounds: Vec<u16>,
     air: jump::Air,
     crawl: crawl::Crawl,
@@ -191,12 +195,14 @@ impl Player {
             history: CommandHistory::default(),
             matched_commands: 0,
             status: 0,
+            status_time: 0,
             abilities: 0,
             weapon: def.weapon,
             camera_dummy_height: None,
             move_direction: 0.0,
             camera_action: 0,
             events: Vec::new(),
+            effects: Vec::new(),
             sounds: Vec::new(),
             air: jump::Air::default(),
             crawl: crawl::Crawl::default(),
@@ -411,6 +417,7 @@ impl Player {
         control: Control,
     ) -> Result<()> {
         self.events.clear();
+        self.effects.clear();
         self.whistle_requested = false;
         self.quake_requests = 0;
         self.sounds.clear();
@@ -419,6 +426,7 @@ impl Player {
         if self.actor.action_flags & 0x4080000004 == 0 && self.climb_stamina < 6000 {
             self.climb_stamina = 6000;
         }
+        self.update_concealment();
         if self.offset_prohibition > 0 {
             self.offset_prohibition -= 1;
         }
@@ -443,8 +451,10 @@ impl Player {
             0x1b => self.drop_ledge(data)?,
             0x1c => self.attached(data, control)?,
             0x32 => self.jump_attack(data)?,
+            0x38 => self.conceal(data)?,
+            0x39 => self.hide_run(data)?,
+            0x3b => self.search_or_whistle(data)?,
             0x66 => self.ceiling(data)?,
-
             action => return Err(format!("Unimplemented Kurenai player action {action:#x}")),
         }
         if !crawling {

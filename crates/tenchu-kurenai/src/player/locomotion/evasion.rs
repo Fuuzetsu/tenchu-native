@@ -116,7 +116,9 @@ impl Player {
             self.actor.change_action(9);
         } else if down & CROSS != 0 {
             self.actor.change_action(0x3e);
-        } else if self.turn_to(control.lock_target, 0.41887903) == Turn::Untargeted {
+        } else if !self.crouch_skill(false)
+            && self.turn_to(control.lock_target, 0.41887903) == Turn::Untargeted
+        {
             let motion = if !control.view.direct && self.manual_turn().is_some() {
                 0x6c
             } else {
@@ -187,7 +189,7 @@ impl Player {
         } else if self.input.buttons.buffered & SQUARE != 0 {
             self.actor.action_flags &= !2;
             self.actor.change_action(0x36);
-        } else if !corridor && self.actor.motion != 0x6c {
+        } else if !self.crouch_skill(true) && !corridor && self.actor.motion != 0x6c {
             self.try_attach(stage, control, true);
         }
         Ok(())

@@ -2,8 +2,8 @@ use super::*;
 use glam::Vec3;
 use tenchu_assets::kurenai::sequence::Event;
 use tenchu_kurenai::{
-    input::{CIRCLE, CROSS, Pad, Port, R1, R2, SQUARE},
-    player::{Control, Player, Resources, Target, View},
+    input::{CIRCLE, CROSS, L3, Pad, Port, R1, R2, SQUARE},
+    player::{Control, Effect, Player, Resources, Target, View, unlocked_abilities},
 };
 
 fn fixture(mut test: impl FnMut(&tenchu_kurenai::Stage, &Resources, Player, Control)) {
@@ -545,7 +545,7 @@ fn kurenai_disc_wall_release() {
             }
             let mut player = Player::new(data, start).unwrap();
             if key == CIRCLE {
-                player.abilities = 2;
+                player.abilities = unlocked_abilities(data.definition.hero, 1 << 9);
             }
             let mut port = Port::default();
             for tick in 0..=62 {
@@ -579,13 +579,11 @@ fn kurenai_disc_ceiling() {
         let mut start = stage.start;
         start.position = [1561.1769, -1454.2395, -6334.8433];
         start.yaw = 0.0;
-        for (ability, precaution, release) in
-            [(0, 0, 0), (0x400, 16, 0), (0x400, 0, 141), (0x400, 0, 1300)]
-        {
+        for (ability, precaution, release) in [(0, 0, 0), (4, 16, 0), (4, 0, 141), (4, 0, 1300)] {
             let mut player = Player::new(data, start).unwrap();
             let mut port = Port::default();
             control.pending_precaution = precaution;
-            player.abilities = ability;
+            player.abilities = unlocked_abilities(data.definition.hero, ability);
             let end = match release {
                 0 => 22,
                 141 => 197,
@@ -636,6 +634,132 @@ fn kurenai_disc_ceiling() {
                     &[(862, 50, 30, 1), (892, 65, 30, 2), (923, 65, 30, 1)]
                 );
                 assert_eq!(warnings.last(), Some(&(1222, 0, 1, 0)));
+            }
+        }
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_whistle_and_search() {
+    fixture(|stage, data, mut player, control| {
+        let hero = data.definition.hero;
+        let mut port = Port::default();
+        player.abilities =
+            unlocked_abilities(hero, if hero == Hero::Rin { 1 << 10 } else { 1 << 9 });
+        for tick in 0..=122 {
+            port.update(Pad {
+                buttons: R1 | if (9..61).contains(&tick) { CIRCLE } else { 0 },
+                ..Pad::default()
+            });
+            player.tick(data, stage, &port, control).unwrap();
+            assert_eq!(
+                player.searching_map(),
+                hero == Hero::Rin && (10..61).contains(&tick)
+            );
+            assert_eq!(player.whistle_requested, hero == Hero::Ayame && tick == 47);
+            match (hero, tick) {
+                (Hero::Rin, 49) => assert_eq!(player.actor.motion, 12),
+                (Hero::Rin, 61) => assert_eq!(player.actor.motion, 13),
+                (Hero::Ayame, 47) => assert_eq!(player.actor.motion, 149),
+                (_, 122) => assert_eq!((player.actor.action, player.actor.motion), (8, 106)),
+                _ => (),
+            }
+        }
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_concealment() {
+    fixture(|stage, data, mut player, control| {
+        if data.definition.hero != Hero::Ayame {
+            return;
+        }
+        let mut port = Port::default();
+        player.abilities = unlocked_abilities(Hero::Ayame, 1 << 12);
+        for tick in 0..=374 {
+            let buttons = match tick {
+                9 => R1 | L3,
+                0..=99 => R1,
+                150 => SQUARE,
+                _ => 0,
+            };
+            port.update(Pad {
+                buttons,
+                ..Pad::default()
+            });
+            player.tick(data, stage, &port, control).unwrap();
+            let hidden = (63..374).contains(&tick);
+            assert_eq!(player.status & 0x10 != 0, hidden);
+            assert_eq!(player.model.render_flags & 0x20000 != 0, hidden);
+            match tick {
+                63 => assert!(matches!(&player.effects[..],[
+                    Effect::Fade{kind:4,frames:10},Effect::Hit{id:156,position:Some(a),..},
+                    Effect::Konoha{position:b,frames:310}
+                ] if a==b && (a.x-2647.771).abs()<0.001)),
+                150 => assert_eq!(
+                    (player.actor.action, player.input.buttons.buffered & SQUARE),
+                    (1, 0)
+                ),
+                373 => assert_eq!(player.status_time, 0),
+                374 => {
+                    assert_eq!(player.sounds, [62]);
+                    assert!(matches!(player.effects[..], [Effect::Hit { id: 111, .. }]));
+                }
+                _ => (),
+            }
+        }
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_hide_run() {
+    fixture(|stage, data, _, control| {
+        if data.definition.hero != Hero::Rin {
+            return;
+        }
+        for cancel in [0, CIRCLE, CROSS] {
+            let mut player = Player::new(data, stage.start).unwrap();
+            let mut port = Port::default();
+            player.abilities = unlocked_abilities(Hero::Rin, 1 << 11);
+            for tick in 0..=72 {
+                let key = match tick {
+                    9 => L3,
+                    19 if cancel == CROSS => CROSS,
+                    25 if cancel == CIRCLE => CIRCLE,
+                    _ => 0,
+                };
+                let left = if tick > 12 && cancel == CROSS {
+                    [254, 127]
+                } else {
+                    [127, 127]
+                };
+                port.update(Pad {
+                    buttons: R1 | key,
+                    left,
+                    ..Pad::default()
+                });
+                let old = player.actor.position;
+                player.tick(data, stage, &port, control).unwrap();
+                let c = &player.actor;
+                let distance = (c.position - old).with_y(0.0).length();
+                match tick {
+                    10 => assert!(matches!(player.effects[..], [Effect::Hit { id: 73, .. }])),
+                    11 => assert!((distance - 18.0).abs() < 0.001),
+                    12 => assert!((distance - 17.64).abs() < 0.001),
+                    19 if cancel == CROSS => {
+                        assert_eq!(c.action, 17);
+                        assert!((c.rotation.y - stage.start.yaw + 0.20943952).abs() < 0.0001);
+                        break;
+                    }
+                    25 if cancel == CIRCLE => assert!((distance - 13.0).abs() < 0.001),
+                    40 if cancel == 0 => assert_eq!(c.motion, 9),
+                    41 => assert_eq!(c.motion, 10),
+                    72 => assert_eq!(c.action, 8),
+                    _ => (),
+                }
             }
         }
     });

@@ -1,5 +1,23 @@
 # Source provenance
 
+## Kurenai crouch abilities (2026-12-29)
+
+Reference is the user's tenchu-kurenai-decomp at `7ad678e` in
+`src/character/{super_stealth,player_special_checks,player_squat_move,
+player_squat_neutral,pl00_whistle,pl00_concealment,pl01_search,
+pl01_hide_run,status_time,player_main,player_crawl}.c` and
+`include/{game_character,save}.h`. Player state accepts the per-hero
+save mask, including the four slots with different meanings by hero.
+The Japanese dash uses 30 frames before braking and the shared
+air steering counter. Ayame's status starts on a motion command,
+blocks attack input and expires after passing through zero.
+
+Tests on the Japanese start cover the crouching whistle request,
+Rin's search state and release, dash, braking and roll transition,
+Ayame's concealment effects, input and expiry. Save file I/O, whistle
+audio, decoy hit task, map and effect output and interactions with
+other actors remain separate work.
+
 ## Kurenai ceiling hold (2026-12-29)
 
 Adapted from tenchu-kurenai-decomp `7ad678e` in the user's workspace,

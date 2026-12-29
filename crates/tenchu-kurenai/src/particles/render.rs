@@ -2,8 +2,16 @@
 use crate::{projection::Projection, world::World};
 use glam::{Vec3, Vec4};
 
+mod animation;
 mod arrow;
 mod items;
+mod spline;
+
+#[derive(Default, Debug)]
+pub(super) struct Frame {
+    pub(super) origin: Vec3,
+    pub(super) samples: Vec<super::Particle>,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Texture {
@@ -101,7 +109,7 @@ pub fn draw(
             .filter(|t| t.priority() == priority)
         {
             match task {
-                super::Task::Animation(_) => (),
+                super::Task::Animation(a) => draw.animation(world, a),
                 super::Task::Arrow(a) => draw.arrow(a),
             }
         }

@@ -51,6 +51,7 @@ pub struct Animation {
     pub position: Vec3,
     pub velocity: Vec3,
     pub particles: Vec<Particle>,
+    frame: render::Frame,
     rotation: Mat4,
     owner: Option<usize>,
     hit: Option<usize>,
@@ -109,6 +110,7 @@ impl Effects {
             rotation,
             velocity: Vec3::ZERO,
             particles: Vec::new(),
+            frame: render::Frame::default(),
             phase: Phase::Init,
             hit: None,
             frames: 0,
@@ -205,6 +207,7 @@ impl Animation {
     }
 
     fn tick(&mut self, ctx: &mut Step) -> Option<Vec3> {
+        self.frame.samples.clear();
         let recipe = &ctx.recipes[usize::from(self.kind)];
         if matches!(self.phase, Phase::Init | Phase::Play)
             && ctx
@@ -265,6 +268,10 @@ impl Animation {
                 if matches!(self.kind, 236 | 284 | 285 | 287) {
                     self.bone_origin(ctx.combat);
                 }
+                // tnTaskEffectPause runs before tnEffectMove. Retain that
+                // pose for both views and redraws between logic frames.
+                self.frame.origin = self.position;
+                self.frame.samples.clone_from(&self.particles);
                 let impact = self.animate(ctx, recipe);
                 self.frames -= 1;
                 if self.frames <= 0 {

@@ -3,9 +3,10 @@ use crate::{math::wrap, motion::transform, random::Random};
 use glam::{Mat4, Vec3};
 use tenchu_assets::kurenai::effects::{Range, Recipe};
 
-#[derive(Default, Debug)]
+#[derive(Default, Debug, Clone)]
 pub struct Particle {
     pub position: Vec3,
+    pub(super) previous: Vec3,
     pub velocity: Vec3,
     pub acceleration: Vec3,
     pub size: Vec3,
@@ -52,6 +53,7 @@ impl Particle {
         if !restart && matches!(kind, 93 | 94 | 99 | 239 | 240 | 290) {
             self.position.y = ctx.ground.height(self.position).y - 1.5;
         }
+        self.previous = self.position;
     }
 
     pub(crate) fn sample(
@@ -140,6 +142,7 @@ impl Particle {
                 wrap(self.angle + self.spin)
             };
         }
+        self.previous = self.position;
         self.position += self.velocity;
         self.velocity += self.acceleration;
         if matches!(kind, 174 | 176 | 177) {

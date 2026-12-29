@@ -772,3 +772,86 @@ mod objects {
         }
     }
 }
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_particle_display_frames() {
+    use tenchu_kurenai::{
+        input::{Pad, Port, TRIANGLE},
+        items::Rack,
+        mission::Mission,
+        particles::render::{self, Blend, Primitive, Texture},
+        player::{Control, Player},
+        projection::Projection,
+        world::World,
+    };
+    let assets = assets();
+    let mut w = World::load(
+        &assets,
+        Hero::Ayame,
+        0,
+        Mission::new(0, 1),
+        0,
+        &Rack::from_save([-1; 100]),
+    )
+    .unwrap();
+    w.mission = Mission::new(0, 1);
+    w.player = Player::new(&w.data, w.stage.start).unwrap();
+    w.player.actor.inventory.add(0x2738, 1);
+    w.mission.register_player(&mut w.player.actor);
+    let mut control = Control::default();
+    let mut port = Port::default();
+    let p = w.player.actor.position;
+    control.view.eye = p + Vec3::Z * 1000.;
+    control.view.target = p;
+    let front = Projection::player(control.view, 450.);
+    control.view.target += Vec3::Z * 2000.;
+    let back = Projection::player(control.view, 450.);
+    control.view.target = p;
+    let capture = |world: &World, view| {
+        let mut requests = Vec::new();
+        render::draw(world, view, p, |page, blend, primitive| {
+            requests.push((page, blend, primitive))
+        });
+        requests
+    };
+    let mut first = None;
+    let mut counts = [0; 3];
+    for tick in 0..115 {
+        let m = &mut w.mission;
+        m.combat.contacts(0);
+        m.hit_events.clear();
+        port.update(Pad {
+            buttons: if tick == 0 { TRIANGLE } else { 0 },
+            ..Default::default()
+        });
+        w.player
+            .tick(&w.data, &w.stage, &port, control, m, &mut || 0)
+            .unwrap();
+        m.tick_items(&w.stage, &w.data, &mut w.player, &mut || 0);
+        m.tick_particles(&w.stage, &w.data, front, &mut || 0);
+        let seed = m.random;
+        let packets = capture(&w, front);
+        if !packets.is_empty() {
+            first.get_or_insert(tick);
+        }
+        assert!(capture(&w, back).is_empty());
+        assert_eq!(capture(&w, front), packets);
+        assert_eq!(w.mission.random, seed);
+        for (texture, blend, primitive) in packets {
+            assert!(matches!(texture, Texture::Page(4 | 5)));
+            let Primitive::Quad(points) = primitive else {
+                panic!()
+            };
+            counts[0] += 1;
+            counts[1] += usize::from(blend == Blend::Add);
+            counts[2] += usize::from(points[0].position.w != 1.);
+            assert!(
+                points
+                    .iter()
+                    .all(|p| p.position.is_finite() && p.position.w > 0.)
+            );
+        }
+    }
+    assert_eq!(first, Some(37));
+    assert!(counts.iter().all(|&n| n > 0), "{counts:?}");
+}

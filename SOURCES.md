@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai animated particle draws (2026-12-29)
+
+tenchu-kurenai-decomp 8ba3a03 src/particle/task_{render,update}.c draws
+active particles before motion on each logic tick. The pose is retained
+for redraws and split views. Geometry and blend rules use include/effect_render.h,
+src/particle/draw_{billboard*,normal*,line,ground*,basic,triangle}.c
+and src/math/{line_width,effect_spline,spline_sampling}.c. The strips
+repeat their endpoint controls and sample before incrementing the parameter.
+Framebuffer, distortion and special overlays are separate effects.
+
 ## Kurenai rope, moving shadows and arrow explosion (2026-12-29)
 
 Projected items follow tenchu-kurenai-decomp 8ba3a03

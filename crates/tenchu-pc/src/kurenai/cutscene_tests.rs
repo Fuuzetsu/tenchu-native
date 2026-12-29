@@ -9,6 +9,7 @@ use tenchu_kurenai::{
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC"]
 fn kurenai_disc_cutscene_system() {
+    use tenchu_kurenai::{audio::Event, game::Request};
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let (mut ticks, mut waits, mut chains, mut results, mut battles) = (0, 0, 0, 0, 0);
@@ -45,6 +46,11 @@ fn kurenai_disc_cutscene_system() {
                 while d.phase == Phase::Playing {
                     if d.wait_flags & 4 != 0 {
                         let position = (d.playback.cut, d.playback.frame);
+                        assert!(
+                            m.game.requests.windows(2).any(|p| p
+                                == [Request::Audio(Event::StopSceneVoices), Request::StopMusic])
+                        );
+                        m.game.requests.clear();
                         assert_eq!(m.game.stage_events, if ep < 16 { 128 } else { 8 });
                         d.tick_playback(&mut m, hero, &port).unwrap();
                         assert_eq!((d.playback.cut, d.playback.frame), position);
@@ -52,9 +58,11 @@ fn kurenai_disc_cutscene_system() {
                         m.game.stage_read_status = 2;
                         d.tick_playback(&mut m, hero, &port).unwrap();
                         assert_eq!((d.playback.cut, d.playback.frame), position);
+                        assert!(m.game.requests.is_empty());
                         m.game.stage_read_status = 1;
                         waits += 1;
                     }
+                    m.game.requests.clear();
                     d.tick_playback(&mut m, hero, &port).unwrap();
                     let p = &mut d.playback;
                     p.screen.tick_layers(p.cut, m.game.cutscene_status);
@@ -93,6 +101,26 @@ fn kurenai_disc_cutscene_system() {
                 assert_eq!(d.phase, Phase::Finish);
                 for _ in 0..3 {
                     d.tick_playback(&mut m, hero, &port).unwrap();
+                }
+                if matches!(d.phase, Phase::ReadStageBank(_)) {
+                    assert!(m.game.requests.contains(&Request::Audio(Event::Stage {
+                        episode: ep,
+                        offset: def.stage_sound as u8
+                    })));
+                    // Stage voice and exchange table reads each cross two
+                    // dispatch boundaries. Ambient resumes on the last one.
+                    for step in 1..=4 {
+                        assert!(m.in_cutscene && m.game.hidden && m.game.timer_stopped);
+                        m.game.requests.clear();
+                        d.tick_playback(&mut m, hero, &port).unwrap();
+                        assert_eq!(
+                            m.game
+                                .requests
+                                .contains(&Request::Audio(Event::Ambient(true))),
+                            step == 4
+                        );
+                        assert_eq!(d.phase == Phase::Waiting, step == 4);
+                    }
                 }
                 assert_eq!(m.game.judgment, def.judgment);
                 assert_eq!(

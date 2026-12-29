@@ -180,12 +180,24 @@ impl Director {
                     m.game.fade.alpha = 128.;
                 }
             }
-            Phase::Resume => {
-                if self.sound_reuse != 1 && scene.sound_reuse == 0 {
-                    m.game.sound(Event::Stage {
-                        episode: m.episode as u8,
-                        offset: scene.definition.stage_sound as u8,
-                    });
+            Phase::Resume | Phase::ReadStageBank(_) | Phase::ResumeReady => {
+                if self.phase == Phase::Resume && self.sound_reuse != 1 {
+                    // File-level reuse returns from case 5 before case 100.
+                    if scene.sound_reuse != 0 {
+                        self.phase = Phase::ResumeReady;
+                        return Ok(());
+                    }
+                    self.phase = Phase::ReadStageBank(Default::default());
+                }
+                if let Phase::ReadStageBank(read) = &mut self.phase
+                    && !read.stage(|| {
+                        m.game.sound(Event::Stage {
+                            episode: m.episode as u8,
+                            offset: scene.definition.stage_sound as u8,
+                        })
+                    })
+                {
+                    return Ok(());
                 }
                 m.game.sound(Event::Ambient(true));
                 self.phase = Phase::Waiting;

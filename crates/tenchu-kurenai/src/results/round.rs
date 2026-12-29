@@ -30,6 +30,7 @@ pub enum RoundStatus {
     Clear,
     Defeated,
     Timeout,
+    ReadingBank(crate::audio::BankRead),
 }
 
 #[derive(Debug, serde::Serialize)]

@@ -13,6 +13,7 @@ mod stream;
 use crate::{Assets, game::Request, random::Random};
 use tenchu_assets::{ReadAt, Result, kurenai::audio::Bank};
 
+pub use events::BankRead;
 pub use stream::Status;
 
 pub const SAMPLE_RATE: u32 = 48_000;

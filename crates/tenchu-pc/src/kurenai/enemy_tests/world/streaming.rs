@@ -70,7 +70,7 @@ fn kurenai_disc_cutscene_fade_finishes_during_dynamic_prefetch() {
             .unwrap();
         w.player.actor.position = start;
         assert_eq!(w.streaming.event, 1);
-        for field in 0..4 {
+        for field in 0..6 {
             s.director
                 .tick_start(m, &mut w.roster, &w.stage, &w.player, false)
                 .unwrap();
@@ -78,6 +78,13 @@ fn kurenai_disc_cutscene_fade_finishes_during_dynamic_prefetch() {
                 .tick(&w.stage, &w.data, &mut w.player, m, s.reading())
                 .unwrap();
             assert_eq!(m.game.stage_read_status, if field == 0 { 2 } else { 1 });
+            assert_eq!(
+                matches!(s.director.phase, Phase::ReadCutBank(_)),
+                matches!(field, 2 | 3)
+            );
+            if matches!(field, 2 | 3) {
+                assert!(s.reading());
+            }
         }
         assert_eq!(s.director.phase, Phase::Initialize);
     }

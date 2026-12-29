@@ -427,7 +427,9 @@ fn kurenai_disc_kaiden_rewards_use_the_presentation_stream_and_commit_in_order()
     );
     assert_eq!(save.game.characters[1].stock[31], -1);
     let mut voices = Vec::new();
-    for _ in 0..800 {
+    let mut submitted = None;
+    let mut voice_delays = Vec::new();
+    for frame in 0..800 {
         p.menu_repeat = DOWN;
         p.digital.pressed = if r.phase() == Phase::Items || r.abilities.awaiting_input() {
             CIRCLE
@@ -444,7 +446,10 @@ fn kurenai_disc_kaiden_rewards_use_the_presentation_stream_and_commit_in_order()
         }
         for event in &r.events {
             if let Event::AbilityVoice(id) = event {
+                submitted = Some(frame);
                 voices.push(*id);
+            } else if matches!(event, Event::Sound(4001, 1)) {
+                voice_delays.push(frame - submitted.take().unwrap());
             }
         }
         if r.phase() == Phase::Destination {
@@ -455,6 +460,8 @@ fn kurenai_disc_kaiden_rewards_use_the_presentation_stream_and_commit_in_order()
     assert_eq!(r.phase(), Phase::Destination);
     assert!(r.improved);
     assert_eq!(voices, [19, 21]);
+    // Two bank polls, then 60 fade fields and the endpoint callback.
+    assert_eq!(voice_delays, [63, 63]);
     assert_eq!(r.abilities.counted, [1, 2, 2, 1, 3]);
     assert_eq!(r.abilities.earned, 30);
     assert_eq!(
@@ -1444,16 +1451,16 @@ fn kurenai_disc_gallery_pages_preserve_transitions_and_save_flags() {
     };
 
     // The locked Survival entry uses the disabled title and comment.
-    let (_, events, q) = tick(&mut menu, &mut save, 0, 65);
+    assert!(tick(&mut menu, &mut save, 0, 2).1.is_empty());
+    assert_eq!(tick(&mut menu, &mut save, 0, 1).1, [Event::PlayerBank(0)]);
+    assert!(tick(&mut menu, &mut save, 0, 1).1.is_empty());
+    let (_, events, q) = tick(&mut menu, &mut save, 0, 62);
     assert_eq!(
         events,
-        [
-            Event::PlayerBank(0),
-            Event::Music {
-                id: 9,
-                repeat: true
-            }
-        ]
+        [Event::Music {
+            id: 9,
+            repeat: true
+        }]
     );
     assert_eq!(q.len(), 17);
     let (_, events, q) = tick(&mut menu, &mut save, UP | CIRCLE, 1);
@@ -1489,7 +1496,11 @@ fn kurenai_disc_gallery_pages_preserve_transitions_and_save_flags() {
         [Event::Sound(24, 2)]
     );
     save.game.characters[1].unlocks = 1 << 6;
-    let (_, events, q) = tick(&mut menu, &mut save, CIRCLE, 48);
+    let (_, mut events, _) = tick(&mut menu, &mut save, CIRCLE, 35);
+    assert_eq!(events, [Event::Sound(22, 2), Event::AbilityVoice(19)]);
+    assert!(tick(&mut menu, &mut save, 0, 1).1.is_empty());
+    let (_, cue, q) = tick(&mut menu, &mut save, 0, 1);
+    events.extend(cue);
     assert!(q.len() >= 10);
     assert_eq!(
         menu.screen(),
@@ -1593,7 +1604,7 @@ fn kurenai_disc_gallery_pages_preserve_transitions_and_save_flags() {
     }
     save.game.characters[1].points = 1000;
     menu = Menu::gallery(true);
-    tick(&mut menu, &mut save, 0, 65);
+    tick(&mut menu, &mut save, 0, 66);
     tick(&mut menu, &mut save, UP | CIRCLE, 65);
     tick(&mut menu, &mut save, RIGHT | CIRCLE, 1);
     assert_eq!(
@@ -1787,6 +1798,7 @@ fn kurenai_disc_live_boss_survival_advances_to_the_bonus_encounter() {
     let mut banks = Vec::new();
     let mut music = Vec::new();
     for group in 0..12 {
+        let mut bank_polls = 0;
         for _ in 0..1200 {
             world
                 .tick(&Port::default(), Control::default(), &mut timer)
@@ -1801,10 +1813,17 @@ fn kurenai_disc_live_boss_survival_advances_to_the_bonus_encounter() {
                     _ => (),
                 }
             }
-            if world.round.as_ref().unwrap().status == RoundStatus::Fighting {
+            let status = world.round.as_ref().unwrap().status;
+            if matches!(status, RoundStatus::ReadingBank(_)) {
+                assert_eq!(world.mission.game.episode_step, 22);
+                assert_eq!(world.roster.active_count(), 0);
+                bank_polls += 1;
+            }
+            if status == RoundStatus::Fighting {
                 break;
             }
         }
+        assert_eq!(bank_polls, if matches!(group, 4 | 7 | 11) { 4 } else { 0 });
         let r = world.round.as_ref().unwrap();
         assert_eq!((r.status, r.boss_index), (RoundStatus::Fighting, group));
         let count = usize::from(r.tables.groups[group][1]);

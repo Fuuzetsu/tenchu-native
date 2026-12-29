@@ -456,7 +456,26 @@ fn kurenai_disc_cutscene_wait() {
     assert_eq!(m.game.cutscene_status, 1);
     m.game.stage_read_status = 1;
     m.game.music_busy = true;
+    for index in 0..2 {
+        m.game.requests.clear();
+        step(&mut task, m);
+        assert!(matches!(task.phase, Phase::ReadCutBank(_)));
+        assert_eq!(
+            m.game.requests.iter().any(|r| matches!(
+                r,
+                tenchu_kurenai::game::Request::Audio(tenchu_kurenai::audio::Event::Cutscene { .. })
+            )),
+            index == 0
+        );
+    }
+    m.game.requests.clear();
     step(&mut task, m);
+    assert_eq!(
+        m.game.requests,
+        [tenchu_kurenai::game::Request::Audio(
+            tenchu_kurenai::audio::Event::BeginScene
+        )]
+    );
     assert_eq!(task.phase, Phase::PrepareMusic);
     assert_eq!(task.music, None);
     m.game.music_busy = false;

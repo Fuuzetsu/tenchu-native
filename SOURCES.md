@@ -272,6 +272,26 @@ uses the original gust rolls and blast slots, with local speed and
 acceleration for the other region. The checkpoint saves both particle
 fields and the regional motion. Each draw reads the completed tick.
 
+## Kurenai voice bank checks and scene release (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/sound/{resource_load,
+game_initialize}.c, src/cutscene/{read_sound,read_stage_sound,final_setup,
+system_commands,lifecycle,select_display}.c, src/menu/{extras_main,
+extras_ability,ability_results_control}.c and src/survival/boss_control.c.
+Preserve each return from the Japanese player, scene and stage bank
+checks. A player bank needs one more callback after submission. Scene
+banks stop effects before reading and need two. Stage banks add a
+separate exchange table transfer and need four. Keep ambient channels
+paused until the last stage callback. Reuse the preceding voice bank
+when a gallery transition carries command 0x72.
+
+These are logical dispatch boundaries with resident data. Bank bytes
+load synchronously in the first callback. Optical and RPC delays remain
+unmodeled, and initial World loading starts after the setup bank checks.
+All 66 scene headers on the supplied Japanese disc have a zero file-level
+reuse byte. Scene waits and voice interruptions, the Gallery explanation,
+result voices and Boss Survival bank switches have isolated disc fixtures.
+
 ## Kurenai spatial sound task order and source positions (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/sound/{spatial_requests,
@@ -1770,8 +1790,8 @@ final_setup}.c. The four SeEvent channels use the executable's original
 candidate order, including the early terminator before emitter 42 in stage
 zero. System and cast requests preserve the source order. The later spatial
 sound update records the request order and position before an object can
-move or leave the world. Disc bank reads complete synchronously. CUTMAN does not wait on RPC
-completion or on each audio control step during scene changes.
+move or leave the world. CUTMAN follows the bank checks and music
+controller state. Disc reads remain synchronous.
 
 ## Kurenai campaign host (2026-12-29)
 

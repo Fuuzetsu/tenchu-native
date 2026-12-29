@@ -356,16 +356,36 @@ impl Round {
         Ok(())
     }
 
-    fn change_bank(&mut self, m: &mut Mission) -> bool {
+    fn change_bank(&mut self, m: &mut Mission, step: i32) -> bool {
         let offset = [0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 0][self.boss_index];
         if offset == self.bank {
+            m.game.episode_step = step + 1;
             return false;
         }
         self.bank = offset;
-        m.game.sound(audio::Event::Stage {
-            episode: 33,
-            offset,
-        });
+        self.status = RoundStatus::ReadingBank(Default::default());
+        m.game.episode_step = step;
+        true
+    }
+
+    fn read_bank(&mut self, m: &mut Mission) -> bool {
+        let RoundStatus::ReadingBank(read) = &mut self.status else {
+            return false;
+        };
+        if !read.stage(|| {
+            m.game.sound(audio::Event::Stage {
+                episode: 33,
+                offset: self.bank,
+            })
+        }) {
+            return false;
+        }
+        self.status = if m.game.episode_step == 5 {
+            RoundStatus::Waiting
+        } else {
+            RoundStatus::LoadingBoss
+        };
+        m.game.episode_step += 1;
         true
     }
 
@@ -413,10 +433,12 @@ impl Round {
                 return Ok(());
             }
             m.game.mode_timer.start(1800);
-            m.game.episode_step = 6;
-            if !self.change_bank(m) {
+            if !self.change_bank(m, 5) {
                 return Ok(());
             }
+        }
+        if m.game.episode_step == 5 && !self.read_bank(m) {
+            return Ok(());
         }
         if m.game.episode_step == 6 {
             m.game.hidden = false;
@@ -437,10 +459,12 @@ impl Round {
         if m.game.episode_step == 20 && !retiring(roster) {
             p.warp(data, m, stage.start, Warp::Direct)?;
             m.particles.kill_practice_blood();
-            m.game.episode_step = 23;
-            if !self.change_bank(m) {
+            if !self.change_bank(m, 22) {
                 return Ok(());
             }
+        }
+        if m.game.episode_step == 22 && !self.read_bank(m) {
+            return Ok(());
         }
         match m.game.episode_step {
             0 => {

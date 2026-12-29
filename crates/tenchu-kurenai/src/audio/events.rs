@@ -16,6 +16,40 @@ use tenchu_assets::{
     kurenai::{audio::Bank, stage_number},
 };
 
+/// K2SE_*DataSetCheck. A resident file finishes on its first poll,
+/// but each request and each break still occupies a task dispatch.
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct BankRead(u8);
+
+impl BankRead {
+    fn poll(&mut self, complete: u8, start: impl FnOnce()) -> bool {
+        if self.0 == 0 {
+            start();
+        }
+        if self.0 < complete {
+            self.0 += 1;
+            false
+        } else {
+            self.0 = 0;
+            true
+        }
+    }
+
+    pub(crate) fn player(&mut self, start: impl FnOnce()) -> bool {
+        self.poll(1, start)
+    }
+
+    pub(crate) fn cutscene(&mut self, start: impl FnOnce()) -> bool {
+        // SCP_SEOff and k2se_init precede the bank transfer.
+        self.poll(2, start)
+    }
+
+    pub(crate) fn stage(&mut self, start: impl FnOnce()) -> bool {
+        // Stage data also needs a separate exchange-table read.
+        self.poll(4, start)
+    }
+}
+
 impl GameControl {
     pub(crate) fn sound(&mut self, event: impl Into<Event>) {
         self.requests.push(Request::Audio(event.into()));

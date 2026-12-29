@@ -27,6 +27,7 @@ pub struct Abilities {
     kind: usize,
     timer: i16,
     voice_delay: i16,
+    bank: crate::audio::BankRead,
     step: u8,
 }
 
@@ -143,14 +144,17 @@ impl Results {
                     break;
                 }
                 11 => {
-                    self.events
-                        .push(Event::AbilityVoice(data.voice[a.current.unwrap()]));
                     a.step = 12;
                     break;
                 }
                 12 => {
-                    self.fade.start(60, 0x20000000, 0);
-                    a.step = 13;
+                    let id = data.voice[a.current.unwrap()];
+                    if a.bank
+                        .cutscene(|| self.events.push(Event::AbilityVoice(id)))
+                    {
+                        self.fade.start(60, 0x20000000, 0);
+                        a.step = 13;
+                    }
                     break;
                 }
                 13 => {

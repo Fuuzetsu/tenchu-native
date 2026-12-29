@@ -68,6 +68,7 @@ pub(super) struct Gallery {
     arrow: f32,
     glow: f32,
     ability: Ability,
+    bank: crate::audio::BankRead,
     costumes: Costumes,
     media: media::Media,
 }
@@ -160,11 +161,8 @@ impl Gallery {
                 self.fade.remaining = -1;
                 self.step = 1;
             }
-            1 => {
-                tick.events.push(Event::PlayerBank(0));
-                self.step = 2;
-            }
-            2 => self.step = 3,
+            1 => self.step = 2,
+            2 if self.bank.player(|| tick.events.push(Event::PlayerBank(0))) => self.step = 3,
             3 => {
                 music(tick);
                 self.enter();
@@ -300,17 +298,19 @@ impl Gallery {
         match self.step {
             150 if self.fade.finished() => self.step = 171,
             171 => self.step = 172,
-            172 => {
-                let id = tick.tables.results.heroes[self.hero].voice[self.row];
-                tick.events.push(Event::AbilityVoice(id));
-                self.step = 173;
-            }
+            172 => self.step = 173,
             173 => {
-                self.fade.start(60, 0x20000000, 0);
-                self.ability.scroll = 512.;
-                self.ability.background = 0.;
-                self.step = 174;
-                tick.events.push(Event::Sound(4001, 1));
+                let id = tick.tables.results.heroes[self.hero].voice[self.row];
+                if self
+                    .bank
+                    .cutscene(|| tick.events.push(Event::AbilityVoice(id)))
+                {
+                    self.fade.start(60, 0x20000000, 0);
+                    self.ability.scroll = 512.;
+                    self.ability.background = 0.;
+                    self.step = 174;
+                    tick.events.push(Event::Sound(4001, 1));
+                }
             }
             174 if tick.port.digital.pressed & CROSS != 0 => {
                 tick.sound(22);

@@ -34,7 +34,13 @@ impl Story {
         match d.phase {
             Phase::ReadScene => d.next_flags & 2 != 0,
             Phase::ReadStage => d.playback.stage_silenced,
-            Phase::ReadVoice | Phase::ReadTitle | Phase::WaitStage | Phase::Resume => true,
+            Phase::ReadVoice
+            | Phase::ReadCutBank(_)
+            | Phase::ReadTitle
+            | Phase::WaitStage
+            | Phase::Resume
+            | Phase::ResumeReady
+            | Phase::ReadStageBank(_) => true,
             _ => false,
         }
     }
@@ -69,6 +75,7 @@ impl Story {
             | Phase::ReadScene
             | Phase::ReadSound
             | Phase::ReadVoice
+            | Phase::ReadCutBank(_)
             | Phase::ReadTitle
             | Phase::PrepareMusic
             | Phase::WaitMusic => d.tick_start(m, actors.1, stage, actors.0, setup),

@@ -13,7 +13,7 @@ pub use system::Caption;
 
 use crate::{
     Stage,
-    audio::{Event, Music},
+    audio::{BankRead, Event, Music},
     enemy::Roster,
     game::Request,
     mission::Mission,
@@ -43,6 +43,9 @@ pub enum Phase {
     PrepareMusic,
     WaitMusic,
     WaitStage,
+    ReadCutBank(BankRead),
+    ReadStageBank(BankRead),
+    ResumeReady,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -165,10 +168,19 @@ impl Director {
             if self.current().sound_reuse != 0 {
                 return;
             }
-            m.game.sound(Event::Cutscene {
-                block: m.episode as u8,
-                number: self.current().definition.cut_sound as u8,
-            });
+            self.phase = Phase::ReadCutBank(BankRead::default());
+        }
+        if let Phase::ReadCutBank(read) = &mut self.phase {
+            let number = self.program.scenes[self.scene].definition.cut_sound as u8;
+            if !read.cutscene(|| {
+                m.game.sound(Event::Cutscene {
+                    block: m.episode as u8,
+                    number,
+                })
+            }) {
+                return;
+            }
+            self.phase = Phase::ReadTitle;
         }
         if self.phase == Phase::ReadTitle {
             m.game.sound(Event::BeginScene);
@@ -223,6 +235,7 @@ impl Director {
             }
             Phase::ReadSound
             | Phase::ReadVoice
+            | Phase::ReadCutBank(_)
             | Phase::ReadTitle
             | Phase::PrepareMusic
             | Phase::WaitMusic => self.read_sound(m),

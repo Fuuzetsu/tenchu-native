@@ -16,6 +16,16 @@ impl Enemy {
         let id = a.actor.definition;
         let action = a.actor.action;
         match (action, id) {
+            (0x34, 2) => a.fixed_attack(data, 0x5e, 0, 8),
+            (0x35, 2) => a.fixed_attack(data, 0x58, 0, 9),
+            (0x36, 2) => a.fixed_attack(data, 0x5a, 0, 9),
+            (0x37, 2) => a.fixed_attack(data, 0x59, 0, 9),
+            (0x38, 2) => a.bs00_throw(data),
+            (0x40 | 0x41, 2) => a.special_guard(data),
+            (0x35, 3) => a.fixed_attack(data, 0x57, 0, 10),
+            (0x36, 3) => a.sand_throw(data),
+            (0x37, 3) => a.fixed_attack(data, 0x5d, 0, 9),
+            (0x3e..=0x40, 6) => self.avoid_bowgun(roster, data, player),
             (0x35, 5) => {
                 if a.actor.step == 1 && a.motion_event & 1 != 0 {
                     m.paralysis_hit(stage, a.actor.id, player.actor.stage_position);

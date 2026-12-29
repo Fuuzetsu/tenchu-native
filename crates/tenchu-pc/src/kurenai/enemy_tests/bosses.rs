@@ -9,6 +9,14 @@ fn kurenai_disc_boss_attacks() {
     let mut data = Resources::load(&assets, Hero::Rin).unwrap();
     type Case = (u8, i32, i32, &'static [(i32, i32)]);
     let cases: &[Case] = &[
+        (2, 0x34, 0, &[(1, 94), (64, 0)]),
+        (2, 0x35, 0, &[(1, 88), (72, 0)]),
+        (2, 0x36, 0, &[(1, 90), (80, 0)]),
+        (2, 0x37, 0, &[(1, 89), (72, 0)]),
+        (2, 0x38, 0, &[(1, 93), (80, 87), (129, 0)]),
+        (3, 0x35, 0, &[(1, 87), (130, 0)]),
+        (3, 0x36, 0, &[(1, 88), (87, 0)]),
+        (3, 0x37, 0, &[(1, 93), (106, 0)]),
         (4, 0x40, 0, &[(1, 85), (60, 0)]),
         (5, 0x36, 0, &[(1, 90), (12, 91), (103, 92), (142, 0)]),
         (5, 0x39, 0, &[(1, 93), (102, 0)]),
@@ -138,6 +146,56 @@ fn kurenai_disc_area_attacks() {
                 );
             }
             assert_eq!(p.actor.life, 100.);
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_boss_defense() {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    for (id, action) in [(2, 0x40), (2, 0x41), (6, 0x3e), (6, 0x3f), (6, 0x40)] {
+        for mode in 0..=i16::from(id == 6) {
+            let (mut p, mut m, mut roster) =
+                attacking_guard(&assets, &stage, &mut data, id, action, 350.);
+            m.enemy_control = 1;
+            roster.get_mut(1).unwrap().state.communication_move = mode;
+            let mut trace = vec![];
+            let mut guarded = 0;
+            for tick in 1..=400 {
+                roster
+                    .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                    .unwrap();
+                let c = &roster.get(1).unwrap().unit.actor;
+                if trace.last().is_none_or(|&(_, motion)| motion != c.motion) {
+                    trace.push((tick, c.motion));
+                }
+                guarded += i32::from(c.action_flags & 0x4000000000000 != 0 && c.motion == 0x12);
+                if c.action != action {
+                    break;
+                }
+            }
+            let c = &roster.get(1).unwrap().unit.actor;
+            if id == 2 {
+                assert_eq!((guarded, c.action), (30, 1));
+                if action == 0x40 {
+                    assert_eq!(trace, [(1, 18), (31, 91), (60, 0)]);
+                } else {
+                    assert_eq!(trace, [(1, 92), (16, 18), (46, 91), (75, 0)]);
+                }
+            } else {
+                let motion = 0x102 + action - 0x3e;
+                if mode == 0 {
+                    assert_eq!(trace, [(1, motion)]);
+                    assert_eq!(c.action, 8);
+                } else {
+                    assert_eq!(trace, [(1, motion), (37, 0)]);
+                    assert_eq!(c.action, 1);
+                }
+            }
         }
     }
 }

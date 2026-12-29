@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai special guard and evasive steps (2026-12-29)
+
+The native entries for BS00's dash, strike variants, throw and guard
+phases, BS01's sand and strikes, and BS04's three bowgun avoidance
+motions follow tenchu-kurenai-decomp 8ba3a03 src/character/{bs00_combo,
+bs00_guard,bs01_strikes,bs04_step,player_attack,action_tables}.c. Tests
+use the body motions on the supplied SLPS-25384 disc, including the
+communication-dependent crouch and both guard entry times.
+
 ## Kurenai area strikes (2026-12-29)
 
 From tenchu-kurenai-decomp 8ba3a03 src/character/{effect_hit_quake,

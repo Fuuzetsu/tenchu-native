@@ -1,5 +1,6 @@
 mod battle;
 mod boss;
+mod defense;
 mod grab;
 mod idle;
 mod ranged;

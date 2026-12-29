@@ -234,9 +234,14 @@ mod tests {
         let mut p = Playhouse::load(&assets, &Save::default(), 13, 0, Default::default())?;
         let mut scenes = Vec::new();
         let mut audio = Vec::new();
+        let mut loading = 0;
+        let art = assets.messages(7)?;
         for _ in 0..15000 {
             if p.tick(&assets, &Default::default(), &mut || 7)? {
                 assert_eq!(scenes, [(7, 2), (7, 6)]);
+                // The fade and first five models hold cut 48. Installing
+                // the sixth model releases the wait for the next tick.
+                assert_eq!(loading, 6);
                 // Opcode 0x72 keeps the first voice bank for the next scene.
                 assert_eq!(
                     audio,
@@ -266,6 +271,20 @@ mod tests {
             );
             let s = &w.story.as_ref().unwrap().director;
             let scene = (w.stage.episode, s.scene);
+            if w.mission.game.stage_read_status == 4 {
+                assert_eq!((s.playback.cut, s.playback.frame), (48, 0));
+                assert_eq!(w.mission.game.stage_events & 0x80, 0);
+                let board = tenchu_kurenai::messages::prompts(w, &art)
+                    .iter()
+                    .any(|q| q.page == tenchu_assets::kurenai::ui::SOLID);
+                assert_eq!(board, loading != 0);
+                loading += 1;
+            }
+            if s.scene == 2 && (s.playback.cut, s.playback.frame) == (48, 1) {
+                assert_eq!(w.streaming.resident.block(6), Some(7));
+                assert_eq!(w.streaming.resident.block(4), Some(8));
+                assert_eq!(w.streaming.resident.file(16), Some(6));
+            }
             if !w.mission.game.hidden && scenes.last() != Some(&scene) {
                 assert!(
                     w.streaming

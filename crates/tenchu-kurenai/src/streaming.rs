@@ -320,6 +320,31 @@ impl Streaming {
         Ok(())
     }
 
+    pub(crate) fn tick_gallery(
+        &mut self,
+        data: &Resources,
+        p: &mut Player,
+        m: &mut Mission,
+        reading_scene: bool,
+    ) -> Result<()> {
+        // SelCutSceneBackDispTask requests the same two banks as STG03
+        // route 2, without the player shift checks or map events.
+        if m.game.stage_events & 0x80 != 0 && m.game.stage_read_status == 1 {
+            self.current = Some(Request {
+                load: Load::Route(2),
+                flags: 0,
+                point: None,
+            });
+            self.step = Step::Check;
+            m.game.stage_read_status = 4;
+            m.game.stage_events &= !0x80;
+        }
+        if self.current.is_some() {
+            self.stream(data, p, m, reading_scene)?;
+        }
+        Ok(())
+    }
+
     fn blocks(&self, load: Load) -> &[BackgroundBlock] {
         match load {
             Load::Route(index) => &self.plan.routes[index].blocks,

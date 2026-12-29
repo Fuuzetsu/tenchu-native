@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai gallery room reads and cut visibility (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/cutscene/{select_data,
+select_display,playback,initialize_playback}.c and
+src/stage/{background_stream,beniya_spy}.c. SLPS-25384
+Episode08Sel01_2Tbl and STG03 route 2 have identical file, block,
+bank, eviction and offset records in episodes 7 and 8. Send museum
+event 0x80 through the same resident model setup, without the
+gameplay shift check, and keep the scene clock stopped until the
+second bank is installed. During the wait the board callback runs
+before the actor cursor advances, leaving glbEventCtrl.cutIndex
+unchanged until the next system update. Use that cursor for the final stage
+room switch in Story and gallery, and retain the task's own cut
+number for curtain tasks.
+
 ## Kurenai stage 4 spear trap (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/game/selection.c maps

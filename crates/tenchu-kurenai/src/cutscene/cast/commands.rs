@@ -75,6 +75,9 @@ impl Track {
         m: &mut Mission,
     ) -> Result<()> {
         let (cut, frame) = d.playback.actors;
+        if frame < 0 {
+            return Ok(());
+        }
         if self.cut != cut {
             self.cut = cut;
             self.cursor = 0;

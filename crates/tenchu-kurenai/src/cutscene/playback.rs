@@ -78,6 +78,11 @@ impl Director {
     /// in its exit callback. The actor cursor retains that earlier index.
     pub(crate) fn black_board(&self) -> bool {
         match self.phase {
+            // A blocked 0x8b wait returns after submitting the board
+            // but before latching the new cut for character tasks.
+            Phase::Playing if self.wait_flags & 4 != 0 && !self.playback.show_captions => {
+                self.playback.cut == Playback::last(self.current())
+            }
             Phase::Playing | Phase::Finish => {
                 self.playback.actors.1 >= 0
                     && self.playback.actors.0 == Playback::last(self.current())
@@ -94,7 +99,9 @@ impl Director {
             Phase::Initialize => {
                 self.playback = Playback {
                     scene: self.scene,
-                    actors: (0, -1),
+                    // The global cut index remains on the previous scene
+                    // until CutPlaySystemTask begins processing frame zero.
+                    actors: (self.playback.actors.0, -1),
                     eye: self.playback.eye,
                     target: self.playback.target,
                     ..Playback::default()

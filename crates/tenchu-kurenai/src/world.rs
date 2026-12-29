@@ -494,7 +494,7 @@ impl World {
                 )?;
             }
             display.wind.region(player.actor.position);
-            objects.cut = story.as_ref().map_or(0, |s| s.director.playback.cut);
+            objects.cut = story.as_ref().map_or(0, |s| s.director.playback.actors.0);
             if !paused && m.game.cutscene_status & 1 == 0 {
                 let position = player.actor.position.into();
                 let visibility = streaming.layout.visibility(

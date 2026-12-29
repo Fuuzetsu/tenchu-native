@@ -4,6 +4,8 @@ User-visible changes are collected under **Unreleased** until a version is
 tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
+- Fixed background timing in Kurenai story scenes and the room change
+  halfway through Playhouse entry 13.
 - Restored the wall spear trap in Kurenai episodes 9 and 10. Either
   hero can trigger it in co-op.
 - Restored the illustrated narration and final black screens in both

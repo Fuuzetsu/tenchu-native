@@ -24,7 +24,7 @@ pub(super) fn background_mask(episode: u8, story: Option<&Story>) -> u32 {
         && let Some(s) = story
         && s.director.scene == 4
     {
-        if s.director.playback.cut < 3 {
+        if s.director.playback.actors.0 < 3 {
             0x103
         } else {
             0xc483c
@@ -40,7 +40,10 @@ impl World {
             return background_mask(self.stage.episode, self.story.as_ref());
         }
         let g = &self.mission.game;
-        let cut = self.story.as_ref().map_or(0, |s| s.director.playback.cut);
+        let cut = self
+            .story
+            .as_ref()
+            .map_or(0, |s| s.director.playback.actors.0);
         self.streaming
             .layout
             .visibility(&self.stage, player, g.cutscene_status, g.judgment, cut)
@@ -98,6 +101,7 @@ impl Playhouse {
     fn begin(&mut self, assets: &Assets<impl ReadAt>) -> Result<()> {
         let w = &mut self.world;
         w.streaming.resident = Default::default();
+        w.streaming.animations = Default::default();
         Self::install(assets, w, &self.selection)?;
         let d = &mut w
             .story
@@ -190,20 +194,19 @@ impl Playhouse {
         story.cast.tick_objects(&w.player, &w.data, m);
         story.lights(&mut w.display.lights, &mut m.particles.stage);
         let d = &mut story.director;
-        w.objects.cut = d.playback.cut;
+        w.objects.cut = d.playback.actors.0;
         d.playback
             .screen
-            .tick_layers(w.objects.cut, m.game.cutscene_status);
+            .tick_layers(d.playback.cut, m.game.cutscene_status);
         if d.phase == Phase::Resume {
             m.game.cutscene_status &= !0x19;
             m.game.hidden = true;
             self.release = Some(30);
         }
         match w.stage.episode {
-            7 | 8 if m.game.stage_events & 0x80 != 0 && m.game.stage_read_status == 1 => {
-                m.game.stage_events &= !0x80;
-                Self::install(assets, w, &assets.playhouse_scene(w.stage.episode, 6)?)?;
-            }
+            7 | 8 => w
+                .streaming
+                .tick_gallery(&w.data, &mut w.player, m, story.reading())?,
             16 | 17 => m.game.stage_events &= !8,
             _ => (),
         }

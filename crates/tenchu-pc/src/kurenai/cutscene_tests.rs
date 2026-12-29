@@ -35,8 +35,9 @@ fn kurenai_disc_cutscene_system() {
                 d.next_flags = 0;
                 d.phase = Phase::Initialize;
                 let def = d.current().definition;
+                let prior_cut = d.playback.actors.0;
                 d.tick_playback(&mut m, hero, &port).unwrap();
-                assert_eq!(d.playback.actors, (0, -1));
+                assert_eq!(d.playback.actors, (prior_cut, -1));
                 if (ep, scene) == (0, 0) {
                     assert_eq!(d.playback.eye.to_array(), [7639.96, -1496.2917, -6361.948]);
                 }
@@ -256,6 +257,43 @@ fn kurenai_disc_cutscene_actors() {
         }
     }
     assert_eq!(cast_count, 99);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_gallery_and_story_use_the_previous_cut_for_rooms() {
+    use tenchu_kurenai::{save::Save, world::Playhouse};
+
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    for (unlock, judgment) in [(39, 5), (40, 4)] {
+        let mut p =
+            Playhouse::load(&assets, &Save::default(), unlock, 0, Default::default()).unwrap();
+        let director = &p.world.story.as_ref().unwrap().director;
+        assert_eq!(director.scene, 4);
+        let duration = director.current().cuts[..3]
+            .iter()
+            .map(|c| c.duration.max(1) as usize)
+            .sum::<usize>();
+        let mut switches = Vec::new();
+        for _ in 0..duration + 10 {
+            p.tick(&assets, &Port::default(), &mut || 7).unwrap();
+            let w = &mut p.world;
+            let play = &w.story.as_ref().unwrap().director.playback;
+            if play.cut == 3 {
+                let mask = w.background_mask([0.; 3]);
+                switches.push((play.frame, w.objects.cut, mask));
+                w.mission.mode = GameMode::Story;
+                w.mission.game.judgment = judgment;
+                assert_eq!(w.background_mask([0.; 3]), mask);
+                w.mission.mode = GameMode::Preview;
+                if play.frame == 1 {
+                    break;
+                }
+            }
+        }
+        assert_eq!(switches, [(0, 2, 0x103), (1, 3, 0xc483c)]);
+    }
 }
 
 #[test]

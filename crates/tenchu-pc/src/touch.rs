@@ -151,9 +151,17 @@ struct Finger {
     position: Pos2,
 }
 
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum Controller {
+    #[default]
+    Ps1,
+    Ps2,
+    Xbox,
+}
+
 #[derive(Default)]
 pub struct Overlay {
-    xbox: bool,
+    controller: Controller,
     pub bandage: bool,
     detected: bool,
     controls: Vec<Control>,
@@ -166,7 +174,14 @@ impl Overlay {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn xbox() -> Self {
         Self {
-            xbox: true,
+            controller: Controller::Xbox,
+            ..Self::default()
+        }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn ps2() -> Self {
+        Self {
+            controller: Controller::Ps2,
             ..Self::default()
         }
     }
@@ -229,14 +244,18 @@ impl Overlay {
             (
                 130.0,
                 Action::Back,
-                if self.xbox { "Cancel" } else { "Back" },
+                if self.controller == Controller::Xbox {
+                    "Cancel"
+                } else {
+                    "Back"
+                },
             ),
         ] {
             let x = radius + 8.0 + offset * scale;
             self.controls.push(Control {
                 target: Target::Action(action),
                 center: Pos2::new(
-                    if self.xbox && settings.left_handed {
+                    if self.controller != Controller::Ps1 && settings.left_handed {
                         rect.left() + x
                     } else {
                         rect.right() - x
@@ -267,7 +286,7 @@ impl Overlay {
         };
         let bottom = rect.height();
         let w = rect.width();
-        if self.xbox && matches!(mode, Mode::Title | Mode::Menus) {
+        if self.controller != Controller::Ps1 && matches!(mode, Mode::Title | Mode::Menus) {
             add(
                 w * 0.5,
                 42. * scale,
@@ -275,7 +294,7 @@ impl Overlay {
                 Target::Action(Action::QuickMenu),
                 "Quick",
             );
-            if mode == Mode::Title {
+            if mode == Mode::Title && self.controller == Controller::Xbox {
                 add(
                     52. * scale,
                     bottom - 52. * scale,
@@ -336,14 +355,14 @@ impl Overlay {
                 y,
                 radius,
                 Target::Button(u32::from(button)),
-                if self.xbox && !free {
+                if self.controller == Controller::Xbox && !free {
                     match button {
                         input::CROSS => "A",
                         input::CIRCLE => "B",
                         input::SQUARE => "X",
                         _ => "Y",
                     }
-                } else if playing {
+                } else if playing && self.controller != Controller::Ps2 {
                     label
                 } else {
                     match button {
@@ -355,12 +374,13 @@ impl Overlay {
                 },
             );
         }
-        if self.xbox && !free {
+        if self.controller != Controller::Ps1 && !free {
+            let ps2 = self.controller == Controller::Ps2;
             for (x, button, label) in [
-                (32., input::L1, "White"),
-                (92., input::R1, "Black"),
-                (152., input::L2, "LT"),
-                (212., input::R2, "RT"),
+                (32., input::L1, if ps2 { "L1" } else { "White" }),
+                (92., input::R1, if ps2 { "R1" } else { "Black" }),
+                (152., input::L2, if ps2 { "L2" } else { "LT" }),
+                (212., input::R2, if ps2 { "R2" } else { "RT" }),
             ] {
                 add(
                     x * scale,
@@ -372,18 +392,23 @@ impl Overlay {
             }
             for (x, y, button, label) in [
                 (210. * scale, bottom - 36. * scale, input::START, "Start"),
-                (270. * scale, bottom - 36. * scale, input::SELECT, "Back"),
+                (
+                    270. * scale,
+                    bottom - 36. * scale,
+                    input::SELECT,
+                    if ps2 { "Select" } else { "Back" },
+                ),
                 (
                     210. * scale,
                     bottom - 100. * scale,
                     crate::controls::WALK,
-                    "LS",
+                    if ps2 { "L3" } else { "LS" },
                 ),
                 (
                     w - 260. * scale,
                     bottom - 177. * scale,
                     crate::controls::SHEATHE,
-                    "RS",
+                    if ps2 { "R3" } else { "RS" },
                 ),
             ] {
                 add(x, y, radius, Target::Button(u32::from(button)), label);
@@ -609,7 +634,7 @@ impl Overlay {
                     painter,
                     control,
                     settings.style,
-                    self.xbox,
+                    self.controller == Controller::Xbox,
                     alpha,
                     finger
                         .map(|f| f.position)
@@ -748,6 +773,17 @@ mod tests {
     fn xbox_layout_keeps_sticks_triggers_and_directions_independent() {
         let mut overlay = Overlay::xbox();
         overlay.bandage = true;
+        dual_stick_layout(overlay, "RT");
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn kurenai_touch_pads_keep_inventory_separate() {
+        dual_stick_layout(Overlay::ps2(), "R2");
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn dual_stick_layout(mut overlay: Overlay, trigger: &str) {
         let rect = Rect::from_min_size(Pos2::ZERO, Vec2::new(650., 310.));
         for left_handed in [false, true] {
             let settings = Settings {
@@ -779,7 +815,7 @@ mod tests {
             };
             let points = [
                 at("Move") + Vec2::new(0., -32.5),
-                at("RT"),
+                at(trigger),
                 at("←"),
                 at("Camera") + Vec2::new(-13., 0.),
             ];
@@ -792,6 +828,17 @@ mod tests {
                 sample.sticks,
                 [glam::Vec2::new(0., 0.5), glam::Vec2::new(-0.25, 0.)]
             );
+            if overlay.controller == Controller::Ps2 {
+                let mut controls = crate::controls::Controls::kurenai(true);
+                controls.touch(sample);
+                let pad = controls.kurenai_pads()[0].unwrap();
+                assert_eq!(
+                    pad.buttons,
+                    tenchu_kurenai::input::LEFT | tenchu_kurenai::input::R2
+                );
+                assert_eq!(pad.left, [127, 63]);
+                assert_eq!(pad.right, [95, 127]);
+            }
             overlay.clear();
         }
     }

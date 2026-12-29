@@ -45,6 +45,10 @@ confirm button preference.
 | L2, R2 | Z, C |
 | Start, Select | P, M or Tab |
 
+On a touchscreen, **F1 → General → Touch controls** opens the layout
+editor. Select Automatic or Always to use the overlay for player one.
+The D-pad can select items while you keep moving with the left stick.
+
 Press Start during a mission for the in-game pause menu. Hold L1 when
 entering training to use Rin. In the gallery, hold L2 when opening a
 scene to see the hero's armor after obtaining it.

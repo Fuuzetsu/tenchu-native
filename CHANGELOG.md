@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Touch controls in Kurenai provide two sticks, independent
+  directional buttons and the PS2 button layout. Use F1 → General
+  to move, resize or mirror the controls.
+
 - Kurenai's in-game Options now confirms manual saves and loads in
   the selected campaign. Empty slots, overwrite prompts and unreadable
   saves use the Japanese card messages.

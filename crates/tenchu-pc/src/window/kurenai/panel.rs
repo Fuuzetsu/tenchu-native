@@ -32,6 +32,27 @@ impl Panel {
         let _ = self.state.on_window_event(window, event);
     }
 
+    pub fn touch(&self, session: &mut Session, t: &winit::event::Touch) -> bool {
+        use crate::touch::Action;
+        use winit::keyboard::KeyCode as Key;
+        let point =
+            egui::pos2(t.location.x as f32, t.location.y as f32) / self.context.pixels_per_point();
+        let (handled, action) = session.touch.event(t.id, t.phase, point);
+        session.controls.touch(session.touch.sample());
+        if let Some(action) = action {
+            let key = match action {
+                Action::Settings => Key::F1,
+                Action::Pause => Key::F3,
+                Action::QuickMenu => Key::F6,
+                Action::Back => Key::Escape,
+                Action::Recenter => return handled,
+            };
+            session.key(key, true);
+            session.key(key, false);
+        }
+        handled
+    }
+
     pub fn run(&mut self, session: &mut Session, window: &Window) -> egui::FullOutput {
         let input = self.state.take_egui_input(window);
         self.context.run(input, |ctx| {
@@ -80,6 +101,7 @@ impl Panel {
                         });
                 }
             }
+            session.show_touch(ctx);
         })
     }
 
@@ -130,6 +152,37 @@ impl Panel {
         }
         for id in &output.textures_delta.free {
             self.overlay.free_texture(id);
+        }
+    }
+}
+
+impl Session {
+    fn show_touch(&mut self, ctx: &egui::Context) {
+        use crate::touch::Mode;
+        if self.panel.touch_controls {
+            self.touch.suspend();
+            self.controls.touch(self.touch.sample());
+            return;
+        }
+        let tools = self.menu_active() || self.dialog.active() || self.rewind.preview;
+        let mode = if self.debug.camera.is_some() {
+            Mode::FreeCamera
+        } else if self.paused {
+            Mode::Paused
+        } else if self
+            .campaign
+            .world()
+            .is_some_and(|w| !w.mission.game.paused)
+        {
+            Mode::Gameplay
+        } else {
+            Mode::Menus
+        };
+        self.touch
+            .layout(ctx.screen_rect(), self.settings.touch, mode, tools, true);
+        self.controls.touch(self.touch.sample());
+        if !self.debug.photo_mode || tools {
+            self.touch.paint(ctx, self.settings.touch);
         }
     }
 }

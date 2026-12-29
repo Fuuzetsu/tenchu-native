@@ -158,7 +158,11 @@ fn show_on_screen(
         if let Some(editor) = &mut menu.layout_editor {
             if editor.show(
                 ctx,
-                runtime == Runtime::Darkness,
+                match runtime {
+                    Runtime::Darkness => crate::touch::Controller::Xbox,
+                    Runtime::Kurenai => crate::touch::Controller::Ps2,
+                    _ => crate::touch::Controller::Ps1,
+                },
                 runtime == Runtime::Gaisen,
                 &mut value,
             ) {
@@ -199,6 +203,8 @@ fn show_on_screen(
                     ui.label("Edit layout to move controls and adjust their size, opacity or tap-to-hold behavior.");
                     ui.label(if runtime == Runtime::Darkness {
                         "Touch uses Xbox port 1. Change assignments in the game’s Options menu."
+                    } else if runtime == Runtime::Kurenai {
+                        "Touch operates PS2 port 1. The directional buttons select items independently of the left stick."
                     } else if runtime == Runtime::Tenchu2 {
                         "Hold the left stick with one finger and actions with others. Native JP uses the original camera controls."
                     } else {
@@ -344,9 +350,9 @@ fn show_on_screen(
                             if runtime!=Runtime::Kurenai {
                             action_button(ui, "Network multiplayer…", Edit::Multiplayer, runtime, &mut edits);
                             if ui.button("Custom audio…").clicked() { menu.combat_sounds.open(runtime==Runtime::Darkness); }
-                            if ui.button("Touch controls…").clicked() { menu.layout_editor = None; menu.touch_controls = true; }
                             action_button(ui, "Randomizer… (F7)", Edit::Randomizer, runtime, &mut edits);
                             }
+                            if ui.button("Touch controls…").clicked() { menu.layout_editor = None; menu.touch_controls = true; }
                             action_button(ui, "Save diagnostic report…", Edit::Diagnostics, runtime, &mut edits)
                                 .on_hover_text("Save settings, version, hardware, recent inputs/timings and gameplay state as readable JSON. No game assets or raw memory. Personal paths are redacted; review before sharing.");
                             action_button(ui, "Import rewind recording…", Edit::ImportRewind, runtime, &mut edits);

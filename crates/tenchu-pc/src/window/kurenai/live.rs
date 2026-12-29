@@ -39,6 +39,7 @@ struct Session {
     control: bool,
     audio: Option<Pcm>,
     controls: Controls,
+    touch: crate::touch::Overlay,
     pads: Pads,
     settings: Settings,
     store: Store,
@@ -96,6 +97,7 @@ impl Session {
             audio,
             controls: Controls::kurenai(players == Players::Keyboard),
             pads: Default::default(),
+            touch: crate::touch::Overlay::ps2(),
             settings,
             store,
             debug: Default::default(),
@@ -117,6 +119,7 @@ impl Session {
 
     fn reset_input(&mut self) {
         self.debug.looking = false;
+        self.touch.clear();
         self.controls.clear();
         self.clock.discard_host_backlog();
         self.last = Instant::now();
@@ -480,6 +483,11 @@ impl ApplicationHandler for Application {
             return;
         }
         let session = &mut self.session;
+        if let WindowEvent::Touch(t) = &event
+            && view.panel.touch(session, t)
+        {
+            return;
+        }
         view.panel.event(&view.window, &event);
         let result = match event {
             WindowEvent::RedrawRequested => view.present(session),

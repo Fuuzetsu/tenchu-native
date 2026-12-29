@@ -73,6 +73,8 @@ impl Session {
 
     pub(super) fn close(&mut self) {
         self.panel.open = false;
+        self.panel.touch_controls = false;
+        self.panel.layout_editor = None;
         self.panel.campaigns.open = false;
         self.presets.open = false;
         self.controls.close_editor();
@@ -81,7 +83,11 @@ impl Session {
     }
 
     fn back(&mut self) {
-        if self.controls.editor.open {
+        if self.panel.touch_controls {
+            if self.panel.layout_editor.take().is_none() {
+                self.panel.touch_controls = false;
+            }
+        } else if self.controls.editor.open {
             self.controls.close_editor();
         } else if self.panel.campaigns.open {
             self.panel.campaigns.open = false;
@@ -351,7 +357,7 @@ impl Session {
 
     pub(super) fn controller(&mut self, pressed: u16) {
         use tenchu_core::input::{L1, R1};
-        if self.controls.capturing() {
+        if self.panel.touch_controls || self.controls.capturing() {
             return;
         }
         if pressed & L1 != 0 {
@@ -370,6 +376,7 @@ impl Session {
         if self.controls.editor.open
             || self.presets.open
             || self.panel.campaigns.open
+            || self.panel.touch_controls
             || ctx.wants_keyboard_input()
         {
             return;

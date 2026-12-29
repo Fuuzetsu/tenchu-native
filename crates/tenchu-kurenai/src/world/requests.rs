@@ -4,7 +4,7 @@ use super::{World, display::Ambient};
 use crate::{motion::Model, projection::Projection, skin};
 use tenchu_assets::kurenai::{scenery::Light, skin::Skin};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SkinActor {
     Player,
     Partner,
@@ -99,7 +99,7 @@ impl World {
         queue
     }
 
-    fn visit_skins(&self, mut add: impl FnMut(SkinActor, u16, &Model)) {
+    pub fn visit_skins(&self, mut add: impl FnMut(SkinActor, u16, &Model)) {
         let scene = self.mission.game.cutscene_status & 1 != 0;
         // Created from player_init at the same priority as its owner.
         if !scene && let Some(e) = self.roster.semimaru.as_deref().filter(|e| !e.state.sleep) {
@@ -162,6 +162,15 @@ impl World {
     pub fn draw_shadows(
         &self,
         view: Projection,
+        emit: impl FnMut(skin::shadow::Operation, [glam::Vec3; 3]),
+    ) {
+        self.draw_shadows_with(view, |_| None, emit);
+    }
+
+    pub fn draw_shadows_with<'a>(
+        &self,
+        view: Projection,
+        pose: impl Fn(SkinActor) -> Option<&'a Model>,
         mut emit: impl FnMut(skin::shadow::Operation, [glam::Vec3; 3]),
     ) {
         if self.mission.game.fade.models_hidden() {
@@ -170,6 +179,7 @@ impl World {
         let mut requests = skin::shadow::Requests::default();
         let scene = self.mission.game.cutscene_status & 1 != 0;
         self.visit_skins(|owner, resource, model| {
+            let model = pose(owner).unwrap_or(model);
             let archive = match owner {
                 SkinActor::Animal(_) => return,
                 SkinActor::Member(index) => {

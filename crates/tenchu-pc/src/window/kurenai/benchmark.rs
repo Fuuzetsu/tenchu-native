@@ -14,6 +14,7 @@ const CLIPS: [(u8, u8); 4] = [(0, 0), (3, 0), (11, 0), (13, 2)];
 
 struct Scene {
     game: Campaign,
+    motion: super::super::interpolation::History,
     pads: Pads,
     start: Camera,
     pivot: f32,
@@ -33,6 +34,7 @@ impl Scene {
             .distance(world.player.actor.position - glam::Vec3::Y * 100.);
         Ok(Box::new(Self {
             game,
+            motion: Default::default(),
             pads,
             start,
             pivot,
@@ -188,7 +190,9 @@ impl Benchmarks {
         let start = Instant::now();
         timing.interval = self.last.replace(start).map_or(0., ms);
         run.frame += 1;
+        scene.motion.capture(&scene.game, &run.settings);
         tick(&mut scene.game, &mut scene.pads)?;
+        scene.motion.advance(0.5);
         if !scene
             .game
             .world()
@@ -207,6 +211,9 @@ impl Benchmarks {
         let graphics = self.graphics.as_mut().unwrap();
         let camera = scene.camera(run.frame as f32 / run.frames() as f32);
         graphics.options = Session::render_options(&run.settings, Some(camera));
+        scene
+            .motion
+            .poses(&scene.game, &run.settings, &mut graphics.poses);
         scene.game.draw(graphics, target)?;
         timing.draw.submit = graphics.gpu.profile.as_ref().unwrap().submit_ms;
         timing.prepare = ms(start) - timing.draw.submit;

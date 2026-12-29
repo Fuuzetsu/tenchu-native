@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Smooth model motion** under **F1 → Graphics** now works in
+  Kurenai. Modern High and Ultra smooth both heroes, their equipment
+  and gameplay cameras between ticks in solo and co-op.
+
 - Loading and rewinding Kurenai co-op states now work while player
   two is disguised, including compatible earlier disguise states.
 

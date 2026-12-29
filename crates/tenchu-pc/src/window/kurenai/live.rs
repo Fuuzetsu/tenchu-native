@@ -59,6 +59,7 @@ struct Session {
     campaign: Campaign,
     death: death::Wait,
     cinematic: cinematic::Cameras,
+    motion: super::interpolation::History,
     benchmarks: benchmark::Benchmarks,
     artwork: super::artwork::Library,
     rewind: crate::window::rewind::native::Rewind<Session>,
@@ -166,6 +167,7 @@ impl Session {
             paused: false,
             death: Default::default(),
             cinematic: Default::default(),
+            motion: Default::default(),
             capture: false,
             panel: Default::default(),
             presets,
@@ -235,6 +237,7 @@ impl Session {
 
     fn advance(&mut self) -> Result<()> {
         if self.benchmarks.active() {
+            self.motion = Default::default();
             return Ok(());
         }
         let now = Instant::now();
@@ -320,6 +323,7 @@ impl Session {
         if self.preview(elapsed, step)
             || (frozen || blocked || self.debug.photo_mode || self.paused) && !step
         {
+            self.motion = Default::default();
             self.clock.discard_host_backlog();
             self.follow_actor(elapsed.as_secs_f32());
             return Ok(());
@@ -380,6 +384,7 @@ impl Session {
             if self.pads.ports[0].digital.pressed != 0 {
                 self.notice = None;
             }
+            self.motion.capture(&self.campaign, &self.settings);
             let previous = self.campaign.generation;
             let samples = self
                 .campaign
@@ -416,6 +421,11 @@ impl Session {
                 self.clock.discard_host_backlog();
                 break;
             }
+        }
+        if step || speed == 0 || self.speed() != speed || self.paused || self.holding_death() {
+            self.motion = Default::default();
+        } else {
+            self.motion.advance(self.clock.interpolation_at_rate(rate));
         }
         self.follow_actor(elapsed.as_secs_f32());
         Ok(())
@@ -553,6 +563,11 @@ impl View {
         };
         let output = self.panel.run(session, &self.window, &mut self.graphics);
         self.graphics.options = session.options();
+        session.motion.poses(
+            &session.campaign,
+            &session.settings,
+            &mut self.graphics.poses,
+        );
         self.graphics.artwork = session.artwork.active(&session.settings);
         session.campaign.draw(&mut self.graphics, &frame.texture)?;
         let capture = std::mem::take(&mut session.capture).then(|| {

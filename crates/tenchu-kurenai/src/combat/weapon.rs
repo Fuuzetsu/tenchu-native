@@ -71,16 +71,24 @@ impl Mount {
         }
     }
 
-    fn update(&mut self, model: &Model, definition: &Weapon, flags: u16, total_count: u32) {
-        self.previous = self.current;
-        self.radius = definition.radius;
+    pub fn matrix_for(&self, model: &Model) -> Mat4 {
         let parent = model.mount_matrix(self.bone);
-        let modelled = !matches!(self.kind, 0 | 16 | 37);
-        self.matrix = if modelled {
+        if self.modelled() {
             product(parent, self.local)
         } else {
             parent
-        };
+        }
+    }
+
+    fn modelled(&self) -> bool {
+        !matches!(self.kind, 0 | 16 | 37)
+    }
+
+    fn update(&mut self, model: &Model, definition: &Weapon, flags: u16, total_count: u32) {
+        self.previous = self.current;
+        self.radius = definition.radius;
+        let modelled = self.modelled();
+        self.matrix = self.matrix_for(model);
         let point = |v: [f32; 3]| transform(self.matrix, Vec3::from(v).extend(1.0)).truncate();
         self.current = Segment {
             start: point(definition.start),

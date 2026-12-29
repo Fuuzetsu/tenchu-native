@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai presentation between gameplay ticks (2026-12-30)
+
+The F1 switch and affine transform blend come from Tenchu Native's
+existing presentation code. As for Return from Darkness, retain the
+before-tick pose, sample with the host clock and leave the simulation's
+model matrices alone. Reuse the port's _modelDataDisplay, weapon
+mounts, cloth, attachment and shadow transformations. Omit discontinuous
+movement, scripted cameras, story playback and inactive models.
+Both local and confirmed network ticks use the same presentation path.
+The four benchmark scenes sample halfway through the display interval.
+This optional visual setting has no PS2 equivalent.
+
 ## Kurenai distant loop gain (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/sound/{spatial_initialize,

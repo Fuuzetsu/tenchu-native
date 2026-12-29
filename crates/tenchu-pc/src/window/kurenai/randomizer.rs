@@ -95,6 +95,8 @@ impl Session {
             .ok_or("Open the Kurenai randomizer first.")?;
         let game = self.campaign.for_challenge(run.kurenai(&setup.catalog)?)?;
         let old = std::mem::replace(&mut self.campaign, game);
+        self.cinematic = Default::default();
+        self.motion = Default::default();
         if self.randomizer.previous.is_none() {
             self.randomizer.previous = Some(Box::new(Suspended {
                 campaign: old,
@@ -130,6 +132,8 @@ impl Session {
         self.randomizer.finished = false;
         if let Some(previous) = self.randomizer.previous.take() {
             self.campaign = previous.campaign;
+            self.cinematic = Default::default();
+            self.motion = Default::default();
             self.pads = previous.pads;
             self.rewind = previous.rewind;
             self.debug = previous.debug;

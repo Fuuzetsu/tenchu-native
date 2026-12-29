@@ -151,6 +151,7 @@ pub(super) struct Graphics {
     pub options: Options,
     pub artwork: Option<std::sync::Arc<super::artwork::Images>>,
     pub(super) gpu: Gpu,
+    pub(super) poses: super::interpolation::Poses,
     scene: Scene,
     frame: Mesh,
 }
@@ -214,6 +215,7 @@ impl Graphics {
         Self {
             gpu,
             options: Options::default(),
+            poses: Default::default(),
             artwork: None,
             wires: Default::default(),
             scene: Scene::Empty,
@@ -659,7 +661,7 @@ impl Graphics {
                 &mut self.gpu,
                 assets,
                 world,
-                (&mut self.frame, &mut stage.materials),
+                (&mut self.frame, &mut stage.materials, &self.poses),
                 (view, player.into(), fog.depth),
                 &self.options,
             )?;

@@ -594,6 +594,7 @@ impl Session {
                 self.campaign.switch(&mut self.panel.campaigns, id)?;
                 self.death = Default::default();
                 self.cinematic = Default::default();
+                self.motion = Default::default();
                 self.cancel_pick();
                 self.clear_history();
                 self.pads = Default::default();
@@ -773,6 +774,8 @@ impl Session {
         if !self.settings.retro && s.graphics.stealth_camera {
             options.cinematic = self.cinematic.sample(&self.campaign);
         }
+        self.motion
+            .cameras(&self.campaign, &self.settings, &mut options.cinematic);
         let lighting = &s.graphics.lighting;
         if !self.settings.retro
             && !self.multiplayer.active()

@@ -111,6 +111,7 @@ impl Session {
             .restore(checkpoint, imported, recorded.is_some())?;
         self.death = Default::default();
         self.cinematic = Default::default();
+        self.motion = Default::default();
         self.debug.clear_trail();
         self.sync_practice(true);
         if let Some((graphics, retro, sharp_text, widescreen, hud_size)) = visuals {

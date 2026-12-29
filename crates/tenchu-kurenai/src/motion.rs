@@ -17,7 +17,7 @@ const HOLD: u32 = 1;
 const FINISHED: u32 = 4;
 const BLENDING: u32 = 0x40;
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Model {
     bones: [Bone; WORK],
     pub matrix: Mat4,
@@ -117,6 +117,28 @@ impl Model {
                 bone.end = bone.start;
             }
         }
+    }
+
+    /// Blend the display transforms of a presentation copy only. Local
+    /// animation keys, command cursors and collision never consume this pose.
+    pub fn interpolate_pose(
+        &mut self,
+        previous: &Self,
+        alpha: f32,
+        blend: fn(Mat4, Mat4, f32) -> Mat4,
+    ) {
+        self.matrix = blend(previous.matrix, self.matrix, alpha);
+        self.position = previous.position.lerp(self.position, alpha);
+        self.translation = previous.translation.lerp(self.translation, alpha);
+        for (to, from) in self.world_bounds.iter_mut().zip(previous.world_bounds) {
+            *to = from.lerp(*to, alpha);
+        }
+        for (bone, old) in self.bones.iter_mut().zip(&previous.bones) {
+            bone.world = blend(old.world, bone.world, alpha);
+        }
+        self.attachments
+            .interpolate_pose(&previous.attachments, alpha, blend);
+        self.cloth.interpolate_pose(&previous.cloth, alpha);
     }
 
     pub fn bone(&self, index: usize) -> Mat4 {

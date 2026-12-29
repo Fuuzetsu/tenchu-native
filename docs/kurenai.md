@@ -209,6 +209,11 @@ adjusts both players’ gauges, inventory and targeting marks from 75%
 to 125%. The F1 panel has its own scale. Selecting **Original** resets
 both options to 4:3 and 100%. Use **F8** to toggle the comparison.
 
+**Smooth model motion** under **F1 → Graphics** blends character poses,
+weapons, items and gameplay cameras between 60 Hz ticks in both views.
+Modern High and Ultra turn this on. It adds up to one tick of display
+delay. Pause or step to see the current tick. F8 and Original turn it off.
+
 **Cinematic stealth-kill camera** in **F1 → Graphics** pans between
 gameplay and the Japanese disc’s stealth shots. Each hero has a separate
 transition in co-op. Modern High and Ultra enable the effect. Original

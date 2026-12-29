@@ -59,6 +59,9 @@ impl Runtime {
                 Item::OcclusionRadius => {
                     "Contact shading radius in millimetres. Larger values shade broader corners."
                 }
+                Item::Interpolation => {
+                    "Smooth character poses, weapons, items and gameplay cameras between 60 Hz ticks. Adds up to one tick of display delay. Pause or step to see the current tick."
+                }
                 Item::StealthCamera => {
                     "Pan into and out of each hero’s stealth-kill shots. The game still uses the original camera for aiming and detection. Original and F8 keep the cuts."
                 }
@@ -301,7 +304,7 @@ impl Runtime {
                     "Smooth polygon edges during gameplay and in-engine scenes. Higher sample counts use more GPU memory. The HUD and menus keep their original sampling. F8 temporarily turns this off."
                 }
                 Item::Preset => {
-                    "Select a shared visual preset. Kurenai applies fog, textures, filtering, edge anti-aliasing, exposure, shading, character shadows, cinematic bars and high-definition text."
+                    "Select a shared visual preset. Kurenai applies motion smoothing, fog, textures, filtering, edge anti-aliasing, exposure, shading, character shadows, cinematic bars and high-definition text."
                 }
                 _ => fallback,
             };
@@ -933,7 +936,7 @@ impl Runtime {
         #[cfg(not(target_arch = "wasm32"))]
         if self == Self::Kurenai {
             return match item {
-                WaitAfterDeath | LiveDeathScene | StealthCamera => None,
+                WaitAfterDeath | LiveDeathScene | StealthCamera | Interpolation => None,
                 Post | Filmic | Bloom | BloomThreshold | Occlusion | OcclusionRadius | Contrast
                 | Saturation | Temperature | Gamma | Vignette | Sharpen | FogTint | Haze => None,
                 CircleAction | GuardControls | BackSpecial | MusicWhilePaused => None,

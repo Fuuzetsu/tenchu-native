@@ -12,13 +12,13 @@ use tenchu_assets::kurenai::{
 
 const STEP: f32 = 1. / 7.;
 
-#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Fabric {
     panels: Vec<[Line; 2]>,
     reset: bool,
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct Line {
     positions: [Vec3; 8],
     velocities: [Vec3; 8],
@@ -108,6 +108,19 @@ impl Line {
 }
 
 impl Fabric {
+    pub(crate) fn interpolate_pose(&mut self, previous: &Self, alpha: f32) {
+        for (to, from) in self
+            .panels
+            .iter_mut()
+            .flatten()
+            .zip(previous.panels.iter().flatten())
+        {
+            for (point, old) in to.positions.iter_mut().zip(from.positions) {
+                *point = old.lerp(*point, alpha);
+            }
+        }
+    }
+
     pub(crate) fn initialize(&mut self) {
         self.reset = true;
     }

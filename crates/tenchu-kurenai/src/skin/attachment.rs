@@ -13,19 +13,19 @@ use tenchu_assets::kurenai::{
     skin::{Attachment, Character, Parameters},
 };
 
-#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Attachments {
     chains: [Option<Box<Chain>>; 4],
     reset: [u8; 4],
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct Chain {
     bones: [Bone; WORK],
     controls: Vec<Control>,
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct Control {
     parent: usize,
     grandparent: usize,
@@ -178,6 +178,21 @@ impl Chain {
 }
 
 impl Attachments {
+    pub(crate) fn interpolate_pose(
+        &mut self,
+        previous: &Self,
+        alpha: f32,
+        blend: fn(Mat4, Mat4, f32) -> Mat4,
+    ) {
+        for (to, from) in self.chains.iter_mut().zip(&previous.chains) {
+            if let (Some(chain), Some(old)) = (to, from) {
+                for (bone, prev) in chain.bones.iter_mut().zip(&old.bones) {
+                    bone.world = blend(prev.world, bone.world, alpha);
+                }
+            }
+        }
+    }
+
     pub(crate) fn initialize(&mut self) {
         self.reset.fill(2);
     }

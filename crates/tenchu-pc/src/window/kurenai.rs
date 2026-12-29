@@ -2,6 +2,7 @@ mod artwork;
 pub(crate) use artwork::export as export_artwork;
 mod campaign;
 mod graphics;
+mod interpolation;
 mod live;
 pub(super) use live::Application;
 #[cfg(not(target_os = "android"))]

@@ -129,6 +129,7 @@ impl Session {
         if let Some(offline) = self.network.offline.take() {
             self.campaign = offline.campaign;
             self.cinematic = offline.cinematic;
+            self.motion = Default::default();
             self.pads = offline.pads;
             self.debug = offline.debug;
             self.paused = offline.paused;
@@ -167,6 +168,7 @@ impl Session {
                 paused: std::mem::take(&mut self.paused),
                 keyboard_first: self.controls.keyboard_first(),
             }));
+            self.motion = Default::default();
             self.network.stream = Stream::new(slot);
             self.controls.reserve_keyboard(false);
             self.reset_input();
@@ -214,6 +216,7 @@ impl Session {
         }
         while let Some(samples) = stream.tick(client, |raw, mut timer, check| {
             self.campaign.read(&mut self.pads, raw.map(Some));
+            self.motion.capture(&self.campaign, &self.settings);
             let pcm = self.campaign.tick(&mut self.pads.ports, &mut timer)?;
             self.cinematic.advance(&self.campaign, &self.settings);
             let done = self.campaign.world().is_none();
@@ -226,6 +229,7 @@ impl Session {
                 audio.write(&samples.map(|p| p.map(|s| f32::from(s) / 32768.)));
             }
         }
+        self.motion.advance(self.clock.interpolation_at_rate(60));
         if stream.return_to_lobby() && !self.network.returning {
             client.return_to_lobby()?;
             self.network.returning = true;

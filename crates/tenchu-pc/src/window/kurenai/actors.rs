@@ -217,11 +217,12 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
         &mut self,
         order: (u8, u16),
         id: u16,
-        model: &'a Model,
+        (current, pose): (&'a Model, Option<&'a Model>),
         stage_position: Option<Vec3>,
         weapons: Option<&Weapons>,
         track: Option<&Track>,
     ) -> Result<()> {
+        let model = pose.unwrap_or(current);
         if let Some(track) = track {
             for prop in track.props.models() {
                 let def = prop.definition;
@@ -288,12 +289,13 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
                 .chain(std::iter::once(&weapons.primary))
             {
                 if mount.visible {
-                    let origin = mount.matrix.w_axis.truncate().into();
+                    let matrix = pose.map_or(mount.matrix, |m| mount.matrix_for(m));
+                    let origin = matrix.w_axis.truncate().into();
                     let light = ModelLighting::points(material.ambient, origin, sources);
                     self.request(
                         RigidGroup::Mounted,
                         Key::Weapon(mount.kind),
-                        mount.matrix,
+                        matrix,
                         light,
                         [1.; 4],
                     )?;
@@ -303,11 +305,17 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
         Ok(())
     }
 
-    fn player(&mut self, order: (u8, u16), p: &'a Player, track: Option<&Track>) -> Result<()> {
+    fn player(
+        &mut self,
+        order: (u8, u16),
+        p: &'a Player,
+        track: Option<&Track>,
+        pose: Option<&'a Model>,
+    ) -> Result<()> {
         self.character(
             order,
             self.world.display.archive(p.actor.model_resource),
-            &p.model,
+            (&p.model, pose),
             Some(p.actor.stage_position),
             Some(&p.weapons),
             track,
@@ -321,7 +329,11 @@ impl Actors {
         gpu: &mut Gpu,
         assets: &Assets<impl ReadAt>,
         world: &World,
-        (mesh, materials): (&mut Mesh, &mut Materials),
+        (mesh, materials, poses): (
+            &mut Mesh,
+            &mut Materials,
+            &super::super::interpolation::Poses,
+        ),
         (view, viewer, depth): (Projection, Vec3, f32),
         options: &super::Options,
     ) -> Result<()> {
@@ -334,9 +346,11 @@ impl Actors {
         });
         self.shadows.clear();
         if options.shadows {
-            world.draw_shadows(view, |operation, triangle| {
-                self.shadows.shadow(operation, triangle)
-            });
+            world.draw_shadows_with(
+                view,
+                |actor| poses.model(actor),
+                |operation, triangle| self.shadows.shadow(operation, triangle),
+            );
         }
         self.camouflage.clear();
         if self.cloth.is_empty() {
@@ -380,12 +394,14 @@ impl Actors {
         }
         let cast = world.story.as_ref().map(|s| &s.cast);
         for (order, actor) in world.skin_requests() {
+            let pose = poses.model(actor);
             match actor {
                 SkinActor::Player => {
                     drawing.player(
                         order,
                         &world.player,
                         cast.map(|c| &c.player).filter(|t| t.active),
+                        pose,
                     )?;
                 }
                 SkinActor::Member(index) => {
@@ -393,7 +409,7 @@ impl Actors {
                     drawing.character(
                         order,
                         actor.archive,
-                        &actor.model,
+                        (&actor.model, None),
                         None,
                         actor.weapons.as_ref(),
                         Some(&actor.track),
@@ -404,7 +420,7 @@ impl Actors {
                     drawing.character(
                         order,
                         tenchu_kurenai::objects::Spy::RESOURCE,
-                        model,
+                        (model, pose),
                         None,
                         None,
                         None,
@@ -412,29 +428,33 @@ impl Actors {
                 }
                 SkinActor::Animal(index) => {
                     let (slot, model) = world.animals.model(index).unwrap();
-                    drawing.character(order, slot, model, None, None, None)?;
+                    drawing.character(order, slot, (model, pose), None, None, None)?;
                 }
                 SkinActor::Partner => {
                     let p = world.partner.as_deref().unwrap();
                     drawing.character(
                         order,
                         p.archive(),
-                        &p.player.model,
+                        (&p.player.model, pose),
                         Some(p.player.actor.stage_position),
                         Some(&p.player.weapons),
                         None,
                     )?;
                 }
                 SkinActor::Enemy(slot) => {
-                    drawing.player(order, &world.roster.get(slot).unwrap().unit, None)?
+                    drawing.player(order, &world.roster.get(slot).unwrap().unit, None, pose)?
                 }
-                SkinActor::Semimaru => {
-                    drawing.player(order, &world.roster.semimaru.as_deref().unwrap().unit, None)?
-                }
+                SkinActor::Semimaru => drawing.player(
+                    order,
+                    &world.roster.semimaru.as_deref().unwrap().unit,
+                    None,
+                    pose,
+                )?,
             }
         }
         for item in world.item_models(view.eye, viewer) {
-            let origin = item.matrix.w_axis.truncate().to_array();
+            let matrix = poses.item(item);
+            let origin = matrix.w_axis.truncate().to_array();
             let light = environment
                 .material(false)
                 .item_lighting(origin, item.extra_light);
@@ -445,7 +465,7 @@ impl Actors {
                     RigidGroup::Item
                 },
                 Key::Item(item.slot, item.index),
-                item.matrix,
+                matrix,
                 light,
                 item.color,
             )?;

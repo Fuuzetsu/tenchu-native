@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fixed an episode 12 co-op crash when player two was holding the last
+  boss as the other two fell. The scene now waits for the grab to finish.
+
 - Kurenai’s **F1 → Water** controls add optional ripples, sky highlights
   and reflections from local lights. Each camera gets its own view.
 

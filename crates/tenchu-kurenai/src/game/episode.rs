@@ -204,7 +204,7 @@ impl Mission {
         match self.episode {
             2 => return self.eliminate(&player.actor, roster, show_hud),
             3 => return self.pursuit(&player.actor, partner, roster, data, scripted),
-            12 => return self.three_bosses(player, roster, data, stage.start),
+            12 => return self.three_bosses(player, partner, roster, data, stage.start),
             _ => (),
         }
         let c = &player.actor;

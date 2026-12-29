@@ -151,6 +151,7 @@ impl Mission {
     pub(super) fn three_bosses(
         &mut self,
         p: &mut Player,
+        partner: Option<&Character>,
         roster: &mut Roster,
         data: &Resources,
         start: Start,
@@ -182,6 +183,7 @@ impl Mission {
             if g.target(roster, 1)?.action_flags & 0x20 != 0
                 && g.target(roster, 2)?.action_flags & 0x20 != 0
                 && g.can_shift(&p.actor)
+                && partner.is_none_or(|c| g.can_shift(c))
             {
                 g.episode_step = if g.target(roster, 0)?.life < 0.1 {
                     10
@@ -213,6 +215,7 @@ impl Mission {
         }
         if (released || g.episode_step == 10)
             && g.cutscene_shift(&p.actor) == 1
+            && partner.is_none_or(|c| g.cutscene_shift(c) == 1)
             && g.target(roster, 0)?.action_flags & 0x20 != 0
         {
             g.fade.start(15, 0x20000000, 0);

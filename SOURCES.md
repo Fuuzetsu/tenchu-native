@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai three-boss scene (2026-12-30)
+
+Traced the supplied 8ba3a030 `src/game/{episode_events,battle_control}.c`
+through the model 31 sleep and alternate warp. Apply `CheckCutSceneShift`
+to each active co-op hero before disabling controls and fading. Keep
+the separate `Player_CutSceneShiftCheck` on the case 10 warp. A
+SLPS-25384 fixture sets the defeat flags on models 32 and 33 while
+each player in turn grabs 31. The grab finishes before hiding 31
+and the disc event releases the boss slots.
+
 ## Kurenai optional water reflections (2026-12-30)
 
 Verified SLPS-25384 SMP textures, alpha equations, animation flags,

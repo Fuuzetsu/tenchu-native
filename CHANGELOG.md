@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai's gallery respects the campaign's auto-save option.
+  Combat effects now light nearby character models.
+
 - Kurenai now projects character shadows onto the scene. F1 → Graphics
   can turn them off. F8 restores the original shadows.
 

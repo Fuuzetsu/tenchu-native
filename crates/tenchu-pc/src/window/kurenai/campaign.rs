@@ -364,7 +364,11 @@ impl Campaign {
             }
             Action::Save => {
                 if self.backup.is_none() {
-                    self.storage.write(&mut self.save)?;
+                    if matches!(self.process.page(), Some(Page::Gallery(_))) {
+                        self.storage.auto_save(&mut self.save, &self.tables)?;
+                    } else {
+                        self.storage.write(&mut self.save)?;
+                    }
                 }
             }
             Action::Narration(episode) => self.play_movie(Part::Narration(episode)),
@@ -792,6 +796,9 @@ mod tests {
         c.load_art()?;
         let page = c.process.page();
         assert!(matches!(page, Some(Page::Gallery(_))));
+        c.save.settings.auto_save = false;
+        c.action(Action::Save, 0)?;
+        assert!(!file.exists());
         let mut pads = [Port::default(), Port::default()];
         c.save.game.characters[1].selected_costume = 2;
         for (id, stock, archive) in [(0, -1, 8), (0, 0, 7), (13, 0, 2)] {

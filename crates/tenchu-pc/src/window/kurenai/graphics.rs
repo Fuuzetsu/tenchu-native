@@ -151,13 +151,21 @@ fn fade(frame: &mut Mesh, fade: &Fade) {
 
 impl Graphics {
     pub async fn new(adapter: &wgpu::Adapter, format: wgpu::TextureFormat) -> Result<Self> {
-        Ok(Self {
-            gpu: Gpu::new(adapter, format).await?,
+        Ok(Self::with_gpu(Gpu::new(adapter, format).await?))
+    }
+
+    pub fn benchmark(&self) -> Self {
+        Self::with_gpu(self.gpu.benchmark())
+    }
+
+    fn with_gpu(gpu: Gpu) -> Self {
+        Self {
+            gpu,
             options: Options::default(),
             wires: Default::default(),
             scene: Scene::Empty,
             frame: Mesh::default(),
-        })
+        }
     }
 
     pub fn movie(&mut self, sequence: &tenchu_kurenai::movie::Sequence, target: &wgpu::Texture) {

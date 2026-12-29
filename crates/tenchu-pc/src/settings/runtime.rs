@@ -1233,6 +1233,7 @@ impl Runtime {
                     | Edit::Coordinate(0..=2, _)
                     | Edit::Multiplayer
                     | Edit::Randomizer
+                    | Edit::Benchmark
                     | Edit::SeekRewind(_)
                     | Edit::ResumeRewind
                     | Edit::SelectRewind(_)

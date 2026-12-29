@@ -61,6 +61,13 @@ impl Panel {
     ) -> egui::FullOutput {
         let input = self.state.take_egui_input(window);
         self.context.run(input, |ctx| {
+            if session.benchmarks.active() {
+                session.benchmarks.show(ctx);
+                if !session.benchmarks.active() {
+                    session.reset_input();
+                }
+                return;
+            }
             if session.multiplayer.active() {
                 if let Some(event) = session
                     .multiplayer

@@ -47,6 +47,7 @@ impl Launcher {
 impl Session {
     pub(super) fn menu_active(&self) -> bool {
         self.panel.open
+            || self.benchmarks.active()
             || self.launcher.is_some()
             || self.multiplayer.active()
             || self.randomizer.open()
@@ -114,6 +115,13 @@ impl Session {
     }
 
     pub(super) fn key(&mut self, key: Key, pressed: bool) {
+        if self.benchmarks.active() {
+            if pressed && matches!(key, Key::Escape | Key::F1) {
+                self.benchmarks.dismiss();
+                self.reset_input();
+            }
+            return;
+        }
         if self.multiplayer.active() {
             if pressed && (key == Key::F1 || self.multiplayer.open && key == Key::Escape) {
                 self.multiplayer.open = !self.multiplayer.open;
@@ -456,6 +464,7 @@ impl Session {
             return Ok(());
         }
         match edit {
+            Edit::Benchmark => self.open_benchmarks()?,
             Edit::Randomizer | Edit::Change(Randomizer, _) => self.toggle_randomizer()?,
             Edit::Multiplayer | Edit::Campaign(_) if self.randomizer.active() => {
                 return Err(
@@ -625,13 +634,25 @@ impl Session {
 
     pub(super) fn options(&self) -> super::super::graphics::Options {
         let s = self.settings.rendering();
-        let g = &s.graphics;
         let camera = self.debug.camera.or(self.debug.follow_camera);
+        let mut options = Self::render_options(&s, camera);
+        options.network_view = self.network_view();
+        options.collision_only = self.debug.collision_only && !self.debug.photo_mode;
+        options.hud &= !self.debug.photo_mode;
+        options.curtains &= !self.debug.photo_mode;
+        options
+    }
+
+    pub(super) fn render_options(
+        s: &settings::Settings,
+        camera: Option<Camera>,
+    ) -> super::super::graphics::Options {
+        let g = &s.graphics;
         super::super::graphics::Options {
-            network_view: self.network_view(),
-            collision_only: self.debug.collision_only && !self.debug.photo_mode,
-            hud: s.show_hud && !self.debug.photo_mode,
-            curtains: !g.hide_cinematic_bars && !self.debug.photo_mode,
+            network_view: None,
+            collision_only: false,
+            hud: s.show_hud,
+            curtains: !g.hide_cinematic_bars,
             fog: g.fog.then_some(f32::from(g.fog_distance) / 100.),
             exposure: f32::from(g.exposure) / 100.,
             textures: g.textures,

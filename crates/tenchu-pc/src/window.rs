@@ -1174,7 +1174,7 @@ impl ApplicationHandler for Application {
                         .benchmarks
                         .run
                         .as_ref()
-                        .is_some_and(|r| r.target.is_none())
+                        .is_some_and(|r| r.target().is_none())
                     && let Err(error) =
                         self.finish_benchmark(Some("Cancelled: window lost focus".into()))
                 {
@@ -1806,7 +1806,7 @@ impl ApplicationHandler for Application {
                     }
                     view.renderer.profiling = profile;
                     #[cfg(not(target_arch = "wasm32"))]
-                    let target = self.benchmarks.run.as_ref().and_then(|r| r.target.as_ref());
+                    let target = self.benchmarks.run.as_ref().and_then(|r| r.target());
                     #[cfg(not(target_arch = "wasm32"))]
                     let drawn = if let Some(target) = target {
                         view.benchmark_draw(target, &self.campaign.game, &self.debug)

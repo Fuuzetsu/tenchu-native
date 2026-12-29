@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai supports desktop benchmarks from F1 and the command line.
+  Compare four mission scenes with CPU timings and GPU measurements
+  on compatible adapters, or test shadow settings with Auto-optimise.
+
 - Kurenai stages and Playhouse scenes now show the original rain,
   lightning and falling leaves. Weather also affects combat timing
   through the game’s shared random sequence.

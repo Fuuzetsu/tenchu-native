@@ -1,4 +1,8 @@
 //! Native window and 60 Hz pad sampling for Kurenai.
+#[path = "benchmark.rs"]
+mod benchmark;
+#[cfg(not(target_os = "android"))]
+pub(crate) use benchmark::command as benchmark_command;
 #[path = "history.rs"]
 mod history;
 #[path = "inspection.rs"]
@@ -45,6 +49,7 @@ use winit::{
 
 struct Session {
     campaign: Campaign,
+    benchmarks: benchmark::Benchmarks,
     rewind: crate::window::rewind::native::Rewind<Session>,
     control: bool,
     multiplayer: crate::window::multiplayer::Multiplayer,
@@ -106,6 +111,7 @@ impl Session {
     ) -> Self {
         Self {
             campaign,
+            benchmarks: Default::default(),
             rewind: Default::default(),
             control: false,
             multiplayer: Default::default(),
@@ -173,6 +179,9 @@ impl Session {
     }
 
     fn advance(&mut self) -> Result<()> {
+        if self.benchmarks.active() {
+            return Ok(());
+        }
         let now = Instant::now();
         let elapsed = now.duration_since(self.last);
         self.last = now;
@@ -344,6 +353,7 @@ struct View {
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
     graphics: Graphics,
+    adapter: wgpu::AdapterInfo,
     caption: String,
     panel: panel::Panel,
     fullscreen: bool,
@@ -357,11 +367,7 @@ impl View {
                 .create_window(
                     crate::app_icon::window_attributes()
                         .with_title(&caption)
-                        .with_inner_size(if session.campaign.coop {
-                            winit::dpi::LogicalSize::new(1280., 480.)
-                        } else {
-                            winit::dpi::LogicalSize::new(1024., 768.)
-                        })
+                        .with_inner_size(session.window_size())
                         .with_fullscreen(
                             session
                                 .settings
@@ -411,6 +417,7 @@ impl View {
             surface,
             config,
             graphics,
+            adapter: adapter.get_info(),
             panel,
             fullscreen: session.settings.fullscreen,
             caption,
@@ -426,6 +433,9 @@ impl View {
     }
 
     fn present(&mut self, session: &mut Session) -> Result<()> {
+        if session.benchmarks.running() {
+            return self.benchmark(session);
+        }
         session.advance()?;
         let caption = session.caption();
         if caption != self.caption {
@@ -508,6 +518,7 @@ impl ApplicationHandler for Application {
         }
     }
     fn suspended(&mut self, _: &ActiveEventLoop) {
+        self.session.benchmarks.interrupt("Cancelled on suspension");
         self.view = None;
         self.session.reset_input();
     }
@@ -520,7 +531,8 @@ impl ApplicationHandler for Application {
         }
         let session = &mut self.session;
         let size = [view.config.width, view.config.height];
-        if let WindowEvent::Touch(t) = &event
+        if !session.benchmarks.active()
+            && let WindowEvent::Touch(t) = &event
             && (view.panel.touch(session, t)
                 || (t.phase == winit::event::TouchPhase::Started
                     && session.pointer(size, [t.location.x as f32, t.location.y as f32])))
@@ -530,7 +542,12 @@ impl ApplicationHandler for Application {
         view.panel.event(&view.window, &event);
         let result = match event {
             WindowEvent::RedrawRequested => view.present(session),
-            WindowEvent::Resized(_) => {
+            WindowEvent::Resized(new) => {
+                if size != [new.width, new.height] {
+                    session
+                        .benchmarks
+                        .interrupt("Cancelled because the window size changed");
+                }
                 view.resize();
                 Ok(())
             }
@@ -541,6 +558,9 @@ impl ApplicationHandler for Application {
             WindowEvent::Focused(focus) => {
                 session.focused = focus;
                 if !focus {
+                    session
+                        .benchmarks
+                        .interrupt("Cancelled because the window lost focus");
                     session.control = false;
                 }
                 session.reset_input();
@@ -593,6 +613,8 @@ impl ApplicationHandler for Application {
         };
         if let Err(e) = result {
             self.error = Some(e);
+            events.exit();
+        } else if session.benchmarks.exit {
             events.exit();
         }
     }

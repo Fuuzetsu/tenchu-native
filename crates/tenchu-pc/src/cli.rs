@@ -137,7 +137,7 @@ fn run() -> Result<()> {
     if args[0] == "benchmark" {
         if args.len() < 2 || args[1] == "--help" {
             println!(
-                "tenchu-native benchmark DISC [--preset NAME | --auto 30|60|120] [--size WIDTHxHEIGHT] [--seconds 2..120] [--output REPORT.json] [--offscreen]\nUses native T2 scenes for a Japanese T2 disc, or T1 scenes for Gaisen. Runs fixed scenes through the live renderer, excludes loading and 60 warm-up frames per scene, reports CPU/GPU distributions, and exits. The default uses your current graphics. --auto measures Ultra at --seconds (default 8), screens any needed adjustments for 2 seconds per scene, then validates selected changes at full duration. Keep the window focused; Esc cancels. No preferences or saves are written. --offscreen excludes window presentation and waits for each GPU frame; use it for profiling on a virtual display, not as a prediction of interactive FPS."
+                "tenchu-native benchmark DISC [--preset NAME | --auto 30|60|120] [--size WIDTHxHEIGHT] [--seconds 2..120] [--output REPORT.json] [--offscreen]\nSelects native scenes for Japanese Kurenai, Tenchu 2 or Gaisen discs. Runs fixed scenes through the live renderer, excludes loading and 60 warm-up frames per scene, reports CPU/GPU distributions, and exits. The default uses your current graphics. --auto measures Ultra at --seconds (default 8), screens any needed adjustments for 2 seconds per scene, then validates selected changes at full duration. Keep the window focused; Esc cancels. No preferences or saves are written. --offscreen excludes window presentation and waits for each GPU frame; use it for profiling on a virtual display, not as a prediction of interactive FPS."
             );
             return Ok(());
         }
@@ -198,6 +198,13 @@ fn run() -> Result<()> {
             return Err("Choose --auto or --preset, not both".into());
         }
         let disc = source::open_disc(args[1].as_ref())?;
+        #[cfg(not(target_os = "android"))]
+        if disc.find("SLPS_253.84").is_ok() {
+            return window::kurenai::benchmark_command(
+                tenchu_kurenai::Assets::open(disc)?,
+                benchmark,
+            );
+        }
         #[cfg(not(target_os = "android"))]
         if tenchu_assets::tenchu2::Edition::detect(&disc)
             == Ok(tenchu_assets::tenchu2::Edition::Japan)

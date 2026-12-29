@@ -344,7 +344,7 @@ fn show_on_screen(
                     if menu.page == Page::General {
                         crate::online::ui::update_settings(ui, settings.check_for_updates, &mut edits);
                         ui.horizontal_wrapped(|ui| {
-                            if runtime!=Runtime::Kurenai {action_button(ui, "Benchmarks…", Edit::Benchmark, runtime, &mut edits);}
+                            action_button(ui, "Benchmarks…", Edit::Benchmark, runtime, &mut edits);
                             action_button(ui, "Presets / save as…", Edit::PresetLibrary, runtime, &mut edits);
                             action_button(ui, "Controls…", Edit::Controls, runtime, &mut edits);
                             action_button(ui, "Network multiplayer…", Edit::Multiplayer, runtime, &mut edits);

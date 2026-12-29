@@ -2,6 +2,8 @@ mod campaign;
 mod graphics;
 mod live;
 pub(super) use live::Application;
+#[cfg(not(target_os = "android"))]
+pub(crate) use live::benchmark_command;
 
 #[derive(Default, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Players {

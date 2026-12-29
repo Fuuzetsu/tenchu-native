@@ -98,6 +98,21 @@ impl Campaign {
         Self::with_disc(Rc::new(assets), storage, quick, coop)
     }
 
+    pub(super) fn benchmark(&self, episode: u8, layout: u8) -> Result<Self> {
+        let mut game = Self::with_disc(Rc::clone(&self.assets), Storage::volatile(), None, false)?;
+        game.launch(
+            Request {
+                mode: GameMode::Direct,
+                episode,
+                layout,
+                hero: hero(episode)?,
+                ..Default::default()
+            },
+            false,
+        )?;
+        Ok(game)
+    }
+
     pub(super) fn for_network(&self, request: Request) -> Result<Self> {
         let mut room = Self::with_disc(Rc::clone(&self.assets), Storage::volatile(), None, true)?;
         room.launch(request, true)?;

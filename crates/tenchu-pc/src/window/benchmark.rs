@@ -40,6 +40,8 @@ pub(crate) struct Benchmarks<S = Saved> {
     pub report: Option<Report>,
     pub open: bool,
     pub description: &'static str,
+    pub optimisation: &'static str,
+    pub gpu_note: &'static str,
     target_fps: u16,
 }
 
@@ -53,8 +55,14 @@ pub(crate) struct Saved {
     recording: Option<Recorder<BufWriter<File>>>,
 }
 
+struct Target {
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+    texture: wgpu::Texture,
+    view: wgpu::TextureView,
+}
+
 pub(crate) struct Run<S = Saved> {
-    pub target: Option<wgpu::TextureView>,
+    target: Option<Target>,
     saved: S,
     options: Options,
     pub settings: Settings,
@@ -147,6 +155,7 @@ struct Samples {
     gpu: Vec<[f32; 4]>,
     scene: Vec<[f32; SCENE_COUNT]>,
     gpu_serial: u64,
+    combined_gpu: bool,
 }
 
 impl Samples {
@@ -199,7 +208,11 @@ impl<S> Run<S> {
             tuning::Tuner::label,
         );
         let Samples {
-            cpu, gpu, scene, ..
+            cpu,
+            gpu,
+            scene,
+            combined_gpu,
+            ..
         } = &mut self.samples;
         if cpu.is_empty() {
             return false;
@@ -223,7 +236,13 @@ impl<S> Run<S> {
             submit: Distribution::new(cpu.iter().map(|f| f.draw.submit)),
             present_wait: Distribution::new(cpu.iter().map(|f| f.draw.wait)),
             gpu: Distribution::new(gpu.iter().map(|p| p.iter().sum())),
-            gpu_passes: std::array::from_fn(|i| Distribution::new(gpu.iter().map(|p| p[i]))),
+            gpu_passes: std::array::from_fn(|i| {
+                if *combined_gpu && i != 1 {
+                    Distribution::default()
+                } else {
+                    Distribution::new(gpu.iter().map(|p| p[i]))
+                }
+            }),
             gpu_scene: std::array::from_fn(|i| Distribution::new(scene.iter().map(|p| p[i]))),
         });
         cpu.clear();
@@ -391,22 +410,25 @@ impl<S> Run<S> {
         };
         Self {
             target: options.offscreen.then(|| {
-                device
-                    .create_texture(&wgpu::TextureDescriptor {
-                        label: Some("Benchmark target"),
-                        size: wgpu::Extent3d {
-                            width: size[0],
-                            height: size[1],
-                            depth_or_array_layers: 1,
-                        },
-                        mip_level_count: 1,
-                        sample_count: 1,
-                        dimension: wgpu::TextureDimension::D2,
-                        format,
-                        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-                        view_formats: &[],
-                    })
-                    .create_view(&Default::default())
+                let texture = device.create_texture(&wgpu::TextureDescriptor {
+                    label: Some("Benchmark target"),
+                    size: wgpu::Extent3d {
+                        width: size[0],
+                        height: size[1],
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format,
+                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                    view_formats: &[],
+                });
+                Target {
+                    view: texture.create_view(&Default::default()),
+                    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+                    texture,
+                }
             }),
             tuner: options.auto_target.map(|fps| {
                 tuning::Tuner::new(
@@ -432,9 +454,26 @@ impl<S> Run<S> {
         }
     }
 
+    pub fn target(&self) -> Option<&wgpu::TextureView> {
+        self.target.as_ref().map(|target| &target.view)
+    }
+
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+    pub fn target_texture(&self) -> Option<&wgpu::Texture> {
+        self.target.as_ref().map(|target| &target.texture)
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     pub fn offscreen(&self) -> bool {
         self.options.offscreen
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn kurenai(&mut self) {
+        self.samples.combined_gpu = true;
+        if let Some(tuner) = &mut self.tuner {
+            tuner.kurenai = true;
+        }
     }
 
     pub fn frames(&self) -> u64 {
@@ -479,6 +518,8 @@ impl<S> Benchmarks<S> {
             run: None,
             report: None,
             open: false,
+            optimisation: "Automatic optimisation measures Ultra first. If needed, it screens individual adjustments using short paths through every scene, then validates the selection with longer measurements. Up to 22 configurations; unhelpful changes are reverted. Artwork, weather and gameplay settings are kept.",
+            gpu_note: "GPU passes: shadows, scene, post-processing, HUD. Browser frame rate may be limited by the display; missing GPU timestamps do not mean zero cost.",
             description: "Run fixed camera paths through lights, architecture, vegetation and water.",
         }
     }
@@ -531,7 +572,7 @@ impl<S> Benchmarks<S> {
                         self.pending = Some(Options { auto_target: Some(self.target_fps), seconds: 5, ..Default::default() });
                     }
                 });
-                ui.weak("Automatic optimisation measures Ultra first. If needed, it screens individual adjustments using short paths through every scene, then validates the selection with longer measurements. Up to 22 configurations; unhelpful changes are reverted. Artwork, weather and gameplay settings are kept.");
+                ui.weak(self.optimisation);
                 if let Some(report) = &self.report {
                     ui.separator();
                     ui.label(format!("{} · {} · {} × {}", report.adapter, report.backend, report.size[0], report.size[1]));
@@ -560,7 +601,7 @@ impl<S> Benchmarks<S> {
                             ui.end_row();
                         }
                     }); });
-                    ui.weak("GPU passes: shadows, scene, post-processing, HUD. Browser frame rate may be limited by the display; missing GPU timestamps do not mean zero cost.");
+                    ui.weak(self.gpu_note);
                 }
             });
         }

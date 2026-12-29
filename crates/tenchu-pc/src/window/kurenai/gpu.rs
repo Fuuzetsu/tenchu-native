@@ -145,7 +145,13 @@ struct Targets {
     reduced: [Option<ImageTarget>; 3],
 }
 
+pub(crate) struct Profile {
+    pub timer: Option<crate::renderer::timing::Timer>,
+    pub submit_ms: f32,
+}
+
 pub(crate) struct Gpu {
+    pub profile: Option<Profile>,
     pub device: w::Device,
     pub queue: w::Queue,
     pub format: w::TextureFormat,
@@ -163,6 +169,7 @@ impl Gpu {
             .request_device(
                 &w::DeviceDescriptor {
                     label: Some("Kurenai"),
+                    required_features: adapter.features() & crate::renderer::timing::FEATURES,
                     required_limits: w::Limits::downlevel_defaults()
                         .using_resolution(adapter.limits()),
                     ..Default::default()
@@ -377,6 +384,7 @@ impl Gpu {
             })
         });
         let mut gpu = Self {
+            profile: None,
             device,
             queue,
             format,
@@ -392,6 +400,27 @@ impl Gpu {
             rgba: vec![255; 4],
         }]);
         Ok(gpu)
+    }
+
+    /// Reuse the compiled pipelines and their camera binding. Each draw
+    /// writes its own uniforms before submitting, and the two scenes never
+    /// draw concurrently. Scene textures and frame history stay independent.
+    pub(super) fn benchmark(&self) -> Self {
+        Self {
+            profile: Some(Profile {
+                timer: crate::renderer::timing::Timer::whole_frame(&self.device, &self.queue),
+                submit_ms: 0.,
+            }),
+            device: self.device.clone(),
+            queue: self.queue.clone(),
+            format: self.format,
+            camera: self.camera.clone(),
+            global: self.global.clone(),
+            images: self.images.clone(),
+            textures: vec![self.textures[0].clone()],
+            pipelines: self.pipelines.clone(),
+            targets: None,
+        }
     }
 
     pub fn release_scene(&mut self) {
@@ -661,6 +690,7 @@ impl Gpu {
         foreground: impl FnOnce(&Self, &mut w::RenderPass<'_>, T),
         overlay: impl FnOnce(&Self, &mut w::RenderPass<'_>),
     ) {
+        let start = self.profile.as_ref().map(|_| std::time::Instant::now());
         let size = frame.target.size();
         if self
             .targets
@@ -740,6 +770,9 @@ impl Gpu {
         self.queue
             .write_buffer(&self.camera, 0, bytemuck::cast_slice(frame.view));
         let mut encoder = self.device.create_command_encoder(&Default::default());
+        if let Some(timer) = self.profile.as_mut().and_then(|p| p.timer.as_mut()) {
+            timer.begin(&self.device, &mut encoder);
+        }
         let output = frame.target.create_view(&Default::default());
         let screen = targets.screen.as_ref().filter(|_| filtered);
         let color = screen.map_or(&output, |s| &s.view);
@@ -891,7 +924,16 @@ impl Gpu {
         }
         overlay(self, &mut pass);
         drop(pass);
+        if let Some(timer) = self.profile.as_ref().and_then(|p| p.timer.as_ref()) {
+            timer.resolve(&mut encoder);
+        }
         self.queue.submit([encoder.finish()]);
+        if let (Some(profile), Some(start)) = (&mut self.profile, start) {
+            if let Some(timer) = &mut profile.timer {
+                timer.submitted();
+            }
+            profile.submit_ms = start.elapsed().as_secs_f32() * 1000.;
+        }
     }
 
     pub(super) fn batch(&self, pass: &mut w::RenderPass<'_>, mesh: &Mesh, range: Range<usize>) {

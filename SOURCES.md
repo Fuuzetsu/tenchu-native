@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai benchmarks (2026-12-30)
+
+The desktop benchmark reuses Tenchu Native’s Gaisen, T2 and RFD benchmark
+controls, reports and measured selection logic. Each workload uses the
+existing Kurenai direct mission, mixer and GPU renderer with Japanese
+disc data. The four camera paths and fixed timer input are reproducible
+host profiling choices. They do not represent captured player inputs or
+original console performance.
+
 ## Kurenai weather (2026-12-30)
 
 tenchu-kurenai-decomp 8ba3a03 src/game/direct.c step 100 and

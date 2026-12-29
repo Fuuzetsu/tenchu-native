@@ -95,6 +95,12 @@ not overwrite campaign saves.
 | F11, F12 | Save or load the selected state slot |
 | Ctrl+F12 | Start or stop rewind preview |
 
+Choose **F1 → General → Benchmarks…** to [measure four Kurenai
+scenes](performance.md#kurenai-on-the-japanese-ps2-disc). The offline
+campaign or seeded run stays paused. Esc cancels a measurement.
+**Auto-optimise graphics** tests the visual preset and character shadows
+for a selected frame-rate target.
+
 Open **F1 → Experiment** for local practice. **God mode** prevents
 ordinary damage to both players and keeps hit reactions. Item costs,
 falls into the void and scripted deaths still apply. **Never noticed**

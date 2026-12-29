@@ -15,6 +15,7 @@ enum Change {
     LocalLights(u16),
     Characters(u16),
     HeroModels,
+    ActorShadows,
     Foliage(u16),
 }
 
@@ -62,6 +63,7 @@ impl Change {
                 format!("Character detail: {}", ["Original", "Refined"][n as usize])
             }
             Self::HeroModels => "High-detail heroes off".into(),
+            Self::ActorShadows => "Character shadows off".into(),
             Self::Foliage(0) => "Foliage: Original".into(),
             Self::Foliage(_) => "Foliage: Botanical".into(),
         }
@@ -90,6 +92,7 @@ impl Change {
             Self::LocalLights(n) => g.lighting.count = g.lighting.count.min(n),
             Self::Characters(n) => g.models.characters = g.models.characters.min(n),
             Self::HeroModels => g.models.heroes = false,
+            Self::ActorShadows => g.lighting.shadows = false,
             Self::Foliage(n) => g.models.foliage = g.models.foliage.min(n),
         }
         *g != previous
@@ -159,6 +162,7 @@ struct Selection {
 }
 
 pub(super) struct Tuner {
+    pub kurenai: bool,
     fps: u16,
     offscreen: bool,
     sample_counts: Vec<u32>,
@@ -174,6 +178,7 @@ pub(super) struct Tuner {
 impl Tuner {
     pub fn new(fps: u16, offscreen: bool, sample_counts: Vec<u32>, screening: bool) -> Self {
         Self {
+            kurenai: false,
             fps,
             offscreen,
             sample_counts,
@@ -198,7 +203,11 @@ impl Tuner {
                     "{} {} / {} · {}",
                     if self.screening { "Screening" } else { "Trial" },
                     self.tried.len() + 1,
-                    GPU.len() + CPU.len() + 1,
+                    if self.kurenai {
+                        2
+                    } else {
+                        GPU.len() + CPU.len() + 1
+                    },
                     change.label()
                 )
             },
@@ -278,7 +287,10 @@ impl Tuner {
             return self.validate_selection();
         }
         let cpu_first = best.assessment.cpu > best.assessment.gpu;
-        let (first, second) = if cpu_first {
+        let (first, second) = if self.kurenai {
+            // Kurenai builds shadow volumes on the CPU and rasterizes them on the GPU.
+            (&[Change::ActorShadows][..], &[][..])
+        } else if cpu_first {
             (
                 CPU,
                 if best.assessment.gpu > 0.0 || !best.assessment.gpu_measured {
@@ -335,7 +347,11 @@ impl Tuner {
         } else if self.offscreen {
             note.push_str(" Offscreen selection uses CPU/GPU work, not serialized frame intervals; confirm interactive frame pacing in the game.");
         }
-        note.push_str(" Artwork, weather, hair/cloth, interpolation, modern water and gameplay are preserved. Re-run after changing resolution, artwork or hardware.");
+        if self.kurenai {
+            note.push_str(" Kurenai only tests reducing character shadows. Repeat after changing resolution or hardware.");
+        } else {
+            note.push_str(" Artwork, weather, hair/cloth, interpolation, modern water and gameplay are preserved. Re-run after changing resolution, artwork or hardware.");
+        }
         note
     }
 }
@@ -372,6 +388,20 @@ mod tests {
 
     fn ultra() -> Graphics {
         starting_settings(&Settings::default()).graphics
+    }
+
+    #[test]
+    fn kurenai_limits_auto_to_shadow_volumes_and_reverts_an_unhelpful_trial() {
+        let mut tuner = Tuner::new(60, false, vec![1], true);
+        tuner.kurenai = true;
+        let mut graphics = ultra();
+        let mut reduced = graphics.clone();
+        reduced.lighting.shadows = false;
+        assert!(tuner.advance(&mut graphics, &scenes(23., Some(10.), 26.), 0));
+        assert_eq!(graphics, reduced);
+        assert!(!tuner.advance(&mut graphics, &scenes(24., Some(10.), 26.), 4));
+        assert_eq!(graphics, ultra());
+        assert_eq!(tuner.selected_trial(), 0);
     }
 
     #[test]
@@ -583,6 +613,7 @@ mod tests {
         );
         let trials = report["trials"].as_array().unwrap();
         let measured = report["scenes"].as_array().unwrap();
+        tuner.kurenai = measured[0]["id"].as_str().unwrap().starts_with("kurenai-");
         for (index, trial) in trials.iter().enumerate() {
             let first = trial["first_scene"].as_u64().unwrap() as usize;
             let count = trial["scene_count"].as_u64().unwrap() as usize;

@@ -808,20 +808,18 @@ impl Campaign {
                     pad: self.save.settings.controls(),
                     ..Default::default()
                 };
-                pause = audio::PauseState::sample(&run.world);
-                run.world.mission.game.music_busy = self.audio.music_busy();
-                if run.world.partner.is_some() {
-                    run.world.tick_coop([port, second], [control; 2], timer)?;
-                } else {
-                    run.world.tick(port, control, timer)?;
-                }
+                pause = self.audio.tick_world(
+                    &self.assets,
+                    &mut run.world,
+                    [port, second],
+                    [control; 2],
+                    timer,
+                )?;
                 if run.world.phase() == tenchu_kurenai::world::Phase::Running {
                     run.loading = None;
                 } else if let Some(loading) = &mut run.loading {
                     loading.tick(true);
                 }
-                self.audio
-                    .world_tasks(&self.assets, &mut run.world, pause, timer)?;
                 let m = &run.world.mission;
                 m.actuate([port, second], self.save.settings.vibration);
                 paused = m.game.paused;

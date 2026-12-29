@@ -857,18 +857,13 @@ pub(crate) fn render(
             ..Default::default()
         };
         let mut timer = || 7;
-        let pause = tenchu_kurenai::audio::PauseState::sample(&world);
-        world.mission.game.music_busy = audio.music_busy();
-        if coop {
-            world.tick_coop(
-                [&Default::default(), &Default::default()],
-                [control; 2],
-                &mut timer,
-            )?;
-        } else {
-            world.tick(&Default::default(), control, &mut timer)?;
-        }
-        audio.world_tasks(&assets, &mut world, pause, &mut timer)?;
+        let pause = audio.tick_world(
+            &assets,
+            &mut world,
+            [&Default::default(), &Default::default()],
+            [control; 2],
+            &mut timer,
+        )?;
         audio.tick_after_tasks(&assets, pause, world.mission.game.paused)?;
     }
     let mut graphics = pollster::block_on(async {

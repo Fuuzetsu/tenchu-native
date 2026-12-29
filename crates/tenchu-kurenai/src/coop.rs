@@ -239,7 +239,7 @@ impl World {
         if self.partner.is_none() {
             return Err("Kurenai co-op has no second player".into());
         }
-        self.tick_shared(ports, controls, timer)
+        self.tick_shared(ports, controls, timer, None)
     }
 }
 

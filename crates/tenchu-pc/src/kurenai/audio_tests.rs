@@ -576,3 +576,119 @@ fn kurenai_disc_concealment_audio() {
     assert!(heard);
     assert!(!audio.voice_in_use(1));
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_priority_of_actor_stealth_and_display_sounds() -> tenchu_assets::Result<()> {
+    use tenchu_assets::kurenai::player::Hero;
+    use tenchu_kurenai::{
+        audio::{Audio, Event},
+        game::Request,
+        input::Port,
+        items::Rack,
+        mission::{GameMode, Mission},
+        player::Control,
+        world::World,
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut mission = Mission::new(0, 1);
+    mission.mode = GameMode::Direct;
+    let mut world = World::load(
+        &assets,
+        Hero::Ayame,
+        0,
+        mission,
+        0,
+        &Rack::from_save([-1; 100]),
+    )?;
+    let port = Port::default();
+    for _ in 0..5 {
+        world.tick(&port, Control::default(), &mut || 7)?;
+    }
+    // Concealment expires in the player task, claiming voice 1. The
+    // assassination cue plays immediately on voice 2 at priority 20000,
+    // before ProLogicInit keys voice 1 at priority 32000.
+    world.player.actor.status |= 8;
+    world.player.actor.status_time = 0;
+    world.mission.stealth_effects = 1;
+    let mut audio = Audio::load(&assets)?;
+    audio.begin_world(&assets, &world)?;
+    let pause = audio.tick_world(
+        &assets,
+        &mut world,
+        [&port; 2],
+        [Control::default(); 2],
+        &mut || 7,
+    )?;
+    assert_eq!(actor_sounds(&world.mission, world.player.actor.id), [62]);
+    assert!(
+        world
+            .mission
+            .game
+            .requests
+            .contains(&Request::Audio(Event::Sound(20)))
+    );
+    audio.tick_after_tasks(&assets, pause, false)?;
+    // The Japanese bank gives 9492 samples to cue 62 and 13636 to cue
+    // 20. At tick 62 the former has ended even at its lowest pitch.
+    for _ in 1..62 {
+        audio.tick(&assets, false)?;
+    }
+    assert!(!audio.voice_in_use(1));
+    assert!(audio.voice_in_use(2));
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_prologic_pitch_precedes_weapon_highlights() -> tenchu_assets::Result<()> {
+    use tenchu_assets::kurenai::player::Hero;
+    use tenchu_kurenai::{
+        audio::Audio,
+        input::Port,
+        items::Rack,
+        mission::{GameMode, Mission},
+        player::Control,
+        world::World,
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let sample = |play| -> tenchu_assets::Result<_> {
+        let mut mission = Mission::new(0, 1);
+        mission.mode = GameMode::Direct;
+        let mut world = World::load(
+            &assets,
+            Hero::Rin,
+            0,
+            mission,
+            0,
+            &Rack::from_save([-1; 100]),
+        )?;
+        let mut audio = Audio::load(&assets)?;
+        audio.begin_world(&assets, &world)?;
+        if play {
+            audio.position(1, world.player.actor.position);
+        }
+        let mut draws = 0usize;
+        audio.tick_world(
+            &assets,
+            &mut world,
+            [&Port::default(); 2],
+            [Control::default(); 2],
+            &mut || {
+                draws += 1;
+                83
+            },
+        )?;
+        Ok((draws, world.display.highlight))
+    };
+    let (draws, quiet) = sample(false)?;
+    let (other, audible) = sample(true)?;
+    // The last task adds one pitch draw immediately before the four
+    // modelListDisplay samples, shifting all four tint components.
+    assert_eq!(other, draws + 1);
+    assert_eq!(audible[..3], quiet[1..]);
+    assert_ne!(audible, quiet);
+    Ok(())
+}

@@ -190,6 +190,7 @@ impl World {
             [port, &Port::default()],
             [control, Control::default()],
             timer,
+            None,
         )
     }
 
@@ -204,6 +205,7 @@ impl World {
         [port, second_port]: [&Port; 2],
         [mut control, second_control]: [Control; 2],
         timer: &mut impl FnMut() -> u16,
+        mut sound: Option<&mut dyn crate::audio::SoundTasks>,
     ) -> Result<()> {
         let views = self.request_views();
         self.sample_sound_view();
@@ -256,6 +258,9 @@ impl World {
                 }
                 m.tick_exit(player, partner.as_deref_mut(), camera, rack.as_mut())?;
                 if m.game.players_removed() {
+                    if let Some(sound) = sound {
+                        sound.finish(self, timer)?;
+                    }
                     self.finish_display(views, timer);
                     return Ok(());
                 }
@@ -505,6 +510,9 @@ impl World {
                 )?;
                 *show_hud = tutorial.show_hud();
             }
+            if let Some(sound) = &mut sound {
+                sound.issue(m, timer)?;
+            }
             m.game.record_position(stage, player);
             // The lead can already be standing on the continue point.
             let resumed = continues != m.score.continues;
@@ -666,6 +674,11 @@ impl World {
                 }
             }
             if !m.game.event_active {
+                // Actor and item requests claim voices before the priority
+                // 20000 assassination and 23002 cut-in cues.
+                if let Some(sound) = &mut sound {
+                    sound.issue(m, timer)?;
+                }
                 m.tick_assassinations();
                 if let Some(p) = partner.as_deref_mut() {
                     p.selected(m, |_, m| m.tick_assassinations());
@@ -713,6 +726,9 @@ impl World {
                     p.stealth
                         .tick_cuts(&mut m.game, second_port, second_control.pad.mapping);
                 }
+                if let Some(sound) = &mut sound {
+                    sound.issue(m, timer)?;
+                }
                 m.stealth.tick_front(data, &mut m.random, timer);
                 if let Some(p) = partner.as_deref_mut() {
                     p.stealth.tick_front(&p.data, &mut m.random, timer);
@@ -734,6 +750,9 @@ impl World {
             p.hud.queue(m, roster);
         }
         self.tick_maps();
+        if let Some(sound) = sound {
+            sound.finish(self, timer)?;
+        }
         self.finish_display(views, timer);
         Ok(())
     }

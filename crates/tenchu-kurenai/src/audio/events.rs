@@ -1,12 +1,12 @@
 //! Game-task event delivery. World clears requests and hit events at the
 //! start of the next tick, so other consumers can still observe them.
-use super::{Audio, Event, Music, ambient::Ambient, spatial::Listener};
+use super::{Audio, Event, Music, PauseState, ambient::Ambient, spatial::Listener};
 use crate::{
     Assets,
     cutscene::stage_sounds,
     game::{GameControl, Request},
     menu,
-    mission::HitEvent,
+    mission::{HitEvent, Mission},
     results,
     world::{Phase, World},
 };
@@ -149,15 +149,32 @@ impl Audio {
             .request(&mut self.effects, id, point, None, false);
     }
 
-    /// Call after World::tick and before Audio::tick. Scene commands,
-    /// gameplay requests and positional sounds all use this mission's RNG.
+    /// Run gameplay with the sound tasks in the retail dispatch order.
+    /// Pass the returned pause sample to tick_after_tasks for the IOP clock.
+    pub fn tick_world(
+        &mut self,
+        assets: &Assets<impl ReadAt>,
+        world: &mut World,
+        ports: [&crate::input::Port; 2],
+        controls: [crate::player::Control; 2],
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<PauseState> {
+        let pause = PauseState::sample(world);
+        world.mission.game.music_busy = self.music_busy();
+        let mut tasks = Dispatch::new(self, assets, world, pause);
+        world.tick_shared(ports, controls, timer, Some(&mut tasks))?;
+        Ok(pause)
+    }
+
+    /// Dispatch an already assembled request list, e.g. from a scene or
+    /// an isolated state fixture. For live play use tick_world instead.
     pub fn world(
         &mut self,
         assets: &Assets<impl ReadAt>,
         world: &mut World,
         timer: &mut dyn FnMut() -> u16,
     ) -> Result<()> {
-        let pause = super::PauseState::sample(world);
+        let pause = PauseState::sample(world);
         self.world_tasks(assets, world, pause, timer)
     }
 
@@ -165,15 +182,131 @@ impl Audio {
         &mut self,
         assets: &Assets<impl ReadAt>,
         world: &mut World,
-        pause: super::PauseState,
+        pause: PauseState,
         timer: &mut dyn FnMut() -> u16,
     ) -> Result<()> {
+        Dispatch::new(self, assets, world, pause).finish(world, timer)
+    }
+}
+
+pub(crate) trait SoundTasks {
+    fn issue(&mut self, mission: &mut Mission, timer: &mut dyn FnMut() -> u16) -> Result<()>;
+    fn finish(&mut self, world: &mut World, timer: &mut dyn FnMut() -> u16) -> Result<()>;
+}
+
+// Both lists remain intact for effects, input feedback and diagnostics.
+// A field's cursors expire before a checkpoint can be taken.
+struct Dispatch<'a, S> {
+    audio: &'a mut Audio,
+    assets: &'a Assets<S>,
+    pause: PauseState,
+    eye: Vec3,
+    requests: usize,
+    hits: usize,
+}
+
+impl<'a, S> Dispatch<'a, S> {
+    fn new(audio: &'a mut Audio, assets: &'a Assets<S>, world: &World, pause: PauseState) -> Self {
         let episode = world.stage.episode;
-        self.music.episode = (episode < 18).then_some(episode);
-        let (eye, view) = world.sound_view.take().unwrap_or_else(|| {
-            let p = world.projection();
-            (p.eye, p.view)
-        });
+        audio.music.episode = (episode < 18).then_some(episode);
+        Self {
+            audio,
+            assets,
+            pause,
+            eye: world
+                .sound_view
+                .map_or_else(|| world.projection().eye, |(eye, _)| eye),
+            requests: 0,
+            hits: 0,
+        }
+    }
+}
+
+fn item_position(
+    items: &crate::items::Manager,
+    combat: &crate::combat::Combat,
+    id: usize,
+) -> Option<Vec3> {
+    items
+        .item(id)
+        .map(|item| item.body.position)
+        .or_else(|| {
+            items
+                .swarms
+                .iter()
+                .flat_map(|swarm| &swarm.bees)
+                .find(|bee| bee.id == id)
+                .map(|bee| bee.position)
+        })
+        .or_else(|| combat.object(Some(id)).map(|o| o.position))
+}
+
+impl<S: ReadAt> SoundTasks for Dispatch<'_, S> {
+    fn issue(&mut self, mission: &mut Mission, timer: &mut dyn FnMut() -> u16) -> Result<()> {
+        let audio = &mut self.audio;
+        audio.events(
+            self.assets,
+            mission.game.requests[self.requests..].iter().copied(),
+            &mut mission.random,
+            timer,
+        )?;
+        self.requests = mission.game.requests.len();
+        if mission.game.players_removed() {
+            return Ok(());
+        }
+        let position = |id| item_position(&mission.items, &mission.combat, id);
+        for &event in &mission.hit_events[self.hits..] {
+            match event {
+                HitEvent::Sound(actor, sound, point)
+                | HitEvent::ObjectLoop {
+                    actor,
+                    sound,
+                    position: point,
+                } => {
+                    audio.spatial.request(
+                        &mut audio.effects,
+                        actor_sound(actor, sound),
+                        point,
+                        Some(actor),
+                        matches!(event, HitEvent::ObjectLoop { .. }),
+                    );
+                }
+                HitEvent::StopObjectLoop { actor, sound } => {
+                    audio.spatial.stop_loop(actor, actor_sound(actor, sound))
+                }
+                HitEvent::PositionSound(id, point) => audio.position(id, point),
+                HitEvent::StopSound(id) => audio.effects.off(id),
+                HitEvent::LoopSound {
+                    item,
+                    channel,
+                    position: point,
+                } => {
+                    audio.spatial.item(
+                        &mut audio.effects,
+                        channel as usize,
+                        (item, point),
+                        self.eye,
+                        &position,
+                    );
+                }
+                _ => {}
+            }
+        }
+        self.hits = mission.hit_events.len();
+        Ok(())
+    }
+
+    fn finish(&mut self, world: &mut World, timer: &mut dyn FnMut() -> u16) -> Result<()> {
+        self.issue(&mut world.mission, timer)?;
+        let audio = &mut self.audio;
+        let view = world
+            .sound_view
+            .take()
+            .map_or_else(|| world.projection().view, |(_, view)| view);
+        if world.mission.game.players_removed() {
+            audio.end_world();
+            return Ok(());
+        }
         let running = world.phase() == Phase::Running;
         let World {
             mission,
@@ -183,17 +316,8 @@ impl Audio {
             animals,
             ..
         } = world;
-        self.events(
-            assets,
-            mission.game.requests.iter().copied(),
-            &mut mission.random,
-            timer,
-        )?;
-        if mission.game.players_removed() {
-            self.end_world();
-            return Ok(());
-        }
         let items = &mission.items;
+        let combat = &mission.combat;
         let position = |id: usize| {
             if id == player.actor.id {
                 return Some(player.actor.position);
@@ -215,76 +339,29 @@ impl Audio {
             if let Some(point) = animals.position(id) {
                 return Some(point);
             }
-            items
-                .item(id)
-                .map(|item| item.body.position)
-                .or_else(|| {
-                    items
-                        .swarms
-                        .iter()
-                        .flat_map(|swarm| &swarm.bees)
-                        .find(|bee| bee.id == id)
-                        .map(|bee| bee.position)
-                })
-                .or_else(|| mission.combat.object(Some(id)).map(|o| o.position))
+            item_position(items, combat, id)
         };
-        for &event in &mission.hit_events {
-            match event {
-                HitEvent::Sound(actor, sound, point)
-                | HitEvent::ObjectLoop {
-                    actor,
-                    sound,
-                    position: point,
-                } => {
-                    self.spatial.request(
-                        &mut self.effects,
-                        actor_sound(actor, sound),
-                        point,
-                        Some(actor),
-                        matches!(event, HitEvent::ObjectLoop { .. }),
-                    );
-                }
-                HitEvent::StopObjectLoop { actor, sound } => {
-                    self.spatial.stop_loop(actor, actor_sound(actor, sound))
-                }
-                HitEvent::PositionSound(id, point) => self.position(id, point),
-                HitEvent::StopSound(id) => self.effects.off(id),
-                HitEvent::LoopSound {
-                    item,
-                    channel,
-                    position: point,
-                } => {
-                    self.spatial.item(
-                        &mut self.effects,
-                        channel as usize,
-                        (item, point),
-                        eye,
-                        &position,
-                    );
-                }
-                _ => {}
-            }
-        }
         // SeEvent and ProLogic belong to task group 3. Loop_SE_Run
         // has a pause handler, but none of these tasks update inside events.
         if mission.game.event_active {
             return Ok(());
         }
-        self.spatial.items(&position);
-        if !pause.paused {
+        audio.spatial.items(&position);
+        if !self.pause.paused {
             let listener = Listener {
                 position: player.actor.position + Vec3::Y * player.actor.height,
                 view,
-                surround: self.surround,
+                surround: audio.surround,
             };
             if running {
-                self.ambient
-                    .tick(&listener, &mut self.effects, &mut mission.random, timer);
+                audio
+                    .ambient
+                    .tick(&listener, &mut audio.effects, &mut mission.random, timer);
             }
-            self.spatial.tick(
+            audio.spatial.tick(
                 &listener,
                 &position,
-                &mut self.effects,
+                &mut audio.effects,
                 &mut mission.random,
                 timer,
             );
@@ -297,7 +374,7 @@ impl Audio {
                 .chain(roster.actors_mut())
             {
                 if actor.actor.action == 0x4a {
-                    self.spatial.mark_clash(&mut self.effects, actor.actor.id);
+                    audio.spatial.mark_clash(&mut audio.effects, actor.actor.id);
                 }
             }
         }

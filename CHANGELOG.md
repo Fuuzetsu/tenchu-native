@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now allocates voices and positional effects before stealth
+  cues and samples pitch changes before weapon highlights.
+
 - Kurenai adds **Edge anti-aliasing** for 3D scenes in F1 and
   benchmarks. Modern High requests 2× and Ultra requests 4×.
   Close-up scenery now keeps partially visible surfaces in view.

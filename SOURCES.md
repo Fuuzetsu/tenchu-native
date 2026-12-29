@@ -1,5 +1,22 @@
 # Source provenance
 
+## Kurenai gameplay voice allocation and pitch timing (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/system/frame.c,
+src/model/list_display.c, src/character/{status_time,stealth_presentation,
+stealth_cut,ranbu,xray_motion}.c and src/sound/{game_queue,game_voice,
+spatial_requests,spatial_initialize,events_lifecycle}.c. K2SE_GObjSeOn
+allocates at the actor callback and starts playback on priority 32000.
+K2SE_On_Vol claims its channel and applies pitch immediately, including
+during the priority 23002 portrait effects. Dispatch the remaining
+SeEvent and ProLogic work before the four weapon tint draws.
+
+The Japanese SLPS-25384 fixtures use the supplied BIN/SP.BIN and
+SOUND/SE_CM.KVB. One pairs concealment expiry with the assassination
+cue to check their voice lifetimes. Another checks the display samples
+on either side of a positional pitch draw. These are isolated state
+checks. They do not establish retail device or ordinary-play parity.
+
 ## Kurenai optional scene anti-aliasing (2026-12-30)
 
 The shared F1 sample setting, Modern High and Ultra presets and F8 are

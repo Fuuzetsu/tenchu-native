@@ -1,12 +1,12 @@
 //! Game tasks from player activation onwards, with stage and character data resident.
 use crate::{
     Assets, Stage,
+    camera::Camera,
     enemy::Roster,
     input::Port,
     items::Rack,
     mission::Mission,
     player::{Control, Player, Resources},
-    projection::Projection,
 };
 use tenchu_assets::{
     ReadAt, Result,
@@ -23,6 +23,7 @@ pub enum Phase {
 
 pub struct World {
     pub stage: Stage,
+    pub camera: Camera,
     pub data: Resources,
     pub mission: Mission,
     pub player: Player,
@@ -53,6 +54,7 @@ impl World {
         let placements = Some((assets.item_map(episode, pattern)?, rack.clone()));
         Ok(Self {
             stage,
+            camera: Camera::new(&player, &data.camera),
             data,
             mission,
             player,
@@ -67,15 +69,15 @@ impl World {
         self.phase
     }
 
-    /// The port and projection are logic inputs. Presentation consumes the finished state.
+    /// The player reads the preceding tick’s view. Effects use the new projection.
     pub fn tick(
         &mut self,
         port: &Port,
         mut control: Control,
-        projection: Projection,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         let Self {
+            camera,
             stage,
             data,
             mission: m,
@@ -127,6 +129,7 @@ impl World {
                 roster.init_semimaru(data, m, &mut |_| true)?;
                 roster.tick_semimaru(data, stage, player, m, timer)?;
                 let first = m.hit_events.len();
+                control.view = camera.view();
                 control.port = 0;
                 control.judgment = m.game.judgment;
                 player.tick_actor(data, stage, port, control, m, timer)?;
@@ -152,11 +155,14 @@ impl World {
             if matches!(phase, Phase::Objects | Phase::Running) {
                 m.run_items(stage, data, player, Some(roster), timer)?;
             }
+            if *phase != Phase::Player {
+                camera.tick(player, &data.camera, stage, port, m, timer)?;
+            }
             for actor in roster.actors_mut().chain(std::iter::once(&mut *player)) {
                 actor.update_cord();
             }
             m.tick_area_hits(&player.actor, false);
-            m.tick_particles(stage, data, projection, timer);
+            m.tick_particles(stage, data, camera.projection(), timer);
             if *phase == Phase::Running {
                 m.tick_stealth_indicator(player, data, stage, *show_hud);
             }

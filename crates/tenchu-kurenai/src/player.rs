@@ -61,6 +61,7 @@ pub struct Resources {
     pub items: tenchu_assets::kurenai::items::Items,
     pub effects: Vec<tenchu_assets::kurenai::effects::Recipe>,
     pub tables: InputTables,
+    pub camera: tenchu_assets::kurenai::camera::Presets,
     pub jumps: [Jump; 13],
     pub enemy_jumps: [Jump; 13],
     pub bs04_jump: Jump,
@@ -101,6 +102,7 @@ impl Resources {
         Ok(Self {
             ambush_sole,
             definition,
+            camera: assets.camera(hero)?,
             items: assets.items()?,
             effects: assets.effects()?,
             jumps: assets.jumps()?,

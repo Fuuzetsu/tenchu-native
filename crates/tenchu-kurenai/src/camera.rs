@@ -1,0 +1,259 @@
+//! Player control at 10900 and view update at 12000.
+mod aim;
+mod control;
+mod follow;
+
+use crate::{
+    Stage,
+    ground::Ground,
+    input::Port,
+    math::{normalized, wrap},
+    mission::{HitEvent, Mission},
+    motion::{orientation, transform},
+    player::{Player, View},
+    projection::Projection,
+};
+use glam::{Vec2, Vec3};
+use tenchu_assets::{
+    Result,
+    kurenai::camera::{Mode, Presets},
+};
+
+#[derive(Clone, Copy, Debug, Default)]
+struct Pair {
+    eye: Vec3,
+    target: Vec3,
+}
+
+fn rotate_y(v: Vec3, yaw: f32) -> Vec3 {
+    let (s, c) = yaw.sin_cos();
+    Vec3::new(c * v.x + s * v.z, v.y, -s * v.x + c * v.z)
+}
+
+fn pitch_around(eye: Vec3, target: Vec3, pitch: f32) -> Vec3 {
+    let v = eye - target;
+    let (s, c) = pitch.sin_cos();
+    Vec3::new(v.x, c * v.y - s * v.z, s * v.y + c * v.z) + target
+}
+
+impl Pair {
+    fn translate(self, offset: Vec3) -> Self {
+        Self {
+            eye: self.eye + offset,
+            target: self.target + offset,
+        }
+    }
+
+    fn world(self, anchor: Vec3, yaw: f32) -> Self {
+        Self {
+            eye: rotate_y(self.eye, yaw) + anchor,
+            target: rotate_y(self.target, yaw) + anchor,
+        }
+    }
+
+    fn damp(&mut self, desired: Self, speed: f32, immediate: bool) {
+        if immediate {
+            *self = desired;
+        } else {
+            self.eye += (desired.eye - self.eye) * speed;
+            self.target += (desired.target - self.target) * speed;
+        }
+    }
+
+    fn angles(self) -> Vec2 {
+        let d = self.eye - self.target;
+        let yaw = wrap(d.x.atan2(d.z));
+        let pitch = wrap((-d.y).atan2(rotate_y(d, -yaw).z));
+        Vec2::new(pitch, yaw)
+    }
+
+    fn direction(self, pitch: f32, yaw: f32, offset: f32) -> Vec3 {
+        let angles = self.angles();
+        let rotation = orientation(
+            Vec3::new(wrap(angles.x + pitch), wrap(offset + (angles.y + yaw)), 0.),
+            Vec3::ZERO,
+        );
+        transform(
+            rotation,
+            (Vec3::Z * self.eye.distance(self.target)).extend(1.),
+        )
+        .truncate()
+    }
+}
+
+struct Frame<'a> {
+    stage: &'a Stage,
+    ground: Ground<'a>,
+    data: &'a Presets,
+    position: Vec3,
+    facing: f32,
+    anchor: Vec3,
+    mode: Mode,
+    request: u16,
+    axes: [usize; 4],
+    enabled: bool,
+    zoom: bool,
+}
+
+impl Frame<'_> {
+    fn offset(&self, index: usize) -> Pair {
+        let pair = self.data.offsets[index];
+        Pair {
+            eye: pair.eye.into(),
+            target: pair.target.into(),
+        }
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct Camera {
+    pub mode: usize,
+    previous: usize,
+    state: i32,
+    pub yaw: f32,
+    pub pitch: f32,
+    pub focal_length: f32,
+    pub distance: f32,
+    pub direct: bool,
+    pub indoor: bool,
+    pub reset: u8,
+    pub scripted: bool,
+    /// Initial attribute if GetMapGroundHight leaves the stack byte untouched.
+    pub attribute_fallback: u8,
+    hold: i16,
+    anchor: Vec3,
+    previous_yaw: f32,
+    local: Pair,
+    stored: Pair,
+    visible: Pair,
+    offset: Vec2,
+    turn_frames: i8,
+    yaw_frames: i8,
+    pitch_frames: i8,
+    zoom_frames: i8,
+    collision_delay: i8,
+    collision_frames: i8,
+    shake: aim::Shake,
+}
+
+impl Camera {
+    pub fn new(player: &Player, data: &Presets) -> Self {
+        let mode = data.modes[0];
+        let offset = data.offsets[mode.offset];
+        let local = Pair {
+            eye: offset.eye.into(),
+            target: offset.target.into(),
+        }
+        .translate(data.anchors[mode.anchor].into());
+        let anchor = player.actor.stage_position;
+        let yaw = player.model.rotation.y;
+        let stored = local.world(anchor, yaw);
+        Self {
+            anchor,
+            yaw,
+            previous_yaw: yaw,
+            state: mode.state,
+            local,
+            stored,
+            visible: stored,
+            distance: 60.,
+            focal_length: 450.,
+            ..Default::default()
+        }
+    }
+
+    pub fn view(&self) -> View {
+        let Pair { eye, target } = self.visible;
+        let d = target - eye;
+        View {
+            eye,
+            target,
+            yaw: wrap(d.x.atan2(d.z)),
+            direct: self.direct,
+        }
+    }
+
+    pub fn projection(&self) -> Projection {
+        Projection::player(self.view(), self.focal_length)
+    }
+
+    pub fn tick(
+        &mut self,
+        player: &Player,
+        data: &Presets,
+        stage: &Stage,
+        port: &Port,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
+        for event in &m.hit_events {
+            if let HitEvent::RenewCamera(mode) = event {
+                self.reset |= if *mode == 0 { 1 } else { 3 };
+            }
+        }
+        if player.quake_requests != 0 {
+            m.camera_flags |= 2;
+        }
+        let mut request = control::mode(
+            player.camera_action,
+            player.input.buttons,
+            &mut self.hold,
+            &mut m.camera_flags,
+        );
+        self.direct = m.camera_flags & 1 != 0;
+        if self.scripted {
+            self.reset |= 4;
+            return Ok(());
+        }
+        if self.reset & 2 != 0 {
+            request |= 0x8000;
+        }
+        let index = usize::from(request & 0x1fff);
+        let mode = *data
+            .modes
+            .get(index)
+            .ok_or_else(|| format!("Invalid Kurenai camera request {request:#x}"))?;
+        if index != self.mode {
+            if mode.state != data.modes[self.mode].state {
+                self.state = mode.state;
+            }
+            self.previous = self.mode;
+            self.mode = index;
+        }
+        if self.reset & 4 != 0 && mode.state == 1000 {
+            self.state = 1000;
+        }
+        let c = &player.actor;
+        let mut position = c.stage_position;
+        if (matches!(c.action, 0x1a | 0x66) || c.action == 0x61 && player.item.side == 8)
+            && let Some(height) = player.camera_dummy_height
+        {
+            position.y = height;
+        }
+        let ctx = Frame {
+            stage,
+            ground: Ground::new(stage),
+            data,
+            position,
+            facing: player.wall_camera_yaw().unwrap_or(player.model.rotation.y),
+            anchor: data.anchors[mode.anchor].into(),
+            mode,
+            request,
+            axes: port.axes.map(usize::from),
+            enabled: m.game.flags & 1 == 0,
+            zoom: c.abilities & 0x100 != 0,
+        };
+        match self.state {
+            0 | 1 => self.follow(&ctx),
+            1000 | 1001 => self.aim(&ctx, &mut m.random, timer),
+            2000 | 2001 | 3000 | 3001 | 3100 | 3200 | 3201 => {
+                self.cling(&ctx, &mut m.random, timer)
+            }
+            state => return Err(format!("Invalid Kurenai camera state {state}")),
+        }
+        self.anchor = position;
+        self.previous_yaw = ctx.facing;
+        self.reset = 0;
+        Ok(())
+    }
+}

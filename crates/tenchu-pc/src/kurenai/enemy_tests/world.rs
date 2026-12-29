@@ -24,15 +24,10 @@ fn kurenai_disc_world_startup() {
     let mut w = load(0);
     let mut draws = 0;
     let step = |w: &mut World, draws: &mut usize| {
-        w.tick(
-            &Default::default(),
-            Default::default(),
-            Default::default(),
-            &mut || {
-                *draws += 1;
-                7
-            },
-        )
+        w.tick(&Default::default(), Default::default(), &mut || {
+            *draws += 1;
+            7
+        })
         .unwrap();
     };
     step(&mut w, &mut draws);
@@ -89,13 +84,8 @@ fn kurenai_disc_world_combat() {
     let mut alert = None;
     let mut damage = None;
     for tick in 1..=540 {
-        w.tick(
-            &Default::default(),
-            Default::default(),
-            Default::default(),
-            &mut || 7,
-        )
-        .unwrap();
+        w.tick(&Default::default(), Default::default(), &mut || 7)
+            .unwrap();
         if w.mission.master.precaution == 17 {
             alert.get_or_insert(tick);
         }
@@ -108,4 +98,74 @@ fn kurenai_disc_world_combat() {
     assert!((w.player.actor.life - 73.932976).abs() < 0.001);
     assert_eq!(w.mission.items.items.len(), 3);
     assert!(w.mission.game.fade.finished());
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_camera_modes() {
+    use tenchu_kurenai::input::Port;
+    for (episode, height) in [(0, 140.), (1, 145.)] {
+        let mut w = load(episode);
+        let p = &mut w.player;
+        let view = w.camera.view();
+        assert_eq!(view.target.y, p.actor.position.y - height + 41.);
+        assert_eq!(view.eye.y, p.actor.position.y - height - 135.);
+        let mut draws = 0;
+        for action in 0..39 {
+            p.camera_action = action;
+            p.quake_requests = u8::from(action == 16);
+            for _ in 1..=20 {
+                w.camera
+                    .tick(
+                        p,
+                        &w.data.camera,
+                        &w.stage,
+                        &Port::default(),
+                        &mut w.mission,
+                        &mut || {
+                            draws += 1;
+                            7
+                        },
+                    )
+                    .unwrap();
+                let view = w.camera.view();
+                assert_eq!(w.camera.mode, usize::from(action));
+                assert!(
+                    view.eye.is_finite() && view.target.is_finite(),
+                    "{episode} {action}"
+                );
+                assert!(view.eye.distance(view.target) > 0.);
+            }
+        }
+        assert_eq!(draws, 2);
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_camera_zoom() {
+    use tenchu_kurenai::input::{L1, Pad, Port};
+    let mut w = load(0);
+    let mut port = Port::default();
+    w.tick(&port, Default::default(), &mut || 7).unwrap();
+    w.player.actor.abilities |= 0x100;
+    for tick in 1..=40 {
+        port.update(Pad {
+            buttons: L1,
+            right: [127, 0],
+            ..Default::default()
+        });
+        w.tick(&port, Default::default(), &mut || 7).unwrap();
+        assert_eq!(w.camera.view().direct, tick >= 9);
+        match tick {
+            8 => assert_eq!(w.camera.focal_length, 450.),
+            9 => assert_eq!(w.camera.focal_length, 456.),
+            40 => assert_eq!(w.camera.focal_length, 3000.),
+            _ => (),
+        }
+    }
+    port.update(Pad::default());
+    w.tick(&port, Default::default(), &mut || 7).unwrap();
+    assert!(!w.camera.view().direct);
+    assert_eq!(w.camera.focal_length, 450.);
 }

@@ -7,6 +7,7 @@ use crate::{
 };
 use sha2::{Digest, Sha256};
 
+pub mod camera;
 pub mod character;
 pub mod collision;
 mod crawl;

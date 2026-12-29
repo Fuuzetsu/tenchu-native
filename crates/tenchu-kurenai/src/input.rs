@@ -84,7 +84,7 @@ impl Vibration {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Port {
     pub digital: Buttons,
     pub analog: Buttons,
@@ -101,6 +101,28 @@ pub struct Port {
     cursor: usize,
     repeat_counter: u8,
     timers: [u8; 16],
+}
+
+impl Default for Port {
+    fn default() -> Self {
+        Self {
+            digital: Buttons::default(),
+            analog: Buttons::default(),
+            released: 0,
+            repeat: 0,
+            menu_repeat: 0,
+            axes: [4; 4],
+            level: 0,
+            right_active: false,
+            angle: 0.,
+            vibration: Vibration::default(),
+            digital_history: [0; 6],
+            analog_history: [0; 6],
+            cursor: 0,
+            repeat_counter: 0,
+            timers: [0; 16],
+        }
+    }
 }
 
 impl Port {

@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai player camera (2026-12-29)
+
+Adapted tenchu-kurenai-decomp 8ba3a03 src/character/player_camera*.c,
+src/camera/player_{initialize,lifecycle,main,collision,vectors,spider_shake}.c,
+include/player_view_camera.h, src/math/rotation.c and
+src/stage/ground_line.c. Resolve both heroes' presets, 39 mode entries,
+13 direct aim limits, stick curves and anchors from SLPS-25384
+0x351520 through 0x352337, checked against player_presets.c and the ELF
+symbol sizes. The 10900 controller uses remapped buttons. The 12000 view
+uses the raw axis levels. Preserve the distinct stored and clipped eye,
+the extra 0x23 mask in direct mode and zoom-dependent sensitivity.
+A failed ground query leaves an attribute byte unspecified and shake
+direction can be read before initialization. Both start at zero here.
+Script and quake cameras and indoor area selection remain separate.
+
 ## Kurenai gameplay task order (2026-12-29)
 
 World starts at gameDirectGame step 12 with resident resources. Used

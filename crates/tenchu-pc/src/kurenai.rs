@@ -100,6 +100,10 @@ struct StoryCounts {
     cuts: usize,
     frames: usize,
     lines: usize,
+    animations: usize,
+    samples: usize,
+    system: usize,
+    characters: usize,
 }
 
 fn check_scenes(assets: &Assets<impl ReadAt>) -> Result<StoryCounts> {
@@ -119,6 +123,16 @@ fn check_scenes(assets: &Assets<impl ReadAt>) -> Result<StoryCounts> {
                     ));
                 }
                 counts.frames += cut.duration as usize;
+                counts.system += cut.tracks[0].len();
+                counts.characters += cut.tracks[1..].iter().map(Vec::len).sum::<usize>();
+                for command in cut.tracks.iter().flatten() {
+                    use tenchu_assets::kurenai::cutscene::Payload;
+                    match &command.payload {
+                        Payload::Motion { .. } => counts.animations += 1,
+                        Payload::Camera(samples) => counts.samples += samples.len(),
+                        Payload::Words(_) => (),
+                    }
+                }
             }
         }
     }
@@ -140,6 +154,10 @@ pub fn audit(disc: Disc<impl ReadAt>) -> Result<()> {
     println!(
         "{} story scenes, {} branching, {} cuts, {} frames, {} subtitle lines",
         story.scenes, story.branches, story.cuts, story.frames, story.lines
+    );
+    println!(
+        "{} system commands, {} actor commands, {} embedded animations, {} camera samples",
+        story.system, story.characters, story.animations, story.samples
     );
     let archive = check_archive(&assets)?;
     println!(
@@ -205,6 +223,20 @@ mod tests {
             (c.scenes, c.branches, c.cuts, c.frames, c.lines),
             (66, 2, 963, 292126, 1119)
         );
+        assert_eq!(
+            (c.animations, c.samples, c.system, c.characters),
+            (1770, 144025, 4079, 8551)
+        );
+        for ep in [16, 17] {
+            let program = assets.cutscenes(ep).unwrap();
+            let track = program.scenes[3].track(0, 9).unwrap();
+            let overlap = track
+                .iter()
+                .filter(|c| c.frame == 202)
+                .map(|c| c.opcode())
+                .collect::<Vec<_>>();
+            assert_eq!(overlap, [0x12, 0x56]);
+        }
         let program = assets.cutscenes(7).unwrap();
         let scene = &program.scenes[2];
         assert!(scene.branching);

@@ -161,6 +161,36 @@ fn directory<'a>(data: &'a [u8], magic: &[u8; 4]) -> Result<Vec<Option<&'a [u8]>
     Ok(rows)
 }
 
+impl Clip {
+    pub(super) fn parse(row: &[u8], adjacent: &[u8]) -> Result<Self> {
+        let length = u16_le(row, 6)?;
+        if slice(row, 0, 4)? != b"KMTv" || u16_le(row, 4)?.wrapping_add(2) != length {
+            return Err("Invalid Kurenai animation header".into());
+        }
+        let end = length & 0x7ffe;
+        let count = 1 + usize::from(end / 2);
+        let mut keys = slice(row, 16, count * BONES * 8)?;
+        if end == 0 {
+            // _motionExecute reads two rows during selection, including
+            // the next header or sector padding for a single-sample clip.
+            keys = slice(adjacent, 16, 2 * BONES * 8)?;
+        }
+        let mut frames = Vec::with_capacity(count);
+        for frame in keys.chunks_exact(BONES * 8) {
+            let mut keys = [[0; 4]; BONES];
+            for (word, bytes) in keys.iter_mut().flatten().zip(frame.chunks_exact(2)) {
+                *word = i16::from_le_bytes([bytes[0], bytes[1]]);
+            }
+            frames.push(keys);
+        }
+        Ok(Self {
+            end,
+            frames,
+            sequence: None,
+        })
+    }
+}
+
 impl Bank {
     pub fn parse(data: &[u8], sequences: Option<&[u8]>) -> Result<Self> {
         let motions = directory(data, b"TgMT")?;
@@ -175,32 +205,10 @@ impl Bank {
         let mut clips = Vec::with_capacity(motions.len());
         for (index, (row, commands)) in motions.into_iter().zip(commands).enumerate() {
             let row = row.ok_or("Missing Kurenai animation")?;
-            let length = u16_le(row, 6)?;
-            if slice(row, 0, 4)? != b"KMTv" || u16_le(row, 4)?.wrapping_add(2) != length {
-                return Err("Invalid Kurenai animation header".into());
-            }
-            let end = length & 0x7ffe;
-            let count = 1 + usize::from(end / 2);
-            let mut keys = slice(row, 16, count * BONES * 8)?;
-            if end == 0 {
-                // _motionExecute reads two rows during selection, including
-                // the next header or sector padding for a single-sample clip.
-                let offset = u32_le(data, 8 + index * 4)? as usize;
-                keys = slice(data, offset + 16, 2 * BONES * 8)?;
-            }
-            let mut frames = Vec::with_capacity(count);
-            for frame in keys.chunks_exact(BONES * 8) {
-                let mut keys = [[0; 4]; BONES];
-                for (word, bytes) in keys.iter_mut().flatten().zip(frame.chunks_exact(2)) {
-                    *word = i16::from_le_bytes([bytes[0], bytes[1]]);
-                }
-                frames.push(keys);
-            }
-            clips.push(Clip {
-                end,
-                frames,
-                sequence: commands.map(Sequence::parse).transpose()?,
-            });
+            let offset = u32_le(data, 8 + index * 4)? as usize;
+            let mut clip = Clip::parse(row, &data[offset..])?;
+            clip.sequence = commands.map(Sequence::parse).transpose()?;
+            clips.push(clip);
         }
         Ok(Self { clips })
     }

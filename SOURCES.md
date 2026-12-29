@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai cutscene tracks (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/cutscene/{initial_pointer,
+system_commands,character_commands,camera_playback,character_playback}.c.
+Read the 0x98 waits as absolute frames. Decode inline CAMv samples and
+KMTv clips with the existing motion reader. The final-cut 0x88 path
+does not consume the color word. In story indices 16 and 17, scene 3
+cut 0, track 9 wakes at 202 during a 580-tick cut. The interpreter
+skips three 0xffffffff words and consumes adjacent track 10's hide and
+ambient commands before its wait at 582. Bound this read to the cut.
+
 ## Kurenai scene selectors and launch checks (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/stage/{episode_gates,

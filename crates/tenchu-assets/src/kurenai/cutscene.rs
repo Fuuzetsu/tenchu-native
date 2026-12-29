@@ -1,7 +1,8 @@
 //! SLPS-25384 scene definitions, EVDv cut directories and TCDt glyph arrays.
 use super::{Assets, ReadAt, Result, float, motion::SLOTS};
 use crate::{i16_le, slice, u16_le, u32_le};
-use std::ops::Range;
+mod commands;
+pub use commands::{Command, Payload};
 
 pub const TRACKS: usize = 16;
 
@@ -33,12 +34,11 @@ pub struct Scene {
     pub sound_reuse: u8,
     pub cuts: Vec<Cut>,
     pub captions: Vec<Vec<u16>>,
-    bytes: Vec<u8>,
 }
 
 pub struct Cut {
     pub duration: i16,
-    streams: [Range<usize>; TRACKS],
+    pub tracks: [Vec<Command>; TRACKS],
 }
 
 impl<S: ReadAt> Assets<S> {
@@ -93,7 +93,7 @@ impl<S: ReadAt> Assets<S> {
                 music: u32_le(row, 16)?,
             };
             scenes.push(Scene::parse(
-                bytes,
+                &bytes,
                 definition,
                 caption_group(&captions, id as usize)?,
             )?);
@@ -138,11 +138,11 @@ fn caption_group(bytes: &[u8], id: usize) -> Result<Vec<Vec<u16>>> {
 }
 
 impl Scene {
-    fn parse(bytes: Vec<u8>, definition: Definition, captions: Vec<Vec<u16>>) -> Result<Self> {
+    fn parse(bytes: &[u8], definition: Definition, captions: Vec<Vec<u16>>) -> Result<Self> {
         if bytes.len() < 32 || !bytes.starts_with(b"EVDv") {
             return Err("Invalid Kurenai EVDv header".into());
         }
-        let count = u32_le(&bytes, 20)? as usize;
+        let count = u32_le(bytes, 20)? as usize;
         if count == 0
             || count > i16::MAX as usize
             || bytes[25..28].iter().any(|i| usize::from(*i) >= count)
@@ -165,8 +165,8 @@ impl Scene {
             }
             let block = body.get(at..end).ok_or("Invalid Kurenai cut range")?;
             let mut last = block.len();
-            let mut streams = std::array::from_fn(|_| 0..0);
-            for (j, stream) in streams.iter_mut().enumerate().rev() {
+            let mut tracks = std::array::from_fn(|_| Vec::new());
+            for (j, stream) in tracks.iter_mut().enumerate().rev() {
                 let offset = u32_le(block, j * 4)? as usize;
                 if offset == 0 {
                     continue;
@@ -174,33 +174,38 @@ impl Scene {
                 if offset < TRACKS * 4 || offset >= last || !offset.is_multiple_of(4) {
                     return Err("Invalid Kurenai track offset".into());
                 }
-                *stream = 32 + at + offset..32 + at + last;
+                *stream = commands::read(
+                    &block[offset..],
+                    last - offset,
+                    j == 0,
+                    i == usize::from(bytes[26].max(bytes[27])),
+                    frames as u16,
+                )
+                .map_err(|e| format!("Kurenai scene {} cut {i} track {j}: {e}", definition.id))?;
                 last = offset;
             }
             cuts.push(Cut {
                 duration: frames as i16,
-                streams,
+                tracks,
             });
         }
         Ok(Self {
             definition,
-            origin: [float(&bytes, 4)?, float(&bytes, 8)?, float(&bytes, 12)?],
+            origin: [float(bytes, 4)?, float(bytes, 8)?, float(bytes, 12)?],
             branching: bytes[24] != 0,
             skip_cut: bytes[25],
             ends: [bytes[26], bytes[27]],
             sound_reuse: bytes[28],
             cuts,
             captions,
-            bytes,
         })
     }
 
-    pub fn track(&self, cut: usize, index: usize) -> Result<&[u8]> {
-        let range = self
-            .cuts
+    pub fn track(&self, cut: usize, index: usize) -> Result<&[Command]> {
+        self.cuts
             .get(cut)
-            .and_then(|c| c.streams.get(index))
-            .ok_or("Invalid Kurenai cut or track index")?;
-        Ok(&self.bytes[range.clone()])
+            .and_then(|c| c.tracks.get(index))
+            .map(Vec::as_slice)
+            .ok_or_else(|| "Invalid Kurenai cut or track index".into())
     }
 }

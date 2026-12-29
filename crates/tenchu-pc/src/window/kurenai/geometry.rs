@@ -367,21 +367,21 @@ impl Page {
 }
 
 impl Mesh {
-    fn screen_batch(&mut self, image: usize, mode: Mode, start: u32) {
+    fn screen_batch(&mut self, image: usize, mode: Mode, start: u32, clamp: bool) {
         let end = self.indices.len() as u32;
         if start == end {
             return;
         }
         if self.batches.len() > self.merge_from
             && let Some(last) = self.batches.last_mut()
-            && (last.image, last.mode) == (image, mode)
+            && (last.image, last.mode, last.clamp) == (image, mode, clamp)
         {
             last.indices.end = end;
         } else {
             self.batches.push(Batch {
                 image,
                 mode,
-                clamp: mode == Mode::ResultText,
+                clamp,
                 fringe: false,
                 indices: start..end,
             });
@@ -401,7 +401,7 @@ impl Mesh {
             skin::shadow::Operation::Add => Mode::VolumeAdd,
             skin::shadow::Operation::Subtract => Mode::VolumeSubtract,
         };
-        self.screen_batch(0, mode, start);
+        self.screen_batch(0, mode, start, false);
     }
 
     pub fn wires(&mut self, vertices: &[super::WireVertex]) {
@@ -461,7 +461,7 @@ impl Mesh {
             cutoff: 0.5 / 255.,
         }));
         self.indices.extend(indices.iter().map(|&i| first + i));
-        self.screen_batch(page.image, mode, start);
+        self.screen_batch(page.image, mode, start, false);
     }
 
     pub fn quad(&mut self, page: Page, q: &Quad) {
@@ -485,14 +485,19 @@ impl Mesh {
                 (q.uv[i][j] - f32::from(page.origin[j])) / page.size[j] as f32
             });
             self.vertices.push(Vertex {
-                position: [x, y, -f32::from(q.glyph), f32::from(!fill)],
+                position: [
+                    x,
+                    y,
+                    -f32::from(q.glyph),
+                    q.reciprocal_w.map_or(f32::from(!fill), |p| p[i]),
+                ],
                 uv,
                 color: q.color[i].map(|v| f32::from(v) / 128.),
                 cutoff: q.blend.cutoff(),
             });
         }
         self.indices.extend([0, 1, 2, 2, 1, 3].map(|i| first + i));
-        self.screen_batch(page.image, mode, start);
+        self.screen_batch(page.image, mode, start, q.clamp);
     }
 
     pub fn sky(&mut self, page: Page, batch: &scenery::Batch, alpha: u8, layer: [f32; 4]) {
@@ -506,7 +511,12 @@ impl Mesh {
             cutoff: 0.5 / 255.,
         }));
         self.indices.extend(batch.indices.iter().map(|i| i + first));
-        self.screen_batch(page.image, Mode::screen(Some(u64::from(alpha))), start);
+        self.screen_batch(
+            page.image,
+            Mode::screen(Some(u64::from(alpha))),
+            start,
+            false,
+        );
     }
 
     pub fn panorama(
@@ -536,6 +546,7 @@ impl Mesh {
             page.image,
             Mode::screen(Some(u64::from(landscape.alpha))),
             start,
+            false,
         );
     }
 }

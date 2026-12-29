@@ -45,7 +45,11 @@ fn screen_vertex(in: Vertex, z: f32) -> Output {
     // coordinates retain their original pixel aspect ratio.
     let x = select(p.x, p.x * view.display.x, in.position.w != 0.);
     // Screen sprites have no world depth. Negative Z tags lettering.
-    return Output(vec4(x, p.y, z, 1.), in.uv, in.color, in.cutoff, in.position.z);
+    // The title strips supply reciprocal W from the VU projection.
+    // Dividing all clip coordinates keeps the truncated GS position
+    // while the rasterizer interpolates S, T and Q across the strip.
+    let q = select(in.position.w, 1., in.position.w == 0.);
+    return Output(vec4(x, p.y, z, 1.) / q, in.uv, in.color, in.cutoff, in.position.z);
 }
 
 @vertex fn screen(in: Vertex) -> Output {

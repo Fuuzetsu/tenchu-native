@@ -34,6 +34,8 @@ impl Map {
         let s = 0.5 * self.frame.radius * sin;
         Quad {
             glyph: false,
+            clamp: false,
+            reciprocal_w: None,
             page: 4,
             xy: [
                 [x - c, y - s],
@@ -86,6 +88,8 @@ impl Map {
         });
         Quad {
             glyph: false,
+            clamp: false,
+            reciprocal_w: None,
             page: 5,
             xy,
             color: [color; 4],

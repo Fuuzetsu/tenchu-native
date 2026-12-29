@@ -82,6 +82,7 @@ impl Results {
                 out.push(q);
             }
         }
+        let first = out.len();
         if a.explaining {
             explanation(out, art, a.explanation_x);
         } else {
@@ -89,6 +90,9 @@ impl Results {
         }
         if a.awaiting_input() {
             button(out, art, 8, 204.);
+        }
+        for q in &mut out[first..] {
+            q.clamp = true;
         }
     }
 }

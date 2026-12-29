@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai title perspective and sprite sampling (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/title/{control,background}.c
+and src/math/vu_projection.c give the camera, fixed-point screen positions,
+strip Q, logo sampling, scroll flags and curtain. src/title/{petal_draw,
+blood_draw,menu_draw}.c and src/dma/{priority,terminate}.c put particles on
+the first list and labels on the second. src/menu/{result_text,result_normal,
+result_rank_draw,ability_background,ability_mist,ability_results_draw}.c
+specify CLAMP=5 for score and ability sprites and repeat for moving mist.
+Only presentation uses the additional vertex Q and sampler choice. A JP
+title fixture checks the projected strips using a temporary gradient and
+checks the 0x4a / 0x54 destination alpha ramp on both halves of the screen.
+
 ## Kurenai model groups and GS tests (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/model/{list_display,pass_packets,

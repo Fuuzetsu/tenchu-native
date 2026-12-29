@@ -2,6 +2,16 @@ use super::*;
 use crate::capture;
 use tenchu_kurenai::{input::Port, mission::GameMode, results::Results};
 
+fn graphics() -> Result<Graphics> {
+    pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .unwrap();
+        Graphics::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+    })
+}
+
 fn panel(assets: &Assets<impl ReadAt>) -> Result<(Results, Art)> {
     let mut save = Save::default();
     let loadout = save.loadout(Hero::Ayame);
@@ -30,13 +40,7 @@ fn kurenai_disc_result_mask() -> Result<()> {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
     let (mut r, art) = panel(&assets)?;
-    let mut graphics = pollster::block_on(async {
-        let adapter = wgpu::Instance::default()
-            .request_adapter(&Default::default())
-            .await
-            .unwrap();
-        Graphics::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
-    })?;
+    let mut graphics = graphics()?;
     let target = graphics.gpu.capture_target([1024, 768]);
     let fade = Fade::default();
     let quads = r.draw(&art);
@@ -86,6 +90,115 @@ fn kurenai_disc_result_mask() -> Result<()> {
                 );
             }
         }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_title_strips_and_alpha_curtain() -> Result<()> {
+    use tenchu_assets::kurenai::ui::Blend;
+    use tenchu_kurenai::menu::{Menu, Tick};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut title = Menu::title(false);
+    let mut save = Save::default();
+    let mut art = assets.menu_art(title.screen())?;
+    let tables = assets.save_tables()?;
+    let mut random = Default::default();
+    for _ in 0..80 {
+        title.tick(&mut Tick {
+            save: &mut save,
+            tables: &tables,
+            art: &art,
+            port: &Default::default(),
+            music: tenchu_kurenai::audio::Status::Playing,
+            flags: &mut 0,
+            random: &mut random,
+            timer: &mut || 7,
+            events: &mut Vec::new(),
+        })?;
+    }
+    let quads = title.draw(&save, &art);
+    let strips: Vec<_> = quads
+        .iter()
+        .copied()
+        .filter(|q| q.reciprocal_w.is_some())
+        .collect();
+    assert_eq!(strips.len(), 14);
+    let mut graphics = graphics()?;
+    let target = graphics.gpu.capture_target([1024, 768]);
+    let fade = Fade::default();
+    // Give the real strip vertices a measurable vertical gradient.
+    let strip = art.page(8);
+    assert_eq!(art.pages[strip].size, [512; 2]);
+    for (i, pixel) in art.pages[strip].rgba.chunks_exact_mut(4).enumerate() {
+        pixel.copy_from_slice(&[0, (i / 1024) as u8, 0, 255]);
+    }
+    let mist = art.extra(0);
+    for pixel in art.pages[mist].rgba.chunks_exact_mut(4) {
+        pixel.copy_from_slice(&[0, 0, 255, 43]);
+    }
+    let mut render = |quads: &[Quad]| {
+        graphics.menu(&art, quads, &fade, None, &target)?;
+        capture::read_pixels(&graphics.gpu.device, &graphics.gpu.queue, &target)
+    };
+    let pixels = render(&strips)?;
+    // The view vector is (0,-70,150). Q = 1 / projected W at
+    // the two Y rows, independent of the X of each strip.
+    let reciprocal = |dy: f32| (70f32 * 70. + 150. * 150.).sqrt() / (150. * 190. - 70. * dy);
+    let q0 = reciprocal(-432.);
+    let q1 = reciprocal(80.);
+    let mut seen = 0;
+    for strip in &strips {
+        for y in (10..760).step_by(31) {
+            let t = ((y as f32 + 0.5) * 224. / 768. - strip.xy[0][1])
+                / (strip.xy[2][1] - strip.xy[0][1]);
+            let center = |i: usize| strip.xy[i][0] + strip.xy[i + 1][0];
+            let x = (center(0) * (1. - t) + center(2) * t) as i32;
+            if !(1..1023).contains(&x) {
+                continue;
+            }
+            let (a, b) = (q0 * (1. - t), q1 * t);
+            let v = ((strip.uv[0][1] * a + strip.uv[2][1] * b) / (a + b)).rem_euclid(512.);
+            if !(2.0..510.0).contains(&v) {
+                continue;
+            }
+            let sample = f32::from(pixels[(y * 1024 + x as usize) * 4 + 1]);
+            assert!(
+                (sample - v * 0.5).abs() < 1.5,
+                "{x} {y} sampled {sample} at {v}"
+            );
+            seen += 1;
+        }
+    }
+    assert!(seen > 150);
+
+    // ALPHA=0x4a updates only destination alpha. The mist's 0x54
+    // then uses that ramp, irrespective of its own source alpha.
+    let mut curtain = vec![Quad::rect(
+        SOLID,
+        [0., 0., 512., 224.],
+        [0.; 4],
+        [128, 0, 0, 128],
+        Blend::Opaque,
+    )];
+    curtain.extend(
+        quads
+            .iter()
+            .copied()
+            .filter(|q| matches!(q.blend, Blend::Custom(0x4a | 0x54))),
+    );
+    assert_eq!(curtain.len(), 4);
+    let mask = render(&curtain)?;
+    let alpha = f32::from(curtain[1].color[0][3]);
+    // One titleMain music setup tick, 68 delay, ten center steps and one top step.
+    assert_eq!(alpha, 120.);
+    for y in 0..768 {
+        let at = (y * 1024 + 400) * 4;
+        let blue = ((y as f32 + 0.5) / 384. - 1.).abs() * alpha * 255. / 128.;
+        assert!((f32::from(mask[at]) - (255. - blue)).abs() <= 1.);
+        assert!((f32::from(mask[at + 2]) - blue).abs() <= 1.);
     }
     Ok(())
 }

@@ -58,6 +58,12 @@ pub struct Quad {
     pub uv: [[f32; 2]; 4],
     pub color: [[u8; 4]; 4],
     pub blend: Blend,
+    /// Menu draw state is supplied when building the frame. Persisted
+    /// gameplay sprites always use repeating, fixed UV coordinates.
+    #[serde(skip)]
+    pub clamp: bool,
+    #[serde(skip)]
+    pub reciprocal_w: Option<[f32; 4]>,
     /// Disc glyph or lettering, even if this page also holds illustration.
     pub glyph: bool,
 }
@@ -87,6 +93,8 @@ impl Quad {
             color: [color; 4],
             blend,
             glyph: false,
+            clamp: false,
+            reciprocal_w: None,
         }
     }
 }

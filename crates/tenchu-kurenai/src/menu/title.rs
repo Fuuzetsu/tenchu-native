@@ -1,4 +1,4 @@
-use super::{Event, Tick, sprite, tint};
+use super::{Event, Tick, fixed, sprite, tint};
 use crate::{
     game::Fade,
     input::{CIRCLE, DOWN, START, UP},
@@ -321,7 +321,7 @@ impl Title {
             [0., 0., 512., 256.],
             [0., self.scroll, 511., self.scroll + 511.],
             [128; 4],
-            alpha,
+            Blend::Opaque,
         ));
         out.push(Quad::rect(
             art.page(28),
@@ -345,13 +345,7 @@ impl Title {
             },
             290.,
         );
-        let project = |x, y| {
-            let v = projection.project(Vec3::new(x, y, 0.)).unwrap();
-            [
-                (v.x * 16.).trunc() / 16. - 1792.,
-                (v.y * 16.).trunc() / 16. - 1936.,
-            ]
-        };
+        let project = |x, y| projection.project(Vec3::new(x, y, 0.)).unwrap();
         for (i, &v) in self.strips.iter().enumerate() {
             let x = -252. + 36. * i as f32;
             let mut strip = Quad::rect(
@@ -361,12 +355,16 @@ impl Title {
                 [128; 4],
                 alpha,
             );
-            strip.xy = [
+            let points = [
                 project(x, -512.),
                 project(x + 36., -512.),
                 project(x, 0.),
                 project(x + 36., 0.),
             ];
+            strip.xy = points.map(|p| [fixed(p.x) - 1792., fixed(p.y) - 1936.]);
+            // RotTransPersNfq1 supplies Q for the STQ packet. Keep the
+            // original truncated screen positions and perspective UVs.
+            strip.reciprocal_w = Some(points.map(|p| p.w));
             out.push(strip);
         }
     }
@@ -377,6 +375,7 @@ impl Title {
         }
         self.backdrop(out, art);
         let alpha = Blend::Alpha;
+        let logo = out.len();
         let glyphs = art.extra(2);
         let words = art.page(28);
         for (g, opacity) in art.glyphs.into_iter().zip(self.glyph) {
@@ -389,10 +388,12 @@ impl Title {
             out.push(quad);
         }
         if self.stamp_scale > 0. {
-            let (dx, dy) = (46. * self.stamp_scale, 25. * self.stamp_scale);
+            let (dx, dy) = (46. * self.stamp_scale, 50. * self.stamp_scale);
+            let x = |d| fixed(1792. + (334. + d)) - 1792.;
+            let y = |d| fixed(1936. + 0.5 * (187. + d)) - 1936.;
             out.push(Quad::rect(
                 words,
-                [334. - dx, 93.5 - dy, 334. + dx, 93.5 + dy],
+                [x(-dx), y(-dy), x(dx), y(dy)],
                 [272., 0., 363., 99.],
                 tint(self.stamp_alpha),
                 alpha,
@@ -429,6 +430,9 @@ impl Title {
                 ));
             }
         }
+        for q in &mut out[logo..] {
+            q.clamp = true;
+        }
         if self.step < 2 {
             for (y, b, values) in [
                 (0., 112., self.curtain),
@@ -455,6 +459,15 @@ impl Title {
                 Blend::Custom(0x54),
             ));
         }
+        // DMA list zero ends with the particles. The title labels and
+        // start prompt are on list one and draw on top of them.
+        for p in &self.blood {
+            p.draw(out, art.page(32), false);
+        }
+        for p in &self.petals {
+            p.draw(out, art.page(32), true);
+        }
+        let labels = out.len();
         if self.menu {
             for row in 0..5 {
                 let id = (self.cursor + row + 4) % 6;
@@ -498,11 +511,8 @@ impl Title {
                 );
             }
         }
-        for p in &self.blood {
-            p.draw(out, art.page(32), false);
-        }
-        for p in &self.petals {
-            p.draw(out, art.page(32), true);
+        for q in &mut out[labels..] {
+            q.clamp = true;
         }
     }
 }

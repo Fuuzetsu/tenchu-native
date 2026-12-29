@@ -220,6 +220,7 @@ impl Results {
         }
         // resultNormal submits the portrait later, but DMA priority zero
         // puts it between the black bars and the priority-one score text.
+        let clamped = out.len();
         self.foreground(out, art);
         score_mask(out, p.slide_x);
         let start = out.len();
@@ -262,6 +263,9 @@ impl Results {
         }
         if p.awaiting_input() {
             button(out, art, 8, 204.);
+        }
+        for q in &mut out[clamped..] {
+            q.clamp = true;
         }
     }
 }

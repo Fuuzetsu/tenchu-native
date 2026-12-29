@@ -8,15 +8,7 @@ use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, FRAC_PI_6, PI};
 use tenchu_assets::Result;
 
 fn step_motion(angle: f32) -> i32 {
-    if -FRAC_PI_4 < angle && angle < FRAC_PI_4 {
-        0x65
-    } else if (FRAC_PI_4..3.0 * FRAC_PI_4).contains(&angle) {
-        0x68
-    } else if -3.0 * FRAC_PI_4 < angle && angle <= -FRAC_PI_4 {
-        0x67
-    } else {
-        0x66
-    }
+    super::direction_choice(angle, [0x65, 0x66, 0x67, 0x68])
 }
 
 fn roll_action(angle: f32) -> i32 {
@@ -159,6 +151,7 @@ impl Player {
         self.camera_action = 3;
         let left = self.previous_stick < 0.0;
         let held = self.input.buttons.held;
+        let mut corridor = false;
         let motion = if stick < FRAC_PI_6 {
             self.add_movement(self.actor.rotation.y, 2.2);
             if self.enter_crawl(stage, control) {
@@ -166,6 +159,7 @@ impl Player {
                 self.actor.change_action(10);
                 return Ok(());
             }
+            corridor = self.crawl.check == 2;
             0x6b
         } else if stick < 1.9198622 || (stick < 2.6179938 && held & R2 != 0) {
             let angle = wrap(self.actor.rotation.y + if left { -FRAC_PI_2 } else { FRAC_PI_2 });
@@ -193,6 +187,8 @@ impl Player {
         } else if self.input.buttons.buffered & SQUARE != 0 {
             self.actor.action_flags &= !2;
             self.actor.change_action(0x36);
+        } else if !corridor && self.actor.motion != 0x6c {
+            self.try_attach(stage, control, true);
         }
         Ok(())
     }
@@ -220,7 +216,12 @@ impl Player {
 }
 
 impl Player {
-    pub(in crate::player) fn roll(&mut self, data: &Resources, control: Control) -> Result<()> {
+    pub(in crate::player) fn roll(
+        &mut self,
+        data: &Resources,
+        stage: &crate::Stage,
+        control: Control,
+    ) -> Result<()> {
         if self.actor.step == 0 {
             let index = (self.actor.action - 0xf) as usize;
             self.action_facing = [0.0, -PI, -FRAC_PI_2, FRAC_PI_2][index];
@@ -246,6 +247,12 @@ impl Player {
                 FallEnd::Ground => {
                     self.end_fixed_fall();
                     self.actor.action_flags2 |= 0x10;
+                    if self.input.buttons.held & R1 != 0
+                        && self.actor.action != 0x10
+                        && self.try_attach(stage, control, true)
+                    {
+                        return Ok(());
+                    }
                     self.change_motion(data, 0x6a, 0)?;
                     self.actor.change_action(8);
                     return Ok(());

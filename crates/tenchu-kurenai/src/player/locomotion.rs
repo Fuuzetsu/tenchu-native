@@ -14,6 +14,18 @@ enum Turn {
     Aligned,
 }
 
+pub(super) fn direction_choice(angle: f32, [front, back, left, right]: [i32; 4]) -> i32 {
+    if -FRAC_PI_4 < angle && angle < FRAC_PI_4 {
+        front
+    } else if (FRAC_PI_4..3.0 * FRAC_PI_4).contains(&angle) {
+        right
+    } else if -3.0 * FRAC_PI_4 < angle && angle <= -FRAC_PI_4 {
+        left
+    } else {
+        back
+    }
+}
+
 impl Player {
     fn turn_to(&mut self, target: Option<Target>, limit: f32) -> Turn {
         let Some(target) = target.filter(|_| self.input.buttons.held & R2 != 0) else {
@@ -36,7 +48,12 @@ impl Player {
         self.neutral_motion(data, blends[0].into(), blends[1].into())
     }
 
-    fn neutral_motion(&mut self, data: &Resources, crouch: i16, standing: i16) -> Result<()> {
+    pub(super) fn neutral_motion(
+        &mut self,
+        data: &Resources,
+        crouch: i16,
+        standing: i16,
+    ) -> Result<()> {
         if self.actor.flags & 0x8000 != 0 {
             self.actor.change_action(1);
             self.change_motion(data, 0, standing)
@@ -52,7 +69,12 @@ impl Player {
         Ok(())
     }
 
-    pub(super) fn guard(&mut self, data: &Resources, control: Control) -> Result<()> {
+    pub(super) fn guard(
+        &mut self,
+        data: &Resources,
+        stage: &crate::Stage,
+        control: Control,
+    ) -> Result<()> {
         if self.actor.step == 0 {
             self.think(6);
             self.events.push(Event::AnimateShape {
@@ -72,7 +94,7 @@ impl Player {
         if self.actor.step == 2 && self.input.buttons.held & CIRCLE == 0 {
             return self.neutral_motion(data, 6, 6);
         }
-        if self.input.buttons.held & R1 != 0 {
+        if self.input.buttons.held & R1 != 0 && !self.try_attach(stage, control, false) {
             self.crouch(data)?;
         } else {
             self.turn_to(control.lock_target, 0.41887903);
@@ -106,7 +128,12 @@ impl Player {
         }
     }
 
-    pub(super) fn neutral(&mut self, data: &Resources, control: Control) -> Result<()> {
+    pub(super) fn neutral(
+        &mut self,
+        data: &Resources,
+        stage: &crate::Stage,
+        control: Control,
+    ) -> Result<()> {
         if self.actor.step == 0 {
             self.clear_state();
             self.actor.action_flags = 0;
@@ -169,6 +196,9 @@ impl Player {
             return Ok(());
         }
         if held & R1 != 0 {
+            if self.try_attach(stage, control, false) {
+                return Ok(());
+            }
             return self.crouch(data);
         }
         let moving = self.input.level > 0 && held & L1 == 0;
@@ -213,7 +243,13 @@ impl Player {
         Ok(())
     }
 
-    fn run_keys(&mut self, data: &Resources, locked: bool) -> Result<()> {
+    fn run_keys(
+        &mut self,
+        data: &Resources,
+        stage: &crate::Stage,
+        control: Control,
+        locked: bool,
+    ) -> Result<()> {
         let held = self.input.buttons.held;
         let down = self.input.buttons.buffered;
         if held & CIRCLE != 0 && data.definition.actions[0] {
@@ -221,7 +257,7 @@ impl Player {
         } else if held & R1 != 0 {
             if down & SQUARE != 0 {
                 self.actor.change_action(0x36);
-            } else {
+            } else if !self.try_attach(stage, control, false) {
                 self.crouch(data)?;
             }
         } else if down & SQUARE != 0 {
@@ -258,7 +294,12 @@ impl Player {
         self.change_motion(data, motion, 4)
     }
 
-    pub(super) fn run(&mut self, data: &Resources) -> Result<()> {
+    pub(super) fn run(
+        &mut self,
+        data: &Resources,
+        stage: &crate::Stage,
+        control: Control,
+    ) -> Result<()> {
         if self.actor.step == 0 {
             self.think(0);
             self.blend_frames = 100;
@@ -302,10 +343,15 @@ impl Player {
         if moving {
             self.add_movement(self.actor.rotation.y, self.move_speed);
         }
-        self.run_keys(data, false)
+        self.run_keys(data, stage, control, false)
     }
 
-    pub(super) fn lock_run(&mut self, data: &Resources, control: Control) -> Result<()> {
+    pub(super) fn lock_run(
+        &mut self,
+        data: &Resources,
+        stage: &crate::Stage,
+        control: Control,
+    ) -> Result<()> {
         if self.input.level == 0 {
             return self.return_neutral(data, 0);
         }
@@ -350,6 +396,6 @@ impl Player {
         {
             self.actor.step = 1;
         }
-        self.run_keys(data, true)
+        self.run_keys(data, stage, control, true)
     }
 }

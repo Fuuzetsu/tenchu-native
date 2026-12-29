@@ -86,7 +86,12 @@ impl Character {
         }
     }
 
-    pub(super) fn normal_move(&mut self, stage: &crate::Stage, ground: &Ground, translation: Vec3) {
+    pub(super) fn normal_move(
+        &mut self,
+        stage: &crate::Stage,
+        ground: &Ground,
+        model: Option<&mut crate::motion::Model>,
+    ) {
         let groups = &stage.groups;
         self.action_flags2 &= !0x30400;
         self.wall_normal = Vec3::ZERO;
@@ -101,12 +106,17 @@ impl Character {
         self.action_flags |= 1;
         let movement = self.movement;
         self.pending_push();
-        let sky_hit = if self.action == 9 {
+        let sky_hit = if self.action_flags & 8 != 0 {
+            if let Some(model) = model {
+                self.slide(stage, model);
+            }
+            false
+        } else if self.action == 9 {
             self.squat_walls(groups, ground);
             false
         } else {
             let sky_hit = if self.action == 0x1a && self.ledge.flags & 4 != 0 {
-                self.hanging_move(stage, translation);
+                self.hanging_move(stage, model.map_or(self.position, |m| m.translation));
                 false
             } else if self.action_flags & 0x44 == 4 {
                 self.sky_move(groups, self.previous_stage_position)
@@ -288,24 +298,9 @@ impl Character {
                     // A miss drops accumulated corrections but retains the normal.
                     return;
                 };
-                if let Some((_, normal)) = quad.steep_face(sample.y, size) {
-                    let [a, b, _, d] = quad.vertices;
-                    let projection = normal.dot(a - p);
-                    if projection <= 10.0 {
-                        let offset = normal * projection;
-                        let hit = p + offset;
-                        if a.x - 20.0 <= hit.x
-                            && hit.x <= 20.0 + b.x
-                            && d.z - 20.0 <= hit.z
-                            && hit.z <= 20.0 + a.z
-                        {
-                            let square = xz_squared(offset);
-                            if square < self.radius * self.radius {
-                                corrections.add(normal * (self.radius - square.sqrt()));
-                                self.wall_normal += normal;
-                            }
-                        }
-                    }
+                if let Some((normal, square)) = quad.wall_projection(p, size, self.radius) {
+                    corrections.add(normal * (self.radius - square.sqrt()));
+                    self.wall_normal += normal;
                 }
                 sample.x += size;
             }
@@ -314,5 +309,28 @@ impl Character {
         let step = corrections.result();
         self.movement.x += step.x;
         self.movement.z += step.y;
+    }
+}
+
+impl crate::ground::Quad {
+    pub(super) fn wall_projection(&self, p: Vec3, size: f32, range: f32) -> Option<(Vec3, f32)> {
+        let (_, normal) = self.steep_face(p.y, size)?;
+        let [a, b, _, d] = self.vertices;
+        let projection = normal.dot(a - p);
+        if projection <= 10.0 {
+            let offset = normal * projection;
+            let hit = p + offset;
+            if a.x - 20.0 <= hit.x
+                && hit.x <= 20.0 + b.x
+                && d.z - 20.0 <= hit.z
+                && hit.z <= 20.0 + a.z
+            {
+                let square = xz_squared(offset);
+                if square < range * range {
+                    return Some((normal, square));
+                }
+            }
+        }
+        None
     }
 }

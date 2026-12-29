@@ -316,13 +316,7 @@ impl Character {
         None
     }
 
-    pub(crate) fn try_hold(
-        &mut self,
-        stage: &Stage,
-        model: &Model,
-        body_radius: f32,
-        game_flags: u32,
-    ) {
+    pub(crate) fn try_hold(&mut self, stage: &Stage, model: &Model, game_flags: u32) {
         if self.life < 1.0
             || self.action_flags & 0x4c0 != 0
             || self.action_flags2 & 0x90 != 0
@@ -334,14 +328,13 @@ impl Character {
         let position = (self.stage_position + forward * 10.0)
             .with_y(self.stage_position.y - self.height.abs() - 30.0);
         let movement = (forward * 100.0).with_y(80.0);
-        self.hold_probe(stage, model, body_radius, position, movement);
+        self.hold_probe(stage, model, position, movement);
     }
 
     pub(crate) fn hold_probe(
         &mut self,
         stage: &Stage,
         model: &Model,
-        body_radius: f32,
         origin: Vec3,
         delta: Vec3,
     ) -> bool {
@@ -371,7 +364,7 @@ impl Character {
             stage,
             ground: Ground::new(stage),
             origin: model.bone_position(10),
-            body_radius,
+            body_radius: self.body_radius,
             radius: self.radius,
         };
         let found = contact

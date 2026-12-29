@@ -1,5 +1,29 @@
 # Source provenance
 
+## Kurenai attachment to walls (2026-12-29)
+
+Reference is tenchu-kurenai-decomp `7ad678e` from the user's workspace,
+`src/character/{attachment_dispatch,attachment_check,attachment_move,
+attachment_direct_easy,attachment_direct_extra,attachment_direct_ground,
+ground_wall_line,ground_round,ground_probe,collision_normal,
+player_attachment,player_attachment_helpers,player_special_checks,
+player_neutral,player_run_input,player_guard_pose,player_squat_move,
+player_rolling}.c`, `src/stage/ground_line_adaptive.c` and
+`include/{game_character,player_hanging}.h`. Entry selects a normal then
+checks each shoulder. The second terrain clearance starts at the actor.
+Movement reuses the old wall plane on an open trailing shoulder and
+tracks corner state, turn cooldown, camera heading, stage gimmick holds,
+whistle and stealth cloth motion states. The item manager must consume
+whistle requests and handle sound delay and RNG. Item use and camera
+presentation are pending.
+
+Tests exercise both hero rigs in isolation at the east entrance of
+the episode 0 tunnel. A standing approach selects the adjacent wall
+first. The traversal test therefore starts crouched. The wall fixtures
+cover both lateral directions, blocked travel, letting go, rolling
+off and Ayame's whistle request. No hardware comparison or complete
+corner and special ability coverage is claimed.
+
 ## Kurenai crawl regions and movement (2026-12-29)
 
 Reference is the supplied tenchu-kurenai-decomp `7ad678e`, in

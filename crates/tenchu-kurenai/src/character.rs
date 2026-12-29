@@ -3,6 +3,8 @@ use crate::{Stage, collision::Hits, ground::Ground};
 use glam::{Vec2, Vec3};
 use tenchu_assets::kurenai::{Start, player::PlayerDefinition};
 
+mod attachment;
+pub use attachment::Attachment;
 mod floor;
 mod hanging;
 mod landing;
@@ -22,6 +24,8 @@ pub struct Character {
     pub height: f32,
     pub life: f32,
     pub ledge: Ledge,
+    pub body_radius: f32,
+    pub attachment: Attachment,
     pub action: i32,
     pub previous_action: i32,
     pub step: i16,
@@ -49,6 +53,7 @@ impl Character {
             rotation: Vec3::Y * start.yaw,
             life: definition.life,
             radius: definition.radius,
+            body_radius: definition.radius,
             height: -definition.bottom,
             action: 1,
             action_flags2: 0x1003,
@@ -64,19 +69,23 @@ impl Character {
         self.time = 0;
     }
 
-    pub(crate) fn move_to_floor(&mut self, stage: &Stage, translation: Vec3) {
+    pub(crate) fn move_to_floor(
+        &mut self,
+        stage: &Stage,
+        model: Option<&mut crate::motion::Model>,
+    ) {
         self.action_flags &= !1;
         self.action_flags2 &= !0x21e000000000;
         self.stage_position = self.position + self.body_offset;
         let ground = Ground::new(stage);
-        self.normal_move(stage, &ground, translation);
+        self.normal_move(stage, &ground, model);
         if self.action_flags & 4 == 0 {
             self.floor_on_ground(&stage.groups, &ground);
         }
     }
 
     pub fn move_on_ground(&mut self, stage: &Stage) {
-        self.move_to_floor(stage, self.position);
+        self.move_to_floor(stage, None);
         self.position = self.stage_position - self.body_offset;
     }
 }

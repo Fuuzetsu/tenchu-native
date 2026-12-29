@@ -157,7 +157,7 @@ fn crouch_stops_at_a_drop_only_beyond_the_clearance_limit() {
         c.stage_position.x = 105.0;
         c.previous_stage_position = c.stage_position;
         c.movement.x = 2.0;
-        c.normal_move(&stage, &Ground::new(&stage), Vec3::ZERO);
+        c.normal_move(&stage, &Ground::new(&stage), None);
         assert_eq!(c.movement.x, expected);
     }
 }

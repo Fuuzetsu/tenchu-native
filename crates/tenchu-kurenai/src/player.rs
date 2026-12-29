@@ -22,6 +22,7 @@ use tenchu_assets::{
     },
 };
 
+mod attachment;
 mod crawl;
 mod hanging;
 mod jump;
@@ -126,6 +127,7 @@ pub struct Control {
     pub pending_precaution: u8,
     pub cutscene_status: u32,
     pub stage_read_status: u32,
+    pub gimmick_flags: u32,
     pub judgment: i16,
     pub primary_position: Option<Vec3>,
 }
@@ -146,6 +148,8 @@ pub struct Player {
     pub sounds: Vec<u16>,
     air: jump::Air,
     crawl: crawl::Crawl,
+    wall: attachment::WallPose,
+    pub whistle_requested: bool,
     hang_turn: hanging::Turn,
     command_speed: f32,
     command_angle: f32,
@@ -192,6 +196,8 @@ impl Player {
             sounds: Vec::new(),
             air: jump::Air::default(),
             crawl: crawl::Crawl::default(),
+            wall: attachment::WallPose::default(),
+            whistle_requested: false,
             hang_turn: hanging::Turn::default(),
             command_speed: 0.0,
             command_angle: 0.0,
@@ -387,6 +393,7 @@ impl Player {
         control: Control,
     ) -> Result<()> {
         self.events.clear();
+        self.whistle_requested = false;
         self.sounds.clear();
         let crawling = self.crawl.task;
         self.read_input(port, control);
@@ -397,21 +404,22 @@ impl Player {
             self.command_check(data, port, control);
         }
         match self.actor.action {
-            0 => self.guard(data, control)?,
-            1 => self.neutral(data, control)?,
-            2 => self.lock_run(data, control)?,
-            3 => self.run(data)?,
+            0 => self.guard(data, stage, control)?,
+            1 => self.neutral(data, stage, control)?,
+            2 => self.lock_run(data, stage, control)?,
+            3 => self.run(data, stage, control)?,
             8 => self.squat_idle(data, control)?,
             9 => self.squat_move(data, stage, control)?,
             10 | 12 => self.crawl(data, stage, control)?,
             0xb => self.step(data, control)?,
-            0xf..=0x12 => self.roll(data, control)?,
+            0xf..=0x12 => self.roll(data, stage, control)?,
             0x3e => self.squat_turn(data)?,
             0x13..=0x17 | 0x3a => self.jump(data)?,
             0x18 => self.triangle_jump(data, stage)?,
             0x19 => self.fall(data)?,
             0x1a => self.hanging(data, stage)?,
             0x1b => self.drop_ledge(data)?,
+            0x1c => self.attached(data, control)?,
             0x32 => self.jump_attack(data)?,
 
             action => return Err(format!("Unimplemented Kurenai player action {action:#x}")),
@@ -441,7 +449,7 @@ impl Player {
             if self.actor.action_flags & 0x44 == 4 {
                 self.actor.ceiling_height = self.model.world_bounds[0].y;
             }
-            self.actor.move_to_floor(stage, self.model.translation);
+            self.actor.move_to_floor(stage, Some(&mut self.model));
             if self.actor.action_flags & 0x44 == 4 {
                 self.air_floor(data, stage, control)?;
             } else if self.actor.action_flags & 0x44 == 0x44 {

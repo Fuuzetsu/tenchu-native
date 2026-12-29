@@ -454,12 +454,7 @@ impl Player {
         let ground = Ground::new(stage);
         if self.actor.action_flags2 & 0x40 != 0 {
             if !self.actor.landing(&stage.groups, &ground) {
-                self.actor.try_hold(
-                    stage,
-                    &self.model,
-                    data.definition.radius,
-                    control.game_flags,
-                );
+                self.actor.try_hold(stage, &self.model, control.game_flags);
             }
             return Ok(());
         }
@@ -486,12 +481,7 @@ impl Player {
             }
         }
         if !head {
-            self.actor.try_hold(
-                stage,
-                &self.model,
-                data.definition.radius,
-                control.game_flags,
-            );
+            self.actor.try_hold(stage, &self.model, control.game_flags);
         }
         Ok(())
     }

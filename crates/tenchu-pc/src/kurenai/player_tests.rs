@@ -453,6 +453,7 @@ fn kurenai_disc_crawl_through() {
             start.position = [x, -1925.0, -1450.0];
             start.yaw = yaw;
             let mut player = Player::new(data, start).unwrap();
+            player.actor.change_action(8);
             let mut port = Port::default();
             for tick in 0..=exit + 24 {
                 port.update(Pad {
@@ -482,6 +483,88 @@ fn kurenai_disc_crawl_through() {
             assert_eq!((player.actor.action, player.actor.motion), (8, 106));
             assert!((player.actor.position.x - x).abs() > 450.0);
             assert_eq!(player.actor.position.y, -1907.0);
+        }
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_wall_attach() {
+    fixture(|stage, data, _, mut control| {
+        let mut start = stage.start;
+        start.position = [4955.0, -1925.0, -1450.0];
+        start.yaw = std::f32::consts::FRAC_PI_2;
+        control.view.yaw = 0.0;
+        for (axis, motion, x) in [(0, 138, 4955.0), (254, 137, 5028.5)] {
+            let mut player = Player::new(data, start).unwrap();
+            let mut port = Port::default();
+            for tick in 0..=89 {
+                port.update(Pad {
+                    buttons: if tick < 75 { R1 } else { 0 },
+                    left: [if (21..=70).contains(&tick) { axis } else { 127 }, 127],
+                    ..Pad::default()
+                });
+                player.tick(data, stage, &port, control).unwrap();
+                let c = &player.actor;
+                match tick {
+                    0 => assert_eq!(c.action, 0x1c),
+                    14 => {
+                        assert_eq!((c.motion, player.camera_action), (136, 10));
+                        assert_ne!(c.action_flags & 8, 0);
+                        assert!(c.rotation.y.abs() < 1e-6);
+                    }
+                    70 => {
+                        assert_eq!(c.motion, motion);
+                        assert_eq!(player.wall_state(), 2);
+                        assert!((c.position.x - x).abs() < 0.001);
+                        assert!((c.position.z + 1451.0663).abs() < 0.001);
+                    }
+                    72 => assert_eq!(player.wall_state(), 1),
+                    75 => assert_eq!(c.action_flags & 8, 0),
+                    _ => (),
+                }
+            }
+            assert_eq!(player.actor.action, 1);
+            assert!((player.actor.rotation.y - start.yaw).abs() < 1e-6);
+            assert_eq!(player.wall_camera_yaw(), None);
+        }
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_wall_release() {
+    fixture(|stage, data, _, mut control| {
+        let mut start = stage.start;
+        start.position = [4955.0, -1925.0, -1450.0];
+        start.yaw = std::f32::consts::FRAC_PI_2;
+        control.view.yaw = 0.0;
+        for key in [CROSS, CIRCLE] {
+            if key == CIRCLE && data.definition.hero != Hero::Ayame {
+                continue;
+            }
+            let mut player = Player::new(data, start).unwrap();
+            if key == CIRCLE {
+                player.abilities = 2;
+            }
+            let mut port = Port::default();
+            for tick in 0..=62 {
+                port.update(Pad {
+                    buttons: R1 | if tick == 21 { key } else { 0 },
+                    ..Pad::default()
+                });
+                player.tick(data, stage, &port, control).unwrap();
+                let c = &player.actor;
+                if tick == 22 && key == CROSS {
+                    assert_eq!((c.action, c.step), (0xf, 0));
+                    assert_eq!(c.action_flags & 8, 0);
+                }
+                if tick == 23 {
+                    assert_eq!(c.motion, if key == CROSS { 111 } else { 148 });
+                }
+                assert_eq!(player.whistle_requested, key == CIRCLE && tick == 59);
+            }
+            assert_eq!(player.actor.action, if key == CROSS { 8 } else { 0x1c });
         }
     });
 }

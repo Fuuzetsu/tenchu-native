@@ -5,6 +5,14 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **F1 → General → Performance charts** now shows live CPU and GPU
+  timing in Kurenai, including split-screen. The FPS counter also
+  shows the current mission tick.
+
+- Kurenai keeps disguise lighting on costume changes, uses the second
+  face palette in the final episodes and clips both character selector
+  and Monzen backdrops with their own cameras.
+
 - **Smooth model motion** under **F1 → Graphics** now works in
   Kurenai. Modern High and Ultra smooth both heroes, their equipment
   and gameplay cameras between ticks in solo and co-op.

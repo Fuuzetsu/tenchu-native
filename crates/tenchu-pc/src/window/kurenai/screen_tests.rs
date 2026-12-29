@@ -168,9 +168,7 @@ fn kurenai_disc_hud_and_cinema_priority() -> Result<()> {
     Ok(())
 }
 
-#[test]
-#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
-fn kurenai_disc_image_effects() -> Result<()> {
+fn coop() -> Result<(Graphics, Assets<crate::source::DiscSource>, World)> {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
     let save = Save::default();
@@ -189,13 +187,59 @@ fn kurenai_disc_image_effects() -> Result<()> {
             &mut || 7,
         )?;
     }
-    let mut g = pollster::block_on(async {
+    let g = pollster::block_on(async {
         let adapter = wgpu::Instance::default()
             .request_adapter(&Default::default())
             .await
             .unwrap();
         Graphics::new(&adapter, wgpu::TextureFormat::Bgra8Unorm).await
     })?;
+    Ok((g, assets, w))
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and graphics adapter"]
+fn kurenai_disc_performance() -> Result<()> {
+    let (mut g, assets, w) = coop()?;
+    let target = g.gpu.capture_target([512, 192]);
+    let original = draw(&mut g, &assets, &w, &target, "")?;
+    let supported = g
+        .gpu
+        .device
+        .features()
+        .contains(crate::renderer::timing::FEATURES);
+    for (i, local) in [None, None, Some(1), Some(0), None, None]
+        .into_iter()
+        .enumerate()
+    {
+        g.options.network_view = local;
+        g.gpu.measure_frame(true);
+        let image = draw(&mut g, &assets, &w, &target, "")?;
+        if local.is_none() {
+            assert!(image == original);
+        }
+        let p = g.gpu.profile.as_ref().unwrap();
+        assert!(p.submit_ms > 0.);
+        assert_eq!(p.timer.is_some(), supported);
+        if let Some(timer) = &p.timer {
+            assert_eq!(timer.submitted_serial(), (i + 1) as u64);
+            if i > 0 {
+                let sample = timer.latest.unwrap();
+                assert_eq!(sample.serial, i as u64);
+                assert!(sample.milliseconds[1] > 0.);
+            }
+        }
+    }
+    g.gpu.measure_frame(false);
+    assert!(g.gpu.profile.as_ref().unwrap().timer.is_none());
+    assert!(draw(&mut g, &assets, &w, &target, "")? == original);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_image_effects() -> Result<()> {
+    let (mut g, assets, mut w) = coop()?;
     let target = g.gpu.capture_target([1024, 384]);
     let original = draw(&mut g, &assets, &w, &target, "post-off")?;
     if g.gpu.post_backend.is_none() {

@@ -526,6 +526,9 @@ impl Graphics {
         if split && let Some(local) = self.options.network_view {
             return self.draw_view(assets, world, ui, target, local.min(1), 1);
         }
+        if let Some(p) = &mut self.gpu.profile {
+            p.split = split;
+        }
         let count = if split { 2 } else { 1 };
         for index in 0..count {
             self.draw_view(assets, world, ui, target, index, count)?;

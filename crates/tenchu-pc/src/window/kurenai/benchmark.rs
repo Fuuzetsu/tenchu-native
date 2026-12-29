@@ -1,5 +1,5 @@
 //! Fixed Kurenai workloads with their own campaign, scene textures and frame history.
-use super::{Campaign, Graphics, PcmMode, Session, Settings, View};
+use super::{Campaign, Graphics, PcmMode, Session, Settings, View, ms};
 use crate::{
     debug::{camera::Camera, inspection::Scene as _},
     performance::CpuFrame,
@@ -63,10 +63,6 @@ fn tick(game: &mut Campaign, pads: &mut Pads) -> Result<()> {
     // fixed timer sample from render-kurenai across machines and trials.
     std::hint::black_box(game.tick(&mut pads.ports, &mut || 7)?);
     Ok(())
-}
-
-fn ms(start: Instant) -> f32 {
-    start.elapsed().as_secs_f32() * 1000.
 }
 
 pub(super) struct Benchmarks {

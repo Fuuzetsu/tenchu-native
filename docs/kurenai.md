@@ -195,6 +195,12 @@ props, collision and triggers still follow the players. Press **F8** to
 compare the normal scenery or **F2** to return to the player. The
 setting persists independently of visual presets and Return from Darkness.
 
+Open **F1 → General → Performance charts** for a rolling history of
+300 frames. On supported adapters, GPU time includes shadows, effects
+and HUD for all active views. In split-screen the chart adds both camera
+times and excludes the gap between views. Use F1 to freeze or clear the
+history. The diagnostic report includes a separate history of active play.
+
 Choose **F1 → General → Benchmarks…** to [measure four Kurenai
 scenes](performance.md#kurenai-on-the-japanese-ps2-disc). The offline
 campaign or seeded run stays paused. Esc cancels a measurement.

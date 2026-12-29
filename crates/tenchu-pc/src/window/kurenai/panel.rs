@@ -117,7 +117,14 @@ impl Panel {
                     egui::Area::new("kurenai-fps".into())
                         .anchor(egui::Align2::RIGHT_TOP, [-12., 12.])
                         .show(ctx, |ui| {
-                            ui.label(format!("{:.0} FPS", session.fps));
+                            if let Some(w) = session.campaign.world() {
+                                ui.label(format!(
+                                    "{:.0} FPS · Tick {}",
+                                    session.fps, w.mission.total_count
+                                ));
+                            } else {
+                                ui.label(format!("{:.0} FPS", session.fps));
+                            }
                         });
                 }
                 if session.holding_death() {
@@ -141,6 +148,26 @@ impl Panel {
                                 ui.label(message);
                             });
                         });
+                }
+            }
+            if session.settings.show_performance && !session.debug.photo_mode {
+                let mut visible = true;
+                session.performance.show(
+                    ctx,
+                    &mut visible,
+                    session.panel.open,
+                    graphics
+                        .gpu
+                        .device
+                        .features()
+                        .contains(crate::renderer::timing::FEATURES),
+                    false,
+                );
+                if !visible {
+                    session.edit(settings::overlay::Edit::Change(
+                        settings::menu::Item::Performance,
+                        1,
+                    ));
                 }
             }
             session.inspection(ctx, graphics);

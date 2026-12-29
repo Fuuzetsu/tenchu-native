@@ -59,6 +59,9 @@ impl Runtime {
                 Item::OcclusionRadius => {
                     "Contact shading radius in millimetres. Larger values shade broader corners."
                 }
+                Item::Performance => {
+                    "Chart CPU times and, where available, total GPU time for both views. Open F1 to freeze or clear the last 300 frames."
+                }
                 Item::Interpolation => {
                     "Smooth character poses, weapons, items and gameplay cameras between 60 Hz ticks. Adds up to one tick of display delay. Pause or step to see the current tick."
                 }
@@ -944,11 +947,11 @@ impl Runtime {
                 | ReinforcementLimit
                 | RandomReinforcements
                 | WitnessedKillReinforcements => None,
-                MenuButtons | Fps | Focus | MenuPause | Fullscreen | Vsync | Hud | Volume
-                | Vibration | VibrationIntensity | KurenaiVibration(_) | Pause | Step | Speed
-                | CutsceneSpeed | Screenshot | PhotoMode | FreeCamera | FlightSpeed | Fov
-                | FocusPlayer | FocusActor | Actor | FollowActor | FollowDistance | Overhead
-                | SaveCamera | RecenterOrbit | MouseSensitivity | StickSensitivity
+                MenuButtons | Fps | Performance | Focus | MenuPause | Fullscreen | Vsync | Hud
+                | Volume | Vibration | VibrationIntensity | KurenaiVibration(_) | Pause | Step
+                | Speed | CutsceneSpeed | Screenshot | PhotoMode | FreeCamera | FlightSpeed
+                | Fov | FocusPlayer | FocusActor | Actor | FollowActor | FollowDistance
+                | Overhead | SaveCamera | RecenterOrbit | MouseSensitivity | StickSensitivity
                 | StickDeadzone | InvertCameraY | RestoreCamera | Preset | Retro
                 | HideCinematicBars | Fog | FogDistance | Textures | Exposure | Shading
                 | Hitboxes | Collision | CollisionOnly | Events | Labels | Patrols | Trail

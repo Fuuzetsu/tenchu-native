@@ -6,7 +6,7 @@ use std::sync::{
 pub const FEATURES: wgpu::Features =
     wgpu::Features::TIMESTAMP_QUERY.union(wgpu::Features::TIMESTAMP_QUERY_INSIDE_ENCODERS);
 const QUERIES: u32 = 5;
-const WHOLE_FRAME: u32 = 2;
+const WHOLE_FRAME: u32 = 4;
 pub const SCENE_COUNT: usize = 8;
 pub const SCENE_COLUMNS: [&str; SCENE_COUNT] = [
     "visibility",
@@ -57,7 +57,9 @@ impl Sample {
         let elapsed = |a: u64, b: u64| b.checked_sub(a).map(|ticks| ticks as f32 * period);
         let mut milliseconds = [0.0; 4];
         if stamps.len() == WHOLE_FRAME as usize {
-            milliseconds[1] = elapsed(stamps[0], stamps[1])?;
+            // Each viewport uses its own submission. Exclude the gap while
+            // the host builds the other viewport's display list.
+            milliseconds[1] = elapsed(stamps[0], stamps[1])? + elapsed(stamps[2], stamps[3])?;
         } else {
             for (i, duration) in milliseconds.iter_mut().enumerate() {
                 *duration = elapsed(stamps[i], stamps[i + 1])?;
@@ -243,10 +245,11 @@ mod tests {
 
     #[test]
     fn combined_frame_reports_scene_time_without_subpass_estimates() {
-        let sample = Sample::read(4, &[102, 122], 0.005).unwrap();
+        let sample = Sample::read(4, &[102, 117, 350, 355], 0.005).unwrap();
         assert!(sample.scene.is_none());
-        assert_eq!(sample.milliseconds, [0., 20. * 0.005, 0., 0.]);
-        assert!(Sample::read(5, &[122, 102], 0.005).is_none());
+        assert!((sample.milliseconds[1] - 0.1).abs() < 1e-6);
+        assert!(Sample::read(5, &[122, 102, 103, 104], 0.005).is_none());
+        assert!(Sample::read(5, &[102, 122, 124, 123], 0.005).is_none());
     }
 
     #[test]

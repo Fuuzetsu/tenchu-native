@@ -37,6 +37,7 @@ use crate::{
     audio::output::{Pcm, PcmMode},
     controls::Controls,
     kurenai::save::Storage,
+    performance::{CpuFrame, Performance},
     settings::{Settings, Store},
     startup::Destination,
 };
@@ -55,12 +56,17 @@ use winit::{
     window::{Fullscreen, Window, WindowId},
 };
 
+fn ms(start: Instant) -> f32 {
+    start.elapsed().as_secs_f32() * 1000.
+}
+
 struct Session {
     campaign: Campaign,
     death: death::Wait,
     cinematic: cinematic::Cameras,
     motion: super::interpolation::History,
     benchmarks: benchmark::Benchmarks,
+    performance: Performance,
     artwork: super::artwork::Library,
     rewind: crate::window::rewind::native::Rewind<Session>,
     control: bool,
@@ -142,6 +148,7 @@ impl Session {
         Self {
             campaign,
             benchmarks: Default::default(),
+            performance: Performance::combined_gpu(),
             artwork: Default::default(),
             rewind: Default::default(),
             control: false,
@@ -198,6 +205,7 @@ impl Session {
         report["randomizer"] = json!(s.campaign.challenge.as_ref().map(|seed| &seed.run));
         report["runtime"] =
             json!({"paused":s.paused,"focused":s.focused,"audio_active":s.audio.is_some()});
+        report["runtime"]["performance"] = s.performance.diagnostic_snapshot();
         report["notes"][2] = json!("Positions use PS2 floating point world coordinates.");
         diagnostics::finish(report, &s.settings, s.store.path.parent())
     }
@@ -235,7 +243,12 @@ impl Session {
         }
     }
 
+    #[cfg(test)]
     fn advance(&mut self) -> Result<()> {
+        self.advance_timed(&mut CpuFrame::default())
+    }
+
+    fn advance_timed(&mut self, time: &mut CpuFrame) -> Result<()> {
         if self.benchmarks.active() {
             self.motion = Default::default();
             return Ok(());
@@ -262,6 +275,7 @@ impl Session {
         let update = self.controls.poll(self.focused);
         if self.multiplayer.active() {
             self.update_room(elapsed);
+            time.gameplay = !self.multiplayer.open && self.focused && self.in_play();
             return Ok(());
         }
         self.sync_practice(false);
@@ -320,14 +334,16 @@ impl Session {
         if waiting || blocked || self.paused || self.debug.photo_mode {
             self.controls.xbox_feedback([[0; 2]; 4], [0.; 4]);
         }
-        if self.preview(elapsed, step)
-            || (frozen || blocked || self.debug.photo_mode || self.paused) && !step
-        {
+        let start = Instant::now();
+        let preview = self.preview(elapsed, step);
+        time.rewind += ms(start);
+        if preview || (frozen || blocked || self.debug.photo_mode || self.paused) && !step {
             self.motion = Default::default();
             self.clock.discard_host_backlog();
             self.follow_actor(elapsed.as_secs_f32());
             return Ok(());
         }
+        time.gameplay = !step && !waiting && self.in_play();
         let rate = if speed == 0 {
             60
         } else {
@@ -399,7 +415,9 @@ impl Session {
             }
             self.death_tick();
             self.cinematic.advance(&self.campaign, &self.settings);
+            let rewind = Instant::now();
             self.record_state();
+            time.rewind += ms(rewind);
             let mut motors = [[0; 2]; 4];
             let mut gains = [0.; 4];
             if self.settings.frontend.rumble && !step {
@@ -429,6 +447,12 @@ impl Session {
         }
         self.follow_actor(elapsed.as_secs_f32());
         Ok(())
+    }
+
+    fn in_play(&self) -> bool {
+        self.campaign
+            .world()
+            .is_some_and(|w| w.playing() && !w.mission.game.paused)
     }
 
     fn caption(&self) -> String {
@@ -532,7 +556,10 @@ impl View {
         if session.benchmarks.running() {
             return self.benchmark(session);
         }
-        session.advance()?;
+        let start = Instant::now();
+        let mut time = CpuFrame::default();
+        session.advance_timed(&mut time)?;
+        time.simulation = (ms(start) - time.rewind).max(0.);
         let caption = session.caption();
         if caption != self.caption {
             self.window.set_title(&caption);
@@ -552,6 +579,7 @@ impl View {
             self.config.present_mode = mode;
             self.resize();
         }
+        let wait = Instant::now();
         let frame = match self.surface.get_current_texture() {
             Ok(frame) => frame,
             Err(wgpu::SurfaceError::Outdated | wgpu::SurfaceError::Lost) => {
@@ -561,7 +589,14 @@ impl View {
             Err(wgpu::SurfaceError::Timeout) => return Ok(()),
             Err(e) => return Err(e.to_string()),
         };
+        time.draw.wait = ms(wait);
+        let overlay = Instant::now();
         let output = self.panel.run(session, &self.window, &mut self.graphics);
+        time.overlay = ms(overlay);
+        let prepare = Instant::now();
+        self.graphics
+            .gpu
+            .measure_frame(session.settings.show_performance);
         self.graphics.options = session.options();
         session.motion.poses(
             &session.campaign,
@@ -570,14 +605,21 @@ impl View {
         );
         self.graphics.artwork = session.artwork.active(&session.settings);
         session.campaign.draw(&mut self.graphics, &frame.texture)?;
+        let profile = self.graphics.gpu.profile.as_ref().unwrap();
+        let sample = profile.timer.as_ref().and_then(|timer| timer.latest);
+        time.draw.submit = profile.submit_ms;
+        time.prepare = (ms(prepare) - time.draw.submit).max(0.);
         let capture = std::mem::take(&mut session.capture).then(|| {
             self.graphics
                 .gpu
                 .capture_target([self.config.width, self.config.height])
         });
         if let Some(target) = &capture {
+            let profile = self.graphics.gpu.profile.take();
             session.campaign.draw(&mut self.graphics, target)?;
+            self.graphics.gpu.profile = profile;
         }
+        let overlay = Instant::now();
         let gpu = &self.graphics.gpu;
         self.panel.paint(
             &self.window,
@@ -587,8 +629,12 @@ impl View {
             capture.as_ref(),
             output,
         );
+        time.overlay += ms(overlay);
+        let wait = Instant::now();
         self.window.pre_present_notify();
         frame.present();
+        time.draw.wait += ms(wait);
+        session.performance.record_at(start, time, sample);
         #[cfg(target_os = "android")]
         crate::android::first_frame();
         if let Some(target) = capture {

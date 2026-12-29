@@ -276,6 +276,19 @@ struct Targets {
 pub(crate) struct Profile {
     pub timer: Option<crate::renderer::timing::Timer>,
     pub submit_ms: f32,
+    pub split: bool,
+}
+
+impl Profile {
+    fn new(gpu: &Gpu, timestamps: bool) -> Self {
+        Self {
+            timer: timestamps
+                .then(|| crate::renderer::timing::Timer::whole_frame(&gpu.device, &gpu.queue))
+                .flatten(),
+            submit_ms: 0.,
+            split: false,
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -769,15 +782,28 @@ impl Gpu {
         })
     }
 
+    pub fn measure_frame(&mut self, enabled: bool) {
+        let timestamps = enabled
+            && self
+                .device
+                .features()
+                .contains(crate::renderer::timing::FEATURES);
+        if self
+            .profile
+            .as_ref()
+            .is_none_or(|p| p.timer.is_some() != timestamps)
+        {
+            self.profile = Some(Profile::new(self, timestamps));
+        }
+        self.profile.as_mut().unwrap().submit_ms = 0.;
+    }
+
     /// Reuse the compiled pipelines and their camera binding. Each draw
     /// writes its own uniforms before submitting, and the two scenes never
     /// draw concurrently. Scene textures and frame history stay independent.
     pub(super) fn benchmark(&self) -> Self {
         Self {
-            profile: Some(Profile {
-                timer: crate::renderer::timing::Timer::whole_frame(&self.device, &self.queue),
-                submit_ms: 0.,
-            }),
+            profile: Some(Profile::new(self, true)),
             device: self.device.clone(),
             queue: self.queue.clone(),
             format: self.format,
@@ -1557,8 +1583,14 @@ impl Gpu {
         self.queue
             .write_buffer(&self.camera, 0, bytemuck::cast_slice(&uniforms));
         let mut encoder = self.device.create_command_encoder(&Default::default());
+        let split = self.profile.as_ref().is_some_and(|p| p.split);
+        let last = !split || !frame.clear;
         if let Some(timer) = self.profile.as_mut().and_then(|p| p.timer.as_mut()) {
-            timer.begin(&self.device, &mut encoder);
+            if split && !frame.clear {
+                timer.mark(&mut encoder, 2);
+            } else {
+                timer.begin(&self.device, &mut encoder);
+            }
         }
         if let Some(materials) = frame.materials {
             materials.encode(self, &mut encoder);
@@ -1775,14 +1807,28 @@ impl Gpu {
         pass.draw(0..3, 0..1);
         drop(pass);
         if let Some(timer) = self.profile.as_ref().and_then(|p| p.timer.as_ref()) {
-            timer.resolve(&mut encoder);
+            if !last {
+                timer.mark(&mut encoder, 1);
+            } else {
+                if !split {
+                    timer.mark(&mut encoder, 1);
+                    timer.mark(&mut encoder, 2);
+                }
+                timer.resolve(&mut encoder);
+            }
         }
         self.queue.submit([encoder.finish()]);
         if let (Some(profile), Some(start)) = (&mut self.profile, start) {
-            if let Some(timer) = &mut profile.timer {
+            if last && let Some(timer) = &mut profile.timer {
                 timer.submitted();
             }
-            profile.submit_ms = start.elapsed().as_secs_f32() * 1000.;
+            if frame.clear {
+                profile.submit_ms = 0.;
+            }
+            profile.submit_ms += start.elapsed().as_secs_f32() * 1000.;
+            if last {
+                profile.split = false;
+            }
         }
     }
 

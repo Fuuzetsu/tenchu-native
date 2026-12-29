@@ -926,6 +926,10 @@ mod tests {
             assert!(!rows.is_empty(), "{}", page.title());
             assert!(rows.iter().all(|r| RUNTIME.unavailable(r.item).is_none()));
         }
+        s.apply_edit(Edit::Change(Item::Performance, 1))?;
+        assert!(s.store.load()?.show_performance);
+        s.apply_edit(Edit::Reset(Item::Performance))?;
+        assert!(!s.store.load()?.show_performance);
         s.sample_counts = vec![1, 4];
         assert_eq!(s.options().samples, 1);
         s.settings.graphics.samples = 2;

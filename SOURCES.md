@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai performance charts (2026-12-30)
+
+Use the existing desktop Performance history and renderer/timing.rs
+asynchronous readback. Kurenai submits one interleaved GPU workload
+per view. Timestamp each camera in its own command encoder. Sum both
+intervals for split-screen without the host delay between submissions.
+The combined GPU time goes in the shared world_effects column, just
+as in the benchmark report. The interval covers the game HUD and
+post-processing. The host overlay and presentation have their own CPU
+measurements. The diagnostic report retains the last 300 active frames.
+
 ## Kurenai selector and results backdrop packets (2026-12-30)
 
 Verified tenchu-kurenai-decomp 8ba3a03 src/menu/{player_select,

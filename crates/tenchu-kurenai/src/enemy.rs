@@ -73,7 +73,6 @@ pub struct State {
     pub escape_heading: f32,
     pub player_distance: f32,
     pub target_memory: i16,
-    pub communication_move: i16,
     pub escape_state: i8,
     pub escape_frames: u16,
     pub escape_step: i8,

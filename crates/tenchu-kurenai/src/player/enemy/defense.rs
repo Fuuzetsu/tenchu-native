@@ -92,7 +92,7 @@ impl Enemy {
             a.change_motion(data, 0x102 + side, 0)?;
             a.actor.step = 1;
         } else if a.actor.step == 1 {
-            if a.model.index >= 30 && self.state.communication_move == 0 {
+            if a.model.index >= 30 && a.actor.communication_move == 0 {
                 a.actor.change_action(8);
             } else if a.motion_end() {
                 a.return_neutral(data, 1)?;

@@ -1,5 +1,7 @@
 mod boss;
-use super::{Combat, Control, Player, Resources};
+mod bs04;
+use super::{Control, Player, Resources};
+use crate::mission::Mission;
 use crate::{
     input::{CROSS, SQUARE},
     math::wrap,
@@ -27,6 +29,7 @@ pub(super) struct Combo {
     step: u8,
     cancel: Cancel,
     lance: bool,
+    second: bool,
     pub(super) variant: usize,
 }
 
@@ -128,7 +131,7 @@ impl Player {
 
     fn combo_motion(&self, data: &Resources) -> ComboMotion {
         let table = if self.actor.selector.is_some() {
-            &data.character(&self.actor).enemy_chains[usize::from(self.actor.action == 0x34)]
+            &data.character(&self.actor).enemy_chains[usize::from(self.attack.combo.second)]
         } else if self.attack.combo.lance {
             &data.definition.lance
         } else {
@@ -147,6 +150,8 @@ impl Player {
         self.attack.combo = Combo {
             current,
             lance,
+            second: self.actor.action == 0x34
+                || self.actor.definition == 6 && self.actor.guard.mode != 5,
             ..Default::default()
         };
         self.attack.hits = [None; 3];
@@ -164,9 +169,17 @@ impl Player {
         Ok(())
     }
 
-    fn combo_window(&mut self, data: &Resources, control: Control) -> Result<bool> {
+    fn combo_window(
+        &mut self,
+        data: &Resources,
+        control: Control,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<bool> {
         let end = f32::from(data.resolve(self.selected_motion)?.end);
-        if self.actor.selector.is_some() {
+        if self.actor.definition == 6 {
+            self.bs04_branch(m, timer);
+        } else if self.actor.selector.is_some() {
             self.enemy_branch(end);
         } else {
             self.combo_branch(data.definition.hero, control, end);
@@ -211,11 +224,12 @@ impl Player {
         &mut self,
         data: &Resources,
         control: Control,
-        combat: &Combat,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         if self.actor.step == 0 {
             self.combo_start(data, control)?;
-            self.attack_search(combat);
+            self.attack_search(&m.combat);
             self.start_fixed_fall(10.0, 0.2);
         } else {
             if self.attack.combo.step == 0 {
@@ -229,7 +243,7 @@ impl Player {
                 }
             }
             if self.attack.combo.step >= 2 {
-                if self.attack.combo.step == 2 && self.combo_window(data, control)? {
+                if self.attack.combo.step == 2 && self.combo_window(data, control, m, timer)? {
                     return Ok(());
                 }
                 match self.fixed_fall() {
@@ -247,7 +261,7 @@ impl Player {
                 }
             }
         }
-        self.retarget(combat);
+        self.retarget(&m.combat);
         self.aim_attack();
         match self.attack.hit_phase {
             0 if self.actor.strike.active() => self.attack.hit_phase = 1,

@@ -147,6 +147,7 @@ impl<S: ReadAt> Assets<S> {
         let first = match id {
             2 => self.combo(0x36ffe0, 13)?,
             5 => self.combo(0x370090, 15)?,
+            6 => self.combo(0x36d7c0, 12)?,
             3 | 15 | 19 => self.combo(0x34d360, 3)?,
             10 => self.combo(0x370120, 4)?,
             17 | 21 | 36 => self.combo(0x34d380, 2)?,
@@ -163,7 +164,9 @@ impl<S: ReadAt> Assets<S> {
             35 => self.combo(0x37b200, 4)?,
             _ => Vec::new(),
         };
-        let second = if id == 35 {
+        let second = if id == 6 {
+            self.combo(0x36d820, 16)?
+        } else if id == 35 {
             self.combo(0x37b220, 2)?
         } else {
             Vec::new()

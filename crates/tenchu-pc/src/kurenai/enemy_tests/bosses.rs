@@ -162,7 +162,7 @@ fn kurenai_disc_boss_defense() {
             let (mut p, mut m, mut roster) =
                 attacking_guard(&assets, &stage, &mut data, id, action, 350.);
             m.enemy_control = 1;
-            roster.get_mut(1).unwrap().state.communication_move = mode;
+            roster.get_mut(1).unwrap().unit.actor.communication_move = mode;
             let mut trace = vec![];
             let mut guarded = 0;
             for tick in 1..=400 {
@@ -253,4 +253,96 @@ fn kurenai_disc_boss_chains() {
             "boss {id} seed {seed} {trace:?}"
         );
     }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_bowgun_warnings() {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    for (mode, seed, message, yaw, exit) in [
+        (5, 0, 0, 0., 1),
+        (5, 3, 0, 0., 1),
+        (5, 11, 0, 0., 0x34),
+        (5, 0, 3, 0., 0x3e),
+        (5, 0, 1, 3.1, 0x40),
+        (5, 0, 1, -3.1, 0x3f),
+        (46, 0, 0, 0., 0x37),
+        (46, 4, 0, 0., 0x38),
+        (46, 10, 0, 0., 0x35),
+    ] {
+        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 6, 0x33, 200.);
+        roster.get_mut(1).unwrap().unit.actor.guard.mode = mode;
+        m.random.add_seed(seed);
+        if message != 0 {
+            m.master.communication_sender = Some(p.actor.id);
+            m.master.communication = message;
+            p.actor.rotation.y = yaw;
+            p.actor.update_contact(&mut m.combat, true);
+        }
+        let mut trace = vec![];
+        let mut signals = vec![];
+        let mut draws = 0;
+        for tick in 1..=780 {
+            m.hit_events.clear();
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || {
+                    draws += 1;
+                    0
+                })
+                .unwrap();
+            let c = &roster.get(1).unwrap().unit.actor;
+            if trace.last().is_none_or(|&(_, motion)| motion != c.motion) {
+                trace.push((tick, c.motion));
+            }
+            for ev in &m.hit_events {
+                if let tenchu_kurenai::mission::HitEvent::Communication { kind, frames, .. } = ev {
+                    signals.push((tick, *kind, *frames));
+                }
+            }
+            if c.action != 0x33 {
+                break;
+            }
+        }
+        let c = &roster.get(1).unwrap().unit.actor;
+        assert_eq!(c.action, exit, "mode {mode} seed {seed}");
+        if message != 0 {
+            assert!(signals.is_empty());
+            assert_eq!(c.communication_move, i16::from(message == 3));
+        } else if mode == 5 && seed == 3 {
+            assert_eq!(signals, [(21, 11, 40), (104, 11, 40), (133, 12, 10)]);
+            assert_eq!(draws, 16);
+        } else if mode == 5 && seed == 11 {
+            assert_eq!(signals, [(21, 11, 40)]);
+            assert_eq!(draws, 10);
+        } else if mode == 5 {
+            assert_eq!(signals, [(21, 11, 40), (50, 12, 10)]);
+        } else if seed == 10 {
+            assert_eq!(draws, 21);
+            assert_eq!(
+                trace,
+                [
+                    (1, 84),
+                    (16, 85),
+                    (40, 86),
+                    (61, 103),
+                    (93, 84),
+                    (110, 85),
+                    (134, 86),
+                    (155, 103),
+                    (187, 84),
+                    (204, 85)
+                ]
+            );
+        }
+    }
+    let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 6, 0x33, 200.);
+    roster.get_mut(1).unwrap().unit.actor.guard.mode = 46;
+    p.actor.action_flags |= 0x10;
+    roster
+        .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+        .unwrap();
+    assert_eq!(roster.get(1).unwrap().unit.actor.action, 0x37);
 }

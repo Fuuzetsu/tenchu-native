@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai BS04 paired and solo combos (2026-12-29)
+
+Use SLPS-25384 g_Bs04_0Combo_F at 0036d7c0 and g_Bs04_1Combo_F at
+0036d820. Action routing, two sets of chained attacks, warning turns,
+signal lengths and the three solo plans follow the supplied
+tenchu-kurenai-decomp 8ba3a03 src/character/{bs04_combo,
+bs04_combo_second,bs04_bowgun,bs04_decision,enemy_master_flags,
+enemy_decision_data,player_combo_main}.c. Preserve the two distinct
+motion rows that report variant 13 and the first-plan reroll.
+
 ## Kurenai BS00 and BS03 combo chains (2026-12-29)
 
 The SLPS-25384 combo rows at 0036ffe0 and 00370090 are identified by

@@ -1,3 +1,4 @@
+mod bs04;
 use super::{Enemy, Mission};
 use crate::{math::wrap, random::Random};
 use std::f32::consts::{FRAC_PI_2, PI};
@@ -164,17 +165,32 @@ impl Enemy {
     }
 
     pub(super) fn boss_combo_decision(&mut self, m: &mut Mission, timer: &mut impl FnMut() -> u16) {
-        let bs00 = self.unit.actor.guard.mode == 1;
-        let phase = self.state.think_step;
+        let mode = self.unit.actor.guard.mode;
+        let phase = match (mode, self.state.think_step) {
+            (5, 0) => {
+                self.state.investigation_frames = 0;
+                0
+            }
+            (46, 0) => 1,
+            (_, phase) => phase,
+        };
         let variant = self.unit.attack.combo.variant;
         let open = self.unit.actor.flags & 0x20000 == 0;
-        if phase == 1 || phase == 10 {
+        if mode != 5 && matches!(phase, 1 | 10 | 20) {
             self.state.investigation_frames = 0;
             self.unit.attack.hit_target = None;
             self.unit.attack.hit_step = 0;
         }
         match phase {
-            0 | 10 | 11 => self.state.think_step += 1,
+            0 | 10 | 11 | 20..=22 => self.state.think_step += 1,
+            1 | 2 if mode == 5 => self.state.think_step += 1,
+            1 | 2 if mode == 46 => {
+                self.state.think_step = match m.random.integer(100, timer()) {
+                    ..33 => 3,
+                    33..66 => 10,
+                    _ => 20,
+                }
+            }
             1 | 2 => {
                 self.state.think_step = if m.random.integer(100, timer()) < 50 {
                     3
@@ -182,8 +198,8 @@ impl Enemy {
                     10
                 }
             }
-            12 if !bs00 => self.state.think_step = 13,
-            3 | 12 | 13 => {
+            12 if mode != 1 => self.state.think_step = 13,
+            3 | 12 | 13 | 23 => {
                 self.state.investigation_frames |= self.unit.branch_contact(&m.combat);
                 if !open {
                     return;
@@ -192,25 +208,32 @@ impl Enemy {
                 self.state.patrol.counter = variant as i16;
                 let long = phase != 3;
                 let hits = self.state.investigation_frames;
-                let near = bs00 && self.combo_reach(m, 40000.);
+                let near = mode == 1 && self.combo_reach(m, 40000.);
                 let mut rolls = Rolls {
                     random: &mut m.random,
                     timer,
                 };
-                let buttons = if bs00 {
-                    rolls.bs00(long, variant, hits, near)
-                } else {
-                    rolls.bs03(long, variant, hits)
+                let buttons = match mode {
+                    1 => rolls.bs00(long, variant, hits, near),
+                    4 => rolls.bs03(long, variant, hits),
+                    5 => rolls.paired(
+                        variant,
+                        hits,
+                        m.master.communication,
+                        &mut self.unit.actor.communication_move,
+                    ),
+                    46 => rolls.solo(phase, variant, hits, self.unit.actor.motion),
+                    _ => unreachable!(),
                 };
                 if let Some(buttons) = buttons {
                     self.state.movement_buttons = buttons;
-                    self.state.think_step = if long { 14 } else { 4 } + i16::from(buttons != 0);
+                    self.state.think_step = phase / 10 * 10 + 4 + i16::from(buttons != 0);
                 }
             }
-            5 | 15 if self.state.patrol.counter != variant as i16 => {
-                self.state.think_step = if phase == 15 { 10 } else { 1 }
+            5 | 15 | 25 if self.state.patrol.counter != variant as i16 => {
+                self.state.think_step = if phase == 5 { 1 } else { phase - 5 }
             }
-            5 | 15 if open => self.state.buttons = self.state.movement_buttons,
+            5 | 15 | 25 if open => self.state.buttons = self.state.movement_buttons,
             _ => (),
         }
     }

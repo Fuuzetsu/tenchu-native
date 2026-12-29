@@ -229,13 +229,20 @@ impl Enemy {
                 let motion = if a.actor.action == 0x1e { 0xa0 } else { 0x59 };
                 a.fixed_attack(data, motion, 0, 9)?
             }
-            0x35 if a.actor.definition == 8 => a.melee(data, control, &m.combat)?,
-            0x33 if !data.character(&a.actor).enemy_chains[0].is_empty() => {
-                a.combo(data, control, &m.combat)?
+            0x35 if a.actor.definition == 8 => a.melee(data, control, m, timer)?,
+            0x33 if a.actor.definition == 6
+                && a.actor.guard.mode != 5
+                && a.actor.step == 0
+                && player.actor.action_flags & 0x10 != 0 =>
+            {
+                a.actor.change_action(0x37)
             }
-            0x34 if a.actor.definition == 35 => a.combo(data, control, &m.combat)?,
+            0x33 if !data.character(&a.actor).enemy_chains[0].is_empty() => {
+                a.combo(data, control, m, timer)?
+            }
+            0x34 if a.actor.definition == 35 => a.combo(data, control, m, timer)?,
             0x35 if matches!(a.actor.definition, 15 | 19 | 29 | 30 | 55 | 56) => {
-                a.combo(data, control, &m.combat)?
+                a.combo(data, control, m, timer)?
             }
             0x34 if matches!(a.actor.definition,3..=6|8|10..=15|19|22..=31|34|55..=57) => {
                 a.fixed_attack(data, 0x5e, 0, 10)?

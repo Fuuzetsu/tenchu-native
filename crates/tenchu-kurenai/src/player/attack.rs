@@ -33,13 +33,15 @@ impl Player {
         &mut self,
         data: &Resources,
         control: Control,
-        combat: &Combat,
+        m: &mut crate::mission::Mission,
+        timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         let c = &self.actor;
         let lance = matches!(self.weapons.primary.kind, 19 | 25);
         if c.action == 0x33 || (c.action == 0x36 && lance) {
-            return self.combo(data, control, combat);
+            return self.combo(data, control, m, timer);
         }
+        let combat = &m.combat;
         let action = c.action;
         if c.step == 0 {
             let (motion, blend) = match action {

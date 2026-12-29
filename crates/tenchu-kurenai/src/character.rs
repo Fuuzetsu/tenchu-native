@@ -70,6 +70,7 @@ pub struct Character {
     pub paired_motion: u8,
     pub clash: crate::player::Clash,
     pub clash_frames: i16,
+    pub communication_move: i16,
     pub hold_partner: Option<usize>,
     pub hold_frames: i16,
     pub hold_presses: i16,

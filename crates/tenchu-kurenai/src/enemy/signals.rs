@@ -13,6 +13,19 @@ fn projected_aim(m: &Mission, body: Vec3) -> Vec3 {
     normalized(m.items.aim) * (body - eye).length() + eye
 }
 
+impl crate::character::Character {
+    pub(crate) fn bowgun_turn(&self, source: Vec3, facing: f32) -> Option<f32> {
+        let d = self.stage_position - source;
+        let projected = source + horizontal(d).sqrt() * forward(facing);
+        if horizontal(self.stage_position - projected) >= 22500. {
+            return None;
+        }
+        let relative = wrap(wrap(d.x.atan2(d.z)) - facing);
+        let yaw = wrap(facing + if relative < 0. { -FRAC_PI_2 } else { FRAC_PI_2 });
+        Some(wrap(yaw - self.rotation.y))
+    }
+}
+
 impl Enemy {
     pub(super) fn evade_aim(
         &mut self,
@@ -76,16 +89,9 @@ impl Enemy {
         let scene = c.guard.mode == 1 && m.game.cutscene_status & 4 != 0;
         match m.master.communication {
             1 | 2 | 4 | 5 if c.definition == 6 => {
-                let d = c.stage_position - sender.stage_position;
-                let projected =
-                    sender.stage_position + horizontal(d).sqrt() * forward(sender.rotation.y);
-                if horizontal(c.stage_position - projected) >= 22500. {
+                let Some(turn) = c.bowgun_turn(sender.stage_position, sender.rotation.y) else {
                     return false;
-                }
-                let relative = wrap(wrap(d.x.atan2(d.z)) - sender.rotation.y);
-                let yaw =
-                    wrap(sender.rotation.y + if relative < 0. { -FRAC_PI_2 } else { FRAC_PI_2 });
-                let turn = wrap(yaw - c.rotation.y);
+                };
                 self.state.buttons = if (0.0..2. * FRAC_PI_3).contains(&turn) {
                     0x8088
                 } else if (-2. * FRAC_PI_3..0.).contains(&turn) {
@@ -93,14 +99,14 @@ impl Enemy {
                 } else {
                     0x1088
                 };
-                self.state.communication_move = 0;
+                self.unit.actor.communication_move = 0;
             }
             3 | 6
                 if c.definition == 6
                     && horizontal(c.stage_position - player.actor.stage_position) < 62500. =>
             {
                 self.state.buttons = 0x1088;
-                self.state.communication_move = 1;
+                self.unit.actor.communication_move = 1;
             }
             11 if c.definition == 6 || scene => (),
             12 | 13 if c.definition == 7 => {

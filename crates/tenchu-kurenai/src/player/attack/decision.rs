@@ -32,7 +32,7 @@ impl Enemy {
     pub(crate) fn combo_think(&mut self, m: &mut Mission, timer: &mut impl FnMut() -> u16) {
         let c = &self.unit.actor;
         let mode = c.guard.mode;
-        if matches!(mode, 1 | 4) {
+        if matches!(mode, 1 | 4 | 5 | 46) {
             self.boss_combo_decision(m, timer);
             return;
         }

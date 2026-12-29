@@ -1,7 +1,7 @@
 use super::{Cancel, Player};
 use crate::input::{CROSS, SQUARE};
 
-fn step_motion(held: u16) -> i32 {
+pub(super) fn step_motion(held: u16) -> i32 {
     if held & 0x8000 != 0 {
         0x67
     } else if held & 0x2000 != 0 {

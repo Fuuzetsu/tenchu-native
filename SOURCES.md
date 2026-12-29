@@ -1,5 +1,21 @@
 # Source provenance
 
+## Kurenai gameplay task order (2026-12-29)
+
+World starts at gameDirectGame step 12 with resident resources. Used
+tenchu-kurenai-decomp 8ba3a03 src/game/{direct,system,starting_settings,
+control_task}.c, src/character/{player_initialize,enemy_creation,
+enemy_initialize,semimaru_task,weapon_create,item_use_arrow}.c,
+src/task/{dispatch,lifecycle}.c, src/collision/hit_task.c,
+src/stage/display.c, src/item/{bee_setup,manager,kumihimo}.c and
+src/system/frame.c. Priority ties use reverse creation order for the
+9100 tasks including actors in their two initialization phases.
+Weapons sample models after the actors, the 9101 bow check and 9150
+bee houses. The frame counter advances once per tick, including pause.
+This integrates the implemented gameplay tasks. The caller still supplies
+view, projection and Timer 0 samples. Stage scripts, other modes and
+transition loading are separate work.
+
 ## Kurenai enemy floor and wall probes (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/character/{movement_main,

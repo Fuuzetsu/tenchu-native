@@ -617,6 +617,29 @@ impl Player {
         data: &Resources,
         stage: &Stage,
         port: &Port,
+        control: Control,
+        mission: &mut crate::mission::Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
+        self.tick_actor(data, stage, port, control, mission, timer)?;
+        self.check_bow(data)?;
+        self.weapons.update(&self.model, &data.weapons);
+        self.update_cord();
+        Ok(())
+    }
+
+    pub(crate) fn check_bow(&mut self, data: &Resources) -> Result<()> {
+        if self.item.bow && self.actor.action != 0x61 {
+            self.restore_bow(data)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn tick_actor(
+        &mut self,
+        data: &Resources,
+        stage: &Stage,
+        port: &Port,
         mut control: Control,
         mission: &mut crate::mission::Mission,
         timer: &mut impl FnMut() -> u16,
@@ -746,11 +769,6 @@ impl Player {
         self.actor
             .update_contact(&mut mission.combat, control.port == 0);
         self.store_pose(data, mission);
-        if self.item.bow && self.actor.action != 0x61 {
-            self.restore_bow(data)?;
-        }
-        self.weapons.update(&self.model, &data.weapons);
-        self.update_cord();
         mission.enemy_signals(first_event);
         if substituting {
             return Ok(());

@@ -693,9 +693,16 @@ impl Mission {
         stage: &Stage,
         data: &crate::player::Resources,
         player: &mut Player,
-        mut roster: Option<&mut crate::enemy::Roster>,
+        roster: Option<&mut crate::enemy::Roster>,
         timer: &mut impl FnMut() -> u16,
     ) -> tenchu_assets::Result<()> {
+        self.tick_swarms(timer);
+        self.run_items(stage, data, player, roster, timer)?;
+        self.total_count = self.total_count.wrapping_add(1);
+        Ok(())
+    }
+
+    pub(crate) fn tick_swarms(&mut self, timer: &mut impl FnMut() -> u16) {
         let first_event = self.hit_events.len();
         let manager = &mut self.items;
         manager.tick_swarms(
@@ -704,6 +711,19 @@ impl Mission {
             &mut self.random,
             timer,
         );
+        self.enemy_signals(first_event);
+    }
+
+    pub(crate) fn run_items(
+        &mut self,
+        stage: &Stage,
+        data: &crate::player::Resources,
+        player: &mut Player,
+        mut roster: Option<&mut crate::enemy::Roster>,
+        timer: &mut impl FnMut() -> u16,
+    ) -> tenchu_assets::Result<()> {
+        let first_event = self.hit_events.len();
+        let manager = &mut self.items;
         for delay in &mut manager.sound_delay {
             if *delay > 0 {
                 *delay -= 1;
@@ -898,7 +918,6 @@ impl Mission {
             }
             i += 1;
         }
-        self.total_count = self.total_count.wrapping_add(1);
         if manager.delete_timer > 0 {
             manager.delete_timer -= 1;
         }

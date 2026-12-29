@@ -181,9 +181,8 @@ impl Pending {
             m.enemy_control |= 0x40;
             state.ignore_rice = true;
         }
-        let mut unit = Actor::from_parts(c, model, weapons, selected);
+        let unit = Actor::from_parts(c, model, weapons, selected);
         unit.store_pose(data, m);
-        unit.weapons.update(&unit.model, &data.weapons);
         Ok(Enemy { unit, state })
     }
 }

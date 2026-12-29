@@ -17,6 +17,7 @@ pub mod player;
 pub mod projection;
 pub mod random;
 pub mod score;
+pub mod world;
 
 #[cfg(test)]
 mod fixtures;

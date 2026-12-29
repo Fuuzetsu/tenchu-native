@@ -31,7 +31,7 @@ impl Roster {
         }
     }
 
-    pub(super) fn init_semimaru(
+    pub(crate) fn init_semimaru(
         &mut self,
         data: &Resources,
         m: &mut Mission,

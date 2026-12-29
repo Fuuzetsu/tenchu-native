@@ -2093,3 +2093,5 @@ mod bosses;
 mod paired;
 #[path = "enemy_tests/particles.rs"]
 mod particles;
+#[path = "enemy_tests/world.rs"]
+mod world;

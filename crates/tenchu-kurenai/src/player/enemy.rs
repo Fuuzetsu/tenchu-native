@@ -316,8 +316,6 @@ impl Enemy {
         a.check_offset();
         a.actor.update_contact(&mut m.combat, false);
         a.store_pose(data, m);
-        a.weapons.update(&a.model, &data.weapons);
-        a.update_cord();
         m.enemy_signals(first);
         Ok(())
     }

@@ -49,7 +49,7 @@ impl Player {
         }
     }
 
-    pub(in crate::player) fn update_cord(&mut self) {
+    pub(crate) fn update_cord(&mut self) {
         let Some(cord) = &mut self.cord else {
             return;
         };

@@ -105,32 +105,39 @@ impl Roster {
         mission: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<Self> {
+        let mut roster = Self::pending(layout)?;
+        roster.start(mission, timer);
+        Ok(roster)
+    }
+
+    pub(crate) fn pending(layout: Layout) -> Result<Self> {
         if layout.initial > layout.placements.len() || layout.initial > 128 {
             return Err(format!(
-                "Kurenai episode {} requests {} enemies with {} placements",
-                mission.episode,
+                "Kurenai layout requests {} enemies with {} placements",
                 layout.initial,
                 layout.placements.len()
             ));
         }
-        mission.enemies = Default::default();
-        mission.master = Master::new();
-        mission.voice_cooldown.fill(0);
-        mission.enemy_control = 0;
-        mission.pending_precaution = 1;
-        mission.semimaru_frames = 0;
-        let mut roster = Self {
+        Ok(Self {
             layout,
             slots: Vec::new(),
             order: Vec::new(),
             kill_requested: false,
             semimaru_ready: false,
             semimaru: None,
-        };
-        for placement in 0..roster.layout.initial {
-            roster.spawn(placement, placement, mission, timer);
+        })
+    }
+
+    pub(crate) fn start(&mut self, mission: &mut Mission, timer: &mut impl FnMut() -> u16) {
+        mission.enemies = Default::default();
+        mission.master = Master::new();
+        mission.voice_cooldown.fill(0);
+        mission.enemy_control = 0;
+        mission.pending_precaution = 1;
+        mission.semimaru_frames = 0;
+        for placement in 0..self.layout.initial {
+            self.spawn(placement, placement, mission, timer);
         }
-        Ok(roster)
     }
 
     fn spawn(
@@ -205,12 +212,60 @@ impl Roster {
         if !matches!(entry, Some(Task::Running(_))) {
             return Ok(());
         }
+        self.run_enemy(slot, data, stage, player, m, timer)?;
+        if let Some(e) = self.get_mut(slot) {
+            e.unit.weapons.update(&e.unit.model, &data.weapons);
+            e.unit.update_cord();
+        }
+        Ok(())
+    }
+
+    fn run_enemy(
+        &mut self,
+        slot: usize,
+        data: &Resources,
+        stage: &Stage,
+        player: &mut Actor,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
+        let entry = &mut self.slots[slot];
         let Some(Task::Running(mut enemy)) = entry.take() else {
             unreachable!()
         };
         let result = enemy.tick(self, data, stage, player, m, timer);
         self.slots[slot] = Some(Task::Running(enemy));
         result
+    }
+
+    pub(crate) fn tick_all(
+        &mut self,
+        data: &Resources,
+        stage: &Stage,
+        player: &mut Actor,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
+        for i in (0..self.order.len()).rev() {
+            let slot = self.order[i];
+            if self.get(slot).is_some() {
+                self.run_enemy(slot, data, stage, player, m, timer)?;
+            } else {
+                self.init_slot(slot, data, stage, m, &mut |_| true, timer)?;
+            }
+        }
+        self.order.retain(|&slot| self.slots[slot].is_some());
+        Ok(())
+    }
+
+    pub(crate) fn actors_mut(&mut self) -> impl Iterator<Item = &mut Actor> {
+        self.slots
+            .iter_mut()
+            .filter_map(|slot| match slot {
+                Some(Task::Running(e)) => Some(&mut e.unit),
+                _ => None,
+            })
+            .chain(self.semimaru.as_mut().map(|e| &mut e.unit))
     }
 
     pub fn initialize(
@@ -222,32 +277,51 @@ impl Roster {
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         self.init_semimaru(data, m, &mut ready)?;
-        for &slot in self.order.iter().rev() {
-            let task = &mut self.slots[slot];
-            if let Some(Task::Created { placement, delay }) = *task {
-                let row = &self.layout.placements[placement];
-                let Some(pending) = Pending::prepare(slot, placement, delay, row, data, m)? else {
-                    *task = None;
-                    m.enemies.alive -= 1;
-                    continue;
-                };
-                *task = Some(Task::Loading(Box::new(pending)));
+        for i in (0..self.order.len()).rev() {
+            let slot = self.order[i];
+            if self.get(slot).is_none() {
+                self.init_slot(slot, data, stage, m, &mut ready, timer)?;
+                if let Some(e) = self.get_mut(slot) {
+                    e.unit.weapons.update(&e.unit.model, &data.weapons);
+                }
             }
-            *task = match task.take() {
-                Some(Task::Loading(_)) if self.kill_requested => {
-                    m.enemies.alive -= 1;
-                    None
-                }
-                Some(Task::Loading(pending)) if ready(pending.actor.model_resource) => {
-                    Some(Task::Ready(pending))
-                }
-                Some(Task::Ready(pending)) => Some(Task::Running(Box::new(
-                    pending.activate(data, stage, m, timer)?,
-                ))),
-                other => other,
-            };
         }
         self.order.retain(|&slot| self.slots[slot].is_some());
+        Ok(())
+    }
+
+    fn init_slot(
+        &mut self,
+        slot: usize,
+        data: &Resources,
+        stage: &Stage,
+        m: &mut Mission,
+        ready: &mut impl FnMut(u16) -> bool,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
+        let task = &mut self.slots[slot];
+        if let Some(Task::Created { placement, delay }) = *task {
+            let row = &self.layout.placements[placement];
+            let Some(pending) = Pending::prepare(slot, placement, delay, row, data, m)? else {
+                *task = None;
+                m.enemies.alive -= 1;
+                return Ok(());
+            };
+            *task = Some(Task::Loading(Box::new(pending)));
+        }
+        *task = match task.take() {
+            Some(Task::Loading(_)) if self.kill_requested => {
+                m.enemies.alive -= 1;
+                None
+            }
+            Some(Task::Loading(pending)) if ready(pending.actor.model_resource) => {
+                Some(Task::Ready(pending))
+            }
+            Some(Task::Ready(pending)) => Some(Task::Running(Box::new(
+                pending.activate(data, stage, m, timer)?,
+            ))),
+            other => other,
+        };
         Ok(())
     }
 }

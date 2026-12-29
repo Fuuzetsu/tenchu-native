@@ -1,0 +1,174 @@
+//! Game tasks from player activation onwards, with stage and character data resident.
+use crate::{
+    Assets, Stage,
+    enemy::Roster,
+    input::Port,
+    items::Rack,
+    mission::Mission,
+    player::{Control, Player, Resources},
+    projection::Projection,
+};
+use tenchu_assets::{
+    ReadAt, Result,
+    kurenai::{items::ItemMap, player::Hero},
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Phase {
+    Player,
+    Enemies,
+    Objects,
+    Running,
+}
+
+pub struct World {
+    pub stage: Stage,
+    pub data: Resources,
+    pub mission: Mission,
+    pub player: Player,
+    pub roster: Roster,
+    pub show_hud: bool,
+    phase: Phase,
+    placements: Option<(ItemMap, Rack)>,
+}
+
+impl World {
+    pub fn load(
+        assets: &Assets<impl ReadAt>,
+        hero: Hero,
+        pattern: u8,
+        mission: Mission,
+        costume: u8,
+        rack: &Rack,
+    ) -> Result<Self> {
+        let episode = u8::try_from(mission.episode).map_err(|_| "Invalid Kurenai world episode")?;
+        let stage = assets.stage(episode)?;
+        let mut data = Resources::load(assets, hero)?;
+        let layout = assets.enemy_layout(episode, pattern)?;
+        data.load_enemies(assets, &layout)?;
+        let mut player = Player::new(&data, stage.start)?;
+        player.model.palette = data.definition.palette;
+        let mut mission = mission;
+        mission.equip_loadout(&data.items, &mut player.actor, costume);
+        let placements = Some((assets.item_map(episode, pattern)?, rack.clone()));
+        Ok(Self {
+            stage,
+            data,
+            mission,
+            player,
+            roster: Roster::pending(layout)?,
+            show_hud: true,
+            phase: Phase::Player,
+            placements,
+        })
+    }
+
+    pub fn phase(&self) -> Phase {
+        self.phase
+    }
+
+    /// The port and projection are logic inputs. Presentation consumes the finished state.
+    pub fn tick(
+        &mut self,
+        port: &Port,
+        mut control: Control,
+        projection: Projection,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
+        let Self {
+            stage,
+            data,
+            mission: m,
+            player,
+            roster,
+            phase,
+            placements,
+            show_hud,
+        } = self;
+        m.hit_events.clear();
+        m.game.requests.clear();
+        let paused = m.game.paused;
+        if !paused {
+            // EnemyHitTask is created by gameDirectGame after its own priority has passed.
+            if *phase != Phase::Player {
+                m.combat.contacts(m.game.flags);
+            }
+            match phase {
+                Phase::Player => {
+                    if matches!(stage.episode, 0 | 3 | 4 | 11..=13 | 15 | 18..=20) {
+                        m.game.fade.start(60, 0x20000001, 0);
+                    } else {
+                        m.game.fade.remaining = -1;
+                    }
+                    m.register_player(&mut player.actor);
+                    player.store_pose(data, m);
+                    if stage.episode >= 21 {
+                        m.game.flags |= 1;
+                    }
+                }
+                Phase::Enemies => {
+                    if player.actor.model_resource < 5 {
+                        if matches!(stage.episode, 1 | 2) {
+                            player.model.parts &= !1;
+                        } else {
+                            player.model.parts |= 1;
+                        }
+                    }
+                    roster.start(m, timer);
+                }
+                Phase::Objects => {
+                    let (map, rack) = placements.take().unwrap();
+                    m.items.start_placements(map, &rack)?;
+                }
+                Phase::Running => (),
+            }
+            if *phase != Phase::Player {
+                roster.tick_stealth_event(data, player, m, false)?;
+                roster.init_semimaru(data, m, &mut |_| true)?;
+                roster.tick_semimaru(data, stage, player, m, timer)?;
+                let first = m.hit_events.len();
+                control.port = 0;
+                control.judgment = m.game.judgment;
+                player.tick_actor(data, stage, port, control, m, timer)?;
+                roster.apply_responses(data, m, first)?;
+            }
+        }
+        if *phase != Phase::Player && stage.episode < 21 {
+            m.tick_story_control(stage, data, player, port)?;
+        }
+        if matches!(phase, Phase::Objects | Phase::Running) {
+            m.game.record_position(stage, player);
+        }
+        if !paused {
+            if *phase != Phase::Player {
+                roster.tick_master(data, m, &player.actor)?;
+                roster.tick_all(data, stage, player, m, timer)?;
+            }
+            player.check_bow(data)?;
+            m.tick_swarms(timer);
+            for actor in roster.actors_mut().chain(std::iter::once(&mut *player)) {
+                actor.weapons.update(&actor.model, &data.weapons);
+            }
+            if matches!(phase, Phase::Objects | Phase::Running) {
+                m.run_items(stage, data, player, Some(roster), timer)?;
+            }
+            for actor in roster.actors_mut().chain(std::iter::once(&mut *player)) {
+                actor.update_cord();
+            }
+            m.tick_area_hits(&player.actor, false);
+            m.tick_particles(stage, data, projection, timer);
+            if *phase == Phase::Running {
+                m.tick_stealth_indicator(player, data, stage, *show_hud);
+            }
+            *phase = match phase {
+                Phase::Player => Phase::Enemies,
+                Phase::Enemies => Phase::Objects,
+                Phase::Objects | Phase::Running => Phase::Running,
+            };
+        }
+        m.tick_clash_flash(paused, false);
+        m.game.fade.tick(paused);
+        m.total_count = m.total_count.wrapping_add(1);
+        Ok(())
+    }
+}

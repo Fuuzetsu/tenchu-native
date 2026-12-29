@@ -73,6 +73,25 @@ pub(super) fn random_phase(kind: u16) -> bool {
 }
 
 impl Particle {
+    pub(super) fn normal_quad(&self, normal: Vec3) -> [Vec3; 4] {
+        let up = if normal.x == 0. && normal.z == 0. {
+            Vec3::Z
+        } else {
+            Vec3::Y
+        };
+        let side = crate::math::normalized(up.cross(normal));
+        let up = crate::math::normalized(normal.cross(side));
+        let (s, c) = crate::math::sin_cos(self.angle);
+        let a = side * (c * self.size.x) + up * (s * self.size.y);
+        let b = side * (s * self.size.x) - up * (c * self.size.y);
+        [
+            self.position - a,
+            self.position + b,
+            self.position - b,
+            self.position + a,
+        ]
+    }
+
     pub(super) fn setup(
         &mut self,
         ctx: &mut Step,

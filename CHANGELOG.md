@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai plays the Game Over particle sequence through the continue
+  prompt and clears it when you retry.
+
 - Rin’s camouflage cloth now appears on the wall and falls away when she
   releases it.
 

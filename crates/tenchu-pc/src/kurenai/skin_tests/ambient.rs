@@ -125,3 +125,72 @@ fn kurenai_disc_stage_particles() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_game_over_particles() {
+    use tenchu_assets::kurenai::ui::Blend;
+    use tenchu_kurenai::{
+        game::{Exit, Screen},
+        input::{Port, START},
+        messages,
+    };
+    let disc = assets();
+    let data = disc.messages(0).unwrap();
+    let mut w = World::load(
+        &disc,
+        Hero::Ayame,
+        0,
+        Mission::new(0, 1),
+        0,
+        &Rack::from_save([-1; 100]),
+    )
+    .unwrap();
+    w.mission = Mission::new(0, 1);
+    w.player.actor.action_flags |= 0x20;
+    w.player.actor.life = 0.;
+    let m = &mut w.mission;
+    m.tick_story_control(&w.stage, &w.data, &mut w.player, &Port::default())
+        .unwrap();
+    assert_eq!(m.game.step, 100);
+    m.game.step = 102;
+    m.game.fade.remaining = -1;
+    let mut port = Port::default();
+    for tick in 0..=621 {
+        if tick == 500 {
+            port.digital.pressed = START;
+        }
+        let m = &mut w.mission;
+        m.game.requests.clear();
+        m.tick_story_control(&w.stage, &w.data, &mut w.player, &port)
+            .unwrap();
+        let mut calls = 0;
+        m.tick_particles(&w.stage, &w.data, Default::default(), &mut || {
+            calls += 1;
+            7
+        });
+        m.game.fade.tick(false);
+        let quads = m.particles.stage.game_over();
+        match tick {
+            0 => assert_eq!((calls, quads.len()), (0, 0)),
+            1 => assert_eq!((calls, quads.len()), (1440, 0)),
+            2 => assert_eq!((calls, quads.len()), (8, 4)),
+            26 => assert_eq!(quads.len(), 4),
+            27 => assert_eq!(quads.len(), 8),
+            495 => {
+                assert_eq!(quads.len(), 80);
+                assert!(quads.iter().all(|q| q.page == 4
+                    && q.blend == Blend::Add
+                    && q.xy.iter().flatten().copied().all(f32::is_finite)));
+                let all = messages::prompts(&w, &data);
+                assert_eq!(all.len(), 83);
+                assert!(all[80..].iter().all(|q| q.page == 100));
+            }
+            621 => {
+                assert_eq!(m.game.screen, Screen::Leaving(Exit::ItemSelect));
+                assert!(quads.is_empty());
+            }
+            _ => (),
+        }
+    }
+}

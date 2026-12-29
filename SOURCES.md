@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai game-over effects (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/game/{continue,continue_draw}.c
+create stage effect 39 at step 102 and stop it on exit. src/particle/
+{create_stage,animation_delay,animation_end,animation_special,
+draw_billboard_rotated,draw_normal_rotated,task_render}.c define the
+paired 130 and 102 recipes, 26-frame stagger, local Khaos stream and
+the fixed lens for both quads. src/camera/{setup,clip}.c replace the
+initial clip rectangle used by these effects. The particles use display
+list 0, before the slot 100 game-over sheet on display list 1.
+
 ## Kurenai practice options (2026-12-30)
 
 These optional rules build on Tenchu Native's Experiment controls. Kurenai

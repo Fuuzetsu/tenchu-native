@@ -1,5 +1,6 @@
 //! Stage effects are a separate priority 15011 list. Their task slot
 //! selects an entry in an SSP group or the current light candidates.
+mod game_over;
 mod layers;
 use super::{Particle, Recipe, Step, Vec3, render};
 use crate::{random::Random, world::Display};
@@ -7,6 +8,7 @@ use tenchu_assets::kurenai::scenery::{Environment, Light};
 
 #[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct StageEffects {
+    game_over: game_over::GameOver,
     emitters: Vec<Emitter>,
     initialized: bool,
 }
@@ -39,7 +41,8 @@ struct Cycle {
 
 impl StageEffects {
     pub(crate) fn compatible(&self, live: &Self, recipes: &[Recipe]) -> bool {
-        self.emitters.len() == live.emitters.len()
+        self.game_over.compatible()
+            && self.emitters.len() == live.emitters.len()
             && self
                 .emitters
                 .iter()
@@ -185,7 +188,20 @@ impl StageEffects {
         })
     }
 
-    pub(super) fn tick(&mut self, ctx: &mut Step, display: &Display) {
+    pub fn game_over(&self) -> &[tenchu_assets::kurenai::ui::Quad] {
+        &self.game_over.quads
+    }
+
+    pub(super) fn tick(
+        &mut self,
+        requests: &[crate::game::Request],
+        ctx: &mut Step,
+        display: Option<&Display>,
+    ) {
+        self.game_over.tick(requests, ctx, display);
+        let Some(display) = display else {
+            return;
+        };
         for task in self.emitters.iter_mut().rev().filter(|task| task.visible) {
             task.tick(ctx, display);
         }

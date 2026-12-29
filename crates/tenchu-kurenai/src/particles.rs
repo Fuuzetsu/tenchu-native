@@ -694,9 +694,7 @@ impl Mission {
             timer,
             combat: &mut self.combat,
         };
-        if let Some(display) = display {
-            effects.stage.tick(&mut ctx, display);
-        }
+        effects.stage.tick(&self.game.requests, &mut ctx, display);
         let count = effects.tasks.len();
         for priority in [20000, 23000, 23001] {
             if priority == 23000 {

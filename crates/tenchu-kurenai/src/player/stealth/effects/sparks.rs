@@ -1,9 +1,8 @@
 //! The priority 15011 technique indicator shares its update with the
 //! bonus timer. Ranbu particles bracket the 23002 portrait draw instead.
-use super::{Stealth, layer::fixed};
+use super::Stealth;
 use crate::{
     Stage,
-    math::sin_cos,
     mission::{HitEvent, Mission},
     particles::{Particle, screen},
     player::{Player, Resources},
@@ -242,7 +241,7 @@ impl Task {
                 let sprite = if r.primitive == 24 {
                     screen::velocity(p, r, page, blend)
                 } else if r.rotating {
-                    rotated(p, r, page, blend)
+                    screen::rotated(p, r, page, blend)
                 } else {
                     screen::billboard(p, r, page, blend)
                 };
@@ -272,28 +271,4 @@ impl Task {
             }
         }
     }
-}
-
-// tnDispPolyFT4_Rot clips only the positive half-width terms.
-fn rotated(p: &Particle, r: &Recipe, page: usize, blend: Blend) -> Option<Quad> {
-    let [x, y] = screen::project(p.position)?;
-    let (s, c) = sin_cos(p.angle);
-    let scale = (1. / p.position.z) * 450.;
-    let cx = fixed(scale * c * p.size.x);
-    let sx = fixed(scale * s * p.size.x);
-    if cx > 512. || sx > 480. {
-        return None;
-    }
-    let cy = fixed(scale * c * p.size.y * 0.625);
-    let sy = fixed(scale * s * p.size.y * 0.625);
-    let [u, v] = p.uv.map(|n| f32::from(n) + 0.5);
-    let [w, h] = r.texture.extent.map(f32::from);
-    let mut q = Quad::rect(page, [0.; 4], [u, v, u + w, v + h], p.color, blend);
-    q.xy = [
-        [x - cx, y - sy],
-        [x + sx, y - cy],
-        [x - sx, y + cy],
-        [x + cx, y + sy],
-    ];
-    Some(q)
 }

@@ -126,6 +126,9 @@ pub fn prompts_for(world: &World, data: &Messages, index: usize) -> Vec<Quad> {
 fn game_messages(world: &World, data: &Messages, out: &mut Vec<Quad>) {
     let m = &world.mission;
     let g = &m.game;
+    if g.screen == Screen::GameOver {
+        out.extend_from_slice(m.particles.stage.game_over());
+    }
     let mut draw = |page, s: Sprite, alpha| out.push(sprite(page, s, s.pos, tint(alpha)));
     match g.screen {
         Screen::Continue => {

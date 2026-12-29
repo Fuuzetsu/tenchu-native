@@ -1,6 +1,6 @@
 //! Fixed 450-unit lens used by 2D effects, independent of the world camera.
 use super::Particle;
-use crate::math::normalized;
+use crate::math::{normalized, sin_cos};
 use glam::Vec3;
 use tenchu_assets::kurenai::{
     effects::Recipe,
@@ -18,7 +18,8 @@ pub(crate) fn project(p: Vec3) -> Option<[f32; 2]> {
     let w = 1. / p.z;
     let x = fixed((450. * p.x + 2048. * p.z) * w);
     let y = fixed((281.25 * p.y + 2048. * p.z) * w);
-    if !(1392. ..=2704.).contains(&x) || !(1468. ..=2628.).contains(&y) {
+    // camInitialize replaces the startup rectangle with setClipParam(0).
+    if !(1392. ..=2704.).contains(&x) || !(1518. ..=2578.).contains(&y) {
         return None;
     }
     Some([x - 1792., y - 1936.])
@@ -61,4 +62,33 @@ pub(crate) fn velocity(p: &Particle, r: &Recipe, page: usize, blend: Blend) -> O
         project(p.position + side)?,
     ];
     Some(quad)
+}
+
+// tnDispPolyFT4_Rot clips only the positive half-width terms.
+pub(crate) fn rotated(p: &Particle, r: &Recipe, page: usize, blend: Blend) -> Option<Quad> {
+    let [x, y] = project(p.position)?;
+    let (s, c) = sin_cos(p.angle);
+    let scale = (1. / p.position.z) * 450.;
+    let cx = fixed(scale * c * p.size.x);
+    let sx = fixed(scale * s * p.size.x);
+    if cx > 512. || sx > 480. {
+        return None;
+    }
+    let cy = fixed(scale * c * p.size.y * 0.625);
+    let sy = fixed(scale * s * p.size.y * 0.625);
+    let mut q = Quad::rect(page, [0.; 4], uv(p, r, 0.5), p.color, blend);
+    q.xy = [
+        [x - cx, y - sy],
+        [x + sx, y - cy],
+        [x - sx, y + cy],
+        [x + cx, y + sy],
+    ];
+    Some(q)
+}
+
+pub(super) fn normal(p: &Particle, r: &Recipe, page: usize, blend: Blend) -> Option<Quad> {
+    let [a, b, c, d] = p.normal_quad(normalized(p.axis));
+    let mut q = Quad::rect(page, [0.; 4], uv(p, r, 0.), p.color, blend);
+    q.xy = [project(a)?, project(b)?, project(c)?, project(d)?];
+    Some(q)
 }

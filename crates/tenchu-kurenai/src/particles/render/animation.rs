@@ -165,17 +165,7 @@ impl Draw<'_> {
                 } else {
                     normalized(p.velocity)
                 };
-                let up = if normal.x == 0. && normal.z == 0. {
-                    Vec3::Z
-                } else {
-                    Vec3::Y
-                };
-                let side = normalized(up.cross(normal));
-                let up = normalized(normal.cross(side));
-                let (s, c) = sin_cos(p.angle);
-                let a = side * (c * size.x) + up * (s * size.y);
-                let b = side * (s * size.x) - up * (c * size.y);
-                [position - a, position + b, position - b, position + a]
+                p.normal_quad(normal)
             }
             12 | 24 | 28 => {
                 let normal = if mode == 28 {

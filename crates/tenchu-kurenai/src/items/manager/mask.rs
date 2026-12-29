@@ -135,6 +135,7 @@ impl Item {
         }
         self.angles.y = wrap(FRAC_PI_2 + self.angles.y);
         self.visible = true;
+        self.request_loop(ctx);
         ctx.events.push(HitEvent::LoopSound {
             item: self.id,
             position: self.body.position,

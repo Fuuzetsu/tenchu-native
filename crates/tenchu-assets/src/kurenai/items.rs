@@ -7,6 +7,9 @@ pub use placement::{ItemMap, Placement};
 
 pub const BASE: i16 = 10000;
 
+// SLPS-25384 items that call Loop_SE_Request, including the first bee.
+pub const LOOP_SOURCES: [i16; 7] = [0x2715, 0x271e, 0x2721, 0x2723, 0x2736, 0x2768, 0x2769];
+
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Item {
     pub flags: u16,
@@ -27,6 +30,8 @@ pub struct WorldItem {
     pub model: i32,
     /// NinguInit's (TgKP bank, model number), including WeaponTable redirects.
     pub legacy: Option<(u16, u16)>,
+    /// KMDv corners for the camera distance used by Loop_SE_Request.
+    pub loop_bounds: Option<[[f32; 3]; 2]>,
 }
 
 pub struct SpearTrap {
@@ -121,6 +126,7 @@ impl<S: ReadAt> Assets<S> {
             body_offset: crate::darkness::float(row, 4)?,
             model,
             legacy,
+            loop_bounds: None,
         })
     }
 
@@ -140,6 +146,16 @@ impl<S: ReadAt> Assets<S> {
         let mut world = [WorldItem::default(); 114];
         for (i, item) in world.iter_mut().enumerate() {
             *item = self.world_item(BASE + i as i16)?;
+        }
+        let data = self
+            .character_file(78, 0)?
+            .ok_or("Missing Kurenai item models")?;
+        for code in LOOP_SOURCES {
+            let item = &mut world[(code - BASE) as usize];
+            let Some((78, index)) = item.legacy else {
+                return Err(format!("Missing Kurenai loop item {code}"));
+            };
+            item.loop_bounds = Some(super::skin::item_loop_bounds(&data, index)?);
         }
         Ok(Items {
             world,

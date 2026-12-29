@@ -201,7 +201,6 @@ struct Dispatch<'a, S> {
     audio: &'a mut Audio,
     assets: &'a Assets<S>,
     pause: PauseState,
-    eye: Vec3,
     requests: usize,
     hits: usize,
     loops_ran: bool,
@@ -215,9 +214,6 @@ impl<'a, S> Dispatch<'a, S> {
             audio,
             assets,
             pause,
-            eye: world
-                .sound_view
-                .map_or_else(|| world.projection().eye, |(eye, _)| eye),
             requests: 0,
             hits: 0,
             loops_ran: false,
@@ -256,8 +252,7 @@ impl<S: ReadAt> SoundTasks for Dispatch<'_, S> {
         if mission.game.players_removed() {
             return Ok(());
         }
-        let position = |id| item_position(&mission.items, &mission.combat, id);
-        for &event in &mission.hit_events[self.hits..] {
+        for (hit, &event) in mission.hit_events.iter().enumerate().skip(self.hits) {
             // An assembled request list can also arrive via Audio::world.
             // Only the bee swarm (4) precedes the loop task.
             if matches!(event, HitEvent::LoopSound { channel: 0..=3, .. }) {
@@ -293,8 +288,10 @@ impl<S: ReadAt> SoundTasks for Dispatch<'_, S> {
                         &mut audio.effects,
                         channel as usize,
                         (item, point),
-                        self.eye,
-                        &position,
+                        |old| {
+                            mission.items.loop_distance(item, hit)
+                                < mission.items.loop_distance(old, hit)
+                        },
                     );
                 }
                 _ => {}

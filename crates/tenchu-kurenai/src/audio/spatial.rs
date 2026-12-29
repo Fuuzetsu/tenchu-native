@@ -172,15 +172,13 @@ impl Spatial {
         effects: &mut Effects,
         group: usize,
         (id, point): (usize, Vec3),
-        eye: Vec3,
-        positions: &impl Fn(usize) -> Option<Vec3>,
+        closer: impl FnOnce(usize) -> bool,
     ) {
         let Some(looping) = self.items.get_mut(group) else {
             return;
         };
         if let Some(current) = looping {
-            let other = positions(current.nearest).unwrap_or(current.point);
-            if point.distance_squared(eye) < other.distance_squared(eye) {
+            if id != current.nearest && closer(current.nearest) {
                 current.nearest = id;
             }
             current.idle_frames = 1;

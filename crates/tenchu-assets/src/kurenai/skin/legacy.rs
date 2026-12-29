@@ -129,6 +129,11 @@ impl<S: ReadAt> Assets<S> {
     }
 }
 
+pub(in crate::kurenai) fn item_loop_bounds(data: &[u8], index: u16) -> Result<[[f32; 3]; 2]> {
+    let model = legacy_model(data, 78, index)?.ok_or("Missing Kurenai loop model")?;
+    bounds(model)
+}
+
 fn bounds(model: &[u8]) -> Result<[[f32; 3]; 2]> {
     use crate::kurenai::vector;
     Ok([vector(model, 32)?, vector(model, 16)?])

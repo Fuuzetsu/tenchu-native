@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Nearby Kurenai item sounds share loop channels according to the
+  last model positions seen by each player’s camera.
+
 - Kurenai fog uses the scene depth after water and shadows, including
   each sample when edge anti-aliasing is enabled.
 

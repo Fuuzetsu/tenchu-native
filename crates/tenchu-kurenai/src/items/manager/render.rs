@@ -71,16 +71,20 @@ impl Item {
         }
     }
 
-    fn mounted(&self, world: &World) -> Option<(Mat4, Vec3)> {
-        let (id, local) = match self.state {
+    pub(super) fn mount(&self) -> Option<(usize, Vec3)> {
+        Some(match self.state {
             State::Held | State::Snorkel if self.body.flags & 0x1000 != 0 => {
                 (self.owner?, self.body.position)
             }
             State::Top => return None,
             _ if self.body.flags & 0x1800 == 0x1800 => (self.hit_target?, self.local_position),
             _ => return None,
-        };
-        let pose = world.mission.combat.poses.get(&id)?;
+        })
+    }
+
+    pub(super) fn mounted(&self, combat: &super::Combat) -> Option<(Mat4, Vec3)> {
+        let (id, local) = self.mount()?;
+        let pose = combat.poses.get(&id)?;
         let bone = *pose.bones.get(self.attached_bone)?;
         let parent = Model::mount_axes(bone, self.attached_bone);
         Some((
@@ -97,7 +101,7 @@ impl Item {
                 false,
             );
         }
-        if let Some((matrix, position)) = self.mounted(world) {
+        if let Some((matrix, position)) = self.mounted(&world.mission.combat) {
             return (matrix, position, true);
         }
         let mut p = self.body.position;
@@ -107,7 +111,7 @@ impl Item {
         {
             // The spinning fan follows the bomb's absolute position. Its
             // orientation still uses the bomb's local X and Y angles.
-            if let Some((matrix, _)) = parent.mounted(world) {
+            if let Some((matrix, _)) = parent.mounted(&world.mission.combat) {
                 p = matrix.w_axis.truncate();
             }
             let base = orientation(parent.angles, p);

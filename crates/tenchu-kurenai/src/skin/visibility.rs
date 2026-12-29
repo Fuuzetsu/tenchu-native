@@ -42,16 +42,23 @@ impl RigidGroup {
                 return None;
             }
         }
-        if group & 0x800 == 0 {
-            // The EE transforms two corners first. ClipChk expands them
-            // into a box in world space even when the model is rotated.
-            let world = bounds.map(|p| transform(matrix, Vec3::from(p).extend(1.)).truncate());
-            if !intersects_view(view, world, margin) {
-                return None;
-            }
+        if group & 0x800 == 0 && !rigid_in_view(view, *bounds, matrix, margin) {
+            return None;
         }
         Some(((group >> 12) as u8, skin.resource))
     }
+}
+
+pub(crate) fn rigid_in_view(
+    view: &Projection,
+    bounds: [[f32; 3]; 2],
+    matrix: Mat4,
+    margin: f32,
+) -> bool {
+    // The EE transforms two corners first. ClipChk expands them
+    // into a box in world space even when the model is rotated.
+    let world = bounds.map(|p| transform(matrix, Vec3::from(p).extend(1.)).truncate());
+    intersects_view(view, world, margin)
 }
 
 #[derive(Clone, Copy)]

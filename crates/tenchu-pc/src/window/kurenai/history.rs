@@ -346,10 +346,13 @@ mod tests {
         s.pads.ports[1].vibration.request(Pulse::Grip, 0, 50, 30);
         tick(&mut s)?;
         s.pads.ports[1].vibration.request(Pulse::Alert, 1, 120, 5);
-        // Earlier cursors end before the current output volume. Reject
-        // the slot and recording by their header even with a short body.
+        // Earlier versions lack item model distances or stream state.
+        // Reject both slots and recordings even with a short body.
         let start = bytes(&s)?;
         for signature in [
+            "kurenai-jp-11",
+            "kurenai-jp-11/seed",
+            "kurenai-jp-11/coop/seed",
             "kurenai-jp-10",
             "kurenai-jp-10/coop/seed",
             "kurenai-jp-9",

@@ -13,6 +13,7 @@ mod textures;
 
 pub use character::{Attachment, Character, Level};
 pub use dynamics::{Cloth, Parameters, Strip};
+pub(super) use legacy::item_loop_bounds;
 pub use shadow::{Shadow, ShadowVertex};
 pub use shapes::ShapeCommand;
 

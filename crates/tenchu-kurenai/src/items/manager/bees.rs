@@ -43,6 +43,7 @@ enum Phase {
 #[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Swarm {
     pub bees: [Bee; 4],
+    pub(super) distance: super::distance::Distance,
     pub origin: Vec3,
     pub owner: Option<usize>,
     pub target: Option<usize>,
@@ -82,6 +83,7 @@ impl Swarm {
     fn tick(
         &mut self,
         loading: bool,
+        eye: Vec3,
         combat: &mut Combat,
         events: &mut Vec<HitEvent>,
         random: &mut Random,
@@ -183,6 +185,11 @@ impl Swarm {
                 };
             }
         }
+        let first = &self.bees[0];
+        if first.visible {
+            self.distance
+                .request(events.len(), eye.distance_squared(first.position));
+        }
         if active {
             events.push(HitEvent::LoopSound {
                 item: self.bees[0].id,
@@ -205,7 +212,8 @@ impl Manager {
             if swarm.phase == Phase::Done {
                 return false;
             }
-            swarm.tick(self.model_loading, combat, events, random, timer);
+            swarm.distance.begin();
+            swarm.tick(self.model_loading, self.eye, combat, events, random, timer);
             true
         });
     }

@@ -11,6 +11,7 @@ pub use bees::{Bee, Swarm};
 mod bolt;
 mod bombs;
 mod caltrops;
+mod distance;
 mod drops;
 mod fireworks;
 mod flight;
@@ -53,6 +54,7 @@ struct FreeSlot {
     code: i16,
     owner: Option<usize>,
     work: Vec3,
+    distance: f32,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -102,6 +104,7 @@ impl Default for Manager {
                     code: 0,
                     owner: None,
                     work: Vec3::ZERO,
+                    distance: 0.,
                 })
                 .collect(),
             colored_rice: 0,
@@ -184,6 +187,7 @@ pub struct Item {
     firework_distance: f32,
     pub rocket_position: Vec3,
     loop_group: u8,
+    distance: distance::Distance,
     mouse_speed: f32,
     travel: f32,
     pub spin: f32,
@@ -367,6 +371,7 @@ impl Item {
             code: self.code,
             owner: self.owner,
             work,
+            distance: self.distance.squared,
         }
     }
 
@@ -649,6 +654,9 @@ impl Item {
             self.update_attachment(ctx);
             self.culled_attachment = !self.visible;
         }
+        if self.state != State::Top {
+            self.request_loop(ctx);
+        }
         match self.draw {
             Draw::None => (),
             Draw::Dummy => self.dummy_delete(ctx.combat, ctx.phase),
@@ -837,6 +845,7 @@ impl Mission {
             }
             let item = &mut manager.items[i];
             item.visible = false;
+            item.distance.begin();
             item.culled_attachment = false;
             item.moving_shadow = false;
             if item.state == State::MapInit {

@@ -197,6 +197,7 @@ impl World {
     }
 
     pub(super) fn advance_skins(&mut self, views: Views, timer: &mut impl FnMut() -> u16) {
+        self.finish_loop_models(&views.main, views.second.as_ref());
         let requests = self.skin_order();
         let main = self.projection();
         let second = self

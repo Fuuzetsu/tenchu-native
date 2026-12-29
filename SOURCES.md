@@ -1,5 +1,23 @@
 # Source provenance
 
+## Kurenai item model distances for competing loop requests (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/item/{loop_sound,main,
+mechanical_mouse,omen,koma_attachment,bee,bee_house,display_request,
+visibility,lifecycle,task_pool}.c and src/model/{legacy_initialize,
+legacy_request,legacy_matrix,legacy_display,legacy_control}.c. On the
+Japanese disc the seven loop sources in ARC/CHARA.BIN slot 78 all use
+KMDv flags 0 and lighting mode 0. Their legacy model records distance
+before clipping and again on display. A mounted model uses its parent's
+root at request time and the constant 10000 on display.
+
+Preserve the recorded distance when the area check fails. Compare the
+cache values at the two item callbacks with strict less-than ordering.
+The JP fixtures release two firecrackers and move one of two mechanical
+mice out of range and back. The loop position follows the previous
+winner until the next Loop_SE_Run. Checkpoints use kurenai-jp-12 for
+the additional model distance, including seeded and co-op sessions.
+
 ## Kurenai depth-buffer fog (2026-12-30)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/system/frame.c,

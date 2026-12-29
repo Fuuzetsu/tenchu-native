@@ -861,3 +861,131 @@ fn kurenai_disc_item_loops_around_pause() -> tenchu_assets::Result<()> {
     assert!(voices.iter().all(|&v| !audio.voice_in_use(v)));
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_loop_arbitration() -> tenchu_assets::Result<()> {
+    use tenchu_assets::kurenai::player::Hero;
+    use tenchu_kurenai::{
+        audio::Audio,
+        input::{Pad, Port, TRIANGLE},
+        items::Rack,
+        mission::{GameMode, HitEvent, Mission},
+        player::Control,
+        world::World,
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    use glam::Vec3;
+    for code in [0x2721, 0x2736] {
+        let mut mission = Mission::new(0, 1);
+        mission.mode = GameMode::Direct;
+        let mut w = World::load(
+            &assets,
+            Hero::Rin,
+            0,
+            mission,
+            0,
+            &Rack::from_save([-1; 100]),
+        )?;
+        w.enable_coop(&assets, 0)?;
+        let mut port = Port::default();
+        for _ in 0..8 {
+            w.tick_coop([&port; 2], [Control::default(); 2], &mut || 0)?;
+        }
+        for player in [&mut w.player, &mut w.partner.as_mut().unwrap().player] {
+            player.actor.inventory = Default::default();
+            assert!(player.actor.inventory.add(code, 1));
+        }
+        let mut audio = Audio::load(&assets)?;
+        audio.begin_world(&assets, &w)?;
+        let mut before = [Vec3::ZERO; 2];
+        let mut held = [0.; 2];
+        let mut voice = None;
+        for tick in 0..=37 {
+            if code == 0x2736 && matches!(tick, 33 | 35) {
+                // Move P2's idle mouse outside NinguDispCheck, then back
+                // inside the area, farther away than P1's mouse.
+                let mouse = w
+                    .mission
+                    .items
+                    .items
+                    .iter_mut()
+                    .find(|item| item.code == code && item.owner == Some(1))
+                    .unwrap();
+                mouse.body.position.x += if tick == 33 { 5000. } else { -4500. };
+                before[1] = mouse.body.position;
+            }
+            port.update(Pad {
+                buttons: if tick == 0 || code == 0x2736 {
+                    TRIANGLE
+                } else {
+                    0
+                },
+                ..Default::default()
+            });
+            let pause = audio.tick_world(
+                &assets,
+                &mut w,
+                [&port; 2],
+                [Control::default(); 2],
+                &mut || 0,
+            )?;
+            let count = w
+                .mission
+                .hit_events
+                .iter()
+                .filter(|event| matches!(event, HitEvent::LoopSound { channel: 1, .. }))
+                .count();
+            let items = [0, 1].map(|owner| {
+                w.mission
+                    .items
+                    .items
+                    .iter()
+                    .find(|item| item.code == code && item.owner == Some(owner))
+                    .unwrap()
+            });
+            let positions = items.map(|item| item.body.position);
+            let distance = items.map(|item| item.camera_distance_squared());
+            let active = audio.item_loops().find(|s| s.channel == 1);
+            let start = if code == 0x2736 { 30 } else { 34 };
+            if tick < start {
+                assert_eq!(count, 0);
+                assert!(active.is_none());
+            } else {
+                assert_eq!(count, 2);
+                let source = active.unwrap();
+                assert_eq!(source.voice, *voice.get_or_insert(source.voice));
+                // The first positional cue is copied at the first request.
+                // Later ticks use the previous field's winning object.
+                let expected = if tick == start {
+                    positions[0]
+                } else if code == 0x2736 && tick == 37 {
+                    before[0]
+                } else {
+                    before[1]
+                };
+                assert_eq!(source.position, expected, "item {code}, tick {tick}");
+            }
+            match (code, tick) {
+                // Firecracker noise runs after its own model request. P2
+                // wins immediately after both mounted distances were equal.
+                (0x2721, 33) => assert_eq!(distance, [10000.; 2]),
+                (0x2721, 34) => assert!(distance[1] < distance[0]),
+                // Movement outside the active area leaves the stored
+                // distance intact. On re-entry the motor requests its
+                // loop before its model request, so P2 wins once more.
+                (0x2736, 32) => {
+                    assert!(distance[1] < distance[0]);
+                    held = distance;
+                }
+                (0x2736, 33 | 34) => assert_eq!(distance[1], held[1]),
+                (0x2736, 35 | 36) => assert!(distance[1] > distance[0]),
+                _ => {}
+            }
+            before = positions;
+            audio.tick_after_tasks(&assets, pause, w.mission.game.paused)?;
+        }
+    }
+    Ok(())
+}

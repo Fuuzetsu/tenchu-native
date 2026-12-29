@@ -1,0 +1,90 @@
+use super::{Pad, Port, START};
+use tenchu_assets::kurenai::input::InputTables;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Context {
+    Paused,
+    Gameplay,
+    Title,
+    ItemSelect,
+    MissionSelect,
+    Other,
+}
+
+impl Context {
+    fn accepts(self, code: u8) -> bool {
+        matches!(
+            (self, code),
+            (Self::Paused, 1 | 2)
+                | (Self::Gameplay, 4 | 5)
+                | (Self::Title, 7)
+                | (Self::ItemSelect, 8)
+                | (Self::MissionSelect, 10)
+        )
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Pads {
+    pub ports: [Port; 2],
+    pub show_score: bool,
+    steps: [usize; 15],
+}
+
+impl Pads {
+    /// A suspended stage read or cutscene skips command checks without resetting progress.
+    pub fn read(
+        &mut self,
+        samples: [Option<Pad>; 2],
+        context: Option<Context>,
+        tables: &InputTables,
+    ) -> u16 {
+        for (port, sample) in self.ports.iter_mut().zip(samples) {
+            if let Some(pad) = sample {
+                port.update(pad);
+            } else {
+                port.disconnect();
+            }
+        }
+        let Some(context) = context else {
+            return 0;
+        };
+        let mut matched = 0;
+        for (index, (sequence, next)) in tables.cheats.iter().zip(&mut self.steps).enumerate() {
+            let Some(command) = sequence.get(*next) else {
+                continue;
+            };
+            if !context.accepts(command.context) {
+                *next = 0;
+                continue;
+            }
+            let [a, b] = self.ports.each_ref().map(|port| port.digital);
+            let (pressed, held) = match command.port {
+                0 => (a.pressed, a.held),
+                1 => (b.pressed, b.held),
+                _ => (a.pressed | b.pressed, a.held | b.held),
+            };
+            if pressed == 0 {
+                continue;
+            }
+            if pressed != command.pressed
+                || held & command.held != command.held
+                || held & !command.held.wrapping_add(command.pressed) != 0
+            {
+                *next = 0;
+            } else if *next + 1 == sequence.len() {
+                matched |= 1 << index;
+                *next = 0;
+            } else {
+                *next += 1;
+            }
+        }
+        if matched & 0x10 != 0 {
+            self.show_score = !self.show_score;
+            if samples[0].is_some() {
+                self.ports[0].digital.pressed |= START;
+            }
+        }
+        matched
+    }
+}

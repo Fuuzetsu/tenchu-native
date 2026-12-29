@@ -4,6 +4,26 @@ use tenchu_kurenai::{Assets, ground::Ground};
 pub fn audit(disc: Disc<impl ReadAt>) -> Result<()> {
     let assets = Assets::open(disc)?;
     println!("Tenchu Kurenai SLPS-25384 (Japan) — verified executable");
+    let input = assets.input_tables()?;
+    let jumps = assets.jumps()?;
+    println!(
+        "{} pad codes, {} command rules, {} jumps",
+        input.cheats.len(),
+        input.commands.iter().map(Vec::len).sum::<usize>(),
+        jumps.len()
+    );
+    for hero in [
+        tenchu_assets::kurenai::player::Hero::Ayame,
+        tenchu_assets::kurenai::player::Hero::Rin,
+    ] {
+        let data = assets.player(hero)?;
+        println!(
+            "{hero:?}  model {}, weapon {}, {} motions",
+            data.model,
+            data.weapon,
+            data.motions.iter().flatten().count()
+        );
+    }
     for episode in (0..=17).chain(19..=39) {
         let stage = assets
             .stage(episode)
@@ -78,5 +98,79 @@ mod tests {
         }
         assert_eq!(maps.len(), 17);
         assert_eq!(assets.start(99).unwrap(), assets.start(19).unwrap());
+    }
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_controls() {
+        use tenchu_assets::kurenai::player::Hero;
+        use tenchu_kurenai::input::{
+            CommandHistory, Context, DOWN, Pad, Pads, PlayerInput, SQUARE, START, UP,
+        };
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+        let tables = assets.input_tables().unwrap();
+        for hero in [Hero::Ayame, Hero::Rin] {
+            let definition = assets.player(hero).unwrap();
+            assert!(definition.actions[0x35]);
+            let run = definition.motions[1].unwrap();
+            assert_eq!(
+                (run.id, run.resource),
+                match hero {
+                    Hero::Ayame => (61, 70),
+                    Hero::Rin => (2, 65),
+                }
+            );
+            assert!(definition.motions[2].is_none());
+            assert!(definition.run > definition.walk);
+            assert_eq!(definition.life, 100.0);
+        }
+        let jumps = assets.jumps().unwrap();
+        assert_eq!(jumps[1].horizontal_speed, 6.0);
+        assert_eq!(jumps[6].flight, jumps[2].flight);
+
+        let mut pads = Pads::default();
+        let mut player = PlayerInput::default();
+        let mut history = CommandHistory::default();
+        let mut sample = |y, buttons| {
+            let pad = Pad {
+                left: [127, y],
+                buttons,
+                ..Pad::default()
+            };
+            pads.read([Some(pad), None], Some(Context::Gameplay), &tables);
+            let port = &pads.ports[0];
+            player.update(port, Default::default(), Default::default());
+            history.recognize(&tables, &player, port.angle, 0.0, 0.0, false)
+        };
+        for _ in 0..58 {
+            sample(127, 0);
+        }
+        sample(0, 0);
+        sample(127, 0);
+        // The second direction lands on the history wrap. Recognition looks
+        // back from the next tick while Square is still buffered.
+        assert_eq!(sample(0, SQUARE), 0);
+        assert_eq!(sample(0, 0), 4);
+        let mut pads = Pads::default();
+        let mut code = 0;
+        for buttons in [SQUARE, SQUARE, DOWN, DOWN, UP, UP] {
+            let first = Some(Pad::default());
+            pads.read([first, first], Some(Context::Paused), &tables);
+            code = pads.read(
+                [
+                    first,
+                    Some(Pad {
+                        buttons,
+                        ..Pad::default()
+                    }),
+                ],
+                Some(Context::Paused),
+                &tables,
+            );
+        }
+        assert_eq!(code, 0x10);
+        assert!(pads.show_score);
+        assert_eq!(pads.ports[0].digital.pressed, START);
+        assert_eq!(pads.ports[0].digital.buffered, 0);
     }
 }

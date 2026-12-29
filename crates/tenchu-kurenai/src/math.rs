@@ -1,0 +1,63 @@
+use std::f32::consts::{PI, TAU};
+use std::sync::LazyLock;
+
+pub fn wrap(mut angle: f32) -> f32 {
+    while angle > PI {
+        angle -= TAU;
+    }
+    while angle < -PI {
+        angle += TAU;
+    }
+    angle
+}
+
+// k2sin_make walks the circle by accumulated additions, including its drift.
+static SINE: LazyLock<[f32; 901]> = LazyLock::new(|| {
+    let mut table = [0.0; 901];
+    let mut angle = 0.0f32;
+    for index in 0..=720 {
+        table[index] = angle.sin();
+        angle += PI / 360.0;
+        if angle > PI {
+            angle -= TAU;
+        }
+        if index <= 180 {
+            table[index + 720] = table[index];
+        }
+    }
+    table
+});
+
+fn sample(mut index: i32) -> f32 {
+    if index < 0 {
+        index += 720;
+    }
+    if index >= 720 {
+        index -= 720;
+    }
+    SINE[index as usize]
+}
+
+pub fn sin_cos(angle: f32) -> (f32, f32) {
+    const SCALE: f32 = (360.0 / std::f64::consts::PI) as f32;
+    let index = (SCALE * angle) as i32;
+    (sample(index), sample(index + 180))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn retains_both_half_turns_and_truncates_before_lookup() {
+        assert_eq!(wrap(-PI), -PI);
+        assert_eq!(wrap(PI), PI);
+        assert_eq!(sin_cos(-0.49f32.to_radians()), (0.0, 1.0));
+        assert_eq!(
+            sin_cos(-0.51f32.to_radians()),
+            sin_cos(359.51f32.to_radians())
+        );
+        assert!(sin_cos(-0.51f32.to_radians()).0 < 0.0);
+        assert_ne!(sin_cos(PI).0, PI.sin());
+    }
+}

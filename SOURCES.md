@@ -1,5 +1,34 @@
 # Source provenance
 
+## Kurenai player data, input and random streams (2026-12-29)
+
+Reference is the user-supplied tenchu-kurenai-decomp `924c6d4`. The Rust
+loaders in `tenchu-assets/src/kurenai/{input,player}.rs` use the verified
+ELF data at `cmd_tbl`, `glb_BasicCommandList`, `Pl00_param`, `Pl01_param` and
+`glb_playerJparam`. Action addresses indicate availability only. The
+layouts and indexing follow `include/{cheat,player_control,game_character}.h`,
+`src/game/selection.c` and the character definition, action, player motion,
+neutral blend and jump tables under `src/character/`.
+
+The simulation follows `src/pad/{initialize,update,clear,read,repeat,
+vibration,cheats,cheat_data}.c` and `src/character/{pad_mapping,player_main,
+command_data,key_command,command}.c`. Connected samples start at the
+successful controller-read boundary with active-high PS2 buttons. Digital
+and analog press rings retain six frames, including across PadDataClear.
+Per-button menu repeats and whole-mask repeats use separate timers.
+The character recognizer looks back from the preceding frame and gives
+buffered Square priority. Charging emits six frames beginning one tick
+after release. The port returns matches to the caller. The effects of
+commands and menu codes still depend on their respective game states.
+
+`src/math/{random,effect_random,direction,scalar,sine_table}.c` and
+`include/game_math.h` supply the arithmetic. Gameplay random draws take an
+explicit Timer 0 COUNT sample, retaining all 32 state bits and wrapping
+signed products. Effect seeds are independent. The sine table retains the
+original f32 accumulation order and one-turn correction. Rust's sin and
+atan2 stand in for the SDK functions. Hardware timing and exact SDK
+transcendental results remain unverified.
+
 ## Kurenai disc and ground (2026-12-29)
 
 The user-supplied Japanese Kurenai decomp at `0a13a59af` is the source for

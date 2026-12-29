@@ -7,6 +7,8 @@ use crate::{
 };
 use sha2::{Digest, Sha256};
 
+pub mod input;
+pub mod player;
 mod stage;
 pub use stage::{BackgroundBlock, GroundBank, Stage};
 

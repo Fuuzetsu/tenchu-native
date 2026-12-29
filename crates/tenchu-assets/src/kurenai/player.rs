@@ -1,0 +1,121 @@
+use super::Assets;
+use crate::{ReadAt, Result, darkness::float, u16_le, u32_le};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hero {
+    Ayame,
+    Rin,
+}
+
+impl Hero {
+    pub fn for_episode(episode: u8) -> Option<Self> {
+        match episode {
+            0 | 3 | 4 | 6 | 9 | 10 | 12 | 15 | 21 | 22 | 23 | 26 | 28 => Some(Self::Rin),
+            1 | 2 | 5 | 7 | 8 | 11 | 13 | 14 | 16 | 17 | 24 | 25 | 27 | 29 | 30 | 99 => {
+                Some(Self::Ayame)
+            }
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Motion {
+    pub id: u16,
+    pub resource: u16,
+    pub sole: u16,
+}
+
+#[derive(Debug)]
+pub struct PlayerDefinition {
+    pub hero: Hero,
+    pub model: u16,
+    pub weapon: u16,
+    pub radius: f32,
+    pub bottom: f32,
+    pub life: f32,
+    pub run: f32,
+    pub walk: f32,
+    pub backpedal: f32,
+    pub strafe: f32,
+    pub turn: f32,
+    pub actions: [bool; 109],
+    pub motions: [Option<Motion>; 263],
+    pub neutral_blends: [[i8; 2]; 27],
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Jump {
+    pub initial_speed: f32,
+    pub gravity: f32,
+    pub horizontal_speed: f32,
+    pub damping: f32,
+    pub start: u16,
+    pub flight: u16,
+    pub landing: u16,
+}
+
+impl<S: ReadAt> Assets<S> {
+    pub fn player(&self, hero: Hero) -> Result<PlayerDefinition> {
+        let address = match hero {
+            Hero::Ayame => 0x34fda0,
+            Hero::Rin => 0x347110,
+        };
+        let data = self.table(address, 128)?;
+        let mut actions = [false; 109];
+        let entries = self.table(self.pointer(address + 16)?, actions.len() * 4)?;
+        for (i, present) in actions.iter_mut().enumerate() {
+            *present = u32_le(entries, i * 4)? != 0;
+        }
+        let mut motions = [None; 263];
+        let entries = self.table(self.pointer(address + 24)?, motions.len() * 6)?;
+        for (slot, row) in motions.iter_mut().zip(entries.chunks_exact(6)) {
+            let id = u16_le(row, 0)?;
+            if id != u16::MAX {
+                *slot = Some(Motion {
+                    id,
+                    resource: u16_le(row, 2)?,
+                    sole: u16_le(row, 4)?,
+                });
+            }
+        }
+        let mut neutral_blends = [[0; 2]; 27];
+        let entries = self.table(self.pointer(address + 28)?, neutral_blends.len() * 2)?;
+        for (slot, row) in neutral_blends.iter_mut().zip(entries.chunks_exact(2)) {
+            *slot = [row[0] as i8, row[1] as i8];
+        }
+        Ok(PlayerDefinition {
+            hero,
+            model: u16_le(data, 2)?,
+            weapon: u16_le(data, 6)?,
+            radius: float(data, 36)?,
+            bottom: float(data, 40)?,
+            life: float(data, 44)?,
+            run: float(data, 48)?,
+            walk: float(data, 52)?,
+            backpedal: float(data, 56)?,
+            strafe: float(data, 60)?,
+            turn: float(data, 68)?,
+            actions,
+            motions,
+            neutral_blends,
+        })
+    }
+
+    pub fn jumps(&self) -> Result<[Jump; 13]> {
+        let mut jumps = [Jump::default(); 13];
+        let rows = self.table(0x3474b0, jumps.len() * 24)?;
+        for (jump, row) in jumps.iter_mut().zip(rows.chunks_exact(24)) {
+            *jump = Jump {
+                initial_speed: float(row, 0)?,
+                gravity: float(row, 4)?,
+                horizontal_speed: float(row, 8)?,
+                damping: float(row, 12)?,
+                start: u16_le(row, 16)?,
+                flight: u16_le(row, 18)?,
+                landing: u16_le(row, 20)?,
+            };
+        }
+        Ok(jumps)
+    }
+}

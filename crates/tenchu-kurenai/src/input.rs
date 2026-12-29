@@ -1,0 +1,271 @@
+//! One update per PadRead. Button bits are active high in PS2 packet order.
+mod cheats;
+pub use cheats::{Context, Pads};
+use std::f32::consts::TAU;
+
+pub const SELECT: u16 = 0x100;
+pub const L3: u16 = 0x200;
+pub const R3: u16 = 0x400;
+pub const START: u16 = 0x800;
+pub const UP: u16 = 0x1000;
+pub const RIGHT: u16 = 0x2000;
+pub const DOWN: u16 = 0x4000;
+pub const LEFT: u16 = 0x8000;
+pub const L2: u16 = 1;
+pub const R2: u16 = 2;
+pub const L1: u16 = 4;
+pub const R1: u16 = 8;
+pub const TRIANGLE: u16 = 0x10;
+pub const CIRCLE: u16 = 0x20;
+pub const CROSS: u16 = 0x40;
+pub const SQUARE: u16 = 0x80;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Pad {
+    pub buttons: u16,
+    pub right: [u8; 2],
+    pub left: [u8; 2],
+}
+
+impl Default for Pad {
+    fn default() -> Self {
+        Self {
+            buttons: 0,
+            right: [127; 2],
+            left: [127; 2],
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Buttons {
+    pub held: u16,
+    pub pressed: u16,
+    pub buffered: u16,
+}
+
+impl Buttons {
+    fn update(&mut self, held: u16, history: &mut [u16; 6], index: usize) {
+        self.pressed = held & !self.held;
+        self.held = held;
+        history[index] = self.pressed;
+        self.buffered = history.iter().fold(0, |bits, &mask| bits | mask);
+    }
+
+    fn disable(&mut self, mask: u16) {
+        self.held &= !mask;
+        self.pressed &= !mask;
+        self.buffered &= !mask;
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Vibration {
+    pub motors: [u8; 2],
+    pending: Option<[u8; 2]>,
+    remaining: i32,
+}
+
+impl Vibration {
+    pub fn request(&mut self, small: i16, large: i16, frames: i32) {
+        self.pending = Some([u8::from(small != 0), large as u8]);
+        self.remaining = frames;
+    }
+
+    fn tick(&mut self) {
+        if let Some(motors) = self.pending.take() {
+            self.motors = motors;
+        } else if self.remaining > 0 {
+            self.remaining -= 1;
+            if self.remaining == 0 {
+                self.motors = [0; 2];
+            }
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Port {
+    pub digital: Buttons,
+    pub analog: Buttons,
+    pub released: u16,
+    pub repeat: u16,
+    pub menu_repeat: u16,
+    pub axes: [u8; 4],
+    pub level: u8,
+    pub right_active: bool,
+    pub angle: f32,
+    pub vibration: Vibration,
+    digital_history: [u16; 6],
+    analog_history: [u16; 6],
+    cursor: usize,
+    repeat_counter: u8,
+    timers: [u8; 16],
+}
+
+impl Port {
+    pub fn update(&mut self, pad: Pad) {
+        let old = self.digital.held;
+        if old != pad.buttons {
+            self.repeat_counter = 0;
+        }
+        self.repeat = if self.repeat_counter == 0 {
+            self.repeat_counter = 15;
+            pad.buttons
+        } else {
+            self.repeat_counter -= 1;
+            0
+        };
+        self.released = old & !pad.buttons;
+        self.digital
+            .update(pad.buttons, &mut self.digital_history, self.cursor);
+        let [rx, ry] = pad.right;
+        let [lx, ly] = pad.left;
+        self.axes = [rx, ry, lx, ly].map(|v| ((u16::from(v) + 16) >> 5) as u8);
+        let x = f32::from(lx) - 127.0;
+        let y = f32::from(ly) - 127.0;
+        let magnitude = x.abs().max(y.abs());
+        self.angle = if magnitude > 40.0 { x.atan2(y) } else { TAU };
+        self.level = u8::from(magnitude > 40.0) + u8::from(magnitude > 75.0);
+        self.right_active = self.axes[..2].iter().any(|a| !(2..=6).contains(a));
+        let mut buttons = pad.buttons & 0x0fff;
+        for (axis, lo, hi) in [(self.axes[2], LEFT, RIGHT), (self.axes[3], UP, DOWN)] {
+            if axis < 2 {
+                buttons |= lo;
+            } else if axis > 6 {
+                buttons |= hi;
+            }
+        }
+        self.analog
+            .update(buttons, &mut self.analog_history, self.cursor);
+        self.cursor = (self.cursor + 1) % 6;
+        self.vibration.tick();
+        self.menu_repeat = self.button_repeat();
+    }
+
+    fn button_repeat(&mut self) -> u16 {
+        let held = self.digital.held | self.analog.held;
+        let pressed = self.digital.pressed | self.analog.pressed;
+        let mut result = 0;
+        for (index, timer) in self.timers.iter_mut().enumerate() {
+            let bit = 1 << index;
+            if held & bit == 0 {
+                continue;
+            }
+            if pressed & bit != 0 {
+                *timer = 25;
+                result |= bit;
+            } else if *timer == 0 {
+                *timer = 5;
+                result |= bit;
+            } else {
+                *timer -= 1;
+            }
+        }
+        result
+    }
+
+    pub fn disconnect(&mut self) {
+        // PadDataClear retains both press rings and the repeat counters.
+        self.digital = Buttons::default();
+        self.analog = Buttons::default();
+        self.released = 0;
+        self.menu_repeat = 0;
+        self.level = 0;
+        self.angle = 0.0;
+        self.right_active = false;
+        self.axes = [4; 4];
+        self.vibration = Vibration::default();
+    }
+}
+
+const ACTIONS: [u16; 8] = [SQUARE, CIRCLE, TRIANGLE, CROSS, R1, R2, L1, L2];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Mapping([u8; 8]);
+
+impl Default for Mapping {
+    fn default() -> Self {
+        Self([0, 1, 2, 3, 4, 5, 6, 7])
+    }
+}
+
+impl Mapping {
+    pub fn new(indices: [u8; 8]) -> Option<Self> {
+        indices.iter().all(|&i| i < 8).then_some(Self(indices))
+    }
+    fn apply(self, buttons: u16) -> u16 {
+        let mut result = buttons & 0xff00;
+        for (mask, index) in ACTIONS.into_iter().zip(self.0) {
+            if buttons & mask != 0 {
+                result |= ACTIONS[index as usize];
+            }
+        }
+        result
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Controls {
+    pub mapping: Mapping,
+    pub toggle_lock: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Restrictions {
+    pub disabled: bool,
+    pub direct_camera: bool,
+    pub limit_actions: bool,
+    pub disable_attack: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct PlayerInput {
+    pub buttons: Buttons,
+    pub axes: [u8; 4],
+    pub level: u8,
+    pub lock_on: bool,
+}
+
+impl PlayerInput {
+    pub fn update(&mut self, port: &Port, controls: Controls, limits: Restrictions) {
+        if limits.disabled {
+            self.buttons = Buttons::default();
+            self.axes = [4; 4];
+            self.level = 0;
+        } else {
+            self.axes = port.axes;
+            self.level = port.level;
+            self.buttons = Buttons {
+                held: controls.mapping.apply(port.analog.held),
+                pressed: controls.mapping.apply(port.analog.pressed),
+                buffered: controls.mapping.apply(port.analog.buffered),
+            };
+            if controls.toggle_lock {
+                self.lock_on ^= self.buttons.pressed & R2 != 0;
+                if self.lock_on {
+                    self.buttons.held |= R2;
+                } else {
+                    self.buttons.disable(R2);
+                }
+            }
+            if limits.limit_actions {
+                self.buttons.disable(0x1e);
+            }
+            if limits.disable_attack {
+                self.buttons.disable(SQUARE);
+            }
+        }
+        if limits.direct_camera {
+            self.buttons.held &= 0x0fff;
+            self.axes = [4; 4];
+            self.level = 0;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
+
+mod commands;
+pub use commands::CommandHistory;

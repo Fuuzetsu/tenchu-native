@@ -2,3 +2,6 @@
 pub use tenchu_assets::kurenai::{Assets, Stage};
 
 pub mod ground;
+pub mod input;
+pub mod math;
+pub mod random;

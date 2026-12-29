@@ -144,6 +144,15 @@ fn load_selected(disc: &Disc<impl ReadAt>, id: u8, selected: Option<usize>) -> R
 }
 
 pub fn area(data: &[u8]) -> Result<Area> {
+    area_with_materials(data, |_| Ok(()))
+}
+
+/// The PS2 Kurenai files set per-material GS registers in the DIRECT
+/// packets which also mark the next texture in the stream.
+pub(crate) fn area_with_materials(
+    data: &[u8],
+    mut direct: impl FnMut(&[u8]) -> Result<()>,
+) -> Result<Area> {
     if slice(data, 0, SIGNATURE.len())? != SIGNATURE {
         return Err("Invalid stage model".into());
     }
@@ -199,6 +208,7 @@ pub fn area(data: &[u8]) -> Result<Area> {
                     if material >= Some(count) {
                         return Err("Stage refers to a missing texture".into());
                     }
+                    direct(block)?;
                 }
                 0x6c => {
                     if imm != 0x8000 || num < 2 {

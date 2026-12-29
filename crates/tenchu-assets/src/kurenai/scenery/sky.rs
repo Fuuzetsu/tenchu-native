@@ -152,6 +152,7 @@ impl<S: ReadAt> Assets<S> {
         let mut sky = Sky {
             mesh: Batch {
                 texture: Some(0),
+                test: super::AlphaTest::Greater(0),
                 translucent: row[36] & 0x30 != 0,
                 vertices: Vec::new(),
                 indices: Vec::new(),

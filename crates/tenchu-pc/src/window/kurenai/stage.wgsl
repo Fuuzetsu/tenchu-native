@@ -193,6 +193,14 @@ fn sample_color(in: Output) -> vec4<f32> {
     return c;
 }
 
+// The SMP can disable PRIM.ABE independently of TEST.AFAIL. In that
+// case even a texel with zero alpha can replace the destination RGB.
+@fragment fn rgb_only(in: Output) -> @location(0) vec4<f32> {
+    let c = sample_color(in);
+    if c.a >= in.cutoff { discard; }
+    return c;
+}
+
 @fragment fn brighten(in: Output) -> @location(0) vec4<f32> {
     let c = sample_color(in);
     if c.a < in.cutoff { discard; }

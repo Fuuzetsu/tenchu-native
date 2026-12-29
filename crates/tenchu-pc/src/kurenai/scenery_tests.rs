@@ -62,7 +62,9 @@ fn kurenai_disc_scenery_layouts() {
 fn kurenai_disc_scenery_geometry() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    use tenchu_assets::kurenai::scenery::AlphaTest::*;
     use tenchu_kurenai::scenery::{Animation, Animations};
+    let mut tests = std::collections::BTreeMap::<_, (usize, usize)>::new();
     let mut animated = [0; 4];
     let mut counts = [0; 5];
     let mut maps = std::collections::BTreeSet::new();
@@ -203,7 +205,18 @@ fn kurenai_disc_scenery_geometry() {
                     assert_eq!(quads[1].uv[0][1], 0.25);
                 }
             }
+            let mut previous = None;
             for batch in &chunk.batches {
+                let coverage = tests.entry(batch.test).or_default();
+                coverage.0 += usize::from(previous != batch.texture);
+                coverage.1 += batch.indices.len() / 3;
+                previous = batch.texture;
+                if batch.test == FramebufferOnly {
+                    assert!(batch.translucent);
+                }
+                if matches!(batch.test, RgbOnly(_)) {
+                    assert!(matches!(chunk.alpha, 0x44 | 0x48));
+                }
                 assert!(batch.texture.is_some_and(|i| i < scene.textures.len()));
                 assert!(batch.indices.len().is_multiple_of(3));
                 assert!(
@@ -219,6 +232,19 @@ fn kurenai_disc_scenery_geometry() {
             }
         }
     }
+    assert_eq!(
+        tests,
+        [
+            (Greater(0), (2487, 905199)),
+            (Greater(8), (41, 21454)),
+            (Greater(16), (21, 5719)),
+            (Greater(64), (466, 191615)),
+            (Greater(80), (28, 24580)),
+            (FramebufferOnly, (123, 41910)),
+            (RgbOnly(96), (290, 84016)),
+        ]
+        .into()
+    );
     assert_eq!(animated, [50, 3, 13, 5]);
     assert_eq!(counts, [245, 3456, 42862880, 1274493, 205905]);
 }

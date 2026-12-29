@@ -48,6 +48,7 @@ impl SkyState {
 pub fn project_sky(sky: &Sky, view: View, center: Vec2, roll: f32) -> Batch {
     let mut batch = Batch {
         texture: sky.mesh.texture,
+        test: sky.mesh.test,
         translucent: sky.mesh.translucent,
         vertices: Vec::new(),
         indices: Vec::new(),

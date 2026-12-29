@@ -12,6 +12,9 @@ mod gpu;
 #[cfg(test)]
 #[path = "lettering_tests.rs"]
 mod lettering_tests;
+#[cfg(test)]
+#[path = "material_tests.rs"]
+mod material_tests;
 #[path = "overlay.rs"]
 mod overlay;
 use actors::Actors;
@@ -279,7 +282,8 @@ impl Graphics {
                     glam::Vec3::ZERO
                 };
                 for batch in &layer.batches {
-                    self.frame.scenery_batch(pages.base, batch, 0x44, offset);
+                    self.frame
+                        .scenery_batch(pages.base, batch, 0x44, offset, true);
                 }
             }
             for actor in &preview.actors {

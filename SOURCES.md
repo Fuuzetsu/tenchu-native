@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai background material tests (2026-12-30)
+
+Read the TEST_1 register in the GIF A+D packet of each DIRECT block of
+the supplied Japanese SMP files. Reuse the PS2 VIF walk in
+tenchu-assets/src/darkness/stages.rs. Across 3,456 texture assignments,
+123 use AFAIL=FB_ONLY with reference 255 and 290 use AFAIL=RGB_ONLY
+with reference 96. The others discard failed pixels at references 0,
+8, 16, 64 or 80. PRIM.ABE stays independent. Kurenai-decomp 8ba3a03
+src/model/{background_initialize,background_animation}.c sets CLAMP
+for both axes except on scrolling materials. src/stage/background_stream.c
+selects ALPHA_1. src/vu/background.vsm uses 128 as the strip alpha.
+
 ## Kurenai episode soundtrack selections (2026-12-30)
 
 The shared connected-disc picker can assign a track to any of the

@@ -22,6 +22,7 @@ pub(super) struct Batch {
     pub image: usize,
     pub mode: Mode,
     pub fringe: bool,
+    pub clamp: bool,
     pub indices: Range<u32>,
 }
 
@@ -89,7 +90,13 @@ impl Mesh {
         for chunk in &mut scene.chunks {
             let start = mesh.batches.len();
             for batch in std::mem::take(&mut chunk.batches) {
-                mesh.scenery_batch(base, &batch, chunk.alpha, Vec3::ZERO);
+                mesh.scenery_batch(
+                    base,
+                    &batch,
+                    chunk.alpha,
+                    Vec3::ZERO,
+                    !(8..=11).contains(&chunk.material),
+                );
             }
             ranges.push(start..mesh.batches.len());
         }
@@ -99,18 +106,47 @@ impl Mesh {
         (mesh, ranges)
     }
 
-    pub fn scenery_batch(&mut self, base: usize, batch: &scenery::Batch, alpha: u8, offset: Vec3) {
+    pub fn scenery_batch(
+        &mut self,
+        base: usize,
+        batch: &scenery::Batch,
+        alpha: u8,
+        offset: Vec3,
+        clamp: bool,
+    ) {
         if batch.indices.is_empty() {
             return;
         }
-        let mode = if !batch.translucent {
-            Mode::Opaque
-        } else {
-            match alpha {
-                0x48 => Mode::Add,
-                0x49 => Mode::Brighten,
-                0x42 => Mode::Subtract,
-                _ => Mode::Alpha,
+        use scenery::AlphaTest;
+        let (mode, fringe, cutoff) = match batch.test {
+            // AREF=255 always fails, leaving all colors but no Z writes.
+            AlphaTest::FramebufferOnly => {
+                let mode = match alpha {
+                    0x48 => Mode::FrameAdd,
+                    0x49 => Mode::FrameBrighten,
+                    0x42 => Mode::FrameSubtract,
+                    _ => Mode::FrameAlpha,
+                };
+                (mode, None, 0.)
+            }
+            AlphaTest::Greater(reference) | AlphaTest::RgbOnly(reference) => {
+                let mode = match (batch.translucent, alpha) {
+                    (false, _) => Mode::Opaque,
+                    (true, 0x48) => Mode::Add,
+                    (true, 0x49) => Mode::Brighten,
+                    (true, 0x42) => Mode::Subtract,
+                    _ => Mode::Alpha,
+                };
+                let fringe = matches!(batch.test, AlphaTest::RgbOnly(_)).then_some(match mode {
+                    Mode::Opaque => Mode::RgbOpaque,
+                    Mode::Add => Mode::RgbAdd,
+                    _ => Mode::RgbAlpha,
+                });
+                (
+                    mode,
+                    fringe,
+                    tenchu_assets::kurenai::ui::Blend::AlphaTest(reference).cutoff(),
+                )
             }
         };
         let indices = self.indices.len() as u32;
@@ -119,15 +155,18 @@ impl Mesh {
             position: (Vec3::from(v.position) + offset).extend(1.).into(),
             uv: v.uv,
             color: v.color,
-            cutoff: 0.5 / 255.,
+            cutoff,
         }));
         self.indices.extend(batch.indices.iter().map(|i| first + i));
-        self.batches.push(Batch {
-            image: batch.texture.map_or(0, |page| base + page),
-            mode,
-            indices: indices..self.indices.len() as u32,
-            fringe: false,
-        });
+        for mode in std::iter::once(mode).chain(fringe) {
+            self.batches.push(Batch {
+                image: batch.texture.map_or(0, |page| base + page),
+                mode,
+                indices: indices..self.indices.len() as u32,
+                clamp,
+                fringe: false,
+            });
+        }
     }
 
     pub fn triangle(
@@ -173,6 +212,7 @@ impl Mesh {
             self.batches.push(Batch {
                 image,
                 mode,
+                clamp: false,
                 fringe,
                 indices: start..start + 3,
             });
@@ -194,6 +234,7 @@ impl Mesh {
         self.batches.push(Batch {
             image: 0,
             mode: Mode::Overlay,
+            clamp: false,
             fringe: false,
             indices: start..start + 6,
         });
@@ -243,6 +284,7 @@ impl Mesh {
             self.batches.push(Batch {
                 image,
                 mode,
+                clamp: false,
                 fringe: false,
                 indices: start..end,
             });
@@ -290,6 +332,7 @@ impl Mesh {
         self.batches.push(Batch {
             image: 0,
             mode: Mode::Effect,
+            clamp: false,
             fringe: false,
             indices: start..self.indices.len() as u32,
         });

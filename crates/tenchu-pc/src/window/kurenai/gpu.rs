@@ -12,6 +12,13 @@ pub(super) enum Mode {
     Subtract,
     Weapon,
     Fringe,
+    FrameAlpha,
+    FrameAdd,
+    FrameBrighten,
+    FrameSubtract,
+    RgbOpaque,
+    RgbAlpha,
+    RgbAdd,
     Effect,
     EffectAdd,
     EffectSubtract,
@@ -42,6 +49,7 @@ impl Mode {
         use w::{BlendComponent as C, BlendFactor as F, BlendOperation as Op};
         let (src_factor, dst_factor, operation) = match self {
             Self::Opaque
+            | Self::RgbOpaque
             | Self::Flat
             | Self::Mask
             | Self::Line
@@ -55,13 +63,18 @@ impl Mode {
             Self::Masked => (F::DstAlpha, F::OneMinusDstAlpha, Op::Add),
             Self::VolumeAdd => (F::One, F::One, Op::Add),
             Self::VolumeSubtract => (F::One, F::One, Op::ReverseSubtract),
-            Self::Add | Self::Glow | Self::EffectAdd | Self::LineAdd => {
-                (F::SrcAlpha, F::One, Op::Add)
-            }
-            Self::Brighten => (F::Dst, F::SrcAlpha, Op::Add),
-            Self::Subtract | Self::Darken | Self::EffectSubtract | Self::LineSubtract => {
-                (F::SrcAlpha, F::One, Op::ReverseSubtract)
-            }
+            Self::Add
+            | Self::FrameAdd
+            | Self::RgbAdd
+            | Self::Glow
+            | Self::EffectAdd
+            | Self::LineAdd => (F::SrcAlpha, F::One, Op::Add),
+            Self::Brighten | Self::FrameBrighten => (F::Dst, F::SrcAlpha, Op::Add),
+            Self::Subtract
+            | Self::FrameSubtract
+            | Self::Darken
+            | Self::EffectSubtract
+            | Self::LineSubtract => (F::SrcAlpha, F::One, Op::ReverseSubtract),
             _ => return Some(w::BlendState::ALPHA_BLENDING),
         };
         Some(w::BlendState {
@@ -166,9 +179,10 @@ pub(crate) struct Gpu {
     pub format: w::TextureFormat,
     camera: w::Buffer,
     global: w::BindGroup,
+    clamped: w::BindGroup,
     images: w::BindGroupLayout,
     textures: Vec<w::BindGroup>,
-    pipelines: [w::RenderPipeline; 30],
+    pipelines: [w::RenderPipeline; 37],
     targets: Option<Targets>,
 }
 
@@ -201,13 +215,15 @@ impl Gpu {
             usage: w::BufferUsages::UNIFORM | w::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let sampler = device.create_sampler(&w::SamplerDescriptor {
-            address_mode_u: w::AddressMode::Repeat,
-            address_mode_v: w::AddressMode::Repeat,
-            mag_filter: w::FilterMode::Linear,
-            min_filter: w::FilterMode::Linear,
-            ..Default::default()
-        });
+        let sampler = |address| {
+            device.create_sampler(&w::SamplerDescriptor {
+                address_mode_u: address,
+                address_mode_v: address,
+                mag_filter: w::FilterMode::Linear,
+                min_filter: w::FilterMode::Linear,
+                ..Default::default()
+            })
+        };
         let globals = device.create_bind_group_layout(&w::BindGroupLayoutDescriptor {
             label: Some("Kurenai camera layout"),
             entries: &[
@@ -229,20 +245,24 @@ impl Gpu {
                 },
             ],
         });
-        let global = device.create_bind_group(&w::BindGroupDescriptor {
-            label: Some("Kurenai camera and filter"),
-            layout: &globals,
-            entries: &[
-                w::BindGroupEntry {
-                    binding: 0,
-                    resource: camera.as_entire_binding(),
-                },
-                w::BindGroupEntry {
-                    binding: 1,
-                    resource: w::BindingResource::Sampler(&sampler),
-                },
-            ],
-        });
+        let camera_binding = |sampler: w::Sampler| {
+            device.create_bind_group(&w::BindGroupDescriptor {
+                label: Some("Kurenai camera and filter"),
+                layout: &globals,
+                entries: &[
+                    w::BindGroupEntry {
+                        binding: 0,
+                        resource: camera.as_entire_binding(),
+                    },
+                    w::BindGroupEntry {
+                        binding: 1,
+                        resource: w::BindingResource::Sampler(&sampler),
+                    },
+                ],
+            })
+        };
+        let global = camera_binding(sampler(w::AddressMode::Repeat));
+        let clamped = camera_binding(sampler(w::AddressMode::ClampToEdge));
         let images = device.create_bind_group_layout(&w::BindGroupLayoutDescriptor {
             label: Some("Kurenai image layout"),
             entries: &[w::BindGroupLayoutEntry {
@@ -274,6 +294,13 @@ impl Gpu {
             Mode::Subtract,
             Mode::Weapon,
             Mode::Fringe,
+            Mode::FrameAlpha,
+            Mode::FrameAdd,
+            Mode::FrameBrighten,
+            Mode::FrameSubtract,
+            Mode::RgbOpaque,
+            Mode::RgbAlpha,
+            Mode::RgbAdd,
             Mode::Effect,
             Mode::EffectAdd,
             Mode::EffectSubtract,
@@ -301,6 +328,11 @@ impl Gpu {
         let pipelines = modes.map(|mode| {
             let overlay = mode as usize >= Mode::Overlay as usize;
             let projected = !overlay && mode as usize >= Mode::Effect as usize;
+            let rgb = matches!(mode, Mode::RgbOpaque | Mode::RgbAlpha | Mode::RgbAdd);
+            let framebuffer = matches!(
+                mode,
+                Mode::FrameAlpha | Mode::FrameAdd | Mode::FrameBrighten | Mode::FrameSubtract
+            );
             let volume = matches!(mode, Mode::VolumeAdd | Mode::VolumeSubtract);
             let full = mode as usize >= Mode::Shadow as usize;
             let vertex = if matches!(mode, Mode::FarDefocus | Mode::NearDefocus) {
@@ -326,12 +358,15 @@ impl Gpu {
                 Mode::NearFocus | Mode::FarFocus => "apply_focus",
                 Mode::FarDefocus | Mode::NearDefocus => "defocus_shift",
                 Mode::Fringe => "fringe",
-                Mode::Brighten => "brighten",
+                Mode::Brighten | Mode::FrameBrighten => "brighten",
+                _ if rgb => "rgb_only",
                 _ if overlay => "ui",
                 _ => "main",
             };
             let mask = if mode == Mode::Mask {
                 w::ColorWrites::ALPHA
+            } else if rgb {
+                w::ColorWrites::COLOR
             } else {
                 w::ColorWrites::ALL
             };
@@ -380,7 +415,11 @@ impl Gpu {
                 },
                 depth_stencil: (mode != Mode::Reduce).then_some(w::DepthStencilState {
                     format: w::TextureFormat::Depth32Float,
-                    depth_write_enabled: !overlay && !projected && mode != Mode::Fringe,
+                    depth_write_enabled: !overlay
+                        && !projected
+                        && mode != Mode::Fringe
+                        && !framebuffer
+                        && !rgb,
                     depth_compare: if matches!(mode, Mode::NearFocus | Mode::NearDefocus) {
                         w::CompareFunction::Less
                     } else if matches!(mode, Mode::FarFocus | Mode::FarDefocus) {
@@ -407,6 +446,7 @@ impl Gpu {
             format,
             camera,
             global,
+            clamped,
             images,
             textures: Vec::new(),
             pipelines,
@@ -433,6 +473,7 @@ impl Gpu {
             format: self.format,
             camera: self.camera.clone(),
             global: self.global.clone(),
+            clamped: self.clamped.clone(),
             images: self.images.clone(),
             textures: vec![self.textures[0].clone()],
             pipelines: self.pipelines.clone(),
@@ -957,7 +998,12 @@ impl Gpu {
     }
 
     pub(super) fn batch(&self, pass: &mut w::RenderPass<'_>, mesh: &Mesh, range: Range<usize>) {
+        let mut clamped = false;
         for batch in &mesh.batches[range] {
+            if batch.clamp != clamped {
+                clamped = batch.clamp;
+                pass.set_bind_group(0, if clamped { &self.clamped } else { &self.global }, &[]);
+            }
             pass.set_bind_group(1, &self.textures[batch.image], &[]);
             pass.set_pipeline(&self.pipelines[batch.mode as usize]);
             pass.draw_indexed(batch.indices.clone(), 0, 0..1);
@@ -965,6 +1011,9 @@ impl Gpu {
                 pass.set_pipeline(&self.pipelines[Mode::Fringe as usize]);
                 pass.draw_indexed(batch.indices.clone(), 0, 0..1);
             }
+        }
+        if clamped {
+            pass.set_bind_group(0, &self.global, &[]);
         }
     }
 }

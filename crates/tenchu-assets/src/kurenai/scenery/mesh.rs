@@ -26,10 +26,41 @@ pub struct Chunk {
     pub batches: Vec<Batch>,
 }
 
+/// The stage sets GREATER for both Z and alpha. Failed alpha can
+/// suppress all writes, keep color only, or keep RGB but preserve alpha.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum AlphaTest {
+    Greater(u8),
+    FramebufferOnly,
+    RgbOnly(u8),
+}
+
+impl AlphaTest {
+    fn read(packet: &[u8]) -> Result<Self> {
+        // A+D writes TEXFLUSH, TEX0_1, TEX1_1, MIPTBP1_1, MIPTBP2_1 and TEST_1.
+        if packet.len() != 7 * 16
+            || u32_le(packet, 0)? != 0x8006
+            || u32_le(packet, 8)? != 14
+            || u32_le(packet, 6 * 16 + 8)? != 0x47
+        {
+            return Err("Invalid Kurenai background register packet".into());
+        }
+        let test = u32_le(packet, 6 * 16)?;
+        let reference = (test >> 4) as u8;
+        match test & !0xff0 {
+            0x7000d => Ok(Self::Greater(reference)),
+            0x7100d if reference == 255 => Ok(Self::FramebufferOnly),
+            0x7300d => Ok(Self::RgbOnly(reference)),
+            _ => Err(format!("Unsupported Kurenai background TEST {test:x}")),
+        }
+    }
+}
+
 /// One consecutive run of triangles with matching texture and GS PRIM.ABE.
 pub struct Batch {
     pub texture: Option<usize>,
     pub translucent: bool,
+    pub test: AlphaTest,
     pub vertices: Vec<Vertex>,
     pub indices: Vec<u32>,
 }
@@ -98,7 +129,14 @@ impl Batch {
                 return Err("Excessive Kurenai SMP texture memory".into());
             }
         }
-        let area = stages::area(data)?;
+        let mut tests = Vec::with_capacity(count);
+        let area = stages::area_with_materials(data, |packet| {
+            tests.push(AlphaTest::read(packet)?);
+            Ok(())
+        })?;
+        if tests.len() != count {
+            return Err("Missing Kurenai background register packet".into());
+        }
         let base = textures.len();
         let triangles = area.triangles;
         let mut batches: Vec<Batch> = Vec::new();
@@ -112,6 +150,7 @@ impl Batch {
                 batches.push(Batch {
                     texture,
                     translucent,
+                    test: tests[triangle.texture],
                     vertices: Vec::new(),
                     indices: Vec::new(),
                 });

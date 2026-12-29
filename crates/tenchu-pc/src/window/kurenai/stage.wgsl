@@ -28,10 +28,19 @@ struct Output {
     @location(3) depth: f32,
 }
 
+fn gs_position(xyzq: vec4f) -> vec4f {
+    let p = (xyzq.xy - vec2(2048.)) * vec2(view.display.x/256., -1./112.);
+    return vec4(p, xyzq.z / 230000000., 1.) / xyzq.w;
+}
+
 @vertex fn world(in: Vertex) -> Output {
+    if in.position.w < 0. {
+        let fan = gs_position(vec4f(in.position.xyz,-in.position.w));
+        return Output(fan, in.uv, in.color, in.cutoff, fan.w);
+    }
     let p = view.projection * vec4(in.position.xyz, 1.);
     if in.position.w == 0. {
-        // Background strips and their replacement fans use FTOI4 on
+        // Background strips use FTOI4 on
         // absolute GS coordinates. Preserve perspective STQ after snapping.
         let scale = vec2(256. / view.display.x, -112.);
         let screen = p.xy / p.w * scale + vec2(2048.);
@@ -43,9 +52,7 @@ struct Output {
 }
 
 @vertex fn projected(in: Vertex) -> Output {
-    let p = (in.position.xy - vec2(2048.)) * vec2(view.display.x/256., -1./112.);
-    let clip = vec4(p, in.position.z / 230000000., 1.) / in.position.w;
-    return Output(clip, in.uv, in.color, in.cutoff, 0.);
+    return Output(gs_position(in.position), in.uv, in.color, in.cutoff, 0.);
 }
 
 fn screen_vertex(in: Vertex, z: f32) -> Output {

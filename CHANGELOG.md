@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Clipped Kurenai scenery now stays aligned with the PS2 camera
+  during shake and changes of lens.
+
 - Fixed overlapping Kurenai save and load sounds, option preview
   volume, and the timing of random changes in menu sound pitch.
 

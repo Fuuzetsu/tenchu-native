@@ -120,7 +120,9 @@ impl StageDraw<'_> {
         let fan = clip.slice(input);
         let base = (self.source.vertices.len() + dst.vertices.len()) as u32;
         dst.vertices.extend(fan.iter().map(|p| Vertex {
-            position: [p.position[0], p.position[1], p.position[2], 0.],
+            // Zero W is an ordinary strip. A negative lane stores -Q
+            // for a fan already projected by the clip-to-view matrix.
+            position: [p.xyzq[0], p.xyzq[1], p.xyzq[2], -p.xyzq[3]],
             uv: p.uv,
             color: p.color,
             cutoff: points[0].cutoff,

@@ -153,14 +153,18 @@ triangles in the supplied SMP files.
 Use SetClipMatrix's 512 by 452 frustum with near 16 for packet rejection
 and the 4,000 by 4,000 frustum for triangle slicing. Expand crossing faces
 about their centroid by 1.001, clip in homogeneous Z, Y, X order and
-truncate interpolated color components. Carry world positions through
-the same intersections for host projection. This avoids the VU's inverse
-matrix round trip and can differ in floating point rounding. Nothing
-in the projection feeds the movement camera, residency, or collision.
+truncate interpolated color components. Follow the fan back through
+clipToView using src/math/inverse.c (AGE_InvMatPS2) and the current
+viewProjection. Preserve the homogeneous W until the final division,
+then apply FTOI4 and carry Q into rasterization. Keep the cached indices
+only while both frusta, the screen projection including shake, the
+ordered visible rooms and preview mode stay unchanged. No projection
+feeds back into the movement camera, residency or collision.
 
 Each camera uploads its own accepted indices and the new fan vertices
-after a shared pool of SMP vertices. Fans precede each strip. The shader
-truncates absolute GS XY to 12.4 before mapping into the host viewport.
+after a shared pool of SMP vertices. Fans precede each strip. Ordinary
+strips truncate absolute GS XY to 12.4 in the shader before viewport
+mapping. Fans already carry the packed coordinates.
 Depth and interpolation continue to use native GPU precision. Optional
 widescreen widens the two horizontal clip extents. The episode 0 fixture
 compares stage pixels before and after VU slicing at the live mission

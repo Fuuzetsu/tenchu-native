@@ -1,5 +1,8 @@
 //! BackgroundFramePacket and the Slice path of the stage VU program.
-use crate::{motion::product, projection::Projection};
+use crate::{
+    motion::{inverse, product, transform},
+    projection::Projection,
+};
 use glam::{Mat4, Vec2, Vec3, Vec4};
 use tenchu_assets::kurenai::scenery::Vertex;
 
@@ -18,15 +21,24 @@ type Frustum = [[f32; 4]; 4];
 pub struct BackgroundClip {
     normal: Frustum,
     wide: Frustum,
+    screen: Mat4,
+    clip_to_view: Option<Mat4>,
     polygon: Vec<Point>,
     output: Vec<Point>,
-    fan: Vec<Vertex>,
+    fan: Vec<FanVertex>,
+}
+
+/// Sliced background faces leave VU1 as projected fans.
+pub struct FanVertex {
+    /// Absolute GS coordinates on the 12.4 grid, Z and reciprocal W.
+    pub xyzq: [f32; 4],
+    pub uv: [f32; 2],
+    pub color: [f32; 4],
 }
 
 #[derive(Clone, Copy)]
 struct Point {
     clip: Vec4,
-    world: Vec3,
     uv: Vec2,
     color: Vec4,
 }
@@ -35,15 +47,17 @@ impl Point {
     fn edge(self, next: Self, t: f32) -> Self {
         Self {
             clip: self.clip + (next.clip - self.clip) * t,
-            world: self.world + (next.world - self.world) * t,
             uv: self.uv + (next.uv - self.uv) * t,
             color: self.color + (next.color - self.color) * t,
         }
     }
 
-    fn vertex(&self) -> Vertex {
-        Vertex {
-            position: self.world.into(),
+    fn vertex(&self, clip_to_view: Mat4) -> FanVertex {
+        let screen = transform(clip_to_view, self.clip);
+        let q = 1. / screen.w;
+        let xyz = (screen.truncate() * q * 16.).trunc() / 16.;
+        FanVertex {
+            xyzq: xyz.extend(q).into(),
             uv: self.uv.into(),
             color: (self.color.trunc() / 128.).into(),
         }
@@ -69,8 +83,7 @@ fn flags(m: &Frustum, point: [f32; 3]) -> u32 {
 }
 
 impl BackgroundClip {
-    /// Refresh the two camera matrices. Only their exact values enter
-    /// the strip and triangle decisions. Screen shake is applied later.
+    /// Screen shake can move projected fans even if neither frustum changes.
     pub fn update(&mut self, view: &Projection, horizontal: f32) -> bool {
         let lens = |near: f32, far: f32, width: f32, height: f32| {
             let xmax = near * (width * 0.5) / view.focal_length;
@@ -85,10 +98,14 @@ impl BackgroundClip {
         };
         let normal = lens(16., 13107200., 512., 452.);
         let wide = lens(0.5, 6553600., 4000., 4000.);
-        let changed = self.normal != normal || self.wide != wide;
+        if self.normal == normal && self.wide == wide && self.screen == view.matrix {
+            return false;
+        }
         self.normal = normal;
         self.wide = wide;
-        changed
+        self.screen = view.matrix;
+        self.clip_to_view = None;
+        true
     }
 
     pub fn classify(&self, bounds: [[f32; 3]; 2]) -> StripDraw {
@@ -143,7 +160,7 @@ impl BackgroundClip {
     }
 
     /// Build the replacement fan for a triangle classified as Test.
-    pub fn slice(&mut self, triangle: [Vertex; 3]) -> &[Vertex] {
+    pub fn slice(&mut self, triangle: [Vertex; 3]) -> &[FanVertex] {
         let [a, b, c] = triangle.map(|v| Vec3::from(v.position) * (1. / 3.));
         let center = a + b + c;
         self.polygon.clear();
@@ -151,7 +168,6 @@ impl BackgroundClip {
             let world = center + (Vec3::from(v.position) - center) * 1.001;
             self.polygon.push(Point {
                 clip: project(&self.normal, world.into()).into(),
-                world,
                 uv: v.uv.into(),
                 color: Vec4::from(v.color) * 128.,
             });
@@ -162,10 +178,17 @@ impl BackgroundClip {
             self.cut(axis, -1.);
             self.cut(axis, 1.);
         }
-        // Carry world positions along the homogeneous cuts, so the
-        // ordinary stage projection also supplies each new vertex's Q.
+        if self.polygon.len() < 3 {
+            return &[];
+        }
+        // Only a surviving fan uses the inverse in BackgroundFramePacket.
+        // The order of this product affects the final FTOI4 rounding.
+        let clip_to_view = *self.clip_to_view.get_or_insert_with(|| {
+            product(self.screen, inverse(Mat4::from_cols_array_2d(&self.normal)))
+        });
         self.fan.clear();
-        self.fan.extend(self.polygon.iter().map(Point::vertex));
+        self.fan
+            .extend(self.polygon.iter().map(|p| p.vertex(clip_to_view)));
         &self.fan
     }
 }
@@ -226,6 +249,28 @@ mod tests {
     }
 
     #[test]
+    fn fan_uses_the_shifted_projection_when_frusta_are_unchanged() {
+        let mut clip = clip(1.);
+        let tri = [point(0., -8.), point(5., 32.), point(-5., 32.)];
+        let x = |clip: &mut BackgroundClip| {
+            clip.slice(tri).iter().map(|p| p.xyzq[0]).fold(0., f32::max)
+        };
+        let first = x(&mut clip);
+        let shifted = Projection::camera(
+            View {
+                target: Vec3::Z,
+                ..Default::default()
+            },
+            512.,
+            Vec2::new(2065., 2048.),
+            0.,
+        );
+        assert!(clip.update(&shifted, 1.));
+        assert_eq!(x(&mut clip), first + 17.);
+        assert!(!clip.update(&shifted, 1.));
+    }
+
+    #[test]
     fn crossing_fan_interpolates_expanded_positions_and_truncates_rgba() {
         let mut view = clip(1.);
         let a = Vertex {
@@ -249,11 +294,13 @@ mod tests {
         assert_eq!(fan.len(), 4);
         let mut hits = 0;
         for v in fan {
-            if v.position[2] > 30. {
-                assert!((v.position[0].abs() - 5.005).abs() < 0.0001);
+            let [x, _, _, q] = v.xyzq;
+            if q < 0.04 {
+                assert!((1. / q - 32.01333).abs() < 0.0001);
+                assert_eq!(x, if v.uv[0] > 0.5 { 2128. } else { 1967.9375 });
                 assert_eq!(v.color, [1.; 4]);
             } else {
-                assert!((v.position[2] - 16.).abs() < 0.0001);
+                assert!((1. / q - 16.).abs() < 0.0001);
                 assert!((v.uv[0] + v.uv[1] - 0.6000666).abs() < 0.00001);
                 assert_eq!(v.color, [76. / 128., 76. / 128., 76. / 128., 1.]);
                 hits += 1;

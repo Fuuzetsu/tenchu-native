@@ -274,3 +274,68 @@ fn kurenai_disc_scenery_sky() {
     }
     assert_eq!(counts, [27, 6, 21]);
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_scenery_cockpit() {
+    use tenchu_assets::kurenai::{hud::HudData, player::Hero};
+    use tenchu_kurenai::{
+        enemy::Roster,
+        hud::Hud,
+        mission::Mission,
+        player::{Player, Resources},
+        projection::Projection,
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut hud = Hud::load(&assets, 100.).unwrap();
+    let textures = assets.scene_textures(0).unwrap();
+    for (page, id) in [(0, 78), (2, 15), (3, 16), (4, 1), (5, 2)] {
+        let texture = HudData::texture(&textures, page).unwrap();
+        assert_eq!(texture.id, id);
+        assert_eq!(texture.image.size, [256; 2]);
+    }
+    assert_eq!(hud.data.lock_point, [0., -180., 0., 1.]);
+    assert_eq!(hud.data.icon(10001), Some([64., 0., 95., 31.]));
+    let resources = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut player = Player::new(&resources, assets.stage(0).unwrap().start).unwrap();
+    let mut m = Mission::new(0, 0);
+    let roster = Roster::make(assets.enemy_layout(0, 0).unwrap(), &mut m, &mut || 7).unwrap();
+    let projection = Projection::default();
+    m.player_life.maximum = 100.;
+    m.player_life.current = 100.;
+    m.master.distance = 180.;
+    m.master.status = 2;
+    assert!(player.actor.inventory.add(10000, 1));
+    assert!(player.actor.inventory.add(10001, 4));
+    for repeat in [0x8000, 0, 0, 0] {
+        hud.tick_items(&mut m, &mut player, &resources.items, true, repeat)
+            .unwrap();
+        hud.tick(&mut m, true, &mut || panic!("no fire"));
+    }
+    assert_eq!(player.actor.inventory.selected, 1);
+    assert_eq!(player.actor.inventory.slots[1].radius, 24);
+    let draw = hud.quads(&m, &player, &roster, &projection);
+    assert_eq!(draw[1].xy[0], [413., 184.]);
+    assert_eq!(draw[1].uv[3], [95., 31.]);
+    assert!(draw.iter().any(|q| q.page == 2 && q.xy[0] == [16., 181.]));
+    let digits = draw
+        .iter()
+        .filter(|q| q.page == 0 && q.xy[0][1] == 200.)
+        .map(|q| q.uv[0])
+        .collect::<Vec<_>>();
+    assert_eq!(digits, [[19., 208.], [0., 208.], [0., 208.]]);
+    m.game.paused = true;
+    m.master.status = 16;
+    hud.tick_items(&mut m, &mut player, &resources.items, true, 0x2000)
+        .unwrap();
+    hud.tick(&mut m, true, &mut || panic!("paused"));
+    assert_eq!(hud.quads(&m, &player, &roster, &projection), draw);
+    m.game.paused = false;
+    m.game.cutscene_status = 1;
+    hud.tick_items(&mut m, &mut player, &resources.items, true, 0)
+        .unwrap();
+    hud.tick(&mut m, true, &mut || panic!("fire waits a tick"));
+    assert!(hud.quads(&m, &player, &roster, &projection).is_empty());
+    assert!(!m.score.undetected);
+}

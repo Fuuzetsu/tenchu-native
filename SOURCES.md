@@ -1,5 +1,24 @@
 # Source provenance
 
+## Kurenai cockpit and carried items (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/hud/{cockpit,numbers,number_data,
+player_life_*,enemy_life_*,sensor_*,lockon_*}.c, src/items/{display_data,
+list_draw,pickup_draw,full_message,select_*,cursor_*}.c and
+src/character/{item_reticle,enemy_damage_helpers,damage_work}.c. Read
+SLPS-25384 digit and item UVs and the lock-on bone offset. Common GTEX
+pages supply the HUD images, with page zero restored from slot 9.
+
+Preserve priority 12 fire seeing the preceding sensor status, Japanese
+alert glyphs, per-hit life trails, score timing while hidden and item
+cursor delay. The shrinking-item comparison uses a six-bit index against
+a full item ID, and pickup X accumulates across sprites. The original
+full inventory message leaves Z and flags uninitialized. The overlay
+uses ordinary alpha blending for it. LifeGauge requests use actor
+values when the host drains hit events, so later same-tick damage and
+already retired actors can affect the captured values. PS2 clipping
+and blended output need comparison against gameplay captures.
+
 ## Kurenai secondary skeletons and cloth (2026-12-29)
 
 Source tenchu-kurenai-decomp 8ba3a03 src/model/{skin_bind,skin_draw,

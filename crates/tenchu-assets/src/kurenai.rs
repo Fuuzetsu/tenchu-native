@@ -13,6 +13,7 @@ pub mod collision;
 mod crawl;
 pub mod cutscene;
 pub mod effects;
+pub mod hud;
 pub use crawl::CrawlRegion;
 pub mod input;
 pub mod items;

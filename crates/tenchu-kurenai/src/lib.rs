@@ -9,6 +9,7 @@ pub mod cutscene;
 pub mod enemy;
 pub mod game;
 pub mod ground;
+pub mod hud;
 pub mod input;
 pub mod items;
 pub mod math;

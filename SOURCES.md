@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai melee equipment (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/item_use_weapons.c`,
+`player_motion_tables.c`, `motion_control.c`, `weapon.c` and `action_control.c`.
+Resolve the current animation and sequence once on selection. Sole indexing
+uses the live table even during an equipment change. Read both lance tables
+from the verified executable at 0x34f490 and 0x346990, with the shared
+0x34fb00 transition blends also selected by Rin on changing back to swords.
+The isolated two-swing fixtures use the player's original disc resources.
+
 ## Kurenai fire scroll hit effects (2026-12-29)
 
 Read-only tenchu-kurenai-decomp 8ba3a03, src/particle/{create_hit,

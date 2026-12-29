@@ -288,7 +288,7 @@ impl Player {
                 FallEnd::Playing => (),
             }
         }
-        if self.model.frame > 0.5 * f32::from(data.clip(self.actor.motion)?.end) {
+        if self.model.frame > 0.5 * f32::from(data.resolve(self.selected_motion)?.end) {
             self.actor.action_flags2 &= !0x10;
         }
         let speed = if self.actor.action_flags & 4 != 0 {

@@ -170,7 +170,7 @@ impl Player {
                         self.model.render_flags |= 0x20000;
                         self.actor.status |= 0x10;
                         self.actor.status_time =
-                            (data.clip(self.actor.motion)?.end as i16).wrapping_add(240);
+                            (data.resolve(self.selected_motion)?.end as i16).wrapping_add(240);
                         self.effects.push(Effect::Konoha {
                             position,
                             frames: self.actor.status_time,

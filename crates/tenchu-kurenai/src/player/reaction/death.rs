@@ -105,7 +105,7 @@ impl Player {
                 self.actor.step = 3;
             }
             if self.actor.step == 3
-                && self.model.frame > f32::from(data.clip(self.actor.motion)?.end) * 0.5
+                && self.model.frame > f32::from(data.resolve(self.selected_motion)?.end) * 0.5
             {
                 self.actor.leave_hit_list(&mut m.combat, primary);
                 self.actor.step = 4;
@@ -178,7 +178,7 @@ impl Player {
             if matches!(self.fixed_fall(), FallEnd::Ground) {
                 self.settle(m);
             }
-            if self.model.frame > f32::from(data.clip(self.actor.motion)?.end) * 0.66 {
+            if self.model.frame > f32::from(data.resolve(self.selected_motion)?.end) * 0.66 {
                 self.drop_items(m, timer);
             }
             return Ok(());

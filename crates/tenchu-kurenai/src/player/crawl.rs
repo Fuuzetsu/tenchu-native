@@ -147,7 +147,7 @@ impl Player {
                 } else {
                     self.add_movement(
                         self.action_facing,
-                        100.0 / f32::from(data.clip(self.actor.motion)?.end),
+                        100.0 / f32::from(data.resolve(self.selected_motion)?.end),
                     );
                     self.set_yaw(self.action_facing);
                 }

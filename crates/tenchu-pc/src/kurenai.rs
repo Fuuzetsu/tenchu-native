@@ -36,7 +36,7 @@ fn check_archive(assets: &Assets<impl ReadAt>) -> Result<ArchiveCounts> {
         }
     }
     for hero in [Hero::Ayame, Hero::Rin] {
-        for motion in assets.player(hero)?.motions.into_iter().flatten() {
+        for motion in assets.player(hero)?.all_motions() {
             if motion.id < 2
                 || lengths
                     .get(motion.resource as usize)

@@ -90,7 +90,7 @@ impl Player {
 
     fn climb(&mut self, data: &Resources, stage: &Stage) -> Result<()> {
         self.actor.step = 12;
-        let end = f32::from(data.clip(self.actor.motion)?.end);
+        let end = f32::from(data.resolve(self.selected_motion)?.end);
         if self.actor.ledge.flags & 0x20 != 0 && self.model.frame >= 0.5 * end {
             self.add_movement(
                 self.actor.rotation.y,

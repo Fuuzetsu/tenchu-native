@@ -948,3 +948,6 @@ mod caltrops;
 
 #[path = "magic_tests.rs"]
 mod magic;
+
+#[path = "weapon_tests.rs"]
+mod weapons;

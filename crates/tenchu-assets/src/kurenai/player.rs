@@ -50,7 +50,28 @@ pub struct PlayerDefinition {
     pub lance: Vec<ComboMotion>,
     pub actions: [bool; 109],
     pub motions: [Option<Motion>; 263],
+    pub lance_motions: [Option<Motion>; 263],
+    pub lance_blends: [[i8; 2]; 27],
     pub neutral_blends: [[i8; 2]; 27],
+}
+
+impl PlayerDefinition {
+    pub fn motion(&self, motion: i32, lance: bool) -> Result<Motion> {
+        let table = if lance {
+            &self.lance_motions
+        } else {
+            &self.motions
+        };
+        table
+            .get(motion as usize)
+            .copied()
+            .flatten()
+            .ok_or_else(|| format!("Unavailable {:?} motion {motion:#x}", self.hero))
+    }
+
+    pub fn all_motions(&self) -> impl Iterator<Item = &Motion> {
+        self.motions.iter().chain(&self.lance_motions).flatten()
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -88,19 +109,9 @@ impl<S: ReadAt> Assets<S> {
             .collect()
     }
 
-    pub fn player(&self, hero: Hero) -> Result<PlayerDefinition> {
-        let address = match hero {
-            Hero::Ayame => 0x34fda0,
-            Hero::Rin => 0x347110,
-        };
-        let data = self.table(address, 128)?;
-        let mut actions = [false; 109];
-        let entries = self.table(self.pointer(address + 16)?, actions.len() * 4)?;
-        for (i, present) in actions.iter_mut().enumerate() {
-            *present = u32_le(entries, i * 4)? != 0;
-        }
+    fn player_motions(&self, address: usize) -> Result<[Option<Motion>; 263]> {
         let mut motions = [None; 263];
-        let entries = self.table(self.pointer(address + 24)?, motions.len() * 6)?;
+        let entries = self.table(address, motions.len() * 6)?;
         for (slot, row) in motions.iter_mut().zip(entries.chunks_exact(6)) {
             let id = u16_le(row, 0)?;
             if id != u16::MAX {
@@ -111,10 +122,28 @@ impl<S: ReadAt> Assets<S> {
                 });
             }
         }
+        Ok(motions)
+    }
+
+    fn blends(&self, address: usize) -> Result<[[i8; 2]; 27]> {
         let mut neutral_blends = [[0; 2]; 27];
-        let entries = self.table(self.pointer(address + 28)?, neutral_blends.len() * 2)?;
+        let entries = self.table(address, neutral_blends.len() * 2)?;
         for (slot, row) in neutral_blends.iter_mut().zip(entries.chunks_exact(2)) {
             *slot = [row[0] as i8, row[1] as i8];
+        }
+        Ok(neutral_blends)
+    }
+
+    pub fn player(&self, hero: Hero) -> Result<PlayerDefinition> {
+        let address = match hero {
+            Hero::Ayame => 0x34fda0,
+            Hero::Rin => 0x347110,
+        };
+        let data = self.table(address, 128)?;
+        let mut actions = [false; 109];
+        let entries = self.table(self.pointer(address + 16)?, actions.len() * 4)?;
+        for (i, present) in actions.iter_mut().enumerate() {
+            *present = u32_le(entries, i * 4)? != 0;
         }
         Ok(PlayerDefinition {
             hero,
@@ -141,8 +170,13 @@ impl<S: ReadAt> Assets<S> {
             },
             lance: self.combo(0x351050, 2)?,
             actions,
-            motions,
-            neutral_blends,
+            motions: self.player_motions(self.pointer(address + 24)?)?,
+            neutral_blends: self.blends(self.pointer(address + 28)?)?,
+            lance_motions: self.player_motions(match hero {
+                Hero::Ayame => 0x34f490,
+                Hero::Rin => 0x346990,
+            })?,
+            lance_blends: self.blends(0x34fb00)?,
         })
     }
 

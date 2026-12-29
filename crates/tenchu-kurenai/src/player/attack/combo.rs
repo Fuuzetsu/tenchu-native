@@ -126,7 +126,7 @@ impl Player {
         self.combo_branch(
             data.definition.hero,
             control,
-            f32::from(data.clip(self.actor.motion)?.end),
+            f32::from(data.resolve(self.selected_motion)?.end),
         );
         if self.actor.action_flags & 4 == 0 && self.model.index >= self.combo_motion(data).cancel {
             self.actor.flags &= !0x20000;

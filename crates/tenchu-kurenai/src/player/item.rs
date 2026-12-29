@@ -6,6 +6,7 @@ mod pull;
 mod scatter;
 mod sight;
 mod throw;
+mod weapons;
 use super::{Control, Player, Resources};
 use crate::{Stage, math::wrap};
 use crate::{
@@ -154,6 +155,7 @@ impl Player {
             self.actor.action_flags2 |= 8;
         }
         match self.item.code {
+            0x2761..=0x2763 | 0x2766 | 0x2767 => self.switch_weapon(data, m),
             0x2714 => self.caltrops(data, m),
             0x2730 | 0x2731 | 0x2738 => self.magic(data, m, timer),
             0x2742 => self.spread_throw(data, control, m),

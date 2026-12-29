@@ -126,7 +126,7 @@ impl Player {
             }
             FallEnd::Air => self.actor.change_action(25),
             FallEnd::Playing => {
-                if self.model.frame > f32::from(data.clip(self.actor.motion)?.end) * 0.5 {
+                if self.model.frame > f32::from(data.resolve(self.selected_motion)?.end) * 0.5 {
                     self.actor.action_flags2 &= !0x10;
                 }
                 let scale = if self.actor.action_flags & 4 != 0 {

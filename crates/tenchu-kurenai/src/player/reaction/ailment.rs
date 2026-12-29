@@ -154,7 +154,7 @@ impl Player {
         let flash = c.action == 0x23;
         let source = m.combat.object(c.last_hit).filter(|_| c.hit_confirmed != 0);
         if (!flash || c.step == 3)
-            && self.model.frame > f32::from(data.clip(c.motion)?.end) * 0.8
+            && self.model.frame > f32::from(data.resolve(self.selected_motion)?.end) * 0.8
             && let Some(o) = source
         {
             match o.strike.flags & 0xfc0 {

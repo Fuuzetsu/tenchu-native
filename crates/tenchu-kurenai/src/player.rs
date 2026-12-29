@@ -18,7 +18,7 @@ use tenchu_assets::{
         Start,
         input::InputTables,
         motion::{Bank, Clip, Rig},
-        player::{EnemyRates, Hero, Jump, PlayerDefinition, Weapon},
+        player::{EnemyRates, Hero, Jump, Motion, PlayerDefinition, Weapon},
         sequence::Event,
     },
 };
@@ -67,7 +67,7 @@ impl Resources {
         let disguises = assets.disguises()?;
         let mut rigs = BTreeMap::new();
         let mut banks = BTreeMap::new();
-        for entry in definition.motions.iter().flatten() {
+        for entry in definition.all_motions() {
             if let Entry::Vacant(slot) = banks.entry(entry.resource) {
                 slot.insert(
                     assets
@@ -81,7 +81,7 @@ impl Resources {
         }
         for id in std::iter::once(definition.model)
             .chain(disguises.into_iter().flatten())
-            .chain(definition.motions.iter().flatten().map(|m| m.sole))
+            .chain(definition.all_motions().map(|m| m.sole))
         {
             if let Entry::Vacant(slot) = rigs.entry(id) {
                 let rig = assets
@@ -109,13 +109,10 @@ impl Resources {
     }
 
     pub fn clip(&self, motion: i32) -> Result<&Clip> {
-        let entry = self
-            .definition
-            .motions
-            .get(motion as usize)
-            .copied()
-            .flatten()
-            .ok_or_else(|| format!("Unavailable {:?} motion {motion:#x}", self.definition.hero))?;
+        self.resolve(self.definition.motion(motion, false)?)
+    }
+
+    fn resolve(&self, entry: Motion) -> Result<&Clip> {
         self.banks[&entry.resource]
             .clip(entry.id)
             .ok_or("Missing Kurenai motion".into())
@@ -171,6 +168,8 @@ pub struct Player {
     pub history: CommandHistory,
     pub matched_commands: u32,
     pub weapons: Weapons,
+    pub selected_motion: Motion,
+    lance_blends: bool,
     pub attack: Attack,
     pub item: ItemUse,
     pub reticle: Option<bool>,
@@ -226,6 +225,8 @@ impl Player {
             history: CommandHistory::default(),
             matched_commands: 0,
             weapons,
+            selected_motion: def.motion(0, false)?,
+            lance_blends: false,
             attack: Attack::default(),
             item: ItemUse::default(),
             reticle: None,
@@ -275,7 +276,11 @@ impl Player {
         blend: i16,
         anchor: bool,
     ) -> Result<()> {
-        let clip = data.clip(motion)?;
+        let entry = data
+            .definition
+            .motion(motion, self.actor.status & 0x80 != 0)?;
+        let clip = data.resolve(entry)?;
+        self.selected_motion = entry;
         let c = &mut self.actor;
         if anchor {
             c.position.y += self
@@ -556,13 +561,16 @@ impl Player {
         if !crawling && !substituting {
             self.sequence(data, stage, mission, timer)?;
         }
-        let motion = self.actor.motion;
-        if self.model.tick(data.clip(motion)?, false) {
+        if self.model.tick(data.resolve(self.selected_motion)?, false) {
             self.actor.action_flags2 |= 4;
         }
         self.actor.position = self.model.position;
         if self.actor.action_flags & 4 == 0 {
-            let sole = data.definition.motions[motion as usize].unwrap().sole;
+            // Equipment can change between selecting the clip and looking up the sole.
+            let sole = data
+                .definition
+                .motion(self.actor.motion, self.actor.status & 0x80 != 0)?
+                .sole;
             if sole != data.definition.model {
                 self.model.adjust_sole(&data.rigs[&sole]);
             }

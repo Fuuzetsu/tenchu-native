@@ -97,7 +97,7 @@ impl Player {
         if locked && moving {
             self.actor.action_flags &= !4;
             self.actor.change_action(0xb);
-        } else if self.model.frame > 0.33 * f32::from(data.clip(self.actor.motion)?.end) {
+        } else if self.model.frame > 0.33 * f32::from(data.resolve(self.selected_motion)?.end) {
             if moving {
                 self.set_yaw(self.move_direction);
                 self.actor.change_action(0x14);

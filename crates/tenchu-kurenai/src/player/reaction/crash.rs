@@ -105,7 +105,7 @@ impl Player {
     }
 
     fn wall_impact(&mut self, data: &Resources) -> Result<()> {
-        let clip = data.clip(self.actor.motion)?;
+        let clip = data.resolve(self.selected_motion)?;
         let front = self.actor.motion == 55;
         if self.actor.step == 10 {
             let z = translation_z(clip, self.model.index);
@@ -137,7 +137,7 @@ impl Player {
             1 => self.crash_flight(data)?,
             2 | 3 => {
                 if step == 2 {
-                    if self.model.frame > f32::from(data.clip(self.actor.motion)?.end) * 0.5 {
+                    if self.model.frame > f32::from(data.resolve(self.selected_motion)?.end) * 0.5 {
                         self.actor.action_flags2 |= 0x800000;
                     }
                     if !matches!(self.fixed_fall(), FallEnd::Ground) {

@@ -42,7 +42,16 @@ impl Mission {
             };
             effects.create(kind, owner, position, direction);
         }
-        if let Some(player) = self.combat.players[0]
+        // A strike can interrupt the other hero's paired animation.
+        // Use the attacker's blades even while the victim targets that pair.
+        let player = self
+            .combat
+            .players
+            .iter()
+            .flatten()
+            .find(|p| Some(p.id) == c.damage.owner)
+            .or(self.combat.players[0].as_ref());
+        if let Some(player) = player
             && (5..=9).contains(&player.model_resource)
             && let Some(pose) = self.combat.poses.get(&player.id)
         {

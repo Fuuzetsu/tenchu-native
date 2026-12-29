@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op, interrupting the other hero’s weapon clash now
+  gives the attacker the hit vibration, brief slowdown, disguise
+  break and blade effects.
+
 - During turns in Kurenai, throws, carries, and weapon clashes now
   follow the facing of the character’s animated body.
 

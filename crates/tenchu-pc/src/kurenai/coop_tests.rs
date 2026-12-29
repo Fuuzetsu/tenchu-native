@@ -1483,6 +1483,11 @@ fn kurenai_disc_coop_clash_interruption() {
                     })
                     .collect::<Vec<_>>();
                 assert_eq!(hits, [striker as u8]);
+                // In this opening Ayame has only her right blade active.
+                let sprays = w.mission.particles.tasks.iter().filter(|task|
+                    matches!(task, tenchu_kurenai::particles::Task::Animation(a) if a.kind == 294)
+                ).count();
+                assert_eq!(sprays, usize::from(attacker.actor.model_resource == 5));
                 frame = attacker.model.frame;
             } else if tick == impact + 4 {
                 assert!((attacker.model.frame - frame - 1.).abs() < 1e-5);

@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai blade effects on clash interruptions (2026-12-30)
+
+Recipe 54 in the supplied 8ba3a030 `src/particle/create_hit.c` attaches
+recipe 294 to Ayame's active blades on bones 5 and 7 for resources 5–9.
+In co-op, use the pose of the attacking hero for a direct hit during
+the other hero's clash. Keep the original player lookup when the
+damage did not come directly from a hero. The JP test covers both
+orders, with a single active blade on Ayame's strike.
+
 ## Kurenai interruptions by the other hero (2026-12-30)
 
 The Japanese game has one player. In the supplied 8ba3a030

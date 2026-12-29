@@ -70,7 +70,7 @@ impl Player {
                 self.camera_action = 0;
                 self.change_motion(data, 141, 2)?;
                 self.model.hold(true);
-                self.attack.damage_target = None;
+                self.actor.damage.target = None;
                 self.air.steer_delay = 0;
                 self.actor.action_flags2 &= !0x200000000;
                 self.actor.step = 1;
@@ -98,17 +98,19 @@ impl Player {
                 }
                 self.offset_prohibition = 2;
                 if self.motion_end() {
+                    self.actor.target = None;
                     self.air.steer_delay += 1;
                     if self.air.steer_delay < 5
                         && self.actor.time == 1
                         && self.actor.action_flags2 & 0x200000000 != 0
                         && let Some(next) = self.arcana_target(combat)
                     {
+                        self.actor.target = Some(next.id);
                         let delta = self.actor.stage_position - next.position;
                         self.set_yaw(wrap(delta.x.atan2(delta.z)));
                         self.actor.step = 2;
                     } else {
-                        self.actor.step = if self.attack.damage_target.is_some() {
+                        self.actor.step = if self.actor.damage.target.is_some() {
                             5
                         } else {
                             4

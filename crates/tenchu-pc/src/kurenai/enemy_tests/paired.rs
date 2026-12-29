@@ -878,3 +878,77 @@ fn kurenai_disc_clashes() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_last_arcana_victims() {
+    use tenchu_kurenai::input::SQUARE;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut stage = assets.stage(0).unwrap();
+    stage.start.yaw = 0.;
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    for (blocked, hp) in [(true, 100.), (false, 100.), (false, 5.)] {
+        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 15, 1, -160.);
+        m.enemy_control = 1;
+        let mut port = Port::default();
+        let c = &mut roster.get_mut(1).unwrap().unit.actor;
+        c.guard.enabled = blocked;
+        c.life = hp;
+        c.maximum_life = 100.;
+        c.update_contact(&mut m.combat, false);
+        p.actor.change_action(0x3d);
+        let mut reactions = Vec::new();
+        for tick in 0..320 {
+            m.combat.contacts(0);
+            m.hit_events.clear();
+            let buttons = if p.actor.motion == 142 && p.model.index == 15 {
+                SQUARE
+            } else {
+                0
+            };
+            port.update(Pad {
+                buttons,
+                ..Default::default()
+            });
+            p.tick(&data, &stage, &port, Default::default(), &mut m, &mut || 0)
+                .unwrap();
+            roster.apply_responses(&data, &mut m, 0).unwrap();
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            let c = &roster.get(1).unwrap().unit.actor;
+            if matches!(c.action, 0x1d | 0x45)
+                && reactions
+                    .last()
+                    .is_none_or(|&(_, motion, _)| motion != c.motion)
+            {
+                reactions.push((tick, c.motion, c.life as i32));
+            }
+            if p.actor.action == 1 && matches!(c.action, 1 | 0x21) {
+                break;
+            }
+        }
+        let c = &roster.get(1).unwrap().unit.actor;
+        let expected: &[_] = if blocked {
+            &[(43, 16, 100)]
+        } else if hp == 5. {
+            &[(43, 144, 0), (59, 145, 0), (115, 19, 0)]
+        } else {
+            &[
+                (43, 144, 93),
+                (59, 145, 86),
+                (101, 144, 79),
+                (115, 145, 72),
+                (157, 144, 65),
+                (171, 35, 65),
+            ]
+        };
+        assert_eq!(reactions, expected);
+        assert_eq!(
+            (p.actor.action, c.action),
+            (1, if hp == 5. { 0x21 } else { 1 })
+        );
+        assert_eq!(c.flags & 0x40, 0);
+    }
+}

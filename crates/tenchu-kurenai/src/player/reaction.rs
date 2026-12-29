@@ -9,6 +9,7 @@ use std::f32::consts::PI;
 use tenchu_assets::{Result, kurenai::sequence::Event};
 
 mod ailment;
+mod arcana;
 mod cord;
 pub use cord::Cord;
 mod crash;

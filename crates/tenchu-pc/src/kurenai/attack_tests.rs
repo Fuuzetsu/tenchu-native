@@ -221,7 +221,7 @@ fn kurenai_disc_arcana() {
                         opponent(2, p - Vec3::X * 100.0, 0),
                     ];
                     player.actor.action_flags2 |= 0x200000000;
-                    player.attack.damage_target = Some(1);
+                    player.actor.damage.target = Some(1);
                 }
                 player
                     .tick(data, stage, &port, control, &mut mission, &mut || 0)

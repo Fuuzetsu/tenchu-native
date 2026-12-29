@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai Last Arcana reactions (2026-12-29)
+
+The paired motion selection, alternating hits, attacker check and
+surviving and lethal exits follow the user-supplied tenchu-kurenai-decomp
+8ba3a03 src/character/{pl01_arcana,pl01_arcana_victim,pl01_arcana_end,
+damage_hit,action_tables}.c. Use the shared character damage target for
+the attacker's wait check and preserve the separate current target on
+retarget. The timing checks use the user's SLPS-25384 data at test time.
+
 ## Kurenai weapon clashes (2026-12-29)
 
 Reference tenchu-kurenai-decomp 8ba3a03 src/character/player_main.c,

@@ -23,7 +23,6 @@ pub struct Attack {
     cancel_target: Option<usize>,
     hit_phase: usize,
     hits: [Option<usize>; 3],
-    pub damage_target: Option<usize>,
     arcana_wait: f32,
     pub item_aim: Option<f32>,
 }

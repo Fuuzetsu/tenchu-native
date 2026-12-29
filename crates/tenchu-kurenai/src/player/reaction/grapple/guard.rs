@@ -23,13 +23,13 @@ impl Player {
         Ok(())
     }
 
-    pub(super) fn throw_facing(
+    pub(super) fn prepare_receiver(
         &mut self,
         m: &Mission,
         id: usize,
         flags: u64,
         hold: bool,
-    ) -> Result<()> {
+    ) -> Result<glam::Vec3> {
         let source = m
             .combat
             .partner(id)
@@ -42,7 +42,18 @@ impl Player {
         if hold {
             self.model.hold(true);
         }
-        let d = self.actor.stage_position - source.stage_position;
+        Ok(source.stage_position)
+    }
+
+    pub(super) fn throw_facing(
+        &mut self,
+        m: &Mission,
+        id: usize,
+        flags: u64,
+        hold: bool,
+    ) -> Result<()> {
+        let source = self.prepare_receiver(m, id, flags, hold)?;
+        let d = self.actor.stage_position - source;
         self.action_facing = wrap(d.x.atan2(d.z));
         self.set_yaw(self.action_facing);
         Ok(())
@@ -78,6 +89,8 @@ impl Player {
             (0x42, 2 | 5 | 6 | 10) => (186, 0, 0x43),
             (0x42, 3 | 4 | 7 | 15..=31 | 35..=37 | 55..=57) => (186, 4, 0x43),
             (0x44, 5) => (156, 0, 0x45),
+            (0x44, 25) => (188, 0, 0x45),
+            (0x4d, 15 | 22..=31 | 55..=57) | (0x46, 22 | 23) => (154, 0, 0x4e),
             (0x44, 30 | 56) => (186, 4, 0x45),
             (0x46, 2) => (186, 0, 0x47),
             (0x46, 5 | 10) => (190, 0, 0x47),
@@ -112,9 +125,13 @@ impl Player {
             if action == 0x48 {
                 self.actor.change_action(0x49);
             } else if !self.grab_released(data, m, id, expected)?
-                && (action != expected || self.motion_end())
+                && (expected != 0x4e && action != expected || self.motion_end())
             {
-                let blend = if action != expected { 8 } else { 0 };
+                let blend = if expected != 0x4e && action != expected {
+                    8
+                } else {
+                    0
+                };
                 self.actor.flags &= !0x30040;
                 self.neutral_motion(data, blend, blend)?;
             }
@@ -272,6 +289,14 @@ impl Player {
         if matches!(definition, 2 | 6 | 7) || (action, definition) == (0x47, 5) {
             return self.boss_receiver(data, stage, m, timer, (action, definition), id);
         }
+        let (action, definition) = match (action, definition) {
+            // EM05-1 uses the strike receiver (including its 0x44 release check).
+            (0x4e, 23) => (0x45, 25),
+            (0x4e, _) | (0x47, 22 | 23) => {
+                return self.ambushed(data, stage, m, timer, id, definition);
+            }
+            _ => (action, definition),
+        };
         let t = Throw::select(action, definition)?;
         let delayed = matches!(definition, 18 | 35);
         if self.actor.step == 0 {

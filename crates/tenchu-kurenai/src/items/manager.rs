@@ -120,6 +120,7 @@ enum State {
     PickingUp,
     KickedRice,
     Mask,
+    MaskGrab,
     MaskFire,
     Top,
     Expiring,
@@ -420,7 +421,7 @@ impl Item {
                 self.planting(ctx)
             }
             State::Held => self.held(ctx),
-            State::Mask => self.mask(ctx),
+            State::Mask | State::MaskGrab => self.mask(ctx),
             State::MaskFire => self.mask_fire(ctx),
             State::Top => self.top(ctx),
             State::Stay | State::Bound | State::DropStay | State::DropBound

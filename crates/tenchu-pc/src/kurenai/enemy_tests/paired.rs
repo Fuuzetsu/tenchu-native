@@ -621,3 +621,108 @@ fn kurenai_disc_creature_bites() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_enemy_ambush() {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut stage = assets.stage(0).unwrap();
+    stage.start.yaw = 0.;
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
+    for (id, mask, second, end, down) in [
+        (22, false, 145, 201, 67),
+        (23, false, 0, 560, 0),
+        (24, false, 143, 233, 68),
+        (25, false, 145, 201, 67),
+        (26, false, 265, 293, 67),
+        (27, false, 143, 233, 68),
+        (28, false, 145, 201, 67),
+        (29, false, 235, 295, 68),
+        (30, false, 265, 293, 67),
+        (31, false, 143, 233, 68),
+        (25, true, 0, 544, 0),
+    ] {
+        let (mut p, mut m, mut roster) = attacking_guard(
+            &assets,
+            &stage,
+            &mut data,
+            id,
+            1,
+            if mask { -60. } else { 80. },
+        );
+        m.enemy_control = 1;
+        m.master.grace = 1;
+        m.difficulty = 2;
+        if mask {
+            begin_enemy_pair(&mut m, &mut p, &mut roster, 0x44);
+        } else {
+            roster.get_mut(1).unwrap().unit.actor.step = 50;
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+        }
+        let mut held = None;
+        for tick in 0..=end {
+            m.combat.contacts(0);
+            m.hit_events.clear();
+            let mut control = Control::default();
+            control.view.eye = p.actor.position;
+            if tick == 54 {
+                control.view.eye.y += 2000.;
+            }
+            p.tick(&data, &stage, &Port::default(), control, &mut m, &mut || 0)
+                .unwrap();
+            roster.apply_responses(&data, &mut m, 0).unwrap();
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            let a = &roster.get(1).unwrap().unit;
+            held = held.or(a.item.held);
+            if mask {
+                m.tick_items_with_roster(&stage, &data, &mut p, Some(&mut roster), &mut || 0)
+                    .unwrap();
+            }
+            let c = &roster.get(1).unwrap().unit.actor;
+            let bone = held
+                .and_then(|i| m.items.item(i))
+                .map_or(0, |item| item.attached_bone);
+            if mask {
+                match tick {
+                    0 => assert_eq!((p.actor.motion, c.motion, bone), (189, 188, 7)),
+                    52 => assert_eq!(bone, 7),
+                    53 | 54 | 55 | 435 | 541 => {
+                        let item = m.items.item(held.unwrap()).unwrap();
+                        assert_eq!(
+                            (bone, item.hit_target, item.visible),
+                            (11, Some(p.actor.id), tick != 54)
+                        );
+                    }
+                    542 => {
+                        assert_eq!((p.actor.action, c.action), (1, 1));
+                        assert_ne!(m.items.item(held.unwrap()).unwrap().body.flags & 8, 0);
+                    }
+                    544 => assert_eq!(bone, 0),
+                    _ => (),
+                }
+            } else if id == 23 {
+                // The strike callback selects an absent clip and never
+                // receives a completion bit with an initially clear model.
+                assert_eq!((p.actor.action, p.actor.motion), (0x4e, 189));
+                assert_ne!(p.model.flags & 0x80000000, 0);
+                assert!(p.model.bone_position(1).is_finite());
+                if tick == 57 {
+                    assert_eq!(c.action, 1);
+                }
+            } else if tick == 0 {
+                assert_eq!((p.actor.action, c.action), (0x4e, 0x4d));
+                assert_eq!((p.actor.motion, c.motion), (155, 154));
+            } else if tick == second {
+                assert_eq!((p.actor.motion, p.actor.step), (156, 3));
+            } else if tick == end {
+                assert_eq!((p.actor.action, c.action), (0x21, 1));
+                assert_eq!((p.actor.motion, p.actor.life), (down, 0.));
+            }
+        }
+    }
+}

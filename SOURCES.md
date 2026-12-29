@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai ambush and mask counter (2026-12-29)
+
+Reference tenchu-kurenai-decomp 8ba3a03 src/character/enemy_stealth_check.c,
+em05_stealth.c, em05_mask.c, enemy_paired_variants.c, action_tables.c,
+motion_control.c, sequence_events.c, src/item/omen.c, visibility.c,
+src/motion/select.c, execute.c, game.c, src/math/inverse.c, src/model/
+load_request.c and src/system/heap.c. Guard 23 wires action 0x4e to a
+strike receiver using motion 189, which SLPS-25384 marks 0xffff. Use
+the anchored bind pose selection including the original matrix reduction.
+SequenceCodeSet uses index -1 here. The high half of the preceding heap
+tag is zero and the low half is uninitialized. Assume a zero low half
+and verify the terminator at byte 32 of sequence bank 28. The resulting
+stalled victim in this fixture needs verification with retail state.
+
 ## Kurenai dog and bear bites (2026-12-29)
 
 Reference tenchu-kurenai-decomp 8ba3a03 src/character/em11_bite.c,

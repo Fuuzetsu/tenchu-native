@@ -60,6 +60,7 @@ pub struct Resources {
     pub tables: InputTables,
     pub jumps: [Jump; 13],
     pub enemy_jumps: [Jump; 13],
+    ambush_sole: u16,
     pub dog_release: Vec<[i16; 4]>,
     pub guard_weights: Vec<Option<tenchu_assets::kurenai::character::AttackWeights>>,
     pub weapons: [Weapon; 38],
@@ -91,7 +92,10 @@ impl Resources {
         {
             Self::load_rig(assets, &mut rigs, id)?;
         }
+        let ambush_sole = assets.ambush_bind_sole()?;
+        Self::load_rig(assets, &mut rigs, ambush_sole)?;
         Ok(Self {
+            ambush_sole,
             definition,
             items: assets.items()?,
             effects: assets.effects()?,
@@ -399,6 +403,20 @@ impl Player {
             .damage
             .target_motions
             .ok_or("Missing Kurenai partner")?;
+        if id == 23 && motion == 189 && self.actor.action_flags & 4 != 0 {
+            // Invalid selection retains the previous clip pointer and clock.
+            let rig = &data.rigs[&self.actor.model_resource];
+            self.actor.position.y += self.model.select_bind_anchored(
+                rig,
+                data.resolve(self.selected_motion)?,
+                self.actor.position,
+            );
+            self.selected_motion.sole = data.ambush_sole;
+            self.actor.motion = motion;
+            self.motion_event = 0;
+            self.actor.action_flags2 = (self.actor.action_flags2 & !4) | 0x20000000;
+            return Ok(());
+        }
         let definition = if id == data.definition.id {
             &data.definition.base
         } else {
@@ -775,11 +793,11 @@ impl Player {
             {
                 self.hero_receiver(data, stage, mission, timer)?
             }
-            0x42 | 0x44 | 0x46 => self.guard_grab(data, mission)?,
+            0x42 | 0x44 | 0x46 | 0x4d => self.guard_grab(data, mission)?,
             0x47 if self.actor.damage.target_motions == Some(0) => {
                 self.cord_victim(data, stage, mission, timer)?
             }
-            0x43 | 0x45 | 0x47 => self.guard_receiver(data, stage, mission, timer)?,
+            0x43 | 0x45 | 0x47 | 0x4e => self.guard_receiver(data, stage, mission, timer)?,
             0x1d..=0x1f | 0x31 | 0x3c | 0x48 | 0x49 => self.guard_hit(data, mission)?,
             0x20 | 0x21 => self.death(data, mission, control.cutscene_status, timer)?,
             0x22 | 0x23 | 0x2a | 0x6c => {

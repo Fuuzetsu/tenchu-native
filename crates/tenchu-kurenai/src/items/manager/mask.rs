@@ -19,9 +19,7 @@ impl Item {
                 kind: 0x70,
             });
             self.state = State::Mask;
-            self.local_position = Vec3::new(0., -7., -8.);
-            self.body.position = self.local_position;
-            self.angles = Vec3::new(-FRAC_PI_2, PI, 0.);
+            self.mask_offset();
             self.frames = 240;
         } else {
             self.state = State::Top;
@@ -29,13 +27,32 @@ impl Item {
         self.remove(combat);
     }
 
+    fn mask_offset(&mut self) {
+        self.local_position = Vec3::new(0., -7., -8.);
+        self.body.position = self.local_position;
+        self.angles = Vec3::new(-FRAC_PI_2, PI, 0.);
+    }
+
+    pub(crate) fn attach_grab_mask(&mut self, target: usize) {
+        self.state = State::MaskGrab;
+        self.step = 0;
+        self.body.flags |= 0x1800;
+        self.hit_target = Some(target);
+        self.attached_bone = 11;
+        self.mask_offset();
+        self.user_action = 0x45;
+    }
+
     pub(super) fn mask(&mut self, ctx: &mut Update) {
-        if ctx
-            .combat
-            .object(self.hit_target)
-            .is_none_or(|t| t.action_flags2 & 0x40801000000 != 0)
-        {
+        if ctx.combat.object(self.hit_target).is_none_or(|t| {
+            t.action_flags2 & 0x40801000000 != 0
+                || self.state == State::MaskGrab && t.action != self.user_action
+        }) {
             self.body.flags |= 8;
+            return;
+        }
+        if self.state == State::MaskGrab {
+            self.visible = true;
             return;
         }
         self.frames -= 1;

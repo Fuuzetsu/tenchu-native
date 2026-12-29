@@ -236,6 +236,7 @@ impl Enemy {
             {
                 a.hold_player(roster, data, player, m)?
             }
+            0x44 if a.actor.definition == 25 => a.mask_grab(data, m)?,
             0x41 if a.actor.life < 1. && matches!(a.actor.damage.target_motions, Some(0 | 1)) => {
                 a.carried(data, m, player, timer)?
             }

@@ -177,10 +177,7 @@ impl Enemy {
             if id == 25 {
                 a.change_motion(data, 0x59, 0)?;
                 a.model.hold(true);
-                a.prepare_shot(data, m, 0x2769, 7)?;
-                if let Some(it) = a.item.held.and_then(|id| m.items.item_mut(id)) {
-                    it.mode = 6;
-                }
+                a.prepare_mask(data, m)?;
                 a.actor.step = 1;
                 return Ok(());
             }
@@ -246,6 +243,33 @@ impl Enemy {
         }
         if self.unit.motion_end() {
             self.unit.neutral_motion(data, 4, 4)?;
+        }
+        Ok(())
+    }
+}
+
+impl Actor {
+    fn prepare_mask(&mut self, data: &Resources, m: &mut Mission) -> Result<()> {
+        self.prepare_shot(data, m, 0x2769, 7)?;
+        if let Some(it) = self.item.held.and_then(|id| m.items.item_mut(id)) {
+            it.mode = 6;
+        }
+        Ok(())
+    }
+
+    pub(super) fn mask_grab(&mut self, data: &Resources, m: &mut Mission) -> Result<()> {
+        if self.actor.step == 0 {
+            self.prepare_mask(data, m)?;
+        }
+        self.guard_grab(data, m)?;
+        if let Some(target) = self.actor.offset_partner
+            && self.model.index > 52
+            && let Some(id) = self.item.held.take()
+        {
+            m.items
+                .item_mut(id)
+                .ok_or("Missing Kurenai grab mask")?
+                .attach_grab_mask(target);
         }
         Ok(())
     }

@@ -70,6 +70,23 @@ impl<S: ReadAt> Assets<S> {
         Ok(rigs)
     }
 
+    /// EM03-1's ambush callback asks for motion 189, whose index is -1.
+    /// SequenceCodeSet reads the preceding allocation tag. With zero in
+    /// its unused half, the file header acts as masks and the first command
+    /// is the terminator at byte 32.
+    pub fn ambush_bind_sole(&self) -> Result<u16> {
+        let definition = self.pointer(0x34aaf0 + 23 * 4)?;
+        let entry = self.table(self.pointer(definition + 24)? + 189 * 6, 6)?;
+        let resource = u16_le(entry, 2)?;
+        let file = self
+            .character_file(resource, 16)?
+            .ok_or("Missing Kurenai ambush sequence")?;
+        if u16_le(entry, 0)? != u16::MAX || u16_le(&file, 32)? != u16::MAX {
+            return Err("Unexpected Kurenai ambush motion fallback".into());
+        }
+        u16_le(entry, 4)
+    }
+
     pub fn motions(&self, slot: u16) -> Result<Option<Bank>> {
         let Some(data) = self.character_file(slot, 8)? else {
             return Ok(None);

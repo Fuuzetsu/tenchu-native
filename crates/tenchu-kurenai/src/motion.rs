@@ -7,9 +7,11 @@ use glam::{Mat4, Vec2, Vec3};
 use tenchu_assets::kurenai::motion::{BONES, Clip, Frame, Rig};
 use tenchu_assets::kurenai::sequence::Command;
 
+mod bind;
 mod bones;
 
 const SLOW: [f32; 8] = [1.0, 0.4, 0.3, 0.2, 0.1, 0.03125, 0.015625, 0.0078125];
+const BIND: u32 = 0x80000000;
 const HOLD: u32 = 1;
 const FINISHED: u32 = 4;
 const BLENDING: u32 = 0x40;
@@ -31,6 +33,7 @@ pub struct Model {
     pub frame: f32,
     pub index: i32,
     pub speed: f32,
+    bind_ready: bool,
     next_command: usize,
     slow: u8,
     pub bone10: Vec2,
@@ -60,6 +63,7 @@ impl Model {
             frame: 0.0,
             index: 0,
             speed: 1.0,
+            bind_ready: false,
             next_command: 0,
             slow: 0,
             bone10: Vec2::ZERO,
@@ -70,6 +74,7 @@ impl Model {
 
     pub(crate) fn switch_skin(&mut self, rig: &Rig) {
         self.index = 0;
+        self.bind_ready = false;
         self.render_flags = 6;
         self.parts = 0;
         for (i, bone) in self.bones.iter_mut().enumerate() {
@@ -199,7 +204,11 @@ impl Model {
     ) -> f32 {
         let previous = self.bone_position(bone);
         self.select(clip, position, angles, 0);
-        let shift = previous.y - self.bone_position(bone).y;
+        self.anchor_height(previous.y, bone)
+    }
+
+    fn anchor_height(&mut self, height: f32, bone: usize) -> f32 {
+        let shift = height - self.bone_position(bone).y;
         self.translation.y += shift;
         self.position.y += shift;
         self.matrix.w_axis.y += shift;
@@ -332,6 +341,10 @@ impl Model {
             self.interpolate(clip.end, cutscene);
             return true;
         }
+        if self.flags & BIND != 0 {
+            self.bind_pose();
+            return false;
+        }
         let scale = SLOW[self.slow as usize];
         for bone in &mut self.bones {
             bone.step = (self.speed * 0.5).abs() * scale;
@@ -354,6 +367,12 @@ impl Model {
     /// SequenceExcute is called before motionExecuteGame. A loop consumes
     /// the end bit and rewinds the cursor, then reads the first command next tick.
     pub fn commands<'a>(&mut self, clip: &'a Clip, action_flags2: &mut u64) -> &'a [Command] {
+        if self.flags & BIND != 0 {
+            if self.index >= 0 {
+                *action_flags2 &= !4;
+            }
+            return &[];
+        }
         let Some(sequence) = &clip.sequence else {
             return &[];
         };

@@ -1,5 +1,26 @@
 # Source provenance
 
+## Kurenai scene music timing and museum voice banks (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/system/frame.c calls
+GameBGMCtrl after the tasks. src/sound/game_bgm.c tracks command
+completion separately from the playing state of the stream. The host
+samples the queued command on the next field, including when the
+music output is muted. src/cutscene/{read_sound,resources,play_start}.c
+distinguish the voice-bank read, title setup, pending command and stream
+start. src/cutscene/{read_stage_sound,final_setup}.c stop the scene voices
+once, then wait for that same controller. src/survival/{stage_control,
+boss_control}.c wait on round restart. src/game/control_task.c and
+src/survival/boss_task.c request the stop after the shutdown flag.
+
+The JP CSelEpisodeTbl entry for gallery unlock 13 selects episode 7,
+scene 2, then scene 6. src/cutscene/{system_commands,read_stage_sound,
+select_display,museum_control}.c carry the bank reuse bit across the
+museum reset. A SLPS-25384 fixture checks both music requests and the
+single bank load. No host device or wall clock governs these waits.
+The scene archives are already resident, so physical optical read
+latencies are outside the comparison.
+
 ## Kurenai distant co-op scenery (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/stage/display.c selects

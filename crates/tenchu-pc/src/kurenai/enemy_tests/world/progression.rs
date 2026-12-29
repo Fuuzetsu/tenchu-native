@@ -452,12 +452,25 @@ fn kurenai_disc_cutscene_wait() {
     step(&mut task, m);
     m.game.stage_read_status = 2;
     step(&mut task, m);
-    assert_eq!(task.phase, Phase::ReadSound);
+    assert_eq!(task.phase, Phase::ReadVoice);
     assert_eq!(m.game.cutscene_status, 1);
-    m.game.stage_read_status = 0;
+    m.game.stage_read_status = 1;
+    m.game.music_busy = true;
+    step(&mut task, m);
+    assert_eq!(task.phase, Phase::PrepareMusic);
+    assert_eq!(task.music, None);
+    m.game.music_busy = false;
+    step(&mut task, m);
+    assert_eq!(task.music, Some(28));
+    assert_eq!(task.phase, Phase::WaitMusic);
+    m.game.music_busy = true;
+    m.game.requests.clear();
+    step(&mut task, m);
+    assert_eq!(task.phase, Phase::WaitMusic);
+    assert!(m.game.requests.is_empty());
+    m.game.music_busy = false;
     step(&mut task, m);
     assert_eq!(task.phase, Phase::Initialize);
-    assert_eq!(task.music, Some(28));
 }
 
 #[test]
@@ -543,8 +556,13 @@ fn kurenai_disc_exit_freezes_score_then_waits_for_stage_event_and_camera() {
     assert_eq!(w.player.actor.inventory.count(10008), 1);
     tick(&mut w);
     assert_eq!(w.player.actor.inventory.count(10008), 0);
+    assert_eq!(
+        w.mission.game.requests,
+        [tenchu_kurenai::game::Request::StopMusic]
+    );
     let frame = w.player.model.frame;
     tick(&mut w);
+    assert!(w.mission.game.requests.is_empty());
     assert_eq!(w.mission.game.completed_exit(), None);
     tick(&mut w);
     assert_eq!(w.player.model.frame, frame);

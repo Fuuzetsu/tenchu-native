@@ -1688,11 +1688,17 @@ fn kurenai_disc_live_round_restarts_keep_world_and_rebuild_slots() {
                 assert!(!world.round.as_ref().unwrap().record_ready());
             }
             world.restart_round(paused).unwrap();
+            world.mission.game.music_busy = paused && episode != 27;
             let mut deleted = false;
             let mut camera = false;
             let mut empty = false;
             for i in 0..1500 {
                 tick(&mut world);
+                if world.mission.game.music_busy && i == 40 {
+                    let held = if episode == 33 { 500 } else { 504 };
+                    assert_eq!(world.mission.game.episode_step, held);
+                    world.mission.game.music_busy = false;
+                }
                 if paused && i == 0 {
                     assert!(world.mission.lock_gauge.disabled);
                     assert_eq!(world.player.actor.action_flags2 & 0x1000000000, 0);

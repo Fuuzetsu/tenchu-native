@@ -38,6 +38,10 @@ pub enum Phase {
     Resume,
     Final,
     Destroy,
+    ReadVoice,
+    ReadTitle,
+    PrepareMusic,
+    WaitMusic,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -138,6 +142,56 @@ impl Director {
         Ok(())
     }
 
+    // CutReadSeTask falls through successful reads. Cases 0 and 1
+    // explicitly return when reusing the preceding sound bank.
+    fn read_sound(&mut self, m: &mut Mission) {
+        if self.phase == Phase::ReadSound {
+            m.game.hidden = true;
+            m.game.cutscene_status = (m.game.cutscene_status & !4) | 1;
+            self.flags = 2;
+            m.game.sound(Event::Ambient(false));
+            if self.next_flags & 4 != 0 || self.sound_reuse == 1 {
+                self.phase = Phase::ReadTitle;
+                return;
+            }
+            self.phase = Phase::ReadVoice;
+        }
+        if self.phase == Phase::ReadVoice {
+            if m.game.stage_read_status & 2 != 0 {
+                return;
+            }
+            self.phase = Phase::ReadTitle;
+            if self.current().sound_reuse != 0 {
+                return;
+            }
+            m.game.sound(Event::Cutscene {
+                block: m.episode as u8,
+                number: self.current().definition.cut_sound as u8,
+            });
+        }
+        if self.phase == Phase::ReadTitle {
+            m.game.sound(Event::BeginScene);
+            self.next_flags &= !6;
+            m.game.cutscene_status &= !0x30;
+            self.phase = Phase::PrepareMusic;
+        }
+        if self.phase == Phase::PrepareMusic {
+            if m.game.music_busy {
+                return;
+            }
+            let music = self.current().definition.music;
+            self.music = (music != u32::MAX && m.mode != crate::mission::GameMode::AllMissions)
+                .then_some(music as u16);
+            if let Some(track) = self.music {
+                m.game.sound(Music::Once(track as u8));
+            }
+            self.phase = Phase::WaitMusic;
+        } else if self.music.is_none() || !m.game.music_busy {
+            // With no track, step 104 still returns before step 200.
+            self.phase = Phase::Initialize;
+        }
+    }
+
     pub fn tick_start(
         &mut self,
         m: &mut Mission,
@@ -159,38 +213,18 @@ impl Director {
                     Phase::ReadSound
                 };
             }
-            Phase::ReadScene => self.phase = Phase::ReadSound,
-            Phase::ReadSound => {
-                m.game.hidden = true;
-                m.game.cutscene_status = (m.game.cutscene_status & !4) | 1;
-                self.flags = 2;
-                m.game.sound(Event::Ambient(false));
-                if self.next_flags & 4 == 0
-                    && self.sound_reuse != 1
-                    && m.game.stage_read_status & 2 != 0
-                {
-                    return Ok(());
-                }
-                if self.next_flags & 4 == 0
-                    && self.sound_reuse != 1
-                    && self.current().sound_reuse == 0
-                {
-                    m.game.sound(Event::Cutscene {
-                        block: m.episode as u8,
-                        number: self.current().definition.cut_sound as u8,
-                    });
-                }
-                m.game.sound(Event::BeginScene);
-                self.next_flags &= !6;
-                m.game.cutscene_status &= !0x30;
-                let music = self.current().definition.music;
-                self.music = (music != u32::MAX && m.mode != crate::mission::GameMode::AllMissions)
-                    .then_some(music as u16);
-                if let Some(track) = self.music {
-                    m.game.sound(Music::Once(track as u8));
-                }
-                self.phase = Phase::Initialize;
+            Phase::ReadScene => {
+                self.phase = if m.game.cutscene_mode == 2 {
+                    Phase::Waiting
+                } else {
+                    Phase::ReadSound
+                };
             }
+            Phase::ReadSound
+            | Phase::ReadVoice
+            | Phase::ReadTitle
+            | Phase::PrepareMusic
+            | Phase::WaitMusic => self.read_sound(m),
             _ => (),
         }
         Ok(())

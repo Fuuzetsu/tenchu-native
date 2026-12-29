@@ -2,7 +2,6 @@
 use super::{Story, World};
 use crate::{
     Assets,
-    audio::Event,
     cutscene::Phase,
     input::{L2, Port},
     mission::{GameMode, Mission},
@@ -139,12 +138,16 @@ impl Playhouse {
                 *remaining -= 1;
                 return Ok(false);
             }
+            let flags = w.story.as_ref().unwrap().director.next_flags;
             if let Some(next) = self.selection.next
-                && w.story.as_ref().unwrap().director.next_flags & 2 != 0
+                && flags & 2 != 0
             {
                 self.selection = assets.playhouse_scene(self.selection.episode, next)?;
                 let costumes = w.mission.costumes;
-                w.story = Some(Story::load(assets, &mut w.mission, costumes)?);
+                let mut story = Story::load(assets, &mut w.mission, costumes)?;
+                // CutReadStageSeTask retains opcode 0x72's voice-bank bit.
+                story.director.next_flags = flags & !2;
+                w.story = Some(story);
                 self.begin(assets)?;
                 return Ok(false);
             }
@@ -191,9 +194,7 @@ impl Playhouse {
         d.playback
             .screen
             .tick_layers(w.objects.cut, m.game.cutscene_status);
-        if d.phase == Phase::ReadStage {
-            m.vibrate(crate::input::Pulse::Cutscene, 0, 0, 0);
-            m.game.sound(Event::StopSceneVoices);
+        if d.phase == Phase::Resume {
             m.game.cutscene_status &= !0x19;
             m.game.hidden = true;
             self.release = Some(30);

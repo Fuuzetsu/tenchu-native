@@ -127,6 +127,12 @@ impl Audio {
         self.music.track
     }
 
+    /// GameBGMCtrl can be idle during playback. Its work ends once the
+    /// stream accepts the command, independently of the output device.
+    pub fn music_busy(&self) -> bool {
+        self.music.busy()
+    }
+
     pub fn music_status(&self) -> Status {
         self.music.status
     }

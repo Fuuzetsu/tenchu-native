@@ -135,7 +135,7 @@ impl Director {
                 }
                 self.playback.roll = 0.;
                 m.game.hidden = true;
-                if m.game.stage_read_status == 1 {
+                if !m.game.music_busy && m.game.stage_read_status == 1 {
                     self.phase = Phase::Resume;
                 }
             }
@@ -172,7 +172,13 @@ impl Director {
                 m.game.hidden = false;
             }
             Phase::Final => {
-                m.game.sound(Event::StopSceneVoices);
+                if !self.playback.stage_silenced {
+                    self.playback.stage_silenced = true;
+                    m.game.sound(Event::StopSceneVoices);
+                }
+                if m.game.music_busy {
+                    return Ok(());
+                }
                 m.game.skip_exit_fade = true;
                 m.game.end = Some(if m.game.cutscene_status & 8 != 0 {
                     Exit::Results

@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai co-op now fills missing rooms when the players separate.
+  Story scenes wait for music changes, and the linked scenes in
+  Playhouse entry 13 keep their correct voice bank.
+
 - Kurenai's **F1 → Teleport / actor** can place additional mission
   actors with their original equipment, moves and patrol routes.
 

@@ -266,7 +266,7 @@ fn kurenai_disc_ambient_channels_and_story_voice_ids() {
 fn kurenai_disc_audio_world_cutscene() {
     use tenchu_assets::kurenai::player::Hero;
     use tenchu_kurenai::{
-        audio::{Audio, Event},
+        audio::{Audio, Event, Music, Status},
         cutscene::Phase,
         game::Request,
         items::Rack,
@@ -288,22 +288,41 @@ fn kurenai_disc_audio_world_cutscene() {
     audio.begin_world(&assets, &w).unwrap();
     let mut timer = || 7;
     for _ in 0..4 {
+        w.mission.game.music_busy = audio.music_busy();
         w.tick(&Default::default(), Default::default(), &mut timer)
             .unwrap();
         audio.world(&assets, &mut w, &mut timer).unwrap();
         audio.tick(&assets, false).unwrap();
     }
+    assert_eq!(audio.music_status(), Status::Playing);
+    assert!(!audio.music_busy());
     assert!((20..=23).all(|voice| audio.voice_in_use(voice)));
     let director = &mut w.story.as_mut().unwrap().director;
     director.phase = Phase::ReadSound;
     director.scene = 0;
     w.mission.in_cutscene = true;
     audio.configure(100, 0, false);
+    audio.music(Music::Fade);
     let mut spoke = false;
     let mut heard = false;
-    for _ in 0..310 {
+    let mut waits = [0, 0];
+    for _ in 0..400 {
+        w.mission.game.music_busy = audio.music_busy();
         w.tick(&Default::default(), Default::default(), &mut timer)
             .unwrap();
+        match w.story.as_ref().unwrap().director.phase {
+            Phase::PrepareMusic => {
+                assert!(audio.music_busy());
+                waits[0] += 1;
+            }
+            Phase::WaitMusic => waits[1] += 1,
+            Phase::Initialize => {
+                assert!(!audio.music_busy());
+                assert_eq!(audio.music_status(), Status::Playing);
+                assert_eq!(audio.track(), Some(27));
+            }
+            _ => (),
+        }
         audio.world(&assets, &mut w, &mut timer).unwrap();
         let signal = audio.tick(&assets, false).unwrap();
         if w.mission
@@ -315,6 +334,8 @@ fn kurenai_disc_audio_world_cutscene() {
         }
         heard |= spoke && signal.into_iter().any(|s| s != [0; 2]);
     }
+    assert!(waits[0] > 2);
+    assert_eq!(waits[1], 3);
     assert_eq!(audio.track(), Some(27));
     assert!(spoke && heard);
     audio.end_world();

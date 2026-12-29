@@ -218,7 +218,11 @@ mod tests {
     #[test]
     #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
     fn kurenai_disc_gallery_scene_chain() -> Result<()> {
-        use tenchu_kurenai::{save::Save, world::Playhouse};
+        use tenchu_kurenai::{
+            audio::{Event, Music},
+            save::Save,
+            world::Playhouse,
+        };
         let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
         let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
         for i in 0..42 {
@@ -229,13 +233,37 @@ mod tests {
         assert!(assets.playhouse(42).is_err());
         let mut p = Playhouse::load(&assets, &Save::default(), 13, 0, Default::default())?;
         let mut scenes = Vec::new();
+        let mut audio = Vec::new();
         for _ in 0..15000 {
             if p.tick(&assets, &Default::default(), &mut || 7)? {
                 assert_eq!(scenes, [(7, 2), (7, 6)]);
+                // Opcode 0x72 keeps the first voice bank for the next scene.
+                assert_eq!(
+                    audio,
+                    [
+                        Event::Cutscene {
+                            block: 7,
+                            number: 3
+                        },
+                        Event::Music(Music::Once(40)),
+                        Event::Music(Music::Once(44)),
+                    ]
+                );
                 assert_eq!(p.world.mission.stage_ticks, 0);
                 return Ok(());
             }
             let w = &p.world;
+            audio.extend(
+                w.mission
+                    .game
+                    .requests
+                    .iter()
+                    .copied()
+                    .map(Event::from)
+                    .filter(|event| {
+                        matches!(event, Event::Cutscene { .. } | Event::Music(Music::Once(_)))
+                    }),
+            );
             let s = &w.story.as_ref().unwrap().director;
             let scene = (w.stage.episode, s.scene);
             if !w.mission.game.hidden && scenes.last() != Some(&scene) {

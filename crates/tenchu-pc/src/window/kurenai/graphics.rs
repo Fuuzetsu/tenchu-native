@@ -794,6 +794,7 @@ pub(crate) fn render(
             ..Default::default()
         };
         let mut timer = || 7;
+        world.mission.game.music_busy = audio.music_busy();
         if coop {
             world.tick_coop(
                 [&Default::default(), &Default::default()],

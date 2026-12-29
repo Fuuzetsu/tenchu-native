@@ -403,16 +403,16 @@ fn kurenai_disc_world_opening() {
     };
     // The final cut requests a boss battle. Both skip and normal playback
     // must execute its commands before releasing actors and the camera.
-    for (skip, ticks) in [(false, 3092), (true, 13)] {
+    for (skip, ticks) in [(false, 3093), (true, 14)] {
         let mut w = story(6);
         let mut port = Port::default();
         for tick in 1..=ticks {
-            if skip && tick == 8 {
+            if skip && tick == 9 {
                 port.digital.held = START;
             }
             w.tick(&port, Default::default(), &mut || 7).unwrap();
             let story = w.story.as_ref().unwrap();
-            if tick == 7 {
+            if tick == 8 {
                 assert!(story.cast.player.active && !w.mission.game.hidden);
                 assert_eq!(story.director.phase, Cut::Playing);
                 assert_eq!(w.projection().eye, story.director.playback.eye);

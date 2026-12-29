@@ -70,6 +70,10 @@ impl Default for Controller {
 }
 
 impl Controller {
+    pub(super) fn busy(&self) -> bool {
+        self.request.is_some()
+    }
+
     pub fn request(&mut self, request: Music) {
         let next = Some(if request == Music::Resume {
             self.last

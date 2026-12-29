@@ -344,8 +344,9 @@ impl Round {
                 for placement in 0..roster.layout.initial {
                     roster.add(placement, m, timer)?;
                 }
-                m.game.episode_step = 0;
+                m.game.episode_step = if m.game.music_busy { 504 } else { 0 };
             }
+            504 if !m.game.music_busy => m.game.episode_step = 0,
             600 => {
                 release_lock(m, p);
                 m.game.requests.push(Request::StopMusic);
@@ -523,7 +524,9 @@ impl Round {
                 m.game.requests.push(Request::FadeMusic);
                 self.results(m);
             }
-            500 if m.game.fade.finished() && !retiring(roster) => m.game.episode_step = 504,
+            500 if m.game.fade.finished() && !retiring(roster) && !m.game.music_busy => {
+                m.game.episode_step = 504
+            }
             504 if m.game.end == Some(Exit::SurvivalSelect) => {
                 p.actor.can_carry = true;
                 m.game.screen = Screen::Leaving(Exit::SurvivalSelect);

@@ -217,3 +217,40 @@ fn kurenai_disc_cutscene_actors() {
     }
     assert_eq!(cast_count, 99);
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_cutscene_release_stops_voices_once_while_waiting_for_music() {
+    use tenchu_kurenai::{audio::Event, game::Request};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    for (phase, next) in [
+        (Phase::ReadStage, Phase::Resume),
+        (Phase::Final, Phase::Destroy),
+    ] {
+        let mut m = Mission::new(0, 1);
+        let mut d = Director::new(assets.cutscenes(0).unwrap(), &mut m).unwrap();
+        d.phase = phase;
+        m.game.stage_read_status = 1;
+        m.game.cutscene_status = 9;
+        m.game.music_busy = true;
+        for held in 0..4 {
+            m.game.requests.clear();
+            d.tick_playback(&mut m, Hero::Ayame, &Port::default())
+                .unwrap();
+            assert_eq!(d.phase, phase);
+            assert_eq!(m.game.end, None);
+            assert_eq!(
+                m.game
+                    .requests
+                    .contains(&Request::Audio(Event::StopSceneVoices)),
+                held == 0
+            );
+        }
+        m.game.music_busy = false;
+        d.tick_playback(&mut m, Hero::Ayame, &Port::default())
+            .unwrap();
+        assert_eq!(d.phase, next);
+        assert_eq!(m.game.end, (phase == Phase::Final).then_some(Exit::Results));
+    }
+}

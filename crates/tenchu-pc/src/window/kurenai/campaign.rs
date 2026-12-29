@@ -573,8 +573,10 @@ impl Campaign {
             unreachable!()
         };
         self.random = run.world.mission.random;
-        self.audio.end_world();
-        self.audio.music(Music::Stop);
+        if run.world.mission.game.completed_exit().is_none() {
+            self.audio.end_world();
+            self.audio.music(Music::Stop);
+        }
         let mut save = false;
         self.process = match exit {
             Exit::Restart => return self.retry(),
@@ -669,6 +671,7 @@ impl Campaign {
             return Ok(pcm);
         }
         if let Some(p) = &mut self.playhouse {
+            p.world.mission.game.music_busy = self.audio.music_busy();
             let done = p.tick(&self.assets, port, timer)?;
             self.audio.world(&self.assets, &mut p.world, timer)?;
             p.world
@@ -758,6 +761,7 @@ impl Campaign {
                     pad: self.save.settings.controls(),
                     ..Default::default()
                 };
+                run.world.mission.game.music_busy = self.audio.music_busy();
                 if run.world.partner.is_some() {
                     run.world.tick_coop([port, second], [control; 2], timer)?;
                 } else {
@@ -1028,12 +1032,15 @@ mod tests {
             let w = &c.playhouse.as_ref().unwrap().world;
             assert_eq!(w.display.player_archive, archive);
             assert!(w.partner.is_none());
+
             for i in 0..160 {
                 pads[0].digital.held = if i % 2 == 0 { START } else { 0 };
                 pads[0].released = if i % 2 == 0 { 0 } else { START };
                 c.tick(&mut pads, &mut || 7)?;
-                if !c.playing_movie() {
-                    break;
+                let Some(p) = &c.playhouse else { break };
+                if id == 13 {
+                    // START jumps to cut 49, bypassing the chain to scene 6.
+                    assert_eq!(p.world.story.as_ref().unwrap().director.scene, 2);
                 }
             }
             assert!(!c.playing_movie());

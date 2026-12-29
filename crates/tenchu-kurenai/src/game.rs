@@ -91,6 +91,10 @@ pub struct GameControl {
     prompt_dimming: bool,
     pub stage_events: u32,
     pub stage_read_status: u32,
+    /// Sample Audio::music_busy before each field. The command queue
+    /// itself is part of the audio checkpoint.
+    #[serde(skip)]
+    pub music_busy: bool,
     pub targets: [Option<usize>; 6],
     pub mode_timer: ModeTimer,
     pub elimination: Elimination,
@@ -137,6 +141,7 @@ impl Default for GameControl {
             prompt_dimming: false,
             stage_events: 0,
             stage_read_status: 0,
+            music_busy: false,
             targets: [None; 6],
             mode_timer: ModeTimer::default(),
             elimination: Elimination::default(),

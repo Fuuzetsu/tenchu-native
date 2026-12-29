@@ -1,6 +1,6 @@
 //! The directgame task (-32756) sees the previous field's requests. The
 //! process (-32766) likewise sees the session result one field later.
-use super::{Exit, GameControl, Screen};
+use super::{Exit, GameControl, Request, Screen};
 use crate::{
     camera::Camera,
     coop::Partner,
@@ -77,6 +77,9 @@ impl Mission {
                         &mut self.selection.acquired,
                     )?;
                 }
+                // The shutdown flag switched the priority-150 controller
+                // to DestroyGameCtrlTask on the previous field.
+                self.game.requests.push(Request::StopMusic);
                 self.game.hidden = true;
                 self.game.step = 202;
             }

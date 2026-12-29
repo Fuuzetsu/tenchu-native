@@ -29,7 +29,12 @@ impl Story {
     pub fn reading(&self) -> bool {
         matches!(
             self.director.phase,
-            Phase::ReadScene | Phase::ReadSound | Phase::ReadStage | Phase::Resume
+            Phase::ReadScene
+                | Phase::ReadSound
+                | Phase::ReadVoice
+                | Phase::ReadTitle
+                | Phase::ReadStage
+                | Phase::Resume
         )
     }
 
@@ -57,9 +62,15 @@ impl Story {
     ) -> Result<()> {
         let d = &mut self.director;
         match d.phase {
-            Phase::Setup | Phase::Waiting | Phase::Fade | Phase::ReadScene | Phase::ReadSound => {
-                d.tick_start(m, actors.1, stage, actors.0, setup)
-            }
+            Phase::Setup
+            | Phase::Waiting
+            | Phase::Fade
+            | Phase::ReadScene
+            | Phase::ReadSound
+            | Phase::ReadVoice
+            | Phase::ReadTitle
+            | Phase::PrepareMusic
+            | Phase::WaitMusic => d.tick_start(m, actors.1, stage, actors.0, setup),
             _ => d.tick_playback(m, hero, port),
         }
     }

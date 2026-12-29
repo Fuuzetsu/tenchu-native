@@ -1,0 +1,140 @@
+use super::Save;
+use crate::{
+    Assets,
+    items::{Rack, Selection},
+    mission::{GameMode, Mission},
+    player::unlocked_abilities,
+    world::World,
+};
+use tenchu_assets::{
+    ReadAt, Result,
+    kurenai::{
+        items::{BASE, Stack},
+        player::Hero,
+        save::ItemMenu,
+    },
+};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CarryError {
+    Capacity,
+    ItemLimit,
+    NoSlot,
+    Unavailable,
+}
+
+/// The rack is a working copy. Backing out of this menu or failing the
+/// mission discards the withdrawals. Results store the remaining items.
+#[derive(Clone, Debug)]
+pub struct Loadout {
+    pub hero: Hero,
+    pub rack: Rack,
+    pub chosen: tenchu_assets::kurenai::items::Loadout,
+    pub remaining: i16,
+    pub unlimited: bool,
+}
+
+impl Save {
+    pub fn loadout(&self, hero: Hero) -> Loadout {
+        let mut chosen = [Stack::default(); 6];
+        chosen[0] = Stack {
+            item: BASE,
+            count: 1,
+        };
+        Loadout {
+            hero,
+            rack: Rack::from_save(self.game.characters[hero as usize].stock),
+            chosen,
+            remaining: 7,
+            unlimited: false,
+        }
+    }
+}
+
+impl Loadout {
+    pub fn costume(&self, mode: GameMode, save: &Save) -> u8 {
+        let saved = save.game.characters[self.hero as usize].selected_costume;
+        Selection {
+            chosen: self.chosen,
+            ..Default::default()
+        }
+        .costume(mode, saved as u8, 0)
+    }
+
+    pub fn load_world(
+        &self,
+        assets: &Assets<impl ReadAt>,
+        pattern: u8,
+        mut mission: Mission,
+        save: &Save,
+    ) -> Result<World> {
+        save.apply(&mut mission);
+        mission.selection.chosen = self.chosen;
+        let costume = self.costume(mission.mode, save);
+        let mut world = World::load(assets, self.hero, pattern, mission, costume, &self.rack)?;
+        let c = &save.game.characters[self.hero as usize];
+        world.player.actor.abilities = unlocked_abilities(self.hero, c.unlocks);
+        Ok(world)
+    }
+
+    /// Item codes include the 10000 base used by carried items.
+    pub fn take(&mut self, menu: &ItemMenu, item: i16) -> std::result::Result<(), CarryError> {
+        let hero = self.hero as usize;
+        let id = item
+            .checked_sub(BASE)
+            .and_then(|n| u8::try_from(n).ok())
+            .ok_or(CarryError::Unavailable)?;
+        if id == 0
+            || !menu.cells[hero]
+                .iter()
+                .zip(menu.status[hero])
+                .any(|(&cell, status)| cell == id && status == 1)
+        {
+            return Err(CarryError::Unavailable);
+        }
+        if self.remaining <= 0 {
+            return Err(CarryError::Capacity);
+        }
+        let stack = self.chosen[1..]
+            .iter_mut()
+            .find(|s| s.item == item || s.item == 0)
+            .ok_or(CarryError::NoSlot)?;
+        if stack.count >= menu.limits[id as usize][self.unlimited as usize] {
+            return Err(CarryError::ItemLimit);
+        }
+        if self.rack.take(item, 1) != Ok(0) {
+            return Err(CarryError::Unavailable);
+        }
+        stack.item = item;
+        stack.count += 1;
+        if !self.unlimited {
+            self.remaining -= 1;
+        }
+        Ok(())
+    }
+
+    pub fn put_back(&mut self, item: i16) -> bool {
+        if item <= BASE || (self.remaining >= 7 && !self.unlimited) {
+            return false;
+        }
+        let Some(slot) = self
+            .chosen
+            .iter()
+            .position(|s| s.item == item && s.count > 0)
+        else {
+            return false;
+        };
+        if self.rack.add(item, 1).is_err() {
+            return false;
+        }
+        if !self.unlimited {
+            self.remaining += 1;
+        }
+        self.chosen[slot].count -= 1;
+        if self.chosen[slot].count == 0 {
+            self.chosen.copy_within(slot + 1.., slot);
+            self.chosen[5] = Stack::default();
+        }
+        true
+    }
+}

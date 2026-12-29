@@ -20,6 +20,7 @@ pub mod motion;
 pub mod patrol;
 mod pitfall;
 pub mod player;
+pub mod save;
 pub mod scenery;
 pub mod sequence;
 pub mod skin;

@@ -2,6 +2,10 @@
 use crate::input::{Controls, Mapping};
 
 mod card;
+mod loadout;
+mod progress;
+pub use loadout::{CarryError, Loadout};
+pub use progress::{Extras, first_episode, mission_number};
 
 pub const CARD_SIZE: usize = 0x1174;
 pub const CARD_FILE: &str = "BISLPS-25384Kurenai";

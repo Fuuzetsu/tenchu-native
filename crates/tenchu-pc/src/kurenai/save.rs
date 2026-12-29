@@ -31,6 +31,19 @@ impl Storage {
         }
     }
 
+    pub fn auto_save(
+        &self,
+        save: &mut Save,
+        tables: &tenchu_assets::kurenai::save::Tables,
+    ) -> Result<bool> {
+        if !save.settings.auto_save {
+            return Ok(false);
+        }
+        save.game.check_gallery(tables);
+        self.write(save)?;
+        Ok(true)
+    }
+
     pub fn write(&self, save: &mut Save) -> Result<()> {
         // Never turn a damaged or unrelated file into a new campaign.
         self.load()?;

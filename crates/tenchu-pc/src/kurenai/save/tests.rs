@@ -72,3 +72,90 @@ fn kurenai_disc_save_defaults() {
     bytes[CARD_SIZE - 2..].fill(0);
     assert_eq!(bytes, template);
 }
+
+fn disc() -> tenchu_kurenai::Assets<impl tenchu_assets::ReadAt> {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    tenchu_kurenai::Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap()
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_progress_and_extras() {
+    use tenchu_assets::kurenai::player::Hero;
+    let t = disc().save_tables().unwrap();
+    let mut p = Save::default().game;
+    assert_eq!(p.completion(&t), (0, 0));
+    p.bosses[7].status = 0;
+    p.characters[0].points = 999;
+    p.characters[1].points = 550;
+    assert!(p.check_gallery(&t));
+    assert_eq!(&p.gallery[5..9], &[-1, 0, 0, -1]);
+    assert!(p.gallery[11..19].iter().all(|&v| v == 0));
+    assert!(!p.select_costume(Hero::Rin, 2));
+    p.characters[1].points = 551;
+    p.check_gallery(&t);
+    assert!(p.select_costume(Hero::Rin, 2));
+    assert_eq!(p.costumes(), [0, 3]);
+    assert!(p.view_gallery(6));
+    p.narration(7);
+    assert_eq!(p.view_movie(&t, 6), Some(28));
+    p.narration(8);
+    assert_eq!(p.movies[6], 1);
+    assert_eq!(p.view_movie(&t, 31), None);
+    for m in &mut p.missions {
+        m.available = 1;
+        m.rank = [[[0; 3]; 3]; 2];
+    }
+    assert_eq!(p.max_layout(7), 2);
+    p.missions[17].rank[1][2] = [-1; 3];
+    p.check_gallery(&t);
+    assert_eq!(p.movies[31], -1);
+    p.missions[17].rank[1][2] = [1; 3];
+    for c in &mut p.characters {
+        c.points = 800;
+        c.stock.fill(0);
+        c.unlocks = 0x1fff;
+    }
+    p.survival[1..].iter_mut().for_each(|s| s.status = 1);
+    assert_eq!(p.completion(&t), (1000, 1000));
+    assert_eq!(p.view_movie(&t, 31), Some(56));
+    assert_eq!(p.gallery[6], 1);
+    p.characters[0].stock[80] = -1;
+    assert_eq!(p.completion(&t), (1000, 997));
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_loadout_world() {
+    use tenchu_assets::kurenai::player::Hero;
+    use tenchu_kurenai::{mission::Mission, save::CarryError};
+    let assets = disc();
+    let items = &assets.save_tables().unwrap().item_menu;
+    let mut save = Save::default();
+    save.game.characters[1].unlocks = 1 << 11;
+    save.game.characters[1].stock[35] = 2;
+    save.game.cutscenes[9] = 1;
+    let mut chosen = save.loadout(Hero::Rin);
+    assert_eq!(chosen.take(items, 10034), Err(CarryError::Unavailable));
+    chosen.take(items, 10035).unwrap();
+    assert_eq!(chosen.take(items, 10035), Err(CarryError::ItemLimit));
+    chosen.take(items, 10001).unwrap();
+    for _ in 0..5 {
+        chosen.take(items, 10008).unwrap();
+    }
+    assert_eq!(chosen.take(items, 10003), Err(CarryError::Capacity));
+    assert!(chosen.put_back(10001));
+    assert_eq!(chosen.chosen[2].item, 10008);
+    assert_eq!(chosen.rack.get(10008), Some(1));
+    assert_eq!(chosen.take(items, 10008), Err(CarryError::ItemLimit));
+    let world = chosen
+        .load_world(&assets, 0, Mission::new(0, 1), &save)
+        .unwrap();
+    assert_eq!(world.player.actor.inventory.count(10035), 0);
+    assert_eq!(world.player.actor.inventory.count(10008), 5);
+    assert_eq!(world.player.actor.abilities, 0x40);
+    assert_ne!(world.player.actor.status & 1, 0);
+    assert!(!world.mission.score.no_items);
+    assert_eq!(world.mission.cutscene_unlock[9], 1);
+    assert_eq!(save.loadout(Hero::Rin).rack.get(10008), Some(6));
+}

@@ -1,5 +1,26 @@
 # Source provenance
 
+## Kurenai campaign and rack (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/title/menu.c, src/process/
+{narration,movie_data,selection,save}.c, src/game/{selection,costume}.c,
+src/episode/staff_roll.c, src/tutorial/{control,game}.c, src/menu/
+{mission_select_init,mission_select_main,extras_create,extras_unlock,
+extras_gallery,extras_movie,extras_selectors,extras_cutscene,extras_costume,
+option_completion,result_record,result_main,item_select_create,
+item_select_carry,item_select_main,item_select_data}.c and src/items/rack.c.
+The 12 story missions group alternate episodes and use the assigned hero
+on layout 0. Survival requires difficulty 1 or 2. The bonus movie checks
+every hero and layout of all 18 episodes at any difficulty. Completion
+uses 429 checks. Time records use displayed tenths converted back to ticks.
+The menu borrows from a working copy of the active character's rack.
+
+Read the verified executable's completion items at 0x36ce90, 0x36cec0
+and 0x36cee0, boss gallery at 0x36d6c0, movie and cutscene codes at
+0x36d6e0 and 0x36d720, and item limits, movement and cells at
+0x3e1050, 0x3e1130, 0x3e11d0, 0x3e1270 and 0x3e1310. No game data
+is added to the source tree.
+
 ## Kurenai skinned meshes and legacy models (2026-12-29)
 
 Ported tenchu-kurenai-decomp 8ba3a03 src/model/{file_mapping,data_mapping,

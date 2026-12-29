@@ -1,5 +1,21 @@
 # Source provenance
 
+## Kurenai swimming and drowning (2026-12-29)
+
+Reference tree `tenchu-kurenai-decomp` at `8ba3a03`,
+`src/character/{water_checks,ground_attribute,player_main,player_jump_select,
+player_swim_helpers,player_swim_neutral,player_swim_normal,player_swim_lock,
+collision_normal,collision_swim_wall,enemy_damage_swim,enemy_death_drowning,
+enemy_damage_poison}.c` and `src/item/{initialize,definitions,held}.c`.
+The swim callbacks are separate from the action number. Preserve both
+floor material queries, slow-stroke lookahead, the fast exit, and the
+opposite death voice test for swim damage. When neither lookahead surface
+writes the attribute byte, its original stack value is unknown. The
+explicit input `swim_attribute_fallback` defaults to zero. The snorkel
+task follows the dive motion. Its mesh and attachment still need drawing.
+Disc fixtures exercise the first map's bank and deep water with both
+heroes, the two jump types, damage recovery, fatal hits and drowning.
+
 ## Kurenai pitfalls, checkpoint warps and story continue task (2026-12-29)
 
 Ported from the supplied `tenchu-kurenai-decomp` at `8ba3a03`,

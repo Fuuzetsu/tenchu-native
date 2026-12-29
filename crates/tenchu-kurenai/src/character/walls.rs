@@ -2,6 +2,7 @@ mod air;
 mod ceiling;
 mod squat;
 mod substitution;
+mod swim;
 use super::Character;
 use crate::{
     collision::{Query, Search},
@@ -112,6 +113,9 @@ impl Character {
             if let Some(model) = model {
                 self.slide(stage, model);
             }
+            false
+        } else if self.action_flags & 0x20000000 != 0 {
+            self.swim_walls(stage, ground);
             false
         } else if self.action_flags & 0x80000000 != 0 {
             self.ceiling_walls(

@@ -9,7 +9,7 @@ use std::f32::consts::{FRAC_PI_4, PI};
 use tenchu_assets::{Result, kurenai::sequence::Event};
 
 #[derive(Clone, Copy, PartialEq)]
-enum Turn {
+pub(super) enum Turn {
     Untargeted,
     Turning,
     Aligned,
@@ -28,7 +28,7 @@ pub(super) fn direction_choice(angle: f32, [front, back, left, right]: [i32; 4])
 }
 
 impl Player {
-    fn turn_to(&mut self, target: Option<Target>, limit: f32) -> Turn {
+    pub(super) fn turn_to(&mut self, target: Option<Target>, limit: f32) -> Turn {
         let Some(target) = target.filter(|_| self.input.buttons.held & R2 != 0) else {
             return Turn::Untargeted;
         };
@@ -115,7 +115,7 @@ impl Player {
         }
     }
 
-    fn manual_turn(&mut self) -> Option<i32> {
+    pub(super) fn manual_turn(&mut self) -> Option<i32> {
         match self.input.axes[0] {
             0 => {
                 self.turn(-0.02617994);

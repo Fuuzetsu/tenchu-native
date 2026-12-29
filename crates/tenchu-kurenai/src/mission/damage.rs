@@ -226,9 +226,7 @@ impl Mission {
                 definition,
             } => {
                 c.think(6);
-                c.action = 0x47;
-                c.step = 0;
-                c.time = 0;
+                c.set_action(0x47);
                 c.damage.target_motions = Some(definition);
                 c.flags |= 0x40;
                 c.damage.target = Some(c.id);

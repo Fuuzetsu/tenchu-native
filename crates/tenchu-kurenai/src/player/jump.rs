@@ -159,6 +159,8 @@ impl Player {
                     }
                 }
                 0x17 => 3,
+                0x5f => 7,
+                0x60 => 8,
                 0x3a => {
                     self.actor.action_flags2 &= !0x10;
                     self.set_yaw(self.action_facing);

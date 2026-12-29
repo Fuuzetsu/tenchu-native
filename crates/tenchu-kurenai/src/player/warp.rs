@@ -122,14 +122,7 @@ impl Player {
                 actor: c.id,
                 reset: false,
             });
-            if c.action_flags2 & 0x100000000 == 0 {
-                if c.category == 100 {
-                    m.score.civilian_accidents = m.score.civilian_accidents.wrapping_add(1);
-                } else {
-                    m.score.enemy_accidents = m.score.enemy_accidents.wrapping_add(1);
-                }
-                c.action_flags2 |= 0x100000000;
-            }
+            m.accident(c);
         }
         c.behavior_state = 0;
         c.target_distance = 10000000.0;

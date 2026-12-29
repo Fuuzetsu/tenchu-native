@@ -120,29 +120,7 @@ impl Player {
                 self.end_poison_motion(data, true)?
             }
             (false, 2) | (true, 4) => self.land_launch(data, m, cutscene, timer)?,
-            (false, 5) if self.motion_end() => {
-                if self.actor.life < 1.0 {
-                    self.actor.action_flags = 0x20008000;
-                    self.actor
-                        .leave_hit_list(&mut m.combat, self.actor.control_type == 0);
-                    self.change_motion(data, 207, 0)?;
-                    if self.actor.action_flags2 & 0x400000 == 0 {
-                        self.voice(data, m, 20, timer);
-                        self.actor.action_flags2 |= 0x400000;
-                    }
-                    self.model.hold(true);
-                    self.actor.step = 6;
-                } else {
-                    self.actor.action_flags &= !0x400;
-                    self.actor.change_action(91);
-                }
-            }
-            (false, 6) if self.motion_end() => {
-                self.change_motion(data, 208, 0)?;
-                self.actor.step = 7;
-                self.actor.time = 0;
-            }
-            (false, 7) => self.dead_loop(data, m, cutscene, timer)?,
+            (false, 5..=7) => self.water_stagger(data, m, cutscene, timer, true)?,
             _ => (),
         }
         Ok(())

@@ -37,6 +37,8 @@ mod skills;
 mod sound;
 mod status;
 mod substitution;
+mod swim;
+pub use swim::Swim;
 mod warp;
 pub use skills::{Effect, unlocked_abilities};
 pub use warp::Warp;
@@ -181,6 +183,8 @@ pub struct Player {
     pub hold_heading: bool,
     pub action_facing: f32,
     pub move_speed: f32,
+    swim_speed: u8,
+    swim_delay: i16,
     pub aligned: bool,
     move_mode: u8,
     blend_frames: i16,
@@ -232,6 +236,8 @@ impl Player {
             hold_heading: false,
             action_facing: 0.0,
             move_speed: 0.0,
+            swim_speed: 0,
+            swim_delay: 0,
             aligned: false,
             move_mode: 0,
             blend_frames: 0,
@@ -465,12 +471,18 @@ impl Player {
                 timer,
             )
             && !self.actor.check_paralysis(control, mission.in_cutscene)
+            && !self.swimming_check(data, stage)?
         {
             self.command_check(data, port, control);
         }
         let combat = &mut mission.combat;
         match self.actor.action {
             _ if self.actor.death_cause == 1 => (),
+            _ if self.actor.swim != Swim::Idle => self.swim(data, control, mission)?,
+            0xe => self.swim_exit(data)?,
+            0x5b | 0x5c => self.swim(data, control, mission)?,
+            0x5d => self.swim_damage(data, mission, control.cutscene_status, timer)?,
+            0x5e => self.drown(data, mission, control.cutscene_status, timer)?,
             0 => self.guard(data, stage, control)?,
             1 => self.neutral(data, stage, control, combat)?,
             2 => self.lock_run(data, stage, control, combat)?,
@@ -481,7 +493,7 @@ impl Player {
             0xb => self.step(data, control, combat)?,
             0xf..=0x12 => self.roll(data, stage, control)?,
             0x3e => self.squat_turn(data)?,
-            0x13..=0x17 | 0x3a => self.jump(data)?,
+            0x13..=0x17 | 0x3a | 0x5f | 0x60 => self.jump(data)?,
             0x18 => self.triangle_jump(data, stage)?,
             0x19 => self.fall(data)?,
             0x1a => self.hanging(data, stage)?,

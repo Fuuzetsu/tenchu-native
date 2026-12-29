@@ -48,6 +48,7 @@ enum State {
     #[default]
     Initialize,
     Dummy,
+    Snorkel,
     Bound,
     Stay,
     Water,
@@ -79,6 +80,14 @@ impl Manager {
     }
 
     pub fn dummy(&mut self, owner: usize) -> Result<usize> {
+        self.allocate(owner, 0x2735)
+    }
+
+    pub fn snorkel(&mut self, owner: usize) -> Result<usize> {
+        self.allocate(owner, 0x2779)
+    }
+
+    fn allocate(&mut self, owner: usize, code: i16) -> Result<usize> {
         if self.items.len() >= 124
             && let Some(old) = self.items.iter_mut().find(|i| i.body.flags & 0x29 == 0)
         {
@@ -88,7 +97,7 @@ impl Manager {
         self.items.push(Item {
             id,
             owner,
-            code: 0x2735,
+            code,
             body: Body {
                 radius: 10.0,
                 ..Default::default()
@@ -150,6 +159,16 @@ impl Item {
         events: &mut Vec<HitEvent>,
     ) {
         match self.state {
+            State::Snorkel => {
+                if self.step == 0 {
+                    self.body.flags |= 0x1000;
+                    self.body.position = Vec3::Z * 40.;
+                    self.step = 9;
+                } else if owner.motion != 200 {
+                    self.body.flags |= 8;
+                }
+                self.visible = true;
+            }
             State::Dummy => match self.step {
                 0 => {
                     self.body.position = owner.position;
@@ -255,7 +274,11 @@ impl Mission {
             item.visible = false;
             if item.state == State::Initialize {
                 if !manager.model_loading {
-                    item.state = State::Dummy;
+                    item.state = match item.code {
+                        0x2735 => State::Dummy,
+                        0x2779 => State::Snorkel,
+                        _ => unreachable!(),
+                    };
                     item.alpha = 128.0;
                     item.body.flags = 0;
                 }

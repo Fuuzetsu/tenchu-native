@@ -919,3 +919,6 @@ mod status;
 
 #[path = "continue_tests.rs"]
 mod game;
+
+#[path = "swim_tests.rs"]
+mod water;

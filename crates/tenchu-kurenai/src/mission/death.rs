@@ -11,6 +11,17 @@ pub struct Enemies {
 }
 
 impl Mission {
+    pub(crate) fn accident(&mut self, c: &mut Character) {
+        if c.action_flags2 & 0x100000000 == 0 {
+            if c.category == 100 {
+                self.score.civilian_accidents = self.score.civilian_accidents.wrapping_add(1);
+            } else {
+                self.score.enemy_accidents = self.score.enemy_accidents.wrapping_add(1);
+            }
+            c.action_flags2 |= 0x100000000;
+        }
+    }
+
     pub(crate) fn mark_dead(&mut self, c: &mut Character) {
         if c.control_type != 0 && c.flags & 0x800 == 0 {
             self.enemies.alive = self.enemies.alive.wrapping_sub(1);

@@ -15,6 +15,7 @@ mod launch;
 mod poison;
 mod recovery;
 mod upper;
+mod water;
 pub(super) use launch::Knockdown;
 
 impl Player {

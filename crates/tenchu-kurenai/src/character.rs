@@ -78,6 +78,9 @@ pub struct Character {
     pub step: i16,
     pub time: i16,
     pub motion: i32,
+    pub swim: crate::player::Swim,
+    /// Initial stack byte if both the swim lookahead and map height miss.
+    pub swim_attribute_fallback: u8,
     pub action_flags: u64,
     pub action_flags2: u64,
     pub flags: u32,
@@ -142,6 +145,11 @@ impl Character {
 
     pub fn change_action(&mut self, action: i32) {
         self.previous_action = self.action;
+        self.set_action(action);
+    }
+
+    pub(crate) fn set_action(&mut self, action: i32) {
+        self.swim = Default::default();
         self.action = action;
         self.step = 0;
         self.time = 0;

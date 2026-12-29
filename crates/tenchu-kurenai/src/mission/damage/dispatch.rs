@@ -132,9 +132,7 @@ impl Mission {
         }
         c.think(6);
         c.action_flags2 |= 0x18;
-        c.action = action;
-        c.step = 0;
-        c.time = 0;
+        c.set_action(action);
         c.disguise_time = 0;
         if grabbed {
             c.flags |= 0x40;

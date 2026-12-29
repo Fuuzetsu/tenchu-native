@@ -1762,10 +1762,8 @@ fn kurenai_disc_coop_clash_interruption() {
     }
 }
 
-#[test]
-#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
-fn kurenai_disc_coop_boss_hold_removal() {
-    use tenchu_kurenai::{mission::ActorResponse, world::ActorEdit};
+fn boss_hold(victim: usize) -> (World, usize, usize) {
+    use tenchu_kurenai::mission::ActorResponse;
     let mut w = load(14, false);
     for _ in 0..12 {
         step(&mut w, &Port::default());
@@ -1782,12 +1780,17 @@ fn kurenai_disc_coop_boss_hold_removal() {
     m.enemy_control = 1;
     let pair = |other| ActorResponse::Grapple {
         source: owner,
-        target: 0,
+        target: victim,
         other,
         special: false,
     };
     let boss = &mut w.roster.get_mut(slot).unwrap().unit;
-    let player = &mut w.player;
+    boss.actor.target = Some(victim);
+    let player = if victim == 0 {
+        &mut w.player
+    } else {
+        &mut w.partner.as_mut().unwrap().player
+    };
     m.apply_response(
         &mut boss.actor,
         &mut boss.model,
@@ -1801,7 +1804,80 @@ fn kurenai_disc_coop_boss_hold_removal() {
     boss.actor.alternate_grab = true;
     player.actor.alternate_grab = true;
     boss.actor.update_contact(&mut m.combat, false);
+    m.combat.players.swap(0, victim);
     player.actor.update_contact(&mut m.combat, true);
+    m.combat.players.swap(0, victim);
+    (w, owner, ally)
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_boss_hold_rescue() {
+    use tenchu_kurenai::{input::SQUARE, world::ActorEdit};
+
+    for (victim, hit) in [(0, 99), (1, 101)] {
+        for lethal in [false, true] {
+            let (mut w, owner, _) = boss_hold(victim);
+            let slot = owner - 0x100;
+            w.mission.game.flags = 0;
+            if lethal {
+                let boss = &mut w.roster.get_mut(slot).unwrap().unit.actor;
+                boss.life = 1.;
+                boss.update_contact(&mut w.mission.combat, false);
+            }
+            let striker = 1 - victim;
+            let mut ports = [Port::default(), Port::default()];
+            for t in 0..=hit + 60 {
+                if t == 85 {
+                    let boss = &w.roster.get(slot).unwrap().unit.actor;
+                    let a = if striker == 0 {
+                        &mut w.player
+                    } else {
+                        &mut w.partner.as_mut().unwrap().player
+                    };
+                    let pos = boss.position + Vec3::Z * 90.;
+                    a.actor.position = pos;
+                    a.actor.stage_position = pos;
+                    a.actor.previous_stage_position = pos;
+                    a.actor.rotation.y = 0.;
+                    a.model.set_position(pos);
+                    a.model.set_direction(a.actor.rotation);
+                    w.mission.combat.players.swap(0, striker);
+                    a.actor.update_contact(&mut w.mission.combat, true);
+                    w.mission.combat.players.swap(0, striker);
+                }
+                ports[striker].update(Pad {
+                    buttons: if t == 85 { SQUARE } else { 0 },
+                    ..Default::default()
+                });
+                w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 0)
+                    .unwrap();
+                let heroes = [&w.player.actor, &w.partner.as_ref().unwrap().player.actor];
+                let p = heroes[victim];
+                if t == hit {
+                    assert_eq!((p.action, p.step, p.motion), (0x43, 3, 171));
+                    let boss = &w.roster.get(slot).unwrap().unit.actor;
+                    assert_eq!(boss.action, if lethal { 0x20 } else { 0x24 });
+                    if !lethal {
+                        w.edit_actor(owner, ActorEdit::Remove).unwrap();
+                    }
+                } else if t == hit + 1 {
+                    assert_eq!((p.action, p.step, p.motion), (0x43, 4, 173));
+                } else if t == hit + 60 {
+                    assert_eq!((p.action, p.offset_partner), (1, None));
+                    assert_eq!(w.roster.get(slot).is_some(), lethal);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_boss_hold_removal() {
+    use tenchu_kurenai::world::ActorEdit;
+    let (mut w, owner, ally) = boss_hold(0);
+    let slot = owner - 0x100;
 
     for tick in 0..=170 {
         if tick == 91 {

@@ -1,5 +1,13 @@
 # Source provenance
 
+## Kurenai rescue from a rear hold (2026-12-30)
+
+In `src/character/bs04_hold.c` (supplied 8ba3a030), victim steps
+2 and 3 track the holder. Once the holder leaves 0x42 the victim
+selects 0xad. Step 4 checks only the local motion end. Episode 14
+disc tests exercise a rescue by each hero with either a lethal
+strike or removal of the staggered holder via F1.
+
 ## Kurenai optional wet and snow-covered scenery (2026-12-30)
 
 The PC surface pass uses the same two precipitation maps, weather shader

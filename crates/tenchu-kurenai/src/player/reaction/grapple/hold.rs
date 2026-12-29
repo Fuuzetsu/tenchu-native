@@ -16,6 +16,13 @@ impl Player {
             self.actor.step = 1;
             return Ok(());
         }
+        // The holder can leave the stage while the victim finishes 0xad.
+        if self.actor.step == 4 {
+            if self.motion_end() {
+                self.neutral_motion(data, 4, 4)?;
+            }
+            return Ok(());
+        }
         let id = self
             .actor
             .hold_partner
@@ -67,7 +74,6 @@ impl Player {
                     self.model.set_position(self.actor.position);
                 }
             }
-            4 if self.motion_end() => self.neutral_motion(data, 4, 4)?,
             100 => {
                 self.actor.action_flags = 0x200000400;
                 self.target_motion(data, 169, 0)?;

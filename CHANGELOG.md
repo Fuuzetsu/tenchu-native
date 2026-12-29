@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op, either hero can recover from the episode 14 rear
+  hold after a rescue even if the attacker leaves during the release.
+
 - Kurenai now shows wet stone, sky highlights, puddles and snow buildup
   on exposed scenery. Adjust these effects under **F1 → Weather**.
   Split-screen and network views use the same stage weather clock.

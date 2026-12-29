@@ -186,6 +186,7 @@ impl Player {
         data: &Resources,
         control: Control,
         m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         let held = self.input.buttons.held;
         let jump = self.input.buttons.buffered & CROSS != 0;
@@ -229,7 +230,7 @@ impl Player {
                 }
                 if jump {
                     self.actor.change_action(0x5f);
-                } else if self.try_item(data)? {
+                } else if self.try_item(data, m, timer)? {
                     return Ok(());
                 } else if held & R1 != 0 {
                     self.camera_action = 0;

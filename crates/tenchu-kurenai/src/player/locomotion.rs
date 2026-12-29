@@ -213,7 +213,7 @@ impl Player {
             }
             return self.crouch(data);
         }
-        if self.try_item(data)? {
+        if self.try_item(data, m, timer)? {
             return Ok(());
         }
         let moving = self.input.level > 0 && held & L1 == 0;
@@ -287,7 +287,7 @@ impl Player {
             } else if !self.try_attach(stage, control, false) {
                 self.crouch(data)?;
             }
-        } else if self.try_item(data)? {
+        } else if self.try_item(data, m, timer)? {
             return Ok(());
         } else if down & SQUARE != 0 {
             if self.stealth_or_down(data, stage, m, timer) {

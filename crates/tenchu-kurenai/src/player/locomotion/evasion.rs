@@ -133,7 +133,7 @@ impl Player {
         if self.input.buttons.held & R1 == 0 {
             return self.neutral_motion(data, 4, 4);
         }
-        if self.try_item(data)? {
+        if self.try_item(data, m, timer)? {
             return Ok(());
         }
         if down & SQUARE != 0 {
@@ -217,7 +217,7 @@ impl Player {
             self.actor.change_action(roll_action(wrap(
                 self.move_direction - self.actor.rotation.y,
             )));
-        } else if self.try_item(data)? {
+        } else if self.try_item(data, m, timer)? {
             return Ok(());
         } else if self.input.buttons.buffered & SQUARE != 0 {
             if self.stealth_or_down(data, stage, m, timer) {

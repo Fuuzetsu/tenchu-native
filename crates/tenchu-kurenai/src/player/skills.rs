@@ -3,6 +3,7 @@ use super::{Player, Resources};
 use crate::{
     input::{CIRCLE, CROSS, L3, R1, SQUARE},
     math::{sin_cos, wrap},
+    mission::Mission,
 };
 use glam::Vec3;
 use std::f32::consts::PI;
@@ -113,7 +114,12 @@ impl Player {
         Ok(())
     }
 
-    pub(super) fn search_or_whistle(&mut self, data: &Resources) -> Result<()> {
+    pub(super) fn search_or_whistle(
+        &mut self,
+        data: &Resources,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
         if data.definition.hero == Hero::Ayame {
             return self.search_map(data);
         }
@@ -126,6 +132,7 @@ impl Player {
             }
             1 if self.model.index > 32 => {
                 self.whistle_requested = true;
+                self.play_whistle(m, timer);
                 self.actor.step = 2;
             }
             1 if self.input.buttons.held & R1 == 0 => self.neutral_motion(data, 4, 4)?,

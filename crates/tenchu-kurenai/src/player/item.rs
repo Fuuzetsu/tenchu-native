@@ -38,7 +38,12 @@ pub struct ItemUse {
 }
 
 impl Player {
-    pub(super) fn try_item(&mut self, data: &Resources) -> Result<bool> {
+    pub(super) fn try_item(
+        &mut self,
+        data: &Resources,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<bool> {
         if self.input.buttons.buffered & TRIANGLE == 0 {
             return Ok(false);
         }
@@ -59,7 +64,10 @@ impl Player {
         else {
             return Ok(false);
         };
-        Ok(self.select_item(code))
+        let selected = self.select_item(code);
+        // The whistle returns false, allowing a stealth roll later in this action.
+        self.play_whistle(m, timer);
+        Ok(selected)
     }
 
     pub(super) fn select_item(&mut self, code: i16) -> bool {

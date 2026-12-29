@@ -89,7 +89,12 @@ impl Player {
         }
     }
 
-    pub(super) fn ceiling(&mut self, data: &Resources, mission: &mut Mission) -> Result<()> {
+    pub(super) fn ceiling(
+        &mut self,
+        data: &Resources,
+        mission: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
         match self.actor.step {
             0 => {
                 self.camera_dummy_height = Some(self.actor.ledge.anchor.y);
@@ -151,7 +156,7 @@ impl Player {
             self.item.motion = 0xde;
             self.item.saved_motion = 0xdd;
             self.item.saved_step = 2;
-            if self.try_item(data)? {
+            if self.try_item(data, mission, timer)? {
                 return Ok(());
             }
         }

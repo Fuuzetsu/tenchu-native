@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai whistle calls play the appropriate sound and alert guards
+  when the motion or reusable item triggers the call.
+
 - Rin’s jumping finisher carries its opponent into the paired attack.
   Both fighters now land and recover separately.
 

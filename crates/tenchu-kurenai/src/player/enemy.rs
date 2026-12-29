@@ -217,6 +217,7 @@ impl Enemy {
         if !companion && self.state.retreat_delay > 0 {
             self.state.retreat_delay -= 1;
         }
+        a.whistle_requested = false;
         let action_events = m.hit_events.len();
         match a.actor.action {
             1..=4 => self.battle_action(roster, data, stage, player, m, timer)?,
@@ -291,6 +292,7 @@ impl Enemy {
             _ => a.shared_action(data, stage, control, m, timer)?,
         }
         let a = &mut self.unit;
+        a.play_whistle(m, timer);
         a.sequence(data, stage, m, timer)?;
         m.respond_to(player, action_events);
         roster.apply_responses(data, m, action_events)?;

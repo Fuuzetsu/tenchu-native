@@ -793,6 +793,9 @@ fn kurenai_disc_wall_release() {
                     assert_eq!(c.motion, if key == CROSS { 111 } else { 148 });
                 }
                 assert_eq!(player.whistle_requested, key == CIRCLE && tick == 59);
+                if player.whistle_requested {
+                    assert_whistle(&mission, c.id, 0);
+                }
             }
             assert_eq!(player.actor.action, if key == CROSS { 8 } else { 0x1c });
         }
@@ -881,6 +884,16 @@ fn kurenai_disc_ceiling() {
     });
 }
 
+fn assert_whistle(m: &Mission, id: usize, variant: usize) {
+    let calls: Vec<_> = super::audio_tests::actor_sounds(m, id)
+        .into_iter()
+        .filter(|s| (70..=72).contains(s))
+        .collect();
+    assert_eq!(calls, [70 + variant as u16]);
+    assert_eq!(m.items.sound_delay[4], [40, 60, 100][variant]);
+    assert_eq!(m.items.whistle, 0x8000 | variant as u16);
+}
+
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_whistle_and_search() {
@@ -906,7 +919,10 @@ fn kurenai_disc_whistle_and_search() {
             match (hero, tick) {
                 (Hero::Ayame, 49) => assert_eq!(player.actor.motion, 12),
                 (Hero::Ayame, 61) => assert_eq!(player.actor.motion, 13),
-                (Hero::Rin, 47) => assert_eq!(player.actor.motion, 149),
+                (Hero::Rin, 47) => {
+                    assert_eq!(player.actor.motion, 149);
+                    assert_whistle(&mission, player.actor.id, 0);
+                }
                 (_, 122) => assert_eq!((player.actor.action, player.actor.motion), (8, 106)),
                 _ => (),
             }
@@ -1263,4 +1279,85 @@ fn kurenai_disc_walk_threshold_preserves_action_input() {
             }
         }
     });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_whistle_item_cooldown() {
+    use tenchu_kurenai::input::TRIANGLE;
+    fixture(|stage, data, _, control| {
+        for (variant, count) in [0, 0x8000, 0xffff].into_iter().enumerate() {
+            let mut mission = Mission::new(0, 1);
+            let mut player = Player::new(data, stage.start).unwrap();
+            let mut port = Port::default();
+            for _ in 0..6 {
+                player
+                    .tick(data, stage, &port, control, &mut mission, &mut || 0)
+                    .unwrap();
+            }
+            player.actor.inventory = Default::default();
+            assert!(player.actor.inventory.add(0x2739, 1));
+            let whistle = Pad {
+                buttons: TRIANGLE,
+                ..Default::default()
+            };
+            let mut draws = 0;
+            // The six-field input buffer keeps the request live across release.
+            for input in [whistle, Pad::default(), whistle] {
+                port.update(input);
+                player
+                    .tick(data, stage, &port, control, &mut mission, &mut || {
+                        draws += 1;
+                        count
+                    })
+                    .unwrap();
+                assert!(player.whistle_requested);
+                assert_whistle(&mission, player.actor.id, variant);
+                assert_eq!(draws, 1);
+            }
+            assert_eq!(player.actor.inventory.count(0x2739), 1);
+            assert!(mission.score.no_items);
+        }
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_whistle_master_alert() -> tenchu_assets::Result<()> {
+    use tenchu_kurenai::{input::TRIANGLE, items::Rack, mission::GameMode, world::World};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut mission = Mission::new(0, 1);
+    mission.mode = GameMode::Direct;
+    let mut world = World::load(
+        &assets,
+        Hero::Rin,
+        0,
+        mission,
+        0,
+        &Rack::from_save([-1; 100]),
+    )?;
+    let mut port = Port::default();
+    for _ in 0..8 {
+        world.tick(&port, Control::default(), &mut || 0)?;
+    }
+    world.player.actor.inventory = Default::default();
+    assert!(world.player.actor.inventory.add(0x2739, 1));
+    world.mission.master.precaution = 12;
+    world.mission.master.frames = 120;
+    world.mission.master.grace = 0;
+    world.mission.random = Default::default();
+    port.update(Pad {
+        buttons: TRIANGLE,
+        ..Default::default()
+    });
+    world.tick(&port, Control::default(), &mut || 0)?;
+    let m = &world.mission;
+    // The enemy master reads the latch before the item manager clears it
+    // and decrements the just-posted group's timeout on this same tick.
+    assert!(world.player.whistle_requested);
+    assert_eq!(m.enemy_control & 2, 2);
+    assert_eq!((m.master.precaution, m.master.grace), (1, 15));
+    assert_eq!((m.items.whistle, m.items.sound_delay[4]), (0, 39));
+    Ok(())
 }

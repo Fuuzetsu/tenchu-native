@@ -3,6 +3,7 @@ use crate::{
     Stage,
     input::{DOWN, LEFT, RIGHT, UP},
     math::{sin_cos, wrap},
+    mission::Mission,
 };
 use glam::Vec3;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
@@ -90,7 +91,14 @@ impl Player {
         self.actor.step = 13;
     }
 
-    fn crawl_motion(&mut self, data: &Resources, stage: &Stage, control: Control) -> Result<()> {
+    fn crawl_motion(
+        &mut self,
+        data: &Resources,
+        stage: &Stage,
+        control: Control,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
         self.camera_action = 18;
         if self.leave_crawl(stage, control) {
             self.change_motion(data, 0x99, 0)?;
@@ -101,7 +109,7 @@ impl Player {
             self.actor.action = 12;
             return Ok(());
         }
-        if self.try_item(data)? {
+        if self.try_item(data, m, timer)? {
             return Ok(());
         }
         let held = self.input.buttons.held;
@@ -123,6 +131,8 @@ impl Player {
         data: &Resources,
         stage: &Stage,
         control: Control,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         match self.actor.step {
             0 => {
@@ -180,7 +190,7 @@ impl Player {
                     self.actor.command_speed = 2.0;
                     self.actor.step = 13;
                 }
-                self.crawl_motion(data, stage, control)?;
+                self.crawl_motion(data, stage, control, m, timer)?;
             }
             14..=16 => {
                 if self.actor.step == 14 {

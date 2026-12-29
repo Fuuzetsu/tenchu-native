@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai whistle calls and enemy alert (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/character/{pl00_whistle,
+player_attachment,item_use_dispatch,enemy_master_main}.c and
+src/item/{manager,manager_services}.c. All three Whistle_Is_Played
+callers use delay group 4. If the group is idle, k2_randi(3) selects
+common sound 70, 71 or 72 for a 40, 60 or 100 tick delay. The enemy
+master sees the high bit before the item manager clears it. Inventory
+code 0x2739 returns zero and leaves further input handling enabled.
+
+Japanese disc fixtures check Rin’s crouch and wall poses, the reusable
+item with both players, duplicate buffered requests and the alert reset
+on the same tick. The selector uses the existing shared item manager,
+including its checkpointed timers and whistle number.
+
 ## Kurenai airborne strike pair (2026-12-30)
 
 The supplied tenchu-kurenai-decomp 8ba3a03 src/character/

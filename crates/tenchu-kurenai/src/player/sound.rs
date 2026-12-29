@@ -30,6 +30,18 @@ impl Mission {
 }
 
 impl Player {
+    pub(super) fn play_whistle(&self, m: &mut Mission, timer: &mut impl FnMut() -> u16) {
+        // All three JP callers pass zero for alternate (SetItemSeOn group 4).
+        if !self.whistle_requested || m.items.sound_delay[4] != 0 {
+            return;
+        }
+        let variant = m.random.integer(3, timer()) as usize;
+        m.hit_events
+            .push(self.actor.sound_event([70, 71, 72][variant]));
+        m.items.sound_delay[4] = [40, 60, 100][variant];
+        m.items.whistle = variant as u16 | 0x8000;
+    }
+
     pub(crate) fn voice(
         &mut self,
         data: &Resources,

@@ -3,6 +3,7 @@ use crate::{
     Stage,
     input::{CIRCLE, CROSS, R1, TRIANGLE},
     math::wrap,
+    mission::Mission,
 };
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_6, PI};
 use tenchu_assets::Result;
@@ -244,7 +245,12 @@ impl Player {
         }
     }
 
-    fn wall_keys(&mut self, data: &Resources) -> Result<()> {
+    fn wall_keys(
+        &mut self,
+        data: &Resources,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
         if self.input.buttons.held & R1 == 0 {
             self.change_motion(data, 0, 3)?;
             self.actor.action_flags &= !8;
@@ -272,7 +278,7 @@ impl Player {
             self.item.side = if left { 1 } else { 2 };
             self.item.saved_motion = self.actor.motion;
             self.item.saved_step = 2;
-            if self.try_item(data)? {
+            if self.try_item(data, m, timer)? {
                 return Ok(());
             }
         }
@@ -324,7 +330,12 @@ impl Player {
         Ok(())
     }
 
-    fn wall_whistle(&mut self, data: &Resources) -> Result<()> {
+    fn wall_whistle(
+        &mut self,
+        data: &Resources,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
         match self.wall.step {
             20 => {
                 self.change_motion(data, 0x94, 4)?;
@@ -332,6 +343,7 @@ impl Player {
             }
             21 if self.model.index > 32 => {
                 self.whistle_requested = true;
+                self.play_whistle(m, timer);
                 self.wall.step = 22;
             }
             21 if self.input.buttons.held & R1 == 0 => self.wall.step = 23,
@@ -414,7 +426,13 @@ impl Player {
 }
 
 impl Player {
-    pub(super) fn attached(&mut self, data: &Resources, control: Control) -> Result<()> {
+    pub(super) fn attached(
+        &mut self,
+        data: &Resources,
+        control: Control,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
         match self.actor.step {
             0 => return self.wall_start(data),
             1 => {
@@ -457,11 +475,11 @@ impl Player {
                 }
             }
             5..=8 => return self.wall_gimmick(data, gimmick),
-            20..=23 => return self.wall_whistle(data),
+            20..=23 => return self.wall_whistle(data, m, timer),
             30..=35 => return self.wall_cloth(data),
             _ => (),
         }
         self.turn_wall_camera();
-        self.wall_keys(data)
+        self.wall_keys(data, m, timer)
     }
 }

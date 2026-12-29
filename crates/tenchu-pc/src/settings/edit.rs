@@ -91,6 +91,7 @@ pub struct Slider {
 }
 
 impl Item {
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn change_escalation(
         self,
         escalation: &mut tenchu_core::ai::escalation::Settings,

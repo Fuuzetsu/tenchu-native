@@ -702,7 +702,7 @@ impl Player {
             && self.actor.action_flags & 0x200 == 0
             && !mission.damage_hit(
                 &mut self.actor,
-                &self.model,
+                &mut self.model,
                 stage,
                 self.input.buttons.held,
                 &data.rates,

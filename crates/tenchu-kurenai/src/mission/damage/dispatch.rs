@@ -5,7 +5,7 @@ impl Mission {
         &mut self,
         c: &mut Character,
         source: &Opponent,
-        model: &Model,
+        model: &mut Model,
         guard: u8,
     ) -> bool {
         let spark = if matches!(source.strike.flags & 0x3f, 6..=9) {
@@ -89,7 +89,7 @@ impl Mission {
             }
             _ => return false,
         };
-        self.damage_work(c, source, matches!(guard, 3 | 5 | 9));
+        self.damage_work(c, model, source, matches!(guard, 3 | 5 | 9));
         if guard != 8 {
             self.consume(source);
         }

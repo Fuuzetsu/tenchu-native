@@ -55,6 +55,12 @@ fn frame_index(frame: f32) -> i32 {
 }
 
 impl Model {
+    pub(crate) fn relax_hands(&mut self) {
+        for hand in &mut self.shapes[2..] {
+            hand.set(0, 1.);
+        }
+    }
+
     pub fn new(rig: &Rig) -> Self {
         Self {
             bones: bones::initialize(rig),

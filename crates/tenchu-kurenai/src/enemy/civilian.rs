@@ -55,6 +55,7 @@ impl Enemy {
                     m.random.integer(45, timer());
                     s.movement_buttons = side(m.random.draw(timer()));
                     c.item_evasion_cooldown = m.random.integer(60, timer()) + 120;
+                    self.unit.model.shapes[1].animate(0, true);
                     m.hit_events.push(HitEvent::Shape(c.id));
                     c.behavior_step = 20;
                     return;

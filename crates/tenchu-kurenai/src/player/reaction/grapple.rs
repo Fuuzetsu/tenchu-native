@@ -95,7 +95,7 @@ impl Player {
                     7 => 0x2040,
                     _ => 0x20c0,
                 };
-                m.change_damage(&mut self.actor, id, flags)?;
+                m.change_damage(&mut self.actor, &mut self.model, id, flags)?;
             }
             4 => self.actor.change_action(0x1f),
             5 => self.actor.change_action(0x49),

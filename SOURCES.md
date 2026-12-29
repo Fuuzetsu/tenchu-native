@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai contact expressions (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/character/damage_work.c
+starts eye and mouth clips 3 and 5 and relaxes both hands. The block
+and paired response paths also apply this operation. npc_normal.c
+triggers mouth animation 0 on the pause after a turn. The initial
+stealth and paralysis poses from player_stealth_check.c,
+enemy_assassinate.c and player_paralysis_check.c use a one-field
+hand blend and disable the animation option on the target. Write these
+when the contact is processed so the next character task cannot clear
+them from the command queue before they reach the model.
+
 ## Kurenai vertex colors and primitive suppression (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/vu/{skin,legacy,initialize}.vsm

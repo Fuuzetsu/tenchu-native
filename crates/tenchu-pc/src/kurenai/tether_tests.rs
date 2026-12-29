@@ -65,8 +65,14 @@ fn kurenai_disc_tether() {
                     && enemy.last_hit.is_some_and(|id| id != player.actor.id)
                     && enemy.hit_confirmed == 1
                 {
-                    let applied =
-                        m.damage_hit(&mut enemy, &player.model, stage, 0, &data.rates, &mut || 0);
+                    let applied = m.damage_hit(
+                        &mut enemy,
+                        &mut player.model,
+                        stage,
+                        0,
+                        &data.rates,
+                        &mut || 0,
+                    );
                     result.push((tick, applied, enemy.action, enemy.life));
                     paired.extend(
                         m.hit_events

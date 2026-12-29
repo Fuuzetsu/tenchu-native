@@ -33,19 +33,9 @@ use crate::{
     Stage,
     mission::{ActorResponse, HitEvent, Mission},
 };
+
 use tenchu_assets::kurenai::sequence::Event;
-
 impl Player {
-    pub(super) fn stealth_shapes(&mut self) {
-        for channel in [2, 3] {
-            self.events.push(Event::Shape {
-                channel,
-                target: 0,
-                blend: 1f32.to_bits() as i32,
-            });
-        }
-    }
-
     pub(super) fn stealth_or_down(
         &mut self,
         data: &Resources,
@@ -89,7 +79,7 @@ impl Player {
             }
         };
         self.stealth_cancel = None;
-        self.stealth_shapes();
+        self.model.relax_hands();
         let c = &mut self.actor;
         c.damage.target = Some(first.id);
         c.damage.source = Some(c.id);

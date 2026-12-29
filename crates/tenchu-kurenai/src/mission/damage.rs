@@ -292,6 +292,7 @@ impl Mission {
     pub(crate) fn change_damage(
         &mut self,
         c: &mut Character,
+        model: &mut Model,
         id: usize,
         flags: u32,
     ) -> tenchu_assets::Result<()> {
@@ -303,7 +304,7 @@ impl Mission {
         let source = *source;
         self.actor_response(id, ActorResponse::AttackFlags(flags));
         c.previous_life = c.life;
-        self.damage_work(c, &source, false);
+        self.damage_work(c, model, &source, false);
         c.rotation.x = 0.;
         c.damage.successive = 0;
         c.think(6);
@@ -318,7 +319,13 @@ impl Mission {
         Ok(())
     }
 
-    fn damage_work(&mut self, c: &mut Character, source: &Opponent, reverse: bool) {
+    fn damage_work(
+        &mut self,
+        c: &mut Character,
+        model: &mut Model,
+        source: &Opponent,
+        reverse: bool,
+    ) {
         let pos = if source.category == 0x271f {
             source.effect_position
         } else {
@@ -360,6 +367,9 @@ impl Mission {
                     .is_some_and(|pose| pose.poisoned),
             });
         }
+        model.shapes[0].animate(3, true);
+        model.shapes[1].animate(5, true);
+        model.relax_hands();
         self.hit_events.push(HitEvent::Shape(c.id));
     }
 
@@ -500,7 +510,7 @@ impl Mission {
                     c.change_action(0x1f);
                 } else if let Some(source) = self.combat.object(Some(defender)).copied() {
                     c.previous_life = c.life;
-                    self.damage_work(c, &source, false);
+                    self.damage_work(c, model, &source, false);
                     c.rotation.x = 0.0;
                     c.damage.successive = 0;
                     c.think(6);
@@ -542,7 +552,7 @@ impl Mission {
     pub fn damage_hit(
         &mut self,
         c: &mut Character,
-        model: &Model,
+        model: &mut Model,
         stage: &Stage,
         held: u16,
         rates: &EnemyRates,
@@ -557,7 +567,7 @@ impl Mission {
         }
         let response = self.classify(c, &source, model, stage, timer);
         if !matches!(response, -1 | 21) {
-            self.damage_work(c, &source, false);
+            self.damage_work(c, model, &source, false);
             self.consume(&source);
         }
         self.react(c, &source, model, response)

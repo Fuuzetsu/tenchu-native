@@ -396,7 +396,7 @@ fn kurenai_disc_first_contact() {
             enemy.stage_position = enemy.position;
             let mut start = stage.start;
             start.position = enemy.position.to_array();
-            let model = Player::new(data, start).unwrap().model;
+            let mut model = Player::new(data, start).unwrap().model;
             enemy.enter_hit_list(&mut mission.combat, false);
             second.enter_hit_list(&mut mission.combat, false);
             player.actor.enter_hit_list(&mut mission.combat, true);
@@ -425,11 +425,17 @@ fn kurenai_disc_first_contact() {
                         .take(1 + usize::from(enabled))
                     {
                         assert_eq!(enemy.last_hit, Some(player.actor.id));
-                        let applied =
-                            mission.damage_hit(enemy, &model, stage, 0, &data.rates, &mut || {
+                        let applied = mission.damage_hit(
+                            enemy,
+                            &mut model,
+                            stage,
+                            0,
+                            &data.rates,
+                            &mut || {
                                 draws += 1;
                                 0
-                            });
+                            },
+                        );
                         assert_eq!(applied, hit_ticks.len() == 1);
                         assert_eq!((enemy.life, enemy.action), (96.5, 0x24));
                         enemy.update_contact(&mut mission.combat, false);
@@ -570,7 +576,7 @@ fn kurenai_disc_counter_and_deflection() {
         let life = c.life;
         assert!(m.damage_hit(
             c,
-            &player.model,
+            &mut player.model,
             stage,
             CIRCLE,
             &data.rates,
@@ -596,7 +602,7 @@ fn kurenai_disc_counter_and_deflection() {
         item.strike.flags = 0x4020000;
         assert!(m.damage_hit(
             c,
-            &player.model,
+            &mut player.model,
             stage,
             CIRCLE,
             &data.rates,
@@ -638,7 +644,9 @@ fn kurenai_disc_clinging_hits() {
         item.strike.impact_time = 50;
         item.strike.flags = 0x40000;
         m.combat.targets.push(item);
-        assert!(!m.damage_hit(c, &player.model, stage, 0, &data.rates, &mut || 0));
+        player.model.shapes[2].set(3, 0.);
+        player.model.shapes[3].set(1, 0.);
+        assert!(!m.damage_hit(c, &mut player.model, stage, 0, &data.rates, &mut || 0));
         assert_eq!((c.action, c.life, c.guard.cling), (0x1a, life - 14.0, 50));
         assert_eq!(
             (c.poison_flags, c.poison_owner, m.player_life.status),
@@ -646,10 +654,16 @@ fn kurenai_disc_clinging_hits() {
         );
         m.combat.targets[0].strike.id = 2;
         m.random = Default::default();
-        assert!(m.damage_hit(c, &player.model, stage, 0, &data.rates, &mut || 0));
+        assert!(m.damage_hit(c, &mut player.model, stage, 0, &data.rates, &mut || 0));
         assert_eq!(
             (c.action, c.life, c.guard.cling),
             (0x2c, life - 14.0 - 4.2, 0)
+        );
+        let [eyes, mouth, left, right] = player.model.shapes;
+        assert_eq!((eyes.animation, mouth.animation), (3, 5));
+        assert_eq!(
+            (left.target, right.target, left.step, right.step),
+            (0, 0, 1., 1.)
         );
     });
 }

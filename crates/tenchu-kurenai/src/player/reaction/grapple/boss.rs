@@ -263,7 +263,7 @@ impl Player {
     pub(super) fn throw_hit(&mut self, m: &mut Mission, id: usize, flags: u32) -> Result<()> {
         self.actor.action_flags |= 4;
         self.actor.strike.damage = 0.;
-        m.change_damage(&mut self.actor, id, flags)
+        m.change_damage(&mut self.actor, &mut self.model, id, flags)
     }
 
     pub(super) fn thrown_down(&mut self, stand: i32, delay: i16) {

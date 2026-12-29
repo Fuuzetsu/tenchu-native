@@ -25,20 +25,15 @@ impl Actor {
             response,
             ActorResponse::Assassinate { .. } | ActorResponse::Paralyze { .. }
         ) {
-            for (channel, animation) in [(1, 2), (0, 0)] {
-                self.events
-                    .push(tenchu_assets::kurenai::sequence::Event::AnimateShape {
-                        channel,
-                        animation,
-                    });
-            }
+            self.model.shapes[1].animate(2, false);
+            self.model.shapes[0].animate(0, false);
             if let ActorResponse::Assassinate {
                 motion: Some(id), ..
             } = response
             {
                 self.move_mode = id;
                 if !matches!(id, 0xa7 | 0xaf) {
-                    self.stealth_shapes();
+                    self.model.relax_hands();
                 }
             }
         }
@@ -171,7 +166,7 @@ impl Enemy {
             && a.actor.action_flags & 0x200 == 0
             && !m.damage_hit(
                 &mut a.actor,
-                &a.model,
+                &mut a.model,
                 stage,
                 a.input.buttons.held,
                 &data.rates,

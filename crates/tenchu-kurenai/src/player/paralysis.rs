@@ -15,7 +15,7 @@ impl Player {
             && m.master.precaution <= 7
             && let Some(id) = self.paralysis_target(stage, m)
         {
-            self.stealth_shapes();
+            self.model.relax_hands();
             let c = &mut self.actor;
             c.damage.target = Some(id);
             c.damage.source = Some(c.id);

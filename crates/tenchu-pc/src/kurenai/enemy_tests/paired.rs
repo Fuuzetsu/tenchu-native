@@ -344,7 +344,14 @@ fn kurenai_disc_boss_throws() {
             c.update_contact(&mut m.combat, false);
             p.actor.last_hit = Some(c.id);
             p.actor.hit_confirmed = 1;
-            assert!(m.damage_hit(&mut p.actor, &p.model, &stage, 0, &data.rates, &mut || 0));
+            assert!(m.damage_hit(
+                &mut p.actor,
+                &mut p.model,
+                &stage,
+                0,
+                &data.rates,
+                &mut || 0
+            ));
             roster.apply_responses(&data, &mut m, 0).unwrap();
         }
         let interrupted = end == 10;

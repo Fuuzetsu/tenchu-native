@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now updates faces and hands during damage, stealth
+  attacks and paralysis. The Gallery, title and mission menus resume
+  at the correct point after movie playback.
+
 - Kurenai network rooms let you choose the lead hero and pack a
   separate bag for each player. Retry restores both bags.
 - Kurenai corrects the title background and petals, score reveal,

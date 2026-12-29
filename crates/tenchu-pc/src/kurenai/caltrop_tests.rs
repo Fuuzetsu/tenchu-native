@@ -66,7 +66,7 @@ fn kurenai_disc_caltrops() {
         player.actor.read_contact(&mut m.combat, true);
         m.damage_hit(
             &mut player.actor,
-            &player.model,
+            &mut player.model,
             stage,
             0,
             &data.rates,

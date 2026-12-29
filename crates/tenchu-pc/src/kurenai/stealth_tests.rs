@@ -182,6 +182,10 @@ fn kurenai_disc_stealth_entry() {
         let (data, mut p, mut m, mut roster) =
             fixture(&assets, &stage, Hero::Ayame, &offsets[..count]);
         m.stealth.timer = frames;
+        p.model.shapes[2].set(3, 0.);
+        for slot in 0..count {
+            roster.get_mut(slot).unwrap().unit.model.shapes[1].animate(5, true);
+        }
         if prior {
             let c = &mut roster.get_mut(0).unwrap().unit.actor;
             c.action_flags2 |= 0x100000000;
@@ -198,6 +202,8 @@ fn kurenai_disc_stealth_entry() {
             expected
         );
         assert_eq!(rolls, count);
+        let hand = p.model.shapes[2];
+        assert_eq!((hand.source, hand.target, hand.step), (3, 0, 1.));
         assert_eq!(m.game.shift_locks, 2);
         assert_eq!(m.evaluation.stealth_kills, 0);
         assert!(m.game.timer_stopped);
@@ -214,6 +220,8 @@ fn kurenai_disc_stealth_entry() {
                 (c.life, c.action, c.kaiden_points, c.think),
                 (0., expected.2 + 1, points, 6)
             );
+            let mouth = e.unit.model.shapes[1];
+            assert_eq!((mouth.animation, mouth.flags & 5), (2, 1));
             assert_eq!(c.action_flags2 & 0x100000000 != 0, !prior || slot == 0);
             assert!(c.body_disabled && c.previous_life > 0.);
             assert_eq!(c.damage.target_motions, Some(1));

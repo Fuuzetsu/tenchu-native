@@ -131,7 +131,7 @@ fn kurenai_disc_shuriken_guard() {
             c.action_flags = guard;
             c.hit_confirmed = 1;
             c.last_hit = Some(star.id);
-            m.damage_hit(c, &defender.model, stage, 0, &data.rates, &mut || 0);
+            m.damage_hit(c, &mut defender.model, stage, 0, &data.rates, &mut || 0);
             m.tick_items(stage, data, &mut player, &mut || 0);
             let item = &m.items.items[0];
             if guard == 0 {

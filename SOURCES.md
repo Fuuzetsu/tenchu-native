@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai airborne counters (2026-12-30)
+
+In the supplied 8ba3a030 decompilation, `src/character/guard_transition.c`
+calls `ChangeDamageProcess` for an airborne attacker. In
+`damage_transition.c` and `damage_work.c` that call writes 0x20c0 to the
+defender's attack flags before the attacker copies them. Apply the same
+sequence when dispatching a counter ahead of the next hit-list update.
+The SLPS-25384 Cross then Square fixture uses both heroines at the same
+spacing against BS04 and checks the airborne hit, the landed deflection
+and recovery. A second airborne case seeds a stale poison bit to ensure
+the prior contact cannot contaminate the counter.
+
 ## Kurenai ground departure timing (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03

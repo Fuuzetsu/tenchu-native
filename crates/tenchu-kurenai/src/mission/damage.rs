@@ -303,12 +303,17 @@ impl Mission {
         source.strike.flags = flags;
         let source = *source;
         self.actor_response(id, ActorResponse::AttackFlags(flags));
+        self.start_damage(c, model, &source);
+        Ok(())
+    }
+
+    fn start_damage(&mut self, c: &mut Character, model: &mut Model, source: &Opponent) {
         c.previous_life = c.life;
-        self.damage_work(c, model, &source, false);
+        self.damage_work(c, model, source, false);
         c.rotation.x = 0.;
         c.damage.successive = 0;
         c.think(6);
-        c.change_action(match flags & 0xfc0 {
+        c.change_action(match source.strike.flags & 0xfc0 {
             0x100 => 0x2e,
             0xc0 => 0x2f,
             0x40 => 0x2c,
@@ -316,7 +321,6 @@ impl Mission {
             0x140 => 0x2a,
             _ => 0x24,
         });
-        Ok(())
     }
 
     fn damage_work(
@@ -511,13 +515,11 @@ impl Mission {
                 c.damage.owner = Some(defender);
                 if flags == 0 {
                     c.change_action(0x1f);
-                } else if let Some(source) = self.combat.object(Some(defender)).copied() {
-                    c.previous_life = c.life;
-                    self.damage_work(c, model, &source, false);
-                    c.rotation.x = 0.0;
-                    c.damage.successive = 0;
-                    c.think(6);
-                    c.change_action(if flags == 0x2040 { 0x2c } else { 0x2f });
+                } else if let Some(mut source) = self.combat.object(Some(defender)).copied() {
+                    // An enemy can counter before its next contact update.
+                    // ChangeDamageProcess writes the counter flags first.
+                    source.strike.flags = flags;
+                    self.start_damage(c, model, &source);
                     self.hit_events.push(c.sound_event(0x27));
                 }
                 c.think(6);

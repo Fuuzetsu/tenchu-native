@@ -582,6 +582,62 @@ fn kurenai_disc_boss_throws() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_jump_counter() {
+    use tenchu_kurenai::input::{CROSS, SQUARE};
+
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut stage = assets.stage(0).unwrap();
+    stage.start.yaw = 0.;
+    // Ayame connects in flight. Rin's blade reaches the same guard after landing.
+    for (hero, previous, counter_tick, action, flags) in [
+        (Hero::Ayame, 0, 42, 0x2f, 0x20c0),
+        (Hero::Ayame, 0x40001, 42, 0x2f, 0x20c0),
+        (Hero::Rin, 0, 48, 0x1f, 0),
+    ] {
+        let mut data = Resources::load(&assets, hero).unwrap();
+        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 6, 0x36, -90.);
+        m.master.precaution = 17;
+        m.pending_precaution = 17;
+        m.enemy_control = 1;
+        let boss = &mut roster.get_mut(1).unwrap().unit.actor;
+        boss.strike.flags = previous;
+        boss.update_contact(&mut m.combat, false);
+        let mut port = Port::default();
+        for tick in 0..=278 {
+            let buttons = match tick {
+                0..=1 => CROSS,
+                25..=34 => SQUARE,
+                _ => 0,
+            };
+            port.update(Pad {
+                buttons,
+                ..Default::default()
+            });
+            m.combat.contacts(0);
+            m.hit_events.clear();
+            p.tick(&data, &stage, &port, Default::default(), &mut m, &mut || 0)
+                .unwrap();
+            roster.apply_responses(&data, &mut m, 0).unwrap();
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            let boss = &roster.get(1).unwrap().unit.actor;
+            if tick == counter_tick {
+                assert_eq!((p.actor.action, boss.action), (action, 0x1e));
+                assert_eq!((p.actor.damage.flags, boss.strike.flags), (flags, flags));
+                assert_eq!(p.actor.damage.source, Some(boss.id));
+            }
+            if tick == counter_tick + 1 {
+                assert_eq!(p.actor.poison_flags, 0);
+            }
+        }
+        assert_eq!((p.actor.action, p.actor.life), (1, 89.5));
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_boss_hold() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();

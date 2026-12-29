@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai boss throws and strike counters (2026-12-29)
+
+Reference tenchu-kurenai-decomp 8ba3a03 src/character/boss_offset_start.c,
+boss_offset_receiver.c, boss_offsets.c, bs01_strikes.c, offset_life.c,
+offset_selection.c, enemy_damage_helpers.c, damage_hit.c and fall.c.
+Rust receives paired strikes via the hit handler and uses the alternate
+motion owner on the BS07 special grab. Disc fixtures cover forced
+reversals, classified strike contacts, interruption and recovery.
+
 ## Kurenai guard throws and reversals (2026-12-29)
 
 Reference tenchu-kurenai-decomp 8ba3a03, src/character/

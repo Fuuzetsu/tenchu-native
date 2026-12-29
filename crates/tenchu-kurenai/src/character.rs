@@ -68,6 +68,7 @@ pub struct Character {
     pub offset_release: i8,
     pub grab_recovery: Option<GrabRecovery>,
     pub paired_motion: u8,
+    pub clash_frames: i16,
     pub paired_combo: bool,
     pub behavior_state: u16,
     pub behavior_step: i16,

@@ -1,6 +1,48 @@
 use super::{FallEnd, Mission, Player, Resources, Result, Stage, wrap};
 
 impl Player {
+    pub(super) fn align_throw(&mut self, m: &Mission, id: usize, reverse: bool) -> Result<()> {
+        let pose = m
+            .combat
+            .poses
+            .get(&id)
+            .ok_or("Missing Kurenai throw target pose")?;
+        if reverse {
+            self.set_yaw(wrap(pose.rotation.y + std::f32::consts::PI));
+        } else {
+            self.actor.rotation.y = wrap(pose.rotation.y);
+            self.model.set_direction(self.actor.rotation);
+        }
+        self.actor.position = pose.translation;
+        self.model.set_position(self.actor.position);
+        Ok(())
+    }
+
+    pub(super) fn throw_facing(
+        &mut self,
+        m: &Mission,
+        id: usize,
+        flags: u64,
+        hold: bool,
+    ) -> Result<()> {
+        let source = m
+            .combat
+            .partner(id)
+            .ok_or("Missing Kurenai throw source state")?;
+        self.actor.think(12);
+        self.camera_action = 0;
+        self.actor.action_flags = flags;
+        self.actor.action_flags2 = (self.actor.action_flags2 | 0x18) & !0x800000;
+        self.actor.flags |= 0x40;
+        if hold {
+            self.model.hold(true);
+        }
+        let d = self.actor.stage_position - source.stage_position;
+        self.action_facing = wrap(d.x.atan2(d.z));
+        self.set_yaw(self.action_facing);
+        Ok(())
+    }
+
     pub(in crate::player) fn guard_grab(
         &mut self,
         data: &Resources,
@@ -13,6 +55,14 @@ impl Player {
             .partner(id)
             .ok_or("Missing Kurenai throw target state")?;
         let action = if c.alternate_grab { 0x46 } else { c.action };
+        if action == 0x44 {
+            if target.definition == 9 {
+                return self.boss_strike(data, m, id, 9);
+            }
+            if matches!(c.definition, 2 | 3 | 6 | 10) {
+                return self.boss_strike(data, m, id, c.definition);
+            }
+        }
         let (motion, blend, expected) = match (action, c.definition) {
             (0x42, 2 | 5 | 6 | 10) => (186, 0, 0x43),
             (0x42, 3 | 4 | 7 | 15..=31 | 35..=37 | 55..=57) => (186, 4, 0x43),
@@ -42,15 +92,7 @@ impl Player {
             self.camera_action = 0;
             self.actor.action_flags2 = (self.actor.action_flags2 | 8) & !0x800000;
             self.model.hold(true);
-            let pose = m
-                .combat
-                .poses
-                .get(&id)
-                .ok_or("Missing Kurenai throw target pose")?;
-            self.actor.rotation.y = wrap(pose.rotation.y);
-            self.model.set_direction(self.actor.rotation);
-            self.actor.position = pose.translation;
-            self.model.set_position(self.actor.position);
+            self.align_throw(m, id, false)?;
             self.actor.begin_pair(m, id);
             self.change_motion(data, motion, blend)?;
             self.actor.step = 2;
@@ -200,29 +242,21 @@ impl Player {
         } else {
             self.actor.action
         };
+        if action == 0x45 && self.actor.definition == 9 {
+            return self.boss_receiver(data, stage, m, timer, (action, 9), id);
+        }
         let definition = self
             .actor
             .damage
             .target_motions
             .ok_or("Missing Kurenai throw motion table")?;
+        if matches!(definition, 2 | 6 | 7) || (action, definition) == (0x47, 5) {
+            return self.boss_receiver(data, stage, m, timer, (action, definition), id);
+        }
         let t = Throw::select(action, definition)?;
         let delayed = matches!(definition, 18 | 35);
         if self.actor.step == 0 {
-            let source = m
-                .combat
-                .partner(id)
-                .ok_or("Missing Kurenai throw source state")?;
-            self.actor.think(12);
-            self.camera_action = 0;
-            self.actor.action_flags = if delayed { 0x802004 } else { 0x2004 };
-            self.actor.action_flags2 = (self.actor.action_flags2 | 0x18) & !0x800000;
-            self.actor.flags |= 0x40;
-            if !delayed {
-                self.model.hold(true);
-            }
-            let d = self.actor.stage_position - source.stage_position;
-            self.action_facing = wrap(d.x.atan2(d.z));
-            self.set_yaw(self.action_facing);
+            self.throw_facing(m, id, if delayed { 0x802004 } else { 0x2004 }, !delayed)?;
             self.target_motion(data, t.first, t.blend)?;
             self.start_fixed_fall(if delayed { 10. } else { 0.77 }, 0.2);
             self.actor.step = 1;
@@ -287,13 +321,14 @@ impl Player {
             self.end_fixed_fall();
             self.start_fixed_fall(0.77, 0.2);
         }
-        self.knockdown.stand = if matches!(motion, 184 | 185 | 61) {
-            62
-        } else {
-            64
-        };
-        self.knockdown.delay = t.delay;
-        self.actor.step += 1;
+        self.thrown_down(
+            if matches!(motion, 184 | 185 | 61) {
+                62
+            } else {
+                64
+            },
+            t.delay,
+        );
         Ok(())
     }
 }

@@ -303,3 +303,107 @@ fn kurenai_disc_guard_throws() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_boss_throws() {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut stage = assets.stage(0).unwrap();
+    stage.start.yaw = 0.;
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    for (id, action, end, life) in [
+        (2, 0x42, 423, 89.5),
+        (6, 0x42, 305, 86.),
+        (7, 0x42, 416, 88.1),
+        (2, 0x44, 364, 72.),
+        (3, 0x44, 525, 74.8),
+        (5, 0x44, 323, 89.5),
+        (6, 0x44, 497, 79.),
+        (10, 0x44, 377, 88.8),
+        (30, 0x44, 285, 86.),
+        (2, 0x46, 423, 89.5),
+        (5, 0x46, 303, 82.5),
+        (10, 0x46, 311, 89.5),
+        (9, 0x44, 227, 100.),
+        (6, 0x44, 10, 93.),
+    ] {
+        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, id, 1, -60.);
+        m.master.precaution = 17;
+        m.pending_precaution = 17;
+        m.enemy_control = 1;
+        let c = &mut roster.get_mut(1).unwrap().unit.actor;
+        c.update_contact(&mut m.combat, false);
+        if action == 0x42 || id == 9 {
+            data.rates.level[1].offset_reversal = 1.;
+            data.rates.episode[0].offset_reversal = 100.;
+            start(&data, &stage, &mut p, &mut m, &mut roster, 0);
+        } else {
+            c.strike.id = 1;
+            c.strike.flags = if action == 0x44 { 0x240 } else { 0x280 };
+            c.update_contact(&mut m.combat, false);
+            p.actor.last_hit = Some(c.id);
+            p.actor.hit_confirmed = 1;
+            assert!(m.damage_hit(&mut p.actor, &p.model, &stage, 0, &data.rates, &mut || 0));
+            roster.apply_responses(&data, &mut m, 0).unwrap();
+        }
+        let interrupted = end == 10;
+        for tick in 0..=end {
+            if interrupted && tick == 10 {
+                let c = &mut roster.get_mut(1).unwrap().unit.actor;
+                c.change_action(1);
+                c.update_contact(&mut m.combat, false);
+                p.actor.offset_release = 0;
+            }
+            m.combat.contacts(0);
+            m.hit_events.clear();
+            p.tick(
+                &data,
+                &stage,
+                &Port::default(),
+                Default::default(),
+                &mut m,
+                &mut || 0,
+            )
+            .unwrap();
+            roster.apply_responses(&data, &mut m, 0).unwrap();
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            let c = &roster.get(1).unwrap().unit.actor;
+            let pair = (p.actor.action, c.action);
+            if tick == 1 {
+                if id == 9 {
+                    assert_eq!(pair, (0x44, 0x45));
+                    assert_eq!((p.actor.motion, c.motion), (186, 187));
+                    assert_eq!(p.actor.damage.target_motions, Some(9));
+                } else {
+                    assert_eq!(pair, (action + 1, action));
+                    assert_eq!(p.actor.damage.target_motions, Some(id.into()));
+                }
+            }
+            if id == 9 && tick == 146 {
+                assert_eq!((pair, c.step), ((1, 0x45), 3));
+            }
+            if (id, action, tick) == (10, 0x44, 273) {
+                assert_eq!(c.clash_frames, 20);
+            }
+            if (id, action, tick) == (6, 0x44, 385) {
+                assert_eq!((p.actor.motion, p.actor.step), (158, 3));
+            }
+            if tick == end {
+                if id == 9 {
+                    assert_eq!(pair, (1, 0x45));
+                    assert_eq!((c.step, c.action_flags), (4, 0x20));
+                } else if interrupted {
+                    assert_eq!(p.actor.action, 0x2c);
+                } else {
+                    assert_eq!(pair, (1, 1));
+                }
+                assert!((p.actor.life - life).abs() < 0.0001);
+            } else {
+                assert_ne!(pair, (1, 1));
+            }
+        }
+    }
+}

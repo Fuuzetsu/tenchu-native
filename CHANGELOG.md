@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai shows equipped knuckles on both hands during gameplay.
+
 - Kurenai checks campaign storage before the company logo and offers
   recovery when the save is missing or unreadable. Skipping a damaged
   save protects that file from automatic writes.

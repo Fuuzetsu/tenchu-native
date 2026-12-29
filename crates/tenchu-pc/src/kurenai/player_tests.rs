@@ -408,6 +408,38 @@ fn kurenai_disc_crouch_rolls() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_knuckle_mounts() {
+    fixture(|stage, data, mut player, control| {
+        let mut m = Mission::new(0, 1);
+        m.selection.chosen[0] = tenchu_assets::kurenai::items::Stack {
+            item: 0x2760,
+            count: 1,
+        };
+        m.equip_loadout(&data.items, &mut player.actor, 0);
+        assert!(!m.score.no_items);
+        let tick = |p: &mut Player, m: &mut Mission| {
+            p.tick(data, stage, &Port::default(), control, m, &mut || 7)
+                .unwrap()
+        };
+        tick(&mut player, &mut m);
+        assert!(player.weapons.knuckles(&player.model, 0).is_none());
+        tick(&mut player, &mut m);
+        let [first, second] = player.weapons.knuckles(&player.model, 0).unwrap();
+        assert_eq!(first, player.model.bone(5));
+        let left = player.model.bone(7);
+        assert_eq!(second.w_axis, left.w_axis);
+        assert!(second.x_axis.abs_diff_eq(-left.x_axis, 0.00001));
+        assert!(second.y_axis.abs_diff_eq(left.y_axis, 0.00001));
+        assert!(second.z_axis.abs_diff_eq(-left.z_axis, 0.00001));
+        assert!(player.weapons.knuckles(&player.model, 1).is_none());
+        player.actor.action_flags2 |= 0x1000000;
+        tick(&mut player, &mut m);
+        assert!(player.weapons.knuckles(&player.model, 0).is_none());
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_step_layers() {
     use tenchu_kurenai::{particles::Task, projection::Projection};
     fixture(|stage, data, _, control| {

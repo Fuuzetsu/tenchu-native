@@ -80,6 +80,7 @@ fn kurenai_disc_skin_models() {
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_legacy_models() {
     let assets = assets();
+    assert!(assets.weapon_skin(3).unwrap().is_some());
     for (slot, limit, expected) in [
         (77, 38, [33, 5005]),
         (78, 112, [49, 2979]),

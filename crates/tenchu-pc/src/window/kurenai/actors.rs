@@ -157,6 +157,11 @@ impl<S: ReadAt> Drawing<'_, S> {
                     self.rigid(Key::Weapon(mount.kind), mount.matrix, &light, [1.; 4])?;
                 }
             }
+            if let Some(pair) = weapons.knuckles(model, self.world.mission.game.cutscene_status) {
+                for matrix in pair {
+                    self.rigid(Key::Weapon(3), matrix, &light, [1.; 4])?;
+                }
+            }
         }
         Ok(())
     }

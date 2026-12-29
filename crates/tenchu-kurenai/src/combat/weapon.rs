@@ -90,7 +90,15 @@ impl Mount {
 }
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
+enum Knuckles {
+    Off,
+    Mounted,
+    Visible,
+}
+
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct Weapons {
+    knuckles: Knuckles,
     pub primary: Mount,
     pub secondary: Option<Mount>,
     pub flags: u16,
@@ -113,6 +121,7 @@ impl Weapons {
             _ => None,
         };
         Ok(Self {
+            knuckles: Knuckles::Off,
             primary: Mount::new(kind, if kind == 20 { 4 } else { 5 }),
             secondary: second.map(|(k, b)| Mount::new(k, b)),
             flags: 0,
@@ -177,6 +186,35 @@ impl Weapons {
             }
         }
         self.hit_shapes(&mut actor.strike, model);
+    }
+
+    /// The first callback attaches both models. Only subsequent callbacks
+    /// request them for display, independently of weapon draw or sheathe.
+    pub(crate) fn update_owner(
+        &mut self,
+        actor: &Character,
+        model: &Model,
+        definitions: &[Weapon; 38],
+    ) {
+        self.update(model, definitions);
+        self.knuckles = if actor.action_flags2 & 0x1000000 != 0 {
+            Knuckles::Off
+        } else {
+            match self.knuckles {
+                Knuckles::Off if actor.status & 0x100 == 0 => Knuckles::Off,
+                Knuckles::Off => Knuckles::Mounted,
+                _ => Knuckles::Visible,
+            }
+        };
+    }
+
+    pub fn knuckles(&self, model: &Model, cutscene_status: u32) -> Option<[Mat4; 2]> {
+        (matches!(self.knuckles, Knuckles::Visible) && cutscene_status & 1 == 0).then(|| {
+            [
+                model.mount_matrix(5),
+                product(model.mount_matrix(7), orientation(Vec3::Y * PI, Vec3::ZERO)),
+            ]
+        })
     }
 
     pub fn update(&mut self, model: &Model, definitions: &[Weapon; 38]) {

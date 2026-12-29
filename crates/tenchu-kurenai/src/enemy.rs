@@ -264,7 +264,9 @@ impl Roster {
             self.order.retain(|&id| id != slot);
         }
         if let Some(e) = self.get_mut(slot) {
-            e.unit.weapons.update(&e.unit.model, &data.weapons);
+            e.unit
+                .weapons
+                .update_owner(&e.unit.actor, &e.unit.model, &data.weapons);
             e.unit.update_cord();
         }
         Ok(())
@@ -372,7 +374,9 @@ impl Roster {
             if self.get(slot).is_none() {
                 self.init_slot(slot, data, stage, m, &mut ready, timer)?;
                 if let Some(e) = self.get_mut(slot) {
-                    e.unit.weapons.update(&e.unit.model, &data.weapons);
+                    e.unit
+                        .weapons
+                        .update_owner(&e.unit.actor, &e.unit.model, &data.weapons);
                 }
             }
         }

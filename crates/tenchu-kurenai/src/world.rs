@@ -499,11 +499,17 @@ impl World {
                 player.check_bow(data)?;
                 if let Some(p) = partner.as_deref_mut().filter(|p| p.visible) {
                     p.player.check_bow(&p.data)?;
-                    p.player.weapons.update(&p.player.model, &p.data.weapons);
+                    p.player.weapons.update_owner(
+                        &p.player.actor,
+                        &p.player.model,
+                        &p.data.weapons,
+                    );
                 }
                 m.tick_swarms(timer);
                 for actor in roster.actors_mut().chain(std::iter::once(&mut *player)) {
-                    actor.weapons.update(&actor.model, &data.weapons);
+                    actor
+                        .weapons
+                        .update_owner(&actor.actor, &actor.model, &data.weapons);
                 }
                 if let Some(story) = story {
                     story.cast.tick_objects(player, data, m);

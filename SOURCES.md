@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai knuckle equipment (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/character/{player_initialize,
+player_item_pickup,item_use_dispatch,attack}.c and src/item/
+{knuckle,knuckle_initialize}.c. The three equip paths set status bit
+0x100. At weapon update the resident pack supplies table entry 3,
+model archive 77, parent mode 0 on bones 5 and 7. The second attachment
+rotates by pi on Y, independent of the current main weapon.
+The first update mounts the pair. Display follows the owner outside
+cutscenes and stops when the owner retires.
+
 ## Kurenai startup card check (2026-12-30)
 
 `src/process/startup.c`, `src/save/{load_menu,menu_requests,message_display}.c`

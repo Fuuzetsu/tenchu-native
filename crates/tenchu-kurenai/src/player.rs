@@ -633,7 +633,8 @@ impl Player {
     ) -> Result<()> {
         self.tick_actor(data, stage, port, control, mission, timer)?;
         self.check_bow(data)?;
-        self.weapons.update(&self.model, &data.weapons);
+        self.weapons
+            .update_owner(&self.actor, &self.model, &data.weapons);
         self.update_cord();
         Ok(())
     }

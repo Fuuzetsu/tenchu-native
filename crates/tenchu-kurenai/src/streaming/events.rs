@@ -48,8 +48,14 @@ impl Streaming {
             }
             return 0;
         }
+        // Only routes carrying a warp point relocate both heroes. The
+        // revolving wall below still checks its own rider.
+        let partner_ready = partner.is_none_or(|p| m.game.can_shift(&p.actor));
         if ep == 2 && m.game.stage_events & 3 != 0 {
-            if m.game.stage_events & 2 == 0 && self.request(m, p, Load::Route(4), 5) {
+            if m.game.stage_events & 2 == 0
+                && partner_ready
+                && self.request(m, p, Load::Route(4), 5)
+            {
                 m.game.stage_events |= 2;
             }
             return 0;
@@ -123,7 +129,8 @@ impl Streaming {
         };
         let index = (event - base) as usize;
         let route = &self.plan.routes[index];
-        if (ep == 11 || pos.y >= route.minimum_height)
+        if partner_ready
+            && (ep == 11 || pos.y >= route.minimum_height)
             && (matches!(ep, 0..=2 | 5 | 6) || !self.loaded(&route.blocks[0]))
             && route.directions & direction(c.rotation.y) != 0
         {

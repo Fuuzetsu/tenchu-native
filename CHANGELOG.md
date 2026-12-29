@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Shared Kurenai shortcuts now wait for both players to finish a grab
+  or resolve a defeat. Travel no longer revives player two for free.
+
 - **F1 → Movement → Start aiming toward camera** can now turn each
   Kurenai hero toward their own view for manual look, grapple and aimed
   items. Quick throws keep their original direction.

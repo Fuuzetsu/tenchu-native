@@ -29,6 +29,94 @@ fn grab(w: &mut World, owner: usize, slot: usize) {
     assert_eq!(boss.offset_partner, Some(heroes[owner].id));
 }
 
+fn at_gate(w: &mut World) {
+    place_hero(
+        w,
+        0,
+        Vec3::new(5750., -1400., -11250.),
+        -std::f32::consts::FRAC_PI_4,
+    );
+    step(w, &Port::default());
+    assert_eq!(w.streaming.event, 90);
+    assert_eq!(w.mission.game.stage_read_status, 1);
+    assert_eq!(w.mission.game.flags & 9, 0);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_route_grab() {
+    let mut w = load(0, false);
+    for _ in 0..12 {
+        step(&mut w, &Port::default());
+    }
+    let (slot, _, _) = super::active_guard(&w);
+    grab(&mut w, 1, slot);
+    at_gate(&mut w);
+    for _ in 0..220 {
+        step(&mut w, &Port::default());
+        if w.mission.game.stage_read_status == 4 {
+            break;
+        }
+    }
+    assert_eq!(w.mission.game.stage_read_status, 4);
+    let hero = &w.partner.as_ref().unwrap().player.actor;
+    assert_eq!(hero.action, 1);
+    assert!(hero.offset_partner.is_none());
+    assert!(
+        w.roster
+            .get(slot)
+            .unwrap()
+            .unit
+            .actor
+            .offset_partner
+            .is_none()
+    );
+    for _ in 0..40 {
+        step(&mut w, &Port::default());
+    }
+    assert_eq!(w.streaming.event, 91);
+    assert_eq!(w.mission.game.stage_read_status, 1);
+    let hero = &w.partner.as_ref().unwrap().player.actor;
+    assert!(hero.position.distance(w.player.actor.position) < 120.);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_route_defeat() {
+    use tenchu_kurenai::game::Screen;
+    for medicine in [false, true] {
+        let mut w = load(0, false);
+        for _ in 0..12 {
+            step(&mut w, &Port::default());
+        }
+        let c = &mut w.partner.as_mut().unwrap().player.actor;
+        if medicine {
+            assert!(c.inventory.add(10036, 1));
+        }
+        c.life = 0.;
+        c.change_action(0x20);
+        at_gate(&mut w);
+        let mut revival = false;
+        for _ in 0..550 {
+            step(&mut w, &Port::default());
+            revival |= w.partner.as_ref().unwrap().player.actor.action == 0x65;
+            if w.mission.game.screen == Screen::GameOver || w.streaming.event == 91 {
+                break;
+            }
+        }
+        let c = &w.partner.as_ref().unwrap().player.actor;
+        assert_eq!(revival, medicine);
+        assert_eq!(c.inventory.count(10036), 0);
+        if medicine {
+            assert_eq!(w.streaming.event, 91);
+            assert_eq!(c.life, c.maximum_life);
+        } else {
+            assert_eq!(w.mission.game.screen, Screen::GameOver);
+            assert_eq!(c.life, 0.);
+        }
+    }
+}
+
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_three_bosses_grab() {

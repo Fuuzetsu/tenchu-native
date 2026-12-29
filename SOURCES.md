@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai co-op shortcut requests (2026-12-30)
+
+Compared the supplied 8ba3a030 `src/stage/warp_request.c`
+`BackFullLoadStatusSet` checks against SLPS-25384 stage 0 route 90.
+Only accept a route with a shared warp point when each active player
+passes the original cutscene and shortcut tests. Preserve the
+request-time check, single-rider gate loads and background prefetch.
+Fixtures exercise a P2 grab, game over and substitution. A lead-only
+request used to cancel the grab or revive P2 without the item.
+
 ## Kurenai optional aim alignment (2026-12-30)
 
 Use the 8ba3a03 player camera requests from the Japanese disc.

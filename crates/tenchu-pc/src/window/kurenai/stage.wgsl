@@ -4,6 +4,7 @@ struct Camera {
     rate: vec4<f32>,
     viewport: vec4<f32>,
     effect: vec4<f32>,
+    defocus: vec4<f32>,
 }
 @group(0) @binding(0) var<uniform> view: Camera;
 @group(0) @binding(1) var filtering: sampler;
@@ -48,6 +49,26 @@ fn full_vertex(index: u32, depth: f32) -> Output {
 
 @vertex fn full_screen(@builtin(vertex_index) index:u32) -> Output {
     return full_vertex(index, 0.);
+}
+
+@vertex fn defocus_band(@builtin(vertex_index) index:u32, @builtin(instance_index) i:u32) -> Output {
+    var vertex = full_vertex(index, view.defocus[i / 2u]);
+    vertex.cutoff = f32(i);
+    return vertex;
+}
+
+@fragment fn defocus_shift(in: Output) -> @location(0) vec4<f32> {
+    // __set_tsprite10 uses offsets in sixteenths of a GS pixel.
+    let offsets = array(vec2(-32.,0.),vec2(32.,0.),vec2(-24.,0.),vec2(24.,0.),
+                        vec2(-12.,0.),vec2(12.,0.),vec2(0.,-20.),vec2(32.,-8.));
+    let i = u32(in.cutoff);
+    let point = in.uv * vec2(512.,224.) - offsets[i] / 16.;
+    let height = select(223., 223.125, i == 1u);
+    let uv = point / vec2(512.,height);
+    if any(uv < vec2(0.)) || any(uv >= vec2(1.)) {discard;}
+    let at = view.viewport.xy + uv * view.viewport.zw * vec2(1.,223.5/224.);
+    let rgb = textureLoad(material, vec2<i32>(at), 0).rgb;
+    return vec4(rgb, 24./128.);
 }
 
 @vertex fn near_focus(@builtin(vertex_index) index:u32) -> Output {

@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai gameplay depth blur (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/camera/{depth,view}.c computes the
+near and far thresholds with the stage depth scale and gameplay lens.
+src/display/effects.c and src/graphics/{defocus,sprite_strips}.c specify
+band order, offsets and alpha. The GPU draws a snapshot for each shifted
+sprite, clipped to its viewport. Reads within the same sprite do not
+emulate GS framebuffer feedback.
+
 ## Kurenai game-over effects (2026-12-30)
 
 tenchu-kurenai-decomp 8ba3a03 src/game/{continue,continue_draw}.c
@@ -30,23 +39,6 @@ stealth_cloth_task,stealth_cloth_draw}.c`, `src/animal/movement.c`,
 The owner slots, 9×9 cloth, post-release timer and four-slot clip test
 stay on the portable side. The PC host emits the subtractive strip triangles
 immediately before the model group's shadow pass.
-
-src/stage/{task,create_callbacks,light_callbacks,light_flicker,
-light_torch_entry}.c, src/tutorial/create.c and src/cutscene/select_display.c
-create the light banks after SSP setup, refresh anchors in candidate order
-and hide whole bundles outside the stage visibility mask. Preserve the
-stage 01 lamp bank's 64-entry capacity and the overlapping light IDs in
-its final vectors. The two load-time initializers take their timer samples
-before the first active player task in the native resident-resource path.
-
-src/particle/{create_stage,create_stage_task,task_initialize,task_set,
-task_update,task_render,animation_position,animation_end,animation_special,
-visibility_cycle,direction_data}.c define layer duplication, dynamic slot
-indices, ripple origins, per-recipe wind, visibility, cycle timers and
-renewal. Maps 00 through 07 have independent setup draw counts, including
-the hidden slots. Changes to these draws affect the shared camera and
-combat RNG. The disc fixtures check those interactions and the stage 01
-light ID overlap.
 
 ## Kurenai cutscene focus (2026-12-30)
 
@@ -139,6 +131,23 @@ and src/stage/{effect_resources,effect_types}.c locate effect groups in
 the SSP lights section. Map the authoring IDs using STGEffectTypeIDTbl
 at 0x344e60 in the Japanese executable, retaining group flags and block
 visibility. Read the positions directly from the supplied disc.
+
+src/stage/{task,create_callbacks,light_callbacks,light_flicker,
+light_torch_entry}.c, src/tutorial/create.c and src/cutscene/select_display.c
+create the light banks after SSP setup, refresh anchors in candidate order
+and hide whole bundles outside the stage visibility mask. Preserve the
+stage 01 lamp bank's 64-entry capacity and the overlapping light IDs in
+its final vectors. The two load-time initializers take their timer samples
+before the first active player task in the native resident-resource path.
+
+src/particle/{create_stage,create_stage_task,task_initialize,task_set,
+task_update,task_render,animation_position,animation_end,animation_special,
+visibility_cycle,direction_data}.c define layer duplication, dynamic slot
+indices, ripple origins, per-recipe wind, visibility, cycle timers and
+renewal. Maps 00 through 07 have independent setup draw counts, including
+the hidden slots. Changes to these draws affect the shared camera and
+combat RNG. The disc fixtures check those interactions and the stage 01
+light ID overlap.
 
 ## Kurenai foot contacts and water splashes (2026-12-30)
 

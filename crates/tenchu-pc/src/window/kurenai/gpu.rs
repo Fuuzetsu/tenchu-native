@@ -32,6 +32,8 @@ pub(super) enum Mode {
     Reduce,
     NearFocus,
     FarFocus,
+    FarDefocus,
+    NearDefocus,
 }
 
 impl Mode {
@@ -76,6 +78,7 @@ pub(super) struct ScreenEffect {
     pub negate: bool,
     pub zoom_alpha: u8,
     pub focus: [Option<Focus>; 2],
+    pub defocus: [f32; 4],
 }
 
 #[derive(Clone, Copy)]
@@ -92,13 +95,20 @@ pub(super) struct Frame<'a> {
     pub clear: bool,
 }
 
+struct ImageTarget {
+    texture: w::Texture,
+    view: w::TextureView,
+    image: w::BindGroup,
+}
+
 struct Targets {
     size: w::Extent3d,
     depth: w::TextureView,
     accumulation: w::TextureView,
     mask: w::BindGroup,
-    screen: Option<(w::TextureView, w::BindGroup)>,
-    reduced: [Option<(w::TextureView, w::BindGroup)>; 3],
+    screen: Option<ImageTarget>,
+    scratch: Option<ImageTarget>,
+    reduced: [Option<ImageTarget>; 3],
 }
 
 pub(crate) struct Gpu {
@@ -109,7 +119,7 @@ pub(crate) struct Gpu {
     global: w::BindGroup,
     images: w::BindGroupLayout,
     textures: Vec<w::BindGroup>,
-    pipelines: [w::RenderPipeline; 27],
+    pipelines: [w::RenderPipeline; 29],
     targets: Option<Targets>,
 }
 
@@ -130,7 +140,7 @@ impl Gpu {
         let shader = device.create_shader_module(w::include_wgsl!("stage.wgsl"));
         let camera = device.create_buffer(&w::BufferDescriptor {
             label: Some("Kurenai camera"),
-            size: 128,
+            size: 144,
             usage: w::BufferUsages::UNIFORM | w::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -222,13 +232,17 @@ impl Gpu {
             Mode::Reduce,
             Mode::NearFocus,
             Mode::FarFocus,
+            Mode::FarDefocus,
+            Mode::NearDefocus,
         ];
         let pipelines = modes.map(|mode| {
             let overlay = mode as usize >= Mode::Overlay as usize;
             let projected = !overlay && mode as usize >= Mode::Effect as usize;
             let volume = matches!(mode, Mode::VolumeAdd | Mode::VolumeSubtract);
             let full = mode as usize >= Mode::Shadow as usize;
-            let vertex = if mode == Mode::NearFocus {
+            let vertex = if matches!(mode, Mode::FarDefocus | Mode::NearDefocus) {
+                "defocus_band"
+            } else if mode == Mode::NearFocus {
                 "near_focus"
             } else if mode == Mode::FarFocus {
                 "far_focus"
@@ -246,6 +260,7 @@ impl Gpu {
                 Mode::ScreenEffect => "screen_effect",
                 Mode::Reduce => "reduce_frame",
                 Mode::NearFocus | Mode::FarFocus => "apply_focus",
+                Mode::FarDefocus | Mode::NearDefocus => "defocus_shift",
                 Mode::Fringe => "fringe",
                 Mode::Brighten => "brighten",
                 _ => "main",
@@ -297,9 +312,9 @@ impl Gpu {
                 depth_stencil: (mode != Mode::Reduce).then_some(w::DepthStencilState {
                     format: w::TextureFormat::Depth32Float,
                     depth_write_enabled: !overlay && !projected && mode != Mode::Fringe,
-                    depth_compare: if mode == Mode::NearFocus {
+                    depth_compare: if matches!(mode, Mode::NearFocus | Mode::NearDefocus) {
                         w::CompareFunction::Less
-                    } else if mode == Mode::FarFocus {
+                    } else if matches!(mode, Mode::FarFocus | Mode::FarDefocus) {
                         w::CompareFunction::GreaterEqual
                     } else if overlay {
                         w::CompareFunction::Always
@@ -465,24 +480,26 @@ impl Gpu {
             accumulation,
             mask,
             screen: None,
+            scratch: None,
             reduced: Default::default(),
         }
     }
 
-    fn screen_target(&self, size: w::Extent3d) -> (w::TextureView, w::BindGroup) {
-        let view = self
-            .device
-            .create_texture(&w::TextureDescriptor {
-                label: Some("Kurenai screen effects"),
-                size,
-                dimension: w::TextureDimension::D2,
-                mip_level_count: 1,
-                sample_count: 1,
-                format: self.format,
-                usage: w::TextureUsages::RENDER_ATTACHMENT | w::TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-            })
-            .create_view(&Default::default());
+    fn screen_target(&self, size: w::Extent3d) -> ImageTarget {
+        let texture = self.device.create_texture(&w::TextureDescriptor {
+            label: Some("Kurenai screen effects"),
+            size,
+            dimension: w::TextureDimension::D2,
+            mip_level_count: 1,
+            sample_count: 1,
+            format: self.format,
+            usage: w::TextureUsages::RENDER_ATTACHMENT
+                | w::TextureUsages::TEXTURE_BINDING
+                | w::TextureUsages::COPY_SRC
+                | w::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&Default::default());
         let bind = self.device.create_bind_group(&w::BindGroupDescriptor {
             label: Some("Kurenai screen effects"),
             layout: &self.images,
@@ -491,7 +508,11 @@ impl Gpu {
                 resource: w::BindingResource::TextureView(&view),
             }],
         });
-        (view, bind)
+        ImageTarget {
+            texture,
+            view,
+            image: bind,
+        }
     }
 
     fn pass<'a>(
@@ -531,6 +552,58 @@ impl Gpu {
         pass
     }
 
+    fn defocus(
+        &self,
+        encoder: &mut w::CommandEncoder,
+        frame: &Frame,
+        screen: &ImageTarget,
+        scratch: &ImageTarget,
+    ) {
+        let [x, y, width, height] = frame.rect;
+        let origin = w::Origin3d {
+            x: x as u32,
+            y: y as u32,
+            z: 0,
+        };
+        let size = w::Extent3d {
+            width: (x + width).ceil().min(screen.texture.width() as f32) as u32 - origin.x,
+            height: (y + height).ceil().min(screen.texture.height() as f32) as u32 - origin.y,
+            depth_or_array_layers: 1,
+        };
+        for (band, z) in frame.effect.defocus.iter().enumerate() {
+            if *z == 0. {
+                continue;
+            }
+            let mode = if band == 3 {
+                Mode::NearDefocus
+            } else {
+                Mode::FarDefocus
+            };
+            for shift in 0..2 {
+                // Each sprite samples the result of the preceding one.
+                let mut from = screen.texture.as_image_copy();
+                let mut to = scratch.texture.as_image_copy();
+                from.origin = origin;
+                to.origin = origin;
+                encoder.copy_texture_to_texture(from, to, size);
+                let mut pass = self.pass(
+                    encoder,
+                    frame,
+                    &screen.view,
+                    w::LoadOp::Load,
+                    w::Operations {
+                        load: w::LoadOp::Load,
+                        store: w::StoreOp::Store,
+                    },
+                );
+                pass.set_pipeline(&self.pipelines[mode as usize]);
+                pass.set_bind_group(1, &scratch.image, &[]);
+                let i = 2 * band as u32 + shift;
+                pass.draw(0..3, i..i + 1);
+            }
+        }
+    }
+
     pub(super) fn layers<T>(
         &mut self,
         frame: Frame,
@@ -548,12 +621,17 @@ impl Gpu {
             self.targets = Some(self.targets(size));
         }
         let effect = frame.effect;
-        let focus = effect.focus.iter().any(Option::is_some);
+        let defocus = effect.defocus.iter().any(|&z| z > 0.);
+        let focus = defocus || effect.focus.iter().any(Option::is_some);
         let filtered = effect.negate || effect.zoom_alpha != 0 || focus;
         if filtered {
             if self.targets.as_ref().unwrap().screen.is_none() {
                 let screen = self.screen_target(size);
                 self.targets.as_mut().unwrap().screen = Some(screen);
+            }
+            if defocus && self.targets.as_ref().unwrap().scratch.is_none() {
+                let scratch = self.screen_target(size);
+                self.targets.as_mut().unwrap().scratch = Some(scratch);
             }
             for plane in effect.focus.iter().flatten() {
                 if self.targets.as_ref().unwrap().reduced[plane.level].is_none() {
@@ -573,6 +651,7 @@ impl Gpu {
                     effect.focus[0].map_or(0., |p| p.depth),
                     effect.focus[1].map_or(0., |p| p.depth),
                 ],
+                effect.defocus,
             ];
             self.queue
                 .write_buffer(&self.camera, 96, bytemuck::cast_slice(&parameters));
@@ -583,7 +662,7 @@ impl Gpu {
         let mut encoder = self.device.create_command_encoder(&Default::default());
         let output = frame.target.create_view(&Default::default());
         let screen = targets.screen.as_ref().filter(|_| filtered);
-        let color = screen.map_or(&output, |(view, _)| view);
+        let color = screen.map_or(&output, |s| &s.view);
         let load = if frame.clear {
             w::LoadOp::Clear(w::Color::BLACK)
         } else {
@@ -643,19 +722,28 @@ impl Gpu {
             pass.draw(0..3, 0..1);
         }
         foreground(self, &mut pass, remaining);
-        if let Some((view, image)) = screen {
+        if let Some(screen) = screen {
             drop(pass);
+            if defocus {
+                self.defocus(
+                    &mut encoder,
+                    &frame,
+                    screen,
+                    targets.scratch.as_ref().unwrap(),
+                );
+            }
+            let (view, image) = (&screen.view, &screen.image);
             for (plane, mode) in effect
                 .focus
                 .into_iter()
                 .zip([Mode::NearFocus, Mode::FarFocus])
             {
                 let Some(plane) = plane else { continue };
-                let (reduced, texture) = targets.reduced[plane.level].as_ref().unwrap();
+                let reduced = targets.reduced[plane.level].as_ref().unwrap();
                 let mut down = encoder.begin_render_pass(&w::RenderPassDescriptor {
                     label: Some("Kurenai focus reduction"),
                     color_attachments: &[Some(w::RenderPassColorAttachment {
-                        view: reduced,
+                        view: &reduced.view,
                         resolve_target: None,
                         ops: w::Operations {
                             load: w::LoadOp::Clear(w::Color::BLACK),
@@ -680,7 +768,7 @@ impl Gpu {
                     },
                 );
                 composite.set_pipeline(&self.pipelines[mode as usize]);
-                composite.set_bind_group(1, texture, &[]);
+                composite.set_bind_group(1, &reduced.image, &[]);
                 composite.draw(0..3, 0..1);
             }
             pass = self.pass(

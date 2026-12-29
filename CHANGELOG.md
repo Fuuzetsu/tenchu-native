@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai missions apply depth blur past the active camera’s focus
+  distance. Each co-op view follows its own camera.
+
 - Kurenai plays the Game Over particle sequence through the continue
   prompt and clears it when you retry.
 

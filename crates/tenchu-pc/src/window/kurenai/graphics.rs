@@ -533,6 +533,19 @@ impl Graphics {
             gpu::ScreenEffect {
                 negate: stealth.negate(),
                 zoom_alpha: stealth.blur(),
+                defocus: if game.cutscene_status & 1 != 0
+                    || self.options.collision_only
+                    || camera.is_some()
+                {
+                    [0.; 4]
+                } else {
+                    let subject = world
+                        .partner
+                        .as_ref()
+                        .filter(|_| index == 1)
+                        .map_or(&world.camera, |p| &p.camera);
+                    view.defocus(subject.view(), fog, world.gameplay())
+                },
                 focus: std::array::from_fn(|i| {
                     let story = world.story.as_ref()?;
                     let layer = &story.director.playback.screen.layers[i];
@@ -689,23 +702,26 @@ mod tests {
             ],
             ..Default::default()
         };
-        gpu.layers(
-            gpu::Frame {
-                target: &target,
-                view: &view,
-                rect: [0., 0., 512., 224.],
-                clear: true,
-                effect,
-            },
-            None,
-            |gpu, pass| {
-                mesh.bind(pass);
-                gpu.batch(pass, &mesh, 0..mesh.batches.len());
-            },
-            |_, _, _| {},
-            |_, _| {},
-        );
-        let rgba = crate::capture::read_pixels(&gpu.device, &gpu.queue, &target).unwrap();
+        let mut draw = |effect| {
+            gpu.layers(
+                gpu::Frame {
+                    target: &target,
+                    view: &view,
+                    rect: [0., 0., 512., 224.],
+                    clear: true,
+                    effect,
+                },
+                None,
+                |gpu, pass| {
+                    mesh.bind(pass);
+                    gpu.batch(pass, &mesh, 0..mesh.batches.len());
+                },
+                |_, _, _| {},
+                |_, _| {},
+            );
+            crate::capture::read_pixels(&gpu.device, &gpu.queue, &target).unwrap()
+        };
+        let rgba = draw(effect);
         let pair = |x: usize| {
             let i = (512 * 112 + x) * 4;
             [rgba[i], rgba[i + 4]]
@@ -717,6 +733,18 @@ mod tests {
                 pair(x).iter().all(|n| n.abs_diff(128) <= 1),
                 "{:?}",
                 pair(x)
+            );
+        }
+        let defocus = draw(gpu::ScreenEffect {
+            defocus: [0., 0., 0.25, 0.],
+            ..Default::default()
+        });
+        for (x, expected) in [(64, [177u8, 78]), (448, [255, 0])] {
+            let i = (512 * 112 + x) * 4;
+            let stripe = [defocus[i], defocus[i + 4]];
+            assert!(
+                stripe[0].abs_diff(expected[0]) <= 1 && stripe[1].abs_diff(expected[1]) <= 1,
+                "{x} {stripe:?}"
             );
         }
     }

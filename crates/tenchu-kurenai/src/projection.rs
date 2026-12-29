@@ -34,6 +34,17 @@ fn roll_up(axis: Vec3, up: Vec3, roll: f32) -> Vec3 {
     x * up.x + y * up.y + z * up.z
 }
 
+fn lens(center: Vec2, focal_length: f32, scale_y: f32, max_depth: f32) -> Mat4 {
+    let near = 0.5;
+    let far = 6553600.;
+    Mat4::from_cols(
+        Vec4::X * focal_length,
+        Vec4::Y * (focal_length * scale_y),
+        Vec4::new(center.x, center.y, -max_depth * near / (far - near), 1.),
+        Vec4::Z * (far * near * max_depth / (far - near)),
+    )
+}
+
 impl Default for Projection {
     fn default() -> Self {
         Self::player(View::default(), 450.)
@@ -74,15 +85,7 @@ impl Projection {
             .transpose();
         let world = product(axes, Mat4::from_translation(-eye));
         let scale_y = 0.625;
-        let near = 0.5;
-        let far = 6553600.;
-        let max_depth = 230000000.;
-        let lens = Mat4::from_cols(
-            Vec4::X * focal_length,
-            Vec4::Y * (focal_length * scale_y),
-            Vec4::new(center.x, center.y, -max_depth * near / (far - near), 1.),
-            Vec4::Z * (far * near * max_depth / (far - near)),
-        );
+        let lens = lens(center, focal_length, scale_y, 230000000.);
         Self {
             eye,
             view: world,
@@ -98,6 +101,53 @@ impl Projection {
         let clip = transform(self.matrix, point.extend(1.));
         let z = (clip.z * (1. / clip.w)) as i32;
         (z as f32 / 230000000.).clamp(0., 1.)
+    }
+
+    /// Three far planes followed by the near plane, in reversed host depth.
+    pub fn defocus(
+        &self,
+        view: View,
+        fog: tenchu_assets::kurenai::scenery::Fog,
+        gameplay: bool,
+    ) -> [f32; 4] {
+        let mut planes = [0.; 4];
+        if fog.depth <= 0. || (fog.near_defocus <= 0. && fog.far_defocus <= 0.) {
+            return planes;
+        }
+        let matrix = product(
+            lens(
+                Vec2::splat(2048.),
+                self.focal_length,
+                self.scale_y,
+                fog.depth,
+            ),
+            self.view,
+        );
+        let delta = view.target - view.eye;
+        let square = delta * delta;
+        let length = (square.z + (square.x + square.y)).sqrt();
+        let direction = normalized(delta);
+        let project = |distance: f32| {
+            let point = view.eye + direction * distance;
+            let clip = transform(matrix, point.extend(1.));
+            ((clip.z * (1. / clip.w)) as i32).clamp(0, 0xffefff) as f32
+        };
+        if fog.far_defocus > 0. {
+            let mut distance = fog.far_defocus + length;
+            if gameplay {
+                distance *= self.focal_length / 450.;
+            }
+            let step = project(distance) / 8.;
+            let mut band = 5. * step;
+            for (i, plane) in planes[..3].iter_mut().enumerate() {
+                *plane = band.trunc() / fog.depth;
+                band += step * (i + 1) as f32;
+            }
+        }
+        if fog.near_defocus > 0. {
+            planes[3] = project((length - fog.near_defocus).max(0.)) / fog.depth;
+        }
+        planes
     }
 
     pub fn project(&self, p: Vec3) -> Option<Vec4> {
@@ -147,6 +197,28 @@ impl Projection {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn defocus_steps_truncate_in_stage_depth_before_host_normalization() {
+        let view = View {
+            target: Vec3::Z * 250.,
+            ..Default::default()
+        };
+        let fog = tenchu_assets::kurenai::scenery::Fog {
+            depth: 50_000_000.,
+            far_defocus: 750.,
+            near_defocus: 125.,
+            ..Default::default()
+        };
+        let camera = Projection::player(view, 225.);
+        let planes = |game| {
+            camera
+                .defocus(view, fog, game)
+                .map(|z| (z * fog.depth).round() as u32)
+        };
+        assert_eq!(planes(false), [15622, 18747, 24996, 199996]);
+        assert_eq!(planes(true), [31247, 37497, 49996, 199996]);
+    }
 
     #[test]
     fn particle_bounds_use_signed_rotated_extents_and_original_distance() {

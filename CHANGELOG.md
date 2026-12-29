@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai co-op plays player two’s voice and effects from the correct
+  character bank, including after a state load.
+
 - Kurenai combat effects now follow moving blades and character bones.
 
 - Kurenai’s local **F1 → Experiment** controls can change guard awareness

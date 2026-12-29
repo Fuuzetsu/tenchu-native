@@ -65,12 +65,29 @@ impl From<results::Event> for Event {
     }
 }
 
+// The native partner runs the same action scripts as player one.
+// glbAcTbl2P uses the second thousand for the same sample numbers.
+fn actor_sound(actor: usize, sound: u16) -> u16 {
+    if actor == crate::coop::PARTNER && (1001..=2000).contains(&sound) {
+        sound + 1000
+    } else {
+        sound
+    }
+}
+
 impl Audio {
     pub fn begin_world(&mut self, assets: &Assets<impl ReadAt>, world: &World) -> Result<()> {
         self.end_world();
         let episode = world.stage.episode;
         self.effects
             .install(assets, Bank::Player(world.data.definition.hero as u8))?;
+        self.effects.install_partner(
+            assets,
+            world
+                .partner
+                .as_deref()
+                .map(|p| p.data.definition.hero as u8),
+        )?;
         let read = stage_sounds(world.mission.episode);
         if read && episode < 40 {
             self.effects
@@ -122,11 +139,18 @@ impl Audio {
         )?;
         let paused = mission.game.paused;
         if !paused {
-            for actor in std::iter::once(&mut *player).chain(roster.actors_mut()) {
+            let second = partner
+                .as_deref_mut()
+                .filter(|p| p.visible)
+                .map(|p| &mut p.player);
+            for actor in std::iter::once(&mut *player)
+                .chain(second)
+                .chain(roster.actors_mut())
+            {
                 for id in actor.sounds.drain(..) {
                     self.spatial.request(
                         &mut self.effects,
-                        id,
+                        actor_sound(actor.actor.id, id),
                         actor.actor.position,
                         Some(actor.actor.id),
                         false,
@@ -174,7 +198,7 @@ impl Audio {
                     if let Some(point) = position(actor) {
                         self.spatial.request(
                             &mut self.effects,
-                            sound,
+                            actor_sound(actor, sound),
                             point,
                             Some(actor),
                             matches!(event, HitEvent::ObjectLoop { .. }),
@@ -182,7 +206,8 @@ impl Audio {
                     }
                 }
                 HitEvent::StopObjectLoop { actor, sound } => {
-                    self.spatial.stop_loop(&mut self.effects, actor, sound)
+                    self.spatial
+                        .stop_loop(&mut self.effects, actor, actor_sound(actor, sound))
                 }
                 HitEvent::PositionSound(id, point) => self.position(id, point),
                 HitEvent::StopSound(id) => self.effects.off(id),

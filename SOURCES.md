@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai local co-op sound banks (2026-12-30)
+
+The local co-op extension keeps both player sample banks active using
+the IOP’s `glbAcTbl1P` and `glbAcTbl2P` address ranges from
+`include/iop/effect_play.h` and `src/iop/{effect_timer,timed_play}.c`.
+Both actors use their own 30-entry volume and pitch parameter slice
+following `src/sound/game_voice.c`. The original Japanese game chooses
+one active hero. The partner's voice routing and checkpoint support are
+native extensions. Disc fixtures compare the rendered waveform for the
+same actor in either slot and restore both queued and playing samples.
+
 The same sequence callback and src/particle/{create_bone,create_bone_task,
 animation_end,animation_special}.c control opcodes 31, 35, 36 and 45.
 Opcode 31 takes the life of both effects from the sequence and refreshes

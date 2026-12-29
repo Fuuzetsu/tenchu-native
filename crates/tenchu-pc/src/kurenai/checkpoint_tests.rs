@@ -86,6 +86,61 @@ fn kurenai_disc_checkpoint_audio() -> Result<()> {
     Ok(())
 }
 
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_checkpoint_player_banks() -> Result<()> {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut w = World::load(
+        &assets,
+        Hero::Rin,
+        0,
+        Mission::new(0, 1),
+        0,
+        &Rack::from_save([-1; 100]),
+    )?;
+    w.enable_coop(&assets, 0)?;
+    w.partner.as_mut().unwrap().player.actor.position = w.player.actor.position;
+    w.mission.game.requests.clear();
+    w.mission.hit_events.clear();
+    let mut clip = |primary: Hero, second: bool| -> Result<Vec<[i16; 2]>> {
+        let mut a = Audio::load(&assets)?;
+        a.begin_world(&assets, &w)?;
+        let mut b = Audio::load(&assets)?;
+        w.mission.random = Random::default();
+        a.event(
+            &assets,
+            Event::Player(primary as u8),
+            &mut w.mission.random,
+            &mut || 8723,
+        )?;
+        if second {
+            w.partner.as_mut().unwrap().player.sounds.push(1001);
+        } else {
+            w.player.sounds.push(1001);
+        }
+        a.world(&assets, &mut w, &mut || 8723)?;
+        let mut samples = Vec::new();
+        for frame in 0..16 {
+            // Both the pending IOP command and its live sample survive rewind.
+            if frame < 2 {
+                b.restore(&assets, audio_state(&a)?.decode::<AudioSnapshot>()?)?;
+            }
+            let output = a.tick(&assets, false)?;
+            assert!(output == b.tick(&assets, false)?);
+            samples.extend(output);
+        }
+        Ok(samples)
+    };
+    let rin = clip(Hero::Rin, false)?;
+    let ayame = clip(Hero::Ayame, false)?;
+    let partner = clip(Hero::Rin, true)?;
+    assert!(partner.iter().any(|&s| s != [0; 2]));
+    assert!(rin != ayame);
+    assert!(partner == ayame);
+    Ok(())
+}
+
 fn world_state(world: &World) -> Result<Snapshot> {
     let mut capture = Recorder::default();
     world.capture(&mut capture)?;

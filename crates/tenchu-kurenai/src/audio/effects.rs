@@ -67,6 +67,9 @@ pub(super) struct Effects {
     player_bank: Option<Bank>,
     player_number: u8,
     #[serde(skip)]
+    partner: Sounds,
+    partner_bank: Option<Bank>,
+    #[serde(skip)]
     other: Sounds,
     other_bank: Option<Bank>,
     next: u8,
@@ -97,6 +100,8 @@ impl Effects {
             player: Sounds::default(),
             player_bank: None,
             player_number: 0,
+            partner: Sounds::default(),
+            partner_bank: None,
             other: Sounds::default(),
             other_bank: None,
             next: 1,
@@ -128,6 +133,22 @@ impl Effects {
                 self.other_bank = Some(bank);
                 self.other = data;
             }
+        }
+        Ok(())
+    }
+
+    pub(super) fn install_partner(
+        &mut self,
+        assets: &Assets<impl ReadAt>,
+        player: Option<u8>,
+    ) -> Result<()> {
+        let bank = player.map(Bank::Player);
+        if self.partner_bank != bank {
+            self.partner = bank
+                .map(|key| assets.sound_bank(key))
+                .transpose()?
+                .unwrap_or_default();
+            self.partner_bank = bank;
         }
         Ok(())
     }
@@ -200,6 +221,12 @@ impl Effects {
         if sound <= 4000 {
             let index = match sound {
                 3001.. => sound - 2840,
+                2001.. => {
+                    let Some(Bank::Player(number)) = self.partner_bank else {
+                        return;
+                    };
+                    sound - 2000 + u16::from(number) * 30 + 100
+                }
                 1001.. => sound - 1000 + u16::from(self.player_number) * 30 + 100,
                 _ => sound,
             };
@@ -302,7 +329,12 @@ impl Effects {
                         (self.other_bank.unwrap_or(Bank::Common), &self.other),
                         id - 3000,
                     ),
-                    2001.. => return, // No second player bank is loaded.
+                    2001.. => {
+                        let Some(bank) = self.partner_bank else {
+                            return;
+                        };
+                        ((bank, &self.partner), id - 2000)
+                    }
                     1000.. => ((Bank::Player(self.player_number), &self.player), id - 1000),
                     _ => ((Bank::Common, &self.common), id),
                 };
@@ -431,6 +463,8 @@ impl Effects {
             Some(&self.common)
         } else if self.player_bank == Some(bank) {
             Some(&self.player)
+        } else if self.partner_bank == Some(bank) {
+            Some(&self.partner)
         } else if self.other_bank == Some(bank) {
             Some(&self.other)
         } else {
@@ -443,9 +477,10 @@ impl Effects {
             || !self.iop.valid()
             || self.timer >= 16
             || self.next > 24
-            || self
-                .player_bank
-                .is_some_and(|b| !matches!(b, Bank::Player(0..=1)))
+            || [self.player_bank, self.partner_bank]
+                .into_iter()
+                .flatten()
+                .any(|b| !matches!(b, Bank::Player(0..=1)))
             || self
                 .other_bank
                 .is_some_and(|b| !matches!(b, Bank::Stage { .. } | Bank::Cutscene { .. }))
@@ -454,6 +489,9 @@ impl Effects {
         }
         if let Some(bank) = self.player_bank.filter(|b| old.player_bank != Some(*b)) {
             self.player = assets.sound_bank(bank)?;
+        }
+        if let Some(bank) = self.partner_bank.filter(|b| old.partner_bank != Some(*b)) {
+            self.partner = assets.sound_bank(bank)?;
         }
         if let Some(bank) = self.other_bank.filter(|b| old.other_bank != Some(*b)) {
             self.other = assets.sound_bank(bank)?;
@@ -491,6 +529,9 @@ impl Effects {
         self.common = std::mem::take(&mut old.common);
         if self.player_bank == old.player_bank {
             self.player = std::mem::take(&mut old.player);
+        }
+        if self.partner_bank == old.partner_bank {
+            self.partner = std::mem::take(&mut old.partner);
         }
         if self.other_bank == old.other_bank {
             self.other = std::mem::take(&mut old.other);

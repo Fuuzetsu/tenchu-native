@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai draws the cockpits, minimaps and clash flashes after the
+  scene filters. In-engine scenes show the original cinematic bars
+  under the captions unless **Hide cinematic bars** is enabled.
+
 - In Kurenai co-op, enemies can finish a borrowed animation after
   switching targets. Both heroes now share the loaded motion data.
 

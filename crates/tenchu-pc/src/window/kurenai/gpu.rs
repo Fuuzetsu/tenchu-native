@@ -41,6 +41,7 @@ pub(super) enum Mode {
     LineSubtract,
     Overlay,
     Flat,
+    Curtain,
     Glow,
     Darken,
     Mask,
@@ -85,6 +86,7 @@ impl Mode {
             | Self::WeaponCopy
             | Self::Clouds
             | Self::Flat
+            | Self::Curtain
             | Self::Mask
             | Self::Present
             | Self::ResultMask
@@ -490,6 +492,7 @@ impl Gpu {
             Mode::LineSubtract,
             Mode::Overlay,
             Mode::Flat,
+            Mode::Curtain,
             Mode::Glow,
             Mode::Darken,
             Mode::Mask,
@@ -566,6 +569,8 @@ impl Gpu {
                 "full_screen"
             } else if texture || mode == Mode::Ripples {
                 "material_sprite"
+            } else if mode == Mode::Curtain {
+                "curtain"
             } else if mode == Mode::ResultMask {
                 "result_mask"
             } else if overlay {
@@ -665,7 +670,7 @@ impl Gpu {
                     format: w::TextureFormat::Depth32Float,
                     // The score overlay follows the last 3D preview. Reuse
                     // depth for the single bit tested by DATE=DATM=1.
-                    depth_write_enabled: mode == Mode::ResultMask
+                    depth_write_enabled: matches!(mode, Mode::ResultMask | Mode::Curtain)
                         || !overlay
                             && !projected
                             && !matches!(mode, Mode::Fringe | Mode::WaterMask)
@@ -675,7 +680,7 @@ impl Gpu {
                         w::CompareFunction::Equal
                     } else if matches!(mode, Mode::NearFocus | Mode::NearDefocus) {
                         w::CompareFunction::Less
-                    } else if matches!(mode, Mode::FarFocus | Mode::FarDefocus) {
+                    } else if matches!(mode, Mode::FarFocus | Mode::FarDefocus | Mode::Curtain) {
                         w::CompareFunction::GreaterEqual
                     } else if overlay {
                         w::CompareFunction::Always

@@ -104,9 +104,6 @@ impl Overlay {
                 mesh.effect(page, blend, primitive);
             }
         });
-        for plate in world.mission.clash_plates() {
-            mesh.quad(Page::SOLID, &plate);
-        }
         captures
     }
 

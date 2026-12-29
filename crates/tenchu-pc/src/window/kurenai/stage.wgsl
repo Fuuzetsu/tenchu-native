@@ -56,6 +56,10 @@ fn screen_vertex(in: Vertex, z: f32) -> Output {
     return screen_vertex(in, 1.);
 }
 
+@vertex fn curtain(in: Vertex) -> Output {
+    return screen_vertex(in, in.position.z);
+}
+
 @vertex fn result_mask(in: Vertex) -> Output {
     // Both primitives have constant alpha encoded with 0x80 as unity.
     return screen_vertex(in, select(0., 1., in.color.a >= 1.));

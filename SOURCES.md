@@ -1,5 +1,27 @@
 # Source provenance
 
+## Kurenai cockpit and cutscene draw order (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/system/frame.c,
+src/display/effects.c, src/dma/terminate.c, src/graphics/{blur,negate,
+fade_draw,screen_cover,depth_state}.c, src/cutscene/{create,playback,
+screen_draw,curtain,focus_draw}.c. The system track's black board and
+the scripted curtains use GEQUAL and write Z at 0xfffff0 in priority 0.
+The independent scEffectTrim draws two boxes at priority 1 when status
+bit 0 is set and both 0x40 and 0x80 are clear. A cutscene fade queues
+after blur in priority 0. The narration sheet, trim, screen hide and
+subtitles follow. Gameplay queues the fade in priority 1.
+
+The priority 1 gameplay list includes src/hud/{cockpit,player_life_draw,
+enemy_life_task,lockon_draw,sensor_task,sensor_numbers,sensor_fire_task}.c,
+src/items/{list_draw,pickup_draw,cursor_task}.c, src/minimap/draw.c and
+src/character/{item_reticle,player_clash_effect}.c. Draw this after
+screen effects so the cockpit, cursors and map retain their authored
+colors. Checks use gallery entry zero at cut 2 frame 118, including
+the seven glyphs beginning at y=184.5, and a split cockpit over a
+black blur replacement. F1's existing cinematic-bars switch also governs
+the fixed trim. The classification of scripted curtains stays unchanged.
+
 ## Kurenai borrowed co-op animation tables (2026-12-30)
 
 The supplied tenchu-kurenai-decomp 8ba3a03 src/character/

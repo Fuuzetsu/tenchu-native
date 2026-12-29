@@ -329,12 +329,28 @@ impl Mesh {
         }
     }
 
-    pub fn rect(&mut self, [left, top, right, bottom]: [f32; 4], color: [f32; 4]) {
+    pub fn rect(&mut self, edges: [f32; 4], color: [f32; 4]) {
+        self.box_draw(edges, color, Mode::Overlay, 0.);
+    }
+
+    pub fn curtain(&mut self, edges: [f32; 4], max_depth: f32) {
+        // _BlackBoardDisp and CrtCurtainDispTask enable GEQUAL and Z writes.
+        let depth = (0xfffff0 as f32 / max_depth).min(1.);
+        self.box_draw(edges, [0., 0., 0., 1.], Mode::Curtain, depth);
+    }
+
+    fn box_draw(
+        &mut self,
+        [left, top, right, bottom]: [f32; 4],
+        color: [f32; 4],
+        mode: Mode,
+        depth: f32,
+    ) {
         let first = self.vertices.len() as u32;
         let start = self.indices.len() as u32;
         self.vertices.extend(
             [[left, top], [right, top], [left, bottom], [right, bottom]].map(|[x, y]| Vertex {
-                position: [x, y, 0., f32::from(left != 0. || right != 512.)],
+                position: [x, y, depth, f32::from(left != 0. || right != 512.)],
                 uv: [0.; 2],
                 color,
                 cutoff: 0.,
@@ -343,7 +359,7 @@ impl Mesh {
         self.indices.extend([0, 1, 2, 2, 1, 3].map(|i| first + i));
         self.batches.push(Batch {
             image: 0,
-            mode: Mode::Overlay,
+            mode,
             clamp: false,
             fringe: false,
             indices: start..start + 6,

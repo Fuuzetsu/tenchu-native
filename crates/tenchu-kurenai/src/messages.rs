@@ -94,31 +94,54 @@ pub fn prompts(world: &World, data: &Messages) -> Vec<Quad> {
     prompts_for(world, data, 0)
 }
 
-/// Shared game messages plus the selected player's stealth presentation.
+/// Screen sprites before the filters use the game Z buffer. The
+/// narration sheet and HUD queue on GIF priority 1 after the filters.
+pub struct Prompts {
+    pub board: bool,
+    pub front: Vec<Quad>,
+}
+
+const SCREEN: [f32; 4] = [0., 0., 512., 224.];
+
 pub fn prompts_for(world: &World, data: &Messages, index: usize) -> Vec<Quad> {
+    let Prompts { board, mut front } = layers_for(world, data, index);
+    if board {
+        front.insert(
+            0,
+            Quad::rect(SOLID, SCREEN, [0.; 4], [0, 0, 0, 255], Blend::Opaque),
+        );
+    }
+    front
+}
+
+/// scEffectTrim is independent of the two scripted curtain tasks.
+pub fn trim() -> [Quad; 2] {
+    [(0., 24.), (184., 250.)].map(|(top, bottom)| {
+        Quad::rect(
+            SOLID,
+            [0., top, 640., bottom],
+            [0.; 4],
+            [0, 0, 0, 255],
+            Blend::Opaque,
+        )
+    })
+}
+
+pub fn layers_for(world: &World, data: &Messages, index: usize) -> Prompts {
     let mut out = Vec::new();
     let m = &world.mission;
     let g = &m.game;
+    let mut board = false;
     if let Some(story) = &world.story {
         let d = &story.director;
         let narration = matches!(m.episode, 16 | 17)
             && g.cutscene_status & 0x80 != 0
             && matches!(d.phase, Phase::Playing | Phase::Finish);
-        let screen = [0., 0., 512., 224.];
-        if d.black_board() || narration {
-            // Keep the opaque narration image centered over black on wide views.
-            out.push(Quad::rect(
-                SOLID,
-                screen,
-                [0.; 4],
-                [0, 0, 0, 255],
-                Blend::Opaque,
-            ));
-        }
+        board = d.black_board() || narration || g.cutscene_status & 0x40 != 0;
         if narration {
             out.push(Quad::rect(
                 27,
-                screen,
+                SCREEN,
                 [0., 0., 512., 448.],
                 WHITE,
                 Blend::Alpha,
@@ -149,7 +172,7 @@ pub fn prompts_for(world: &World, data: &Messages, index: usize) -> Vec<Quad> {
             &mut out,
         );
     }
-    out
+    Prompts { board, front: out }
 }
 
 fn game_messages(world: &World, data: &Messages, out: &mut Vec<Quad>) {

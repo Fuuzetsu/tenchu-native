@@ -287,15 +287,7 @@ fn plate(out: &mut Vec<Quad>, color: [u8; 4], blend: Blend) {
 }
 
 fn trim(out: &mut Vec<Quad>) {
-    for (t, b) in [(0., 24.), (184., 250.)] {
-        out.push(Quad::rect(
-            SOLID,
-            [0., t, 640., b],
-            [0.; 4],
-            [0, 0, 0, 255],
-            Blend::Opaque,
-        ));
-    }
+    out.extend(crate::messages::trim());
 }
 
 fn transform(q: &mut Quad, [cx, cy]: [f32; 2], angle: f32) {

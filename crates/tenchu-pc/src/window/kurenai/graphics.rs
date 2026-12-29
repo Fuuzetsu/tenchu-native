@@ -34,6 +34,9 @@ mod materials;
 #[path = "overlay.rs"]
 mod overlay;
 #[cfg(test)]
+#[path = "screen_tests.rs"]
+mod screen_tests;
+#[cfg(test)]
 #[path = "weather_tests.rs"]
 mod weather_tests;
 use actors::Actors;
@@ -626,9 +629,32 @@ impl Graphics {
             stage.overlay.cloth(&mut self.frame, world, view);
         }
         let effects = self.frame.screen_boundary();
+        let prompts = tenchu_kurenai::messages::layers_for(world, &stage.messages, index);
+        let in_scene = game.cutscene_status & 1 != 0;
         let captures = if draw_scene {
-            // The moon is the first regular GIF sprite after the VIF pass.
+            // GIF priority 0 in task order. Moon (49), system track (60),
+            // moving curtains (9400), then the ordinary particle tasks.
             stage.overlay.moons(&mut self.frame, world, index, camera);
+            if prompts.board {
+                self.frame.curtain([0., 0., 512., 224.], fog.depth);
+            }
+            if self.options.curtains
+                && in_scene
+                && let Some(story) = &world.story
+            {
+                for curtain in story
+                    .director
+                    .playback
+                    .screen
+                    .curtains
+                    .iter()
+                    .flatten()
+                    .filter(|c| c.visible())
+                {
+                    self.frame
+                        .curtain(curtain.edges.map(|n| n as f32), fog.depth);
+                }
+            }
             stage
                 .overlay
                 .effects(&mut self.frame, world, view, player.into(), index)
@@ -637,6 +663,12 @@ impl Graphics {
         };
         self.frame.screen_boundary();
         self.frame.wires(&self.wires[index]);
+        let after_effect = self.frame.screen_boundary();
+        // During a cut, scEffectFade closes the priority 0 chain after
+        // blur. In play it closes priority 1, after the HUD.
+        if in_scene {
+            fade(&mut self.frame, &game.fade);
+        }
         if !game.hidden && self.options.hud && camera.is_none() {
             if world.show_hud {
                 stage.overlay.hud(
@@ -654,22 +686,9 @@ impl Graphics {
                 .overlay
                 .quads(&mut self.frame, world.minimap_quads(index));
         }
-        let after_effect = self.frame.screen_boundary();
-        if self.options.curtains
-            && let Some(story) = &world.story
-            && game.cutscene_status & 1 != 0
-        {
-            for curtain in story
-                .director
-                .playback
-                .screen
-                .curtains
-                .iter()
-                .flatten()
-                .filter(|c| c.visible())
-            {
-                self.frame
-                    .rect(curtain.edges.map(|n| n as f32), [0., 0., 0., 1.]);
+        if draw_scene {
+            for plate in world.mission.clash_plates() {
+                self.frame.quad(Page::SOLID, &plate);
             }
         }
         if let (Some(round), Some((art, base))) = (&world.round, &stage.round) {
@@ -691,11 +710,18 @@ impl Graphics {
                 self.frame.quad(page, &q);
             }
         }
-        stage.overlay.quads(
-            &mut self.frame,
-            tenchu_kurenai::messages::prompts_for(world, &stage.messages, index),
-        );
-        fade(&mut self.frame, &game.fade);
+        stage.overlay.quads(&mut self.frame, prompts.front);
+        if self.options.curtains && in_scene && game.cutscene_status & 0xc0 == 0 {
+            for bar in tenchu_kurenai::messages::trim() {
+                self.frame.quad(Page::SOLID, &bar);
+            }
+        }
+        if game.hidden {
+            self.frame.rect([0., 0., 512., 224.], [0., 0., 0., 1.]);
+        }
+        if !in_scene {
+            fade(&mut self.frame, &game.fade);
+        }
         if let Some(result) = ui.result {
             fade(&mut self.frame, &result.fade);
         }

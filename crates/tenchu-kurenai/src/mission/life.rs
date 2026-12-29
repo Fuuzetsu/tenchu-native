@@ -119,7 +119,7 @@ struct Cause {
 }
 
 impl Mission {
-    fn kaiden(&mut self, chance: i32, count: u16) -> i16 {
+    pub(crate) fn kaiden(&mut self, chance: i32, count: u16) -> i16 {
         if self.random.integer(100, count) <= chance + self.kaiden_bonus {
             self.kaiden_bonus = 0;
             match self.episode {

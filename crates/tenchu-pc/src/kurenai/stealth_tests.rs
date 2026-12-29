@@ -165,3 +165,77 @@ fn kurenai_disc_stealth_landing_memory() {
         (0x100, 6, next.floor)
     );
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_stealth_entry() {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let offsets = [-Vec3::Z * 140., Vec3::X * 120.];
+    for (count, frames, prior, expected, points) in [
+        (1, 5, false, (1, 10, 0x4d), 2),
+        (1, 6, false, (1, 0, 0x4d), 1),
+        (2, 5, false, (2, 15, 0x57), 3),
+        (2, 6, true, (0, 0, 0x57), 1),
+    ] {
+        let (data, mut p, mut m, mut roster) =
+            fixture(&assets, &stage, Hero::Rin, &offsets[..count]);
+        m.stealth.timer = frames;
+        if prior {
+            let c = &mut roster.get_mut(0).unwrap().unit.actor;
+            c.action_flags2 |= 0x100000000;
+            c.update_contact(&mut m.combat, false);
+        }
+        m.game.shift_locks = 1;
+        let mut rolls = 0;
+        assert!(p.start_stealth(&data, &stage, &mut m, &mut || {
+            rolls += 1;
+            0
+        }));
+        assert_eq!(
+            (m.score.stealth_kills, m.score.extra_stealth, p.actor.action),
+            expected
+        );
+        assert_eq!(rolls, count);
+        assert_eq!(m.game.shift_locks, 2);
+        assert_eq!(m.evaluation.stealth_kills, 0);
+        assert!(p.stealth_target(&data, &stage, &m).is_none());
+        assert_eq!(
+            m.hit_events.contains(&HitEvent::SimpleEffect(52)),
+            frames < 6
+        );
+        roster.apply_responses(&mut m, 0);
+        for slot in 0..count {
+            let e = roster.get(slot).unwrap();
+            let c = &e.unit.actor;
+            assert_eq!(
+                (c.life, c.action, c.kaiden_points, c.think),
+                (0., expected.2 + 1, points, 6)
+            );
+            assert_eq!(c.action_flags2 & 0x100000000 != 0, !prior || slot == 0);
+            assert!(c.body_disabled && c.previous_life > 0.);
+            assert_eq!(c.damage.target_motions, Some(1));
+            assert_eq!(c.damage.source, Some(p.actor.id));
+        }
+        roster.tick_stealth_event(&data, &p, &mut m, false).unwrap();
+        assert!(m.hit_events.contains(&HitEvent::StealthBlur(64)));
+        if count == 1 {
+            p.actor.change_action(1);
+        } else {
+            p.actor.action_flags &= !0x200;
+        }
+        roster.tick_stealth_event(&data, &p, &mut m, false).unwrap();
+        assert!(m.hit_events.contains(&HitEvent::KillTechCamera(0)));
+        if count == 1 {
+            let c = &roster.get(0).unwrap().unit.actor;
+            assert_eq!((c.action, c.motion), (0x21, 0x43));
+            roster.tick_stealth_event(&data, &p, &mut m, false).unwrap();
+            assert!(m.hit_events.contains(&HitEvent::StealthFlash));
+            assert_eq!(m.game.shift_locks, 2);
+        }
+        roster.tick_stealth_event(&data, &p, &mut m, false).unwrap();
+        assert!(m.stealth.event.is_none());
+        assert_eq!(m.game.shift_locks, 1);
+    }
+}

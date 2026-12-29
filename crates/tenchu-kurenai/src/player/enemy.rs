@@ -14,6 +14,21 @@ use tenchu_assets::Result;
 
 impl Actor {
     fn react_to(&mut self, m: &mut Mission, response: crate::mission::ActorResponse) {
+        if let crate::mission::ActorResponse::Assassinate { motion, .. } = response {
+            for (channel, animation) in [(1, 2), (0, 0)] {
+                self.events
+                    .push(tenchu_assets::kurenai::sequence::Event::AnimateShape {
+                        channel,
+                        animation,
+                    });
+            }
+            if let Some(id) = motion {
+                self.move_mode = id;
+                if !matches!(id, 0xa7 | 0xaf) {
+                    self.stealth_shapes();
+                }
+            }
+        }
         let c = &mut self.actor;
         c.read_contact(&mut m.combat, c.control_type == 0);
         m.apply_response(c, &mut self.model, response);

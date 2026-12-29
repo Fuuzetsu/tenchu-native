@@ -44,7 +44,7 @@ mod skills;
 mod sound;
 mod status;
 mod stealth;
-pub use stealth::{SecondTarget, Stealth, StealthTarget};
+pub use stealth::{KillEvent, SecondTarget, Stealth, StealthTarget};
 mod substitution;
 mod swim;
 pub use swim::Swim;
@@ -281,6 +281,8 @@ pub struct Actor {
     swim_delay: i16,
     pub aligned: bool,
     move_mode: u8,
+    pub secondary_stealth_target: Option<usize>,
+    pub stealth_bonus_disabled: bool,
     blend_frames: i16,
     previous_target: Option<usize>,
     relative_heading: f32,
@@ -353,6 +355,8 @@ impl Player {
             swim_delay: 0,
             aligned: false,
             move_mode: 0,
+            secondary_stealth_target: None,
+            stealth_bonus_disabled: false,
             blend_frames: 0,
             previous_target: None,
             relative_heading: 0.0,

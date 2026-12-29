@@ -32,6 +32,14 @@ pub enum ActorResponse {
     DisguiseEnd,
     HoldDamage(f32),
     TechniqueTarget,
+    Assassinate {
+        source: usize,
+        definition: u16,
+        action: i32,
+        motion: Option<u8>,
+        points: i16,
+        scored: bool,
+    },
     Throw,
     Counter {
         defender: usize,
@@ -52,6 +60,9 @@ pub enum ActorResponse {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum HitEvent {
     Xray(u8),
+    StealthTrim,
+    StealthBlur(u8),
+    StealthFlash,
     Rumble {
         port: u8,
         small: u8,
@@ -254,6 +265,36 @@ impl Mission {
     ) {
         use ActorResponse::*;
         match response {
+            Assassinate {
+                source,
+                definition,
+                action,
+                motion,
+                points,
+                scored,
+            } => {
+                model.lod = 0;
+                c.damage.source = Some(source);
+                c.damage.target = Some(c.id);
+                c.body_disabled = true;
+                c.previous_life = c.life;
+                c.life = 0.;
+                c.action_flags2 = (c.action_flags2 | 8) & !0x200100;
+                c.damage.target_motions = Some(definition);
+                c.flags &= !0x80000400;
+                model.bone10 = Default::default();
+                c.think(6);
+                c.action_flags |= 0x4000;
+                self.end_poison(c);
+                c.set_action(action);
+                c.kaiden_points = points;
+                if motion.is_none() {
+                    c.offset_release = 13;
+                }
+                if scored {
+                    c.action_flags2 |= 0x100000000;
+                }
+            }
             DisguiseEnd => c.disguise_time = 0,
             HoldDamage(damage) => {
                 c.strike.flags = 1;

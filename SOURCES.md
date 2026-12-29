@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai stealth entry and event (2026-12-29)
+
+Adapted tenchu-kurenai-decomp 8ba3a03 src/character/player_stealth_{check,
+select_data,event}.c, enemy_assassinate.c, cutscene_control.c and
+src/score/counters.c. Victims are removed from further targeting before
+their character tasks receive the paired action. The priority 9 event
+records blur, trim, flash and camera requests. Entry fixtures cover
+bonus eligibility, points, prior score flags and interrupted cleanup.
+Action triggers and animation are separate work.
+
 ## Kurenai stealth kill search (2026-12-29)
 
 Ported tenchu-kurenai-decomp 8ba3a03 src/character/player_stealth_search.c,

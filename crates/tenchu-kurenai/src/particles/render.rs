@@ -122,6 +122,20 @@ pub fn draw_for(
     view: Projection,
     viewer: Vec3,
     camera: usize,
+    emit: impl FnMut(Texture, Blend, Primitive),
+) {
+    draw_with_precipitation(world, view, viewer, camera, true, emit);
+}
+
+/// An optional weather renderer can replace CreateEffect's rain, ground
+/// splashes, bone droplets and lightning. Leaves, mist and script effects
+/// still draw. All original tasks keep advancing regardless of this choice.
+pub fn draw_with_precipitation(
+    world: &World,
+    view: Projection,
+    viewer: Vec3,
+    camera: usize,
+    precipitation: bool,
     mut emit: impl FnMut(Texture, Blend, Primitive),
 ) {
     let mut draw = Draw {
@@ -168,12 +182,15 @@ pub fn draw_for(
             let frames = |player| weather.frames(world.mission.game.paused, player);
             // Bone splashes travel with their actor. Both cameras can see
             // them, but only one camera-relative field belongs in each view.
-            if split {
+            if precipitation && split {
                 for (kind, origin, samples) in frames(!second).filter(|f| f.0 == 268) {
                     draw.samples(world, kind, origin, samples);
                 }
             }
             for (kind, origin, samples) in frames(second) {
+                if !precipitation && matches!(kind, 143..=145 | 253 | 268) {
+                    continue;
+                }
                 draw.samples(world, kind, origin, samples);
             }
         }

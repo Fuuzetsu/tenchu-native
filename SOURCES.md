@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai precipitation selection and time (2026-12-30)
+
+Checked tenchu-kurenai-decomp 8ba3a03 src/particle/{create_environment,
+task_set,task_update,animation_begin,animation_end,recipe_data}.c. The
+Japanese disc starts 143 and 144 as falling lines, two instances of 145
+as rain-ground splashes, 253 as lightning and seven instances of 268 as
+bone droplets. The optional draw filter affects only those environmental
+tasks, including the opposite co-op actor’s droplets. Leaf and haze
+emitters and scripted calls using the same recipes retain their draws.
+One presentation counter records priority 23000 weather updates for
+both cameras so playback can seek an alternate field. It never supplies
+a game timer or changes task sampling. Captured alongside the tasks,
+it pauses with them and consumes no random values.
+
 ## Kurenai texture reconstruction (2026-12-30)
 
 Reuse `tenchu-assets/src/texture.rs` through `pixels::Image::upscale`.

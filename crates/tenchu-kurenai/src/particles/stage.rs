@@ -221,6 +221,12 @@ impl StageEffects {
         }
     }
 
+    /// Advances once at priority 23000 for both cameras. The mission timer
+    /// can stop during cuts while these emitters continue to move.
+    pub fn weather_fields(&self) -> u32 {
+        self.weather.fields
+    }
+
     pub fn weather_frames(&self, paused: bool) -> impl Iterator<Item = (u16, Vec3, &[Particle])> {
         self.weather.frames(paused, false)
     }

@@ -15,6 +15,7 @@ pub(super) struct Weather {
     tasks: Vec<Task>,
     partner: Vec<Task>,
     phase: u8,
+    pub(super) fields: u32,
 }
 
 #[derive(Clone, Copy)]
@@ -105,6 +106,7 @@ impl Weather {
     }
 
     pub(super) fn tick(&mut self, ctx: &mut Step, scene: Scene<'_>) {
+        self.fields = self.fields.wrapping_add(1);
         let wind = &scene.display.wind;
         let main = Camera {
             player: scene.player,

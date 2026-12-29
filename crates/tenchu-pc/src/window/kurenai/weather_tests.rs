@@ -135,7 +135,7 @@ fn kurenai_disc_partner_weather() -> Result<()> {
     assert_eq!(landed, 32);
     // The two thunder banks share timing. A remote camera looking along
     // its own horizon needs its own strike positions.
-    let count = |camera, bank| {
+    let count = |camera, bank, precipitation| {
         let projection = w.projection_for(camera);
         let view = Projection::player(
             tenchu_kurenai::player::View {
@@ -146,18 +146,28 @@ fn kurenai_disc_partner_weather() -> Result<()> {
             450.,
         );
         let mut bolts = 0;
-        render::draw_for(&w, view, view.eye, bank, |texture, _, shape| {
-            if let (Texture::Page(5), Primitive::Quad(q)) = (texture, shape)
-                && q[0].uv == [32., 130.]
-            {
-                bolts += 1;
-            }
-        });
+        render::draw_with_precipitation(
+            &w,
+            view,
+            view.eye,
+            bank,
+            precipitation,
+            |texture, _, shape| {
+                if let (Texture::Page(5), Primitive::Quad(q)) = (texture, shape)
+                    && q[0].uv == [32., 130.]
+                {
+                    bolts += 1;
+                }
+            },
+        );
         bolts
     };
-    assert_eq!((count(0, 0), count(1, 1)), (120, 120));
-    assert!(count(1, 1) > count(1, 0));
-    assert!(count(0, 0) > count(0, 1));
+    for i in 0..=1 {
+        assert_eq!(count(i, i, true), 120);
+        assert!(count(i, 1 - i, true) < 120);
+        assert_eq!(count(i, i, false), 0);
+    }
+    assert_eq!(w.mission.particles.stage.weather_fields(), 3);
     let sample = |w: &World, paused| {
         w.mission
             .particles
@@ -178,13 +188,16 @@ fn kurenai_disc_partner_weather() -> Result<()> {
         step(&mut w)?;
     }
     assert_eq!(sample(&w, true), after);
+    assert_eq!(w.mission.particles.stage.weather_fields(), 3);
     w.mission.game.paused = false;
     let state = checkpoint(&w)?;
     for _ in 0..64 {
         step(&mut w)?;
     }
+    assert_eq!(w.mission.particles.stage.weather_fields(), 67);
     let expected = checkpoint(&w)?.bytes()?;
     w.restore(state.decode::<WorldSnapshot>()?)?;
+    assert_eq!(w.mission.particles.stage.weather_fields(), 3);
     assert_eq!(sample(&w, true), after);
     for _ in 0..64 {
         step(&mut w)?;

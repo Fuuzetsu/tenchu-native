@@ -88,6 +88,8 @@ impl Door {
         };
         let (actor, block) = f
             .partner
+            .as_ref()
+            .map(|(other, side)| (&**other, *side))
             .filter(|&(other, side)| priority(other, side) > priority(f.player, block))
             .unwrap_or((f.player, block));
         let region = u32::from(block & 31);

@@ -107,11 +107,12 @@ pub enum HitEvent {
     },
     KillTechCamera(u32),
     EventCamera {
+        owner: Option<usize>,
         scene: u8,
         event_group: bool,
         auto_finish: bool,
     },
-    KillEventCamera,
+    KillEventCamera(usize),
     RenewCamera(u8),
     Skin(usize, u16),
     Actor(usize, ActorResponse),

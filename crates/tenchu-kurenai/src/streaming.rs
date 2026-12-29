@@ -30,6 +30,7 @@ pub struct Streaming {
     pub entered: i8,
     pub door_locks: u32,
     pub gimmicks: u32,
+    pub(crate) partner_wall: bool,
     pub landscape: u8,
     pub markers_left: u8,
     pub load_pause: bool,
@@ -107,6 +108,7 @@ impl Streaming {
             history: -1,
             door_locks: 0,
             gimmicks: 0x80000000,
+            partner_wall: false,
             landscape: 0,
             markers_left: 0,
             load_pause: false,
@@ -227,6 +229,14 @@ impl Streaming {
         Ok(())
     }
 
+    pub(crate) fn wall_flags(&self, partner: bool) -> u32 {
+        if partner == self.partner_wall {
+            self.gimmicks
+        } else {
+            self.gimmicks & !0x40000000
+        }
+    }
+
     pub fn tick(
         &mut self,
         stage: &Stage,
@@ -235,10 +245,21 @@ impl Streaming {
         m: &mut Mission,
         reading_scene: bool,
     ) -> Result<()> {
+        self.tick_players(stage, data, (p, None), m, reading_scene)
+    }
+
+    pub(crate) fn tick_players(
+        &mut self,
+        stage: &Stage,
+        data: &Resources,
+        (p, partner): (&mut Player, Option<&Player>),
+        m: &mut Mission,
+        reading_scene: bool,
+    ) -> Result<()> {
         self.event = if m.game.paused {
             0
         } else {
-            self.event(stage, m, p)
+            self.event(stage, m, p, partner)
         };
         self.stream(data, p, m, reading_scene)?;
         self.entered = if self.history == self.event {

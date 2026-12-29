@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai co-op revolving walls (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/stage/rotating_wall.c, event_stage03.c
+and src/character/player_attachment.c control the contact flags, stage gate
+and turn. The second controller is a native extension. The player holding
+the wall owns the attachment input, rotation and two camera cuts until
+release. Both players share one stage load. Player one wins simultaneous
+contact with the same wall.
+
 ## Kurenai desktop framing (2026-12-30)
 
 The optional 16:9 camera follows Tenchu Native’s RFD widescreen framing

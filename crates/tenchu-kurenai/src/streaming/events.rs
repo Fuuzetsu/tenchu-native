@@ -15,7 +15,13 @@ pub(crate) fn direction(yaw: f32) -> u32 {
 }
 
 impl Streaming {
-    pub(super) fn event(&mut self, stage: &Stage, m: &mut Mission, p: &Player) -> i8 {
+    pub(super) fn event(
+        &mut self,
+        stage: &Stage,
+        m: &mut Mission,
+        p: &Player,
+        partner: Option<&Player>,
+    ) -> i8 {
         let ep = stage.episode;
         let c = &p.actor;
         let pos = c.position;
@@ -52,7 +58,12 @@ impl Streaming {
             if self.gimmicks & 0x100 == 0 {
                 if self.gimmicks & 0xff == 0 && !self.loaded(&self.plan.stage03_gate[0]) {
                     self.gimmicks |= 0x100;
-                    self.request(m, p, Load::Gate, 0x28);
+                    let rider = if self.partner_wall {
+                        partner.unwrap_or(p)
+                    } else {
+                        p
+                    };
+                    self.request(m, rider, Load::Gate, 0x28);
                 }
             } else if m.game.stage_read_status == 1 {
                 self.gimmicks &= !0x100;

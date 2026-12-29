@@ -107,6 +107,7 @@ impl Mission {
                 g.event_active = true;
                 g.event_slot = g.targets[1];
                 self.hit_events.push(HitEvent::EventCamera {
+                    owner: None,
                     scene: 0,
                     event_group: true,
                     auto_finish: true,

@@ -355,6 +355,7 @@ fn kurenai_disc_event_camera() {
     for scene in 0..27 {
         let cuts = w.data.camera.events.scenes[scene].clone();
         w.mission.hit_events.push(HitEvent::EventCamera {
+            owner: None,
             scene: scene as u8,
             event_group: false,
             auto_finish: scene != 1,
@@ -386,7 +387,7 @@ fn kurenai_disc_event_camera() {
         if scene == 1 {
             camera_step(&mut w);
             assert!(w.camera.scripted());
-            w.mission.hit_events.push(HitEvent::KillEventCamera);
+            w.mission.hit_events.push(HitEvent::KillEventCamera(0));
         }
         camera_step(&mut w);
         assert!(!w.camera.scripted());

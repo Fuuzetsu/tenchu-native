@@ -95,6 +95,7 @@ impl Round {
         match b.step {
             Step::StartCamera(scene) => {
                 m.hit_events.push(HitEvent::EventCamera {
+                    owner: None,
                     scene,
                     event_group: false,
                     auto_finish: true,

@@ -34,8 +34,9 @@ fn rotate(player: &mut Player, pivot: Vec3, angle: f32) {
     model.set_direction(actor.rotation);
 }
 
-fn camera(m: &mut Mission, scene: i8) {
+fn camera(m: &mut Mission, scene: i8, owner: usize) {
     m.hit_events.push(HitEvent::EventCamera {
+        owner: Some(owner),
         scene: scene as u8,
         event_group: false,
         auto_finish: false,
@@ -58,14 +59,25 @@ impl Wall {
         let w = &self.data;
         let pivot = w.pivot.into();
         if self.step == 0 {
-            let actor = &f.player.actor;
-            let p = actor.position;
-            if w.event == i16::from(stream.event)
-                && actor.action_flags & 8 != 0
-                && p.y >= w.min_y
-                && (w.min_x..=w.max_x).contains(&p.x)
-                && (w.min_z..=w.max_z).contains(&p.z)
+            if stream.gimmicks & 0x40000000 != 0 {
+                return;
+            }
+            let attached = |player: &Player, event: i8| {
+                let actor = &player.actor;
+                let p = actor.position;
+                w.event == i16::from(event)
+                    && actor.action_flags & 8 != 0
+                    && p.y >= w.min_y
+                    && (w.min_x..=w.max_x).contains(&p.x)
+                    && (w.min_z..=w.max_z).contains(&p.z)
+            };
+            let lead = attached(f.player, stream.event);
+            if lead
+                || f.partner
+                    .as_ref()
+                    .is_some_and(|(p, _)| attached(p, f.partner_event))
             {
+                stream.partner_wall = !lead;
                 // Every wall publishes zero, even in the stage with three walls.
                 stream.gimmicks = stream.gimmicks & 0x7fffff00 | 0x40000000;
                 m.map_control(true);
@@ -74,12 +86,21 @@ impl Wall {
             }
             return;
         }
+        let rider = if stream.partner_wall {
+            let Some((p, _)) = f.partner.as_mut() else {
+                return;
+            };
+            &mut **p
+        } else {
+            &mut *f.player
+        };
+        let owner = rider.actor.id;
         if self.step == 1 {
-            rotate(f.player, pivot, 0.);
+            rotate(rider, pivot, 0.);
             if stream.gimmicks & 0x100 != 0 {
                 return;
             }
-            camera(m, w.entry_camera);
+            camera(m, w.entry_camera, owner);
             self.step = 2;
         }
         if self.step == 2 {
@@ -89,16 +110,18 @@ impl Wall {
             }
             self.frame = 0;
             self.previous = 0.;
-            f.sound(w.start_sound, pivot);
+            if w.start_sound != -1 {
+                f.sounds.push((w.start_sound, pivot));
+            }
             self.step = 3;
         }
         if self.step == 3 {
             self.yaw = wrap(PI * (180. * (PI / 90. * f32::from(self.frame)).sin()) / 180.);
-            rotate(f.player, pivot, self.yaw - self.previous);
+            rotate(rider, pivot, self.yaw - self.previous);
             self.previous = self.yaw;
             if self.frame >= 22 {
                 if self.frame == 22 {
-                    camera(m, w.exit_camera);
+                    camera(m, w.exit_camera, owner);
                 }
                 self.yaw += wrap(PI);
             }
@@ -113,7 +136,8 @@ impl Wall {
                 self.delay -= 1;
                 return;
             }
-            m.hit_events.push(HitEvent::KillEventCamera);
+            m.hit_events.push(HitEvent::KillEventCamera(owner));
+            stream.partner_wall = false;
             self.yaw = 0.;
             stream.gimmicks = stream.gimmicks & !0x40000000 | 0x80000000;
             self.step = 0;
@@ -173,6 +197,7 @@ impl Trap {
                 Some(0)
             } else if f
                 .partner
+                .as_ref()
                 .is_some_and(|(p, _)| self.contains(p.actor.position))
             {
                 Some(1)

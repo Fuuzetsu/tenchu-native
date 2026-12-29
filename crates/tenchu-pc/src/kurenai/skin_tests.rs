@@ -607,7 +607,7 @@ mod objects {
             [
                 HitEvent::EventCamera { scene: 1, .. },
                 HitEvent::EventCamera { scene: 2, .. },
-                HitEvent::KillEventCamera
+                HitEvent::KillEventCamera(0)
             ]
         ));
 

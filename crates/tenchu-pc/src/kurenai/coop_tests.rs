@@ -289,3 +289,64 @@ fn kurenai_disc_coop_maps() {
     assert!(w.minimap_quads(1).is_empty());
     assert!(w.minimap_quads(0).is_empty());
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_revolving_wall() {
+    use tenchu_kurenai::{input::R1, world::ActorEdit};
+    for rider in [1, 0] {
+        let mut w = load(7, false);
+        for _ in 0..6 {
+            step(&mut w, &Port::default());
+        }
+        let start = Vec3::new(13400., -2000., -1300.);
+        w.mission.game.flags = 0;
+        assert_eq!(w.stage.events[1].lookup(start.into()), 40);
+        w.edit_actor(rider, ActorEdit::Move(start)).unwrap();
+        let p = if rider == 0 {
+            &mut w.player
+        } else {
+            &mut w.partner.as_mut().unwrap().player
+        };
+        p.actor.change_action(0x1c);
+        p.actor.step = 2;
+        p.actor.action_flags |= 8;
+        let mut pads: [Port; 2] = Default::default();
+        let mut entry = None;
+        let mut released = false;
+        for tick in 0..210 {
+            pads[rider].update(Pad {
+                buttons: R1,
+                ..Default::default()
+            });
+            w.tick_coop([&pads[0], &pads[1]], [Control::default(); 2], &mut || 7)
+                .unwrap();
+            let partner = w.partner.as_ref().unwrap();
+            let cameras = [w.camera.scripted(), partner.camera.scripted()];
+            let players = [&w.player, &partner.player];
+            assert!(!cameras[1 - rider]);
+            if tick == 1 {
+                assert_eq!(w.streaming.gimmicks, 0x40000100);
+                assert!(!cameras[rider]);
+                assert_eq!(players[rider].wall_state(), 5);
+                assert_ne!(players[1 - rider].wall_state(), 5);
+            }
+            if cameras[rider] {
+                entry.get_or_insert(tick);
+                assert_eq!(w.streaming.gimmicks, 0x40000000);
+            }
+            if let Some(begin) = entry
+                && w.streaming.gimmicks == 0x80000000
+            {
+                // Entry delay, turn and exit delay run on the wall task's clock.
+                assert_eq!(tick - begin, 30 + 45 + 30);
+                assert!(!cameras[rider]);
+                let end = players[rider].actor.position;
+                assert!((end.x - 13310.).abs() < 0.01 && (end.z + 1300.).abs() < 0.1);
+                released = true;
+                break;
+            }
+        }
+        assert!(released);
+    }
+}

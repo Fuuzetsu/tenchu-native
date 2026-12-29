@@ -349,7 +349,7 @@ impl World {
                 control.judgment = m.game.judgment;
                 control.stage_read_status |= m.game.stage_read_status;
                 control.stage_load_paused |= streaming.load_pause;
-                control.gimmick_flags |= streaming.gimmicks;
+                control.gimmick_flags |= streaming.wall_flags(false);
                 if let Some(story) = story
                     && story.cast.player.active
                 {
@@ -426,10 +426,13 @@ impl World {
             }
         }
         if matches!(phase, Phase::Objects | Phase::Running) {
-            streaming.tick(
+            streaming.tick_players(
                 stage,
                 data,
-                player,
+                (
+                    player,
+                    partner.as_deref().filter(|p| p.visible).map(|p| &p.player),
+                ),
                 m,
                 story.as_ref().is_some_and(Story::reading),
             )?;
@@ -476,7 +479,10 @@ impl World {
                     .flicker
                     .tick(&mut display.lights, |n| m.random.integer(n, timer()));
             }
-            let other = partner.as_deref().filter(|p| p.visible).map(|p| &p.player);
+            let other = partner
+                .as_deref_mut()
+                .filter(|p| p.visible)
+                .map(|p| &mut p.player);
             objects.tick_players(stage, streaming, (player, other), roster, m, timer);
             objects.background(stage, roster, player.actor.position, &display.lights, m);
         }

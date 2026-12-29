@@ -84,10 +84,14 @@ impl Camera {
                     stop = false;
                 }
                 HitEvent::EventCamera {
+                    owner,
                     scene,
                     event_group,
                     auto_finish,
                 } => {
+                    if owner.is_some_and(|id| id != player.actor.id) {
+                        continue;
+                    }
                     let cuts = data
                         .events
                         .scenes
@@ -111,7 +115,7 @@ impl Camera {
                     }
                     stop |= self.script.as_ref().is_some_and(|s| s.actors.is_some());
                 }
-                HitEvent::KillEventCamera => {
+                HitEvent::KillEventCamera(id) if id == player.actor.id => {
                     stop |= self.script.as_ref().is_some_and(|s| s.actors.is_none())
                 }
                 _ => (),

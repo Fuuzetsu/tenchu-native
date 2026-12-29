@@ -61,7 +61,8 @@ struct Frame<'a> {
     models: &'a mut Vec<Instance>,
     sounds: &'a mut Vec<(i32, Vec3)>,
     player: &'a mut Player,
-    partner: Option<(&'a Player, u8)>,
+    partner: Option<(&'a mut Player, u8)>,
+    partner_event: i8,
     status: u32,
     paused: bool,
     mask: u32,
@@ -293,7 +294,7 @@ impl Objects {
         &mut self,
         stage: &mut Stage,
         stream: &mut Streaming,
-        (player, partner): (&mut Player, Option<&Player>),
+        (player, partner): (&mut Player, Option<&mut Player>),
         roster: &Roster,
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
@@ -313,8 +314,15 @@ impl Objects {
             .first()
             .map_or(0, |grid| grid.lookup(player.actor.stage_position.into()));
         let door_block = stage.events.get(3).map_or(0, |grid| grid.lookup(position));
+        let mut partner_event = 0;
         let partner = partner.map(|p| {
             let position = p.actor.position.into();
+            if !self.walls.is_empty() {
+                partner_event = stage
+                    .events
+                    .get(1)
+                    .map_or(0, |grid| grid.lookup(position) as i8);
+            }
             mask |= stream
                 .layout
                 .visibility(stage, position, status, step, self.cut)
@@ -329,6 +337,7 @@ impl Objects {
             sounds: &mut self.sounds,
             player,
             partner,
+            partner_event,
             status,
             mask,
             paused: m.game.paused || m.game.player_pauses != 0,

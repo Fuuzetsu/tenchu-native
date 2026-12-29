@@ -101,22 +101,23 @@ impl Mode {
                 return None;
             }
             Self::Masked => (F::DstAlpha, F::OneMinusDstAlpha, Op::Add),
-            Self::VolumeAdd | Self::TextureAdd => (F::One, F::One, Op::Add),
-            Self::VolumeSubtract => (F::One, F::One, Op::ReverseSubtract),
-            Self::Add
+            Self::VolumeAdd
+            | Self::TextureAdd
+            | Self::Add
             | Self::FrameAdd
             | Self::RgbAdd
             | Self::Glow
             | Self::EffectAdd
-            | Self::LineAdd => (F::SrcAlpha, F::One, Op::Add),
+            | Self::LineAdd => (F::One, F::One, Op::Add),
             Self::Brighten | Self::FrameBrighten | Self::WeaponBrighten => {
                 (F::Dst, F::SrcAlpha, Op::Add)
             }
-            Self::Subtract
+            Self::VolumeSubtract
+            | Self::Subtract
             | Self::FrameSubtract
             | Self::Darken
             | Self::EffectSubtract
-            | Self::LineSubtract => (F::SrcAlpha, F::One, Op::ReverseSubtract),
+            | Self::LineSubtract => (F::One, F::One, Op::ReverseSubtract),
             _ => return Some(w::BlendState::ALPHA_BLENDING),
         };
         Some(w::BlendState {
@@ -629,6 +630,14 @@ impl Gpu {
                 Mode::NearFocus | Mode::FarFocus => "apply_focus",
                 Mode::FarDefocus | Mode::NearDefocus => "defocus_shift",
                 Mode::Fringe => "fringe",
+                Mode::Add | Mode::FrameAdd | Mode::EffectAdd | Mode::LineAdd => "add",
+                Mode::Subtract
+                | Mode::FrameSubtract
+                | Mode::EffectSubtract
+                | Mode::LineSubtract => "subtract",
+                Mode::RgbAdd => "rgb_add",
+                Mode::Glow => "ui_add",
+                Mode::Darken => "ui_subtract",
                 Mode::Brighten | Mode::FrameBrighten | Mode::WeaponBrighten => "brighten",
                 _ if rgb => "rgb_only",
                 _ if overlay => "ui",

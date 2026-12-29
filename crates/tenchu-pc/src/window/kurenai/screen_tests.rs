@@ -116,8 +116,19 @@ fn kurenai_disc_hud_and_cinema_priority() -> Result<()> {
         )?;
     }
     w.mission.game.fade.alpha = 0.;
-    w.mission.game.paused = true;
     let target = g.gpu.capture_target([1024, 384]);
+    let unlit = draw(&mut g, &assets, &w, &target, "")?;
+    // T-FADE writes an untextured #808080 plate. At fade tick six
+    // of ten the remaining 105 is the exact increment in each RGB byte.
+    w.mission
+        .hit_events
+        .push(tenchu_kurenai::mission::HitEvent::ClashFlash(105));
+    let flash = draw(&mut g, &assets, &w, &target, "clash")?;
+    w.mission.hit_events.pop();
+    for (pixel, lit) in unlit.iter().zip(&flash) {
+        assert_eq!(*lit, pixel.saturating_add(105));
+    }
+    w.mission.game.paused = true;
     draw(&mut g, &assets, &w, &target, "hud")?;
     // Replace only the priority-0 image with black. The real disc cockpit
     // and cursor must remain visible in both halves of the final picture.

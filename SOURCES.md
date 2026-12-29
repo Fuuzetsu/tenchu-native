@@ -1,5 +1,23 @@
 # Source provenance
 
+## Kurenai flat colors and full-range additive sprites (2026-12-30)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/graphics/{primitives,quads}.c,
+src/particle/{draw_basic,task_render,recipe_data}.c,
+src/character/player_clash_effect.c and src/tutorial/display.c.
+Untextured lines, triangles and boxes use the actual RGBAQ RGB bytes.
+Textured packets use 128 as the neutral vertex multiplier. The Japanese
+ELF's eff_param at 0x357b70 includes 31 additive and two subtractive
+recipes whose endpoint alpha exceeds 128.
+
+For ALPHA 0x48 and 0x42, form the signed color increment using the full
+alpha byte and a seven-bit arithmetic shift. WGPU adds or subtracts this
+magnitude from each covered sample. This avoids saturating the multiplier
+at unity. Sampler filtering and the uploaded alpha convention remain
+unchanged. Other GS equations including 0x44 still use their existing
+hardware blend factors. Checked the real T-FADE packet over both mission
+views and read back clipped, textured and untextured color cases.
+
 ## Kurenai optional reinforcement calls (2026-12-30)
 
 Adapted Tenchu Native's `tenchu-rfd/src/enemy/reinforcements.rs` and

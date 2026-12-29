@@ -393,6 +393,23 @@ impl Page {
         size: [1; 2],
         origin: [0; 2],
     };
+
+    fn color(self, [r, g, b, a]: [u8; 4]) -> [f32; 4] {
+        // PRIM.TME=0 sends RGB bytes directly to the blender. Only
+        // textured packets use 128 as the neutral color multiplier.
+        // Framebuffer sprites borrow slot zero with their capture size.
+        let scale = if self.image == 0 && self.size == Self::SOLID.size {
+            255.
+        } else {
+            128.
+        };
+        [
+            f32::from(r) / scale,
+            f32::from(g) / scale,
+            f32::from(b) / scale,
+            f32::from(a) / 128.,
+        ]
+    }
 }
 
 impl Mesh {
@@ -486,7 +503,7 @@ impl Mesh {
             uv: std::array::from_fn(|j| {
                 (v.uv[j] - f32::from(page.origin[j])) / page.size[j] as f32
             }),
-            color: v.color.map(|v| f32::from(v) / 128.),
+            color: page.color(v.color),
             cutoff: 0.5 / 255.,
         }));
         self.indices.extend(indices.iter().map(|&i| first + i));
@@ -521,7 +538,7 @@ impl Mesh {
                     q.reciprocal_w.map_or(f32::from(!fill), |p| p[i]),
                 ],
                 uv,
-                color: q.color[i].map(|v| f32::from(v) / 128.),
+                color: page.color(q.color[i]),
                 cutoff: q.blend.cutoff(),
             });
         }

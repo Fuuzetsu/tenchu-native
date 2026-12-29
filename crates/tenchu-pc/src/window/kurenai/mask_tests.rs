@@ -184,7 +184,7 @@ fn kurenai_disc_title_strips_and_alpha_curtain() -> Result<()> {
         SOLID,
         [0., 0., 512., 224.],
         [0.; 4],
-        [128, 0, 0, 128],
+        [255, 0, 0, 128],
         Blend::Opaque,
     )];
     curtain.extend(

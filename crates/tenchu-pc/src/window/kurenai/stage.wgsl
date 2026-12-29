@@ -65,7 +65,7 @@ fn screen_vertex(in: Vertex, z: f32) -> Output {
     return screen_vertex(in, select(0., 1., in.color.a >= 1.));
 }
 
-@fragment fn ui(in: Output) -> @location(0) vec4<f32> {
+fn ui_texel(in: Output) -> vec4f {
     var texel = textureSample(image, image_sampler, in.uv);
     // Match RFD's coverage filter. Fade to ordinary sampling as strokes
     // shrink, before applying the game's per-vertex opacity.
@@ -78,7 +78,11 @@ fn screen_vertex(in: Vertex, z: f32) -> Output {
         let major = max(length(dx), length(dy));
         texel = mix(sharp, texel, smoothstep(1., 2., major));
     }
-    let c = texel * in.color;
+    return texel;
+}
+
+@fragment fn ui(in: Output) -> @location(0) vec4<f32> {
+    let c = ui_texel(in) * in.color;
     if c.a < in.cutoff { discard; }
     return c;
 }
@@ -339,7 +343,7 @@ fn depth_fog(z: f32) -> vec4f {
     return vec4(color,original.a);
 }
 
-fn sample_color(in: Output) -> vec4<f32> {
+fn scene_texel(in: Output) -> vec4f {
     var texel = textureSample(image, image_sampler, in.uv);
     // Only world textures have extra levels. Render targets, GS masks,
     // particles and UI retain the source sampling at all settings.
@@ -353,13 +357,63 @@ fn sample_color(in: Output) -> vec4<f32> {
             texel = mix(detail, texel, smoothstep(0.5, 1., major));
         }
     }
+    return texel;
+}
+
+fn modulate(in: Output, texel: vec4f, white: f32) -> vec4f {
     var c = texel * in.color;
     if in.depth > 0. {
-        let albedo = select(texel.rgb, vec3(1.), view.rate.z != 0.);
+        let albedo = select(texel.rgb, vec3(white), view.rate.z != 0.);
         let lighting = select(in.color.rgb, vec3(1.), view.rate.w != 0.);
         c = vec4(albedo * lighting * view.rate.y, c.a);
     }
     return c;
+}
+
+fn sample_color(in: Output) -> vec4f {
+    return modulate(in, scene_texel(in), 1.);
+}
+
+// ALPHA=0x48/0x42 adds (Cs*As)>>7 or ((0-Cs)*As)>>7 to Cd.
+// SrcAlpha on a UNORM target would clamp As to 128 before the multiply.
+// Decode uploaded alpha, truncate the texture function to bytes and form
+// the signed increment here. The attachment still clamps the final sum.
+fn gs_bytes(texel: vec4f) -> vec4f {
+    let bytes = vec4u(round(texel * 255.));
+    return vec4f(vec3f(bytes.rgb), f32((bytes.a + 1u) >> 1u));
+}
+
+fn scene_bytes(in: Output) -> vec4f {
+    return modulate(in, gs_bytes(scene_texel(in)), 255.);
+}
+
+fn blend_amount(in: Output, modulated: vec4f, subtract: bool, failed: bool) -> vec4f {
+    let source = vec4u(clamp(modulated, vec4f(0.), vec4f(255.)));
+    if (f32(source.a) * (2./255.) < in.cutoff) != failed { discard; }
+    // A negative product rounds toward minus infinity under the GS shift.
+    let bias = select(0u, 127u, subtract);
+    let amount = (source.rgb * source.a + vec3u(bias)) >> vec3u(7u);
+    return vec4f(vec3f(amount) / 255., f32(source.a) / 128.);
+}
+
+@fragment fn add(in: Output) -> @location(0) vec4f {
+    return blend_amount(in, scene_bytes(in), false, false);
+}
+
+@fragment fn rgb_add(in: Output) -> @location(0) vec4f {
+    return blend_amount(in, scene_bytes(in), false, true);
+}
+
+@fragment fn subtract(in: Output) -> @location(0) vec4f {
+    return blend_amount(in, scene_bytes(in), true, false);
+}
+
+@fragment fn ui_add(in: Output) -> @location(0) vec4f {
+    return blend_amount(in, gs_bytes(ui_texel(in)) * in.color, false, false);
+}
+
+@fragment fn ui_subtract(in: Output) -> @location(0) vec4f {
+    return blend_amount(in, gs_bytes(ui_texel(in)) * in.color, true, false);
 }
 
 @fragment fn main(in: Output) -> @location(0) vec4<f32> {

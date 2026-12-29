@@ -436,3 +436,86 @@ fn kurenai_disc_water_and_monzen() -> Result<()> {
     assert_eq!(calls, 4 + 4 * 224 + repairs + 1);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a graphics adapter"]
+fn kurenai_delta_blends_use_the_full_alpha_byte() -> Result<()> {
+    use glam::Vec4;
+    use tenchu_kurenai::particles::render::{Blend, Primitive, Vertex};
+
+    let mut gpu = pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .unwrap();
+        Gpu::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+    })?;
+    let texture = gpu.upload(&[
+        Image {
+            size: [1; 2],
+            rgba: vec![48, 63, 224, 255],
+        },
+        Image {
+            size: [1; 2],
+            rgba: vec![9, 13, 17, 128],
+        },
+    ]);
+    let mut mesh = Mesh::default();
+    mesh.rect(
+        [0., 0., 512., 224.],
+        [31. / 255., 32. / 255., 33. / 255., 1.],
+    );
+    for (i, (image, blend, color)) in [
+        (0, Blend::Alpha, [120, 66, 255, 128]),
+        (0, Blend::Add, [59, 64, 240, 255]),
+        (texture, Blend::Add, [128, 128, 255, 255]),
+        (texture + 1, Blend::Subtract, [128, 128, 128, 255]),
+        (0, Blend::Subtract, [9, 13, 17, 228]),
+        (texture, Blend::Add, [255, 255, 255, 64]),
+        (texture + 1, Blend::Add, [128, 128, 128, 255]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let x = i as f32 * 64.;
+        let corners = [[x, 0.], [x + 64., 0.], [x, 224.], [x + 64., 224.]].map(|[x, y]| Vertex {
+            position: Vec4::new(1792. + x, 1936. + y, 115000000., 1.),
+            uv: [0.; 2],
+            color,
+        });
+        mesh.effect(
+            Page {
+                image,
+                ..Page::SOLID
+            },
+            blend,
+            Primitive::Quad(corners),
+        );
+    }
+    let image = gpu.capture_target([32, 8]);
+    mesh.upload(&gpu);
+    gpu.draw(
+        &image,
+        &gpu::SCREEN,
+        [0., 0., 32., 8.],
+        true,
+        |gpu, pass| {
+            mesh.bind(pass);
+            gpu.batch(pass, &mesh, 0..mesh.batches.len());
+        },
+    );
+    let rgba = crate::capture::read_pixels(&gpu.device, &gpu.queue, &image)?;
+    let pixel = |i: usize| &rgba[16 * i + 8..16 * i + 12];
+    assert_eq!(pixel(0), [120, 66, 255, 255]);
+    assert_eq!(pixel(1), [148, 159, 255, 255]);
+    assert_eq!(pixel(2), [126, 157, 255, 255]);
+    // Alpha 64 modulated by 255 truncates to 127. The negative
+    // product then rounds down, including when it is between -1 and 0.
+    assert_eq!(pixel(3), [22, 19, 16, 255]);
+    assert_eq!(pixel(4), [14, 8, 2, 255]);
+    // Clamp the modulated source blue to 255 before halving it.
+    assert_eq!(pixel(5), [78, 94, 160, 255]);
+    assert_eq!(pixel(6), [39, 44, 49, 255]);
+    assert_eq!(pixel(7), [31, 32, 33, 255]);
+    Ok(())
+}

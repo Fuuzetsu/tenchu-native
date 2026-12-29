@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Corrected overly bright flashes during Kurenai clashes and the
+  strength of additive and subtractive effects.
+
 - Fixed a guard in Kurenai taking the wrong amount of damage and
   losing track of the attacker after eating poisoned rice.
 

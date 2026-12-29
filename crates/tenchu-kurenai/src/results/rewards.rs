@@ -12,6 +12,8 @@ pub struct Rewards {
     pub groups: [Vec<Reward>; 4],
     pub shown: [usize; 4],
     pub group: usize,
+    pub(super) draw_group: usize,
+    pub(super) draw_shown: [usize; 4],
     pub panel_offset: [f32; 4],
     pub leaves: Vec<Leaf>,
     banner_delay: u8,
@@ -67,6 +69,8 @@ impl Rewards {
             self.reveal_delay -= 1;
             spawn = self.reveal_delay == 0;
         }
+        self.draw_group = self.group;
+        self.draw_shown = self.shown;
         if self.reveal_delay == 0 {
             if self.group == 3 {
                 self.shown[3] = self.groups[3].len();

@@ -3,10 +3,12 @@ mod definitions;
 mod items;
 pub use items::{ItemGraphics, ItemSprite};
 mod players;
+mod results;
 use super::{Assets, player::Hero, ui};
 use crate::{ReadAt, Result, darkness::float, i16_le, pixels::Image, u16_le, u32_le};
 pub use definitions::{Definition, MissionGraphics, OptionGraphics};
 pub use players::PlayerGraphics;
+pub use results::{Label, ResultGraphics};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Screen {
@@ -42,6 +44,7 @@ pub struct Art {
     pub players: Option<Box<PlayerGraphics>>,
     pub options: Box<OptionGraphics>,
     pub items: Box<ItemGraphics>,
+    pub results: Box<ResultGraphics>,
     pub missions: Box<MissionGraphics>,
     pub title: [Sprite; 13],
     pub glyphs: [Sprite; 5],
@@ -60,6 +63,27 @@ impl Art {
         self.extra[index]
     }
 
+    fn read_page(&mut self, file: &impl ReadAt, row: &[u8], mode: u32) -> Result<()> {
+        let offset = u32_le(row, 0)?;
+        let size = u32_le(row, 4)?;
+        let bytes = file.read(u64::from(offset), size as usize)?;
+        let index = self.pages.len();
+        let page = u16_le(&bytes, 24)? as usize;
+        if u32_le(row, 12)? as i32 == -2 {
+            self.extra.push(index);
+            if let Some(slot) = self.mapping.get_mut(page) {
+                *slot = Some(index);
+            }
+        } else {
+            *self
+                .mapping
+                .get_mut(page)
+                .ok_or("Kurenai menu page out of range")? = Some(index);
+        }
+        self.pages.push(ui::texture(&bytes, mode)?);
+        Ok(())
+    }
+
     fn read(&mut self, assets: &Assets<impl ReadAt>, archive: &str, addr: usize) -> Result<()> {
         let entry = assets.disc.find(archive)?;
         let file = assets.disc.file(&entry);
@@ -68,24 +92,7 @@ impl Art {
             if mode == u32::MAX {
                 return Ok(());
             }
-            let offset = u32_le(row, 0)?;
-            let size = u32_le(row, 4)?;
-            let bytes = file.read(u64::from(offset), size as usize)?;
-            let index = self.pages.len();
-            if u32_le(row, 12)? as i32 == -2 {
-                self.extra.push(index);
-                let page = u16_le(&bytes, 24)? as usize;
-                if let Some(slot) = self.mapping.get_mut(page) {
-                    *slot = Some(index);
-                }
-            } else {
-                let page = u16_le(&bytes, 24)? as usize;
-                *self
-                    .mapping
-                    .get_mut(page)
-                    .ok_or("Kurenai menu page out of range")? = Some(index);
-            }
-            self.pages.push(ui::texture(&bytes, mode)?);
+            self.read_page(&file, row, mode)?;
         }
         Err("Unterminated Kurenai menu texture directory".into())
     }
@@ -115,6 +122,7 @@ impl<S: ReadAt> Assets<S> {
             players: None,
             options: Box::new(self.option_graphics()?),
             items: Box::new(self.item_graphics()?),
+            results: Box::new(self.result_graphics()?),
             missions: Box::new(self.mission_graphics()?),
             title: self.menu_sprites(0x2c35d0)?,
             glyphs: self.menu_sprites(0x2c36b0)?,
@@ -159,6 +167,10 @@ impl<S: ReadAt> Assets<S> {
                 }
             }
             Screen::Abilities { hero, id } if id < 15 => {
+                // The common button sheet survives the switch out of the ranking scene.
+                let file = self.disc.find(RESULTS)?;
+                let row = self.table(0x2b71f0 + 4 * 16, 16)?;
+                art.read_page(&self.disc.file(&file), row, u32_le(row, 8)?)?;
                 // Extra pages from the initial scene remain resident as
                 // individual explanations are loaded over it.
                 art.read(self, RESULTS, self.pointer(0x2b7c90 + hero as usize * 4)?)?;

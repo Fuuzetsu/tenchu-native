@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai results UI (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/menu/result_{sprite,text,text_data,
+font,font_data,buttons,arrows,kaiden,monzen,normal,letters,rank_draw,
+item_data,item_draw,item_sprites}.c, ability_{background,explanation,
+mist,numbers,results_control,results_draw,sprite_data}.c,
+src/graphics/sprite_offset.c and src/particle/momiji{,_draw}.c. Resolve
+the sprite sheets, glyphs, labels and item artwork from SLPS-25384 and
+ARC/{GTEX,RESULTS}.BIN. The score summary, scrolling detail, rank,
+item awards and ability pages use portable screen quads. The slanted
+text wipe clips the corners on the CPU. Character and stage geometry
+for the highest and lowest ranks, framebuffer feedback and per-pixel
+GS destination-alpha tests remain outside this pass.
+
 ## Kurenai stage actor and flame hits (2026-12-29)
 
 The episode 16 informant, moving flame and canal tasks follow

@@ -22,6 +22,8 @@ pub struct Abilities {
     pub explaining: bool,
     pub explanation_x: f32,
     pub background_scroll: f32,
+    pub(super) mist: [f32; 2],
+    pub(super) art_id: u8,
     kind: usize,
     timer: i16,
     voice_delay: i16,
@@ -49,6 +51,10 @@ impl Abilities {
             }
         }
         gained
+    }
+
+    pub(super) fn visible(&self) -> bool {
+        (1..22).contains(&self.step)
     }
 
     pub fn showing_points(&self) -> bool {
@@ -131,8 +137,8 @@ impl Results {
                     break;
                 }
                 10 if self.fade.finished() => {
-                    self.events
-                        .push(Event::LoadAbility(data.ability[a.current.unwrap()] + 2));
+                    a.art_id = data.ability[a.current.unwrap()] + 2;
+                    self.events.push(Event::LoadAbility(a.art_id));
                     a.step = 11;
                     break;
                 }
@@ -193,6 +199,12 @@ impl Results {
             a.voice_delay = -1;
         }
         a.explanation_x = (a.explanation_x - 0.75).max(0.);
+        for (v, speed) in a.mist.iter_mut().zip([0.05, 0.12]) {
+            *v -= speed;
+            if *v < 0. {
+                *v += 256.;
+            }
+        }
         a.background_scroll += 0.5;
         if a.background_scroll > 512. {
             a.background_scroll -= 512.;

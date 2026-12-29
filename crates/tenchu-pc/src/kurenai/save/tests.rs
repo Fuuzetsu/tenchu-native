@@ -225,6 +225,21 @@ fn kurenai_disc_item_choice_uses_buffered_diagonals_and_a_copy_of_stock() {
     assert!(calls >= 48 + 2 * 76);
 }
 
+fn assert_quads(
+    r: &tenchu_kurenai::results::Results,
+    art: &tenchu_assets::kurenai::menu::Art,
+) -> usize {
+    use tenchu_assets::kurenai::ui::SOLID;
+    let quads = r.draw(art);
+    assert!(
+        !quads
+            .iter()
+            .any(|q| (q.page != SOLID && q.page >= art.pages.len())
+                || q.xy.iter().chain(&q.uv).flatten().any(|v| !v.is_finite()))
+    );
+    quads.len()
+}
+
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_kaiden_rewards_use_the_presentation_stream_and_commit_in_order() {
@@ -256,6 +271,7 @@ fn kurenai_disc_kaiden_rewards_use_the_presentation_stream_and_commit_in_order()
     assert_eq!(r.score.rank(), 4);
     assert_eq!(r.score.time, [0, 59, 9]);
     let mut calls = 0;
+    let mut art = assets.menu_art(r.screen(0)).unwrap();
     let mut p = Port::default();
     for i in 0..=49 {
         p.digital.pressed = if matches!(i, 5 | 7) { CIRCLE } else { 0 };
@@ -269,6 +285,7 @@ fn kurenai_disc_kaiden_rewards_use_the_presentation_stream_and_commit_in_order()
             None
         );
         if i == 6 {
+            assert!(assert_quads(&r, &art) > 75);
             assert_eq!(r.panel.camera.unwrap().fov, 50.);
             assert_eq!(r.panel.arrows, 0x25);
             assert!(r.panel.detail);
@@ -301,6 +318,13 @@ fn kurenai_disc_kaiden_rewards_use_the_presentation_stream_and_commit_in_order()
             0
         };
         r.tick(&mut save, &t, &p, &mut || 7).unwrap();
+        if art.screen != r.screen(0) {
+            art = assets.menu_art(r.screen(0)).unwrap();
+        }
+        let size = assert_quads(&r, &art);
+        if r.abilities.explaining {
+            assert!(size >= 10);
+        }
         for event in &r.events {
             if let Event::AbilityVoice(id) = event {
                 voices.push(*id);
@@ -373,6 +397,8 @@ fn kurenai_disc_result_panels_and_replay_records() {
             }
         }
         assert!(r.panel.awaiting_input());
+        let mut art = assets.menu_art(r.screen(0)).unwrap();
+        assert!(assert_quads(&r, &art) > 36);
         if rank == 0 {
             assert_eq!(r.panel.effects.len(), 9);
             assert_eq!(r.panel.effects[8].flare, 1.);
@@ -386,6 +412,7 @@ fn kurenai_disc_result_panels_and_replay_records() {
         assert_eq!(r.panel.scroll_y, -(r.panel.row_count - 4) * 32);
         assert_eq!(r.panel.arrows, 0x49);
         let mut leaves = false;
+        let mut drawn = false;
         port.menu_repeat = 0;
         for _ in 0..600 {
             port.digital.pressed =
@@ -397,12 +424,22 @@ fn kurenai_disc_result_panels_and_replay_records() {
                 };
             r.tick(&mut save, &t, &port, &mut || 7).unwrap();
             leaves |= r.rewards.leaves.len() == 60;
+            if art.screen != r.screen(0) {
+                art = assets.menu_art(r.screen(0)).unwrap();
+            }
+            let size = assert_quads(&r, &art);
+            if r.rewards.active && r.rewards.leaves.iter().any(|l| l.visible) {
+                drawn |= size > 8;
+            }
+            if r.phase() == Phase::Destination {
+                assert!(size > 60);
+            }
             if r.phase() == Phase::Destination {
                 break;
             }
         }
         assert_eq!(r.phase(), Phase::Destination);
-        assert!(leaves);
+        assert!(leaves && drawn);
         assert!(r.rewards.groups[3].is_empty());
         assert_eq!(save.game.missions[0].rank[1][2][2], rank as i8);
         assert_eq!(save.game.missions[1].available, -1);

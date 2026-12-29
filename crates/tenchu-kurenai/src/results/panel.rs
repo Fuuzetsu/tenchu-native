@@ -16,6 +16,7 @@ pub struct Panel {
     pub scroll_y: i16,
     pub slide_x: i16,
     pub arrows: u16,
+    pub(super) arrow_angle: f32,
     pub title_x: f32,
     pub title_flags: u8,
     pub camera: Option<CameraFrame>,
@@ -61,6 +62,10 @@ impl Panel {
             banner_x: -512.,
             ..Self::default()
         }
+    }
+
+    pub(super) fn visible(&self) -> bool {
+        self.active && (100..300).contains(&self.step)
     }
 
     pub fn awaiting_input(&self) -> bool {
@@ -323,6 +328,10 @@ impl Results {
             }
         }
         p.animate_title(&mut self.events);
+        p.arrow_angle += 0.05235988;
+        if p.arrow_angle >= std::f32::consts::TAU {
+            p.arrow_angle -= std::f32::consts::TAU;
+        }
     }
 
     pub(super) fn tick_panel(

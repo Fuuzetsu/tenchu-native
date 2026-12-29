@@ -161,6 +161,120 @@ fn kurenai_disc_player_throws() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_victim_banks() {
+    use tenchu_kurenai::{items::Rack, mission::ActorResponse, world::World};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut stage = assets.stage(0).unwrap();
+    stage.start.yaw = 0.;
+    // The episode 3 cast lacks bank 70 and episode 1 lacks 71 without
+    // the second hero. Use the same flat throw site for both casts.
+    for (episode, guard) in [(3, 15), (1, 22)] {
+        let mut w = World::load(
+            &assets,
+            Hero::for_episode(episode).unwrap(),
+            0,
+            Mission::new(episode.into(), 1),
+            0,
+            &Rack::from_save([-1; 100]),
+        )
+        .unwrap();
+        w.enable_coop(&assets, 0).unwrap();
+        for second in [true, false] {
+            let lead = &mut w.data;
+            let peer = &mut w.partner.as_mut().unwrap().data;
+            let (owner, other) = if second { (peer, lead) } else { (lead, peer) };
+            owner.rates.level[1].offset_reversal = 0.;
+            owner.rates.level[1].offset_escape = 0.;
+            other.rates.level[1].offset_escape = 0.;
+            let hero = owner.definition.hero;
+            let (mut p, mut m, mut roster) =
+                attacking_guard(&assets, &stage, owner, guard, 1, -60.);
+            m.master.precaution = 17;
+            m.pending_precaution = 17;
+            m.enemy_control = 1;
+            roster
+                .get_mut(1)
+                .unwrap()
+                .unit
+                .actor
+                .update_contact(&mut m.combat, false);
+            start(owner, &stage, &mut p, &mut m, &mut roster, 0);
+            // Isolate the borrowed table from AI target selection. Change
+            // callback resources both at selection and in the middle of a clip.
+            let banks = |tick: u32| if tick & 1 == 0 { &*other } else { &*owner };
+            let end = match (hero, guard) {
+                (Hero::Rin, 15) => 225,
+                (Hero::Rin, _) => 212,
+                (Hero::Ayame, 15) => 271,
+                (Hero::Ayame, _) => 258,
+            };
+            for tick in 0..=end {
+                if tick > 0 {
+                    m.combat.contacts(0);
+                    m.hit_events.clear();
+                    p.tick(
+                        owner,
+                        &stage,
+                        &Port::default(),
+                        Control::default(),
+                        &mut m,
+                        &mut || 0,
+                    )
+                    .unwrap();
+                    roster.apply_responses(owner, &mut m, 0).unwrap();
+                }
+                roster
+                    .tick_enemy(1, banks(tick), &stage, &mut p, &mut m, &mut || 0)
+                    .unwrap();
+                let unit = &roster.get(1).unwrap().unit;
+                let clip = unit.selected_motion;
+                if tick == 0 {
+                    let expected = if hero == Hero::Rin {
+                        (70, 4, 23)
+                    } else {
+                        (71, 21, 5)
+                    };
+                    assert_eq!((clip.resource, clip.id, clip.sole), expected);
+                } else if tick == 141 && hero == Hero::Ayame {
+                    assert_eq!((clip.resource, clip.id, clip.sole), (71, 22, 5));
+                }
+                assert_eq!(p.actor.action == 1 && unit.actor.action == 1, tick == end);
+            }
+            let body = &mut roster.get_mut(1).unwrap().unit;
+            body.actor.life = 0.;
+            m.apply_response(
+                &mut body.actor,
+                &mut body.model,
+                ActorResponse::Carry {
+                    source: p.actor.id,
+                    definition: p.actor.definition,
+                },
+            );
+            p.actor.change_action(0x40);
+            for tick in 0..=64 {
+                if tick == 8 {
+                    p.actor.change_action(1);
+                }
+                roster
+                    .tick_enemy(1, banks(tick), &stage, &mut p, &mut m, &mut || 0)
+                    .unwrap();
+                let unit = &roster.get(1).unwrap().unit;
+                let motion = if tick < 8 { 212 } else { 214 };
+                assert_eq!(
+                    unit.selected_motion,
+                    owner.definition.motion(motion, false).unwrap()
+                );
+                if tick == 64 {
+                    assert_eq!((unit.actor.action, unit.actor.step), (0x41, 6));
+                }
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_grab_combo() {
     use tenchu_kurenai::input::SQUARE;
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();

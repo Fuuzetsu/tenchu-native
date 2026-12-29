@@ -11,6 +11,7 @@ use glam::Vec3;
 use std::{
     collections::{BTreeMap, btree_map::Entry},
     f32::consts::{FRAC_PI_4, TAU},
+    sync::Arc,
 };
 use tenchu_assets::{
     ReadAt, Result,
@@ -78,15 +79,22 @@ pub struct Resources {
     disguises: [[u16; 4]; 41],
     pub(crate) rigs: BTreeMap<u16, Rig>,
     pub(crate) characters: BTreeMap<u8, Definition>,
-    banks: BTreeMap<u16, Bank>,
+    banks: BTreeMap<u16, Arc<Bank>>,
 }
 
 impl Resources {
     pub fn load(assets: &Assets<impl ReadAt>, hero: Hero) -> Result<Self> {
+        Self::with_banks(assets, hero, BTreeMap::new())
+    }
+
+    fn with_banks(
+        assets: &Assets<impl ReadAt>,
+        hero: Hero,
+        mut banks: BTreeMap<u16, Arc<Bank>>,
+    ) -> Result<Self> {
         let definition = assets.player(hero)?;
         let tables = assets.input_tables()?;
         let disguises = assets.disguises()?;
-        let mut banks = BTreeMap::new();
         for entry in definition.all_motions() {
             let bank = Self::load_bank(assets, &mut banks, entry)?;
             if bank.clip(entry.id).is_none() {
@@ -151,16 +159,16 @@ impl Resources {
 
     fn load_bank<'a>(
         assets: &Assets<impl ReadAt>,
-        banks: &'a mut BTreeMap<u16, Bank>,
+        banks: &'a mut BTreeMap<u16, Arc<Bank>>,
         motion: &Motion,
     ) -> Result<&'a Bank> {
         Ok(match banks.entry(motion.resource) {
             Entry::Occupied(slot) => slot.into_mut(),
-            Entry::Vacant(slot) => slot.insert(
+            Entry::Vacant(slot) => slot.insert(Arc::new(
                 assets
                     .motions(motion.resource)?
                     .ok_or("Missing Kurenai motion bank")?,
-            ),
+            )),
         })
     }
 
@@ -173,17 +181,41 @@ impl Resources {
             .map(|row| row.selector)
             .chain(companion)
         {
-            if let Entry::Vacant(slot) = self.characters.entry(selector) {
-                let def = assets.character(u16::from(selector))?;
-                Self::load_rig(assets, &mut self.rigs, def.model)?;
-                for entry in def.motions.iter().flatten() {
-                    Self::load_bank(assets, &mut self.banks, entry)?;
-                    Self::load_rig(assets, &mut self.rigs, entry.sole)?;
-                }
-                slot.insert(def);
-            }
+            self.load_character(assets, selector)?;
         }
         Ok(())
+    }
+
+    fn load_character(&mut self, assets: &Assets<impl ReadAt>, selector: u8) -> Result<()> {
+        if let Entry::Vacant(slot) = self.characters.entry(selector) {
+            let def = assets.character(u16::from(selector))?;
+            Self::load_rig(assets, &mut self.rigs, def.model)?;
+            for entry in def.motions.iter().flatten() {
+                Self::load_bank(assets, &mut self.banks, entry)?;
+                Self::load_rig(assets, &mut self.rigs, entry.sole)?;
+            }
+            slot.insert(def);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn load_partner(
+        &mut self,
+        assets: &Assets<impl ReadAt>,
+        layout: &Layout,
+    ) -> Result<Self> {
+        let hero = self.definition.hero.other();
+        let mut partner = Self::with_banks(assets, hero, self.banks.clone())?;
+        partner.load_enemies(assets, layout)?;
+        // Victims can still be playing the initiator's animation after the
+        // pair is released. Both views of the roster need both hero tables
+        // and Semimaru, even when AI has already chosen a different target.
+        partner.load_character(assets, self.definition.hero as u8)?;
+        partner.load_character(assets, 49)?;
+        self.banks.clone_from(&partner.banks);
+        self.load_character(assets, hero as u8)?;
+        self.load_character(assets, 49)?;
+        Ok(partner)
     }
 
     pub(crate) fn character(&self, c: &Character) -> &Definition {
@@ -210,9 +242,10 @@ impl Resources {
     }
 
     pub(crate) fn resolve(&self, entry: Motion) -> Result<&Clip> {
-        self.banks[&entry.resource]
-            .clip(entry.id)
-            .ok_or("Missing Kurenai motion".into())
+        self.banks
+            .get(&entry.resource)
+            .and_then(|bank| bank.clip(entry.id))
+            .ok_or_else(|| format!("Missing Kurenai motion {entry:?}"))
     }
 }
 

@@ -168,9 +168,8 @@ impl World {
         if self.partner.is_some() || self.phase() != Phase::Player {
             return Err("Kurenai co-op needs a fresh mission".into());
         }
-        let hero = self.data.definition.hero.other();
-        let mut data = Resources::load(assets, hero)?;
-        data.load_enemies(assets, &self.roster.layout)?;
+        let data = self.data.load_partner(assets, &self.roster.layout)?;
+        let hero = data.definition.hero;
         let mut player = Player::new(
             &data,
             alongside(&self.stage, &self.player, data.definition.radius),

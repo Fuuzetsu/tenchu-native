@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op, enemies can finish a borrowed animation after
+  switching targets. Both heroes now share the loaded motion data.
+
 - Kurenai updates looping item sounds before movement. F1 sound
   markers identify the channel, effect and playing voice.
 

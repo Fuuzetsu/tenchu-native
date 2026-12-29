@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai borrowed co-op animation tables (2026-12-30)
+
+The supplied tenchu-kurenai-decomp 8ba3a03 src/character/
+{motion_control,pl00_offset_victim,pl01_offset_victim,player_carry_corpse}.c
+select sequence, clip and sole from the initiator's targetMotions. A
+released corpse can keep motion 214 through enemyDeadLoop. The native
+two-player extension shares immutable banks, with each hero's base table
+and Semimaru available to the same roster. JP episode 3 lacks bank 70
+without Rin and episode 1 lacks bank 71 without Ayame. Direct throw tests
+alternate callback resources, checking each hero's clip and sole, normal
+recovery and the carried victim through step 6. Both cameras skin the
+resulting pose from the shared display archive.
+
 ## Kurenai item loop timing and sound inspection (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/item/{loop_sound,bee_setup,

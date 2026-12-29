@@ -4,6 +4,8 @@ mod hook;
 mod incense;
 pub use hook::{Anchor, Rope};
 mod attachment;
+mod bees;
+pub use bees::{Bee, Swarm};
 mod bombs;
 mod caltrops;
 mod fireworks;
@@ -34,6 +36,8 @@ const FIRST_ITEM: usize = 0x1000000;
 const CAPACITY: usize = 128;
 
 pub struct Manager {
+    pub swarms: Vec<Swarm>,
+    hive_active: bool,
     pub items: Vec<Item>,
     pub eye: Vec3,
     rice: lures::Rice,
@@ -56,6 +60,8 @@ impl Default for Manager {
     fn default() -> Self {
         Self {
             items: Vec::new(),
+            swarms: Vec::new(),
+            hive_active: false,
             eye: Vec3::ZERO,
             rice: Default::default(),
             incense: [None; 8],
@@ -234,6 +240,9 @@ struct Update<'a> {
     total_count: u32,
     eye: Vec3,
     cutscene: bool,
+    model_loading: bool,
+    swarms: &'a mut Vec<Swarm>,
+    hive_active: &'a mut bool,
     incense_change: Option<bool>,
     fireworks_frames: &'a mut i16,
     fireworks_source: &'a mut Vec3,
@@ -372,7 +381,7 @@ impl Item {
             State::Stay if self.code == 0x2736 => self.mouse(ctx),
             State::Stay if self.code == 0x2745 => self.fireworks(ctx),
             State::Stay if self.code == 0x271f => self.claymore(ctx),
-            State::Stay if matches!(self.code, 0x2719 | 0x2737) => self.lure_stay(ctx),
+            State::Stay if matches!(self.code, 0x2719 | 0x271c | 0x2737) => self.lure_stay(ctx),
             State::Stay if self.code == 0x274b => self.bone_stay(ctx),
             State::Stay if self.code != 0x2735 => self.bottle_stay(ctx),
             State::Water
@@ -521,6 +530,12 @@ impl Mission {
         timer: &mut impl FnMut() -> u16,
     ) {
         let manager = &mut self.items;
+        manager.tick_swarms(
+            &mut self.combat,
+            &mut self.hit_events,
+            &mut self.random,
+            timer,
+        );
         for delay in &mut manager.sound_delay {
             if *delay > 0 {
                 *delay -= 1;
@@ -607,6 +622,9 @@ impl Mission {
             {
                 item.state = State::Kill;
                 item.body.flags |= 0x200008;
+                if item.code == 0x271c {
+                    manager.hive_active = false;
+                }
                 if item.code == 0x2736 {
                     item.body.flags |= 0x10000;
                 }
@@ -622,6 +640,9 @@ impl Mission {
             } else {
                 let mut ctx = Update {
                     incense_change: None,
+                    model_loading: manager.model_loading,
+                    swarms: &mut manager.swarms,
+                    hive_active: &mut manager.hive_active,
                     stage,
                     total_count: self.total_count,
                     eye: manager.eye,

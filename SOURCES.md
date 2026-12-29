@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai beehives (2026-12-29)
+
+Read-only tenchu-kurenai-decomp 8ba3a03, include/beehive.h, src/item/
+{beehive,beehive_move,bee_setup,bee_house,bee,bee_flight,delete}.c and
+src/character/{near_target,item_use_throw_types}.c. Run separate swarm
+tasks at priority 9150 before the item list. Four children share a
+1200-tick timer, but the decrement precedes collision registration and
+only 1199 attacking ticks occur. Retain the reversed fourth child sway,
+ordered player-first target search, fade patterns, and the global latch
+cleared by deletion of any hive. The isolated two-throw fixtures use a
+placed living target and Timer 0 COUNT of zero.
+
 ## Kurenai firecrackers and incense (2026-12-29)
 
 Read-only tenchu-kurenai-decomp 8ba3a03, src/item/{firecracker,

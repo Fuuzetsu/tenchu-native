@@ -145,13 +145,15 @@ impl Item {
         if self.step == 0 {
             self.bounce_count += 1;
             if self.bounce_count > if self.code == 0x2737 { 2 } else { 4 } {
-                if self.code == 0x2737 {
+                self.step = 2;
+                if self.code == 0x271c {
+                    self.settle_hive(ctx);
+                } else if self.code == 0x2737 {
                     self.frames = 20;
                 } else {
                     self.draw = Draw::None;
                     self.drop_set(ctx);
                 }
-                self.step = 2;
                 self.visible = true;
                 return;
             }
@@ -166,6 +168,8 @@ impl Item {
                 self.rice_contact(ctx);
             }
             self.move_horizontal(ctx, false);
+        } else if self.code == 0x271c {
+            self.hive(ctx);
         } else if self.code == 0x2737 {
             self.incense(ctx);
         } else {

@@ -298,6 +298,29 @@ fn enemy_contacts(
 mod tests {
     use super::*;
 
+    #[test]
+    fn near_target_keeps_player_on_tie_and_excludes_dead_and_special_actors() {
+        use glam::Vec3;
+        let make = |id, definition, life, x| Opponent {
+            id,
+            definition,
+            life,
+            category: 100,
+            stage_position: Vec3::X * x,
+            ..Default::default()
+        };
+        let mut combat = Combat::default();
+        combat.players[0] = Some(make(2, 1, 15., 50.));
+        combat.targets.extend([
+            make(3, 0x33, 100., 10.),
+            make(4, 1, 0.99, 20.),
+            make(5, 1, 1., -50.),
+        ]);
+        assert!(combat.near_target(Vec3::ZERO, 2500.).is_none());
+        assert_eq!(combat.near_target(Vec3::ZERO, 2501.).unwrap().id, 2);
+        assert_eq!(combat.near_target(Vec3::NEG_X, 2500.).unwrap().id, 5);
+    }
+
     fn actor(id: usize, z: f32) -> Opponent {
         let position = glam::Vec3::Z * z;
         Opponent {

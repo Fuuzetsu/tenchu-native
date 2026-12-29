@@ -586,6 +586,8 @@ impl Player {
             mission.combat.poses.insert(
                 self.actor.id,
                 crate::combat::Pose {
+                    height: self.actor.height,
+                    body_bottom: data.definition.bottom,
                     translation: self.model.translation,
                     bones: std::array::from_fn(|i| self.model.bone(i)),
                 },

@@ -322,3 +322,108 @@ fn kurenai_disc_incense_firecrackers() {
         });
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_hive() {
+    fixture(|stage, data, mut player, control| {
+        let mut m = Mission::new(0, 1);
+        let mut port = Port::default();
+        player.actor.inventory.add(0x271c, 2);
+        m.register_player(&mut player.actor);
+        let mut opened = None;
+        let mut swarm = None;
+        let mut first = None;
+        let mut hits = 0;
+        let mut end = None;
+        let mut draws = 0;
+        let mut sample = None;
+        for tick in 0..1600 {
+            m.combat.contacts(0);
+            m.hit_events.clear();
+            port.update(Pad {
+                buttons: if matches!(tick, 0 | 155) { TRIANGLE } else { 0 },
+                ..Default::default()
+            });
+            player
+                .tick(data, stage, &port, control, &mut m, &mut || 0)
+                .unwrap();
+            m.tick_items(stage, data, &mut player, &mut || {
+                draws += 1;
+                0
+            });
+            if m.items.items.iter().any(|i| i.hive_open()) {
+                opened.get_or_insert(tick);
+            }
+            if let Some(hive) = m.items.swarms.first() {
+                if swarm.is_none() {
+                    swarm = Some(tick);
+                    let p = hive.origin + Vec3::X * 60.;
+                    m.combat.targets.push(tenchu_kurenai::combat::Opponent {
+                        id: 88,
+                        category: 100,
+                        position: p,
+                        stage_position: p,
+                        life: 50.,
+                        ..Default::default()
+                    });
+                    let pose = m.combat.poses.entry(88).or_default();
+                    pose.translation = p;
+                    pose.height = -160.;
+                    pose.body_bottom = 150.;
+                }
+                assert_eq!(m.items.swarms.len(), 1);
+                let mut active = vec![];
+                for (i, b) in hive.bees.iter().enumerate() {
+                    assert!(b.position.is_finite());
+                    if let Some(o) = m.combat.object(Some(b.id))
+                        && let Hit::Sphere {
+                            center,
+                            radius: 10.,
+                        } = o.strike.hits[0]
+                    {
+                        assert_eq!(center, b.position);
+                        assert_eq!(o.strike.flags, 0x22413);
+                        assert_eq!(o.strike.damage, 10.);
+                        active.push(i);
+                    }
+                }
+                if !active.is_empty() {
+                    assert_eq!(hive.target, Some(88));
+                    assert_eq!(active, [(hits + 2) % 4]);
+                    if first.is_none() {
+                        first = Some(tick);
+                    }
+                    if hits == 18 {
+                        sample = Some((
+                            hive.bees[0].position - hive.origin,
+                            hive.bees[3].position - hive.origin,
+                        ));
+                    }
+                    hits += 1;
+                }
+            } else if swarm.is_some() {
+                end = Some(tick);
+                break;
+            }
+        }
+        let ready = if data.definition.hero == Hero::Rin {
+            93
+        } else {
+            95
+        };
+        assert_eq!(opened, Some(ready));
+        assert_eq!(swarm, Some(ready + 10));
+        assert_eq!(first, Some(ready + 15));
+        assert_eq!(hits, 1199);
+        assert_eq!(end, Some(ready + 1301));
+        assert_eq!(draws, 216);
+        let (a, b) = sample.unwrap();
+        assert!((a - Vec3::new(93.278564, 7.027954, -47.39795)).length() < 0.002);
+        assert!((b - Vec3::new(101.01538, 7.027954, -64.7749)).length() < 0.002);
+        assert_eq!(m.items.items.len(), 1);
+        assert_ne!(m.items.items[0].body.flags & 4, 0);
+        assert_eq!(m.combat.attack_id, 5);
+        assert!(m.combat.targets.iter().all(|o| o.category != 0x271e));
+    });
+}

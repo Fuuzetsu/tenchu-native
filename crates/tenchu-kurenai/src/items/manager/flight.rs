@@ -138,7 +138,7 @@ impl Item {
 
     fn throw_launch(&mut self, ctx: &mut Update) {
         let bomb = self.code == 0x2715;
-        let lure = matches!(self.code, 0x2719 | 0x2737);
+        let lure = matches!(self.code, 0x2719 | 0x271c | 0x2737);
         if bomb {
             self.light_fuse(ctx);
             self.step = 1;
@@ -203,6 +203,9 @@ impl Item {
             if self.code == 0x2719 || self.mode == 10 {
                 self.start_rice(ctx, false);
             } else {
+                if self.code == 0x271c {
+                    self.draw = Draw::Rolling;
+                }
                 self.bounce_speed = -4.;
             }
         } else {
@@ -280,7 +283,10 @@ impl Item {
                     self.speed *= 0.6;
                 }
                 _ => {
-                    if self.code == 0x2737 && !dropping {
+                    if self.code == 0x271c || self.code == 0x2737 && !dropping {
+                        if self.code == 0x271c {
+                            self.body.flags &= !0x200;
+                        }
                         self.speed *= 0.7;
                     } else if matches!(self.code, 0x2714 | 0x2723) {
                         self.body.flags &= !0x200;
@@ -291,7 +297,7 @@ impl Item {
                         }
                     }
                     let facing = self.body.reflect(&mut self.direction);
-                    if self.code == 0x2737 && !dropping {
+                    if self.code == 0x271c || self.code == 0x2737 && !dropping {
                         self.angles.y = facing;
                     } else if self.code == 0x2719 && !dropping {
                         self.angles.y = facing;

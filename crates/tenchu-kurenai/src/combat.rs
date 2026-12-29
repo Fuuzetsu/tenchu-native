@@ -11,6 +11,8 @@ pub mod weapon;
 
 #[derive(Default)]
 pub struct Pose {
+    pub height: f32,
+    pub body_bottom: f32,
     pub translation: Vec3,
     pub bones: [glam::Mat4; BONES],
 }
@@ -84,6 +86,21 @@ impl Opponent {
 }
 
 impl Combat {
+    pub fn near_target(&self, position: Vec3, mut range_squared: f32) -> Option<&Opponent> {
+        let mut nearest = None;
+        for o in self.players[0].iter().chain(&self.targets) {
+            if !o.human() || o.definition == 0x33 || o.life < 1. {
+                continue;
+            }
+            let d = (o.stage_position - position).length_squared();
+            if d < range_squared {
+                nearest = Some(o);
+                range_squared = d;
+            }
+        }
+        nearest
+    }
+
     pub fn target(&self, id: Option<usize>) -> Option<&Opponent> {
         let id = id?;
         self.targets.iter().find(|target| target.id == id)

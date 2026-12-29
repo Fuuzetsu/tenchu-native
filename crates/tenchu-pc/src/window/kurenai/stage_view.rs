@@ -187,6 +187,7 @@ fn kurenai_disc_stage_slices_the_mission_camera() -> tenchu_assets::Result<()> {
             .count();
         let mut view = gpu::SCREEN;
         view[..4].copy_from_slice(&aspect.clip(lens.matrix));
+        view[7..].copy_from_slice(&lens.matrix.to_cols_array_2d());
         view[5][1] = 1.;
         view[6][0] = aspect.horizontal();
         let gpu = &mut graphics.gpu;
@@ -228,5 +229,64 @@ fn kurenai_disc_stage_slices_the_mission_camera() -> tenchu_assets::Result<()> {
         }
     }
     assert_eq!(seed, world.mission.random);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a graphics adapter"]
+fn kurenai_smp_uses_gs_xyz_before_the_viewport_transform() -> tenchu_assets::Result<()> {
+    use super::super::{gpu, material_tests::quad};
+    use glam::{Mat4, Vec3, Vec4};
+
+    let mut gpu = pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .unwrap();
+        Gpu::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+    })?;
+    let mut view = gpu::SCREEN;
+    view[..4].copy_from_slice(&Mat4::IDENTITY.to_cols_array_2d());
+    view[5][1] = 1.;
+    // At three output pixels per GS pixel, x=2048.18 is just right of
+    // the first center. FTOI4 puts the edge at 2048.125 to its left.
+    let gs = Mat4::from_cols(
+        Vec4::X * 32.,
+        -Vec4::Y * 112.,
+        Vec4::ZERO,
+        Vec4::new(2080.18, 2048., 10000.04, 1.),
+    );
+    view[7..].copy_from_slice(&gs.to_cols_array_2d());
+
+    let mut mesh = Mesh::default();
+    mesh.scenery_batch(0, &quad(0., 1., [220, 0, 0]), 0x44, Vec3::ZERO, true);
+    for v in &mut mesh.vertices {
+        v.position[3] = 0.;
+    }
+    // The positive-W foreground uses the host clip matrix. Its Z
+    // lies between the original 10000.04 and the packed 10000.0.
+    mesh.scenery_batch(
+        0,
+        &quad(10000.02 / 230000000., 0., [0, 212, 0]),
+        0x44,
+        Vec3::ZERO,
+        true,
+    );
+    mesh.upload(&gpu);
+    let target = gpu.capture_target([1536, 64]);
+    gpu.draw(&target, &view, [0., 0., 1536., 64.], true, |gpu, pass| {
+        mesh.bind(pass);
+        // Submit the foreground first. GL can quantize both depths
+        // to the same value when mapping into its signed clip range.
+        // GREATER then keeps the first writer. With full depth precision
+        // the strip would replace it if Z were left unsnapped.
+        gpu.batch(pass, &mesh, 1..2);
+        gpu.batch(pass, &mesh, 0..1);
+    });
+    let bytes = crate::capture::read_pixels(&gpu.device, &gpu.queue, &target)?;
+    let at = |x: usize, y: usize| &bytes[(y * 1536 + x) * 4..][..3];
+    assert_eq!(at(767, 16), [0, 0, 0]);
+    assert_eq!(at(768, 16), [220, 0, 0]);
+    assert_eq!(at(790, 48), [0, 212, 0]);
     Ok(())
 }

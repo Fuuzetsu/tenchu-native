@@ -195,9 +195,10 @@ feeds back into the movement camera, residency or collision.
 
 Each camera uploads its own accepted indices and the new fan vertices
 after a shared pool of SMP vertices. Fans precede each strip. Ordinary
-strips truncate absolute GS XY to 12.4 in the shader before viewport
-mapping. Fans already carry the packed coordinates.
-Depth and interpolation continue to use native GPU precision. Optional
+strips use the raw view-projection matrix in VU order. Truncate absolute
+GS XYZ after the reciprocal multiply and before viewport mapping. Fans
+already carry the packed coordinates. Actors keep the separate host clip
+matrix. Rasterization and interpolation use native GPU precision. Optional
 widescreen widens the two horizontal clip extents. The episode 0 fixture
 compares stage pixels before and after VU slicing at the live mission
 camera, changes aspect and checks repeatability on return.

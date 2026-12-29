@@ -605,6 +605,7 @@ impl Graphics {
         }
         let scenery = &stage.projected.mesh;
         let [x, y, z, w] = aspect.clip(view.matrix);
+        let [gx, gy, gz, gw] = view.matrix.to_cols_array_2d();
         let post = (draw_scene && self.options.post.enabled && self.gpu.post_backend.is_some())
             .then_some((self.options.post, self.options.exposure));
         let [r, g, b] =
@@ -635,6 +636,10 @@ impl Graphics {
                 f32::from(self.options.magnification),
                 0.,
             ],
+            gx,
+            gy,
+            gz,
+            gw,
         ];
         self.frame.clear();
         if draw_scene {
@@ -979,15 +984,11 @@ mod tests {
             mesh.batches.last_mut().unwrap().mode = gpu::Mode::Opaque;
         }
         mesh.upload(&gpu);
-        let view = [
-            [1. / 256., 0., 1. / 512., 0.],
-            [0., -1. / 112., 0., 0.],
-            [0.; 4],
-            [-1., 1., 0., 1.],
-            [0.; 4],
-            [0., 1., 1., 0.],
-            [1., 0., 0., 0.],
-        ];
+        let mut view = gpu::SCREEN;
+        view[0] = [1. / 256., 0., 1. / 512., 0.];
+        view[1] = [0., -1. / 112., 0., 0.];
+        view[3] = [-1., 1., 0., 1.];
+        view[5] = [0., 1., 1., 0.];
         let target = gpu.capture_target([512, 224]);
         let effect = gpu::ScreenEffect {
             focus: [

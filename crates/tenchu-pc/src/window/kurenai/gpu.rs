@@ -159,10 +159,12 @@ pub(super) struct Focus {
     pub level: usize,
 }
 
-pub(super) type Uniforms = [[f32; 4]; 7];
+// Keep the host clip matrix first. Ordinary SMP strips additionally use
+// the four raw GS projection columns before conversion to viewport space.
+pub(super) type Uniforms = [[f32; 4]; 11];
 
 pub(super) const SCREEN: Uniforms = {
-    let mut view = [[0.; 4]; 7];
+    let mut view = [[0.; 4]; 11];
     view[6][0] = 1.;
     view
 };
@@ -324,7 +326,7 @@ impl Gpu {
             .map_err(|e| e.to_string())?;
         let camera = device.create_buffer(&w::BufferDescriptor {
             label: Some("Kurenai camera"),
-            size: 192,
+            size: size_of::<Uniforms>() as u64 + 5 * 16,
             usage: w::BufferUsages::UNIFORM | w::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });

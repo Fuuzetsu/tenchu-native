@@ -3,6 +3,7 @@ struct Camera {
     fog: vec4<f32>,
     rate: vec4<f32>,
     display: vec4<f32>,
+    gs: mat4x4<f32>,
     viewport: vec4<f32>,
     effect: vec4<f32>,
     defocus: vec4<f32>,
@@ -38,16 +39,15 @@ fn gs_position(xyzq: vec4f) -> vec4f {
         let fan = gs_position(vec4f(in.position.xyz,-in.position.w));
         return Output(fan, in.uv, in.color, in.cutoff, fan.w);
     }
-    let p = view.projection * vec4(in.position.xyz, 1.);
     if in.position.w == 0. {
-        // Background strips use FTOI4 on
-        // absolute GS coordinates. Preserve perspective STQ after snapping.
-        let scale = vec2(256. / view.display.x, -112.);
-        let screen = p.xy / p.w * scale + vec2(2048.);
-        let fixed = trunc(screen * 16.) / 16. - vec2(2048.);
-        let snapped = vec4f(fixed / scale * p.w, p.zw);
-        return Output(snapped, in.uv, in.color, in.cutoff, p.w);
+        // Background strips use absolute GS coordinates. Converting
+        // through the host clip matrix first can move a FTOI4 boundary.
+        let screen = view.gs * vec4f(in.position.xyz, 1.);
+        let q = 1. / screen.w;
+        let fixed = trunc(screen.xyz * q * 16.) / 16.;
+        return Output(gs_position(vec4f(fixed, q)), in.uv, in.color, in.cutoff, screen.w);
     }
+    let p = view.projection * vec4(in.position.xyz, 1.);
     return Output(p * in.position.w, in.uv, in.color, in.cutoff, p.w);
 }
 

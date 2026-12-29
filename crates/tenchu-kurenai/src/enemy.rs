@@ -12,6 +12,7 @@ mod activity;
 mod chase;
 mod commands;
 mod engagement;
+mod escape;
 mod evidence;
 mod initialize;
 mod investigate;
@@ -22,6 +23,7 @@ mod patrol;
 mod perception;
 mod sight;
 mod signals;
+mod tactics;
 mod talk;
 pub use talk::Talk;
 mod walking;
@@ -65,6 +67,8 @@ pub struct State {
     pub target_memory: i16,
     pub communication_move: i16,
     pub escape_state: i8,
+    pub escape_frames: u16,
+    pub escape_step: i8,
     pub hang_retreat: i8,
     pub retreat_delay: i8,
     pub special_attack_ready: i8,

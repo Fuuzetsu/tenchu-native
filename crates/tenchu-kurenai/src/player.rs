@@ -57,6 +57,7 @@ pub struct Resources {
     pub tables: InputTables,
     pub jumps: [Jump; 13],
     pub enemy_jumps: [Jump; 13],
+    pub guard_weights: Vec<Option<tenchu_assets::kurenai::character::AttackWeights>>,
     pub weapons: [Weapon; 38],
     pub rates: EnemyRates,
     pub timing: [tenchu_assets::kurenai::patrol::Timing; 3],
@@ -92,6 +93,9 @@ impl Resources {
             effects: assets.effects()?,
             jumps: assets.jumps()?,
             enemy_jumps: assets.enemy_jumps()?,
+            guard_weights: (0..53)
+                .map(|i| assets.guard_weights(i))
+                .collect::<Result<_>>()?,
             weapons: assets.weapons()?,
             rates: assets.enemy_rates()?,
             timing: [

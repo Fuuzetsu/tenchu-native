@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai combat movement and attack selection (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_think_kill.c`,
+`enemy_random_select.c`, `enemy_turn_move.c`, `enemy_move_select.c`,
+`enemy_utility_checks.c`, `enemy_boss_attack_select.c`, `enemy_escape_think.c`,
+`enemy_escape.c`, `enemy_attack_weights.c`, `bs02_run.c`,
+`include/enemy_decision.h` and `src/item/{initialize,delete}.c`. Resolve
+the guard mode weight tables and the character's separate action indices
+on the disc. Preserve failed selections, phase comparisons, danger checks
+and Timer 0 draw order. The check for kind 0x2769 currently uses the live
+item list pending its enemy projectile task and active-kind latch.
+
 ## Kurenai combat pursuit slots and evasion (2026-12-29)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_chase.c`,

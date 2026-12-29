@@ -178,11 +178,17 @@ impl Enemy {
         &mut self,
         roster: &mut Roster,
         data: &Resources,
+        stage: &crate::Stage,
         player: &Actor,
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         if !self.battle_target(roster, data, player, m, timer)? {
+            return Ok(());
+        }
+        if self.unit.actor.behavior_step == 10
+            && self.try_escape(roster, data, stage, player, m, timer)?
+        {
             return Ok(());
         }
         if self.unit.actor.flags & 0x80000000 != 0 && self.evade_aim(roster, player, m, timer)? {
@@ -196,8 +202,10 @@ impl Enemy {
             self.state.behavior_time = 50;
             c.behavior_step = 1;
         }
-        if c.behavior_step == 1
-            && c.flags & 0x80000000 != 0
+        if c.behavior_step != 1 {
+            return self.tactics(roster, data, stage, player, m, timer);
+        }
+        if c.flags & 0x80000000 != 0
             && c.target_distance < data.character(c).kill_range
             && let Some(target) = roster.actor(c.target, player)
             && (target.actor.position.y - c.stage_position.y).abs() < 220.

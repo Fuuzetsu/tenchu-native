@@ -1009,3 +1009,54 @@ fn kurenai_disc_chase_slots() {
         .unwrap();
     assert_eq!(roster.get(1).unwrap().state.target_memory, 0);
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_guard_tactics() {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    data.load_enemies(&assets, &assets.enemy_layout(0, 0).unwrap())
+        .unwrap();
+    for (range, rolls, phases, buttons, action) in [
+        (149., &[0, 0, 0][..], &[12, 60, 10][..], 0x4042, 0xc),
+        (149., &[40000, 53000, 0], &[40, 40, 35], 0x80, 0x33),
+        (500., &[0], &[0], 0, 1),
+    ] {
+        let mut p = Player::new(&data, stage.start).unwrap();
+        let mut m = Mission::new(0, 1);
+        m.register_player(&mut p.actor);
+        let mut layout = assets.enemy_layout(0, 0).unwrap();
+        layout.initial = 2;
+        layout.placements[1].position =
+            (p.actor.position + glam::Vec3::Z * range).extend(1.).into();
+        let mut roster = Roster::make(layout, &mut m, &mut || 0).unwrap();
+        for _ in 0..2 {
+            roster
+                .initialize(&data, &stage, &mut m, |_| true, &mut || 0)
+                .unwrap();
+        }
+        let guard = roster.get_mut(1).unwrap();
+        guard.state.behavior_time = 50;
+        let c = &mut guard.unit.actor;
+        c.flags |= 0x80008000;
+        c.behavior_state = 17;
+        c.behavior_step = 10;
+        c.change_action(1);
+        for (&roll, &phase) in rolls.iter().zip(phases) {
+            roster.get_mut(1).unwrap().unit.actor.target_distance = range;
+            m.random = Default::default();
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || roll)
+                .unwrap();
+            let e = roster.get(1).unwrap();
+            assert_eq!(e.unit.actor.behavior_step, phase, "{range} {roll}");
+            if phase == 60 {
+                assert_eq!(e.unit.actor.item_evasion_cooldown, 30);
+            }
+        }
+        let e = roster.get(1).unwrap();
+        assert_eq!((e.state.buttons, e.unit.actor.action), (buttons, action));
+    }
+}

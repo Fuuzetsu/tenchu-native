@@ -6,7 +6,7 @@ mod lessons;
 use crate::{
     audio::Event,
     enemy::Roster,
-    game::Request,
+    game::{Exit, Request, Screen},
     hud::Hud,
     input::{CIRCLE, CROSS, DOWN, Port, START, UP},
     mission::Mission,
@@ -226,6 +226,7 @@ impl Tutorial {
             if self.state == 0 {
                 self.offsets = [0.; 4];
                 tick.m.game.fade.start(15, 0x20000000, 0);
+                tick.m.game.screen = Screen::Leaving(Exit::TutorialSelect);
                 self.state = 3;
             }
             self.background();

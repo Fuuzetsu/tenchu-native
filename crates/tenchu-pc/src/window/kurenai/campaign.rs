@@ -544,18 +544,11 @@ impl Campaign {
         if choice == RoundChoice::Retry {
             return self.restart_round(false);
         }
-        let Process::Game(run) = &self.process else {
+        let Process::Game(run) = &mut self.process else {
             unreachable!()
         };
-        let save = std::mem::take(&mut self.round_dirty);
-        self.random = run.world.mission.random;
-        self.audio.end_world();
-        self.audio.music(Music::Stop);
-        self.process = Process::Menu(Box::new(Menu::round(run.request)));
-        if save {
-            self.offer_save(None);
-        }
-        self.load_art()
+        run.result = None;
+        run.world.leave_round()
     }
 
     fn pause_action(&mut self, action: pause::Action) -> Result<()> {
@@ -563,10 +556,10 @@ impl Campaign {
             pause::Action::Restart => Exit::Restart,
             pause::Action::ItemSelect => Exit::ItemSelect,
             pause::Action::RestartRound => return self.restart_round(true),
-            pause::Action::Title | pause::Action::TutorialSelect => return self.main_menu(),
-            pause::Action::BossSelect | pause::Action::SurvivalSelect => {
-                return self.choose_round(RoundChoice::Selector);
-            }
+            pause::Action::Title => return self.main_menu(),
+            pause::Action::TutorialSelect => Exit::TutorialSelect,
+            pause::Action::BossSelect => Exit::BossSelect,
+            pause::Action::SurvivalSelect => Exit::SurvivalSelect,
         };
         let Process::Game(run) = &mut self.process else {
             unreachable!()
@@ -582,8 +575,26 @@ impl Campaign {
         self.random = run.world.mission.random;
         self.audio.end_world();
         self.audio.music(Music::Stop);
+        let mut save = false;
         self.process = match exit {
             Exit::Restart => return self.retry(),
+            Exit::BossSelect | Exit::BossFinished | Exit::SurvivalSelect => {
+                save = std::mem::take(&mut self.round_dirty);
+                Process::Menu(Box::new(Menu::round(run.request)))
+            }
+            Exit::TutorialSelect => {
+                let tutorial = run
+                    .world
+                    .tutorial
+                    .as_ref()
+                    .ok_or("No active Kurenai tutorial")?;
+                save = tutorial.apply(&mut self.save.game);
+                Process::Menu(Box::new(if run.story_after_tutorial {
+                    Menu::missions(Request::default())
+                } else {
+                    Menu::title(true)
+                }))
+            }
             Exit::Results => {
                 let costume = run.loadout.costume(run.request.mode, &self.save);
                 let results = Results::new(
@@ -608,6 +619,8 @@ impl Campaign {
         };
         if exit == Exit::GameOver {
             self.offer_save(Some(Part::Title));
+        } else if save {
+            self.offer_save(None);
         }
         Ok(())
     }
@@ -759,20 +772,9 @@ impl Campaign {
                 m.actuate([port, second], self.save.settings.vibration);
                 flags = m.game.flags;
                 paused = m.game.paused;
-                if let Some(tutorial) = run.world.tutorial.as_ref().filter(|t| t.finished()) {
-                    let save = tutorial.apply(&mut self.save.game);
-                    self.random = m.random;
-                    self.audio.end_world();
-                    self.audio.music(Music::Stop);
-                    self.process = Process::Menu(Box::new(if run.story_after_tutorial {
-                        Menu::missions(Request::default())
-                    } else {
-                        Menu::title(true)
-                    }));
-                    if save {
-                        self.offer_save(None);
-                    }
-                } else if let Some(round) = run.world.round.as_deref() {
+                if !matches!(m.game.screen, Screen::Leaving(_))
+                    && let Some(round) = run.world.round.as_deref()
+                {
                     if round.record_ready() && run.result.is_none() {
                         let result = RoundResult::new(round, &run.world, &mut self.save)?;
                         self.round_dirty |= result.rank.is_some();
@@ -1069,16 +1071,100 @@ mod tests {
             assert_eq!(w.data.definition.hero, hero);
             assert!(w.partner.is_none());
             let mut pads = [Port::default(), Port::default()];
-            for step in 0..64 {
+            let mut request = None;
+            for step in 0..140 {
                 pads[0].digital.pressed = if step == 48 { CROSS } else { 0 };
                 c.tick(&mut pads, &mut || 7)?;
-                if c.world().is_none() {
+                let Some(w) = c.world() else {
+                    assert_eq!(request, Some(step - 66));
                     break;
+                };
+                if w.tutorial.as_ref().unwrap().finished() {
+                    assert_eq!(w.mission.game.screen, Screen::Leaving(Exit::TutorialSelect));
+                    request.get_or_insert(step);
                 }
             }
             assert_eq!(c.process.page(), Some(page));
             assert!(!file.exists());
         }
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_round_selectors_wait_for_exit_and_retire_bosses() -> Result<()> {
+        use tenchu_kurenai::results::RoundStatus;
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+        let mut c = Campaign::open(assets, Storage::volatile(), None, false)?;
+        let boss = Request {
+            episode: 33,
+            ..Menu::survival().request
+        };
+        let mut ports = [Port::default(), Port::default()];
+        for (request, pause, exit, page) in [
+            (
+                Menu::practice().request,
+                None,
+                Exit::BossFinished,
+                Page::Practice,
+            ),
+            (boss, None, Exit::SurvivalSelect, Page::Survival),
+            (
+                Menu::practice().request,
+                Some(pause::Action::BossSelect),
+                Exit::BossSelect,
+                Page::Practice,
+            ),
+            (
+                Menu::survival().request,
+                Some(pause::Action::SurvivalSelect),
+                Exit::SurvivalSelect,
+                Page::Survival,
+            ),
+        ] {
+            c.start(request, c.save.loadout(request.hero))?;
+            for _ in 0..1200 {
+                c.tick(&mut ports, &mut || 7)?;
+                if c.world().unwrap().round.as_ref().unwrap().status == RoundStatus::Fighting {
+                    break;
+                }
+            }
+            let w = c.world_mut().unwrap();
+            assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Fighting);
+            if let Some(action) = pause {
+                c.pause_action(action)?;
+            } else {
+                if request.episode == 33 {
+                    assert!(w.roster.active_count() > 0 && !w.player.actor.can_carry);
+                    w.mission.game.mode_timer.start(1);
+                } else {
+                    // The practice death animation has completed.
+                    w.mission.game.episode_step = 300;
+                }
+                ports[0].digital.pressed = CIRCLE;
+                for _ in 0..400 {
+                    c.tick(&mut ports, &mut || 7)?;
+                    if matches!(c.world().unwrap().mission.game.screen, Screen::Leaving(_)) {
+                        break;
+                    }
+                }
+                ports[0].digital.pressed = 0;
+            }
+            let w = c.world().unwrap();
+            assert_eq!(w.mission.game.screen, Screen::Leaving(exit));
+            if request.episode == 33 {
+                assert_eq!(w.roster.active_count(), 0);
+                assert!(w.player.actor.can_carry);
+            }
+            for _ in 0..65 {
+                c.tick(&mut ports, &mut || 7)?;
+            }
+            assert_eq!(c.world().unwrap().mission.game.completed_exit(), Some(exit));
+            c.tick(&mut ports, &mut || 7)?;
+            assert_eq!(c.process.page(), Some(page));
+        }
+        assert!(c.storage.load()?.is_none());
         Ok(())
     }
 
@@ -1148,9 +1234,18 @@ mod tests {
         assert!(results.total >= 15000 && !file.exists());
         pads[0].digital.pressed = CIRCLE;
         let mut prompted = false;
-        for _ in 0..200 {
+        let mut request = None;
+        for step in 0..300 {
             c.tick(&mut pads, &mut timer)?;
-            prompted |= c.process.page() == Some(Page::AutoSave);
+            if let Some(w) = c.world()
+                && w.mission.game.screen == Screen::Leaving(Exit::SurvivalSelect)
+            {
+                request.get_or_insert(step);
+            }
+            if !prompted && c.process.page() == Some(Page::AutoSave) {
+                assert_eq!(request, Some(step - 66));
+                prompted = true;
+            }
             if c.process.page() == Some(Page::Survival) {
                 break;
             }

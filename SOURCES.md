@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai optional mode exit timing (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/tutorial/menu.c, src/pause/actions.c
+and src/{boss_practice/control,survival/stage_control,survival/boss_control}.c
+send the tutorial, practice and survival selector requests to
+gameDirectGame. The product at priority 7000 reports its choice to the next
+priority-150 controller update. Boss survival retires the remaining roster
+and restores the carry flag from src/character/{options,carry_entry}.c
+before leaving. src/process/{tutorial,boss_practice,survival}.c reads
+the completed session and checks each mode's pending record flag.
+
+Direct state fixtures exercise both tutorial destinations, the pause and
+loss paths, boss retirement and a timed survival record. In-place round
+retry remains independent of the full selector exit.
+
 ## Kurenai all-areas preview (2026-12-30)
 
 The F1 camera option follows the desktop RFD control. Kurenai already

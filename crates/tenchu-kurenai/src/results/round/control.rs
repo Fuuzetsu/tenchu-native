@@ -7,12 +7,37 @@ use super::{
 };
 use crate::{
     Stage, audio,
-    game::Request,
+    game::{Exit, GameControl, Request, Screen},
     player::{Resources, Warp},
 };
 use tenchu_assets::kurenai::Start;
 
+impl GameControl {
+    fn finish_product(&mut self) {
+        self.fade.mode = 0x40000000;
+        self.fade.alpha = 128.;
+        self.fade.remaining = -1;
+    }
+}
+
 impl World {
+    /// The product task (7000) reports the choice after game control
+    /// (150) has already run. Boss survival must also retire its actors.
+    pub fn leave_round(&mut self) -> Result<()> {
+        let round = self
+            .round
+            .as_mut()
+            .ok_or("Kurenai world has no timed round")?;
+        round.banner.set(Step::Inactive);
+        self.mission.game.finish_product();
+        self.mission.game.end = Some(if round.request.mode == GameMode::BossPractice {
+            Exit::BossFinished
+        } else {
+            Exit::SurvivalSelect
+        });
+        Ok(())
+    }
+
     /// Queue a restart on the live stage. A result or loss choice has already
     /// faded out. The pause menu instead enters the active round's step 600.
     pub fn restart_round(&mut self, from_pause: bool) -> Result<()> {
@@ -23,12 +48,11 @@ impl World {
         let m = &mut self.mission;
         round.banner.set(Step::Inactive);
         round.status = RoundStatus::Waiting;
+        m.game.end = None;
         m.game.episode_step = if from_pause {
             600
         } else {
-            m.game.fade.mode = 0x40000000;
-            m.game.fade.alpha = 128.;
-            m.game.fade.remaining = -1;
+            m.game.finish_product();
             match round.request.mode {
                 GameMode::BossPractice => 503,
                 _ if round.request.episode == 33 => 500,
@@ -500,6 +524,11 @@ impl Round {
                 self.results(m);
             }
             500 if m.game.fade.finished() && !retiring(roster) => m.game.episode_step = 504,
+            504 if m.game.end == Some(Exit::SurvivalSelect) => {
+                p.actor.can_carry = true;
+                m.game.screen = Screen::Leaving(Exit::SurvivalSelect);
+                m.game.episode_step = 505;
+            }
             504 => {
                 p.warp(data, m, stage.start, Warp::Direct)?;
                 m.game.episode_step = 0;
@@ -524,7 +553,21 @@ impl Round {
         stage: &Stage,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
+        if m.game.shutdown() {
+            return Ok(());
+        }
         if !m.game.paused && !m.in_cutscene {
+            if m.game.episode_step == 700
+                && let Some(exit) = m.game.end
+            {
+                if self.request.episode == 33 {
+                    m.game.episode_step = 500;
+                } else {
+                    m.game.screen = Screen::Leaving(exit);
+                    m.game.episode_step = 701;
+                }
+                return Ok(());
+            }
             match self.request.mode {
                 GameMode::BossPractice => {
                     self.practice_control(m, p, roster, data, stage, timer)?

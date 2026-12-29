@@ -89,7 +89,7 @@ impl Round {
     /// at 150 on the following tick, before the camera at 11000.
     pub(crate) fn tick_product(&mut self, m: &mut Mission, port: &Port, scripted: bool) {
         let b = &mut self.banner;
-        if m.game.paused || b.complete {
+        if m.game.paused || m.game.shutdown() || b.complete {
             return;
         }
         match b.step {

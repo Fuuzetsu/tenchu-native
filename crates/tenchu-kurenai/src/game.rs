@@ -22,6 +22,10 @@ pub enum Exit {
     GameOver,
     Results,
     Restart,
+    TutorialSelect,
+    BossSelect,
+    BossFinished,
+    SurvivalSelect,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

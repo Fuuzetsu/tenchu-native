@@ -20,6 +20,7 @@ pub mod input;
 pub mod items;
 pub mod menu;
 pub mod motion;
+pub mod movie;
 pub mod patrol;
 mod pitfall;
 pub mod player;

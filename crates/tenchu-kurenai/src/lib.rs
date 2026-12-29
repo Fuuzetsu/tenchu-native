@@ -18,6 +18,7 @@ pub mod math;
 pub mod menu;
 pub mod mission;
 pub mod motion;
+pub mod movie;
 pub mod objects;
 pub mod particles;
 pub mod player;

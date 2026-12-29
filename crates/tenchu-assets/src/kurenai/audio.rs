@@ -208,6 +208,11 @@ fn decode_bank(data: &[u8], count: usize) -> Result<Vec<Arc<Sample>>> {
 
 fn stereo_block(bytes: &[u8], halves: usize) -> Vec<[i16; 2]> {
     let mut frames = vec![[0; 2]; HALF_FRAMES * halves];
+    stereo_stripes(bytes, &mut frames);
+    frames
+}
+
+pub(super) fn stereo_stripes(bytes: &[u8], frames: &mut [[i16; 2]]) {
     for (stripe, out) in bytes.chunks_exact(1024).zip(frames.chunks_exact_mut(256)) {
         let (left, right) = stripe.split_at(512);
         for (i, frame) in out.iter_mut().enumerate() {
@@ -215,7 +220,6 @@ fn stereo_block(bytes: &[u8], halves: usize) -> Vec<[i16; 2]> {
                 .map(|channel| i16::from_le_bytes([channel[i * 2], channel[i * 2 + 1]]));
         }
     }
-    frames
 }
 
 /// One event table maps each of four dedicated voices to up to 12 emitters.

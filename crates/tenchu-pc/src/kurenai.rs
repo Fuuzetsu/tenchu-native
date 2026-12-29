@@ -733,3 +733,7 @@ mod audio_tests;
 #[cfg(test)]
 #[path = "kurenai/skin_tests.rs"]
 mod skin_tests;
+
+#[cfg(test)]
+#[path = "kurenai/movie_tests.rs"]
+mod movie_tests;

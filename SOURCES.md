@@ -1,5 +1,24 @@
 # Source provenance
 
+## Kurenai movie streams (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/movie/{catalog,playback,lifecycle,
+stream,display,audio}.c, include/{movie,movie_stream}.h and
+src/process/{movie,narration}.c. The SLPS-25384 movie_n table at 0x2c1820
+selects 50 files across 56 entries. PCM uses the same 256-sample channel
+stripes as the game streams. Decode program packs from the supplied disc,
+buffer two pictures and prime the 0x6000-byte audio transfer before display.
+Each picture takes two nominal 60 Hz fields. Decode and read-ahead run
+synchronously, so DMA timing, threading and skip latency can differ on EE.
+
+The portable video decoder follows [ITU-T H.262 (02/2000)](https://www.itu.int/rec/dologin_pub.asp?id=T-REC-H.262-200002-S%21%21PDF-E&lang=e&type=items)
+clauses 6 and 7 and Annex B. It reuses the MDEC scan and AC data in
+tenchu-assets, credited under data/mdec, for the shared run-level codes.
+The supported subset is the frame-coded 4:2:0 video on this disc.
+Validation used the flake's FFmpeg offline on sampled pictures. IDCT
+rounding and color conversion still need comparison to IPU output.
+Images retain both fields at encoded resolution for host presentation.
+
 ## Kurenai optional mode selectors (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/{boss_practice,survival}/

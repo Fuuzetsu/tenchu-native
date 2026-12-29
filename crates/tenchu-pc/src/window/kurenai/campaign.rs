@@ -2,7 +2,7 @@
 //! gameplay until results have returned spare items to the character's rack.
 use super::graphics::Graphics;
 use crate::{kurenai::save::Storage, source::DiscSource};
-use std::rc::Rc;
+use std::sync::Arc;
 use tenchu_assets::{
     Result,
     kurenai::{
@@ -32,6 +32,8 @@ use tenchu_kurenai::{
 mod challenge;
 #[path = "checkpoint.rs"]
 mod checkpoint;
+#[path = "loading.rs"]
+mod loading;
 pub(super) use checkpoint::Checkpoint;
 
 pub(super) type Disc = Assets<DiscSource>;
@@ -39,14 +41,16 @@ pub(super) type Disc = Assets<DiscSource>;
 struct Run {
     request: Request,
     loadout: Loadout,
-    world: World,
+    world: Box<World>,
     pause: Pause,
     result: Option<RoundResult>,
     story_after_tutorial: bool,
+    loading: Option<menu::Loading>,
 }
 
 enum Process {
     Menu(Box<Menu>),
+    Loading(Box<loading::Pending>),
     Game(Box<Run>),
     Results(Box<Results>, u8),
 }
@@ -56,13 +60,17 @@ impl Process {
         match self {
             Self::Menu(menu) => Some(menu.screen()),
             Self::Results(score, costume) => Some(score.screen(*costume)),
-            Self::Game(_) => None,
+            Self::Loading(job) => Some(Page::Loading(job.request.episode)),
+            Self::Game(run) => run
+                .loading
+                .as_ref()
+                .map(|_| Page::Loading(run.request.episode)),
         }
     }
 }
 
 pub(super) struct Campaign {
-    assets: Rc<Disc>,
+    assets: Arc<Disc>,
     storage: Storage,
     pub(super) challenge: Option<Box<challenge::Challenge>>,
     save: Save,
@@ -95,11 +103,11 @@ impl Campaign {
         quick: Option<(u8, u8)>,
         coop: bool,
     ) -> Result<Self> {
-        Self::with_disc(Rc::new(assets), storage, quick, coop)
+        Self::with_disc(Arc::new(assets), storage, quick, coop)
     }
 
     pub(super) fn benchmark(&self, episode: u8, layout: u8) -> Result<Self> {
-        let mut game = Self::with_disc(Rc::clone(&self.assets), Storage::volatile(), None, false)?;
+        let mut game = Self::with_disc(Arc::clone(&self.assets), Storage::volatile(), None, false)?;
         game.launch(
             Request {
                 mode: GameMode::Direct,
@@ -114,13 +122,13 @@ impl Campaign {
     }
 
     pub(super) fn for_network(&self, request: Request) -> Result<Self> {
-        let mut room = Self::with_disc(Rc::clone(&self.assets), Storage::volatile(), None, true)?;
+        let mut room = Self::with_disc(Arc::clone(&self.assets), Storage::volatile(), None, true)?;
         room.launch(request, true)?;
         Ok(room)
     }
 
     fn with_disc(
-        assets: Rc<Disc>,
+        assets: Arc<Disc>,
         storage: Storage,
         quick: Option<(u8, u8)>,
         coop: bool,
@@ -188,38 +196,29 @@ impl Campaign {
         loadout: &Loadout,
         save: &Save,
         coop: bool,
-    ) -> Result<World> {
-        let mut m = Mission::new(request.episode.into(), request.difficulty);
-        m.mode = request.mode;
-        m.random = self.random;
-        let mut world = loadout.load_world(&self.assets, request.layout, m, save)?;
+    ) -> Result<Box<World>> {
+        let mut world = loading::world(&self.assets, self.random, request, loadout, save, coop)?;
         if let Some(seed) = &self.challenge {
             if seed.request != request || coop {
                 return Err("The mission does not match the active Kurenai seed.".into());
             }
             seed.apply(&mut world)?;
         }
-        if coop
-            && matches!(
-                request.mode,
-                tenchu_kurenai::mission::GameMode::Story
-                    | tenchu_kurenai::mission::GameMode::AllMissions
-            )
-        {
-            let id = usize::from(request.hero == Hero::Rin);
-            let saved = &save.game.characters[id];
-            world.enable_coop(&self.assets, save.game.costumes()[id])?;
-            let partner = world.partner.as_deref_mut().unwrap();
-            partner.player.actor.abilities = tenchu_kurenai::player::unlocked_abilities(
-                partner.data.definition.hero,
-                saved.unlocks,
-            );
-        }
         Ok(world)
     }
 
     fn start(&mut self, request: Request, loadout: Loadout) -> Result<()> {
-        let mut world = self.load_world(request, &loadout, &self.save, self.coop)?;
+        let world = self.load_world(request, &loadout, &self.save, self.coop)?;
+        self.enter(request, loadout, world, None)
+    }
+
+    fn enter(
+        &mut self,
+        request: Request,
+        loadout: Loadout,
+        mut world: Box<World>,
+        loading: Option<menu::Loading>,
+    ) -> Result<()> {
         let mut story_after_tutorial = false;
         if let Some(tutorial) = &mut world.tutorial {
             tutorial.configure(&self.save.game);
@@ -237,8 +236,11 @@ impl Campaign {
             pause: Default::default(),
             result: None,
             story_after_tutorial,
+            loading,
         }));
-        self.art = None;
+        if self.process.page().is_none() {
+            self.art = None;
+        }
         self.after_card = None;
         self.movie = None;
         self.playhouse = None;
@@ -264,6 +266,7 @@ impl Campaign {
     pub fn quick_request(&self) -> Request {
         match &self.process {
             Process::Game(run) => run.request,
+            Process::Loading(job) => job.request,
             Process::Menu(menu) => menu.request,
             _ => Request::default(),
         }
@@ -344,7 +347,7 @@ impl Campaign {
         }
         if let Process::Game(run) = &self.process {
             self.random = run.world.mission.random;
-            self.start(run.request, run.loadout.clone())?;
+            self.prepare(run.request, run.loadout.clone())?;
         }
         Ok(())
     }
@@ -364,6 +367,7 @@ impl Campaign {
             return json!({"movie":sequence.part.number(),"frame":sequence.movie.as_ref().map(|m|m.frame())});
         }
         match &self.process {
+            Process::Loading(job) => json!({"loading": job.request.episode}),
             Process::Menu(m) => json!({"page": format!("{:?}",m.screen())}),
             Process::Results(r, _) => {
                 json!({"results": format!("{:?}",r.phase()),"episode":r.episode,"rank":r.score.rank()})
@@ -392,6 +396,7 @@ impl Campaign {
         }
         match &self.process {
             Process::Menu(_) => title.into(),
+            Process::Loading(job) => format!("{title} · Loading episode {}", job.request.episode),
             Process::Results(..) => format!("{title} · Results"),
             Process::Game(run) => {
                 if run.world.mission.game.paused {
@@ -455,7 +460,7 @@ impl Campaign {
 
     fn action(&mut self, action: Action, held: u16) -> Result<()> {
         match action {
-            Action::Play(request, loadout) => self.start(request, *loadout)?,
+            Action::Play(request, loadout) => self.prepare(request, *loadout)?,
             Action::Save => self.offer_save(None),
             Action::Narration(episode) => self.play_movie(Part::Narration(episode)),
             Action::TitleMovie => self.play_movie(Part::Title),
@@ -634,6 +639,13 @@ impl Campaign {
         let mut paused = false;
         let mut flags = 0;
         match &mut self.process {
+            Process::Loading(job) => {
+                if let Some((loadout, world)) = job.poll()? {
+                    let request = job.request;
+                    let screen = std::mem::take(&mut job.screen);
+                    self.enter(request, loadout, world, Some(screen))?;
+                }
+            }
             Process::Menu(menu) => {
                 let last = &self.save.settings;
                 let volume = (last.effects_volume, last.music_volume, last.surround);
@@ -690,6 +702,11 @@ impl Campaign {
                     run.world.tick_coop([port, second], [control; 2], timer)?;
                 } else {
                     run.world.tick(port, control, timer)?;
+                }
+                if run.world.phase() == tenchu_kurenai::world::Phase::Running {
+                    run.loading = None;
+                } else if let Some(loading) = &mut run.loading {
+                    loading.tick(true);
                 }
                 self.audio.world(&self.assets, &mut run.world, timer)?;
                 let m = &run.world.mission;
@@ -772,17 +789,33 @@ impl Campaign {
                 target,
             );
         }
-        match &self.process {
-            Process::Game(run) => graphics.play(
-                &self.assets,
-                &run.world,
-                super::graphics::Interface {
-                    pause: &run.pause,
-                    subtitles: self.save.settings.subtitles,
-                    result: run.result.as_ref(),
-                },
+        let loading = |graphics: &mut Graphics, screen: &menu::Loading, hero| {
+            let art = self.art.as_ref().ok_or("Missing Kurenai loading screen")?;
+            graphics.menu(
+                art,
+                &screen.draw(art, hero),
+                &Default::default(),
+                None,
                 target,
-            ),
+            )
+        };
+        match &self.process {
+            Process::Loading(job) => loading(graphics, &job.screen, job.request.hero),
+            Process::Game(run) => {
+                if let Some(screen) = &run.loading {
+                    return loading(graphics, screen, run.request.hero);
+                }
+                graphics.play(
+                    &self.assets,
+                    &run.world,
+                    super::graphics::Interface {
+                        pause: &run.pause,
+                        subtitles: self.save.settings.subtitles,
+                        result: run.result.as_ref(),
+                    },
+                    target,
+                )
+            }
             Process::Menu(menu) => {
                 let art = self.art.as_ref().unwrap();
                 graphics.menu(
@@ -832,12 +865,33 @@ mod tests {
             audible |= out.iter().any(|pair| *pair != [0, 0]);
         }
         assert!(audible);
+        let cancelled = Request {
+            episode: 1,
+            hero: Hero::Rin,
+            ..Default::default()
+        };
+        c.prepare(cancelled, c.save.loadout(cancelled.hero))
+            .unwrap();
+        assert_eq!(c.process.page(), Some(Page::Loading(1)));
+        c.main_menu().unwrap();
+        assert!(c.at_title());
         let request = Request::default();
         let mut loadout = c.save.loadout(request.hero);
         loadout.take(&c.tables.item_menu, 10008).unwrap();
         c.action(Action::Play(request, Box::new(loadout)), 0)
             .unwrap();
-        c.tick(&mut p, &mut || 7).unwrap();
+        assert_eq!(c.process.page(), Some(Page::Loading(0)));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        while matches!(c.process, Process::Loading(_)) {
+            assert!(std::time::Instant::now() < deadline);
+            c.tick(&mut p, &mut || 7).unwrap();
+            std::thread::yield_now();
+        }
+        assert_eq!(c.world().unwrap().mission.total_count, 0);
+        for _ in 0..3 {
+            c.tick(&mut p, &mut || 7).unwrap();
+        }
+        assert!(c.art.is_none());
         let Process::Game(run) = &mut c.process else {
             panic!()
         };

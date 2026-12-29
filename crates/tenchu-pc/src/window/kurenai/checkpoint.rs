@@ -108,6 +108,7 @@ impl Campaign {
             run.pause = pause;
             run.result = result;
             run.story_after_tutorial = story_after_tutorial;
+            run.loading = None;
         } else {
             let mut loaded = self.load_world(request, &loadout, &save, coop)?;
             loaded.restore(*world)?;
@@ -121,6 +122,7 @@ impl Campaign {
                 pause,
                 result,
                 story_after_tutorial,
+                loading: None,
             }));
         }
         if quick || imported {

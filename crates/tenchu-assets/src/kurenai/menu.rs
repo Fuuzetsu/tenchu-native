@@ -19,6 +19,7 @@ pub use round::RoundGraphics;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Screen {
     Startup,
+    Loading(u8),
     AutoSave,
     Title,
     Options,
@@ -157,6 +158,20 @@ impl<S: ReadAt> Assets<S> {
         const RESULTS: &str = "ARC/RESULTS.BIN";
         match screen {
             Screen::Title => art.read(self, GRAPHICS, 0x2b5ee0)?,
+            Screen::Loading(episode) => {
+                if episode >= 18 {
+                    return Err(format!("No Kurenai loading art for episode {episode}"));
+                }
+                let file = self.disc.find(GRAPHICS)?;
+                let table = self.table(0x2b5b80 + usize::from(episode) * 48, 32)?;
+                for row in table.chunks_exact(16) {
+                    art.read_page(&self.disc.file(&file), row, u32_le(row, 8)?)?;
+                }
+                if art.mapping[8].is_none() || art.mapping[12].is_none() {
+                    return Err("Missing Kurenai loading background or runner".into());
+                }
+                art.selector = self.menu_sprites::<34>(0x351070)?.into();
+            }
             Screen::Startup | Screen::AutoSave | Screen::Options => {
                 if screen == Screen::Options {
                     art.read(self, "ARC/OPTION.BIN", 0x2b8940)?;

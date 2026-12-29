@@ -1,6 +1,6 @@
 //! Each seeded attempt enters the regular All Missions process with a fresh
 //! in-memory card. A retry also resets the audio state and game seed.
-use super::{Campaign, Rc, Result, Storage};
+use super::{Arc, Campaign, Result, Storage};
 use crate::randomizer::{
     Catalog, Enemies, Entry, Group, Plan, Run, Source,
     kurenai::{OUTFITS, allows, costume},
@@ -76,7 +76,7 @@ impl Campaign {
     }
 
     pub(in crate::window::kurenai) fn for_challenge(&self, seed: Challenge) -> Result<Self> {
-        let mut game = Self::with_disc(Rc::clone(&self.assets), Storage::volatile(), None, false)?;
+        let mut game = Self::with_disc(Arc::clone(&self.assets), Storage::volatile(), None, false)?;
         let request = seed.request;
         game.save.game.characters[request.hero as usize].selected_costume = i32::from(seed.costume);
         let mut loadout = game.save.loadout(request.hero);

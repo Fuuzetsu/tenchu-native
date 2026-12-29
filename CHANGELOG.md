@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai displays the episode’s animated loading screen while preparing
+  Story and All Missions in the background. Gameplay starts as soon as
+  the mission is ready.
+
 - Kurenai supports desktop benchmarks from F1 and the command line.
   Compare four mission scenes with CPU timings and GPU measurements
   on compatible adapters, or test shadow settings with Auto-optimise.

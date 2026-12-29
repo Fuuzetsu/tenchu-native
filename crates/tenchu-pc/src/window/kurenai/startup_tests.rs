@@ -34,9 +34,9 @@ fn advance(game: &mut Campaign, ticks: usize, pressed: u16, messages: &[usize]) 
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_startup_before_company_logo() -> Result<()> {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
-    let assets = Rc::new(Assets::open(crate::source::open_disc(path.as_ref())?)?);
+    let assets = Arc::new(Assets::open(crate::source::open_disc(path.as_ref())?)?);
     let open = |slot| {
-        let mut game = Campaign::with_disc(Rc::clone(&assets), slot, None, false)?;
+        let mut game = Campaign::with_disc(Arc::clone(&assets), slot, None, false)?;
         game.intro();
         Ok::<_, String>(game)
     };
@@ -73,11 +73,11 @@ fn kurenai_disc_startup_before_company_logo() -> Result<()> {
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_startup_retry_and_continue() -> Result<()> {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
-    let assets = Rc::new(Assets::open(crate::source::open_disc(path.as_ref())?)?);
+    let assets = Arc::new(Assets::open(crate::source::open_disc(path.as_ref())?)?);
     let root = std::env::temp_dir().join(format!("tenchu-krn-startup-{}", std::process::id()));
     fs::create_dir(&root).unwrap();
     let file = root.join(CARD_FILE);
-    let open = || Campaign::with_disc(Rc::clone(&assets), Storage::at(file.clone()), None, false);
+    let open = || Campaign::with_disc(Arc::clone(&assets), Storage::at(file.clone()), None, false);
     let mut saved = Save::default();
     saved.settings.music_volume = 56;
     let mut ports = [Port::default(), Port::default()];
@@ -142,11 +142,12 @@ fn kurenai_disc_startup_retry_and_continue() -> Result<()> {
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_save_dialog_suspends_the_gallery_and_movies() -> Result<()> {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
-    let assets = Rc::new(Assets::open(crate::source::open_disc(path.as_ref())?)?);
+    let assets = Arc::new(Assets::open(crate::source::open_disc(path.as_ref())?)?);
     let root = std::env::temp_dir().join(format!("tenchu-krn-saving-{}", std::process::id()));
     fs::create_dir(&root).unwrap();
     let file = root.join(CARD_FILE);
-    let mut game = Campaign::with_disc(Rc::clone(&assets), Storage::at(file.clone()), None, false)?;
+    let mut game =
+        Campaign::with_disc(Arc::clone(&assets), Storage::at(file.clone()), None, false)?;
     let mut ports = [Port::default(), Port::default()];
     game.action(Action::Gallery, 0)?;
     game.load_art()?;

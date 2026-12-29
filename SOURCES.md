@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai episode loading (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/scene/episode.c, episode_tables.c,
+src/game/direct.c, loading_layout.c and src/graphics/sprite_texture.c
+supply the per-episode texture references, loading_demo geometry,
+animation counters and fade arithmetic. The native host advances the
+loading page while preparing the mission on a worker. Readiness follows
+the local disc and existing setup ticks. No PS2 drive latency is assumed.
+
 ## Kurenai benchmarks (2026-12-30)
 
 The desktop benchmark reuses Tenchu Native’s Gaisen, T2 and RFD benchmark

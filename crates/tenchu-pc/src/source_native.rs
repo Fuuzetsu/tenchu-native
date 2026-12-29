@@ -1,5 +1,4 @@
 use std::{
-    cell::RefCell,
     collections::BTreeSet,
     fs::File,
     io::{Read, Seek, SeekFrom},
@@ -15,7 +14,7 @@ pub const DISC_EXTENSIONS: &[&str] = &[
 ];
 
 pub struct DiscSource {
-    file: RefCell<File>,
+    file: Mutex<File>,
     length: u64,
     trace: Option<Arc<Mutex<BTreeSet<u32>>>>,
 }
@@ -25,7 +24,7 @@ impl DiscSource {
         let file = File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let length = file.metadata().map_err(|e| e.to_string())?.len();
         Ok(Self {
-            file: RefCell::new(file),
+            file: Mutex::new(file),
             length,
             trace: None,
         })
@@ -46,7 +45,7 @@ impl ReadAt for DiscSource {
                 pages.insert(page as u32);
             }
         }
-        let mut file = self.file.borrow_mut();
+        let mut file = self.file.lock().map_err(|e| e.to_string())?;
         file.seek(SeekFrom::Start(offset))
             .map_err(|e| e.to_string())?;
         file.read_exact(output).map_err(|e| e.to_string())

@@ -550,6 +550,22 @@ fn kurenai_disc_frontend_textures_and_title() {
             assert_eq!(art.pages[art.extra(0)].size, [256, 256]);
         }
     }
+    for episode in 0..18 {
+        let loading = assets.menu_art(Screen::Loading(episode)).unwrap();
+        assert_eq!(loading.pages[loading.page(8)].size, [512, 448]);
+        assert_eq!(loading.pages[loading.page(12)].size, [512, 256]);
+        let mut screen = tenchu_kurenai::menu::Loading::default();
+        for _ in 0..67 {
+            screen.tick(false);
+        }
+        for (hero, uv) in [(Hero::Rin, [224.5, 70.5]), (Hero::Ayame, [56.5, 0.5])] {
+            let quads = screen.draw(&loading, hero);
+            let runner = quads.last().unwrap();
+            assert_eq!(runner.uv[0], uv);
+            assert_eq!(runner.xy[0], [187., 177.]);
+        }
+    }
+    assert!(assets.menu_art(Screen::Loading(18)).is_err());
     let art = assets.menu_art(Screen::Title).unwrap();
     assert_eq!(art.pages[art.page(28)].size, [512, 512]);
     let mut save = Save::default();

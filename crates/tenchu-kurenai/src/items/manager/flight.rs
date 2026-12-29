@@ -39,14 +39,14 @@ impl Item {
         let c = &ctx.owner.actor;
         if self.step == 0 {
             self.body.flags |= 0x1000;
-            if self.code == 0x2716 {
-                self.body.position = Vec3::Z * 25.;
+            if matches!(self.code, 0x2716 | 0x271a) {
+                self.body.position = Vec3::Z * if self.code == 0x271a { 10. } else { 25. };
                 self.step = 8;
                 self.visible = true;
                 return;
             }
-            if matches!(self.code, 0x2717 | 0x276b) {
-                if self.code == 0x2717 {
+            if matches!(self.code, 0x2717 | 0x271b | 0x276b) {
+                if self.code != 0x276b {
                     self.body.flags |= 0x8000;
                 }
                 self.step = 3;
@@ -112,7 +112,7 @@ impl Item {
             if dropping
                 && (matches!(
                     self.code,
-                    0x2713 | 0x2716 | 0x2717 | 0x2718 | 0x2720 | 0x2736 | 0x274b
+                    0x2713 | 0x2716 | 0x2717 | 0x2718 | 0x271a | 0x2720 | 0x2736 | 0x274b
                 ) || matches!(self.code, 0x2715 | 0x2723) && self.body.flags & 0x400 != 0)
             {
                 State::DropStay
@@ -343,7 +343,10 @@ impl Item {
             } else {
                 self.body.velocity.y *= 0.002;
             }
-            if matches!(self.code, 0x2713 | 0x2716 | 0x2717 | 0x2742) {
+            if matches!(
+                self.code,
+                0x2713 | 0x2716 | 0x2717 | 0x271a | 0x271b | 0x2742
+            ) {
                 if self.code != 0x2713 {
                     self.direction = normalized(self.direction);
                 }
@@ -365,7 +368,10 @@ impl Item {
         self.body.velocity.x = self.direction.x * self.speed;
         self.body.velocity.z = self.direction.z * self.speed;
         if self.body.velocity.y
-            < if matches!(self.code, 0x2713 | 0x2716 | 0x2717 | 0x2742) {
+            < if matches!(
+                self.code,
+                0x2713 | 0x2716 | 0x2717 | 0x271a | 0x271b | 0x2742
+            ) {
                 1.
             } else {
                 2.

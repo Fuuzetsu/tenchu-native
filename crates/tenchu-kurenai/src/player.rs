@@ -579,8 +579,11 @@ impl Player {
         }
         self.actor
             .update_contact(&mut mission.combat, control.port == 0);
-        if let Some(o) = mission.combat.object_mut(Some(self.actor.id)) {
-            o.bone_one = Some(self.model.bone_position(1));
+        if self.actor.action_flags2 & 0x1000 == 0 {
+            mission.combat.poses.insert(
+                self.actor.id,
+                std::array::from_fn(|i| self.model.bone_position(i)),
+            );
         }
         self.weapons.update(&self.model, &data.weapons);
         if substituting {

@@ -106,13 +106,13 @@ impl Player {
         m: &mut Mission,
     ) -> Result<()> {
         let step = self.actor.step;
-        let blowgun = self.item.code == 0x2716;
-        let camera = if blowgun { 0x26 } else { 0x25 };
+        let tube = matches!(self.item.code, 0x2716 | 0x271a);
+        let camera = if tube { 0x26 } else { 0x25 };
         if step == 0 {
-            self.item.motion = if blowgun { 0x7f } else { 0x78 };
-            self.item.saved_motion = if blowgun { 0x80 } else { 0x79 };
+            self.item.motion = if tube { 0x7f } else { 0x78 };
+            self.item.saved_motion = if tube { 0x80 } else { 0x79 };
         }
-        if self.item.code != 0x276b && self.actor.action_flags & 0x40000 != 0 {
+        if matches!(self.item.code, 0x2713 | 0x2716) && self.actor.action_flags & 0x40000 != 0 {
             return self.crawl_sight(data, stage, control.view, m);
         }
         let held = self.input.buttons.held & TRIANGLE != 0;
@@ -149,25 +149,27 @@ impl Player {
                 }
             }
             3 if !held || self.camera_action != camera => {
-                if blowgun {
+                if tube {
                     self.item
                         .held
                         .and_then(|id| m.items.item_mut(id))
                         .ok_or("Missing Kurenai blowgun")?
                         .body
                         .flags |= 0x10000;
-                    self.sight_item_start(data, m, 0x2717)?;
+                    self.sight_item_start(data, m, self.item.code + 1)?;
                 }
                 self.change_motion(data, self.item.saved_motion, 0)?;
                 self.model.flags |= 1;
                 self.actor.step = 4;
                 if self.actor.control_type == 0 {
-                    self.item_message(m, 15, 20);
+                    if self.item.code != 0x271a {
+                        self.item_message(m, 15, 20);
+                    }
                     self.wall.camera = self.actor.rotation.y;
                     if self.camera_action == camera {
                         self.sight_turn(control.view);
                     }
-                    if !blowgun {
+                    if !tube {
                         self.item_message(m, 15, 20);
                     }
                 }
@@ -181,7 +183,7 @@ impl Player {
                         .take()
                         .and_then(|id| m.items.item_mut(id))
                         .ok_or("Missing Kurenai aimed projectile")?;
-                    if blowgun {
+                    if tube {
                         m.hit_events
                             .push(super::HitEvent::Sound(self.actor.id, 0x32));
                         item.body.flags |= 0x10000;
@@ -202,7 +204,7 @@ impl Player {
                 }
                 return Ok(());
             }
-            7 if blowgun => return self.neutral_motion(data, 4, 4),
+            7 if tube => return self.neutral_motion(data, 4, 4),
             6 => {
                 if self.motion_end() {
                     self.neutral_motion(data, 4, 4)?;
@@ -216,7 +218,7 @@ impl Player {
             self.actor.inventory.cancel(&data.items, self.item.code)?;
             self.camera_action = 0;
             self.kill_held(m);
-            self.actor.step = if blowgun { 7 } else { 6 };
+            self.actor.step = if tube { 7 } else { 6 };
         }
         if self.camera_action == camera {
             self.reticle = Some(true);

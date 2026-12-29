@@ -44,7 +44,7 @@ impl Item {
         match response {
             ItemResponse::Destroy => self.body.flags |= 8,
             ItemResponse::Reflect(owner) | ItemResponse::Deflect(owner)
-                if matches!(self.code, 0x2713 | 0x2717 | 0x276b | 0x2742) =>
+                if matches!(self.code, 0x2713 | 0x2717 | 0x271b | 0x276b | 0x2742) =>
             {
                 self.owner = Some(owner);
                 self.state = if self.code == 0x2742 || matches!(response, ItemResponse::Reflect(_))

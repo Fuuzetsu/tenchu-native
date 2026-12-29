@@ -154,7 +154,7 @@ impl Player {
         match self.item.code {
             0x2714 => self.caltrops(data, m),
             0x2742 => self.spread_throw(data, control, m),
-            0x2713 | 0x2716 | 0x276b => self.sight_item(data, stage, control, m),
+            0x2713 | 0x2716 | 0x271a | 0x276b => self.sight_item(data, stage, control, m),
             0x2715 | 0x2719 | 0x2720 | 0x2723 | 0x274b => self.throw_item(data, control, m),
             0x2718 | 0x271f | 0x2722 | 0x2736 | 0x2745 => self.place_item(data, m),
             0x2710 => self.hook_action(data, stage, control.view, m),

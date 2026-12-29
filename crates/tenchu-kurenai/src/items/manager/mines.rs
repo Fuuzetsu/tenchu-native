@@ -167,11 +167,11 @@ impl Item {
         self.frames -= 1;
     }
 
-    fn senses(&self, stage: &Stage, target: &Opponent) -> bool {
+    fn senses(&self, ctx: &Update, target: &Opponent) -> bool {
         if self.id == target.id || !target.human() {
             return false;
         }
-        let Some(bone) = target.bone_one else {
+        let Some(bone) = ctx.combat.poses.get(&target.id).map(|pose| pose[1]) else {
             return false;
         };
         let p = self.body.position;
@@ -195,7 +195,7 @@ impl Item {
             }
         }
         let origin = p - Vec3::Y * 25.;
-        enemy_eyes(stage, origin, bone - origin, !0x4000, 0x4000)
+        enemy_eyes(ctx.stage, origin, bone - origin, !0x4000, 0x4000)
     }
 
     pub(super) fn claymore(&mut self, ctx: &mut Update) {
@@ -213,7 +213,7 @@ impl Item {
                 if ctx.combat.players[0]
                     .iter()
                     .chain(&ctx.combat.targets)
-                    .any(|o| self.senses(ctx.stage, o))
+                    .any(|o| self.senses(ctx, o))
                 {
                     self.frames = 15;
                     self.step = 3;

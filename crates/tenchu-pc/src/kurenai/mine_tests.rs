@@ -39,12 +39,12 @@ fn kurenai_disc_mines() {
                         let p = item.body.position;
                         let (s, c) = item.angles.y.sin_cos();
                         let target = p - Vec3::new(s, 0., c) * 150.;
+                        m.combat.poses.entry(88).or_default()[1] = target - Vec3::Y * 80.;
                         m.combat.targets.push(Opponent {
                             id: 88,
                             category: 100,
                             position: p,
                             stage_position: p,
-                            bone_one: Some(target - Vec3::Y * 80.),
                             body: Hit::Sphere {
                                 center: p,
                                 radius: 20.,

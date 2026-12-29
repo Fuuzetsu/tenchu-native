@@ -1,6 +1,8 @@
 //! Attack state shared by the character tasks and collision pass.
 use crate::character::Character;
 use glam::Vec3;
+use std::collections::BTreeMap;
+use tenchu_assets::kurenai::motion::BONES;
 use tenchu_assets::{Result, kurenai::sequence::Attack};
 
 mod contacts;
@@ -11,6 +13,7 @@ pub struct Combat {
     pub attack_id: u16,
     pub power_up: u8,
     pub targets: Vec<Opponent>,
+    pub poses: BTreeMap<usize, [Vec3; BONES]>,
     pub players: [Option<Opponent>; 2],
     pub breakables: Vec<Opponent>,
     pub spikes: Vec<Opponent>,
@@ -24,6 +27,7 @@ impl Default for Combat {
             power_up: 0,
             players: [None; 2],
             targets: Vec::new(),
+            poses: BTreeMap::new(),
             breakables: Vec::new(),
             spikes: Vec::new(),
             range: [300.0, 200.0],
@@ -42,7 +46,6 @@ pub struct Opponent {
     pub item_flags: u32,
     pub position: Vec3,
     pub stage_position: Vec3,
-    pub bone_one: Option<Vec3>,
     pub radius: f32,
     pub life: f32,
     pub flags: u32,

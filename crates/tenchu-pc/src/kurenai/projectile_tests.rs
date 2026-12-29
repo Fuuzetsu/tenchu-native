@@ -378,3 +378,87 @@ fn kurenai_disc_darts() {
         });
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_bell() {
+    for attach in [false, true] {
+        fixture(|stage, data, mut player, control| {
+            let mut port = Port::default();
+            let mut m = Mission::new(0, 1);
+            m.register_player(&mut player.actor);
+            player.actor.inventory.add(0x271a, 1);
+            let mut rings = vec![];
+            let mut end = 0;
+            for tick in 0..1400 {
+                m.combat.contacts(0);
+                m.hit_events.clear();
+                port.update(Pad {
+                    buttons: if tick == 0 { TRIANGLE } else { 0 },
+                    ..Default::default()
+                });
+                player
+                    .tick(data, stage, &port, control, &mut m, &mut || 0)
+                    .unwrap();
+                m.tick_items(stage, data, &mut player, &mut || 0);
+                let Some(item) = m.items.items.last() else {
+                    end = tick;
+                    break;
+                };
+                if attach && tick == 72 {
+                    let p = item.body.position;
+                    m.combat.targets.push(tenchu_kurenai::combat::Opponent {
+                        id: 88,
+                        category: 100,
+                        position: p,
+                        stage_position: p,
+                        body: Hit::Sphere {
+                            center: p,
+                            radius: 30.,
+                        },
+                        ..Default::default()
+                    });
+                    let pose = m.combat.poses.entry(88).or_default();
+                    pose[7] = p;
+                    pose[9] = p - Vec3::Y * 20.;
+                    pose[10] = p + Vec3::X * 20.;
+                }
+                if attach && tick == 73 {
+                    assert_eq!(item.hit_target, Some(88));
+                    assert_eq!(item.attached_bone, 9);
+                    assert_eq!(item.body.position, Vec3::Y * 14.);
+                    m.combat.object_mut(Some(88)).unwrap().stage_position = Vec3::Z * 77.;
+                }
+                if attach && tick == 83 {
+                    assert!(m.items.items.iter().all(|i| i.code != 0x271b));
+                }
+                if attach && tick == 80 {
+                    m.combat.object_mut(Some(88)).unwrap().action_flags2 |= 0x1000000;
+                }
+                for e in &m.hit_events {
+                    if let HitEvent::Noise {
+                        range_squared: 810000.,
+                        position,
+                        kind: 1,
+                        difficulty: 7,
+                    } = e
+                    {
+                        assert_eq!(
+                            *position,
+                            if attach {
+                                Vec3::Z * 77.
+                            } else {
+                                item.body.position
+                            }
+                        );
+                        assert_eq!(item.frames, 1200);
+                        rings.push(tick);
+                    }
+                }
+            }
+            assert_eq!(rings, [if attach { 74 } else { 118 }]);
+            assert_eq!(end, if attach { 113 } else { 1363 });
+            assert_eq!(player.actor.inventory.count(0x271a), 0);
+        });
+    }
+}

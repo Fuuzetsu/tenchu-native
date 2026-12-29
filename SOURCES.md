@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai decoy bell (2026-12-29)
+
+Read-only tenchu-kurenai-decomp 8ba3a03, src/character/item_use_bell.c,
+src/item/{decoy_bell,decoy_bell_bounce,held,haze_guruma_attachment,direction,
+blowgun_flight,manager_services}.c, src/model/skin_initialize.c and
+src/math/{direction,vu_vector}.c. Retain the earliest of equal squared
+distances across bones 8 through 26. Reuse the current collision pose for
+claymore checks too. A floor bell leaves the hit list but still advances
+its phase. A host changes the single noise origin. Destructible supports
+await the object tasks. Both disc rigs exercised against a placed target
+and against the stage in isolated fixtures.
+
 ## Kurenai blowgun and samurai projectiles (2026-12-29)
 
 Reference: user-provided tenchu-kurenai-decomp 8ba3a03, src/character/

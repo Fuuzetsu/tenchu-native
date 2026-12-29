@@ -2,6 +2,7 @@
 //! task runs. Even the callbacks named "draw" can change collision state.
 mod hook;
 pub use hook::{Anchor, Rope};
+mod attachment;
 mod bombs;
 mod caltrops;
 mod fireworks;
@@ -326,6 +327,9 @@ impl Item {
                 ctx.spark(self.id, 0x69, self.body.position);
                 self.body.flags |= 0x200008;
             }
+            State::Release | State::Bound if self.code == 0x271b => self.attach_flight(ctx),
+            State::Stay if self.code == 0x271b => self.bell(ctx),
+            State::Knocked if self.code == 0x271b => self.projectile(ctx),
             State::Reflected => self.projectile(ctx),
             State::Release | State::Bound | State::Knocked
                 if matches!(self.code, 0x2713 | 0x2717 | 0x276b) =>

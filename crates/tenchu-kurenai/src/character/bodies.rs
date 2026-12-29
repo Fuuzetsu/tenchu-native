@@ -44,6 +44,7 @@ impl Character {
             return;
         }
         self.action_flags2 |= 0x1000;
+        combat.poses.remove(&self.id);
         if player {
             combat.players[0] = None;
         } else if let Some(i) = combat.targets.iter().position(|t| t.id == self.id) {

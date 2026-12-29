@@ -98,10 +98,7 @@ impl Player {
                     self.air.steer_delay = 0;
                     self.actor.step = 2;
                 } else {
-                    self.actor.change_action(10);
-                    self.camera_action = 18;
-                    self.actor.action_flags = 0x40000;
-                    self.actor.step = 13;
+                    self.crawl_neutral();
                 }
             }
         }

@@ -6,7 +6,7 @@ use crate::{
 use tenchu_assets::Result;
 
 impl Player {
-    fn item_message(&self, m: &mut Mission, kind: u8, frames: i16) {
+    pub(super) fn item_message(&self, m: &mut Mission, kind: u8, frames: i16) {
         if self.actor.control_type == 0 {
             m.hit_events.push(HitEvent::Communication {
                 sender: self.actor.id,

@@ -1,0 +1,222 @@
+use super::*;
+use tenchu_kurenai::{input::TRIANGLE, mission::HitEvent};
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_shuriken() {
+    for (release, cancel) in [(1, false), (50, false), (50, true)] {
+        fixture(|stage, data, mut player, mut control| {
+            let mut port = Port::default();
+            let mut m = Mission::new(0, 1);
+            m.register_player(&mut player.actor);
+            player.actor.inventory.add(0x2713, 1);
+            control.view.eye = player.actor.position - Vec3::Y * 120.;
+            control.view.target = control.view.eye + Vec3::new(-60., 12., -80.);
+            let mut first = None;
+            let mut pickup = None;
+            let mut last = 0;
+            let mut poses = Vec::new();
+            let mut sight = Vec::new();
+            let mut sparks = vec![];
+            for tick in 0..180 {
+                m.combat.contacts(0);
+                m.hit_events.clear();
+                port.update(Pad {
+                    buttons: if cancel && tick == 13 {
+                        TRIANGLE | SQUARE
+                    } else if tick < release {
+                        TRIANGLE
+                    } else {
+                        0
+                    },
+                    ..Default::default()
+                });
+                player
+                    .tick(data, stage, &port, control, &mut m, &mut || 0)
+                    .unwrap();
+                m.tick_items(stage, data, &mut player, &mut || 0);
+                if player.actor.motion != last {
+                    last = player.actor.motion;
+                    poses.push((tick, last));
+                }
+                if player.reticle.is_some() {
+                    sight.push(tick);
+                }
+                if m.hit_events
+                    .iter()
+                    .any(|e| matches!(e, HitEvent::GroundEffect { kind: 0x68, .. }))
+                {
+                    sparks.push(tick);
+                }
+                let Some(item) = m.items.items.first() else {
+                    continue;
+                };
+                if item.body.flags & 0x100 != 0 {
+                    first.get_or_insert((
+                        tick,
+                        item.body.position,
+                        item.body.velocity,
+                        item.aim_point,
+                    ));
+                }
+                if item.body.flags & 4 != 0 {
+                    pickup.get_or_insert((tick, item.body.position));
+                }
+            }
+            assert_eq!(player.actor.inventory.count(0x2713), u8::from(cancel));
+            if cancel {
+                assert_eq!(sight, (7..13).collect::<Vec<_>>());
+                assert_eq!(poses[1], (14, 0));
+                assert!(first.is_none() && m.items.items.is_empty());
+                return;
+            }
+            let (launch, p, v, target) = first.unwrap();
+            assert_eq!(m.combat.attack_id, 2);
+            assert!((v.length() - 23.9988).abs() < 0.00001);
+            if release == 1 {
+                assert_eq!(poses, [(0, 120), (14, 121), (47, 0)]);
+                assert!(sight.is_empty() && target.is_none());
+                assert_eq!(launch, 27);
+                assert!(
+                    (p.y - if data.definition.hero == Hero::Rin {
+                        -1604.5737
+                    } else {
+                        -1605.3558
+                    })
+                    .abs()
+                        < 0.001
+                );
+                assert_eq!(sparks, [40]);
+                assert_eq!(pickup.unwrap().0, 45);
+            } else {
+                assert_eq!(poses, [(0, 120), (50, 121), (83, 0)]);
+                assert_eq!(sight, (7..50).collect::<Vec<_>>());
+                assert_eq!(launch, 63);
+                assert_eq!(target, Some(Vec3::new(2406., -1564., -8131.3335)));
+                assert_eq!(sparks, [83]);
+                assert_eq!(pickup.unwrap().0, 88);
+            }
+        });
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_shuriken_guard() {
+    for guard in [0, 0x400000000, 0x400000000000] {
+        fixture(|stage, data, mut player, control| {
+            let mut port = Port::default();
+            let mut m = Mission::new(0, 1);
+            m.register_player(&mut player.actor);
+            player.actor.inventory.add(0x2713, 1);
+            for tick in 0..31 {
+                m.combat.contacts(0);
+                port.update(Pad {
+                    buttons: if tick == 0 { TRIANGLE } else { 0 },
+                    ..Default::default()
+                });
+                player
+                    .tick(data, stage, &port, control, &mut m, &mut || 0)
+                    .unwrap();
+                m.tick_items(stage, data, &mut player, &mut || 0);
+            }
+            let star = &m.items.items[0];
+            let previous = star.body.velocity;
+            let p = star.body.position;
+            let mut defender = Player::new(data, stage.start).unwrap();
+            let c = &mut defender.actor;
+            c.id = 71;
+            c.control_type = 1;
+            c.guard.enabled = true;
+            c.action_flags = guard;
+            c.hit_confirmed = 1;
+            c.last_hit = Some(star.id);
+            m.damage_hit(c, &defender.model, stage, 0, &data.rates, &mut || 0);
+            m.tick_items(stage, data, &mut player, &mut || 0);
+            let item = &m.items.items[0];
+            if guard == 0 {
+                assert_eq!(c.action, 0x24);
+                assert!(m.combat.object(Some(item.id)).is_none());
+                assert_ne!(item.body.flags & 8, 0);
+                return;
+            }
+            assert_eq!(item.owner, Some(71));
+            let o = m.combat.object(Some(item.id)).unwrap();
+            assert_eq!(o.owner, Some(71));
+            assert!(matches!(o.strike.hits[0], Hit::Sphere { radius: 20., .. }));
+            let v = item.body.velocity;
+            if guard == 0x400000000 {
+                assert_eq!(c.action, 0x3c);
+                assert!(v.x * previous.x < 0. && v.z * previous.z < 0.);
+                assert!((item.body.position.y - p.y - 2.7474365).abs() < 0.001);
+            } else {
+                assert!((v.with_y(0.).length() - 2.).abs() < 0.00001);
+                assert_eq!(v.y, 12.);
+                assert_eq!(item.body.flags & 0x200, 0);
+            }
+        });
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_crawl_shuriken() {
+    fixture(|stage, data, _, mut control| {
+        let mut start = stage.start;
+        start.position = [4955., -1925., -1450.];
+        start.yaw = std::f32::consts::FRAC_PI_2;
+        let mut player = Player::new(data, start).unwrap();
+        player.actor.change_action(8);
+        let mut m = Mission::new(0, 1);
+        m.register_player(&mut player.actor);
+        let mut port = Port::default();
+        player.actor.inventory.add(0x2713, 1);
+        let mut last = (0, 0);
+        let mut changes = vec![];
+        let mut launched = None;
+        for tick in 0..155 {
+            control.view.eye = player.actor.position - Vec3::Y * 30.;
+            control.view.target = control.view.eye - Vec3::X * 20.;
+            m.combat.contacts(0);
+            port.update(Pad {
+                buttons: if tick < 90 {
+                    R1
+                } else if tick < 105 {
+                    TRIANGLE
+                } else {
+                    0
+                },
+                left: [127, if (3..90).contains(&tick) { 0 } else { 127 }],
+                ..Default::default()
+            });
+            player
+                .tick(data, stage, &port, control, &mut m, &mut || 0)
+                .unwrap();
+            m.tick_items(stage, data, &mut player, &mut || 0);
+            if let Some(item) = m.items.items.first()
+                && item.body.flags & 0x100 != 0
+            {
+                launched.get_or_insert((tick, item.mode, item.body.position));
+            }
+            let state = (player.actor.action, player.actor.step);
+            if state != last {
+                changes.push((tick, state));
+                last = state;
+            }
+        }
+        assert_eq!(
+            &changes[changes.len() - 5..],
+            &[
+                (90, (0x61, 1)),
+                (101, (0x61, 2)),
+                (105, (0x61, 3)),
+                (117, (0x61, 4)),
+                (138, (10, 13))
+            ]
+        );
+        let (tick, mode, p) = launched.unwrap();
+        assert_eq!((tick, mode), (118, 3));
+        assert!((p.x - 4746.286).abs() < 0.001);
+        assert_eq!(player.camera_action, 18);
+    });
+}

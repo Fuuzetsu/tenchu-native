@@ -1,0 +1,196 @@
+use super::{Control, Mission, Player, Resources, Stage};
+use crate::{
+    input::{R1, SQUARE, TRIANGLE},
+    math::between,
+    player::View,
+};
+use tenchu_assets::Result;
+
+impl Player {
+    fn sight_turn(&mut self, view: View) {
+        let delta = view.target - view.eye;
+        self.aim_turn(between(delta.x, delta.z, 0.));
+    }
+
+    fn sight_item_start(&mut self, data: &Resources, m: &mut Mission) -> Result<usize> {
+        let id = m.items.held(&self.actor, &data.items, self.item.code, 7)?;
+        m.items.item_mut(id).unwrap().mode = self.item.side;
+        self.item.held = Some(id);
+        Ok(id)
+    }
+
+    fn crawl_sight(
+        &mut self,
+        data: &Resources,
+        stage: &Stage,
+        view: View,
+        m: &mut Mission,
+    ) -> Result<()> {
+        let held = self.input.buttons.held & TRIANGLE != 0;
+        let cancel = self.input.buttons.buffered & (SQUARE | R1) != 0;
+        match self.actor.step {
+            0 => {
+                self.actor.action_flags |= 0x20000;
+                self.camera_action = 0x22;
+                self.item.frames = 0;
+                self.actor.step = 1;
+            }
+            1 | 2 => {
+                if self.actor.step == 1 {
+                    self.item.frames += 1;
+                    if self.item.frames > 10 {
+                        self.actor.step = 2;
+                    }
+                }
+                if self.actor.step == 2 {
+                    if !held {
+                        self.item.frames = 0;
+                        self.actor.step = 3;
+                    } else if cancel {
+                        self.actor.inventory.cancel(&data.items, self.item.code)?;
+                        self.item.frames = 10;
+                        self.actor.step = 5;
+                    }
+                }
+            }
+            3 => {
+                self.item.frames += 1;
+                if self.item.frames > 11 {
+                    self.item.side = 3;
+                    let id = self.sight_item_start(data, m)?;
+                    let item = m.items.item_mut(id).unwrap();
+                    item.body.position = view.eye;
+                    item.aim_point = Some(crate::items::sight_target(stage, view, 1000.));
+                    self.wall.camera = self.model.angles.y;
+                    self.sight_turn(view);
+                    self.item.frames = 0;
+                    self.actor.step = 4;
+                }
+                return Ok(());
+            }
+            4 | 5 => {
+                if self.actor.step == 4 {
+                    self.item_turn();
+                }
+                self.item.frames += 1;
+                if self.item.frames > 20 {
+                    self.actor.action_flags &= !0x20000;
+                    self.crawl_neutral();
+                }
+                return Ok(());
+            }
+            _ => return Ok(()),
+        }
+        if self.camera_action == 0x22 {
+            self.reticle = Some(true);
+        }
+        Ok(())
+    }
+
+    pub(super) fn sight_item(
+        &mut self,
+        data: &Resources,
+        stage: &Stage,
+        control: Control,
+        m: &mut Mission,
+    ) -> Result<()> {
+        let step = self.actor.step;
+        if step == 0 {
+            self.item.motion = 0x78;
+            self.item.saved_motion = 0x79;
+        }
+        if self.actor.action_flags & 0x40000 != 0 {
+            return self.crawl_sight(data, stage, control.view, m);
+        }
+        let held = self.input.buttons.held & TRIANGLE != 0;
+        match step {
+            0 => {
+                self.actor.action_flags = 0x20000;
+                if !matches!(self.camera_action, 0x25 | 0x26) {
+                    self.camera_action = 0;
+                }
+                self.model.flags |= 1;
+                self.change_motion(data, self.item.motion, self.item.blend)?;
+                self.sight_item_start(data, m)?;
+                self.item.frames = 0;
+                self.item.turn_complete = true;
+                self.actor.step = 1;
+                return Ok(());
+            }
+            1 | 2 => {
+                if step == 1 {
+                    self.item.frames += 1;
+                    if self.item.frames > 6 {
+                        self.camera_action = 0x25;
+                        self.actor.step = 2;
+                    } else {
+                        if !held {
+                            self.actor.step = 2;
+                        }
+                        if self.motion_end() {
+                            self.actor.step = 3;
+                        }
+                    }
+                } else if self.motion_end() {
+                    self.actor.step = 3;
+                }
+            }
+            3 if !held || self.camera_action != 0x25 => {
+                self.change_motion(data, self.item.saved_motion, 0)?;
+                self.model.flags |= 1;
+                self.actor.step = 4;
+                if self.actor.control_type == 0 {
+                    self.item_message(m, 15, 20);
+                    self.wall.camera = self.actor.rotation.y;
+                    if self.camera_action == 0x25 {
+                        self.sight_turn(control.view);
+                    }
+                    self.item_message(m, 15, 20);
+                }
+                return Ok(());
+            }
+            4 | 5 => {
+                if step == 4 && self.motion_event & 1 != 0 {
+                    let item = self
+                        .item
+                        .held
+                        .take()
+                        .and_then(|id| m.items.item_mut(id))
+                        .ok_or("Missing Kurenai aimed projectile")?;
+                    item.release(&self.model);
+                    if self.actor.control_type == 0
+                        && matches!(self.camera_action, 0x22 | 0x25 | 0x26)
+                    {
+                        item.aim_point =
+                            Some(crate::items::sight_target(stage, control.view, 1000.));
+                    }
+                    self.actor.step = 5;
+                }
+                if self.motion_end() {
+                    self.neutral_motion(data, 4, 4)?;
+                } else {
+                    self.item_turn();
+                }
+                return Ok(());
+            }
+            6 => {
+                if self.motion_end() {
+                    self.neutral_motion(data, 4, 4)?;
+                }
+                return Ok(());
+            }
+            _ => (),
+        }
+        if self.input.buttons.buffered & (R1 | SQUARE) != 0 {
+            self.model.flags &= !1;
+            self.actor.inventory.cancel(&data.items, self.item.code)?;
+            self.camera_action = 0;
+            self.kill_held(m);
+            self.actor.step = 6;
+        }
+        if self.camera_action == 0x25 {
+            self.reticle = Some(true);
+        }
+        Ok(())
+    }
+}

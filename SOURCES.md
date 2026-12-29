@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai aimed throws and shuriken (2026-12-29)
+
+Reference: user-provided tenchu-kurenai-decomp 8ba3a03, src/character/
+{item_use_aimed_throw,item_use_support,player_crawl_helpers,damage_hit}.c,
+src/item/{initialize,target_limit,target_move,shuriken,shuriken_flight,
+shuriken_impact,grappling_hook,definitions}.c and src/math/orientation.c.
+Aim advances by grid cells from the view target before testing BOH. The
+first shuriken sweep skips vertical drift, reflection retains arc phase,
+knockdown resets horizontal speed and the grounded pickup has a distinct
+body radius. Player-view input is supplied explicitly. Tests use both
+heroes, a crawl passage and isolated damage/guard fixtures.
+
 ## Kurenai wind-up mouse steering and fuse (2026-12-29)
 
 Reference: user-provided tenchu-kurenai-decomp 8ba3a03, src/character/

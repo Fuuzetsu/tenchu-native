@@ -153,6 +153,9 @@ impl Mission {
     }
 
     fn item_response(&mut self, id: usize, response: ItemResponse) {
+        if let Some(item) = self.items.item_mut(id) {
+            item.respond(response);
+        }
         self.hit_events.push(HitEvent::Item(id, response));
     }
 

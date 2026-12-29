@@ -1,4 +1,4 @@
-use super::{HitEvent, Item, State, Update};
+use super::{Item, State, Update};
 use crate::{
     Stage,
     collision::{Query, Search},
@@ -204,14 +204,7 @@ impl Item {
                 // The hit test uses the previous displayed head, including its curve.
                 if self.body.position.y <= rope.target.y {
                     self.state = State::HookWait;
-                    if ctx.sound_delay[3] == 0 {
-                        ctx.events.push(HitEvent::Sound(self.id, 0x2c));
-                        ctx.sound_delay[3] = 10;
-                    }
-                    ctx.events.push(HitEvent::GroundEffect {
-                        kind: 0x62,
-                        position: rope.target,
-                    });
+                    ctx.spark(self.id, 0x62, rope.target);
                 } else {
                     rope.segments = rope.segments.wrapping_add(1);
                     self.body.position = rope.origin;

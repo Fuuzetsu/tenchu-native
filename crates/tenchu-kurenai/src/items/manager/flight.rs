@@ -80,7 +80,7 @@ impl Item {
             }
         } else if hit & GROUND != 0 {
             if dropping
-                && (matches!(self.code, 0x2718 | 0x2720 | 0x2736 | 0x274b)
+                && (matches!(self.code, 0x2713 | 0x2718 | 0x2720 | 0x2736 | 0x274b)
                     || matches!(self.code, 0x2715 | 0x2723) && self.body.flags & 0x400 != 0)
             {
                 State::DropStay
@@ -301,8 +301,14 @@ impl Item {
             } else {
                 self.body.velocity.y *= 0.002;
             }
-            self.gravity = 0.2;
-            self.frames = 180;
+            if self.code == 0x2713 {
+                self.drag *= 0.2;
+                self.gravity = 0.02;
+                self.frames = 300;
+            } else {
+                self.gravity = 0.2;
+                self.frames = 180;
+            }
             self.step = 1;
         }
         self.alpha *= 0.99;
@@ -313,7 +319,7 @@ impl Item {
         }
         self.body.velocity.x = self.direction.x * self.speed;
         self.body.velocity.z = self.direction.z * self.speed;
-        if self.body.velocity.y < 2. {
+        if self.body.velocity.y < if self.code == 0x2713 { 1. } else { 2. } {
             self.body.velocity.y += self.gravity;
         }
         self.speed = (self.speed - self.drag).max(0.);

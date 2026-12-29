@@ -1,0 +1,227 @@
+use super::{DEEP_WATER, GROUND, Hit, HitEvent, Item, Stage, State, Update, Vec3};
+use crate::{
+    collision::{Query, Search},
+    ground::Ground,
+    items::physics::CEILING,
+    math::{normalized, sin_cos, wrap},
+    mission::ItemResponse,
+    player::View,
+};
+use std::f32::consts::{FRAC_PI_4, FRAC_PI_6, PI, TAU};
+
+pub(crate) fn sight_target(stage: &Stage, view: View, mut distance: f32) -> Vec3 {
+    let ground = Ground::new(stage);
+    let step = normalized(view.target - view.eye) * ground.grid_size();
+    let mut displacement = Vec3::ZERO;
+    while distance > 0. {
+        displacement += step;
+        let p = view.target + displacement;
+        distance -= ground.grid_size();
+        if ground.height(p).y <= p.y {
+            break;
+        }
+    }
+    let q = Query {
+        mask: 0x60000,
+        exclude: 0,
+        player: false,
+    };
+    q.search(&stage.groups, view.target, displacement, Search::Line)
+        .line
+        .map_or(view.target + displacement, |hit| hit.position)
+}
+
+pub(super) fn orientation(v: Vec3) -> Vec3 {
+    Vec3::new(
+        v.y.atan2((v.x * v.x + v.z * v.z).sqrt()),
+        (-v.x).atan2(-v.z),
+        0.,
+    )
+}
+
+impl Item {
+    pub(crate) fn respond(&mut self, response: ItemResponse) {
+        match response {
+            ItemResponse::Destroy => self.body.flags |= 8,
+            ItemResponse::Reflect(owner) | ItemResponse::Deflect(owner) if self.code == 0x2713 => {
+                self.owner = Some(owner);
+                self.state = if matches!(response, ItemResponse::Reflect(_)) {
+                    State::Reflected
+                } else {
+                    State::Knocked
+                };
+                self.step = 0;
+            }
+            _ => (),
+        }
+    }
+
+    fn shuriken_start(&mut self, ctx: &mut Update) {
+        let c = &ctx.owner.actor;
+        self.body.radius = 10.;
+        ctx.combat.next_id();
+        self.enter(ctx.combat);
+        let o = ctx.combat.object_mut(Some(self.id)).unwrap();
+        o.strike.flags = 0x402000c;
+        o.collision_flags |= 4;
+        o.strike.damage = if c.category == 3 { 12. } else { 10. };
+        o.attack_filter |= 2;
+        let p = self.body.position;
+        let (target, dir) = if let Some(target) = self.aim_point {
+            (target, normalized(target - p))
+        } else {
+            let (s, c) = sin_cos(ctx.owner.model.angles.y);
+            let dir = normalized(Vec3::new(-s * 8., 1., -c * 8.));
+            (p + dir * 1000., dir)
+        };
+        self.body.normal = normalized(dir);
+        let speed = if c.status & 0x40 != 0 { 36. } else { 24. };
+        self.body.velocity = self.body.normal * speed;
+        self.travel = ((target.y - p.y) / self.body.velocity.y).min(75.);
+        ctx.events.push(HitEvent::ItemEffect {
+            item: self.id,
+            kind: 0x67,
+        });
+        self.body.flags |= 0x200;
+        self.arc_phase = 0.;
+        self.drift = -0.8;
+        self.speed_scale = 1.;
+        self.spin = 0.;
+        ctx.events.push(HitEvent::Sound(self.id, 0x33));
+        self.step = 1;
+    }
+
+    fn flight_endpoint(&mut self, ctx: &Update) -> Vec3 {
+        let mut drift = 0.;
+        if self.step == 1 {
+            self.arc_phase += TAU / self.travel;
+            if self.arc_phase < PI {
+                self.arc_phase = wrap(self.arc_phase);
+                drift += sin_cos(self.arc_phase).0 * 0.4;
+            } else {
+                self.step = 2;
+            }
+        }
+        self.drift += 0.06;
+        self.speed_scale = (self.speed_scale - 0.00005).max(0.);
+        drift += self.drift;
+        self.body.velocity *= self.speed_scale;
+        let mut movement = self.body.velocity;
+        if self.body.flags & 0x100 != 0 || self.state == State::Reflected {
+            movement.y = (movement.y + drift).min(45.);
+        } else {
+            let origin = ctx.owner.actor.position;
+            let p = &mut self.body.position;
+            movement.x = (p.x + movement.x) - origin.x;
+            movement.z = (p.z + movement.z) - origin.z;
+            p.x = origin.x;
+            p.z = origin.z;
+            self.body.flags |= 0x100;
+        }
+        movement
+    }
+
+    pub(super) fn projectile_hit(&mut self, stage: &Stage, movement: Vec3) {
+        let velocity = self.body.velocity;
+        self.body.velocity = movement;
+        let hit = self.body.sweep(stage);
+        self.body.velocity = velocity;
+        if hit == 0 {
+            return;
+        }
+        self.step = 0;
+        if hit & GROUND != 0 {
+            if hit & DEEP_WATER != 0 {
+                self.state = State::Water;
+            } else {
+                self.state = State::Stay;
+                self.body.velocity.y -= 10.;
+            }
+        } else {
+            if hit & CEILING != 0 {
+                self.body.velocity.y = 0.;
+            }
+            self.state = State::Bound;
+        }
+    }
+
+    fn shuriken_fall(&mut self, ctx: &mut Update) {
+        if self.state == State::Bound {
+            if self.body.flags & 0x80000 == 0 {
+                self.body.flags |= 0x80000;
+                let position = self.body.position;
+                ctx.spark(self.id, 0x68, position);
+                ctx.events.push(HitEvent::Noise {
+                    position,
+                    range_squared: 1000000.,
+                    kind: 2,
+                    difficulty: 7,
+                });
+            }
+            self.body.velocity = self.body.normal * 2.;
+            self.allow_owner(ctx);
+        } else {
+            self.body.velocity = normalized(-self.body.velocity.with_y(0.)) * 2.;
+            self.body.flags &= !0x200;
+        }
+        self.body.velocity.y = 12.;
+        self.angles = orientation(self.body.velocity);
+        self.step = 1;
+    }
+
+    pub(super) fn shuriken(&mut self, ctx: &mut Update) {
+        let flying = matches!(self.state, State::Release | State::Reflected);
+        let radius = if self.state == State::Release {
+            5.
+        } else {
+            20.
+        };
+        if self.step == 0 {
+            match self.state {
+                State::Release => self.shuriken_start(ctx),
+                State::Reflected => {
+                    self.body.velocity.x *= -1.;
+                    self.body.velocity.z *= -1.;
+                    self.step = 1;
+                }
+                _ => self.shuriken_fall(ctx),
+            }
+        }
+        let movement = if flying {
+            self.flight_endpoint(ctx)
+        } else {
+            self.body.velocity
+        };
+        self.projectile_hit(ctx.stage, movement);
+        if flying {
+            self.angles = orientation(self.body.velocity);
+            self.angles.z = -FRAC_PI_4;
+            self.spin = wrap(self.spin + FRAC_PI_6);
+        }
+        self.visible = true;
+        ctx.combat.object_mut(Some(self.id)).unwrap().strike.hits[0] = Hit::Sphere {
+            center: self.body.position,
+            radius,
+        };
+    }
+
+    pub(super) fn shuriken_stay(&mut self, ctx: &mut Update) {
+        if self.step == 0 {
+            self.body.radius = 5.;
+            self.drop_set(ctx);
+            self.enter(ctx.combat);
+            self.body.flags |= 0x200000;
+            self.angles = Vec3::ZERO;
+            self.step = 1;
+        }
+        if self.hit_phase(ctx) {
+            ctx.combat.object_mut(Some(self.id)).unwrap().body = Hit::Cylinder {
+                center: self.body.position,
+                offset: Vec3::ZERO,
+                radius: 20.,
+                height: -10.,
+            };
+        }
+        self.visible = true;
+    }
+}

@@ -8,6 +8,8 @@ mod flight;
 mod lures;
 mod mines;
 mod mouse;
+mod shuriken;
+pub(crate) use shuriken::sight_target;
 mod pickup;
 mod placement;
 use super::physics::{Body, DEEP_WATER, GROUND};
@@ -82,6 +84,7 @@ enum State {
     DropBound,
     DropStay,
     Knocked,
+    Reflected,
     Explosion,
     Bound,
     Stay,
@@ -116,6 +119,10 @@ pub struct Item {
     loop_group: u8,
     mouse_speed: f32,
     travel: f32,
+    pub spin: f32,
+    arc_phase: f32,
+    drift: f32,
+    speed_scale: f32,
     pub aim_point: Option<Vec3>,
     pub effect_position: Vec3,
     pub body: Body,
@@ -212,6 +219,14 @@ struct Update<'a> {
 }
 
 impl Update<'_> {
+    fn spark(&mut self, id: usize, kind: u16, position: Vec3) {
+        if self.sound_delay[3] == 0 {
+            self.events.push(HitEvent::Sound(id, 0x2c));
+            self.sound_delay[3] = 10;
+        }
+        self.events.push(HitEvent::GroundEffect { kind, position });
+    }
+
     fn integer(&mut self, n: i32) -> i32 {
         self.random.integer(n, (self.timer)())
     }
@@ -292,6 +307,11 @@ impl Item {
                 self.planting(ctx)
             }
             State::Held => self.held(ctx),
+            State::Reflected => self.shuriken(ctx),
+            State::Release | State::Bound | State::Knocked if self.code == 0x2713 => {
+                self.shuriken(ctx)
+            }
+            State::Stay if self.code == 0x2713 => self.shuriken_stay(ctx),
             State::Release | State::Drop | State::DropBound | State::Knocked => self.flight(ctx),
             State::Bound if self.code != 0x2735 => self.flight(ctx),
             State::Stay if matches!(self.code, 0x2715 | 0x2720 | 0x2723) => self.bomb_stay(ctx),
@@ -465,6 +485,7 @@ impl Mission {
                     item.state = match item.code {
                         0x2735 => State::Dummy,
                         0x2779 => State::Snorkel,
+                        _ if matches!(item.mode, 3 | 11 | 15) => State::Release,
                         _ => State::Held,
                     };
                     item.alpha = 128.0;

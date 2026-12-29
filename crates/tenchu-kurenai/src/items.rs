@@ -6,6 +6,7 @@ use tenchu_assets::{
 };
 
 mod manager;
+pub(crate) use manager::sight_target;
 pub use manager::{Anchor, Item, Manager, Rope};
 pub mod physics;
 mod rack;

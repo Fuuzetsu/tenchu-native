@@ -937,3 +937,6 @@ mod throws;
 
 #[path = "mine_tests.rs"]
 mod mines;
+
+#[path = "projectile_tests.rs"]
+mod projectiles;

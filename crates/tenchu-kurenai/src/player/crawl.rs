@@ -83,6 +83,13 @@ impl Player {
         true
     }
 
+    pub(super) fn crawl_neutral(&mut self) {
+        self.actor.change_action(10);
+        self.camera_action = 18;
+        self.actor.action_flags = 0x40000;
+        self.actor.step = 13;
+    }
+
     fn crawl_motion(&mut self, data: &Resources, stage: &Stage, control: Control) -> Result<()> {
         self.camera_action = 18;
         if self.leave_crawl(stage, control) {

@@ -1,3 +1,4 @@
+mod boss;
 use super::Player;
 use crate::{combat::Combat, enemy::Enemy, mission::Mission};
 
@@ -31,6 +32,10 @@ impl Enemy {
     pub(crate) fn combo_think(&mut self, m: &mut Mission, timer: &mut impl FnMut() -> u16) {
         let c = &self.unit.actor;
         let mode = c.guard.mode;
+        if matches!(mode, 1 | 4) {
+            self.boss_combo_decision(m, timer);
+            return;
+        }
         let action = c.action;
         let open = c.flags & 0x20000 == 0;
         let variant = self.unit.attack.combo.variant;
@@ -101,8 +106,8 @@ fn followup(
         },
         _ => {
             let chances: &[i32] = match (mode, action) {
-                (17 | 21 | 53, 0x33) => &[70, 10, 20, -1],
-                (17 | 21 | 53 | 14 | 31, 0x35) | (20, _) => &[110, -1],
+                (17 | 21 | 45 | 53 | 54, 0x33) => &[70, 10, 20, -1],
+                (17 | 21 | 45 | 53 | 54 | 14 | 31, 0x35) | (20, _) => &[110, -1],
                 (14 | 31, 0x33) => &[70, 40, -1],
                 (16 | 33, _) => &[67, 33, 33, -1],
                 (19 | 23 | 38, _) => &[50, -1],

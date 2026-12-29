@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai BS00 and BS03 combo chains (2026-12-29)
+
+The SLPS-25384 combo rows at 0036ffe0 and 00370090 are identified by
+the user's ELF symbols g_Bs00_Combo_F and g_Bs03_Combo_F. Adapted
+tenchu-kurenai-decomp 8ba3a03 src/character/{bs00_combo,bs03_combo,
+bs00_decision,bs03_decision,enemy_utility_checks,enemy_decision_data,
+player_combo_main,player_combo_parameters}.c and include/{boss_combo,
+boss_decision}.h. Retain the discarded reach roll, impossible masked
+branch, overwritten step choices and variant changes. Directional
+motion substitutions are stored on the actor's queued transition.
+
 ## Kurenai special guard and evasive steps (2026-12-29)
 
 The native entries for BS00's dash, strike variants, throw and guard

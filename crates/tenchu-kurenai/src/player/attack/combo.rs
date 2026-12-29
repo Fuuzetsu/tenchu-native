@@ -1,3 +1,4 @@
+mod boss;
 use super::{Combat, Control, Player, Resources};
 use crate::{
     input::{CROSS, SQUARE},
@@ -15,6 +16,7 @@ enum Cancel {
     #[default]
     None,
     Chain(usize),
+    Directional(usize, i32),
     Step,
     Action(usize),
 }
@@ -87,6 +89,10 @@ impl Player {
     }
 
     fn enemy_branch(&mut self, end: f32) {
+        if matches!(self.actor.definition, 2 | 5) {
+            self.boss_branch();
+            return;
+        }
         let c = &self.actor;
         let combo = &mut self.attack.combo;
         let i = combo.current;
@@ -168,10 +174,15 @@ impl Player {
         if self.actor.action_flags & 4 == 0 && self.model.index >= self.combo_motion(data).cancel {
             self.actor.flags &= !0x20000;
             match self.attack.combo.cancel {
-                Cancel::Chain(index) => {
+                Cancel::Chain(index) | Cancel::Directional(index, _) => {
                     self.attack.combo.current = index;
                     let next = self.combo_motion(data);
-                    self.change_motion(data, next.id, next.blend)?;
+                    let motion = if let Cancel::Directional(_, motion) = self.attack.combo.cancel {
+                        motion
+                    } else {
+                        next.id
+                    };
+                    self.change_motion(data, motion, next.blend)?;
                     self.actor.strike.slots = [None; 2];
                     self.weapons.flags &= !6;
                     self.attack.combo.step = 0;

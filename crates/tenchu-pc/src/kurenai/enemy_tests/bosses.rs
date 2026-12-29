@@ -199,3 +199,58 @@ fn kurenai_disc_boss_defense() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_boss_chains() {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    type Chain = (u8, i32, i32, i32, &'static [i32]);
+    let cases: &[Chain] = &[
+        (2, 0, 15, 1, &[84, 85, 104, 90, 0]),
+        (2, 4, 4, 1, &[84, 0]),
+        (2, 5, 15, 1, &[84, 85, 86, 104, 84, 103, 102, 89, 0]),
+        (2, 6, 20, 1, &[84, 85, 86, 103, 84, 85, 86, 90, 0]),
+        (5, 0, 19, 1, &[84, 85, 86, 89, 0]),
+        (5, 2, 26, 1, &[84, 85, 86, 85, 103, 84, 86, 103, 0]),
+        (5, 6, 29, 0x35, &[84, 85, 86, 85, 104, 84, 86, 88]),
+        (5, 9, 29, 1, &[84, 85, 86, 103, 84, 86, 88, 87, 0]),
+    ];
+    for &(id, seed, expected_draws, exit, motions) in cases {
+        let (mut p, mut m, mut roster) =
+            attacking_guard(&assets, &stage, &mut data, id, 0x33, 250.);
+        let mut trace = vec![];
+        m.random.add_seed(seed);
+        let mut draws = 0;
+        for tick in 1..=780 {
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || {
+                    draws += 1;
+                    0
+                })
+                .unwrap();
+            let c = &roster.get(1).unwrap().unit.actor;
+            if trace.last().is_none_or(|&(_, motion)| motion != c.motion) {
+                trace.push((tick, c.motion));
+            }
+            if c.action != 0x33 {
+                break;
+            }
+        }
+        let c = &roster.get(1).unwrap().unit.actor;
+        assert_eq!(
+            (draws, c.action),
+            (expected_draws, exit),
+            "boss {id} seed {seed}"
+        );
+        assert!(
+            trace
+                .iter()
+                .map(|&(_, motion)| motion)
+                .eq(motions.iter().copied()),
+            "boss {id} seed {seed} {trace:?}"
+        );
+    }
+}

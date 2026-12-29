@@ -145,6 +145,8 @@ impl<S: ReadAt> Assets<S> {
 
     fn enemy_chains(&self, id: u16) -> Result<[Vec<super::player::ComboMotion>; 2]> {
         let first = match id {
+            2 => self.combo(0x36ffe0, 13)?,
+            5 => self.combo(0x370090, 15)?,
             3 | 15 | 19 => self.combo(0x34d360, 3)?,
             10 => self.combo(0x370120, 4)?,
             17 | 21 | 36 => self.combo(0x34d380, 2)?,

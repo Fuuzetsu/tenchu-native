@@ -254,3 +254,90 @@ fn kurenai_disc_battle_branches() {
         assert_eq!(w.mission.game.episode_step, 10);
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_elimination() {
+    let mut w = running(2);
+    assert_eq!(w.mission.game.episode_step, 2);
+    let count = w.mission.game.elimination.count;
+    assert!(count > 1);
+    w.mission.game.paused = true;
+    for i in 0..w.roster.slot_count() {
+        if let Some(enemy) = w.roster.get_mut(i) {
+            enemy.unit.actor.life = 0.;
+            enemy.state.sleep = true;
+        }
+    }
+    advance(&mut w);
+    assert_eq!(w.mission.game.judgment, 2);
+    assert_eq!(w.mission.game.episode_step, 3);
+    assert_eq!(w.mission.game.elimination.fading, Some(count - 1));
+    for i in 0..w.roster.slot_count() {
+        if let Some(enemy) = w.roster.get_mut(i) {
+            enemy.unit.actor.action_flags |= 0x20;
+        }
+    }
+    advance(&mut w);
+    assert_eq!(w.mission.game.elimination.delay, 180);
+    w.mission.game.paused = false;
+    for _ in 0..180 {
+        advance(&mut w);
+    }
+    assert_eq!(w.mission.game.elimination.delay, 0);
+    assert_eq!(w.mission.game.episode_step, 4);
+    w.mission.game.stage_read_status = 4;
+    advance(&mut w);
+    assert_eq!(w.mission.game.episode_step, 5);
+    assert_eq!(w.mission.game.stage_events, 0);
+    w.mission.game.stage_read_status = 0;
+    advance(&mut w);
+    assert_eq!(w.mission.game.stage_events, 1);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_three_bosses() {
+    for all in [true, false] {
+        let mut w = running(12);
+        assert_eq!(w.mission.game.targets[..3], [Some(0), Some(1), Some(2)]);
+        assert_eq!(w.mission.game.episode_step, 3);
+        assert!(w.mission.game.slots[..4].iter().all(|s| s.active));
+        for i in 3..w.roster.slot_count() {
+            if let Some(e) = w.roster.get(i) {
+                assert!(e.state.sleep);
+            }
+        }
+        for i in usize::from(!all)..3 {
+            let c = boss(&mut w, i);
+            c.life = 0.;
+            c.action_flags |= 0x20;
+            w.roster.get_mut(i).unwrap().state.sleep = true;
+        }
+        advance(&mut w);
+        assert_eq!(w.mission.game.episode_step, if all { 10 } else { 4 });
+        advance(&mut w);
+        if all {
+            assert_eq!(w.mission.game.episode_step, 11);
+            assert_eq!(w.mission.game.judgment, 1);
+            assert_eq!(w.mission.game.cutscene_status & 4, 0);
+            assert_eq!(w.player.actor.position.to_array(), w.stage.start.position);
+        }
+        for _ in 0..16 {
+            advance(&mut w);
+        }
+        if !all {
+            assert_eq!(w.mission.game.episode_step, 6);
+            assert_eq!(w.mission.game.stage_events, 1);
+            w.mission.game.cutscene_status = 0;
+            advance(&mut w);
+        }
+        assert_eq!(w.mission.game.episode_step, 100);
+        assert!(w.mission.game.slots[1..4].iter().all(|s| !s.active));
+        for i in 3..w.roster.slot_count() {
+            if let Some(e) = w.roster.get(i) {
+                assert!(!e.state.sleep);
+            }
+        }
+    }
+}

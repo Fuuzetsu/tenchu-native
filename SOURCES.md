@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai elimination and three-boss episodes (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/game/{episode_events,enemy_count}.c,
+src/hud/cockpit.c and src/character/{start_warp,enemy_master_flags}.c.
+The enemy count uses the initial difficulty mask and waits separately for
+zero health and completed death actions. Retain the indicator countdown,
+including its pause differences. Episode 13 suspends every guard after the
+first three slots. Both endings release those guards and deactivate boss
+checkpoints. Preserve case 6's fallthrough after writing step 100.
+
 ## Kurenai story battles and mode timer (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/game/{control,control_task,

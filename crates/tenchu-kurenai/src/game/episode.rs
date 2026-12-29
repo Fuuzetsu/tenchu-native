@@ -178,14 +178,28 @@ impl ModeTimer {
 }
 
 mod battles;
+mod special;
+pub use special::Elimination;
 
 impl Mission {
-    pub(crate) fn tick_episode(&mut self, player: &Player, roster: &mut Roster) -> Result<()> {
+    pub(crate) fn tick_episode(
+        &mut self,
+        player: &mut Player,
+        roster: &mut Roster,
+        data: &crate::player::Resources,
+        stage: &crate::Stage,
+        show_hud: bool,
+    ) -> Result<()> {
         if self.game.continuing
             || matches!(self.game.screen, Screen::Leaving(_))
             || player.actor.alive_check() > 1
         {
             return Ok(());
+        }
+        match self.episode {
+            2 => return self.eliminate(&player.actor, roster, show_hud),
+            12 => return self.three_bosses(player, roster, data, stage.start),
+            _ => (),
         }
         let c = &player.actor;
         if self.game.episode_step == 0 {

@@ -12,7 +12,7 @@ pub use clash::ClashFlash;
 mod episode;
 mod fade;
 mod progression;
-pub use episode::ModeTimer;
+pub use episode::{Elimination, ModeTimer};
 pub use fade::Fade;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,6 +79,8 @@ pub struct GameControl {
     pub stage_read_status: u32,
     pub targets: [Option<usize>; 6],
     pub mode_timer: ModeTimer,
+    pub elimination: Elimination,
+    pub cutscene_mode: i16,
     search_step: usize,
     boss_effects: u8,
     pub shift_locks: u32,
@@ -118,6 +120,8 @@ impl Default for GameControl {
             stage_read_status: 0,
             targets: [None; 6],
             mode_timer: ModeTimer::default(),
+            elimination: Elimination::default(),
+            cutscene_mode: 0,
             search_step: 0,
             boss_effects: 0,
             shift_locks: 0,

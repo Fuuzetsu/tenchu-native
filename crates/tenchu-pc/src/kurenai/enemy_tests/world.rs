@@ -82,7 +82,7 @@ fn kurenai_disc_world_startup() {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_world_combat() {
-    for (enabled, life) in [(true, 73.45086), (false, 73.932976)] {
+    for (enabled, life) in [(true, 68.545334), (false, 71.52739)] {
         let mut w = load(12);
         w.mission.tech_camera_enabled = enabled;
         let mut alert = None;
@@ -91,8 +91,8 @@ fn kurenai_disc_world_combat() {
             w.tick(&Default::default(), Default::default(), &mut || 7)
                 .unwrap();
             // The guard initiates a paired attack. Camera cuts share the damage RNG.
-            assert_eq!(w.camera.scripted(), enabled && (216..428).contains(&tick));
-            if tick == 428 && enabled {
+            assert_eq!(w.camera.scripted(), enabled && (202..414).contains(&tick));
+            if tick == 414 && enabled {
                 assert_eq!(
                     (w.mission.game.fade.mode, w.mission.game.fade.remaining),
                     (0x20000000, 14)

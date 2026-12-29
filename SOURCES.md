@@ -1,5 +1,23 @@
 # Source provenance
 
+## Kurenai evasive actions (2026-12-29)
+
+Based on the supplied tenchu-kurenai-decomp `7ad678e`,
+`src/character/{player_squat_neutral,player_squat_move,player_squat_turn,
+player_step,player_rolling,player_rolling_select,fall,collision_normal,
+collision_squat_wall,collision_cave,ground_round,movement,player_main,
+status,status_time,target_turn,player_jump_attack,sequence_events}.c`
+and `include/game_character.h`. The port uses shared step and run speed,
+sequence and roll damping, and the same fall state for leaving the floor
+mid-motion. Crouch movement uses separate X and Z clearance tests. Step
+and roll choose different sides at the four diagonal boundaries.
+
+Both heroes use disc motions in the episode 0 isolated fixtures. Tested
+crouched movement, the turn, all four steps and rolls, crouch cancellation
+and return to standing. No actor, attack or environmental interaction
+is inferred. Crawl and wall attachment, item, stealth and ability checks
+are pending. Offset status tracks the prohibition timer only.
+
 ## Kurenai ledge movement (2026-12-29)
 
 Based on the supplied tenchu-kurenai-decomp `7ad678e`,

@@ -1,4 +1,5 @@
 mod air;
+mod squat;
 use super::Character;
 use crate::{
     collision::{Query, Search},
@@ -100,16 +101,22 @@ impl Character {
         self.action_flags |= 1;
         let movement = self.movement;
         self.pending_push();
-        let sky_hit = if self.action == 0x1a && self.ledge.flags & 4 != 0 {
-            self.hanging_move(stage, translation);
+        let sky_hit = if self.action == 9 {
+            self.squat_walls(groups, ground);
             false
-        } else if self.action_flags & 0x44 == 4 {
-            self.sky_move(groups, self.previous_stage_position)
         } else {
-            self.ground_move(groups, self.previous_stage_position);
-            false
+            let sky_hit = if self.action == 0x1a && self.ledge.flags & 4 != 0 {
+                self.hanging_move(stage, translation);
+                false
+            } else if self.action_flags & 0x44 == 4 {
+                self.sky_move(groups, self.previous_stage_position)
+            } else {
+                self.ground_move(groups, self.previous_stage_position);
+                false
+            };
+            self.extra_walls(ground, self.previous_stage_position);
+            sky_hit
         };
-        self.extra_walls(ground, self.previous_stage_position);
         self.apply_corrections(movement, if sky_hit { 12.0 } else { 5.0 });
     }
 

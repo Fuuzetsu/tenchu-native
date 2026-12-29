@@ -1,4 +1,4 @@
-use super::{CommandMove, Player, Resources};
+use super::{Player, Resources};
 use crate::math::wrap;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 use tenchu_assets::{Result, kurenai::sequence::Event};
@@ -42,10 +42,8 @@ impl Player {
                         .ok_or("Invalid sequence movement direction")?;
                     self.command_angle = angle;
                     self.command_speed = speed as f32 / 1000.0;
-                    self.command_move = Some(CommandMove {
-                        motion: c.motion,
-                        damping: damping as f32 / 1000.0,
-                    });
+                    self.command_move = Some(c.motion);
+                    self.command_damping = damping as f32 / 1000.0;
                 }
                 Event::EndMove => self.command_move = None,
                 Event::Guard { kind, enabled } => {
@@ -70,11 +68,11 @@ impl Player {
                 other => self.events.push(other),
             }
         }
-        if let Some(movement) = &mut self.command_move {
-            if movement.motion == c.motion {
+        if let Some(motion) = self.command_move {
+            if motion == c.motion {
                 let angle = wrap(c.rotation.y + self.command_angle);
                 let speed = self.command_speed;
-                self.command_speed *= movement.damping;
+                self.command_speed *= self.command_damping;
                 self.add_movement(angle, speed);
             } else {
                 self.command_move = None;

@@ -125,12 +125,6 @@ pub struct Control {
     pub pending_precaution: u8,
 }
 
-#[derive(Clone, Copy, Debug)]
-struct CommandMove {
-    motion: i32,
-    damping: f32,
-}
-
 pub struct Player {
     pub actor: Character,
     pub model: Model,
@@ -161,7 +155,11 @@ pub struct Player {
     move_mode: u8,
     blend_frames: i16,
     previous_target: Option<usize>,
-    command_move: Option<CommandMove>,
+    command_move: Option<i32>,
+    command_damping: f32,
+    relative_heading: f32,
+    pub offset_prohibition: i16,
+    pub offset_state: i8,
 }
 
 impl Player {
@@ -203,6 +201,10 @@ impl Player {
             blend_frames: 0,
             previous_target: None,
             command_move: None,
+            command_damping: 0.0,
+            relative_heading: 0.0,
+            offset_prohibition: 0,
+            offset_state: 0,
         })
     }
 
@@ -377,6 +379,9 @@ impl Player {
         self.events.clear();
         self.sounds.clear();
         self.read_input(port, control);
+        if self.offset_prohibition > 0 {
+            self.offset_prohibition -= 1;
+        }
         if self.actor.action_flags & 0x200 == 0 {
             self.command_check(data, port, control);
         }
@@ -385,6 +390,11 @@ impl Player {
             1 => self.neutral(data, control)?,
             2 => self.lock_run(data, control)?,
             3 => self.run(data)?,
+            8 => self.squat_idle(data, control)?,
+            9 => self.squat_move(data, control)?,
+            0xb => self.step(data, control)?,
+            0xf..=0x12 => self.roll(data, control)?,
+            0x3e => self.squat_turn(data)?,
             0x13..=0x17 | 0x3a => self.jump(data)?,
             0x18 => self.triangle_jump(data, stage)?,
             0x19 => self.fall(data)?,
@@ -426,6 +436,14 @@ impl Player {
             self.actor.position = self.actor.stage_position - self.actor.body_offset;
         }
         self.model.set_position(self.actor.position);
+        if self.offset_state == 1 {
+            if self.actor.action_flags & 0x10 == 0 {
+                self.offset_state = 0;
+            }
+        } else if self.actor.action_flags & 0x10 != 0 {
+            self.offset_prohibition = 20;
+            self.offset_state = self.offset_state.wrapping_add(1);
+        }
         if self.actor.action_flags2 & 0x100000000000 == 0 {
             self.model.finish_pose(true);
         }

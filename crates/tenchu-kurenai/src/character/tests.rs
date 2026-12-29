@@ -147,3 +147,16 @@ fn climbing_checks_forward_clearance_beyond_the_body() {
     actor.rotation.y = 0.0;
     assert!(actor.can_climb(&stage, &model));
 }
+
+#[test]
+fn crouch_stops_at_a_drop_only_beyond_the_clearance_limit() {
+    for (height, expected) in [(30.0, 2.0), (30.01, 0.0)] {
+        let (mut c, stage) = standing([height; 4]);
+        c.action = 9;
+        c.stage_position.x = 105.0;
+        c.previous_stage_position = c.stage_position;
+        c.movement.x = 2.0;
+        c.normal_move(&stage, &Ground::new(&stage), Vec3::ZERO);
+        assert_eq!(c.movement.x, expected);
+    }
+}

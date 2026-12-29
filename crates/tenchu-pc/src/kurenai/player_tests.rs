@@ -2,7 +2,7 @@ use super::*;
 use glam::Vec3;
 use tenchu_assets::kurenai::sequence::Event;
 use tenchu_kurenai::{
-    input::{CIRCLE, CROSS, Pad, Port, R2, SQUARE},
+    input::{CIRCLE, CROSS, Pad, Port, R1, R2, SQUARE},
     player::{Control, Player, Resources, Target, View},
 };
 
@@ -311,6 +311,107 @@ fn kurenai_disc_ledge() {
                     assert_ne!(c.action_flags2 & 0x10, 0);
                 }
             }
+        }
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_crouch_rolls() {
+    fixture(|stage, data, _, mut control| {
+        control.view.eye = Vec3::new(stage.start.yaw.sin(), 0.0, stage.start.yaw.cos());
+        for (left, motion) in [
+            ([127, 0], 111),
+            ([127, 254], 112),
+            ([0, 127], 113),
+            ([254, 127], 114),
+            ([127, 127], 115),
+        ] {
+            let mut player = Player::new(data, stage.start).unwrap();
+            let mut port = Port::default();
+            for tick in 0..=61 {
+                port.update(Pad {
+                    buttons: match tick {
+                        14 => R1 | CROSS,
+                        61 => 0,
+                        _ => R1,
+                    },
+                    left: if (5..=17).contains(&tick) {
+                        left
+                    } else {
+                        [127, 127]
+                    },
+                    ..Pad::default()
+                });
+                let before = player.actor.position;
+                player.tick(data, stage, &port, control).unwrap();
+                let c = &player.actor;
+                let moved = (c.position - before).length();
+                if tick == 7 && motion == 111 {
+                    assert_eq!(c.motion, 107);
+                    assert!((moved - 2.2).abs() < 0.001);
+                }
+                if tick == 15 {
+                    assert_eq!(c.motion, motion);
+                    assert_eq!(c.action_flags2 & 0x78, 0x78);
+                    if motion != 115 {
+                        assert!((moved - 15.5).abs() < 0.001);
+                    }
+                }
+                if tick == 54 {
+                    assert_eq!((c.action, c.motion), (8, 106));
+                    assert_eq!(c.action_flags2 & 0xe0, 0);
+                    if motion == 115 {
+                        assert!((c.rotation.y - stage.start.yaw).abs() > 3.0);
+                    }
+                }
+            }
+            assert_eq!(player.actor.action, 1);
+        }
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_step() {
+    fixture(|stage, data, _, control| {
+        for (left, motion) in [
+            ([127, 254], 101),
+            ([127, 0], 102),
+            ([254, 127], 103),
+            ([0, 127], 104),
+        ] {
+            let mut port = Port::default();
+            let mut player = Player::new(data, stage.start).unwrap();
+            for tick in 0..=30 {
+                let before = player.actor.position;
+                port.update(Pad {
+                    left: if tick < 4 { left } else { [127, 127] },
+                    buttons: match tick {
+                        0 => R2 | CROSS,
+                        1..=3 => R2,
+                        24.. if motion == 101 => R1,
+                        _ => 0,
+                    },
+                    ..Pad::default()
+                });
+                player.tick(data, stage, &port, control).unwrap();
+                let c = &player.actor;
+                if tick == 1 || tick == 2 {
+                    let distance = (c.position - before).length();
+                    let expected = if tick == 1 { 12.0 } else { 11.52 };
+                    assert_eq!(c.motion, motion);
+                    assert!((distance - expected).abs() < 0.001);
+                    assert_eq!(player.offset_prohibition, 11 - tick);
+                }
+                if tick == 27 {
+                    assert_eq!(c.action, 0xb);
+                }
+                if motion == 101 && tick == 28 {
+                    assert_eq!(c.action, 8);
+                }
+            }
+            assert_eq!(player.actor.action, if motion == 101 { 8 } else { 1 });
         }
     });
 }

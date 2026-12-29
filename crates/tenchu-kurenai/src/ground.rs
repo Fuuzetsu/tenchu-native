@@ -211,7 +211,7 @@ pub enum Diagonal {
 }
 
 impl Quad {
-    fn extents(&self) -> (f32, f32) {
+    pub(crate) fn extents(&self) -> (f32, f32) {
         let [a, b, c, d] = self.vertices.map(|v| v.y);
         (a.min(b).min(c).min(d), a.max(b).max(c).max(d))
     }

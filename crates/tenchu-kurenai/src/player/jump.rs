@@ -20,9 +20,10 @@ use tenchu_assets::{
 pub(super) struct Air {
     jump: Option<Jump>,
     pub speed: f32,
+    initial_speed: f32,
+    acceleration: f32,
     start_height: f32,
     pub(super) steer_delay: i16,
-    rebound: f32,
 }
 
 impl Player {
@@ -110,13 +111,15 @@ impl Player {
         Ok(true)
     }
 
-    fn check_jump_attack(&mut self, data: &Resources) {
+    pub(super) fn check_jump_attack(&mut self, data: &Resources) -> bool {
         if self.actor.action_flags2 & 0x40 != 0
             && data.definition.actions[0x32]
             && (matches!(self.move_mode, 10..=12) || self.input.buttons.held & SQUARE != 0)
         {
             self.actor.change_action(0x32);
+            return true;
         }
+        false
     }
 
     fn wall_jump_check(&mut self) -> bool {
@@ -339,7 +342,7 @@ impl Player {
             0 => {
                 self.actor.action_flags2 &= !0x140;
                 self.set_yaw(self.action_facing);
-                self.air.rebound = wrap(self.actor.rotation.y + PI);
+                self.relative_heading = wrap(self.actor.rotation.y + PI);
                 self.move_mode = 5;
                 self.change_motion(data, 0x50, 8)?;
                 self.model.hold(true);
@@ -348,7 +351,7 @@ impl Player {
                 self.air.speed = params.initial_speed;
                 self.command_speed = 4.5 + params.horizontal_speed;
                 self.triangle_clearance(stage, data.definition.hero);
-                self.command_angle = self.air.rebound;
+                self.command_angle = self.relative_heading;
                 self.actor.step = 1;
             }
             1 => {
@@ -491,5 +494,50 @@ impl Player {
             );
         }
         Ok(())
+    }
+}
+
+pub(super) enum FallEnd {
+    Playing,
+    Ground,
+    Air,
+}
+
+impl Player {
+    pub(super) fn start_fixed_fall(&mut self, speed: f32, acceleration: f32) {
+        self.actor.action_flags2 = (self.actor.action_flags2 | 0x78) & !0x80;
+        self.model.hold(true);
+        self.air.speed = speed;
+        self.air.initial_speed = speed;
+        self.air.acceleration = acceleration;
+        self.air.jump = None;
+    }
+
+    pub(super) fn end_fixed_fall(&mut self) {
+        if self.actor.action_flags2 & 0x20 != 0 {
+            self.actor.action_flags2 &= !0xe0;
+            self.actor.action_flags &= !4;
+        }
+    }
+
+    pub(super) fn fixed_fall(&mut self) -> FallEnd {
+        if self.actor.action_flags & 4 != 0 {
+            if self.actor.action_flags2 & 0x80 != 0 {
+                self.actor.action_flags2 &= !0x80;
+                self.actor.action_flags &= !4;
+                self.air.speed = self.air.initial_speed;
+            } else {
+                self.air.speed = self.air.speed.max(-45.0);
+                self.actor.movement.y += self.air.speed;
+                self.air.speed += self.air.acceleration;
+            }
+        }
+        if !self.motion_end() {
+            FallEnd::Playing
+        } else if self.actor.action_flags & 4 != 0 {
+            FallEnd::Air
+        } else {
+            FallEnd::Ground
+        }
     }
 }

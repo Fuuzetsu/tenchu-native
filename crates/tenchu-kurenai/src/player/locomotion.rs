@@ -1,3 +1,4 @@
+mod evasion;
 use super::{Control, Player, Resources, Target};
 use crate::{
     input::{CIRCLE, CROSS, L1, R1, R2, SQUARE},

@@ -1,12 +1,9 @@
 //! Keep the source binding for F8. Never edit decoded pages held by
-//! the world or the pages used to drive the GS animation passes.
+//! the world. Animated pages select the replacement at the GS copy.
 use super::{Gpu, Material};
-use crate::window::kurenai::artwork::{self, Images};
+use crate::window::kurenai::artwork::Images;
 use std::{collections::BTreeMap, sync::Arc};
-use tenchu_assets::{
-    kurenai::scenery::Scenery,
-    pixels::{Image, image_id},
-};
+use tenchu_assets::pixels::{Image, image_id};
 
 pub(super) struct Cache {
     art: Arc<Images>,
@@ -36,37 +33,26 @@ impl Gpu {
         });
     }
 
-    pub(super) fn material(&self, id: usize) -> &Material {
-        if let Some(cache) = &self.paint
-            && cache.enabled
-            && let Some(Some(page)) = cache.by_page.get(id)
-        {
-            page
-        } else {
-            &self.textures[id]
-        }
+    fn replacement(&self, id: usize) -> Option<&Material> {
+        let cache = self.paint.as_ref().filter(|cache| cache.enabled)?;
+        cache.by_page.get(id)?.as_ref()
     }
 
-    pub fn stage_artwork(&mut self, base: usize, scene: &Scenery, rgb_only: &[bool]) {
+    pub fn painted(&self, id: usize) -> bool {
+        self.replacement(id).is_some()
+    }
+
+    pub(super) fn material(&self, id: usize) -> &Material {
+        self.replacement(id).unwrap_or(&self.textures[id])
+    }
+
+    pub(super) fn paint_world(&mut self, base: usize, images: &[Image], rgb_only: &[bool]) {
         if self.paint.is_none() {
             return;
         }
-        let skip = artwork::animated(scene);
-        for (i, image) in scene.textures.iter().enumerate() {
-            if !skip.contains(&i) {
-                self.replace(base + i, image, !rgb_only.get(i).copied().unwrap_or(false));
-            }
+        for (i, image) in images.iter().enumerate() {
+            self.replace(base + i, image, !rgb_only.get(i).copied().unwrap_or(false));
         }
-    }
-
-    pub fn upload_actor(&mut self, id: u16, textures: &[Image]) -> usize {
-        let base = self.upload_world(textures, &[]);
-        if self.paint.is_some() && artwork::hero(id) {
-            for (i, image) in textures.iter().enumerate() {
-                self.replace(base + i, image, true);
-            }
-        }
-        base
     }
 
     fn replace(&mut self, page: usize, source: &Image, alpha_weighted: bool) {

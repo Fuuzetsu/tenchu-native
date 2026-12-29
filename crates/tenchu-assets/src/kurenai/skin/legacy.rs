@@ -1,5 +1,5 @@
 use super::{Assets, Geometry, Skin, at, packets, textures};
-use crate::{ReadAt, Result, darkness, slice, u32_le};
+use crate::{ReadAt, Result, darkness, pixels::Image, slice, u32_le};
 
 impl<S: ReadAt> Assets<S> {
     pub fn weapon_skin(&self, kind: u16) -> Result<Option<Skin>> {
@@ -28,16 +28,40 @@ impl<S: ReadAt> Assets<S> {
     /// separate ARC/CMDL.BIN archive. The model IDs are sparse in both.
     pub fn prop_skin(&self, episode: u8, model: u32, stage: bool) -> Result<Option<Skin>> {
         let index = u16::try_from(model).map_err(|_| "Invalid Kurenai prop model")?;
+        self.read_props(episode, stage, |data| legacy(data, 0x800, index))
+    }
+
+    /// All models in one TgKP directory bind the same TEXx table.
+    pub fn legacy_textures(&self, slot: u16) -> Result<Option<Vec<Image>>> {
+        self.character_file(slot, 0)?
+            .as_deref()
+            .map(legacy_pages)
+            .transpose()
+    }
+
+    pub fn prop_textures(&self, episode: u8, stage: bool) -> Result<Option<Vec<Image>>> {
+        self.read_props(episode, stage, |data| legacy_pages(data).map(Some))
+    }
+
+    fn read_props<T>(
+        &self,
+        episode: u8,
+        stage: bool,
+        read: impl FnOnce(&[u8]) -> Result<Option<T>>,
+    ) -> Result<Option<T>> {
         if stage {
-            let init = self.stage_init(episode)?;
-            let ssp = darkness::read(&self.disc, &self.path(init + 4)?, 4 * 1024 * 1024)?;
+            let ssp = darkness::read(
+                &self.disc,
+                &self.stage_material_path(episode)?,
+                4 * 1024 * 1024,
+            )?;
             let offset = u32_le(&ssp, 8)?;
             if offset == u32::MAX {
                 return Ok(None);
             }
             let size = u32_le(&ssp, 12)? as usize;
             let directory = slice(at(&ssp, 128)?, offset as usize, size)?;
-            legacy(directory, 0x800, index)
+            read(directory)
         } else {
             if episode >= 18 {
                 return Ok(None);
@@ -52,9 +76,20 @@ impl<S: ReadAt> Assets<S> {
                 .disc
                 .file(&file)
                 .read(self.pointer(row)? as u64, size)?;
-            legacy(&data, 0x800, index)
+            read(&data)
         }
     }
+}
+
+fn legacy_pages(data: &[u8]) -> Result<Vec<Image>> {
+    if slice(data, 0, 4)? != b"TgKP" {
+        return Err("Invalid Kurenai legacy texture archive".into());
+    }
+    let table = u32_le(data, 4)?;
+    if table == u32::MAX {
+        return Ok(Vec::new());
+    }
+    textures::decode(at(data, table)?, 1).map(|t| t.0)
 }
 
 fn legacy_model(data: &[u8], slot: u16, index: u16) -> Result<Option<&[u8]>> {
@@ -103,7 +138,11 @@ fn legacy(data: &[u8], slot: u16, index: u16) -> Result<Option<Skin>> {
     let Some(model) = legacy_model(data, slot, index)? else {
         return Ok(None);
     };
-    let (textures, slots) = textures::decode(at(data, u32_le(data, 4)?)?, 1)?;
+    let textures = legacy_pages(data)?;
+    let slots = textures.len();
+    if slots == 0 {
+        return Err("Missing Kurenai legacy model textures".into());
+    }
     let group = at(model, u32_le(model, 60)?)?;
     let table = at(model, u32_le(group, 4)?)?;
     let count = u32_le(table, 0)? as usize;

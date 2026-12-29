@@ -87,23 +87,48 @@ fn kurenai_disc_artwork_catalog() -> Result<()> {
     let manifest = fs::read(root.join("catalog.json")).unwrap();
     let json: serde_json::Value = serde_json::from_slice(&manifest).unwrap();
     let textures = json["textures"].as_object().unwrap();
-    assert_eq!(textures.len(), 1759);
-    let mut counts = [0; 2];
+    assert_eq!(textures.len(), 1957);
+    let mut counts = BTreeMap::new();
     for (id, names) in textures {
         let file = fs::read(root.join("textures").join(format!("{id}.png"))).unwrap();
         let image = pack::decode_png(&file)?;
         assert_eq!(original_id(&image), *id);
         for name in names.as_array().unwrap() {
             let name = name.as_str().unwrap();
-            if name.starts_with("STAGE/") {
-                counts[0] += 1;
+            let kind = if name.contains(".SMP/animation/") {
+                "animated"
+            } else if name.contains(".SMP/slot-") {
+                "static"
+            } else if name.contains(".SSP/cloth-") {
+                "cloth"
+            } else if name.contains(".SSP/props/") {
+                "props"
+            } else if name.starts_with("ARC/CMDL.BIN/") {
+                "cutscene"
+            } else if name.contains("/costume-") {
+                "costumes"
+            } else if name.contains("/palette-") {
+                "cast"
             } else {
                 assert!(name.starts_with("ARC/CHARA.BIN/"));
-                counts[1] += 1;
-            }
+                "legacy"
+            };
+            *counts.entry(kind).or_insert(0) += 1;
         }
     }
-    assert_eq!(counts, [3390, 32]);
+    assert_eq!(
+        counts,
+        BTreeMap::from([
+            ("static", 3390),
+            ("animated", 66),
+            ("cloth", 16),
+            ("props", 24),
+            ("cutscene", 14),
+            ("costumes", 32),
+            ("cast", 185),
+            ("legacy", 8),
+        ])
+    );
     assert!(pack::Pack::load(&root)?.textures.is_empty());
     fs::remove_dir_all(root).unwrap();
     Ok(())

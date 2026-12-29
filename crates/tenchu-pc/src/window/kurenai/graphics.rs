@@ -268,8 +268,10 @@ impl Graphics {
         preview: Option<Preview<'_>>,
         target: &wgpu::Texture,
     ) -> Result<()> {
-        if !matches!(&self.scene, Scene::Menu(p) if p.screen == art.screen) {
+        let different_art = self.gpu.select_artwork(self.artwork.as_ref());
+        if different_art || !matches!(&self.scene, Scene::Menu(p) if p.screen == art.screen) {
             self.gpu.release_scene();
+            self.gpu.set_artwork(self.artwork.clone());
             let base = self.gpu.upload(&art.pages);
             self.scene = Scene::Menu(Box::new(Pages {
                 screen: art.screen,
@@ -336,7 +338,7 @@ impl Graphics {
                 let base = *pages
                     .characters
                     .entry(actor.slot)
-                    .or_insert_with(|| self.gpu.upload(&actor.skin.textures));
+                    .or_insert_with(|| self.gpu.upload_world(&actor.skin.textures, &[]));
                 skin::draw(
                     actor.skin,
                     actor.model,
@@ -1252,7 +1254,20 @@ mod tests {
                 .unwrap();
         }
         let quads = selector.draw(&clip_save, &art);
-        let mut preview = |actor: bool| {
+        let replacement = super::super::artwork::Images::fixture(
+            selector
+                .preview()
+                .unwrap()
+                .actors
+                .iter()
+                .flat_map(|a| &a.skin.textures),
+            tenchu_assets::pixels::Image {
+                size: [4; 2],
+                rgba: [255, 12, 210, 255].repeat(16),
+            },
+        );
+        let mut preview = |actor: bool, pack| {
+            graphics.artwork = pack;
             let mut view = selector.preview().unwrap();
             if !actor {
                 view.actors.clear();
@@ -1262,8 +1277,11 @@ mod tests {
                 .unwrap();
             crate::capture::read_pixels(&graphics.gpu.device, &graphics.gpu.queue, &target).unwrap()
         };
-        let player = preview(true);
-        let moon = preview(false);
+        let player = preview(true, None);
+        let moon = preview(false, None);
+        assert!(preview(true, Some(replacement.clone())) != player);
+        assert!(preview(false, Some(replacement)) == moon);
+        assert!(preview(true, None) == player);
         // Only the upper body overlaps the moon. Testing the entire image
         // would also pass if just the character's feet remained visible.
         assert!(

@@ -6,7 +6,7 @@ pub(super) struct Blade {
     pub index: usize,
     destination: ImageTarget,
     mesh: Mesh,
-    previous: Option<(i16, [u8; 4])>,
+    previous: Option<(i16, [u8; 4], bool)>,
     pub pending: bool,
 }
 
@@ -23,10 +23,11 @@ impl Blade {
     }
 
     pub fn prepare(&mut self, gpu: &Gpu, image: usize, x: i16, highlight: [u8; 4]) {
-        if self.previous == Some((x, highlight)) {
+        let key = (x, highlight, gpu.painted(image));
+        if self.previous == Some(key) {
             return;
         }
-        self.previous = Some((x, highlight));
+        self.previous = Some(key);
         self.pending = true;
         self.mesh.clear();
         let source = Page {
@@ -70,27 +71,46 @@ mod tests {
                 .unwrap();
             Gpu::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
         })?;
-        let plain = [72, 145, 98, 64];
-        let bright = [144, 255, 196, 255];
-        let base = gpu.upload(&[Image {
+        let native = [72u8, 145, 98, 64];
+        let painted = [91u8, 33, 191, 200];
+        let image = Image {
             size: [256; 2],
-            rgba: plain.repeat(256 * 256),
-        }]);
+            rgba: native.repeat(256 * 256),
+        };
+        let pack = crate::window::kurenai::artwork::Images::fixture(
+            [&image],
+            Image {
+                size: [17, 9],
+                rgba: painted.repeat(17 * 9),
+            },
+        );
+        gpu.set_artwork(Some(pack.clone()));
+        let base = gpu.upload_world(&[image], &[]);
         let mut blade = Blade::new(&mut gpu);
         for (x, range) in [(-4, 0..8), (112, 112..124), (250, 250..256), (290, 0..0)] {
-            blade.prepare(&gpu, base, x, [90, 98, 113, 127]);
-            let mut encoder = gpu.device.create_command_encoder(&Default::default());
-            blade.encode(&gpu, &mut encoder);
-            gpu.queue.submit([encoder.finish()]);
-            let frame =
-                crate::capture::read_pixels(&gpu.device, &gpu.queue, &blade.destination.texture)?;
-            for (pixel, rgba) in frame.chunks_exact(4).enumerate() {
-                let lit = range.contains(&(pixel % 256)) && pixel / 256 < 255;
-                assert_eq!(
-                    rgba,
-                    if lit { bright } else { plain },
-                    "phase {x}, pixel {pixel}"
-                );
+            for (art, plain) in [(None, native), (Some(&pack), painted), (None, native)] {
+                assert!(!gpu.select_artwork(art));
+                let [r, g, b, _] = plain.map(|c| c.saturating_mul(2));
+                let bright = [r, g, b, 255];
+                blade.pending = false;
+                blade.prepare(&gpu, base, x, [90, 98, 113, 127]);
+                assert!(blade.pending);
+                let mut encoder = gpu.device.create_command_encoder(&Default::default());
+                blade.encode(&gpu, &mut encoder);
+                gpu.queue.submit([encoder.finish()]);
+                let frame = crate::capture::read_pixels(
+                    &gpu.device,
+                    &gpu.queue,
+                    &blade.destination.texture,
+                )?;
+                for (pixel, rgba) in frame.chunks_exact(4).enumerate() {
+                    let lit = range.contains(&(pixel % 256)) && pixel / 256 < 255;
+                    assert_eq!(
+                        rgba,
+                        if lit { bright } else { plain },
+                        "phase {x}, pixel {pixel}"
+                    );
+                }
             }
         }
         Ok(())

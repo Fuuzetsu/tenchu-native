@@ -18,7 +18,7 @@ struct Surface {
     source: Page,
     index: usize,
     destination: ImageTarget,
-    previous: Option<(i16, u32)>,
+    previous: Option<(i16, u32, bool)>,
 }
 
 pub(super) struct Materials {
@@ -94,7 +94,11 @@ impl Materials {
             } else {
                 Default::default()
             };
-            let key = (animation.frame, animation.phase.to_bits());
+            let key = (
+                animation.frame,
+                animation.phase.to_bits(),
+                gpu.painted(surface.source.image),
+            );
             if surface.previous == Some(key) {
                 continue;
             }
@@ -141,7 +145,7 @@ mod tests {
     use tenchu_assets::{Result, kurenai::ui::Quad, pixels::Image};
     use tenchu_kurenai::Assets;
 
-    fn expected(source: &Image, quads: &[Quad], x: f32, y: f32) -> [u8; 4] {
+    fn expected(source: &Image, native: [u32; 2], quads: &[Quad], x: f32, y: f32) -> [u8; 4] {
         let mut current = [0; 4];
         let [w, h] = source.size;
         for q in quads {
@@ -155,8 +159,10 @@ mod tests {
                 continue;
             }
             let [u, v] = q.uv[0];
-            let sx = (u + (x - l) * (q.uv[3][0] - u) / (r - l)).floor() as i32;
-            let sy = (v + (y - t) * (q.uv[3][1] - v) / (b - t)).floor() as i32;
+            let sx = ((u + (x - l) * (q.uv[3][0] - u) / (r - l)) * w as f32 / native[0] as f32)
+                .floor() as i32;
+            let sy = ((v + (y - t) * (q.uv[3][1] - v) / (b - t)) * h as f32 / native[1] as f32)
+                .floor() as i32;
             let i = (sy.rem_euclid(h as i32) * w as i32 + sx.rem_euclid(w as i32)) as usize * 4;
             let pixel = &source.rgba[i..i + 4];
             if q.blend == Blend::Add {
@@ -205,6 +211,20 @@ mod tests {
             gpu.release_scene();
             gpu.filtering = filtering;
             gpu.mipmaps = filtering >= 2;
+            let replacement = Image {
+                size: [7, 11],
+                rgba: (0..77).flat_map(|i| [i, 124, 255 - i, 135]).collect(),
+            };
+            let pack = (filtering != 0).then(|| {
+                crate::window::kurenai::artwork::Images::fixture(
+                    scene
+                        .chunks
+                        .iter()
+                        .filter_map(|c| c.animated_texture.map(|p| &scene.textures[p])),
+                    replacement.clone(),
+                )
+            });
+            gpu.set_artwork(pack.clone());
             let base = gpu.upload_world(&scene.textures, &[]);
             let mut materials = Materials::new(&mut gpu, &scene, base);
             for (id, chunk) in scene.chunks.iter().enumerate() {
@@ -243,35 +263,53 @@ mod tests {
                 for (resident, animation) in std::iter::once((resident, state.get(chunk.model)))
                     .chain(alias.then_some((initial, Default::default())))
                 {
-                    materials.prepare(&gpu, &scene, &state, &resident, &[id]);
-                    let mut encoder = gpu.device.create_command_encoder(&Default::default());
-                    materials.encode(&gpu, &mut encoder);
-                    gpu.queue.submit([encoder.finish()]);
-                    let surface = materials.surfaces[id].as_ref().unwrap();
-                    let pixels = crate::capture::read_pixels(
-                        &gpu.device,
-                        &gpu.queue,
-                        &surface.destination.texture,
-                    )?;
-                    let source = &scene.textures[page];
-                    let [w, h] = source.size;
-                    let quads = animation.quads(chunk, source.size);
-                    for y in [0, 3, h / 2 - 1, h / 2, h - 1] {
-                        for x in [0, 5, w / 2 - 1, w / 2, w - 1] {
-                            let at = ((y * w + x) * 4) as usize;
-                            let expected = expected(source, &quads, x as f32 + 0.5, y as f32 + 0.5);
-                            assert_eq!(
-                                pixels[at..at + 4],
-                                expected,
-                                "{} file {} model {} at {x},{y}",
-                                stage.background,
-                                chunk.file,
-                                chunk.model
-                            );
+                    // Flip F8 with the animation clock held still.
+                    for art in [None, pack.as_ref(), None]
+                        .into_iter()
+                        .take(if pack.is_some() { 3 } else { 1 })
+                    {
+                        assert!(!gpu.select_artwork(art));
+                        materials.prepare(&gpu, &scene, &state, &resident, &[id]);
+                        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+                        materials.encode(&gpu, &mut encoder);
+                        gpu.queue.submit([encoder.finish()]);
+                        let surface = materials.surfaces[id].as_ref().unwrap();
+                        let pixels = crate::capture::read_pixels(
+                            &gpu.device,
+                            &gpu.queue,
+                            &surface.destination.texture,
+                        )?;
+                        let source = if art.is_some() {
+                            &replacement
+                        } else {
+                            &scene.textures[page]
+                        };
+                        let native = scene.textures[page].size;
+                        let [w, h] = native;
+                        let quads = animation.quads(chunk, native);
+                        for y in [0, 3, h / 2 - 1, h / 2, h - 1] {
+                            for x in [0, 5, w / 2 - 1, w / 2, w - 1] {
+                                let at = ((y * w + x) * 4) as usize;
+                                let expected = expected(
+                                    source,
+                                    native,
+                                    &quads,
+                                    x as f32 + 0.5,
+                                    y as f32 + 0.5,
+                                );
+                                assert_eq!(
+                                    pixels[at..at + 4],
+                                    expected,
+                                    "{} file {} model {} at {x},{y}",
+                                    stage.background,
+                                    chunk.file,
+                                    chunk.model
+                                );
+                            }
                         }
+                        materials.prepare(&gpu, &scene, &state, &resident, &[id]);
+                        assert!(materials.pending.is_empty());
                     }
-                    materials.prepare(&gpu, &scene, &state, &resident, &[id]);
-                    assert!(materials.pending.is_empty());
                 }
             }
         }

@@ -175,7 +175,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
             .actors
             .characters
             .entry(id)
-            .or_insert_with(|| self.gpu.upload_actor(id, &skin.textures));
+            .or_insert_with(|| self.gpu.upload_world(&skin.textures, &[]));
         let mut actor_light = light;
         actor_light.ambient = model.ambient_color;
         let start = (model.render_flags & 0x20000 != 0).then(|| self.mesh.screen_boundary());
@@ -323,7 +323,7 @@ impl Actors {
                 environment
                     .cloth
                     .iter()
-                    .map(|entry| gpu.upload(std::slice::from_ref(&entry.texture))),
+                    .map(|entry| gpu.upload_world(std::slice::from_ref(&entry.texture), &[])),
             );
         }
         if !self.cloth.is_empty() {

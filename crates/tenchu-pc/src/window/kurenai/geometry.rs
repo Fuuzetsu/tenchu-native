@@ -102,7 +102,6 @@ impl Mesh {
             }
         }
         let base = gpu.upload_world(&scene.textures, &rgb_only);
-        gpu.stage_artwork(base, scene, &rgb_only);
         let materials = super::materials::Materials::new(gpu, scene, base);
         scene.textures = Vec::new();
         let mut mesh = Self::default();

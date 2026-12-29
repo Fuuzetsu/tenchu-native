@@ -73,8 +73,10 @@ struct Output {
 // _make_bgtexanim selects TEX1 nearest on a repeating power-of-two atlas.
 fn material_pixel(uv: vec2f) -> vec4f {
     let size = vec2i(textureDimensions(image));
-    let point = vec2i(floor(uv * vec2f(size))) & (size - vec2i(1));
-    return textureLoad(image, point, 0);
+    let point = vec2i(floor(uv * vec2f(size)));
+    // Local replacements may have non-power-of-two dimensions.
+    let wrapped = ((point % size) + size) % size;
+    return textureLoad(image, wrapped, 0);
 }
 
 @fragment fn material_copy(in: Output) -> @location(0) vec4f {

@@ -638,7 +638,9 @@ impl Gpu {
     }
 
     pub fn upload_world(&mut self, images: &[Image], rgb_only: &[bool]) -> usize {
-        self.upload_pages(images, self.mipmaps, rgb_only)
+        let base = self.upload_pages(images, self.mipmaps, rgb_only);
+        self.paint_world(base, images, rgb_only);
+        base
     }
 
     fn upload_pages(&mut self, images: &[Image], mipmaps: bool, rgb_only: &[bool]) -> usize {

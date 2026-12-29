@@ -13,12 +13,28 @@ use std::{
 use tenchu_assets::{
     ReadAt, Result,
     disc::Disc,
-    kurenai::{Assets, scenery::Scenery},
+    kurenai::{Assets, motion::SLOTS},
     pixels::Image,
 };
 
 pub(super) struct Images {
     pub textures: BTreeMap<String, Arc<Image>>,
+}
+
+#[cfg(test)]
+impl Images {
+    pub fn fixture<'a>(sources: impl IntoIterator<Item = &'a Image>, painted: Image) -> Arc<Self> {
+        let painted = Arc::new(painted);
+        let textures = sources
+            .into_iter()
+            .map(|source| {
+                let id =
+                    tenchu_assets::pixels::image_id(source.size.map(|n| n as u16), &source.rgba);
+                (id, painted.clone())
+            })
+            .collect();
+        Arc::new(Self { textures })
+    }
 }
 
 #[derive(Default)]
@@ -83,51 +99,83 @@ impl Library {
 // Archive slots after Display::costume and the cutscene cast remapping.
 const HEROES: [(&str, RangeInclusive<u16>); 2] = [("Rin", 0..=2), ("Ayame", 5..=9)];
 
-pub(super) fn hero(id: u16) -> bool {
-    HEROES.iter().any(|(_, range)| range.contains(&id))
-}
-
-pub(super) fn animated(scene: &Scenery) -> BTreeSet<usize> {
-    scene
-        .chunks
-        .iter()
-        .filter_map(|c| c.animated_texture)
-        .collect()
-}
-
 pub(crate) fn export(disc: Disc<impl ReadAt>, directory: &Path) -> Result<()> {
     let assets = Assets::open(disc)?;
     visuals::export_artwork("Kurenai", directory, |save| {
         let mut backgrounds = BTreeSet::new();
+        let mut materials = BTreeSet::new();
         for episode in (0..=17).chain(19..=39) {
             let stage = assets.stage(episode)?;
-            if !backgrounds.insert(stage.background.clone()) {
-                continue;
-            }
-            let scene = assets.scenery(&stage)?;
-            let skip = animated(&scene);
-            for (slot, (image, name)) in scene
-                .textures
-                .into_iter()
-                .zip(scene.texture_names)
-                .enumerate()
-            {
-                if !skip.contains(&slot) {
-                    save(&format!("{}/slot-{slot}/{name}", stage.background), image)?;
-                }
-            }
-        }
-        for (hero, archives) in HEROES {
-            for (costume, archive) in archives.enumerate() {
-                let skin = assets
-                    .skin(archive)?
-                    .ok_or_else(|| format!("Missing {hero} archive {archive}"))?;
-                for (slot, image) in skin.textures.into_iter().enumerate() {
+            if backgrounds.insert(stage.background.clone()) {
+                let scene = assets.scenery(&stage)?;
+                let animated: BTreeSet<_> = scene
+                    .chunks
+                    .iter()
+                    .filter_map(|chunk| chunk.animated_texture)
+                    .collect();
+                for (slot, (image, name)) in scene
+                    .textures
+                    .into_iter()
+                    .zip(scene.texture_names)
+                    .enumerate()
+                {
+                    let kind = if animated.contains(&slot) {
+                        "animation/"
+                    } else {
+                        ""
+                    };
                     save(
-                        &format!("ARC/CHARA.BIN/{archive}/{hero}/costume-{costume}/slot-{slot}"),
+                        &format!("{}/{kind}slot-{slot}/{name}", stage.background),
                         image,
                     )?;
                 }
+            }
+            let ssp = assets.stage_material_path(episode)?;
+            if materials.insert(ssp.clone()) {
+                for (i, item) in assets.environment(&stage)?.cloth.into_iter().enumerate() {
+                    save(&format!("{ssp}/cloth-{i}"), item.texture)?;
+                }
+                if let Some(pages) = assets.prop_textures(episode, true)? {
+                    for (slot, image) in pages.into_iter().enumerate() {
+                        save(&format!("{ssp}/props/slot-{slot}"), image)?;
+                    }
+                }
+            }
+            if let Some(pages) = assets.prop_textures(episode, false)? {
+                for (slot, image) in pages.into_iter().enumerate() {
+                    save(
+                        &format!("ARC/CMDL.BIN/episode-{episode}/slot-{slot}"),
+                        image,
+                    )?;
+                }
+            }
+        }
+        for archive in 0..SLOTS {
+            let base = format!("ARC/CHARA.BIN/{archive}");
+            if (77..=79).contains(&archive) {
+                let label = ["weapons", "objects", "props"][usize::from(archive - 77)];
+                if let Some(pages) = assets.legacy_textures(archive)? {
+                    for (slot, image) in pages.into_iter().enumerate() {
+                        save(&format!("{base}/{label}/slot-{slot}"), image)?;
+                    }
+                }
+                continue;
+            }
+            let Some(skin) = assets.skin(archive)? else {
+                continue;
+            };
+            let costume = HEROES
+                .iter()
+                .find(|(_, range)| range.contains(&archive))
+                .map(|(name, range)| format!("{name}/costume-{}", archive - range.start()));
+            for (i, image) in skin.textures.into_iter().enumerate() {
+                let label = costume
+                    .clone()
+                    .unwrap_or_else(|| format!("palette-{}", i / skin.texture_slots));
+                save(
+                    &format!("{base}/{label}/slot-{}", i % skin.texture_slots),
+                    image,
+                )?;
             }
         }
         Ok(())

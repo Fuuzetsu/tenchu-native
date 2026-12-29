@@ -30,8 +30,20 @@ player model archives. src/model/{character_archive,texture_mapping,
 skin_initialize}.c give the CHARA.BIN layout and K2Tx palette and
 alpha preparation. Use the resolved archive number and original RGBA
 data after the existing JP skin and SMP decoders. In SLPS-25384 the
-17 backgrounds contain 3,390 static texture slots and the eight playable
-costume archives have 32 pages. They share 1,759 distinct decoded IDs.
+17 backgrounds contain 3,390 static and 66 animated texture slots.
+Eight playable costume archives have 32 pages. The other skins supply
+185 pages, including separately decoded alternate palettes. Menu previews
+reuse CHARA.BIN skins while interface pages remain unchanged.
+
+Read src/model/{legacy_initialize,legacy_mapping,background_texture_animation,
+list_display}.c, src/stage/{ground_read,cloth_task}.c, src/cutscene/object_archive.c
+and src/character/weapon_texture.c at the same revision. Read the TEXx table
+once per TgKP directory, including 8 pages in CHARA.BIN archives 77–79,
+24 in the unique SSP directories and 14 in ARC/CMDL.BIN. The SSP also
+contains 16 cloth images. The 3,735 catalog entries resolve to 1,957 distinct
+decoded IDs. Substitute only the source of the blade sweep or animated GS
+copy and preserve the dimensions and timing of its destination. Rebuild
+those copies on artwork switches, including during pause.
 
 The desktop exporter shares visuals/export.rs with the RFD command.
 Use tenchu-assets pixels::image_id, the version-one pack.json texture

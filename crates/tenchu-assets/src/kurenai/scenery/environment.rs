@@ -100,10 +100,13 @@ impl Environment {
 }
 
 impl<S: ReadAt> Assets<S> {
+    pub fn stage_material_path(&self, episode: u8) -> Result<String> {
+        self.path(self.stage_init(episode)? + 4)
+    }
+
     pub fn environment(&self, stage: &Stage) -> Result<Environment> {
         let episode = stage.episode;
-        let init = self.stage_init(episode)?;
-        let path = self.path(init + 4)?;
+        let path = self.stage_material_path(episode)?;
         let data = darkness::read(&self.disc, &path, 4 * 1024 * 1024)?;
         if slice(&data, 0, 4)? != b"TgBC" {
             return Err(format!("Invalid Kurenai SSP header in {path}"));

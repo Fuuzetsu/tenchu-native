@@ -54,6 +54,7 @@ pub struct Resources {
     pub weapons: [Weapon; 38],
     pub rates: EnemyRates,
     pub sounds: [[u16; 4]; 23],
+    disguises: [[u16; 4]; 41],
     rigs: BTreeMap<u16, Rig>,
     banks: BTreeMap<u16, Bank>,
 }
@@ -62,6 +63,7 @@ impl Resources {
     pub fn load(assets: &Assets<impl ReadAt>, hero: Hero) -> Result<Self> {
         let definition = assets.player(hero)?;
         let tables = assets.input_tables()?;
+        let disguises = assets.disguises()?;
         let mut rigs = BTreeMap::new();
         let mut banks = BTreeMap::new();
         for entry in definition.motions.iter().flatten() {
@@ -77,6 +79,7 @@ impl Resources {
             }
         }
         for id in std::iter::once(definition.model)
+            .chain(disguises.into_iter().flatten())
             .chain(definition.motions.iter().flatten().map(|m| m.sole))
         {
             if let Entry::Vacant(slot) = rigs.entry(id) {
@@ -97,6 +100,7 @@ impl Resources {
             rates: assets.enemy_rates()?,
             sounds: assets.enemy_sounds()?,
             tables,
+            disguises,
             rigs,
             banks,
         })
@@ -545,7 +549,7 @@ impl Player {
         }
         // Selecting an item calls its first step immediately, before the sequence pass.
         if self.actor.action == 0x61 && self.actor.death_cause != 1 {
-            self.use_item(data, stage, control, mission)?;
+            self.use_item(data, stage, control, mission, timer)?;
         }
         if !crawling && !substituting {
             self.sequence(data, stage, mission, timer)?;

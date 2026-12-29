@@ -387,11 +387,12 @@ impl Item {
             State::Water
                 if !matches!(
                     self.code,
-                    0x2735 | 0x2714 | 0x271f | 0x2722 | 0x2745 | 0x276b
+                    0x2735 | 0x2714 | 0x271f | 0x2722 | 0x2738 | 0x2745 | 0x276b
                 ) =>
             {
                 self.sink(ctx)
             }
+            State::Water if self.code == 0x2738 => self.drop_stay(ctx),
             State::DropStay => self.drop_stay(ctx),
             State::Explosion => self.explosion(ctx),
             State::Stationary => self.stationary(ctx),

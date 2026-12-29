@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai disguise and magic item actions (2026-12-29)
+
+Read-only tenchu-kurenai-decomp 8ba3a03, src/character/{item_disguise_models,
+item_use_magic,status_time}.c, src/model/skin_bind.c and src/item/{held,
+definitions}.c. Read 41 four-way model choices at SLPS_253.84 0x34fc50,
+including unused zero slots. Keep the separate activation, smoke, model
+switch and restoration ticks. Continue to assume the selected character
+skins are already resident. The Karyu release emits effect 126 for a
+separate particle task.
+
 ## Kurenai beehives (2026-12-29)
 
 Read-only tenchu-kurenai-decomp 8ba3a03, include/beehive.h, src/item/

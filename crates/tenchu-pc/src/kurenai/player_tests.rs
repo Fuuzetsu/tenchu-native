@@ -945,3 +945,6 @@ mod projectiles;
 
 #[path = "caltrop_tests.rs"]
 mod caltrops;
+
+#[path = "magic_tests.rs"]
+mod magic;

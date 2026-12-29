@@ -38,6 +38,11 @@ impl Item {
     pub(super) fn held(&mut self, ctx: &mut Update) {
         let c = &ctx.owner.actor;
         if self.step == 0 {
+            if matches!(self.code, 0x2730 | 0x2731 | 0x2738) {
+                self.body.flags |= 0x8000;
+                self.step = 4;
+                return;
+            }
             self.body.flags |= 0x1000;
             if matches!(self.code, 0x2716 | 0x271a) {
                 self.body.position = Vec3::Z * if self.code == 0x271a { 10. } else { 25. };
@@ -78,7 +83,7 @@ impl Item {
                 self.interrupt(ctx);
             }
         }
-        self.visible = self.step != 3 && self.body.flags & 0x8000 == 0;
+        self.visible = !matches!(self.step, 3 | 4) && self.body.flags & 0x8000 == 0;
     }
 
     pub(super) fn interrupt(&mut self, ctx: &mut Update) {
@@ -119,8 +124,11 @@ impl Item {
                         | 0x271a
                         | 0x2720
                         | 0x2721
+                        | 0x2730
+                        | 0x2731
                         | 0x2736
                         | 0x2737
+                        | 0x2738
                         | 0x274b
                 ) || matches!(self.code, 0x2715 | 0x2723) && self.body.flags & 0x400 != 0)
             {

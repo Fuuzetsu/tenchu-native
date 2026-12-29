@@ -65,6 +65,15 @@ pub struct Jump {
 }
 
 impl<S: ReadAt> Assets<S> {
+    pub fn disguises(&self) -> Result<[[u16; 4]; 41]> {
+        let mut models = [[0; 4]; 41];
+        let bytes = self.table(0x34fc50, 328)?;
+        for (i, id) in models.iter_mut().flatten().enumerate() {
+            *id = u16_le(bytes, i * 2)?;
+        }
+        Ok(models)
+    }
+
     fn combo(&self, address: usize, count: usize) -> Result<Vec<ComboMotion>> {
         self.table(address, count * 8)?
             .chunks_exact(8)

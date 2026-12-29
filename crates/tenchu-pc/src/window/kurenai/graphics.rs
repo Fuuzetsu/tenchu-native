@@ -33,7 +33,7 @@ use tenchu_assets::{
     kurenai::{
         menu::{Art, Screen},
         player::Hero,
-        scenery::Scenery,
+        scenery::{Light, Scenery},
         ui::{Quad, SOLID},
     },
 };
@@ -56,6 +56,7 @@ pub(super) struct Options {
     pub textures: bool,
     pub shading: bool,
     pub shadows: bool,
+    pub debug_light: Option<Light>,
     pub all_areas: bool,
     pub camera: Option<tenchu_kurenai::player::View>,
     pub focal: f32,
@@ -76,6 +77,7 @@ impl Default for Options {
             textures: true,
             shading: true,
             shadows: true,
+            debug_light: None,
             all_areas: false,
             camera: None,
             focal: 0.,
@@ -86,6 +88,15 @@ impl Default for Options {
 pub(super) struct WireVertex {
     pub screen: [f32; 3],
     pub color: [f32; 3],
+}
+
+pub(super) fn model_lights(world: &World) -> std::borrow::Cow<'_, [Light]> {
+    let mut lights = std::borrow::Cow::Borrowed(world.display.lights.as_slice());
+    let extra = &world.mission.particles.lights;
+    if !extra.is_empty() && !world.mission.game.paused {
+        lights.to_mut().extend_from_slice(extra);
+    }
+    lights
 }
 
 impl Options {
@@ -546,7 +557,7 @@ impl Graphics {
                 world,
                 (&mut self.frame, &mut stage.materials),
                 (view, player.into()),
-                self.options.shadows,
+                &self.options,
             )?;
             if self.options.shadows {
                 stage.actors.shadows.upload(&self.gpu);
@@ -1069,15 +1080,16 @@ mod tests {
         });
         graphics.options.focal = 450.;
         let target = graphics.gpu.capture_target([320, 240]);
-        let mut draw = |world: &World, enabled| {
+        let mut draw = |world: &World, enabled, light| {
+            graphics.options.debug_light = light;
             graphics.options.shadows = enabled;
             graphics.draw(&assets, world, &target).unwrap();
             crate::capture::read_pixels(&graphics.gpu.device, &graphics.gpu.queue, &target).unwrap()
         };
         world.player.model.render_flags &= !0x80;
-        let shadow = draw(&world, true);
+        let shadow = draw(&world, true, None);
         world.player.model.render_flags |= 0x80;
-        let plain = draw(&world, true);
+        let plain = draw(&world, true, None);
         // The accumulated shadow uses TEXA=48, blending black at 48/128.
         let count = plain
             .chunks_exact(4)
@@ -1088,20 +1100,38 @@ mod tests {
             .count();
         assert!(count > 300, "{count} shaded pixels at {pos:?}");
         world.player.model.render_flags &= !0x80;
-        assert_eq!(draw(&world, false), plain);
-        assert_eq!(draw(&world, true), shadow);
+        assert_eq!(draw(&world, false, None), plain);
+        assert_eq!(draw(&world, true, None), shadow);
         let seed = world.mission.random;
         world.player.model.render_flags |= 0x20000;
-        let concealed = draw(&world, true);
+        let concealed = draw(&world, true, None);
         let changed = concealed
             .chunks_exact(4)
             .zip(shadow.chunks_exact(4))
             .filter(|(a, b)| a[..3] != b[..3])
             .count();
         assert!(changed > 1200, "{changed} concealed pixels at {pos:?}");
-        assert_eq!(draw(&world, true), concealed);
+        assert_eq!(draw(&world, true, None), concealed);
         world.player.model.render_flags &= !0x20000;
-        assert_eq!(draw(&world, true), shadow);
+        assert_eq!(draw(&world, true, None), shadow);
+        let mut light = Light {
+            position: (pos + Vec3::new(-150., -130., 0.)).into(),
+            radius: 400.,
+            color: [2., 1., 0.],
+            flags: 0,
+            mode: 0,
+            enabled: true,
+        };
+        let lit = draw(&world, true, Some(light));
+        let changed = lit
+            .chunks_exact(4)
+            .zip(shadow.chunks_exact(4))
+            .filter(|(a, b)| a[0] > b[0])
+            .count();
+        assert!(changed > 100, "{changed} brighter pixels");
+        light.position[0] += 20000.;
+        assert_eq!(draw(&world, true, Some(light)), shadow);
+        assert_eq!(draw(&world, true, None), shadow);
         assert_eq!(world.mission.random, seed);
     }
 

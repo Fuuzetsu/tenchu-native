@@ -222,19 +222,18 @@ impl Actors {
         world: &World,
         (mesh, materials): (&mut Mesh, &mut Materials),
         (view, viewer): (Projection, Vec3),
-        shadows: bool,
+        options: &super::Options,
     ) -> Result<()> {
         let environment = &world.display.environment;
-        let mut lights = std::borrow::Cow::Borrowed(world.display.lights.as_slice());
-        let extra = &world.mission.particles.lights;
-        if !extra.is_empty() && !world.mission.game.paused {
-            lights.to_mut().extend_from_slice(extra);
+        let mut lights = super::model_lights(world);
+        if let Some(light) = options.debug_light {
+            lights.to_mut().push(light);
         }
         let lights = lights.as_ref();
         self.shadows.clear();
         self.camouflage.clear();
         let mut drawing = Drawing {
-            shadows: shadows.then(skin::shadow::Requests::default),
+            shadows: options.shadows.then(skin::shadow::Requests::default),
             actors: self,
             gpu,
             assets,

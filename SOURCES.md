@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai lighting inspection (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/lighting/{nearest_model,
+matrix,vu_model3}.c supply the enabled point-light predicate, nearest
+pair and per-model falloff already in tenchu-assets. The F1 marker and
+free camera use these candidate lights, including effect sources.
+The optional warm light uses Tenchu Native's shared debug light color
+and controls, scaled to 100 Kurenai units per metre. Its position and
+strength enter the draw list only. The selectable source distance for
+inspection is unrestricted so a camera can find a distant stage light.
+
 ## Kurenai weapon trails and blade texture (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/character/{weapon_create,

@@ -94,7 +94,7 @@ pub(super) fn focus(game: &Game, debug: &mut Debug, settings: &Lighting) -> Resu
         })
         .ok_or("No room lights match the current lighting settings.")?;
     nearest.light.position /= UNITS;
-    debug.focus_light(game, &nearest)?;
+    debug.focus_light(game, nearest.light.position)?;
     if let Some(camera) = &mut debug.camera {
         let ray = nearest.light.position - eye / UNITS;
         let distance = ray.length();

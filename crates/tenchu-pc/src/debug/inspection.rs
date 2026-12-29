@@ -83,21 +83,16 @@ impl Debug {
             .map(|position| if self.light_follow { eye } else { position })
     }
 
-    pub fn focus_light(
-        &mut self,
-        scene: &impl Scene,
-        source: &crate::lighting::Source,
-    ) -> Result<()> {
+    pub fn focus_light(&mut self, scene: &impl Scene, position: Vec3) -> Result<()> {
         let mut camera = self
             .camera
             .or(self.follow_camera)
             .or_else(|| scene.camera())
             .ok_or("Start a mission or a 3D cutscene before inspecting lights.")?;
-        let direction = (source.light.position - camera.position).normalize_or_zero();
+        let direction = (position - camera.position).normalize_or_zero();
         camera.yaw = direction.x.atan2(direction.z);
-        camera.focus(source.light.position, false);
-        camera.position =
-            source.light.position - camera.forward() * (4500.0 / scene.millimetres_per_unit());
+        camera.focus(position, false);
+        camera.position = position - camera.forward() * (4500.0 / scene.millimetres_per_unit());
         self.return_camera();
         self.camera = Some(camera);
         Ok(())

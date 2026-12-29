@@ -319,6 +319,34 @@ fn actors(b: &mut Builder, w: &World, d: &Debug) {
     }
 }
 
+fn light_markers(b: &mut Builder, w: &World, options: &graphics::Options) {
+    let sources = graphics::model_lights(w);
+    for (i, light) in sources.iter().chain(&options.debug_light).enumerate() {
+        if !light.is_point() {
+            continue;
+        }
+        let p = Vec3::from_array(light.position);
+        let peak = light.color.into_iter().fold(1., f32::max);
+        let color = light.color.map(|v| (v / peak).clamp(0.35, 1.));
+        let offset = Vec3::splat(8.);
+        b.box_at(p - offset, p + offset, color);
+        if let Some(xy) = b.project(p) {
+            let name = if i == sources.len() {
+                "Movable".to_owned()
+            } else if i < w.display.lights.len() {
+                format!("Stage {}", i + 1)
+            } else {
+                format!("Effect {}", i + 1 - w.display.lights.len())
+            };
+            b.labels.push(Label(
+                Anchor::SmallProjected(xy),
+                format!("{name} · {:.1} m", light.radius * 0.01),
+                color,
+            ));
+        }
+    }
+}
+
 fn scene(
     w: &World,
     d: &Debug,
@@ -378,6 +406,27 @@ fn fit_labels(labels: &mut [Label], [left, top, width, height]: [f32; 4], size: 
 }
 
 impl Session {
+    pub(super) fn focus_light(&mut self) -> tenchu_assets::Result<()> {
+        let w = self
+            .campaign
+            .world()
+            .ok_or("Start a mission before inspecting lights.")?;
+        let eye = self.debug.inspection_eye(w)?;
+        let nearest = graphics::model_lights(w)
+            .iter()
+            .filter(|light| light.is_point())
+            .map(|light| Vec3::from_array(light.position))
+            .min_by(|a, b| {
+                eye.distance_squared(*a)
+                    .total_cmp(&eye.distance_squared(*b))
+            })
+            .ok_or("No active stage or effect lights in this scene.")?;
+        self.debug.focus_light(w, nearest)?;
+        self.settings.graphics.lighting.markers = true;
+        self.close();
+        Ok(())
+    }
+
     pub(super) fn actor_catalog(&mut self) {
         self.panel.actor_models.clear();
         if let Some(w) = self.campaign.world() {
@@ -527,8 +576,10 @@ impl Session {
         for wires in &mut graphics.wires {
             wires.clear();
         }
+        let markers = !self.settings.retro && self.settings.graphics.lighting.markers;
         if d.photo_mode
-            || !(d.collision
+            || !(markers
+                || d.collision
                 || d.collision_only
                 || d.events
                 || d.hitboxes
@@ -555,6 +606,9 @@ impl Session {
         for index in 0..count {
             let view = opts.projection(w, index);
             let mut b = scene(w, d, index, view, aspect);
+            if markers {
+                light_markers(&mut b, w, &opts);
+            }
             let [left, top, width, height] = aspect.viewport([size.x, size.y], index, count);
             if d.sound_triggers {
                 self.sounds.draw(

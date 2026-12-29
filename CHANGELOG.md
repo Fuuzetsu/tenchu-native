@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai, **F1 → Lighting** can label stage and effect lights,
+  focus the camera on the nearest source and place a movable light.
+
 - Kurenai now draws blade sweeps and curved attack trails. In co-op
   each camera follows the fog, blur and focus of its own area.
 

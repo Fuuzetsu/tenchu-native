@@ -3140,7 +3140,11 @@ pub fn rows_for(
                 (
                     Item::LightRadius,
                     "Light radius",
-                    format!("{}k", light.radius),
+                    if runtime == super::runtime::Runtime::Kurenai {
+                        format!("{} m", light.radius)
+                    } else {
+                        format!("{}k", light.radius)
+                    },
                     "World units; larger radius softens falloff.",
                 ),
                 (
@@ -3300,6 +3304,16 @@ pub fn rows_for(
             on(d.click_teleport),
             "Move player one to each selected surface.",
         ));
+    }
+    if runtime == super::runtime::Runtime::Kurenai && page == Page::Lighting {
+        entries.retain(|row| row.0 != Item::Shadows);
+        for (item, label, _, _) in &mut entries {
+            match item {
+                Item::LightRadius => *label = "Movable light radius",
+                Item::LightIntensity => *label = "Movable light intensity",
+                _ => {}
+            }
+        }
     }
     if runtime == super::runtime::Runtime::Kurenai && page == Page::Graphics {
         entries.push((

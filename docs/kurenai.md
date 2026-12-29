@@ -244,6 +244,16 @@ deadzone and vertical inversion settings on this page apply to the orbit
 camera and are shared with other games. The PS2 gameplay camera keeps
 its own stick response. Press **F2** to return to it.
 
+In **F1 → Lighting**, turn on **Light source markers** to see where
+stage and effect lights are and how far they reach. **Inspect nearest
+light** aims the free camera at the source closest to the first camera.
+Press **F2** to return. **Movable light** places a temporary light at
+the camera. You can also place it above player one, move it in half-metre
+steps or have it follow the camera. The radius and intensity sliders
+adjust this light alone. The two closest eligible lights illuminate
+each character or object. The stage surfaces, shadows and guards’ vision
+stay unchanged. F8 and network play hide the test light and markers.
+
 Use **F1 → Overlays** to inspect hitboxes, terrain, object collision,
 event regions and patrol paths. Cyan outlines show bodies and amber
 outlines show active attacks. Enable X-ray to see through walls, or

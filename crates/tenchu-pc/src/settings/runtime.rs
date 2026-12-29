@@ -15,6 +15,7 @@ impl Runtime {
             &[
                 Page::General,
                 Page::Graphics,
+                Page::Lighting,
                 Page::Overlays,
                 Page::Camera,
                 Page::Actor,
@@ -30,6 +31,28 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Kurenai {
             return match item {
+                Item::LightRadius => {
+                    "Set the radius of the movable light in metres. Stage lights keep their original range."
+                }
+                Item::LightIntensity => {
+                    "Set the strength of the movable light. At zero it leaves both model light slots free."
+                }
+                Item::DebugLight => {
+                    "Add a movable light to the two nearest lights considered for each model. It has no effect on stealth, shadows or stage surfaces."
+                }
+                Item::PlayerLight => "Place the movable light above and beside player one.",
+                Item::FollowLight => {
+                    "Move the light with the camera. Turn off to leave it at the current position."
+                }
+                Item::LightAxis(_) => {
+                    "Move the light half a metre at a time. Negative Y is up. Moving it stops camera follow."
+                }
+                Item::LightMarkers => {
+                    "Label active stage lights, effect lights and the movable light with their radii."
+                }
+                Item::FocusLight => {
+                    "Aim the free camera at the closest active stage or effect light and show source labels."
+                }
                 Item::Step => "Advance one 60 Hz update, then remain paused.",
                 Item::SoundTriggers => {
                     "Cyan markers show stage sounds. Click or tap one to preview the resident sample. Orange rings show the horizontal range of noises guards can hear."
@@ -780,10 +803,12 @@ impl Runtime {
                 | HideCinematicBars | Fog | FogDistance | Textures | Exposure | Shading
                 | Hitboxes | Collision | CollisionOnly | Events | Labels | Patrols | Trail
                 | SoundTriggers | Sight | SightStance | Xray | InspectActor | Shadows
-                | StateSlot | SaveState | Target(0..=2) | PlayerPosition | CameraPosition
-                | ActorPosition | SnapFloor | Teleport | SpawnActor | MoveActor | KillActor
-                | RemoveActor | PickTeleport | PickActorPosition | ClickKill | ClickTeleport
-                | LoadState | RewindHistory | RewindSpeed | Randomizer | Rewind | KurenaiPlayer
+                | LightRadius | LightIntensity | LightMarkers | FocusLight | DebugLight
+                | PlaceLight | PlayerLight | FollowLight | LightAxis(0..=2) | StateSlot
+                | SaveState | Target(0..=2) | PlayerPosition | CameraPosition | ActorPosition
+                | SnapFloor | Teleport | SpawnActor | MoveActor | KillActor | RemoveActor
+                | PickTeleport | PickActorPosition | ClickKill | ClickTeleport | LoadState
+                | RewindHistory | RewindSpeed | Randomizer | Rewind | KurenaiPlayer
                 | KurenaiWidescreen | KurenaiAllAreas | KurenaiHudSize | SharpText
                 | KurenaiHealth | KurenaiSkills | GodMode | Stealth | Armor | GiveItems
                 | ClearItems | Inventory(_) | RememberExperiment | RememberItems

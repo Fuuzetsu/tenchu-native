@@ -526,6 +526,7 @@ impl Session {
                 });
                 return self.apply_edit(Edit::Preset(list[index].0));
             }
+            Edit::Change(FocusLight, _) => self.focus_light()?,
             Edit::Change(item @ (PickActorPosition | PickTeleport), _) => self.arm_pick(item)?,
             Edit::Coordinate(axis, value) => self.debug.target[axis] = value,
             Edit::Change(
@@ -538,7 +539,8 @@ impl Session {
             Edit::Change(
                 item @ (Target(_) | PlayerPosition | CameraPosition | SnapFloor | Hitboxes | Sight
                 | SightStance | Collision | CollisionOnly | Events | Labels | Patrols
-                | Trail | SoundTriggers | Xray | InspectActor),
+                | Trail | SoundTriggers | Xray | InspectActor | DebugLight | PlaceLight
+                | PlayerLight | FollowLight | LightAxis(_)),
                 delta,
             ) => {
                 let world = self
@@ -550,7 +552,7 @@ impl Session {
             Edit::Reset(
                 item @ (Target(_) | SnapFloor | Hitboxes | Sight | SightStance | Collision
                 | CollisionOnly | Events | Labels | Patrols | Trail | SoundTriggers | Xray
-                | InspectActor),
+                | InspectActor | DebugLight | FollowLight | LightAxis(_)),
             ) => {
                 if let Some(world) = self.campaign.world() {
                     self.debug.reset_tool(world, item)?;
@@ -672,6 +674,22 @@ impl Session {
         let camera = self.debug.camera.or(self.debug.follow_camera);
         let mut options = Self::render_options(&s, camera);
         options.network_view = self.network_view();
+        let lighting = &s.graphics.lighting;
+        if !self.settings.retro
+            && !self.multiplayer.active()
+            && lighting.intensity > 0
+            && let Some(world) = self.campaign.world()
+            && let Some(position) = self.debug.light_position(world)
+        {
+            options.debug_light = Some(tenchu_assets::kurenai::scenery::Light {
+                position: position.to_array(),
+                color: [1., 0.88, 0.7].map(|v| v * (f32::from(lighting.intensity) / 100.)),
+                radius: f32::from(lighting.radius) * 100.,
+                enabled: true,
+                mode: 0,
+                flags: 0,
+            });
+        }
         options.all_areas = s.kurenai_all_areas && self.debug.camera.is_some();
         options.collision_only = self.debug.collision_only && !self.debug.photo_mode;
         options.hud &= !self.debug.photo_mode;
@@ -698,6 +716,7 @@ impl Session {
             textures: g.textures,
             shading: g.shading,
             shadows: g.lighting.shadows,
+            debug_light: None,
             camera: camera.map(|c| View {
                 eye: c.position,
                 target: c.position + c.forward() * 100.,
@@ -862,6 +881,48 @@ mod tests {
         assert_eq!(projection.eye, s.campaign.world().unwrap().projection().eye);
         s.key(Key::F2, true);
         assert!(s.options().camera.is_none());
+        s.panel.select_page(settings::menu::Page::Lighting);
+        let rows = s.rows();
+        assert!(
+            rows.iter()
+                .any(|r| r.item == Item::LightRadius && r.value.ends_with(" m"))
+        );
+        assert!(rows.iter().all(|r| r.item != Item::Shadows));
+        s.apply_edit(Edit::Change(Item::PlayerLight, 1))?;
+        let light = s.options().debug_light.unwrap();
+        s.apply_edit(Edit::Change(Item::LightAxis(0), 1))?;
+        assert_eq!(
+            s.options().debug_light.unwrap().position[0],
+            light.position[0] + 50.
+        );
+        s.apply_edit(Edit::Change(Item::FollowLight, 1))?;
+        assert_eq!(
+            s.options().debug_light.unwrap().position,
+            projection.eye.to_array()
+        );
+        s.apply_edit(Edit::Change(Item::FocusLight, 1))?;
+        let camera = s.debug.camera.unwrap();
+        let target = camera.position + camera.forward() * 450.;
+        let w = s.campaign.world().unwrap();
+        assert!(s.settings.graphics.lighting.markers);
+        assert!(
+            w.display
+                .lights
+                .iter()
+                .any(|l| Vec3::from_array(l.position).distance(target) < 0.01)
+        );
+        assert_eq!(
+            s.options().debug_light.unwrap().position,
+            camera.position.to_array()
+        );
+        assert_eq!(projection.eye, w.projection().eye);
+        s.settings.retro = true;
+        assert!(s.options().debug_light.is_none());
+        s.settings.retro = false;
+        s.apply_edit(Edit::Reset(Item::DebugLight))?;
+        s.apply_edit(Edit::Reset(Item::LightMarkers))?;
+        assert!(s.options().debug_light.is_none() && !s.debug.light_follow);
+        s.key(Key::F2, true);
         s.apply_edit(Edit::Change(Item::ActorPosition, 1))?;
         let from = s.debug.target;
         s.apply_edit(Edit::Coordinate(0, from[0] + 50))?;

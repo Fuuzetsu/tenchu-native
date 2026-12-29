@@ -86,6 +86,10 @@ impl Light {
         })
     }
 
+    pub fn is_point(self) -> bool {
+        self.enabled && self.flags & 0xff == 0
+    }
+
     fn strength(self, position: [f32; 3]) -> f32 {
         let distance = squared(difference(position, self.position)).sqrt();
         let range = self.radius * 1.5;
@@ -101,7 +105,7 @@ impl Light {
         let mut best = 100_000_000.;
         let mut result = None;
         for (i, &light) in lights.iter().enumerate() {
-            if light.enabled && light.flags & 0xff == 0 {
+            if light.is_point() {
                 let distance = squared(difference(position, light.position));
                 if distance < best && distance.sqrt() <= 3. * light.radius {
                     best = distance;
@@ -136,7 +140,7 @@ impl Material {
     ) -> ModelLighting {
         let mut pair = [(10_000_000_000., Light::FALLBACK); 2];
         for &light in lights {
-            if !light.enabled || light.flags & 0xff != 0 {
+            if !light.is_point() {
                 continue;
             }
             let distance = squared(difference(stage_position, light.position));

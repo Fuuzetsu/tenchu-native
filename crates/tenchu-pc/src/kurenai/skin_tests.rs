@@ -624,4 +624,87 @@ mod objects {
         t.tick(55);
         assert!(t.visible(22).is_none());
     }
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_objects_spy() {
+        let position = Vec3::new(940., -1200., -9690.);
+        let mut t = Tasks::new(16, position);
+        t.mission.random = Default::default();
+        t.mission.combat.players[0].as_mut().unwrap().body = Hit::None;
+        t.tick(1);
+        let spy = t.objects.spy.as_ref().unwrap();
+        assert!(spy.visible);
+        assert_eq!(spy.model.translation, position);
+        assert_eq!(t.timer_reads, 1);
+        let body = Hit::Sphere {
+            center: position - Vec3::Y * 30.,
+            radius: 20.,
+        };
+        let player = t.mission.combat.players[0].as_mut().unwrap();
+        player.strike.hits[0] = body;
+        t.mission.combat.contacts(0);
+        assert_eq!(t.mission.combat.targets[0].hit_confirmed, 1);
+        t.tick(1);
+        assert_eq!(t.objects.sounds, [(34, position)]);
+        assert!(t.objects.spy.as_ref().unwrap().model.held());
+        t.tick(148);
+        assert_eq!(t.objects.spy.as_ref().unwrap().model.frame, 148.);
+        t.tick(1);
+        assert_eq!(t.objects.spy.as_ref().unwrap().model.frame, 1.);
+        t.tick(149);
+        assert!(!t.objects.spy.as_ref().unwrap().model.held());
+        t.mission.combat.players[0].as_mut().unwrap().body = body;
+        t.tick(1);
+        assert_eq!(t.mission.game.stage_events, 0x20);
+        assert!(t.mission.combat.targets.is_empty());
+        t.mission.game.judgment = 1;
+        t.tick(1);
+        assert!(t.objects.spy.as_ref().unwrap().visible);
+        t.mission.game.judgment = 2;
+        t.tick(1);
+        assert!(!t.objects.spy.as_ref().unwrap().visible);
+    }
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_objects_torches() {
+        use tenchu_assets::kurenai::scenery::Light;
+        let mut t = Tasks::new(0, Vec3::new(5765., -1800., -11110.));
+        let light = |x, flags| Light {
+            position: [x, -1800., -11110.],
+            color: [1.; 3],
+            radius: 1.,
+            enabled: true,
+            mode: 0,
+            flags,
+        };
+        let lights = [
+            light(5745., 0x400),
+            light(5755., 0x6400),
+            light(5765., 0x8000),
+        ];
+        t.tick(1);
+        for (sources, x) in [(&lights[..], 5765.), (&lights[..], 5745.), (&[][..], 5745.)] {
+            t.objects.background(
+                &t.stage,
+                &mut t.roster,
+                t.player.actor.position,
+                sources,
+                &mut t.mission,
+            );
+            let actor = &t.mission.combat.targets[0];
+            assert_eq!(actor.position.x, x);
+            assert_eq!(actor.strike.id, 55000);
+            assert_eq!(
+                actor.strike.hits[0],
+                Hit::Cylinder {
+                    center: actor.position,
+                    offset: Vec3::ZERO,
+                    radius: 2.5,
+                    height: -60.
+                }
+            );
+        }
+    }
 }

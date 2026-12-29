@@ -1,8 +1,12 @@
 //! Stage prop tasks at priority 7000. Visibility controls both drawing and
 //! simulation for most of these objects, including collision changes.
+mod background;
 mod breakable;
 mod door;
 mod moving;
+mod spy;
+use background::Torches;
+pub use spy::Spy;
 
 use crate::{
     Assets, Stage,
@@ -39,6 +43,10 @@ pub struct Objects {
     pub cut: usize,
     pub models: Vec<Instance>,
     pub sounds: Vec<(i32, Vec3)>,
+    pub spy: Option<Box<Spy>>,
+    torches: Option<Torches>,
+    mask: u32,
+    drifting: Vec<usize>,
     doors: Vec<Door>,
     walls: Vec<Wall>,
     traps: Vec<Trap>,
@@ -173,6 +181,12 @@ impl Objects {
         let p = assets.placements(stage.episode)?;
         let mut result = Self::default();
         let preview = m.mode == GameMode::Preview;
+        if let Some(positions) = p.spy {
+            result.spy = Some(Box::new(Spy::load(assets, positions)?));
+        }
+        if p.torch_capacity > 0 {
+            result.torches = Some(Torches::new(stage.episode, p.torch_capacity, p.torch_hits));
+        }
         for (i, g) in stage.groups.iter().enumerate() {
             if g.flags & 0x40 != 0 && !preview {
                 let index = usize::from(g.index);
@@ -291,6 +305,10 @@ impl Objects {
             mask,
             paused: m.game.paused,
         };
+        self.mask = mask;
+        if let Some(spy) = &mut self.spy {
+            spy.tick(&mut f, stage, m, timer);
+        }
         for marker in self.markers.iter_mut().rev() {
             marker.tick(&mut f, m, stream);
         }

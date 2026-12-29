@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai stage actor and flame hits (2026-12-29)
+
+The episode 16 informant, moving flame and canal tasks follow
+tenchu-kurenai-decomp 8ba3a03 src/stage/{beniya_spy,beniya_spy_setup,
+hit_setup,torch_hit,light_flicker,light_extra_hits,light_torch_entry,
+drowned_body,drowned_body_drift}.c and src/character/simple_warp.c.
+SLPS-25384 provides four starts at 0x3551c0 and three extra flame
+positions at 0x346040. The informant uses model 40 motion 12 and repeats
+motion 13 of bank 68 twice after a hit. Only one cylinder visits the
+positions from the current frame's active torch lights.
+
 ## Kurenai initial setup and selectors (2026-12-29)
 
 Ported tenchu-kurenai-decomp 8ba3a03 src/process/{title,option,

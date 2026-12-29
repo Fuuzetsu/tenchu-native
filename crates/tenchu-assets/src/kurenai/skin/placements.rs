@@ -1,5 +1,6 @@
 //! Stage prop tasks and their placement data, in executable table order.
 use super::Assets;
+use crate::kurenai::Start;
 use crate::{
     ReadAt, Result,
     darkness::{collision::point, float},
@@ -12,6 +13,9 @@ pub struct Placements {
     pub walls: Vec<Wall>,
     pub traps: Vec<Trap>,
     pub markers: Vec<Placement>,
+    pub spy: Option<[Start; 4]>,
+    pub torch_capacity: usize,
+    pub torch_hits: Vec<[f32; 3]>,
     pub props: Vec<Prop>,
     /// Indexed by the object ID of each BOH group with bit 7 set.
     pub breakables: Vec<Breakable>,
@@ -290,7 +294,13 @@ impl<S: ReadAt> Assets<S> {
             active_step,
         };
         let hit = |group, active_step| Hit { group, active_step };
-        match self.pointer(procedures)? {
+        let callback = self.pointer(procedures)?;
+        p.torch_capacity = match callback {
+            0x19e430 | 0x233020 | 0x284f10 => 0,
+            0x2300f0 => 12,
+            _ => 16,
+        };
+        match callback {
             0x17a120 => {
                 add(Lantern, 0x345400)?;
                 if episode == 0 {
@@ -317,6 +327,10 @@ impl<S: ReadAt> Assets<S> {
                 }
             }
             0x17af90 => {
+                p.torch_hits = self
+                    .object(0x346040, 16)?
+                    .map(|row| point(row, 0))
+                    .collect::<Result<_>>()?;
                 p.walls = self.wall_rows(0x345cc0)?;
                 p.doors = self
                     .object(0x345ab0, 176)?
@@ -375,6 +389,22 @@ impl<S: ReadAt> Assets<S> {
         }
         if episode == 14 {
             p.markers = self.prop_rows(0x355bb0)?;
+        }
+        if episode == 16 {
+            let positions = self
+                .object(0x3551c0, 16)?
+                .map(|row| {
+                    Ok(Start {
+                        position: point(row, 0)?,
+                        yaw: float(row, 12)?,
+                    })
+                })
+                .collect::<Result<Vec<_>>>()?;
+            p.spy = Some(
+                positions
+                    .try_into()
+                    .map_err(|_| "Invalid Kurenai spy placements")?,
+            );
         }
         Ok(p)
     }

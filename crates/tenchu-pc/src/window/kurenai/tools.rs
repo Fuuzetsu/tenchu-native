@@ -854,6 +854,12 @@ impl Session {
             blood: g.blood,
             effects: g.effects.clone(),
             grapple: g.models.grapple,
+            detail: super::super::graphics::Detail {
+                heroes: g.models.heroes,
+                surfaces: g.models.characters,
+                contours: g.model_detail,
+                lighting: g.smooth_models && g.shading,
+            },
             textures: g.textures,
             samples: g.samples,
             upscale: g.upscale,

@@ -43,6 +43,7 @@ pub(super) struct Actors {
     pub camouflage: Vec<std::ops::Range<usize>>,
     objects: HashMap<Key, Option<Part>>,
     hook: Option<hook::Head>,
+    bodies: super::body::Bodies,
     characters: HashMap<u16, usize>,
     cloth: Vec<usize>,
 }
@@ -202,11 +203,12 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
             .entry(id)
             .or_insert_with(|| self.gpu.upload_world(&skin.textures, &[]));
         let start = (model.render_flags & 0x20000 != 0).then(|| self.mesh.screen_boundary());
-        skin::draw(
+        skin::draw_with_body(
             skin,
             model,
             self.view.eye,
             self.view.focal_length,
+            |body, emit| self.actors.bodies.draw(id, body, emit),
             |mat, tri| {
                 self.mesh
                     .model_triangle(&self.model_view, base, &light, mat, tri);
@@ -369,6 +371,7 @@ impl Actors {
             lights.extend(extra);
             lights
         });
+        self.bodies.configure(options.detail);
         self.shadows.clear();
         if options.shadows {
             world.draw_shadows_with(

@@ -439,6 +439,20 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
     };
     let mut settings = Settings::default();
     let runtime = Runtime::Kurenai;
+    for (page, items) in [
+        (
+            Page::ModelRefinement,
+            [Item::HeroModels, Item::CharacterRefinement],
+        ),
+        (Page::Assets, [Item::SmoothModels, Item::ModelDetail]),
+    ] {
+        assert!(runtime.pages().contains(&page));
+        let rows = rows_for(runtime, page, &settings, &Default::default(), false);
+        for item in items {
+            assert!(rows.iter().any(|row| row.item == item));
+            assert_ne!(runtime.help(item, "fallback"), "fallback");
+        }
+    }
     let contact = Page::ContactEffects;
     assert!(runtime.pages().contains(&contact));
     let rows = rows_for(runtime, contact, &settings, &Default::default(), false);
@@ -468,6 +482,11 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
     assert!(rows.iter().all(|row| row.item != Item::BloodRetain));
     for preset in [MODERN_HIGH, MODERN_ULTRA] {
         settings.graphics.set_preset(preset);
+        assert!(settings.rendering().graphics.models.heroes);
+        assert_eq!(
+            settings.rendering().graphics.models.characters,
+            if preset == MODERN_HIGH { 1 } else { 2 }
+        );
         assert!(settings.rendering().graphics.models.grapple);
         let effects = &settings.rendering().graphics.effects;
         assert!(effects.gunfire && effects.sparks && effects.spark_density > 0);
@@ -478,6 +497,8 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
         settings.retro = true;
         assert!(!settings.rendering().graphics.effects.sparks);
         assert!(!settings.rendering().graphics.effects.gunfire);
+        assert!(!settings.rendering().graphics.models.heroes);
+        assert_eq!(settings.rendering().graphics.models.characters, 0);
         assert!(!settings.rendering().graphics.models.grapple);
         assert_eq!(settings.rendering().graphics.blood, Blood::default());
         settings.retro = false;
@@ -822,5 +843,96 @@ fn kurenai_disc_grapple_head() -> Result<()> {
     g.options.grapple = false;
     assert!(original == draw(&mut g, &assets, &w, &target, "")?);
     assert_eq!(w.item_models(p, p).find(|m| m.mounted), Some(head));
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and graphics adapter"]
+fn kurenai_disc_character_detail() -> Result<()> {
+    use glam::Vec3;
+    use tenchu_kurenai::player::View;
+    let (mut g, assets, w) = coop()?;
+    let target = g.gpu.capture_target([1280, 480]);
+    g.options.hud = false;
+    let heroes = [&w.player, &w.partner.as_ref().unwrap().player];
+    let hands = heroes.map(|p| p.model.bone_position(7));
+    g.options.cinematic = heroes.map(|p| {
+        let center = p.actor.position - Vec3::Y * 109.;
+        let (x, z) = p.model.rotation.y.sin_cos();
+        Some((
+            View {
+                eye: center + Vec3::new(-x, -0.15, -z) * 190.,
+                target: center,
+                ..Default::default()
+            },
+            450.,
+        ))
+    });
+    let original = draw(&mut g, &assets, &w, &target, "bodies-original")?;
+    let mut refined = None;
+    for (name, detail) in [
+        (
+            "lighting",
+            Detail {
+                lighting: true,
+                ..Default::default()
+            },
+        ),
+        (
+            "contours",
+            Detail {
+                contours: 1,
+                ..Default::default()
+            },
+        ),
+        (
+            "round",
+            Detail {
+                contours: 2,
+                ..Default::default()
+            },
+        ),
+        (
+            "refined",
+            Detail {
+                surfaces: 1,
+                ..Default::default()
+            },
+        ),
+        (
+            "heroes",
+            Detail {
+                heroes: true,
+                ..Default::default()
+            },
+        ),
+        (
+            "fine",
+            Detail {
+                surfaces: 2,
+                ..Default::default()
+            },
+        ),
+    ] {
+        g.options.detail = detail;
+        let pixels = draw(&mut g, &assets, &w, &target, &format!("bodies-{name}"))?;
+        let mut changed = [0; 2];
+        for (i, (a, b)) in pixels
+            .chunks_exact(4)
+            .zip(original.chunks_exact(4))
+            .enumerate()
+        {
+            changed[(i % 1280) / 640] += usize::from(a != b);
+        }
+        assert!(changed.iter().all(|&n| n > 50), "{name} {changed:?}");
+        if name == "refined" {
+            refined = Some(pixels);
+        } else if name == "fine" {
+            assert!(refined.as_ref().unwrap() != &pixels);
+        }
+    }
+    g.options.detail = Detail::default();
+    assert!(original == draw(&mut g, &assets, &w, &target, "")?);
+    assert_eq!(hands, heroes.map(|p| p.model.bone_position(7)));
     Ok(())
 }

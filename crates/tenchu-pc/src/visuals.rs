@@ -18,7 +18,7 @@ pub mod obj;
 pub mod pack;
 pub use tenchu_assets::pixels;
 pub(crate) mod posing;
-mod refine;
+pub(crate) mod refine;
 pub mod relief;
 pub mod sky;
 pub(crate) mod smooth;

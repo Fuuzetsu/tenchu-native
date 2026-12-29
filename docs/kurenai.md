@@ -564,6 +564,16 @@ private.
 
 ## Local artwork
 
+In **F1 → Model refinement**, enable **High-detail heroes** to smooth
+nearby Rin and Ayame outfits. Choose **Character surfaces** for other
+nearby characters. **Refined** subdivides the body once and **Fine** does
+it twice. Modern High and Ultra enable high-detail heroes and select
+Refined and Fine respectively.
+
+With these options off, **F1 → Visual assets** also offers **Character
+contours** and **Smooth model lighting**. All four options keep the game’s
+poses and hitboxes. **F8** restores the original models.
+
 In **F1 → Visual assets**, set **Texture reconstruction** to **Scale2x**
 or **Scale4x** to smooth stair-steps in scene textures. This works
 without a texture pack. Larger scales use more video memory. Local

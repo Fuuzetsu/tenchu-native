@@ -1,5 +1,27 @@
 # Source provenance
 
+## Kurenai optional character refinement (2026-12-30)
+
+Reused the Japanese body batches from 8ba3a03 and the SLPS-25384
+character archives. A local pass over 43 distinct skins in episodes
+0–17 inspected 83 base meshes, 202264 point records and 27902 points
+using both bones. The sampled meshes use nonnegative weights totaling
+4096 and draw with the normal-based material. Keep the original path
+for a different weight sum, per-vertex color or fan clipping.
+Use the same GS strip parity and skip flags as the original body pass.
+Winding relative to authored normals varies within a single skin.
+
+Only near body meshes use optional subdivision. Reuse the shared
+visuals/refine Loop masks and visuals/smooth cubic PN contours on
+bind positions. Carry authored normals through the interpolation,
+with lighting smoothed only across matching weights and gentle angles.
+Retain the two original influences at source corners and interpolate
+up to four at new vertices. Evaluate against current pose matrices
+and the live palette. The selected LOD, expressions, cutscene shape
+channels, cloth, props, weapons, shadows and hitboxes stay on the
+original paths. Use the shared Modern High and Ultra settings and
+the existing model refinement and lighting demo controls.
+
 ## Kurenai ceiling grip after an item throw (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03 `include/game_character.h`,

@@ -36,6 +36,7 @@ impl Runtime {
                 Page::Water,
                 Page::Weather,
                 Page::Assets,
+                Page::ModelRefinement,
                 Page::Lighting,
                 Page::Overlays,
                 Page::Camera,
@@ -57,6 +58,18 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Kurenai {
             return match item {
+                Item::HeroModels => {
+                    "Refine nearby Rin and Ayame outfits twice, including in split-screen and story scenes. Keeps the original animation, faces, weapons and clothing motion. Overrides Character surfaces and Character contours for heroes."
+                }
+                Item::CharacterRefinement => {
+                    "Subdivide nearby character bodies and smooth lighting across matching seams. Refined uses one pass and Fine uses two. Open edges stay attached. Overrides Character contours."
+                }
+                Item::ModelDetail => {
+                    "Curve the silhouettes of nearby characters using their surface angles. Character surfaces and High-detail heroes take priority."
+                }
+                Item::SmoothModels => {
+                    "Smooth lighting where nearby body triangles meet, keeping sharp creases and separate joints. Requires shading."
+                }
                 Item::GrappleDetail => {
                     "Draw a braided rope along the grapple’s original path and smooth the hook from your disc. Launch timing and collisions stay the same."
                 }
@@ -1084,6 +1097,7 @@ impl Runtime {
         #[cfg(not(target_arch = "wasm32"))]
         if self == Self::Kurenai {
             return match item {
+                HeroModels | CharacterRefinement | ModelDetail | SmoothModels => None,
                 GrappleDetail | ContactSparks | SparkDensity | Gunfire => None,
                 Water | WaterReflective | WaterRipples | WaterReflections | WaterFlow
                 | WaterFoam | WaterSpray | WaterDetail => None,

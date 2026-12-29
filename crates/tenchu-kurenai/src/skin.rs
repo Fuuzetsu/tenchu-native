@@ -20,7 +20,7 @@ use crate::{
 use glam::{Mat4, Vec3};
 use tenchu_assets::kurenai::{
     motion::{BONES, Rig},
-    skin::{Character, Geometry, Mesh, Point, Skin},
+    skin::{Batch, Character, Geometry, Mesh, Point, Skin},
 };
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -49,6 +49,18 @@ pub struct Material {
 }
 
 impl Material {
+    fn batch(batch: &Batch, palette: usize, flags: u32, legacy: bool) -> Self {
+        let mut m = Self::new(
+            palette + batch.texture,
+            flags,
+            batch.primitive,
+            legacy,
+            batch.colors.is_none(),
+        );
+        m.scissor = batch.scissor;
+        m
+    }
+
     fn new(texture: usize, flags: u32, primitive: u16, legacy: bool, lit: bool) -> Self {
         Self {
             texture: Some(texture),
@@ -116,14 +128,7 @@ fn emit_mesh(
 ) {
     let mut vertices = [Vertex::default(); 72];
     for (index, batch) in mesh.iter().enumerate() {
-        let mut material = Material::new(
-            palette + batch.texture,
-            flags,
-            batch.primitive,
-            bones.len() == 1,
-            batch.colors.is_none(),
-        );
-        material.scissor = batch.scissor;
+        let material = Material::batch(batch, palette, flags, bones.len() == 1);
         if let Some((target, amount)) = blend {
             let mix = |a: [f32; 3], b: [f32; 3]| {
                 (Vec3::from(a) * (1. - amount) + Vec3::from(b) * amount).to_array()
@@ -166,22 +171,24 @@ fn emit_mesh(
                 ..vertices[usize::from(corner.index)]
             }
         };
-        if batch.primitive & 7 == 3 {
-            for i in (2..batch.corners.len()).step_by(3) {
-                if !suppressed[i] {
-                    emit(material, [vertex(i - 2), vertex(i - 1), vertex(i)]);
-                }
-            }
-        } else {
-            for (i, corner) in batch.corners.iter().enumerate().skip(2) {
-                if !corner.skip && !suppressed[i] {
-                    let a = i - 2 + (i & 1);
-                    let b = i - 1 - (i & 1);
-                    emit(material, [vertex(a), vertex(b), vertex(i)]);
-                }
+        for indices in triangle_indices(batch) {
+            if !suppressed[indices[2]] {
+                emit(material, indices.map(vertex));
             }
         }
     }
+}
+
+/// The GS advances a strip even at suppressed corners.
+pub fn triangle_indices(batch: &Batch) -> impl Iterator<Item = [usize; 3]> + '_ {
+    let list = batch.primitive & 7 == 3;
+    (2..batch.corners.len())
+        .step_by(if list { 3 } else { 1 })
+        .filter(move |&i| list || !batch.corners[i].skip)
+        .map(move |i| {
+            let parity = if list { 0 } else { i & 1 };
+            [i - 2 + parity, i - 1 - parity, i]
+        })
 }
 
 fn draw_distance(model: &Model, eye: Vec3, focal_length: f32) -> f32 {
@@ -282,7 +289,34 @@ pub fn draw(
     model: &Model,
     eye: Vec3,
     focal_length: f32,
-    mut emit: impl FnMut(Material, [Vertex; 3]),
+    emit: impl FnMut(Material, [Vertex; 3]),
+) {
+    draw_with_body(skin, model, eye, focal_length, |_, _| false, emit)
+}
+
+/// The base mesh shares a palette and pose with expressions and optional parts.
+pub struct Body<'a> {
+    pub lod: usize,
+    pub mesh: &'a Mesh,
+    pub bones: &'a [Mat4],
+    palette: usize,
+    flags: u32,
+}
+
+impl Body<'_> {
+    pub fn material(&self, index: usize) -> Material {
+        Material::batch(&self.mesh[index], self.palette, self.flags, false)
+    }
+}
+
+/// Replace only the body draw when the callback returns true.
+pub fn draw_with_body<F: FnMut(Material, [Vertex; 3])>(
+    skin: &Skin,
+    model: &Model,
+    eye: Vec3,
+    focal_length: f32,
+    body: impl FnOnce(Body<'_>, &mut F) -> bool,
+    mut emit: F,
 ) {
     let Geometry::Character(character) = &skin.geometry else {
         return;
@@ -301,6 +335,16 @@ pub fn draw(
     if palette >= skin.textures.len() {
         palette = 0;
     }
+    let replaced = body(
+        Body {
+            lod,
+            mesh: &level.mesh,
+            bones: &bones,
+            palette,
+            flags: model.render_flags,
+        },
+        &mut emit,
+    );
     let mut submit = |mesh: &Mesh, bones: &Matrices, blend: Option<(&Mesh, f32)>| {
         emit_mesh(
             mesh,
@@ -312,7 +356,9 @@ pub fn draw(
             &mut emit,
         )
     };
-    submit(&level.mesh, &bones, None);
+    if !replaced {
+        submit(&level.mesh, &bones, None);
+    }
     if lod < 2 && model.render_flags & 0x10 == 0 {
         for (channel, shape) in model.shapes.iter().enumerate() {
             if model.parts & (0x100 << channel) != 0

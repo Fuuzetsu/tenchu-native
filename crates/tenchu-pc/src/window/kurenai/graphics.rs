@@ -5,6 +5,9 @@ mod aspect;
 pub(super) use aspect::Aspect;
 #[path = "actors.rs"]
 mod actors;
+#[path = "body.rs"]
+mod body;
+pub(super) use body::Detail;
 #[path = "areas.rs"]
 mod areas;
 #[cfg(test)]
@@ -82,6 +85,7 @@ pub(super) struct Options {
     pub blood: crate::settings::Blood,
     pub effects: crate::settings::Effects,
     pub grapple: bool,
+    pub detail: Detail,
     pub textures: bool,
     pub samples: u32,
     pub filtering: u16,
@@ -117,6 +121,7 @@ impl Default for Options {
             blood: Default::default(),
             effects: Default::default(),
             grapple: false,
+            detail: Detail::default(),
             textures: true,
             samples: 1,
             filtering: 0,

@@ -72,6 +72,10 @@ pub enum UserFile {
     DarknessWaves,
     #[cfg(not(target_arch = "wasm32"))]
     DarknessMusic,
+    #[cfg(not(target_arch = "wasm32"))]
+    KurenaiMusic,
+    #[cfg(not(target_arch = "wasm32"))]
+    KurenaiSounds,
     Trials,
     Studio,
     SandboxMusic,
@@ -182,6 +186,18 @@ impl UserFile {
                 "TENCHU_RFD_WAVES",
                 "XDG_CONFIG_HOME",
                 ".config",
+            ),
+            Self::KurenaiMusic => (
+                "kurenai-music.json",
+                "TENCHU_KURENAI_MUSIC",
+                "XDG_DATA_HOME",
+                ".local/share",
+            ),
+            Self::KurenaiSounds => (
+                "kurenai-sounds.json",
+                "TENCHU_KURENAI_SOUNDS",
+                "XDG_DATA_HOME",
+                ".local/share",
             ),
             Self::DarknessMusic => (
                 "rfd-music.json",

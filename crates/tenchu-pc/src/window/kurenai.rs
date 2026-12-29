@@ -25,7 +25,7 @@ pub(crate) fn run_with_loop(
     launch: Launch,
     events: winit::event_loop::EventLoop<()>,
 ) -> Result<()> {
-    let mut app = Application::new(assets, launch)?;
+    let mut app = Application::new(path, assets, launch)?;
     if launch.quick.is_none() {
         app.intro();
     }

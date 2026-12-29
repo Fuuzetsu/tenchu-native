@@ -170,6 +170,10 @@ impl Campaign {
         Ok(game)
     }
 
+    pub(super) fn set_custom_audio(&mut self, clips: audio::CustomAudio) {
+        self.audio.set_custom_audio(clips);
+    }
+
     fn configure_audio(&mut self) {
         let s = &self.save.settings;
         self.audio

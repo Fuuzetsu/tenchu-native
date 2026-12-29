@@ -76,6 +76,7 @@ impl Session {
     }
 
     pub(super) fn close(&mut self) {
+        self.close_audio();
         self.panel.open = false;
         self.panel.touch_controls = false;
         self.panel.layout_editor = None;
@@ -87,7 +88,9 @@ impl Session {
     }
 
     fn back(&mut self) {
-        if self.panel.touch_controls {
+        if self.panel.combat_sounds.open {
+            self.close_audio();
+        } else if self.panel.touch_controls {
             if self.panel.layout_editor.take().is_none() {
                 self.panel.touch_controls = false;
             }
@@ -128,6 +131,14 @@ impl Session {
                 self.reset_input();
             } else if !self.multiplayer.open {
                 self.controls.key(key, pressed);
+            }
+            return;
+        }
+        if self.panel.combat_sounds.open {
+            if pressed && key == Key::Escape {
+                self.close_audio();
+            } else if pressed && key == Key::F1 {
+                self.close();
             }
             return;
         }
@@ -391,6 +402,14 @@ impl Session {
 
     pub(super) fn controller(&mut self, pressed: u16) {
         use tenchu_core::input::{L1, R1};
+        if self.panel.combat_sounds.open {
+            if let Some(controls::Command::Menu(Action::Back)) =
+                controls::gamepad_command(pressed, false, false, self.settings.menu_buttons())
+            {
+                self.close_audio();
+            }
+            return;
+        }
         if self.panel.touch_controls || self.controls.capturing() {
             return;
         }
@@ -408,6 +427,7 @@ impl Session {
     pub(super) fn navigation(&mut self, ctx: &egui::Context) {
         use egui::{Key as K, Modifiers as M};
         if self.controls.editor.open
+            || self.panel.combat_sounds.open
             || self.presets.open
             || self.panel.campaigns.open
             || self.panel.touch_controls
@@ -473,6 +493,7 @@ impl Session {
                 );
             }
             Edit::Multiplayer => self.open_room(),
+            Edit::CombatSound(event) => self.audio_action(event),
             Edit::Controls => {
                 self.controls.clear();
                 self.controls.editor.open = true;

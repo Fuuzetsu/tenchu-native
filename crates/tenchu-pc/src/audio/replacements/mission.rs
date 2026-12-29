@@ -1,4 +1,4 @@
-//! A local override for looping RFD mission cues. Only the cue number is
+//! A local override for looping mission cues. Only the cue number is
 //! stored for disc music. Personal files use the existing audio importer.
 use super::{Asset, Event, FILE_LIMIT, Kind};
 use crate::{
@@ -30,6 +30,7 @@ enum Game {
     Darkness,
     Gaisen,
     Tenchu2,
+    Kurenai,
 }
 
 impl Game {
@@ -38,6 +39,7 @@ impl Game {
             Self::Darkness => "RFD",
             Self::Gaisen => "Tenchu 1",
             Self::Tenchu2 => "Tenchu 2",
+            Self::Kurenai => "Kurenai",
         }
     }
 }
@@ -106,6 +108,34 @@ impl Album {
                     });
                 }
             }
+            Game::Kurenai => {
+                let (source, tracks) =
+                    tenchu_assets::kurenai::Assets::open(disc)?.into_music_catalog()?;
+                disc = source;
+                for (id, track) in tracks.into_iter().enumerate() {
+                    let group = match id {
+                        0 => "Title",
+                        1 => "Player selection",
+                        2 => "Mission selection",
+                        4 => "Item selection",
+                        5 => "Results",
+                        6 => "Game Over",
+                        7 => "Options",
+                        8 => "Boss practice and survival",
+                        9 => "Gallery",
+                        10..=21 => "Mission",
+                        22 | 23 => "Battle",
+                        24 | 25 => "Final battle",
+                        26 => "Tutorial",
+                        _ => "Cue",
+                    };
+                    cues.push(Cue {
+                        id,
+                        name: format!("{id:02} · {group}"),
+                        track,
+                    });
+                }
+            }
             Game::Darkness => {
                 let tracks = darkness::music::tracks(&disc)?;
                 let names = darkness::music::names(&darkness::executable(&disc)?)?;
@@ -151,7 +181,8 @@ mod tests;
 
 pub(crate) struct Music {
     store: PathBuf,
-    rfd: PathBuf,
+    rfd: Option<PathBuf>,
+    kurenai: Option<PathBuf>,
     gaisen: Option<PathBuf>,
     tenchu2: Option<PathBuf>,
     album: Option<Album>,
@@ -167,9 +198,30 @@ impl Music {
         gaisen: Option<PathBuf>,
         tenchu2: Option<PathBuf>,
     ) -> Self {
+        Self::with_discs(store, Some(rfd), None, gaisen, tenchu2)
+    }
+
+    pub fn for_kurenai(
+        store: PathBuf,
+        kurenai: PathBuf,
+        rfd: Option<PathBuf>,
+        gaisen: Option<PathBuf>,
+        tenchu2: Option<PathBuf>,
+    ) -> Self {
+        Self::with_discs(store, rfd, Some(kurenai), gaisen, tenchu2)
+    }
+
+    fn with_discs(
+        store: PathBuf,
+        rfd: Option<PathBuf>,
+        kurenai: Option<PathBuf>,
+        gaisen: Option<PathBuf>,
+        tenchu2: Option<PathBuf>,
+    ) -> Self {
         let mut music = Self {
             store,
             rfd,
+            kurenai,
             gaisen,
             tenchu2,
             album: None,
@@ -202,7 +254,14 @@ impl Music {
 
     fn open(&mut self, game: Game) -> Result<&mut Album> {
         let path = match game {
-            Game::Darkness => &self.rfd,
+            Game::Darkness => self
+                .rfd
+                .as_ref()
+                .ok_or("Connect a Return from Darkness disc first.")?,
+            Game::Kurenai => self
+                .kurenai
+                .as_ref()
+                .ok_or("Connect a Kurenai disc first.")?,
             Game::Gaisen => self
                 .gaisen
                 .as_ref()
@@ -320,10 +379,14 @@ impl Music {
         });
         ui.horizontal_wrapped(|ui| {
             for (game, connected) in [
-                (Game::Darkness, true),
+                (Game::Kurenai, self.kurenai.is_some()),
+                (Game::Darkness, self.rfd.is_some()),
                 (Game::Gaisen, self.gaisen.is_some()),
                 (Game::Tenchu2, self.tenchu2.is_some()),
             ] {
+                if game == Game::Kurenai && !connected {
+                    continue;
+                }
                 let selected = self.album.as_ref().is_some_and(|a| a.game == game);
                 if ui
                     .add_enabled(
@@ -345,11 +408,11 @@ impl Music {
                 }
             }
         });
-        if self.gaisen.is_none() || self.tenchu2.is_none() {
+        if self.gaisen.is_none() || self.tenchu2.is_none() || self.rfd.is_none() {
             ui.small("Open the other game once to connect its disc and enable its music here.");
         }
         if let Some(album) = &mut self.album {
-            egui::ComboBox::from_id_salt("rfd-mission-music")
+            egui::ComboBox::from_id_salt("mission-music")
                 .selected_text(format!("Choose a {} track…", album.game.label()))
                 .show_ui(ui, |ui| {
                     for i in 0..album.cues.len() {

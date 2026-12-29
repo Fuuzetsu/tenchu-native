@@ -173,12 +173,32 @@ fn labels(output: egui::FullOutput) -> String {
 #[test]
 fn custom_audio_panel_exposes_slots_and_original_fallback_in_shared_settings() {
     use crate::settings::{overlay, runtime::Runtime};
-    for runtime in [Runtime::Gaisen, Runtime::Tenchu2] {
+    for runtime in [
+        Runtime::Gaisen,
+        Runtime::Tenchu2,
+        #[cfg(not(target_arch = "wasm32"))]
+        Runtime::Kurenai,
+    ] {
         let ctx = egui::Context::default();
         let mut menu = crate::settings::menu::Menu {
             open: true,
             ..Default::default()
         };
+        #[cfg(not(target_arch = "wasm32"))]
+        if runtime == Runtime::Kurenai {
+            let root = std::env::temp_dir()
+                .join(format!("tenchu-kurenai-audio-ui-{}", std::process::id()));
+            menu.combat_sounds.connect_kurenai(
+                root.join("sounds.json"),
+                mission::Music::for_kurenai(
+                    root.join("music.json"),
+                    root.join("unused.iso"),
+                    None,
+                    None,
+                    None,
+                ),
+            );
+        }
         let settings = crate::settings::Settings::default();
         let debug = crate::debug::Debug::default();
         let input = || egui::RawInput {
@@ -242,10 +262,20 @@ fn custom_audio_panel_exposes_slots_and_original_fallback_in_shared_settings() {
             }
             assert!(text.contains("Blocked strike"));
             assert!(text.contains("Weapon clash"));
-            assert!(text.contains("Native T2 background music"));
-            if size.y == 1200.0 {
-                assert!(text.contains("Native T2 boss battle music"));
-                assert!(text.contains("Native T2 final battle music"));
+            if runtime == Runtime::Kurenai {
+                assert!(text.contains("Default mission music"));
+                assert!(!text.contains("Native T2"));
+                if size.y == 1200.0 {
+                    assert!(text.contains("Mission music"));
+                    assert!(text.contains("Boss battle music"));
+                    assert!(text.contains("Final battle music"), "{text}");
+                }
+            } else {
+                assert!(text.contains("Native T2 background music"));
+                if size.y == 1200.0 {
+                    assert!(text.contains("Native T2 boss battle music"));
+                    assert!(text.contains("Native T2 final battle music"));
+                }
             }
             assert!(text.contains("Original disc sound"));
         }
@@ -285,4 +315,86 @@ fn custom_audio_panel_exposes_slots_and_original_fallback_in_shared_settings() {
         ));
         assert!(!menu.combat_sounds.open);
     }
+}
+
+#[test]
+#[cfg(not(target_arch = "wasm32"))]
+fn kurenai_shortcuts_are_isolated_and_restore_their_music_fallback() -> Result<()> {
+    let root = std::env::temp_dir().join(format!("tenchu-kurenai-audio-{}", std::process::id()));
+    std::fs::create_dir(&root).unwrap();
+    let sounds = root.join("sounds.json");
+    let music = root.join("music.json");
+    let file = root.join("example.wav");
+    std::fs::write(&file, wav()).unwrap();
+    let open = || {
+        let mut editor = Editor::default();
+        editor.connect_kurenai(
+            sounds.clone(),
+            mission::Music::for_kurenai(music.clone(), root.join("unused.iso"), None, None, None),
+        );
+        editor.open(false);
+        editor
+    };
+    let (output, receiver) = Output::recording();
+    let mut editor = open();
+    editor.mission.as_mut().unwrap().import(&file, None)?;
+    let initial = editor.kurenai_clips();
+    let backing = initial.mission.unwrap();
+    assert!(Arc::ptr_eq(&backing, initial.boss.as_ref().unwrap()));
+    assert!(Arc::ptr_eq(&backing, initial.finale.as_ref().unwrap()));
+    for slot in [Slot::Block, Slot::Clash, Slot::NativeBoss] {
+        editor.import_bytes(slot, "Custom.wav".into(), wav(), Some(&output))?;
+        assert!(matches!(
+            receiver.try_recv().unwrap(),
+            Command::Preview(None)
+        ));
+        // The PS2 mixer consumes these clips directly.
+        assert!(receiver.try_recv().is_err());
+    }
+    assert!(!Arc::ptr_eq(
+        &backing,
+        editor.kurenai_clips().boss.as_ref().unwrap()
+    ));
+    let before = std::fs::read(&sounds).unwrap();
+    assert!(
+        editor
+            .import_bytes(Slot::Block, "bad.wav".into(), vec![1, 2, 3], Some(&output))
+            .is_err()
+    );
+    assert_eq!(std::fs::read(&sounds).unwrap(), before);
+    assert!(receiver.try_recv().is_err());
+    let mut editor = open();
+    let active = editor.kurenai_clips();
+    assert!(active.block.is_some() && active.clash.is_some());
+    assert!(!Arc::ptr_eq(
+        active.boss.as_ref().unwrap(),
+        active.mission.as_ref().unwrap()
+    ));
+    editor.apply(Event::Preview(Slot::Block), Some(&output));
+    assert!(matches!(
+        receiver.try_recv().unwrap(),
+        Command::Clip(_, 127, 64, true)
+    ));
+    for preview in [Event::Preview(Slot::NativeBoss), Event::MissionPreview] {
+        editor.apply(preview, Some(&output));
+        assert!(matches!(
+            receiver.try_recv().unwrap(),
+            Command::Preview(Some(_))
+        ));
+        editor.apply(Event::Stop, Some(&output));
+        assert!(matches!(
+            receiver.try_recv().unwrap(),
+            Command::Preview(None)
+        ));
+    }
+    editor.apply(Event::Remove(Slot::NativeBoss), None);
+    editor.apply(Event::Remove(Slot::Clash), None);
+    let restored = open().kurenai_clips();
+    assert!(restored.clash.is_none());
+    assert!(Arc::ptr_eq(
+        restored.boss.as_ref().unwrap(),
+        restored.mission.as_ref().unwrap()
+    ));
+    std::fs::remove_dir_all(root).unwrap();
+    Ok(())
 }

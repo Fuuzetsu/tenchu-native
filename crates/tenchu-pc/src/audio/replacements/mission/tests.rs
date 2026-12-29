@@ -98,3 +98,30 @@ fn connected_soundtracks_decode_and_restore_by_cue() -> Result<()> {
     fs::remove_file(store).unwrap();
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_music_picker_restores_only_a_cue_number() -> Result<()> {
+    let path = PathBuf::from(std::env::var_os("TENCHU_KURENAI_DISC").unwrap());
+    let store = temp("kurenai.json");
+    let open = || Music::for_kurenai(store.clone(), path.clone(), None, None, None);
+    let mut music = open();
+    let album = music.open(Game::Kurenai)?;
+    assert_eq!(album.cues.len(), 75);
+    album.request(55, true)?;
+    wait(&mut music)?;
+    assert_eq!(music.clip().unwrap().rate, 48000);
+    let bytes = fs::read(&store).unwrap();
+    assert!(bytes.len() < 128);
+    assert!(matches!(
+        serde_json::from_slice::<Selection>(&bytes).unwrap(),
+        Selection::Disc(Game::Kurenai, 55)
+    ));
+    let mut restored = open();
+    wait(&mut restored)?;
+    assert!(music.clip().unwrap().frames == restored.clip().unwrap().frames);
+    restored.original()?;
+    assert!(open().clip().is_none());
+    fs::remove_file(store).unwrap();
+    Ok(())
+}

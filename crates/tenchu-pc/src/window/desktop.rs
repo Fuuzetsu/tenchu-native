@@ -119,6 +119,7 @@ impl Current {
                     return Err("Select Japanese Tenchu Kurenai (SLPS-25384)".into());
                 };
                 Self::Kurenai(Box::new(kurenai::Application::new(
+                    &path,
                     *assets,
                     Default::default(),
                 )?))

@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai desktop audio preferences (2026-12-30)
+
+The F1 editor extends tenchu-pc's existing combat shortcuts, RFD mission
+music picker, local audio importer and PCM preview controls. Kurenai's
+cue labels follow `_GameBgmPlayCtrl` in tenchu-kurenai-decomp 8ba3a03
+`src/title/control.c`, `src/menu/*.c`, `src/game/continue.c`,
+`src/tutorial/control.c`, `src/{survival,boss_practice}/menu.c` and
+the sources described below. Local shortcut assets live in
+`kurenai-sounds.json`. The default mission selection in
+`kurenai-music.json` holds an imported asset or a connected disc and
+cue number. Each music shortcut takes priority over that selection,
+and the original Kurenai stream plays when neither is available. The
+editor and preferences stay outside save, replay and network data.
+
 ## Kurenai event lighting (2026-12-30)
 
 tenchu-kurenai-decomp 8ba3a03 src/stage/{light_control,light_resources}.c

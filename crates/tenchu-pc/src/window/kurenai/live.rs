@@ -3,6 +3,8 @@
 mod benchmark;
 #[cfg(not(target_os = "android"))]
 pub(crate) use benchmark::command as benchmark_command;
+#[path = "custom_audio.rs"]
+mod custom_audio;
 #[path = "history.rs"]
 mod history;
 #[path = "inspection.rs"]
@@ -202,6 +204,7 @@ impl Session {
             self.panel.notice = notice;
             self.reset_input();
         }
+        self.refresh_audio();
         let update = self.controls.poll(self.focused);
         if self.multiplayer.active() {
             self.update_room(elapsed);
@@ -214,11 +217,13 @@ impl Session {
         }
         let menu = self.menu_active();
         let blocked = self.dialog.active()
+            || self.panel.combat_sounds.open
             || self.randomizer.open()
             || self.launcher.is_some()
             || !self.focused && self.settings.pause_on_defocus
             || self.panel.open && self.settings.pause_in_menu;
         let step = self.focused
+            && !self.panel.combat_sounds.open
             && !self.dialog.active()
             && !self.randomizer.open()
             && std::mem::take(&mut self.debug.frame_step);
@@ -630,9 +635,15 @@ impl ApplicationHandler for Application {
 }
 
 impl Application {
-    pub(in crate::window) fn new(assets: Disc, launch: Launch) -> Result<Self> {
+    pub(in crate::window) fn new(
+        path: &std::path::Path,
+        assets: Disc,
+        launch: Launch,
+    ) -> Result<Self> {
+        let mut session = Session::new(assets, launch)?;
+        session.connect_audio(path)?;
         Ok(Self {
-            session: Session::new(assets, launch)?,
+            session,
             view: None,
             error: None,
         })

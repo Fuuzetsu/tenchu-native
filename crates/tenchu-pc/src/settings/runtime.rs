@@ -1249,6 +1249,7 @@ impl Runtime {
                     | Edit::ImportRewind
                     | Edit::PresetLibrary
                     | Edit::Controls
+                    | Edit::CombatSound(_)
                     | Edit::Campaign(_)
                     | Edit::Diagnostics
                     | Edit::Preference(_)

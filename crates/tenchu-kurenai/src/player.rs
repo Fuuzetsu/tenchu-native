@@ -49,6 +49,7 @@ pub use warp::Warp;
 pub struct Resources {
     pub definition: PlayerDefinition,
     pub items: tenchu_assets::kurenai::items::Items,
+    pub effects: Vec<tenchu_assets::kurenai::effects::Recipe>,
     pub tables: InputTables,
     pub jumps: [Jump; 13],
     pub weapons: [Weapon; 38],
@@ -95,6 +96,7 @@ impl Resources {
         Ok(Self {
             definition,
             items: assets.items()?,
+            effects: assets.effects()?,
             jumps: assets.jumps()?,
             weapons: assets.weapons()?,
             rates: assets.enemy_rates()?,

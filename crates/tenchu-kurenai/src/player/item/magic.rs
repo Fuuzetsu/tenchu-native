@@ -34,6 +34,17 @@ impl Player {
                         position: self.actor.position,
                         angles: self.actor.rotation,
                     });
+                    m.particles.fire_scroll(
+                        &mut m.combat,
+                        self.actor.id,
+                        self.actor.position,
+                        self.actor.rotation,
+                    );
+                    m.hit_events.push(HitEvent::Quake {
+                        position: self.actor.position,
+                        quake: [6., 0.35, 1.],
+                        frames: 50,
+                    });
                     self.sounds.push(0x3d);
                     self.actor.step = 2;
                 }

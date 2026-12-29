@@ -268,18 +268,21 @@ impl Item {
                 while ctx.swarms.iter().any(|s| s.bees[0].id == base) {
                     base += 4;
                 }
-                ctx.swarms.push(Swarm {
-                    origin: self.body.position,
-                    owner: self.owner,
-                    frames: self.frames,
-                    alpha: 128.,
-                    bees: std::array::from_fn(|index| Bee {
-                        id: base + index,
-                        index,
+                ctx.swarms.insert(
+                    0,
+                    Swarm {
+                        origin: self.body.position,
+                        owner: self.owner,
+                        frames: self.frames,
+                        alpha: 128.,
+                        bees: std::array::from_fn(|index| Bee {
+                            id: base + index,
+                            index,
+                            ..Default::default()
+                        }),
                         ..Default::default()
-                    }),
-                    ..Default::default()
-                });
+                    },
+                );
                 self.step = 6;
             }
         } else if self.step == 21 && self.hit_phase(ctx) {

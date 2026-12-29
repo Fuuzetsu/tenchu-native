@@ -1,5 +1,22 @@
 # Source provenance
 
+## Kurenai fire scroll hit effects (2026-12-29)
+
+Read-only tenchu-kurenai-decomp 8ba3a03, src/particle/{create_hit,
+create_hit_simple,create_hit_task,task_initialize,task_set,task_render,
+task_update,task_reset,animation_setup,animation_position,animation_size,
+animation_material,animation_end,animation_repeat,animation_special,
+register,move}.c, src/{math/vector_animation,texture/animation,
+texture/material_animation}.c, src/character/effect_hit_projectile*.c,
+effect_lifetime.c and src/task/{lifecycle,dispatch}.c. Follow the newer
+first ordering within one priority for spawned particles and swarms. At
+23000 run types 174, 176, 177, 179, 180 and 269 through 272 for the fire
+scroll. Run the 23001 hits even when the camera rejects animation. The
+second attack ends after nine active updates or parent deletion. The
+caller supplies original camera projection and wind. Fixtures use no
+wind, full-screen centered 450 focal length and COUNT zero. Global
+weather, blasts, effect pool pressure and other recipes remain separate.
+
 ## Kurenai particle definitions and projection (2026-12-29)
 
 Read-only tenchu-kurenai-decomp 8ba3a03, include/{effect_parameters,

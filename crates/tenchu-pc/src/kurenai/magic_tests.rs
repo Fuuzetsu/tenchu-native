@@ -80,3 +80,104 @@ fn kurenai_disc_magic() {
         });
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_fire_scroll() {
+    use tenchu_kurenai::projection::Projection;
+    for front in [true, false] {
+        fixture(|stage, data, mut player, mut control| {
+            let mut m = Mission::new(0, 1);
+            let mut port = Port::default();
+            player.actor.inventory.add(0x2738, 1);
+            m.register_player(&mut player.actor);
+            control.view.eye = player.actor.position + Vec3::Z * 1000.;
+            control.view.target = control.view.eye + Vec3::Z * if front { -1000. } else { 1000. };
+            let projection = Projection::player(control.view, 450.);
+            let mut draws = 0;
+            let mut changes = vec![];
+            let mut positions = vec![];
+            let mut last = (0, 0);
+            let mut end = 0;
+            for tick in 0..280 {
+                m.combat.contacts(0);
+                m.hit_events.clear();
+                port.update(Pad {
+                    buttons: if tick == 0 { TRIANGLE } else { 0 },
+                    ..Default::default()
+                });
+                player
+                    .tick(data, stage, &port, control, &mut m, &mut || 0)
+                    .unwrap();
+                m.tick_items(stage, data, &mut player, &mut || 0);
+                m.tick_particles(stage, data, projection, &mut || {
+                    draws += 1;
+                    0
+                });
+                let mut counts = (0, 0);
+                for o in &m.combat.targets {
+                    if o.category != 0x2738 {
+                        continue;
+                    }
+                    assert_eq!(o.strike.flags, 0x2604a);
+                    match o.strike.hits[0] {
+                        Hit::Cylinder {
+                            center,
+                            radius: 10.,
+                            height: -20.,
+                            ..
+                        } => {
+                            assert_eq!(o.strike.damage, 15.);
+                            if o.strike.id == 1 && positions.len() < 5 {
+                                positions.push(center);
+                            }
+                            counts.0 += 1;
+                        }
+                        Hit::Cylinder {
+                            radius: 40.,
+                            height: -100.,
+                            ..
+                        } => {
+                            assert_eq!(o.strike.damage, 50.);
+                            counts.1 += 1;
+                        }
+                        _ => panic!("Unexpected Karyu hit"),
+                    }
+                }
+                if counts != last {
+                    changes.push((tick, counts));
+                    last = counts;
+                }
+                if !changes.is_empty() && m.particles.tasks.is_empty() {
+                    end = tick;
+                    break;
+                }
+            }
+            let t = if data.definition.hero == Hero::Rin {
+                36
+            } else {
+                35
+            };
+            let origin = Vec3::from(stage.start.position).with_y(-1508.);
+            if front {
+                assert_eq!(
+                    changes,
+                    [
+                        (t, (8, 0)),
+                        (t + 62, (8, 7)),
+                        (t + 71, (0, 7)),
+                        (t + 73, (0, 0))
+                    ]
+                );
+                assert_eq!((end, draws, m.combat.attack_id), (t + 205, 14853, 15));
+                assert_eq!(positions[..3], [origin, origin, origin + Vec3::Y * 10.]);
+                assert!((positions[3] - (origin + Vec3::new(6., 0.35, 0.))).length() < 0.001);
+            } else {
+                assert_eq!(changes, [(t, (8, 0)), (t + 71, (0, 0))]);
+                assert_eq!((end, draws, m.combat.attack_id), (t + 72, 3521, 8));
+                assert_eq!(positions, [origin; 5]);
+            }
+            assert!(m.combat.targets.is_empty());
+        });
+    }
+}

@@ -11,6 +11,7 @@ pub mod items;
 pub mod math;
 pub mod mission;
 pub mod motion;
+pub mod particles;
 pub mod player;
 pub mod projection;
 pub mod random;

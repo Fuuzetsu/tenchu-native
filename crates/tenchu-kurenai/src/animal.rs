@@ -172,27 +172,28 @@ impl Animals {
     }
 
     pub fn models(&self) -> impl Iterator<Item = (u16, &Model)> {
-        self.tasks
-            .iter()
-            .zip(&self.placements)
-            .rev()
-            .filter_map(|(task, p)| match task {
-                Task::Active(a) if a.visible => Some((p.model, &a.model)),
-                _ => None,
-            })
+        self.requests().map(|(_, model)| model)
     }
 
-    pub(crate) fn models_mut(&mut self) -> impl Iterator<Item = (u16, &mut Model)> {
-        self.tasks
-            .iter_mut()
-            .zip(&self.placements)
+    pub(crate) fn requests(&self) -> impl Iterator<Item = (usize, (u16, &Model))> {
+        (0..self.tasks.len())
             .rev()
-            .filter_map(|(task, p)| match task {
-                Task::Active(a) if a.visible => Some((p.model, &mut a.model)),
-                _ => None,
-            })
+            .filter_map(|i| Some((i, self.model(i)?)))
     }
 
+    pub fn model(&self, slot: usize) -> Option<(u16, &Model)> {
+        match self.tasks.get(slot)? {
+            Task::Active(a) if a.visible => Some((self.placements[slot].model, &a.model)),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn model_mut(&mut self, slot: usize) -> Option<(u16, &mut Model)> {
+        match self.tasks.get_mut(slot)? {
+            Task::Active(a) if a.visible => Some((self.placements[slot].model, &mut a.model)),
+            _ => None,
+        }
+    }
     pub(crate) fn tick(
         &mut self,
         stage: &Stage,
@@ -250,8 +251,7 @@ impl Animals {
                         }
                     }
                     if a.visible {
-                        a.model
-                            .finish_pose((mission.game.fade.alpha + 0.5) as i32 != 128);
+                        a.model.finish_pose(!mission.game.fade.opaque());
                     }
                 }
                 Task::Reset => *task = Task::Dead,

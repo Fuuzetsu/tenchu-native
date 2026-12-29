@@ -9,8 +9,14 @@ use tenchu_assets::{
     },
 };
 use tenchu_kurenai::{
-    Assets, combat::weapon::Weapons, cutscene::cast::Track, motion::Model, player::Player,
-    projection::Projection, skin, world::World,
+    Assets,
+    combat::weapon::Weapons,
+    cutscene::cast::Track,
+    motion::Model,
+    player::Player,
+    projection::Projection,
+    skin,
+    world::{SkinActor, World},
 };
 
 #[derive(Hash, PartialEq, Eq, Clone, Copy)]
@@ -36,7 +42,6 @@ pub(super) struct Actors {
 }
 
 struct Drawing<'a, S> {
-    shadows: Option<skin::shadow::Requests>,
     actors: &'a mut Actors,
     gpu: &'a mut Gpu,
     assets: &'a Assets<S>,
@@ -160,15 +165,6 @@ impl<S: ReadAt> Drawing<'_, S> {
         if !skin::visible(skin, model, self.view.eye, track.is_some()) {
             return Ok(());
         }
-        if let Some(shadows) = &mut self.shadows {
-            shadows.draw(
-                skin,
-                model,
-                self.view,
-                self.world.mission.game.cutscene_status & 1 != 0,
-                |operation, triangle| self.actors.shadows.shadow(operation, triangle),
-            );
-        }
         let base = *self
             .actors
             .characters
@@ -235,6 +231,11 @@ impl Actors {
         }
         let lights = lights.as_ref();
         self.shadows.clear();
+        if options.shadows {
+            world.draw_shadows(view, |operation, triangle| {
+                self.shadows.shadow(operation, triangle)
+            });
+        }
         self.camouflage.clear();
         if self.cloth.is_empty() {
             self.cloth.extend(
@@ -253,7 +254,6 @@ impl Actors {
             });
         }
         let mut drawing = Drawing {
-            shadows: options.shadows.then(skin::shadow::Requests::default),
             actors: self,
             gpu,
             assets,
@@ -284,48 +284,51 @@ impl Actors {
                 item.color,
             )?;
         }
-        if let Some(spy) = world.objects.spy.as_deref().filter(|s| s.visible) {
-            drawing.model(
-                tenchu_kurenai::objects::Spy::RESOURCE,
-                &spy.model,
-                spy.model.translation,
-                None,
-                None,
-            )?;
-        }
-        for (slot, model) in world.animals.models() {
-            drawing.model(slot, model, model.translation, None, None)?;
-        }
         let cast = world.story.as_ref().map(|s| &s.cast);
-        drawing.player(&world.player, cast.map(|c| &c.player).filter(|t| t.active))?;
-        if let Some(cast) = cast {
-            for actor in cast.members.iter().rev().filter(|a| a.track.active) {
-                drawing.model(
-                    actor.archive,
-                    &actor.model,
-                    actor.model.translation,
-                    actor.weapons.as_ref(),
-                    Some(&actor.track),
-                )?;
-            }
-        }
-        if world.mission.game.cutscene_status & 1 == 0 {
-            if let Some(p) = world.partner.as_deref().filter(|p| p.visible) {
-                drawing.model(
-                    p.archive(),
-                    &p.player.model,
-                    p.player.actor.stage_position,
-                    Some(&p.player.weapons),
-                    None,
-                )?;
-            }
-            for enemy in world.roster.semimaru.as_deref().into_iter().chain(
-                (0..world.roster.slot_count())
-                    .rev()
-                    .filter_map(|i| world.roster.get(i)),
-            ) {
-                if !enemy.state.sleep {
-                    drawing.player(&enemy.unit, None)?;
+        for actor in world.skin_order() {
+            match actor {
+                SkinActor::Player => {
+                    drawing.player(&world.player, cast.map(|c| &c.player).filter(|t| t.active))?;
+                }
+                SkinActor::Member(index) => {
+                    let actor = &cast.unwrap().members[index];
+                    drawing.model(
+                        actor.archive,
+                        &actor.model,
+                        actor.model.translation,
+                        actor.weapons.as_ref(),
+                        Some(&actor.track),
+                    )?;
+                }
+                SkinActor::Spy => {
+                    let model = &world.objects.spy.as_deref().unwrap().model;
+                    drawing.model(
+                        tenchu_kurenai::objects::Spy::RESOURCE,
+                        model,
+                        model.translation,
+                        None,
+                        None,
+                    )?;
+                }
+                SkinActor::Animal(index) => {
+                    let (slot, model) = world.animals.model(index).unwrap();
+                    drawing.model(slot, model, model.translation, None, None)?;
+                }
+                SkinActor::Partner => {
+                    let p = world.partner.as_deref().unwrap();
+                    drawing.model(
+                        p.archive(),
+                        &p.player.model,
+                        p.player.actor.stage_position,
+                        Some(&p.player.weapons),
+                        None,
+                    )?;
+                }
+                SkinActor::Enemy(slot) => {
+                    drawing.player(&world.roster.get(slot).unwrap().unit, None)?
+                }
+                SkinActor::Semimaru => {
+                    drawing.player(&world.roster.semimaru.as_deref().unwrap().unit, None)?
                 }
             }
         }

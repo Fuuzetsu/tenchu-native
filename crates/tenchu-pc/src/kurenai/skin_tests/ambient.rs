@@ -3,6 +3,55 @@ use tenchu_kurenai::{items::Rack, mission::Mission, particles::render, world::Wo
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_skin_requests() {
+    use tenchu_kurenai::world::{ActorEdit, SkinActor};
+    let data = assets();
+    for split in [false, true] {
+        let mut w = World::load(
+            &data,
+            Hero::for_episode(0).unwrap(),
+            0,
+            Mission::new(0, 1),
+            0,
+            &Rack::from_save([-1; 100]),
+        )
+        .unwrap();
+        w.story = None;
+        w.mission.game.cutscene_status = 0;
+        w.mission.game.cutscene_mode = 0;
+        w.mission.game.hidden = false;
+        if split {
+            w.enable_coop(&data, 0).unwrap();
+        }
+        for _ in 0..12 {
+            w.tick(&Default::default(), Default::default(), &mut || 7)
+                .unwrap();
+        }
+        let point = w.roster.get(3).unwrap().unit.actor.position;
+        let primary = w.projection();
+        assert!(primary.project(point).unwrap().x < 1792.);
+        if split {
+            w.edit_actor(1, ActorEdit::Move(point)).unwrap();
+        }
+        w.tick(&Default::default(), Default::default(), &mut || 7)
+            .unwrap();
+
+        let model = &w.roster.get(3).unwrap().unit.model;
+        assert!(!model.skipped_request);
+        assert_eq!(model.render_flags & 0x100 != 0, split);
+        assert_eq!(model.camera_distance_squared < 300_000., split);
+        let order: Vec<_> = w.skin_order().collect();
+        // Resource 26 sorts before 27, and equal keys preserve priority
+        // 9100's reverse task order. Camouflage moves a request to group 7.
+        assert_eq!(&order[..7], &[10, 8, 7, 6, 4, 2, 13].map(SkinActor::Enemy));
+        assert_eq!(order.last(), Some(&SkinActor::Player));
+        w.roster.get_mut(2).unwrap().unit.model.render_flags |= 0x20000;
+        assert_eq!(w.skin_order().last(), Some(SkinActor::Enemy(2)));
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_stage_moons() -> tenchu_assets::Result<()> {
     use glam::Vec3;
     use tenchu_kurenai::{mission::GameMode, player::View, save::Save, world::Playhouse};
@@ -75,16 +124,17 @@ fn kurenai_disc_stage_particles() {
     let data = assets();
     // Each tuple counts the SSP draws and the second light callback batch
     // separately. Even the later invisible particles consume setup RNG.
-    // Second-field totals include skins admitted by the previous fade.
+    // player_init selects a pose. The first player_main initializes its
+    // hair chain, so the second field still has no attachment wind sample.
     for (ep, ssp, lights, other, slots, second, weather) in [
-        (0, 8528, 3120, 8, 163, 23, 884),
-        (3, 722, 1696, 4, 61, 27, 272),
-        (5, 11067, 2392, 4, 86, 25, 650),
-        (7, 816, 3936, 18, 88, 33, 136),
-        (9, 2376, 1216, 30, 110, 24, 136),
-        (12, 2479, 2176, 4, 55, 22, 238),
-        (13, 2666, 2176, 4, 124, 27, 1620),
-        (15, 152, 3632, 4, 96, 27, 0),
+        (0, 8528, 3120, 8, 163, 22, 884),
+        (3, 722, 1696, 4, 61, 26, 272),
+        (5, 11067, 2392, 4, 86, 24, 650),
+        (7, 816, 3936, 18, 88, 32, 136),
+        (9, 2376, 1216, 30, 110, 23, 136),
+        (12, 2479, 2176, 4, 55, 21, 238),
+        (13, 2666, 2176, 4, 124, 26, 1620),
+        (15, 152, 3632, 4, 96, 26, 0),
     ] {
         let mut w = World::load(
             &data,

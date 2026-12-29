@@ -16,6 +16,15 @@ pub use dynamics::{Cloth, Parameters, Strip};
 pub use shadow::{Shadow, ShadowVertex};
 pub use shapes::ShapeCommand;
 
+impl<S: crate::ReadAt> Assets<S> {
+    pub fn skin_order(&self) -> Result<[u16; 82]> {
+        let table = self.table(0x2b1620, 82 * 2)?;
+        Ok(std::array::from_fn(|i| {
+            u16::from_le_bytes([table[2 * i], table[2 * i + 1]])
+        }))
+    }
+}
+
 pub struct Skin {
     pub resource: u16,
     /// All texture slots for palette 0, then all for palette 1 and 2 if present.

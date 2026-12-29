@@ -58,6 +58,16 @@ impl Projection {
     }
 
     pub(crate) fn camera(view: View, focal_length: f32, center: Vec2, roll: f32) -> Self {
+        Self::camera_depth(view, focal_length, center, roll, 230000000.)
+    }
+
+    pub(crate) fn camera_depth(
+        view: View,
+        focal_length: f32,
+        center: Vec2,
+        roll: f32,
+        depth: f32,
+    ) -> Self {
         let eye = view.eye;
         let sight = normalized(view.target - eye);
         let level = if 29900. < eye.y && eye.y < 30100. {
@@ -86,7 +96,7 @@ impl Projection {
             .transpose();
         let world = product(axes, Mat4::from_translation(-eye));
         let scale_y = 0.625;
-        let lens = lens(center, focal_length, scale_y, 230000000.);
+        let lens = lens(center, focal_length, scale_y, depth);
         Self {
             eye,
             target: view.target,

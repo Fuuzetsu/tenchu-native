@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now checks character visibility against both gameplay
+  cameras and draws models and shadows in the original order.
 - In Kurenai, **F1 → Simulation → Forward melee assist** helps either
   local player track a visible target during the wind-up of a swing.
 - Kurenai now supports all five gameplay presets and **Reset

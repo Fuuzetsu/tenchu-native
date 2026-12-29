@@ -334,10 +334,13 @@ impl Player {
 
     pub(crate) fn from_parts(
         actor: Character,
-        model: Model,
+        mut model: Model,
         weapons: Weapons,
         selected_motion: Motion,
     ) -> Self {
+        // player_init and enemy_init select a pose but submit no skin.
+        // The first main task calls motionMatrixUpdateFinal on request.
+        model.skipped_request = true;
         Self {
             actor,
             model,
@@ -773,6 +776,7 @@ impl Player {
             self.resolve_movement(data, stage, control, mission, 0)?;
         }
         self.model.set_position(self.actor.position);
+        self.model.skipped_request = true;
         if !crawling && !substituting && self.actor.action_flags2 & 0x100000000000 == 0 {
             self.model.finish_pose(true);
         }

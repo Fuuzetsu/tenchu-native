@@ -171,6 +171,7 @@ impl Model {
     /// The request step invalidates 25 bones starting at zero, even though the
     /// source loop counter starts at two. It runs on the simulation clock.
     pub fn finish_pose(&mut self, update_bounds: bool) {
+        self.skipped_request = false;
         self.update(BONES - 2);
         if update_bounds {
             self.world_bounds = self.local_bounds.map(|p| self.translation + p);

@@ -35,6 +35,8 @@ pub struct Display {
     #[serde(skip)]
     pub skins: BTreeMap<u16, Skin>,
     #[serde(skip)]
+    pub(super) skin_order: [u16; 82],
+    #[serde(skip)]
     pub player_archive: u16,
     pub sky: SkyState,
     #[serde(skip)]
@@ -115,6 +117,7 @@ impl Display {
             wind: Wind::new(stage.episode),
             highlight: [96; 4],
             skins,
+            skin_order: assets.skin_order()?,
             player_archive,
             sky: SkyState::default(),
             fog: FogState::new(&environment),
@@ -134,46 +137,36 @@ impl Display {
 
     pub(super) fn advance(
         &self,
-        archive: u16,
+        skin: &Skin,
         model: &mut Model,
         projection: Projection,
         ambient: Ambient<'_>,
         mission: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) {
-        let Some(skin) = self.skins.get(&archive) else {
-            return;
-        };
-        // The hide request is consumed by submission, even when presentation
-        // does not sample this tick. Keep it visible to repeated draw queries.
-        model.skipped_request = model.render_flags & 0x1000 != 0;
-        model.render_flags &= !0x1000;
-        model.camera_distance_squared = projection.eye.distance_squared(model.position);
         let scene = mission.game.cutscene_status & 1 != 0;
-        if skin::visible(skin, model, projection.eye, scene) {
-            let target = match ambient {
-                Ambient::Scene(rgb) => rgb,
-                Ambient::Local => self.environment.lighting(model.translation.into()).ambient,
-                Ambient::Actor(c) => {
-                    let shade = mission.particles.burning_shade(c.id);
-                    self.environment
-                        .lighting(c.stage_position.into())
-                        .ambient
-                        .map(|v| v * shade)
-                }
-            };
-            for (v, color) in model.ambient_color.iter_mut().zip(target) {
-                *v = if scene { color } else { *v * 0.8 + color * 0.2 };
+        let target = match ambient {
+            Ambient::Scene(rgb) => rgb,
+            Ambient::Local => self.environment.lighting(model.translation.into()).ambient,
+            Ambient::Actor(c) => {
+                let shade = mission.particles.burning_shade(c.id);
+                self.environment
+                    .lighting(c.stage_position.into())
+                    .ambient
+                    .map(|v| v * shade)
             }
-            skin::advance(
-                skin,
-                model,
-                projection.eye,
-                projection.focal_length,
-                self.wind.at(model.position),
-                &mut mission.random,
-                timer,
-            );
+        };
+        for (v, color) in model.ambient_color.iter_mut().zip(target) {
+            *v = if scene { color } else { *v * 0.8 + color * 0.2 };
         }
+        skin::advance(
+            skin,
+            model,
+            projection.eye,
+            projection.focal_length,
+            self.wind.at(model.position),
+            &mut mission.random,
+            timer,
+        );
     }
 }

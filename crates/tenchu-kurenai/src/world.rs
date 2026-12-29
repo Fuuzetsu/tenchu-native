@@ -4,6 +4,7 @@ mod checkpoint;
 mod display;
 mod edit;
 mod playhouse;
+mod requests;
 use crate::{
     Assets, Stage,
     camera::Camera,
@@ -18,10 +19,10 @@ use crate::{
     tutorial::{self, Tutorial},
 };
 pub use checkpoint::WorldSnapshot;
-use display::Ambient;
 pub use display::Display;
 pub use edit::ActorEdit;
 pub use playhouse::Playhouse;
+pub use requests::SkinActor;
 use tenchu_assets::{
     ReadAt, Result,
     kurenai::{items::ItemMap, player::Hero},
@@ -196,6 +197,7 @@ impl World {
         [mut control, second_control]: [Control; 2],
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
+        let views = self.request_views();
         let Self {
             camera,
             story,
@@ -244,7 +246,7 @@ impl World {
                 }
                 m.tick_exit(player, partner.as_deref_mut(), camera, rack.as_mut())?;
                 if m.game.players_removed() {
-                    self.finish_display(timer);
+                    self.finish_display(views, timer);
                     return Ok(());
                 }
             }
@@ -722,24 +724,17 @@ impl World {
             p.hud.queue(m, roster);
         }
         self.tick_maps();
-        self.finish_display(timer);
+        self.finish_display(views, timer);
         Ok(())
     }
 
-    fn finish_display(&mut self, timer: &mut impl FnMut() -> u16) {
+    fn finish_display(&mut self, views: requests::Views, timer: &mut impl FnMut() -> u16) {
         let Self {
-            camera,
             story,
-            stage,
             display,
             objects,
-            animals,
-            streaming,
             mission: m,
-            player,
             partner,
-            roster,
-            phase,
             ..
         } = self;
         let mut partner = partner.as_deref_mut();
@@ -761,7 +756,7 @@ impl World {
         if !paused {
             display.fog.advance();
         }
-        if let Some(p) = partner.as_deref_mut() {
+        if let Some(p) = partner {
             if !p.separate_view(m) {
                 // The authored scene has just one camera. Carry its current
                 // blend through the partner's rejoin beside the story hero.
@@ -792,108 +787,18 @@ impl World {
             && !models_hidden
             && (m.mode != GameMode::Preview || m.game.cutscene_status & 1 != 0)
         {
-            let projection = story
-                .as_ref()
-                .and_then(Story::projection)
-                .unwrap_or_else(|| camera.projection(&m.quake));
-            let scene = m.game.cutscene_status & 1 != 0;
-            if let Some(spy) = objects.spy.as_deref_mut().filter(|s| s.visible) {
-                display.advance(
-                    crate::objects::Spy::RESOURCE,
-                    &mut spy.model,
-                    projection,
-                    Ambient::Local,
-                    m,
-                    timer,
-                );
-            }
-            for (slot, model) in animals.models_mut() {
-                display.advance(slot, model, projection, Ambient::Local, m, timer);
-            }
-            if !scene || story.as_ref().is_some_and(|s| s.cast.player.visible) {
-                let ambient = if let Some(s) = story.as_ref().filter(|_| scene) {
-                    Ambient::Scene(
-                        s.director
-                            .playback
-                            .screen
-                            .material(&s.cast.player, &display.environment)
-                            .ambient,
-                    )
-                } else {
-                    Ambient::Actor(&player.actor)
-                };
-                display.advance(
-                    display.archive(player.actor.model_resource),
-                    &mut player.model,
-                    projection,
-                    ambient,
-                    m,
-                    timer,
-                );
-            }
-            if scene {
-                if let Some(story) = story {
-                    for actor in story
-                        .cast
-                        .members
-                        .iter_mut()
-                        .rev()
-                        .filter(|a| a.track.active && a.track.visible)
-                    {
-                        display.advance(
-                            actor.archive,
-                            &mut actor.model,
-                            projection,
-                            Ambient::Scene(
-                                story
-                                    .director
-                                    .playback
-                                    .screen
-                                    .material(&actor.track, &display.environment)
-                                    .ambient,
-                            ),
-                            m,
-                            timer,
-                        );
-                    }
-                }
-            } else {
-                if let Some(p) = partner.filter(|p| p.visible) {
-                    display.advance(
-                        p.archive(),
-                        &mut p.player.model,
-                        p.camera.projection(&p.quake),
-                        Ambient::Actor(&p.player.actor),
-                        m,
-                        timer,
-                    );
-                }
-                for slot in (0..roster.slot_count()).rev() {
-                    if let Some(e) = roster.get_mut(slot).filter(|e| !e.state.sleep) {
-                        display.advance(
-                            e.unit.actor.model_resource,
-                            &mut e.unit.model,
-                            projection,
-                            Ambient::Actor(&e.unit.actor),
-                            m,
-                            timer,
-                        );
-                    }
-                }
-                if let Some(e) = &mut roster.semimaru
-                    && !e.state.sleep
-                {
-                    display.advance(
-                        e.unit.actor.model_resource,
-                        &mut e.unit.model,
-                        projection,
-                        Ambient::Actor(&e.unit.actor),
-                        m,
-                        timer,
-                    );
-                }
-            }
+            self.advance_skins(views, timer);
         }
+        let Self {
+            mission: m,
+            stage,
+            story,
+            streaming,
+            objects,
+            player,
+            phase,
+            ..
+        } = self;
         if *phase == Phase::Running || m.mode == GameMode::Preview {
             let mask = if models_hidden {
                 0

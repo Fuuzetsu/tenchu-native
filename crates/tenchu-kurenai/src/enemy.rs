@@ -221,6 +221,10 @@ impl Roster {
         self.slots.len()
     }
 
+    pub(crate) fn display_slots(&self) -> impl Iterator<Item = usize> {
+        self.order.iter().rev().copied()
+    }
+
     /// GetSurvivalActiveEnemy counts occupied slots even while a task is loading.
     pub fn active_count(&self) -> usize {
         self.slots.iter().flatten().count()
@@ -434,7 +438,9 @@ impl Roster {
         c.stage_position = c.position;
         c.previous_stage_position = c.position;
         c.rotation.y = point.yaw;
-        let enemy = p.activate(data, stage, m, timer)?;
+        let mut enemy = p.activate(data, stage, m, timer)?;
+        // The editor can show the new actor before resuming the task.
+        enemy.unit.model.finish_pose(true);
         let id = enemy.unit.actor.id;
         self.install(slot, Task::Running(Box::new(enemy)), m);
         Ok(id)

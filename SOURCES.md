@@ -1,5 +1,22 @@
 # Source provenance
 
+## Kurenai character requests (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/system/frame.c, src/camera/view.c,
+src/model/{view_matrix,skin_request,visibility,skin_visibility_parameters}.c
+and src/math/vu_clip.s specify which field supplies the clip matrix, integer
+comparisons, negative W and the common-plane flags. The eight-corner test
+uses the submitted world bounds. Gallery and scene actors enter with group
+0x802 per src/cutscene/{character_playback,museum_player}.c. The stable group
+and resource order follows src/task/lifecycle.c and src/model/{list_insert,
+list_display}.c with chrIDSortTbl read at 0x2b1620 from SLPS-25384.
+src/model/{shadow_control,shadow_request,shadow_display}.c preserve a
+separate unsorted request list with room for three eligible shadows.
+src/character/{player_initialize,enemy_initialize,player_main,player_crawl,
+player_substitution,enemy_main,semimaru_main}.c and src/model/attachment_packet.c
+distinguish initialization and movement from a submitted pose. The co-op
+extension admits either gameplay camera and advances each accepted model once.
+
 ## Kurenai optional forward assist (2026-12-30)
 
 Uses the center-biased distance from this repo's tenchu-rfd/src/actors/

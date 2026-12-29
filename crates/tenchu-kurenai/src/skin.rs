@@ -1,8 +1,10 @@
 //! Character dynamics advance on game ticks. Drawing only reads model state.
 mod attachment;
 mod cloth;
+mod visibility;
 pub use attachment::Attachments;
 pub use cloth::{Fabric, StageCloth};
+pub(crate) use visibility::clip_flags;
 pub mod shadow;
 mod shapes;
 pub use shapes::Shape;
@@ -201,16 +203,18 @@ fn lod(character: &Character, model: &Model, eye: Vec3, focal_length: f32) -> Op
 
 /// Distance and hide flags at request time. View clipping is handled by the renderer.
 pub fn visible(skin: &Skin, model: &Model, eye: Vec3, in_cutscene: bool) -> bool {
-    let distance = eye.distance_squared(model.position);
+    !model.skipped_request
+        && model.render_flags & 0x3000 == 0
+        && in_range(skin, eye.distance_squared(model.position), in_cutscene)
+}
+
+pub(crate) fn in_range(skin: &Skin, distance: f32, in_cutscene: bool) -> bool {
     let near = if matches!(skin.resource, 20 | 36) {
         14400.
     } else {
         1225.
     };
-    !model.skipped_request
-        && model.render_flags & 0x3000 == 0
-        && distance <= 16000000.
-        && (in_cutscene || distance > near)
+    distance <= 16000000. && (in_cutscene || distance > near)
 }
 
 /// Advance a submitted model once on a running simulation tick. Calls to

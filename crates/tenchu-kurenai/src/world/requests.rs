@@ -1,0 +1,330 @@
+//! Model submission follows the actor tasks. The saved camera matrices
+//! precede those tasks. LOD and animation see the eye at model-list time.
+use super::{World, display::Ambient};
+use crate::{motion::Model, projection::Projection, skin};
+use tenchu_assets::kurenai::skin::Skin;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SkinActor {
+    Player,
+    Partner,
+    Semimaru,
+    Spy,
+    Member(usize),
+    Enemy(usize),
+    Animal(usize),
+}
+
+pub(super) struct Views {
+    main: Projection,
+    second: Option<Projection>,
+}
+
+impl World {
+    pub(super) fn request_views(&self) -> Views {
+        let (view, center, roll) = self.sky_camera(0, None);
+        let focal = self
+            .story
+            .as_ref()
+            .and_then(|s| s.projection())
+            .map_or_else(|| self.camera.focal(), |p| p.focal_length);
+        let depth = self.display.fog.current.depth;
+        Views {
+            main: Projection::camera_depth(view, focal, center, roll, depth),
+            second: self
+                .partner
+                .as_deref()
+                .filter(|p| p.separate_view(&self.mission))
+                .map(|p| {
+                    Projection::camera_depth(
+                        p.camera.view(),
+                        p.camera.focal(),
+                        p.quake.center,
+                        p.quake.roll,
+                        p.fog.current.depth,
+                    )
+                }),
+        }
+    }
+
+    /// modelListAdd inserts before strictly greater keys. Ties keep task
+    /// order, even after an enemy slot has been vacated and reused.
+    pub fn skin_order(&self) -> impl Iterator<Item = SkinActor> + use<> {
+        let mut queue = Vec::new();
+        let scene = self.mission.game.cutscene_status & 1 != 0;
+        self.visit_skins(|owner, resource, model| {
+            let camouflaged = model.render_flags & 0x20000 != 0
+                && !scene
+                && matches!(
+                    owner,
+                    SkinActor::Player
+                        | SkinActor::Partner
+                        | SkinActor::Enemy(_)
+                        | SkinActor::Semimaru
+                );
+            let group = if camouflaged {
+                7
+            } else if model.render_flags & 0x40000 != 0 {
+                5
+            } else {
+                4
+            };
+            let Some(&priority) = self.display.skin_order.get(usize::from(resource)) else {
+                return;
+            };
+            queue.push(((group, priority), owner));
+        });
+        queue.sort_by_key(|&(key, _)| key);
+        queue.into_iter().map(|(_, actor)| actor)
+    }
+
+    fn visit_skins(&self, mut add: impl FnMut(SkinActor, u16, &Model)) {
+        let scene = self.mission.game.cutscene_status & 1 != 0;
+        // Created from player_init at the same priority as its owner.
+        if !scene && let Some(e) = self.roster.semimaru.as_deref().filter(|e| !e.state.sleep) {
+            add(
+                SkinActor::Semimaru,
+                e.unit.actor.model_resource,
+                &e.unit.model,
+            );
+        }
+        add(
+            SkinActor::Player,
+            self.player.actor.model_resource,
+            &self.player.model,
+        );
+        if !scene {
+            if let Some(p) = self.partner.as_deref().filter(|p| p.visible) {
+                add(
+                    SkinActor::Partner,
+                    p.player.actor.model_resource,
+                    &p.player.model,
+                );
+            }
+        } else if let Some(story) = &self.story {
+            for (i, member) in story
+                .cast
+                .members
+                .iter()
+                .enumerate()
+                .rev()
+                .filter(|(_, a)| a.track.active)
+            {
+                add(SkinActor::Member(i), member.resource, &member.model);
+            }
+        }
+        if let Some(spy) = self.objects.spy.as_deref().filter(|s| s.visible) {
+            add(SkinActor::Spy, crate::objects::Spy::RESOURCE, &spy.model);
+        }
+        if !scene {
+            for slot in self.roster.display_slots() {
+                if let Some(e) = self
+                    .roster
+                    .get(slot)
+                    .filter(|e| !e.state.sleep && e.state.retire_step.is_none())
+                {
+                    add(
+                        SkinActor::Enemy(slot),
+                        e.unit.actor.model_resource,
+                        &e.unit.model,
+                    );
+                }
+            }
+        }
+        for (i, (slot, model)) in self.animals.requests() {
+            add(SkinActor::Animal(i), slot, model);
+        }
+    }
+
+    /// The first three qualifying shadows use task insertion order.
+    /// Animals call modelDataDispRequestSkin without shadowDispRequest.
+    pub fn draw_shadows(
+        &self,
+        view: Projection,
+        mut emit: impl FnMut(skin::shadow::Operation, [glam::Vec3; 3]),
+    ) {
+        if self.mission.game.fade.models_hidden() {
+            return;
+        }
+        let mut requests = skin::shadow::Requests::default();
+        let scene = self.mission.game.cutscene_status & 1 != 0;
+        self.visit_skins(|owner, resource, model| {
+            let archive = match owner {
+                SkinActor::Animal(_) => return,
+                SkinActor::Member(index) => {
+                    let member = &self.story.as_ref().unwrap().cast.members[index];
+                    if !member.track.visible {
+                        return;
+                    }
+                    member.archive
+                }
+                SkinActor::Player => {
+                    if scene && !self.story.as_ref().is_some_and(|s| s.cast.player.visible) {
+                        return;
+                    }
+                    self.display.archive(resource)
+                }
+                SkinActor::Partner => self.partner.as_deref().unwrap().archive(),
+                SkinActor::Enemy(_) | SkinActor::Semimaru | SkinActor::Spy => resource,
+            };
+            if let Some(skin) = self.display.skins.get(&archive)
+                && skin::visible(skin, model, view.eye, scene)
+            {
+                requests.draw(skin, model, view, scene, &mut emit);
+            }
+        });
+    }
+
+    pub(super) fn advance_skins(&mut self, views: Views, timer: &mut impl FnMut() -> u16) {
+        let requests = self.skin_order();
+        let main = self.projection();
+        let second = self
+            .partner
+            .as_deref()
+            .and_then(|p| p.projection(&self.mission));
+        let m = &mut self.mission;
+        let scene = m.game.cutscene_status & 1 != 0;
+        let display = &self.display;
+        for owner in requests {
+            let (archive, model, ambient) = match owner {
+                SkinActor::Player => {
+                    let ambient = if scene {
+                        let Some(s) = self.story.as_ref().filter(|s| s.cast.player.visible) else {
+                            continue;
+                        };
+                        Ambient::Scene(
+                            s.director
+                                .playback
+                                .screen
+                                .material(&s.cast.player, &display.environment)
+                                .ambient,
+                        )
+                    } else {
+                        Ambient::Actor(&self.player.actor)
+                    };
+                    (
+                        display.archive(self.player.actor.model_resource),
+                        &mut self.player.model,
+                        ambient,
+                    )
+                }
+                SkinActor::Partner => {
+                    let p = self.partner.as_deref_mut().unwrap();
+                    (
+                        p.archive(),
+                        &mut p.player.model,
+                        Ambient::Actor(&p.player.actor),
+                    )
+                }
+                SkinActor::Enemy(_) | SkinActor::Semimaru => {
+                    let e = if let SkinActor::Enemy(slot) = owner {
+                        self.roster.get_mut(slot)
+                    } else {
+                        self.roster.semimaru.as_deref_mut()
+                    }
+                    .unwrap();
+                    (
+                        e.unit.actor.model_resource,
+                        &mut e.unit.model,
+                        Ambient::Actor(&e.unit.actor),
+                    )
+                }
+                SkinActor::Member(index) => {
+                    let s = self.story.as_mut().unwrap();
+                    let actor = &mut s.cast.members[index];
+                    if !actor.track.visible {
+                        continue;
+                    }
+                    let ambient = s
+                        .director
+                        .playback
+                        .screen
+                        .material(&actor.track, &display.environment)
+                        .ambient;
+                    (actor.archive, &mut actor.model, Ambient::Scene(ambient))
+                }
+                SkinActor::Spy => {
+                    let spy = self.objects.spy.as_deref_mut().unwrap();
+                    (
+                        crate::objects::Spy::RESOURCE,
+                        &mut spy.model,
+                        Ambient::Local,
+                    )
+                }
+                SkinActor::Animal(index) => {
+                    let (slot, model) = self.animals.model_mut(index).unwrap();
+                    (slot, model, Ambient::Local)
+                }
+            };
+            let Some(skin) = display.skins.get(&archive) else {
+                continue;
+            };
+            let member = matches!(ambient, Ambient::Scene(_));
+            if let Some(other) =
+                views.request(skin, model, scene, member, owner == SkinActor::Partner)
+            {
+                let projection = if other { second.unwrap_or(main) } else { main };
+                display.advance(skin, model, projection, ambient, m, timer);
+            }
+        }
+    }
+}
+
+impl Views {
+    /// Both gameplay cameras are eligible. A shared model consumes animation
+    /// RNG once even when it appears in both views. A free camera never enters
+    /// this simulation path.
+    fn request(
+        &self,
+        skin: &Skin,
+        model: &mut Model,
+        scene: bool,
+        member: bool,
+        prefer_second: bool,
+    ) -> Option<bool> {
+        if model.skipped_request {
+            return None;
+        }
+        let mut in_range = false;
+        let mut selected = None;
+        let mut flags = 0;
+        for other in [prefer_second, !prefer_second] {
+            let view = if other {
+                let Some(p) = &self.second else {
+                    continue;
+                };
+                p
+            } else {
+                &self.main
+            };
+            let distance = view.eye.distance_squared(model.position);
+            model.camera_distance_squared = distance;
+            if !skin::in_range(skin, distance, scene) {
+                continue;
+            }
+            in_range = true;
+            if model.render_flags & 0x3000 != 0 {
+                model.skipped_request = model.render_flags & 0x1000 != 0;
+                model.render_flags &= !0x1000;
+                return None;
+            }
+            // Cutscene group 0x802 bypasses modelViewClipCheck.
+            flags = if member {
+                0x100
+            } else {
+                skin::clip_flags(view, model.world_bounds)
+            };
+            if flags != 0 {
+                selected = Some(other);
+                break;
+            }
+        }
+        if in_range {
+            if !member {
+                model.render_flags &= !0x4100;
+            }
+            model.render_flags |= flags;
+        }
+        selected
+    }
+}

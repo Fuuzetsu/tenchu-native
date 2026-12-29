@@ -170,6 +170,7 @@ impl Playhouse {
             }
             return Ok(true);
         }
+        let views = w.request_views();
         let story = w.story.as_mut().unwrap();
         let m = &mut w.mission;
         m.particles.stage.initialize(
@@ -237,7 +238,7 @@ impl Playhouse {
             }),
             timer,
         );
-        w.finish_display(timer);
+        w.finish_display(views, timer);
         Ok(false)
     }
 }

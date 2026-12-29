@@ -3,6 +3,37 @@ use tenchu_kurenai::{input::TRIANGLE, mission::HitEvent};
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_interrupted_scroll() {
+    fixture(|stage, data, _, control| {
+        for code in [0x2730, 0x2731, 0x2738] {
+            let mut player = Player::new(data, stage.start).unwrap();
+            let mut m = Mission::new(0, 1);
+            m.register_player(&mut player.actor);
+            player.actor.change_action(0x61);
+            player.item.code = code;
+            player
+                .tick(data, stage, &Port::default(), control, &mut m, &mut || 0)
+                .unwrap();
+            let id = player.item.held.unwrap();
+            for _ in 0..2 {
+                m.tick_items(stage, data, &mut player, &mut || 0);
+            }
+            let scroll = m.items.item(id).unwrap();
+            assert_eq!(scroll.body.flags & 0x9000, 0x9000);
+            assert!(!scroll.visible);
+            player.actor.change_action(0);
+            m.tick_items(stage, data, &mut player, &mut || 0);
+            let scroll = m.items.item(id).unwrap();
+            assert_eq!(scroll.body.flags & 0x9000, 0);
+            assert!(!scroll.visible);
+            m.tick_items(stage, data, &mut player, &mut || 0);
+            assert!(m.items.item(id).unwrap().visible);
+        }
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_magic() {
     for code in [0x2730, 0x2731, 0x2738] {
         fixture(|stage, data, mut player, control| {

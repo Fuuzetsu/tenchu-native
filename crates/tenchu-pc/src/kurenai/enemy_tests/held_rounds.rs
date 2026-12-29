@@ -2,6 +2,73 @@ use super::*;
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_held_round_pause() {
+    use tenchu_kurenai::{items::Rack, world::World};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut w = World::load(
+        &assets,
+        Hero::Ayame,
+        0,
+        Mission::new(0, 1),
+        0,
+        &Rack::from_save([-1; 100]),
+    )
+    .unwrap();
+    for (selector, action, code) in [(36, 0x61, 0x276b), (37, 0x34, 0x2770)] {
+        (w.player, w.mission, w.roster) =
+            attacking_guard(&assets, &w.stage, &mut w.data, selector, action, 500.);
+        if action == 0x61 {
+            w.roster.get_mut(1).unwrap().unit.item.code = code;
+        }
+        let pos = w.roster.get(1).unwrap().unit.actor.position;
+        let far = pos - glam::Vec3::Y * 3000.;
+        let mut shot = None;
+        for tick in 0..160 {
+            w.roster
+                .tick_enemy(
+                    1,
+                    &w.data,
+                    &w.stage,
+                    &mut w.player,
+                    &mut w.mission,
+                    &mut || 0,
+                )
+                .unwrap();
+            w.mission
+                .tick_items_with_roster(
+                    &w.stage,
+                    &w.data,
+                    &mut w.player,
+                    Some(&mut w.roster),
+                    &mut || 0,
+                )
+                .unwrap();
+            let id = *shot.get_or_insert_with(|| w.roster.get(1).unwrap().unit.item.held.unwrap());
+            if tick == 2 {
+                assert!(!w.item_models(pos, pos).any(|m| m.id == id));
+                w.mission.game.paused = true;
+                assert_eq!(
+                    w.item_models(pos, pos).any(|m| m.id == id && m.mounted),
+                    code == 0x276b
+                );
+                assert!(!w.item_models(far, pos).any(|m| m.id == id));
+                w.mission.game.paused = false;
+                assert!(!w.item_models(pos, pos).any(|m| m.id == id));
+            }
+            if w.mission.items.item(id).unwrap().body.flags & 0x100 != 0 {
+                // The in-flight FukiyaPause bypasses NinguDispCheck.
+                w.mission.game.paused = true;
+                assert!(w.item_models(far, pos).any(|m| m.id == id && !m.mounted));
+                break;
+            }
+            assert!(tick < 159, "round never fired");
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_held_ammunition_retirement() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
@@ -75,7 +142,7 @@ fn kurenai_disc_held_ammunition_retirement() {
                 let held = held.unwrap();
                 assert_eq!(
                     held.visible,
-                    visible && (!retire || field < 3),
+                    visible && field == 1,
                     "code={code:#x} field={field} retire={retire}"
                 );
                 let flags = held.body.flags;

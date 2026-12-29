@@ -53,6 +53,41 @@ impl Item {
             ) == Some(true)
     }
 
+    fn dart_in_flight(&self) -> bool {
+        matches!(self.code, 0x2717 | 0x276b | 0x2770 | 0x2780)
+            && matches!(
+                self.state,
+                State::Release
+                    | State::Reflected
+                    | State::Knocked
+                    | State::Bound
+                    | State::Stay
+                    | State::Water
+                    | State::Falling
+            )
+    }
+
+    fn pause_request(&self) -> bool {
+        match self.state {
+            State::Initialize
+            | State::MapInit
+            | State::Kill
+            | State::Spread
+            | State::Caltrops
+            | State::WeaponDrop(_) => false,
+            // KaginawaPause only calls ropeDraw.
+            State::HookFlight | State::HookWait | State::HookPull => false,
+            // NinguPause tests the hide flag. A successful NinguDispCheck
+            // clears it per view, even for rounds initially hidden in hand.
+            _ => {
+                self.body.flags & 0x8000 == 0
+                    || self.culled_attachment
+                    || self.visible && !self.direct_request()
+                    || self.dart_in_flight()
+            }
+        }
+    }
+
     fn direct_request(&self) -> bool {
         match self.code {
             0x271f => self.state == State::Stay && self.step >= 4,
@@ -63,11 +98,7 @@ impl Item {
                     State::Held | State::Stationary | State::PickingUp
                 ) && self.hit_target.is_none()
             }
-            0x2717 | 0x276b | 0x2770 | 0x2780 => !matches!(
-                self.state,
-                State::Held | State::Stationary | State::PickingUp | State::DropStay
-            ),
-            _ => false,
+            _ => self.dart_in_flight(),
         }
     }
 
@@ -153,17 +184,24 @@ impl Item {
     }
 
     fn model(&self, world: &World, eye: Vec3, viewer: Vec3) -> Option<ItemModel> {
-        let trap = matches!(self.state, State::Spear(_));
-        if trap {
-            if !world.mission.game.paused && (!self.visible || !spear::in_view(viewer)) {
+        let direct = if world.mission.game.paused {
+            if !self.pause_request() {
                 return None;
             }
-        } else if !self.visible && !self.culled_attachment {
-            return None;
-        }
+            self.dart_in_flight()
+        } else if matches!(self.state, State::Spear(_)) {
+            if !self.visible || !spear::in_view(viewer) {
+                return None;
+            }
+            true
+        } else {
+            if !self.visible && !self.culled_attachment {
+                return None;
+            }
+            self.direct_request()
+        };
         let (matrix, position, mounted) = self.matrix(world);
-        if (!trap || world.mission.game.paused)
-            && !self.direct_request()
+        if !direct
             && display_check(
                 &world.stage,
                 world.mission.game.cutscene_status & 1 != 0,

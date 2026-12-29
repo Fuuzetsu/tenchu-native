@@ -4,6 +4,56 @@ use std::f32::consts::FRAC_PI_2;
 use tenchu_assets::kurenai::Start;
 use tenchu_kurenai::input::TRIANGLE;
 
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_hook_pause() {
+    use tenchu_kurenai::{items::Rack, world::World};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut w = World::load(
+        &assets,
+        Hero::Rin,
+        0,
+        Mission::new(0, 1),
+        0,
+        &Rack::from_save([-1; 100]),
+    )
+    .unwrap();
+    w.player = Player::new(&w.data, COURTYARD).unwrap();
+    w.player.actor.inventory.add(0x2710, 1);
+    w.mission = Mission::new(0, 1);
+    w.mission.register_player(&mut w.player.actor);
+    let mut port = Port::default();
+    let mut control = Control::default();
+    control.view.yaw = COURTYARD.yaw;
+    let pos = w.player.actor.position;
+    control.view.target = pos - Vec3::Y * 120.;
+    control.view.eye = control.view.target + Vec3::new(-200., 120., 0.);
+    for tick in 0..90 {
+        port.update(Pad {
+            buttons: if tick < 60 { TRIANGLE } else { 0 },
+            ..Default::default()
+        });
+        w.player
+            .tick(&w.data, &w.stage, &port, control, &mut w.mission, &mut || 0)
+            .unwrap();
+        w.mission
+            .tick_items(&w.stage, &w.data, &mut w.player, &mut || 0);
+    }
+    let hook = &w.mission.items.items[0];
+    let rope = hook.rope_points();
+    assert_eq!(rope.len(), 11);
+    let head = w.item_models(pos, pos).find(|m| m.id == hook.id).unwrap();
+    w.mission.game.paused = true;
+    assert_eq!(hook.rope_points(), rope);
+    assert!(!w.item_models(pos, pos).any(|m| m.id == hook.id));
+    w.mission.game.paused = false;
+    assert_eq!(
+        w.item_models(pos, pos).find(|m| m.id == hook.id),
+        Some(head)
+    );
+}
+
 const COURTYARD: Start = Start {
     position: [3487.5, -1300., -1487.5],
     yaw: -FRAC_PI_2,

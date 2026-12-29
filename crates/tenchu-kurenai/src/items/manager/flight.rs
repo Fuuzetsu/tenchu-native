@@ -34,13 +34,15 @@ impl Item {
 
     pub(super) fn held(&mut self, ctx: &mut Update) {
         let c = &ctx.owner.actor;
+        // Steps 3 and 4 return before NinguModelDispRequest, even on interruption.
+        let request = !matches!(self.step, 3 | 4);
         if self.step == 0 {
+            self.body.flags |= 0x1000;
             if matches!(self.code, 0x2730 | 0x2731 | 0x2738) {
                 self.body.flags |= 0x8000;
                 self.step = 4;
                 return;
             }
-            self.body.flags |= 0x1000;
             if matches!(self.code, 0x2716 | 0x271a) {
                 self.body.position = Vec3::Z * if self.code == 0x271a { 10. } else { 25. };
                 self.step = 8;
@@ -143,7 +145,7 @@ impl Item {
                 self.interrupt(ctx);
             }
         }
-        self.visible = self.body.flags & 0x8000 == 0;
+        self.visible = request && self.body.flags & 0x8000 == 0;
     }
 
     pub(super) fn interrupt(&mut self, ctx: &mut Update) {

@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now matches the disc’s held and paused item visibility for
+  samurai shuriken, interrupted scrolls, flying darts and grapples.
+
 - In Kurenai co-op, a grab in the pursuit mission stays active when the
   other player crosses into a different room.
 

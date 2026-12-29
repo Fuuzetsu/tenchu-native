@@ -48,6 +48,19 @@ bamboo impact only when it has an owner. The mouse decoy also uses
 light and soft geometry on the 60 Hz task clock. Existing Modern High,
 Ultra and gunfire demos select the shared control.
 
+## Kurenai item requests during holds and pause (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03 `src/item/{held,manager,main,
+initialize,lifecycle,delete,display_request,visibility,behavior_support,
+grappling_hook,grappling_hook_launch,enemy_darts,blowgun,blowgun_flight,
+kanasibari_kunai,spread_shuriken,shuriken,rope_projectile}.c` and the
+supplied JP SLPS-25384 ELF. NinguShake's step 3 and 4 branches at
+`0x234190` and `0x2341c8` skip the model request at `0x2343fc`, even when
+interrupted. The initial hand mount and NinguPause may still request the
+samurai shuriken while the shakuhachi dart stays hidden. A flying dart
+uses FukiyaPause to bypass view culling. KaginawaPause calls only the
+rope callback once the grapple launches.
+
 ## Kurenai caltrop launch headings (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03
@@ -241,8 +254,8 @@ Read-only `tenchu-kurenai-decomp` 8ba3a03
 item_use_aimed_throw}.c` and `src/item/{definitions,initialize,main,held,
 behavior_support,lifecycle,delete,display_request}.c`. The shakuhachi
 dart shares held step 3 with the other launcher rounds. This step requests
-deletion on an interrupted action. The hide flag controls the model request
-separately, so a samurai shuriken remains visible in the hand. The Japanese
+deletion on an interrupted action. The hide flag controls the initial
+model request when the round first mounts to the hand. The Japanese
 fixtures distinguish an inactive shooter from a retiring one and check the
 delay through NinguKill while the preceding machine gun shot keeps moving.
 

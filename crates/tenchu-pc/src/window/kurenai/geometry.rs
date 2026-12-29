@@ -1,6 +1,7 @@
 #[path = "stage_view.rs"]
 mod stage_view;
 use super::gpu::{Gpu, Mode};
+use crate::visuals::water::Kind;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 pub(super) use stage_view::{Backdrop, StageDraw, StageView};
@@ -27,7 +28,7 @@ pub(super) struct Batch {
     pub mode: Mode,
     pub fringe: bool,
     pub full_alpha: bool,
-    pub water: bool,
+    pub water: Kind,
     pub clamp: bool,
     pub indices: Range<u32>,
 }
@@ -149,11 +150,10 @@ impl Mesh {
                     Vec3::ZERO,
                     !(8..=11).contains(&chunk.material),
                 );
-                if let Some(id) = batch.texture
-                    && super::gpu::water_material(chunk, &batch, &scene.texture_names[id])
-                {
+                if let Some(id) = batch.texture {
+                    let water = super::gpu::water_material(chunk, &batch, &scene.texture_names[id]);
                     for draw in &mut mesh.batches[first..] {
-                        draw.water = true;
+                        draw.water = water;
                     }
                 }
             }
@@ -302,7 +302,7 @@ impl Mesh {
                 clamp,
                 fringe: false,
                 full_alpha: false,
-                water: false,
+                water: Kind::Off,
             });
         }
     }
@@ -370,7 +370,7 @@ impl Mesh {
                 clamp: false,
                 fringe,
                 full_alpha: false,
-                water: false,
+                water: Kind::Off,
                 indices: start..start + 3,
             });
         }
@@ -410,7 +410,7 @@ impl Mesh {
             clamp: false,
             fringe: false,
             full_alpha: false,
-            water: false,
+            water: Kind::Off,
             indices: start..start + 6,
         });
     }
@@ -479,7 +479,7 @@ impl Mesh {
                 clamp,
                 fringe: false,
                 full_alpha: false,
-                water: false,
+                water: Kind::Off,
                 indices: start..end,
             });
         }
@@ -583,7 +583,7 @@ impl Mesh {
             clamp: false,
             fringe: false,
             full_alpha: false,
-            water: false,
+            water: Kind::Off,
             indices: start..self.indices.len() as u32,
         });
     }

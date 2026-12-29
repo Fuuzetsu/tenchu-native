@@ -97,10 +97,19 @@ impl Runtime {
                     "Control the strength of extra wave normals on stage water. Distant detail fades to reduce shimmer. Zero leaves a smooth surface."
                 }
                 Item::WaterReflections => {
-                    "Set the strength of extra sky and light reflections. Zero restores the original water pass."
+                    "Set the strength of extra sky and light reflections. At zero, only the independent waterfall effects remain."
                 }
                 Item::WaterFlow => {
                     "Set the speed of added ripples. Zero freezes them while original texture animation and scanlines continue."
+                }
+                Item::WaterFoam => {
+                    "Add moving foam to steep water surfaces. Flat pools retain the original texture and optional reflections."
+                }
+                Item::WaterSpray => {
+                    "Add droplets along open waterfall edges. Terrain and other depth-writing objects can hide the spray."
+                }
+                Item::WaterDetail => {
+                    "Curve connected waterfall faces. Curved and Fine use four and eight divisions per edge. Open edges stay pinned. Original keeps the game geometry."
                 }
                 Item::Weather => {
                     "Original keeps PS2 weather. Clear hides rain, splashes and lightning. Optional weather can add rain, wind and thunder. Random starts clear and follows the forecast. Leaves, mist, scene sounds and gameplay keep their original behavior."
@@ -1076,7 +1085,8 @@ impl Runtime {
         if self == Self::Kurenai {
             return match item {
                 GrappleDetail | ContactSparks | SparkDensity | Gunfire => None,
-                Water | WaterReflective | WaterRipples | WaterReflections | WaterFlow => None,
+                Water | WaterReflective | WaterRipples | WaterReflections | WaterFlow
+                | WaterFoam | WaterSpray | WaterDetail => None,
                 BloodPreset | BloodHit | BloodGround | BloodDeath | BloodAmount
                 | BloodDeathSize => None,
                 Weather | WeatherAmount | WeatherWind | WeatherHeading | WeatherQuality

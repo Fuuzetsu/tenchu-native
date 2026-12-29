@@ -565,6 +565,13 @@ impl Graphics {
         self.gpu.filtering = self.options.filtering.min(6);
         if let Scene::Stage(stage) = &mut self.scene {
             stage.weather.prepare(&self.gpu, world, &self.options);
+            stage.projected.configure_falls(
+                &mut stage.stage,
+                &stage.chunks,
+                &stage.scene.strips,
+                &self.options.water,
+                self.options.textures && self.options.shading,
+            );
         }
         let split = self.options.split(world);
         if split && let Some(local) = self.options.network_view {
@@ -677,12 +684,13 @@ impl Graphics {
             &self.options,
             world,
             index,
+            stage.projected.falling(),
             draw_scene
                 && self.options.water.enabled
                 && visible.iter().any(|&i| {
-                    scenery.batches[chunks[i].clone()]
-                        .iter()
-                        .any(|b| b.water && !b.indices.is_empty())
+                    scenery.batches[chunks[i].clone()].iter().any(|b| {
+                        b.water != crate::visuals::water::Kind::Off && !b.indices.is_empty()
+                    })
                 }),
         );
         let [rx, ry, rz] = if self.gpu.use_relief || stage.weather.uses_projection() || water {
@@ -825,6 +833,14 @@ impl Graphics {
                 (!replace, &self.options.blood, &replaced_ropes),
             );
             impacts::draw(&mut self.frame, world, view, aspect, &self.options.effects);
+            stage.projected.spray(
+                &mut self.frame,
+                chunks,
+                &visible,
+                &self.options.water,
+                &view,
+                gpu::water_time(world),
+            );
             if replace {
                 stage
                     .weather

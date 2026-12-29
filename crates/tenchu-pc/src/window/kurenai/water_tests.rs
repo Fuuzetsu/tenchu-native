@@ -18,12 +18,12 @@ fn kurenai_water_settings_preserve_original_and_retro() {
         Item::WaterReflective,
         Item::WaterReflections,
         Item::WaterFlow,
+        Item::WaterFoam,
+        Item::WaterSpray,
+        Item::WaterDetail,
     ] {
         assert!(rows.iter().any(|r| r.item == item));
         assert_ne!(runtime.help(item, "fallback"), "fallback");
-    }
-    for item in [Item::WaterFoam, Item::WaterSpray, Item::WaterDetail] {
-        assert!(rows.iter().all(|r| r.item != item));
     }
     for preset in [MODERN_HIGH, MODERN_ULTRA] {
         settings.graphics.set_preset(preset);
@@ -40,21 +40,38 @@ fn kurenai_water_settings_preserve_original_and_retro() {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_water_material_catalog() -> Result<()> {
+    use crate::visuals::water::Kind;
+    use glam::Vec3;
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
     let mut counts = [0; 40];
     let mut frame = 0;
     let mut scrolling = 0;
+    let mut falls = Vec::new();
     for episode in (0..=17).chain(19..=39) {
         let count = &mut counts[usize::from(episode)];
         let stage = assets.stage(episode)?;
+        let mut steep = 0;
         let scene = assets.scenery(&stage)?;
         for chunk in &scene.chunks {
             for batch in &chunk.batches {
                 let name = batch.texture.map_or("", |i| &scene.texture_names[i]);
-                if !gpu::water_material(chunk, batch, name) {
+                let kind = gpu::water_material(chunk, batch, name);
+                if kind == Kind::Off {
                     assert_eq!(chunk.flags & 0xc000_0000, 0);
                     continue;
+                }
+                for tri in batch.indices.chunks_exact(3) {
+                    let [a, b, c] =
+                        [0, 1, 2].map(|i| Vec3::from(batch.vertices[tri[i] as usize].position));
+                    let normal = (b - a).cross(c - a);
+                    if normal.y.abs() < 0.5 * normal.length() {
+                        if kind == Kind::Waterfall {
+                            steep += 1;
+                        } else {
+                            assert_eq!(name, "zzwater");
+                        }
+                    }
                 }
                 *count += 1;
                 frame += usize::from(chunk.flags & 0x8000_0000 != 0);
@@ -64,7 +81,25 @@ fn kurenai_disc_water_material_catalog() -> Result<()> {
                 assert!(matches!(chunk.alpha, 0x44 | 0x48));
             }
         }
+        if steep > 0 {
+            falls.push((episode, steep));
+        }
     }
+    assert_eq!(
+        falls,
+        [
+            (5, 14),
+            (6, 14),
+            (13, 10),
+            (14, 10),
+            (21, 6),
+            (23, 6),
+            (24, 6),
+            (28, 6),
+            (35, 6),
+            (37, 6)
+        ]
+    );
     assert_eq!((frame, scrolling), (15, 9));
     assert_eq!(
         counts,
@@ -204,5 +239,211 @@ fn kurenai_disc_water_split_cameras() -> Result<()> {
     graphics.options.water.enabled = false;
     assert!(original == draw(&mut graphics, "")?);
     assert!(before == state()?);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_waterfalls() -> Result<()> {
+    use crate::capture;
+    use glam::Vec3;
+    use tenchu_kurenai::{game::Screen, player::View};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let save = Save::default();
+    let mut graphics = pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .unwrap();
+        Graphics::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+    })?;
+    graphics.options.hud = false;
+    graphics.options.focal = 360.;
+    for (episode, file, point, offset) in [
+        (5, 3, [9724., -2250., 290.], [0., -110., -570.]),
+        (5, 4, [11533., -1763., -4927.], [0., -125., 570.]),
+        (9, 2, [3214., -1150., -2653.], [0., -170., -230.]),
+        (9, 3, [4216., -1130., -2148.], [0., -35., 250.]),
+        (13, 4, [70., -2100., -10226.], [965., -125., 0.]),
+        (13, 0, [1293., -2300., -645.], [0., -80., -810.]),
+    ] {
+        let mut world = save
+            .loadout(Hero::for_episode(episode).unwrap())
+            .load_world(&assets, 0, Mission::new(i16::from(episode), 1), &save)?;
+        world.story = None;
+        world.mission.game.cutscene_mode = 0;
+        world.mission.game.cutscene_status = 0;
+        world.mission.game.hidden = false;
+        world.mission.game.screen = Screen::Playing;
+        world.mission.game.fade.alpha = 0.;
+        world.player.actor.position = Vec3::from(point);
+        let stream = &mut world.streaming;
+        stream.resident = Default::default();
+        for entry in stream.layout.entries(file) {
+            stream.resident.install(entry);
+            stream.animations.install(entry);
+        }
+        stream
+            .animations
+            .tick(&stream.layout, &stream.resident, u32::MAX, false, |_| 0);
+        let rng = world.mission.random;
+        graphics.options.camera = Some(View {
+            eye: Vec3::from(point) + Vec3::from(offset),
+            target: Vec3::from(point),
+            ..Default::default()
+        });
+        for wide in [false, true] {
+            graphics.options.widescreen = wide;
+            graphics.options.samples = if wide { 4 } else { 1 };
+            assert_eq!(graphics.options.aspect(&world) == Aspect::Wide, wide);
+            let target = graphics
+                .gpu
+                .capture_target([if wide { 640 } else { 480 }, 360]);
+            let mut draw = |enabled, detail, foam, spray, tag: &str| -> Result<Vec<u8>> {
+                graphics.options.water = crate::settings::Water {
+                    enabled,
+                    detail,
+                    foam,
+                    spray,
+                    reflections: 0,
+                    ..Default::default()
+                };
+                graphics.draw(&assets, &world, &target)?;
+                if !tag.is_empty()
+                    && let Some(dir) = std::env::var_os("TENCHU_MODEL_REVIEW")
+                {
+                    capture::read_image(
+                        &graphics.gpu.device,
+                        &graphics.gpu.queue,
+                        &target,
+                        &Path::new(&dir)
+                            .join(format!("kurenai-falls-{episode}-{file}-{wide}-{tag}.png")),
+                    )?;
+                }
+                capture::read_pixels(&graphics.gpu.device, &graphics.gpu.queue, &target)
+            };
+            let changed = |a: &[u8], b: &[u8]| {
+                a.chunks_exact(4)
+                    .zip(b.chunks_exact(4))
+                    .filter(|(p, q)| p[..3] != q[..3])
+                    .count()
+            };
+            let source = draw(false, 0, 0, 0, "original")?;
+            assert!(source == draw(true, 0, 0, 0, "")?);
+            let foam = draw(true, 0, 100, 0, "foam")?;
+            let curve = draw(true, 1, 100, 0, "")?;
+            let fine = draw(true, 2, 100, 0, "fine")?;
+            let spray = draw(true, 2, 100, 100, "spray")?;
+            let changes = [
+                changed(&source, &foam),
+                changed(&foam, &curve),
+                changed(&curve, &fine),
+                changed(&fine, &spray),
+            ];
+            if episode == 9 {
+                // Both drain walls are painted with the same animated
+                // caustics as the water plane. No waterfall is present.
+                assert_eq!(changes, [0; 4]);
+            } else {
+                assert!(
+                    changes.iter().all(|&n| n > 50),
+                    "episode {episode} file {file}, wide={wide}, {changes:?}"
+                );
+            }
+            assert!(source == draw(false, 0, 0, 0, "")?);
+            assert_eq!(world.mission.random, rng);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a graphics adapter"]
+fn kurenai_waterfall_spray_uses_camera_depth() -> Result<()> {
+    use crate::{capture, render_mesh, settings::Water, visuals::water::Spray};
+    use bytemuck::Zeroable;
+    use glam::Vec3;
+    use tenchu_kurenai::player::View;
+    let mut gpu = pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .unwrap();
+        Gpu::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+    })?;
+    let projection = Projection::player(
+        View {
+            eye: Vec3::new(0., -100., 0.),
+            target: Vec3::new(0., -100., 300.),
+            ..Default::default()
+        },
+        360.,
+    );
+    let points = [
+        [-800., -2000., 3000.],
+        [800., -2000., 3000.],
+        [-800., 0., 3000.],
+        [800., 0., 3000.],
+    ];
+    let spray = Spray::new(&[0, 1, 2, 2, 1, 3].map(|i| render_mesh::Vertex {
+        position: points[i],
+        flags: render_mesh::WATER | render_mesh::WATERFALL,
+        ..Zeroable::zeroed()
+    }));
+    let settings = Water {
+        enabled: true,
+        spray: 100,
+        ..Default::default()
+    };
+    let mist = spray.geometry_for_eye(2., projection.eye * 10., Vec3::X, Vec3::NEG_Y, &settings);
+    assert!(!mist.vertices.is_empty());
+    let mut mesh = Mesh::default();
+    let mut wall = super::material_tests::quad(200., 1., [0; 3]);
+    for point in &mut wall.vertices {
+        point.position[0] = (point.position[0] - 1.) * 200.;
+        point.position[1] = point.position[1] * 400. - 100.;
+    }
+    mesh.scenery_batch(0, &wall, 0x44, Vec3::ZERO, true);
+    mesh.weather(&mist.vertices);
+    mesh.upload(&gpu);
+    for (aspect, width, samples) in [(Aspect::Original, 480, 1), (Aspect::Wide, 640, 4)] {
+        gpu.set_samples(samples);
+        let mut view = gpu::SCREEN;
+        view[..4].copy_from_slice(&aspect.clip(projection.matrix));
+        view[5][1] = 1.;
+        view[6][0] = aspect.horizontal();
+        let target = gpu.capture_target([width, 360]);
+        let mut draw = |start| -> Result<Vec<u8>> {
+            gpu.draw(
+                &target,
+                &view,
+                [0., 0., width as f32, 360.],
+                true,
+                |gpu, pass| {
+                    mesh.bind(pass);
+                    gpu.batch(pass, &mesh, start..mesh.batches.len());
+                },
+            );
+            capture::read_pixels(&gpu.device, &gpu.queue, &target)
+        };
+        let visible = draw(1)?;
+        let hidden = draw(0)?;
+        let brightness = |pixels: &[u8]| {
+            let mut sides = [0usize; 2];
+            for row in pixels.chunks_exact(width as usize * 4) {
+                for (i, part) in row.chunks_exact(width as usize * 2).enumerate() {
+                    sides[i] += part
+                        .chunks_exact(4)
+                        .map(|p| usize::from(p[0]))
+                        .sum::<usize>();
+                }
+            }
+            sides
+        };
+        let [left, right] = brightness(&visible);
+        assert!(left > 1000 && right > 1000);
+        assert_eq!(brightness(&hidden), [0, right]);
+    }
     Ok(())
 }

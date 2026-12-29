@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s water settings can smooth waterfalls and add foam and spray.
+  Scenery blocks the spray independently for each camera.
+
 - Kurenai’s ceiling-grip warning resumes at the correct stamina level
   after throwing an item.
 

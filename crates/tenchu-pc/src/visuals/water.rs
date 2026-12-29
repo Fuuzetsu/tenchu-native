@@ -79,19 +79,27 @@ pub fn prepare(
         }
     }
     for mut group in groups.into_values() {
-        let divisions = if settings.detail == 1 { 4 } else { 8 };
-        let cost = group.len() * divisions * divisions;
-        if cost <= *budget {
-            smooth::curve(&mut group, true, divisions, 1.0, 250.0);
+        if curve(&mut group, settings.detail, budget).is_some() {
             for vertex in &mut group {
                 vertex.normal = [0.0; 3];
             }
             smooth::prepare(&mut group, true, 0);
-            *budget -= cost;
         }
         unchanged.extend(group);
     }
     *vertices = unchanged;
+}
+
+/// Return the number of output vertices for each source triangle.
+pub(crate) fn curve(group: &mut Vec<Vertex>, detail: u16, budget: &mut usize) -> Option<usize> {
+    let divisions = if detail == 1 { 4 } else { 8 };
+    let cost = group.len() * divisions * divisions;
+    if detail == 0 || cost > *budget {
+        return None;
+    }
+    smooth::curve(group, true, divisions, 1.0, 250.0);
+    *budget -= cost;
+    Some(3 * divisions * divisions)
 }
 
 #[derive(Clone, Copy)]
@@ -210,10 +218,9 @@ impl Spray {
     }
 
     pub fn geometry(&self, time: f32, camera: Mat4, settings: &settings::Water) -> Geometry {
-        let mut vertices = Vec::new();
         if !settings.enabled || settings.spray == 0 {
             return Geometry {
-                vertices,
+                vertices: Vec::new(),
                 batches: Vec::new(),
             };
         }
@@ -222,6 +229,18 @@ impl Spray {
         let forward = (inverse.project_point3(Vec3::Z) - near).normalize_or_zero();
         let right = forward.cross(Vec3::NEG_Y).normalize_or_zero();
         let up = right.cross(forward).normalize_or_zero();
+        self.geometry_for_eye(time, near, right, up, settings)
+    }
+
+    pub(crate) fn geometry_for_eye(
+        &self,
+        time: f32,
+        near: Vec3,
+        right: Vec3,
+        up: Vec3,
+        settings: &settings::Water,
+    ) -> Geometry {
+        let mut vertices = Vec::new();
         let mut nearby: Vec<_> = self
             .edges
             .iter()

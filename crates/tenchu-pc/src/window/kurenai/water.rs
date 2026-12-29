@@ -1,6 +1,7 @@
 //! Optional water materials. Shade the same stage triangles at their
 //! original place in the draw list, before any framebuffer wave pass.
 use super::{Gpu, Mode, Vertex, w};
+use crate::visuals::water::Kind;
 use crate::window::kurenai::graphics::{Options, World, model_lights, weather::UNITS};
 use glam::Vec3;
 use tenchu_assets::kurenai::scenery::{AlphaTest, Batch, Chunk};
@@ -9,36 +10,26 @@ pub(in crate::window::kurenai::graphics) fn water_material(
     chunk: &Chunk,
     batch: &Batch,
     name: &str,
-) -> bool {
+) -> Kind {
     // Stage BG flags request framebuffer or scroll waves. The rest are
     // identified translucent SMP surfaces on SLPS-25384. A material kind
     // alone also selects fences, shadows and flare textures. Exclude the
     // multiplicative caustic layers and the base underneath m0anime.
-    batch.translucent
-        && matches!(chunk.alpha, 0x44 | 0x48)
-        && !matches!(batch.test, AlphaTest::RgbOnly(_))
-        && (chunk.flags & 0xc000_0000 != 0
-            || matches!(
-                name,
-                "00water"
-                    | "11water"
-                    | "12wt_b"
-                    | "20wt_b"
-                    | "1z0water"
-                    | "51water2"
-                    | "61water2"
-                    | "6zwater"
-                    | "61water"
-                    | "71water"
-                    | "zzwater"
-                    | "00xwater"
-                    | "21water"
-                    | "31water"
-                    | "41water"
-                    | "06x_water"
-                    | "4mizu1"
-                    | "2_mizu2"
-            ))
+    if !batch.translucent
+        || !matches!(chunk.alpha, 0x44 | 0x48)
+        || matches!(batch.test, AlphaTest::RgbOnly(_))
+    {
+        return Kind::Off;
+    }
+    match name {
+        "51water2" | "61water2" | "00xwater" | "06x_water" => Kind::Waterfall,
+        _ if chunk.flags & 0xc000_0000 != 0 => Kind::Surface,
+        "00water" | "11water" | "12wt_b" | "20wt_b" | "1z0water" | "6zwater" | "61water"
+        | "71water" | "zzwater" | "21water" | "31water" | "41water" | "4mizu1" | "2_mizu2" => {
+            Kind::Surface
+        }
+        _ => Kind::Off,
+    }
 }
 
 const LIGHTS: usize = 128;
@@ -57,10 +48,13 @@ impl Gpu {
         options: &Options,
         world: &World,
         index: usize,
+        falling: bool,
         visible: bool,
     ) -> bool {
-        self.use_water =
-            visible && options.water.reflections > 0 && options.textures && options.shading;
+        self.use_water = visible
+            && (options.water.reflections > 0 || (falling && options.water.foam > 0))
+            && options.textures
+            && options.shading;
         if !self.use_water {
             return false;
         }
@@ -71,7 +65,8 @@ impl Gpu {
         {
             self.waves = Some(Waves::new(self));
         }
-        let parameters = uniforms(options, world, index);
+        let mut parameters = uniforms(options, world, index);
+        parameters[1][3] = f32::from(falling);
         self.queue.write_buffer(
             &self.waves.as_ref().unwrap().parameters,
             0,
@@ -81,12 +76,16 @@ impl Gpu {
     }
 }
 
+pub(in crate::window::kurenai::graphics) fn water_time(world: &World) -> f32 {
+    // Use the shared game field clock, never redraw count or host time.
+    let fields = world.mission.particles.stage.weather_fields();
+    (fields % 72000) as f32 / 60.
+}
+
 fn uniforms(options: &Options, world: &World, index: usize) -> Uniforms {
     let mut rows = [[0.; 4]; 4 + 2 * LIGHTS];
     rows[0] = options.water.parameters();
-    // Use the shared game field clock, never redraw count or host time.
-    let fields = world.mission.particles.stage.weather_fields();
-    rows[1][0] = (fields % 72000) as f32 / 60.;
+    rows[1][0] = water_time(world);
     rows[1][1] = f32::from(options.water.reflective);
     let environment = &world.display.environment;
     let key = environment.material(false).light;

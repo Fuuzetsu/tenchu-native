@@ -1,5 +1,7 @@
 //! A camera references the static SMP vertices with its own index list.
 //! Only new vertices created by VU slicing follow the static pool.
+#[path = "waterfalls.rs"]
+mod waterfalls;
 use super::{Batch, Gpu, Mesh, Vertex};
 use glam::Vec3;
 use std::ops::Range;
@@ -27,6 +29,7 @@ pub(in crate::window::kurenai::graphics) struct StageView {
     ordinary: Vec<u32>,
     visible: Vec<usize>,
     preview: bool,
+    falls: Option<waterfalls::Falls>,
 }
 
 pub(in crate::window::kurenai::graphics) struct Backdrop {
@@ -116,14 +119,33 @@ impl StageDraw<'_> {
                 let indices =
                     strip.indices.start.max(range.start)..strip.indices.end.min(range.end);
                 let data = &source.indices[indices.start as usize..indices.end as usize];
-                match cached.clip.classify(strip.bounds) {
+                let curves = if self.batches[index].water == super::Kind::Waterfall
+                    && let Some(falls) = &cached.falls
+                {
+                    falls.curves(&indices)
+                } else {
+                    &[]
+                };
+                let bounds = curves.iter().fold(strip.bounds, |[lo, hi], patch| {
+                    let [min, max] = patch.bounds.map(Vec3::from);
+                    [
+                        Vec3::from(lo).min(min).into(),
+                        Vec3::from(hi).max(max).into(),
+                    ]
+                });
+                match cached.clip.classify(bounds) {
                     StripDraw::Reject => (),
-                    StripDraw::Full => dst.indices.extend_from_slice(data),
-                    StripDraw::Test => {
+                    StripDraw::Full if curves.is_empty() => dst.indices.extend_from_slice(data),
+                    state => {
                         ordinary.clear();
+                        let mut next = curves.iter().peekable();
                         for (i, tri) in data.chunks_exact(3).enumerate() {
-                            let reversed = strip.reversed(indices.start + 3 * i as u32);
-                            if !self.replace(&mut cached.clip, dst, tri, reversed) {
+                            let at = indices.start + 3 * i as u32;
+                            if let Some(curve) = next.next_if(|c| c.at == at) {
+                                self.patch(&mut cached.clip, dst, ordinary, curve, state);
+                            } else if state == StripDraw::Full
+                                || !self.replace(&mut cached.clip, dst, tri, strip.reversed(at))
+                            {
                                 ordinary.extend_from_slice(tri);
                             }
                         }
@@ -152,6 +174,35 @@ impl StageDraw<'_> {
             dst.upload(gpu);
         } else {
             dst.upload_with_prefix(gpu, &source.vertices);
+        }
+    }
+
+    fn patch(
+        &self,
+        clip: &mut BackgroundClip,
+        dst: &mut Mesh,
+        ordinary: &mut Vec<u32>,
+        curve: &waterfalls::Curve,
+        state: StripDraw,
+    ) {
+        // An interior patch needs only the new indices. At a crossing
+        // slice each curved triangle with the active wide clip matrix.
+        let state = if state == StripDraw::Full {
+            state
+        } else {
+            clip.classify(curve.bounds)
+        };
+        match state {
+            StripDraw::Reject => (),
+            StripDraw::Full => ordinary.extend(curve.indices.clone()),
+            StripDraw::Test => {
+                for first in curve.indices.clone().step_by(3) {
+                    let tri = [first, first + 1, first + 2];
+                    if !self.replace(clip, dst, &tri, false) {
+                        ordinary.extend(tri);
+                    }
+                }
+            }
         }
     }
 

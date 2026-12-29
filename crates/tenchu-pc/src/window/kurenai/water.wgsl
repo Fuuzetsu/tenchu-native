@@ -28,13 +28,18 @@ fn water_sky(sky: vec3f) -> vec3f { return sky; }
 
 fn wave_color(input: vec3f, point: vec3f) -> vec3f {
     let delta = point * 10.;
-    let fragment = Fragment(WATER, water_view().eye.xyz + delta);
     let direction = normalize(-delta);
     let dx = dpdx(delta);
     let dy = dpdy(delta);
     let n = cross(dy, dx);
     var surface = n * inverseSqrt(max(dot(n,n), 1e-7));
     if dot(surface, direction) < 0. { surface = -surface; }
+    let steep = abs(surface.y) < 0.5;
+    // Pool walls share zzwater with flat water in episodes 9 and 10.
+    // Their steep faces carry only the moving caustic texture.
+    if steep && waves.state.w == 0. { return input; }
+    let flags = select(WATER, WATER | WATERFALL, steep);
+    let fragment = Fragment(flags, water_view().eye.xyz + delta);
     let normal = water_normal(fragment, surface, dx, dy);
     let water = prepare_water(direction, normal);
     var reflected = water.sky;
@@ -58,7 +63,7 @@ fn wave_color(input: vec3f, point: vec3f) -> vec3f {
     }
     reflected *= water_reflection(fragment);
     let highlight = pow(max(reflected, vec3f(0.)), vec3f(1. / 2.2)) * 0.5;
-    return input * water.transmission + highlight * view.rate.y;
+    return input * water.transmission + (highlight + water_foam(fragment)) * view.rate.y;
 }
 
 @fragment fn wave_alpha(in: Surface) -> @location(0) vec4f {

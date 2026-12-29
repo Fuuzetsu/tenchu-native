@@ -76,6 +76,25 @@ SLPS-25384 fixture sets the defeat flags on models 32 and 33 while
 each player in turn grabs 31. The grab finishes before hiding 31
 and the disc event releases the boss slots.
 
+## Kurenai optional waterfall detail and spray (2026-12-30)
+
+Checked SLPS-25384 strips, slopes, alpha and stage placement against
+tenchu-kurenai-decomp 8ba3a03 src/model/background_display.c and
+src/model/background_texture_animation.c. The 51water2, 61water2,
+00xwater and 06x_water materials have 84 steep source triangles across
+ten stage rows. The flat pools share some of these draw calls. Preserve
+the upright zzwater light patterns on the walls in episodes 9 and 10.
+
+Reuse the shared PC waterfall slope test, four or eight subdivisions,
+250 mm curve limit, boundary pinning, animated foam and open-edge spray.
+Additional vertices are appended to the static camera mesh. Visibility,
+seam and slicing tests keep the original index ranges. Each eye tests
+the spray against its own scene depth. Partially transparent surfaces
+which leave the depth buffer untouched cannot occlude that spray.
+Changing detail or disabling water replaces the temporary vertex pool.
+Original, F8 and menu artwork remain unchanged. The Modern presets and
+the existing waterfall demos retain their shared settings.
+
 ## Kurenai optional water reflections (2026-12-30)
 
 Verified SLPS-25384 SMP textures, alpha equations, animation flags,
@@ -97,8 +116,9 @@ equation, cutoff and depth state. Keep the existing framebuffer water
 mask, scanlines and final composite. Reflective water also samples
 active point lights and the local debug lamp. These are highlights,
 without an extra mirrored scene or new shadow passes. The additional
-flow clock uses the saved stage weather field. Original, F8, zero
-reflection strength and menus keep their source appearance. The
+flow clock uses the saved stage weather field. Original, F8 and menus
+keep their source appearance. Zero reflection strength disables the
+sky and light highlights independently of waterfall effects. The
 existing Modern presets retain their water settings. The shared water
 and waterfalls demo clips remain on their original missions.
 

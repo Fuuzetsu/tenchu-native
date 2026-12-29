@@ -5,7 +5,7 @@ use edges::Plane;
 mod paint;
 #[path = "water.rs"]
 mod water;
-pub(super) use water::water_material;
+pub(super) use water::{water_material, water_time};
 #[path = "weather_surface.rs"]
 mod weather_surface;
 use super::geometry::{Mesh, Vertex};
@@ -2020,7 +2020,7 @@ impl Gpu {
                 weather.bind(pass, height.is_some());
                 pass.draw_indexed(batch.indices.clone(), 0, 0..1);
             } else if self.use_water
-                && batch.water
+                && batch.water != crate::visuals::water::Kind::Off
                 && let Some(waves) = &self.waves
             {
                 waves.bind(pass, batch.mode);

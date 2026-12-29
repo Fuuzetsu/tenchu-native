@@ -47,7 +47,7 @@ impl Player {
         self.knockdown.step = 0;
         self.air.acceleration = 0.0;
         self.damage_params(data, m, (motion, 21, 1, 0), timer)?;
-        self.combo_count(m.combat.object(self.actor.damage.owner));
+        self.combo_count(m.combat.damage_owner(self.actor.damage.owner));
         self.actor.step = 1;
         m.start_clash_flash(1, 1);
         self.effects.push(Effect::Fade { kind: 1, frames: 1 });

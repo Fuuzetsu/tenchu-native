@@ -1,5 +1,23 @@
 # Source provenance
 
+## Kurenai hits after a shooter leaves the room (2026-12-30)
+
+On 8ba3a030 the Japanese `src/character/attack_ids.c` returns the item's
+owner or the item itself. `damage_work.c` retains the owner and requests
+its life gauge. The normal, uppercut, spin, heat and poison callbacks
+in `enemy_damage_*.c` keep reading that object after a hit. In particular
+`enemy_damage_normal.c` compares its height against the victim's height
+minus 50. `human_death.c`, `damage_hit.c` and `life.c` also read item
+owners directly for action selection and damage modifiers.
+
+Preserve a departed owner's last character record alongside incapacitated
+actors. Only off-list enemies with live poses can participate in carry or
+other paired actions. Retain the original checkpoint field and map type.
+SLPS-25384 fixtures fire a guard dart and a boss gunshot from 500 units,
+then put the shooter to sleep or remove its task one tick after release.
+They check hit direction, HP loss, the attacker's life gauge, recovery
+and the returning actor's hit-list entry.
+
 ## Kurenai blood effects in F1 (2026-12-30)
 
 Kurenai source 8ba3a03, src/particle/create_hit.c, kill_blood.c,

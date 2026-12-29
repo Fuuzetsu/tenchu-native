@@ -1002,7 +1002,7 @@ impl Player {
                 return;
             }
             self.actor.write_contact(
-                mission.combat.fallen.entry(self.actor.id).or_default(),
+                mission.combat.off_list.entry(self.actor.id).or_default(),
                 false,
             );
         }

@@ -29,7 +29,7 @@ impl Player {
         self.actor.action_flags = 0x800c04;
         let source = m
             .combat
-            .object(self.actor.damage.owner)
+            .damage_owner(self.actor.damage.owner)
             .copied()
             .ok_or("Missing Kurenai uppercut owner")?;
         let delta = self.actor.stage_position - source.position;
@@ -211,7 +211,7 @@ impl Player {
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         self.upper_init(m);
-        let source = m.combat.object(self.actor.damage.owner).copied();
+        let source = m.combat.damage_owner(self.actor.damage.owner).copied();
         self.combo_count(source.as_ref());
         let pos = if pull {
             let source = source.ok_or("Missing Kurenai pull owner")?;

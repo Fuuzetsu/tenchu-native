@@ -16,7 +16,7 @@ impl Player {
         self.model.hold(true);
         c.status_delay = 0;
         c.damage.owner = if rice { None } else { c.poison_owner };
-        let owner = m.combat.object(c.damage.owner).copied();
+        let owner = m.combat.damage_owner(c.damage.owner).copied();
         let dead = m.lose_life(c, if rice { 5.0 } else { 3.0 }, owner.as_ref(), 0x30, timer);
         if c.control_type == 0 {
             m.player_life.status = (m.player_life.status & !0x10) | 0x20;

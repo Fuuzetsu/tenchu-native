@@ -83,7 +83,7 @@ impl Player {
         } else {
             self.actor.damage.owner
         };
-        let source = m.combat.object(id).copied();
+        let source = m.combat.damage_owner(id).copied();
         self.actor.step = if ceiling || (spin && self.actor.action_flags & 4 == 0) {
             1
         } else {

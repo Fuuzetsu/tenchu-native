@@ -357,7 +357,7 @@ impl Mission {
         }
         c.action_flags2 |= 8;
         if c.control_type == 0
-            && let Some(owner) = self.combat.object(d.owner)
+            && let Some(owner) = self.combat.damage_owner(d.owner)
             && (1000..10000).contains(&owner.category)
         {
             self.hit_events.push(HitEvent::LifeGauge {

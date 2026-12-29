@@ -39,7 +39,9 @@ pub struct Combat {
     pub breakables: Vec<Opponent>,
     pub spikes: Vec<Opponent>,
     pub corpses: Registry<64>,
-    pub(crate) fallen: BTreeMap<usize, Opponent>,
+    // Removing a hit-list node doesn't invalidate pointers from projectiles or poison.
+    #[serde(rename = "fallen")]
+    pub(crate) off_list: BTreeMap<usize, Opponent>,
     range: [f32; 2],
 }
 
@@ -54,7 +56,7 @@ impl Default for Combat {
             breakables: Vec::new(),
             spikes: Vec::new(),
             corpses: Default::default(),
-            fallen: BTreeMap::new(),
+            off_list: BTreeMap::new(),
             range: [300.0, 200.0],
         }
     }
@@ -134,7 +136,18 @@ impl Combat {
     }
 
     pub(crate) fn partner(&self, id: usize) -> Option<&Opponent> {
-        self.object(Some(id)).or_else(|| self.fallen.get(&id))
+        self.object(Some(id)).or_else(|| self.corpse(id))
+    }
+
+    pub(crate) fn corpse(&self, id: usize) -> Option<&Opponent> {
+        // Only dead enemies continue publishing poses outside the hit list.
+        self.poses.get(&id)?;
+        self.off_list.get(&id)
+    }
+
+    pub(crate) fn damage_owner(&self, id: Option<usize>) -> Option<&Opponent> {
+        let id = id?;
+        self.object(Some(id)).or_else(|| self.off_list.get(&id))
     }
 
     pub fn object(&self, id: Option<usize>) -> Option<&Opponent> {
@@ -149,8 +162,8 @@ impl Combat {
     }
 
     pub(crate) fn partner_mut(&mut self, id: usize) -> Option<&mut Opponent> {
-        if self.fallen.contains_key(&id) {
-            self.fallen.get_mut(&id)
+        if self.corpse(id).is_some() {
+            self.off_list.get_mut(&id)
         } else {
             self.object_mut(Some(id))
         }

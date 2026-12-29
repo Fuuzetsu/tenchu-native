@@ -14,7 +14,7 @@ impl Player {
             return false;
         }
         let corpse = m.combat.corpses.ids().find(|id| {
-            let (Some(body), Some(pose)) = (m.combat.fallen.get(id), m.combat.poses.get(id)) else {
+            let (Some(body), Some(pose)) = (m.combat.corpse(*id), m.combat.poses.get(id)) else {
                 return false;
             };
             // A prior player can have claimed it this field. The corpse
@@ -61,7 +61,7 @@ impl Player {
         if self.actor.step == 0 {
             self.actor.think(6);
             self.actor.action_flags = 0x40000000;
-            if m.combat.fallen.get(&id).is_none_or(|t| t.step == 0) {
+            if m.combat.corpse(id).is_none_or(|t| t.step == 0) {
                 return Ok(());
             }
             m.hit_events.push(self.actor.sound_event(0x53));
@@ -103,7 +103,7 @@ impl Player {
                 self.actor.step = 5;
             }
             5 => {
-                if m.combat.fallen.get(&id).is_none_or(|t| t.action != 0x41) {
+                if m.combat.corpse(id).is_none_or(|t| t.action != 0x41) {
                     self.actor.step = 7;
                 } else if self.input.level == 0 {
                     self.actor.step = 3;

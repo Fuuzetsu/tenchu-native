@@ -59,7 +59,7 @@ impl Player {
                 let c = &self.actor;
                 let owner = m
                     .combat
-                    .object(c.damage.owner)
+                    .damage_owner(c.damage.owner)
                     .ok_or("Missing Kurenai heat source")?;
                 let (motion, bone) = if c.flags & 0x40000000 == 0 {
                     (36, 9)

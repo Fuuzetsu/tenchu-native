@@ -1435,6 +1435,85 @@ fn kurenai_disc_guards_and_rice() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_hits_after_shooter_leaves() {
+    use std::f32::consts::PI;
+    use tenchu_kurenai::{input::Port, mission::HitEvent, player::Control};
+
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
+    // A dart from behind and a frontal gunshot. Both land after the
+    // shooter has left the attack list and the retirement task can finish.
+    for (selector, action, shot, hit, yaw, clip, hp) in [
+        (37, 0x34, 58, 75, 0., 33, 93.),
+        (4, 0x35, 62, 81, PI, 31, 96.5),
+    ] {
+        stage.start.yaw = yaw;
+        for remove in [false, true] {
+            let (mut p, mut m, mut roster) =
+                attacking_guard(&assets, &stage, &mut data, selector, action, 500.);
+            let mut projectile = None;
+            for t in 0..=hit + 42 {
+                m.hit_events.clear();
+                m.combat.contacts(0);
+                p.tick(
+                    &data,
+                    &stage,
+                    &Port::default(),
+                    Control::default(),
+                    &mut m,
+                    &mut || 0,
+                )
+                .unwrap();
+                roster.apply_responses(&data, &mut m, 0).unwrap();
+                if t == shot {
+                    projectile = Some(roster.get(1).unwrap().unit.item.held.unwrap());
+                } else if t == shot + 1 {
+                    if remove {
+                        roster.kill_enemy(1);
+                    } else {
+                        roster.get_mut(1).unwrap().state.sleep = true;
+                    }
+                }
+                if roster.get(1).is_some() {
+                    roster
+                        .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                        .unwrap();
+                }
+                m.tick_items_with_roster(&stage, &data, &mut p, Some(&mut roster), &mut || 0)
+                    .unwrap();
+                if t == hit {
+                    assert_eq!(roster.get(1).is_none(), remove);
+                    assert!(m.combat.object(Some(0x101)).is_none());
+                    assert!(!m.combat.poses.contains_key(&0x101));
+                    assert_eq!(p.actor.damage.source, projectile);
+                    assert_eq!(p.actor.damage.owner, Some(0x101));
+                    assert_eq!(
+                        (p.actor.action, p.actor.motion, p.actor.life),
+                        (0x24, clip, hp)
+                    );
+                    assert!(
+                        m.hit_events
+                            .iter()
+                            .any(|e| matches!(e, HitEvent::LifeGauge { actor: 0x101, .. }))
+                    );
+                }
+            }
+            assert_eq!((p.actor.action, p.actor.life), (1, hp));
+            if !remove {
+                roster.get_mut(1).unwrap().state.sleep = false;
+                roster
+                    .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                    .unwrap();
+                assert!(m.combat.target(Some(0x101)).is_some());
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_guard_shots() {
     use tenchu_kurenai::{input::Port, player::Control};
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();

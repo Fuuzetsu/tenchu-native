@@ -169,7 +169,7 @@ impl Mission {
                         if stealth
                             && self
                                 .combat
-                                .object(source.owner)
+                                .damage_owner(source.owner)
                                 .is_some_and(|owner| owner.human() && owner.abilities & 0x8000 != 0)
                             && source.position.y - c.stage_position.y < 0.8 * c.height
                         {

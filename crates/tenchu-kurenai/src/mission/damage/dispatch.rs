@@ -109,7 +109,7 @@ impl Mission {
             0x45
         };
         let owner = if response == 13 {
-            self.combat.object(c.damage.owner).unwrap_or(source)
+            self.combat.damage_owner(c.damage.owner).unwrap_or(source)
         } else {
             source
         };

@@ -27,7 +27,7 @@ impl Character {
             return;
         }
         self.action_flags2 &= !0x1000;
-        combat.fallen.remove(&self.id);
+        combat.off_list.remove(&self.id);
         let entry = Opponent {
             id: self.id,
             ..Default::default()
@@ -46,10 +46,18 @@ impl Character {
         }
         self.action_flags2 |= 0x1000;
         combat.poses.remove(&self.id);
-        if player {
-            combat.players[0] = None;
-        } else if let Some(i) = combat.targets.iter().position(|t| t.id == self.id) {
-            combat.targets.remove(i);
+        let removed = if player {
+            combat.players[0].take()
+        } else {
+            combat
+                .targets
+                .iter()
+                .position(|t| t.id == self.id)
+                .map(|i| combat.targets.remove(i))
+        };
+        if let Some(mut owner) = removed {
+            self.write_contact(&mut owner, player);
+            combat.off_list.insert(self.id, owner);
         }
     }
 
@@ -66,7 +74,7 @@ impl Character {
 
     pub fn update_contact(&self, combat: &mut Combat, player: bool) {
         if self.action_flags2 & 0x1000 != 0 {
-            if let Some(object) = combat.fallen.get_mut(&self.id) {
+            if let Some(object) = combat.off_list.get_mut(&self.id) {
                 self.write_contact(object, player);
             }
             return;

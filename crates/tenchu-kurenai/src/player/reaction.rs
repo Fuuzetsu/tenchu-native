@@ -149,7 +149,7 @@ impl Player {
             }
             self.model.set_slow_frames(4);
         }
-        if let Some(owner) = m.combat.object(source)
+        if let Some(owner) = m.combat.damage_owner(source)
             && matches!(owner.category,1..10|1000..10000)
         {
             if owner.id == self.actor.id {
@@ -172,7 +172,7 @@ impl Player {
         let position = self.model.bone_position(bone);
         let yaw = m
             .combat
-            .object(c.damage.owner)
+            .damage_owner(c.damage.owner)
             .map_or(c.rotation.y, |o| wrap(PI + o.yaw));
         let sampled = flags & 0x2000 == 0 || flags & 0x400000 != 0;
         let mut effect = |id| {
@@ -290,7 +290,7 @@ impl Player {
         } else {
             let owner = m
                 .combat
-                .object(c.damage.owner)
+                .damage_owner(c.damage.owner)
                 .ok_or("Missing Kurenai damage owner")?;
             let (motion, bone, speed) = if c.flags & 0x40000000 == 0 {
                 (33, 9, 9.0)

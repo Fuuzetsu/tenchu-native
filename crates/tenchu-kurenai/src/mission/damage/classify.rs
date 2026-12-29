@@ -214,7 +214,7 @@ impl Mission {
         let human = source.human();
         let human_owner = self
             .combat
-            .object(source.owner)
+            .damage_owner(source.owner)
             .is_some_and(Opponent::human);
         match kind {
             0x240 | 0x280 if human && (victim == Player || kind == 0x240) => {

@@ -81,7 +81,7 @@ impl<S: ReadAt> Assets<S> {
         Ok(models)
     }
 
-    fn combo(&self, address: usize, count: usize) -> Result<Vec<ComboMotion>> {
+    pub(super) fn combo(&self, address: usize, count: usize) -> Result<Vec<ComboMotion>> {
         self.table(address, count * 8)?
             .chunks_exact(8)
             .map(|row| {

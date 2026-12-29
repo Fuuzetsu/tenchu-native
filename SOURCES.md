@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai enemy combo decisions and motion branches (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/` files
+`enemy_{combo,combo_data,combo_chains,hit_branch,think_combo,think_actions,think_dispatch,decision_data}.c`,
+`em{04,06,09,14}_combo.c`, `bs08_combo.c`, `player_{combo_parameters,combo_main,attack_search,dash_attack}.c`,
+`attack_target_checks.c`, `effect_lifetime.c` and `include/enemy_character.h`.
+Match definitions to the action symbols and read g_Em*_Combo_F motion
+tables and the Bs08 chain from SLPS-25384. Reuse the fixed-fall combo
+routine. Keep the enemy-only target, contact delay, variant, repeated
+input, hit and guard branches, shared patrol words and cancel windows.
+Custom boss and friend decision callbacks remain separate work.
+
 ## Kurenai combat movement and attack selection (2026-12-29)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_think_kill.c`,

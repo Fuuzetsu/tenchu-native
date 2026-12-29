@@ -153,6 +153,16 @@ impl Enemy {
             0x19 => a.fall(data, m)?,
             0x1a => a.hanging(data, stage)?,
             0x1b => a.drop_ledge(data, m)?,
+            0x33 if !data.character(&a.actor).enemy_chains[0].is_empty() => {
+                a.combo(data, control, &m.combat)?
+            }
+            0x34 if a.actor.definition == 35 => a.combo(data, control, &m.combat)?,
+            0x35 if matches!(a.actor.definition, 15 | 19 | 29 | 30 | 55 | 56) => {
+                a.combo(data, control, &m.combat)?
+            }
+            0x34 if matches!(a.actor.definition,3..=6|8|10..=15|19|22..=31|34|55..=57) => {
+                a.melee(data, control, &m.combat)?
+            }
             0x32 if a.actor.definition != 6 => a.jump_attack(data)?,
             0x35 if a.actor.definition == 6 => a.jump(data, m, timer)?,
             0x37 if matches!(a.actor.definition, 8 | 22..=27) => a.jump(data, m, timer)?,

@@ -86,8 +86,44 @@ impl Player {
         self.attack.combo.cancel = cancel;
     }
 
+    fn enemy_branch(&mut self, end: f32) {
+        let c = &self.actor;
+        let combo = &mut self.attack.combo;
+        let i = combo.current;
+        let pressed = self.input.buttons.pressed & SQUARE != 0;
+        let back = self.input.buttons.held & 0x4000 != 0;
+        let next = match (c.definition, c.action, i) {
+            (30 | 56, 0x35, 0) => 1,
+            (30 | 56, 0x35, _) => return,
+            _ if !pressed => return,
+            (_, _, 0) => 1,
+            (17 | 18 | 21 | 36, _, _) | (35, 0x34, _) => return,
+            (24 | 27 | 30 | 56, _, 1) if back => 3,
+            (27, _, 3) if self.model.frame > 0.3 * end => {
+                combo.cancel = Cancel::Action(0x34);
+                return;
+            }
+            (35, _, 1) if !back => {
+                combo.cancel = Cancel::Action(0x37);
+                return;
+            }
+            (_, _, 1) => 2,
+            (10 | 31 | 35 | 57, _, 2) => 3,
+            _ => return,
+        };
+        combo.variant = if c.definition == 10 && next == 3 {
+            2
+        } else {
+            next
+        };
+        combo.cancel = Cancel::Chain(next);
+        self.actor.flags |= 0x20000;
+    }
+
     fn combo_motion(&self, data: &Resources) -> ComboMotion {
-        let table = if self.attack.combo.lance {
+        let table = if self.actor.selector.is_some() {
+            &data.character(&self.actor).enemy_chains[usize::from(self.actor.action == 0x34)]
+        } else if self.attack.combo.lance {
             &data.definition.lance
         } else {
             &data.definition.combo
@@ -97,7 +133,7 @@ impl Player {
 
     fn combo_start(&mut self, data: &Resources, control: Control) -> Result<()> {
         let lance = matches!(self.weapons.primary.kind, 19 | 25);
-        let current = if !lance && self.attack_branch(control) {
+        let current = if self.actor.selector.is_none() && !lance && self.attack_branch(control) {
             data.definition.combo.len() - 1
         } else {
             0
@@ -123,11 +159,12 @@ impl Player {
     }
 
     fn combo_window(&mut self, data: &Resources, control: Control) -> Result<bool> {
-        self.combo_branch(
-            data.definition.hero,
-            control,
-            f32::from(data.resolve(self.selected_motion)?.end),
-        );
+        let end = f32::from(data.resolve(self.selected_motion)?.end);
+        if self.actor.selector.is_some() {
+            self.enemy_branch(end);
+        } else {
+            self.combo_branch(data.definition.hero, control, end);
+        }
         if self.actor.action_flags & 4 == 0 && self.model.index >= self.combo_motion(data).cancel {
             self.actor.flags &= !0x20000;
             match self.attack.combo.cancel {
@@ -146,7 +183,7 @@ impl Player {
                 }
                 Cancel::None => (),
                 Cancel::Action(action) => {
-                    if data.definition.actions[action] {
+                    if data.character(&self.actor).actions[action] {
                         self.actor.change_action(action as i32);
                     }
                     return Ok(true);

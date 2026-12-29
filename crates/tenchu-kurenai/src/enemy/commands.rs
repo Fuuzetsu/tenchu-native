@@ -124,6 +124,9 @@ impl Enemy {
             4 | 13 => {
                 s.behavior_time = 0;
                 c.behavior_step = 0;
+                if c.think == 4 {
+                    self.combo_think(m, timer);
+                }
             }
             11 => c.behavior_step = 10,
             _ => (),

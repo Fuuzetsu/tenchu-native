@@ -6,6 +6,14 @@ impl Player {
     pub(super) fn attack_search(&mut self, combat: &Combat) {
         self.attack.target = None;
         let c = &self.actor;
+        if c.control_type != 0 {
+            if let Some(t) = combat.object(c.target) {
+                self.attack.target = Some(t.id);
+                let d = t.position - c.position;
+                self.attack.angle = between(d.x, d.z, c.rotation.y);
+            }
+            return;
+        }
         let radius = 240.0 + c.radius;
         let mut nearest = 0.0;
         for target in &combat.targets {
@@ -33,6 +41,20 @@ impl Player {
     }
 
     pub(super) fn retarget(&mut self, combat: &Combat) {
+        let c = &self.actor;
+        if c.control_type != 0 {
+            if (matches!(c.motion, 0x65..=0x68) || c.strike.hit_object.is_some())
+                && let Some(t) = combat.object(c.target)
+            {
+                let d = t.position - c.position;
+                let angle = between(d.x, d.z, c.rotation.y);
+                if t.life >= 1. && angle.abs() <= 0.75 * PI {
+                    self.attack.target = Some(t.id);
+                    self.attack.angle = angle;
+                }
+            }
+            return;
+        }
         if self.actor.action_flags & 0x10 == 0 {
             return;
         }

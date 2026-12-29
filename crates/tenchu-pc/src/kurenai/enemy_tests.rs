@@ -1060,3 +1060,98 @@ fn kurenai_disc_guard_tactics() {
         assert_eq!((e.state.buttons, e.unit.actor.action), (buttons, action));
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_guard_combos() {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    for (id, action) in [
+        (15, 0x33),
+        (17, 0x33),
+        (18, 0x33),
+        (22, 0x33),
+        (23, 0x33),
+        (24, 0x33),
+        (25, 0x33),
+        (26, 0x33),
+        (27, 0x33),
+        (28, 0x33),
+        (29, 0x33),
+        (30, 0x33),
+        (30, 0x35),
+        (31, 0x33),
+        (35, 0x33),
+        (35, 0x34),
+    ] {
+        let mut p = Player::new(&data, stage.start).unwrap();
+        let mut m = Mission::new(0, 1);
+        m.register_player(&mut p.actor);
+        let mut layout = assets.enemy_layout(0, 0).unwrap();
+        layout.initial = 2;
+        let row = &mut layout.placements[1];
+        row.position = (p.actor.position + glam::Vec3::Z * 250.).extend(1.).into();
+        row.selector = id;
+        row.guard_mode = id + 2;
+        row.yaw_degrees = 0;
+        data.load_enemies(&assets, &layout).unwrap();
+        let mut roster = Roster::make(layout, &mut m, &mut || 0).unwrap();
+        for _ in 0..2 {
+            roster
+                .initialize(&data, &stage, &mut m, |_| true, &mut || 0)
+                .unwrap();
+        }
+        let e = roster.get_mut(1).unwrap();
+        e.unit.actor.flags |= 0x80008000;
+        e.unit.actor.behavior_state = 17;
+        e.unit.actor.change_action(action);
+        let mut sequence = vec![];
+        let mut previous = 0;
+        for tick in 1..=400 {
+            if id == 24 && matches!(tick, 10 | 11) {
+                let guard = m.combat.targets.iter_mut().find(|o| o.id == 0x101).unwrap();
+                guard.strike.hit_object = (tick == 10).then_some(p.actor.id);
+                m.combat.players[0].as_mut().unwrap().action_flags = 0x400;
+            }
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            let e = roster.get(1).unwrap();
+            let c = &e.unit.actor;
+            if id == 24 && matches!(tick, 10 | 11) {
+                assert_eq!(e.state.investigation_frames, if tick == 10 { 0 } else { 3 });
+            }
+            if c.motion != previous {
+                sequence.push((tick, c.motion));
+                previous = c.motion;
+            }
+            if c.action != action {
+                break;
+            }
+        }
+        let c = &roster.get(1).unwrap().unit.actor;
+        assert_eq!(c.action, if id == 27 { 0x34 } else { 1 }, "guard {id}");
+        let expected: &[i32] = match (id, action) {
+            (17 | 18, _) | (30, 0x35) => &[84, 85, 0],
+            (24, _) => &[84, 85, 89, 0],
+            (27, _) => &[84, 85, 89],
+            (30, _) => &[84, 85, 87, 0],
+            (31, _) => &[84, 85, 86, 87, 0],
+            (35, 0x33) => &[84, 85, 93, 92, 0],
+            (35, _) => &[93, 92, 0],
+            _ => &[84, 85, 86, 0],
+        };
+        assert!(
+            sequence
+                .iter()
+                .map(|&(_, motion)| motion)
+                .eq(expected.iter().copied()),
+            "guard {id} {sequence:?}"
+        );
+        if id == 24 {
+            assert_eq!(sequence, [(1, 84), (30, 85), (68, 89), (161, 0)]);
+        }
+    }
+}

@@ -47,6 +47,7 @@ pub struct Definition {
     pub attack_actions: Option<[i8; 18]>,
     pub ranges: [f32; 3],
     pub kill_range: f32,
+    pub enemy_chains: [Vec<super::player::ComboMotion>; 2],
 }
 
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
@@ -118,6 +119,32 @@ impl<S: ReadAt> Assets<S> {
         self.attack_weights(self.pointer(0x34b630 + usize::from(mode) * 4)?)
     }
 
+    fn enemy_chains(&self, id: u16) -> Result<[Vec<super::player::ComboMotion>; 2]> {
+        let first = match id {
+            3 | 15 | 19 => self.combo(0x34d360, 3)?,
+            10 => self.combo(0x370120, 4)?,
+            17 | 21 | 36 => self.combo(0x34d380, 2)?,
+            18 => self.combo(0x376b60, 2)?,
+            22 => self.combo(0x378050, 3)?,
+            23 | 26 => self.combo(0x378070, 3)?,
+            24 => self.combo(0x350fa0, 4)?,
+            25 => self.combo(0x379600, 3)?,
+            27 => self.combo(0x379ef0, 4)?,
+            28 => self.combo(0x3d38e0, 3)?,
+            29 | 55 => self.combo(0x3d22a0, 3)?,
+            30 | 56 => self.combo(0x3d2280, 4)?,
+            31 | 57 => self.combo(0x3d0aa0, 4)?,
+            35 => self.combo(0x37b200, 4)?,
+            _ => Vec::new(),
+        };
+        let second = if id == 35 {
+            self.combo(0x37b220, 2)?
+        } else {
+            Vec::new()
+        };
+        Ok([first, second])
+    }
+
     pub fn character(&self, selector: u16) -> Result<Definition> {
         if selector >= SELECTORS {
             return Err(format!("Invalid Kurenai character selector {selector}"));
@@ -134,6 +161,7 @@ impl<S: ReadAt> Assets<S> {
         let secret = self.table(0x34caa0 + usize::from(id) * 4, 4)?;
         Ok(Definition {
             id,
+            enemy_chains: self.enemy_chains(id)?,
             palette: data[8] as i8,
             secret: super::items::Stack {
                 item: crate::i16_le(secret, 0)?,

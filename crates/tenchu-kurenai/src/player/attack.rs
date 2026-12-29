@@ -8,6 +8,7 @@ use std::f32::consts::FRAC_PI_2;
 use tenchu_assets::{Result, kurenai::player::Hero};
 
 mod combo;
+mod decision;
 mod special;
 mod target;
 

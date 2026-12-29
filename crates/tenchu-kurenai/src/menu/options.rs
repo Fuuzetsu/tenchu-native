@@ -149,6 +149,7 @@ impl Options {
                 } else {
                     &mut s.effects_volume
                 };
+                let old = *volume;
                 if held & LEFT != 0 {
                     *volume = volume.saturating_sub(1);
                 }
@@ -158,6 +159,9 @@ impl Options {
                 if self.sub == 1 && held & (LEFT | RIGHT) != 0 && self.preview_delay == 0 {
                     self.preview_delay = 19;
                     tick.events.push(Event::Sound(30, 3));
+                }
+                if *volume != old {
+                    tick.events.push(Event::SetSoundOption);
                 }
             }
             (Page::Sound, 2) => {
@@ -169,6 +173,7 @@ impl Options {
                 s.music_volume = 100;
                 s.effects_volume = 100;
                 s.surround = false;
+                tick.events.push(Event::SetSoundOption);
             }
             (Page::Display, 0) => {
                 tick.save.settings.subtitles = toggle(tick, tick.save.settings.subtitles, false)
@@ -251,12 +256,10 @@ impl Options {
         }
     }
 
-    pub(super) fn tick(&mut self, tick: &mut Tick) -> Option<Outcome> {
-        let outcome = self.advance(tick);
+    pub(super) fn animate(&mut self, tick: &mut Tick) {
         if let Some(petals) = &mut self.petals {
             petals.tick(tick, option_view(), glam::Vec3::ZERO);
         }
-        outcome
     }
 
     pub(super) fn preview(&self) -> Option<Preview<'_>> {
@@ -271,7 +274,7 @@ impl Options {
         })
     }
 
-    fn advance(&mut self, tick: &mut Tick) -> Option<Outcome> {
+    pub(super) fn tick(&mut self, tick: &mut Tick) -> Option<Outcome> {
         if let Some(card) = &mut self.card {
             if card.tick(tick) {
                 self.card = None;
@@ -282,7 +285,10 @@ impl Options {
         self.preview_delay = self.preview_delay.saturating_sub(1);
         let mut outcome = None;
         match self.state {
-            State::Load => self.state = State::Start,
+            State::Load => {
+                tick.events.push(Event::SetSoundOption);
+                self.state = State::Start;
+            }
             State::Start => {
                 tick.events.push(Event::Music {
                     id: 7,
@@ -312,6 +318,7 @@ impl Options {
                     tick.sound(22);
                     if self.state == State::Confirm {
                         tick.save.settings.restore_defaults();
+                        tick.events.push(Event::SetSoundOption);
                         self.timer = 119;
                         self.state = State::Defaults;
                     } else {
@@ -384,6 +391,7 @@ impl Options {
                     });
                 } else if self.timer < -3 {
                     self.completion = tick.save.game.completion(tick.tables);
+                    tick.events.push(Event::SetSoundOption);
                     self.timer = 0;
                     self.state = State::ShowPage;
                 }

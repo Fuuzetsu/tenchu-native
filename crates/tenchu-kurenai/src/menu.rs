@@ -46,6 +46,8 @@ pub enum Event {
     Sound(u16, u8),
     Vibration(i16, i16, i32),
     MaxMusicVolume,
+    AutoSound(u16),
+    SetSoundOption,
 }
 
 pub struct Tick<'a> {
@@ -328,11 +330,31 @@ impl Menu {
         tick: &mut Tick,
         second: Option<&Port>,
     ) -> Result<Option<Action>> {
+        self.tick_with_tasks(tick, second, |_| Ok(()))
+    }
+
+    pub(crate) fn tick_with_tasks(
+        &mut self,
+        tick: &mut Tick,
+        second: Option<&Port>,
+        issue: impl FnOnce(&mut Tick) -> Result<()>,
+    ) -> Result<Option<Action>> {
         tick.events.clear();
         if tick.art.screen != self.screen() {
             return Err("Missing Kurenai selector art".into());
         }
-        let action = self.advance(tick, second)?;
+        let mut draw_items = false;
+        let action = self.advance(tick, second, &mut draw_items)?;
+        // K2SE_VoiceOn_Vol rolls pitch at submission. Item strips,
+        // option petals and modelListDisplay use the same random stream.
+        issue(tick)?;
+        match &mut self.state {
+            State::Items(page, _) if draw_items => {
+                page.animate(&tick.tables.item_menu, tick.random, &mut tick.timer)
+            }
+            State::Options(page, _) => page.animate(tick),
+            _ => {}
+        }
         tick.random.weapon_highlights(tick.timer);
         if let State::Players(page) = &mut self.state {
             page.display(tick);
@@ -340,7 +362,12 @@ impl Menu {
         Ok(action)
     }
 
-    fn advance(&mut self, tick: &mut Tick, second: Option<&Port>) -> Result<Option<Action>> {
+    fn advance(
+        &mut self,
+        tick: &mut Tick,
+        second: Option<&Port>,
+        draw_items: &mut bool,
+    ) -> Result<Option<Action>> {
         match &mut self.state {
             State::Card(card, fade, resume) => {
                 if resume.is_some() {
@@ -350,6 +377,7 @@ impl Menu {
                     if let Some(previous) = resume.take() {
                         self.state = *previous;
                     } else {
+                        tick.events.push(Event::SetSoundOption);
                         *self = Self::title(false);
                     }
                 }
@@ -484,15 +512,16 @@ impl Menu {
                                 != 0
                     })
                     .unwrap_or(tick.port);
-                let choice = page.tick(
+                let (choice, draw) = page.advance(
                     &tick.tables.item_menu,
                     input,
                     tick.flags,
                     tick.random,
                     &mut tick.timer,
                 )?;
+                *draw_items = draw;
                 tick.events
-                    .extend(page.sounds.iter().map(|&id| Event::Sound(id.into(), 0)));
+                    .extend(page.sounds.iter().map(|&id| Event::AutoSound(id.into())));
                 match choice {
                     Some(ItemChoice::MissionSelect) => {
                         if let Some(bag) = lead.take() {

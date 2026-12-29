@@ -141,7 +141,7 @@ impl Players {
                         .unwrap()
                         .switch(self.models.as_ref().unwrap()[idx].model.position);
                     self.select(g, idx, [9, 5][idx], true);
-                    tick.events.push(Event::Sound(15, 0));
+                    tick.events.push(Event::AutoSound(15));
                     self.step = 99;
                 } else if pressed & CIRCLE != 0 {
                     tick.sound(22);

@@ -270,6 +270,21 @@ impl ItemSelect {
         random: &mut Random,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<Option<ItemChoice>> {
+        let (choice, draw) = self.advance(menu, port, flags, random, timer)?;
+        if draw {
+            self.animate(menu, random, timer);
+        }
+        Ok(choice)
+    }
+
+    pub(crate) fn advance(
+        &mut self,
+        menu: &ItemMenu,
+        port: &Port,
+        flags: &mut u32,
+        random: &mut Random,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<(Option<ItemChoice>, bool)> {
         self.sounds.clear();
         self.ticks = self.ticks.wrapping_add(1);
         self.commands(menu, flags)?;
@@ -315,40 +330,46 @@ impl ItemSelect {
                 }
             }
             202 => self.step = 203,
-            _ => return Ok(Some(self.choice)),
-        }
-        if draw {
-            for alpha in &mut self.title_alpha {
-                *alpha = random.integer(24, timer()) as u8 + 56;
-            }
-            self.frame = Some(Frame {
-                strips: self.strips,
-                angle: self.cursor_angle,
-                pulse: self.pulse,
-                cursor: self.previous_item,
-                wave: self.wave,
-            });
-            if self.item != 0
-                && menu.status[self.loadout.hero as usize][self.cursor] == 1
-                && self.unlocked[self.cursor]
-            {
-                self.previous_item = self.item;
-            }
-            for angle in &mut self.wave {
-                *angle = wrap(PI / 90. + *angle);
-            }
-            self.pulse = self.pulse.saturating_sub(1);
-            self.cursor_angle = wrap(self.cursor_angle + PI * (8. / 180.));
-            for strip in &mut self.strips {
-                strip.tick(self.ticks & 1 != 0, random, timer);
-            }
-            if self.error_ticks == 0 {
-                self.error = None;
-            } else {
-                self.error_ticks -= 1;
-            }
+            _ => return Ok((Some(self.choice), false)),
         }
         self.fade.tick(false);
-        Ok(None)
+        Ok((None, draw))
+    }
+
+    pub(crate) fn animate(
+        &mut self,
+        menu: &ItemMenu,
+        random: &mut Random,
+        timer: &mut impl FnMut() -> u16,
+    ) {
+        for alpha in &mut self.title_alpha {
+            *alpha = random.integer(24, timer()) as u8 + 56;
+        }
+        self.frame = Some(Frame {
+            strips: self.strips,
+            angle: self.cursor_angle,
+            pulse: self.pulse,
+            cursor: self.previous_item,
+            wave: self.wave,
+        });
+        if self.item != 0
+            && menu.status[self.loadout.hero as usize][self.cursor] == 1
+            && self.unlocked[self.cursor]
+        {
+            self.previous_item = self.item;
+        }
+        for angle in &mut self.wave {
+            *angle = wrap(PI / 90. + *angle);
+        }
+        self.pulse = self.pulse.saturating_sub(1);
+        self.cursor_angle = wrap(self.cursor_angle + PI * (8. / 180.));
+        for strip in &mut self.strips {
+            strip.tick(self.ticks & 1 != 0, random, timer);
+        }
+        if self.error_ticks == 0 {
+            self.error = None;
+        } else {
+            self.error_ticks -= 1;
+        }
     }
 }

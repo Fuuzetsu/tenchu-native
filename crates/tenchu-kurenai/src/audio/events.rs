@@ -77,11 +77,9 @@ impl From<menu::Event> for Event {
         } else if let Menu::StopVoice = request {
             Self::StopVoice(1)
         } else if let Menu::Sound(id, voice) = request {
-            if voice == 0 {
-                Self::Sound(id)
-            } else {
-                Self::Voice(id, voice)
-            }
+            Self::Voice(id, voice)
+        } else if let Menu::AutoSound(id) = request {
+            Self::Sound(id)
         } else {
             Self::None
         }
@@ -151,6 +149,32 @@ impl Audio {
     pub fn position(&mut self, id: u16, point: Vec3) {
         self.spatial
             .request(&mut self.effects, id, point, None, false);
+    }
+
+    /// Issue menu cues before later tasks sample the same random stream.
+    pub fn tick_menu(
+        &mut self,
+        assets: &Assets<impl ReadAt>,
+        menu: &mut menu::Menu,
+        tick: &mut menu::Tick,
+        second: Option<&crate::input::Port>,
+    ) -> Result<Option<menu::Action>> {
+        menu.tick_with_tasks(tick, second, |tick| {
+            let settings = &tick.save.settings;
+            self.surround = settings.surround;
+            for &event in tick.events.iter() {
+                if event == menu::Event::SetSoundOption {
+                    self.configure(
+                        settings.effects_volume,
+                        settings.music_volume,
+                        settings.surround,
+                    );
+                } else {
+                    self.event(assets, event, tick.random, tick.timer)?;
+                }
+            }
+            Ok(())
+        })
     }
 
     /// Run gameplay with the sound tasks in the retail dispatch order.

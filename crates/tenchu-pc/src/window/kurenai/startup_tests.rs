@@ -34,6 +34,93 @@ fn advance(game: &mut Campaign, ticks: usize, pressed: u16, messages: &[usize]) 
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_option_preview_and_item_pitch_precede_display_tasks() -> Result<()> {
+    use crate::rewind::Recorder;
+    use tenchu_kurenai::{
+        audio::Event::{Sound, Voice},
+        input::{DOWN, LEFT, RIGHT, START},
+    };
+    // Compare one live menu field against just the JP command sequence,
+    // beginning at the same timer, RNG seed and music playhead.
+    fn compare(
+        c: &mut Campaign,
+        port: Port,
+        cues: &[audio::Event],
+        effects_volume: Option<u8>,
+    ) -> Result<()> {
+        let mut record = Recorder::default();
+        c.audio.capture(&mut record)?;
+        let mut direct = Audio::load(&c.assets)?;
+        direct.restore(&c.assets, record.finish()?.decode()?)?;
+        let mut seed = c.random;
+        direct.events(&c.assets, cues.iter().copied(), &mut seed, &mut || 317)?;
+        if let Some(volume) = effects_volume {
+            direct.configure(
+                volume,
+                c.save.settings.music_volume,
+                c.save.settings.surround,
+            );
+        }
+        let actual = c.tick(&mut [port, Port::default()], &mut || 317)?;
+        assert!(
+            actual == direct.tick(&c.assets, false)?,
+            "menu cues {cues:?}"
+        );
+        Ok(())
+    }
+
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Arc::new(Disc::open(crate::source::open_disc(path.as_ref())?)?);
+    let mut c = Campaign::with_disc(Arc::clone(&assets), Storage::volatile(), None, false)?;
+    c.title(true)?;
+    for _ in 0..150 {
+        let mut p = Port::default();
+        p.menu_repeat = START;
+        p.digital.pressed = CIRCLE;
+        c.tick(&mut [p, Port::default()], &mut || 317)?;
+        if c.process.page() == Some(Page::Options) {
+            break;
+        }
+    }
+    assert_eq!(c.process.page(), Some(Page::Options));
+    for _ in 0..120 {
+        c.tick(&mut Default::default(), &mut || 317)?;
+    }
+    let mut ports = [Port::default(), Port::default()];
+    ports[0].digital.pressed = CIRCLE;
+    c.tick(&mut ports, &mut || 317)?;
+    for _ in 0..45 {
+        c.tick(&mut Default::default(), &mut || 317)?;
+    }
+    let mut p = Port::default();
+    p.menu_repeat = DOWN;
+    p.digital.held = LEFT;
+    compare(&mut c, p, &[Voice(21, 1), Voice(30, 3)], Some(99))?;
+    assert_eq!(c.save.settings.effects_volume, 99);
+    // A surround toggle has two selection cues and no master command.
+    let mut p = Port::default();
+    p.menu_repeat = DOWN;
+    p.digital.pressed = RIGHT;
+    compare(&mut c, p, &[Voice(21, 1), Voice(21, 1)], None)?;
+    assert!(c.audio.surround);
+
+    let mut c = Campaign::with_disc(assets, Storage::volatile(), None, false)?;
+    c.process = Process::Menu(Box::new(Menu::items(Request::default(), &c.save)));
+    c.load_art()?;
+    for _ in 0..64 {
+        c.tick(&mut Default::default(), &mut || 317)?;
+    }
+    // A successful add chooses a free voice before tnTaskItemPause
+    // samples the title color and background strips.
+    let mut p = Port::default();
+    p.digital.pressed = CIRCLE;
+    compare(&mut c, p, &[Sound(30)], None)?;
+    assert_eq!(c.events, [menu::Event::AutoSound(30)]);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_direct_start_keeps_effects_mute() -> Result<()> {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let disc = Arc::new(Disc::open(crate::source::open_disc(path.as_ref())?)?);
@@ -181,8 +268,23 @@ fn kurenai_disc_startup_retry_and_continue() -> Result<()> {
         retry.events,
         [menu::Event::Sound(22, 0), menu::Event::Sound(21, 0)]
     );
+    // The second key-on replaces the first on hardware voice zero.
+    // A fresh IOP field starts at the same 3/16 timer phase.
+    let mut explicit = Audio::load(&assets)?;
+    explicit.events(
+        &assets,
+        [audio::Event::Voice(22, 0), audio::Event::Voice(21, 0)],
+        &mut Random::default(),
+        &mut || 0,
+    )?;
+    explicit.tick(&assets, false)?;
     fs::write(&file, saved.encode()).unwrap();
-    advance(&mut retry, 6, 0, &[6])?;
+    let samples = retry.tick(&mut ports, &mut || 0)?;
+    assert!(samples.iter().any(|s| *s != [0; 2]));
+    assert!(samples == explicit.tick(&assets, false)?);
+    assert!(retry.audio.voice_in_use(0));
+    assert!((1..24).all(|v| !retry.audio.voice_in_use(v)));
+    advance(&mut retry, 5, 0, &[6])?;
     assert_eq!(retry.save, saved);
 
     // Continuing without loading must also protect a slot repaired later.

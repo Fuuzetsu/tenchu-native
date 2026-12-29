@@ -1,5 +1,22 @@
 # Source provenance
 
+## Kurenai explicit menu voices and pitch draw order (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/save/{load_menu,save_menu}.c,
+src/sound/{game_queue,game_voice}.c and src/iop/{timed_play,timed_control}.c.
+Card prompts key voice zero directly. The player switch and inventory
+use GetVoice instead, as in src/menu/{player_select,item_select_main,
+item_select_carry}.c. The original all-off mask covers voices 1 to 23.
+
+src/process/startup.c and src/menu/{option_state,option_pages,option_main,
+option_controls}.c supply SetSoundOption ordering. The preview sound
+precedes the gain command. Surround alone only changes spatial panning.
+The Japanese BIN/SP.BIN gives pitch variations of 20 and 100 for effects
+3 and 30. Issue them before item strip and title animation, the priority
+23000 petal task, and the four modelListDisplay draws from src/menu/
+item_select_{background,title}.c, src/particle/{create_cutscene_simple,
+task_create}.c, src/system/frame.c and src/model/list_display.c.
+
 ## Kurenai image effects and auto tuning (2026-12-30)
 
 Reuse Tenchu Native renderer/post.rs, renderer/post.wgsl and bloom.wgsl.

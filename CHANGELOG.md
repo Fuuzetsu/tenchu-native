@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fixed overlapping Kurenai save and load sounds, option preview
+  volume, and the timing of random changes in menu sound pitch.
+
 - **F1 → Image effects** now works in Kurenai, including bloom,
   contact shading, color controls and sharpening. Co-op views are
   processed independently. Automatic tuning can reduce these effects

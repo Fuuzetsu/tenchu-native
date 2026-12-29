@@ -814,10 +814,10 @@ impl Campaign {
                 }
             }
             Process::Menu(menu) => {
-                let last = &self.save.settings;
-                let volume = (last.effects_volume, last.music_volume, last.surround);
                 let page = menu.screen();
-                let action = menu.tick_with_partner(
+                let action = self.audio.tick_menu(
+                    &self.assets,
+                    menu,
                     &mut Tick {
                         save: &mut self.save,
                         music: self.audio.music_status(),
@@ -839,18 +839,12 @@ impl Campaign {
                 {
                     self.play_movie(part);
                 }
-                let s = &self.save.settings;
-                if volume != (s.effects_volume, s.music_volume, s.surround) {
-                    self.configure_audio();
-                }
                 for event in self.events.iter().copied() {
                     // The options preview calls PadActuateSet2 before the flag is stored.
                     if let menu::Event::Vibration(s, l, n) = event {
                         port.vibration
                             .request(tenchu_kurenai::input::Pulse::Options, s, l, n);
                     }
-                    self.audio
-                        .event(&self.assets, event, &mut self.random, timer)?;
                 }
                 if let Some(action) = action {
                     self.action(action, port.digital.held)?;

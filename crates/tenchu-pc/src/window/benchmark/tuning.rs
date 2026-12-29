@@ -164,6 +164,7 @@ struct Selection {
 pub(super) struct Tuner {
     pub kurenai: bool,
     pub kurenai_post: bool,
+    pub kurenai_relief: bool,
     fps: u16,
     offscreen: bool,
     sample_counts: Vec<u32>,
@@ -181,6 +182,7 @@ impl Tuner {
         Self {
             kurenai: false,
             kurenai_post: false,
+            kurenai_relief: false,
             fps,
             offscreen,
             sample_counts,
@@ -204,6 +206,7 @@ impl Tuner {
                 self.sample_counts.contains(&4),
             ) {
                 (true, true) => &[
+                    Change::SurfaceRelief,
                     Change::Filtering(4),
                     Change::Samples(2),
                     Change::Samples(1),
@@ -211,11 +214,13 @@ impl Tuner {
                     Change::PostProcessing,
                 ],
                 (false, false) => &[
+                    Change::SurfaceRelief,
                     Change::Filtering(4),
                     Change::ContactShading,
                     Change::PostProcessing,
                 ],
                 _ => &[
+                    Change::SurfaceRelief,
                     Change::Filtering(4),
                     Change::Samples(1),
                     Change::ContactShading,
@@ -227,7 +232,8 @@ impl Tuner {
             } else {
                 gpu.len() - 2
             };
-            (&[Change::ActorShadows], &gpu[..end])
+            let start = usize::from(!self.kurenai_relief);
+            (&[Change::ActorShadows], &gpu[start..end])
         } else {
             (CPU, GPU)
         }
@@ -385,6 +391,9 @@ impl Tuner {
         }
         if self.kurenai {
             note.push_str(" Kurenai tests reducing anisotropy, lowering edge anti-aliasing and disabling character shadows.");
+            if self.kurenai_relief {
+                note.push_str(" GPU trials start with surface detail off.");
+            }
             if self.kurenai_post {
                 note.push_str(" GPU trials can also disable contact shading or all image effects.");
             }
@@ -442,6 +451,20 @@ mod tests {
         assert!(!tuner.advance(&mut graphics, &scenes(24., Some(10.), 26.), 4));
         assert_eq!(graphics, ultra());
         assert_eq!(tuner.selected_trial(), 0);
+    }
+
+    #[test]
+    fn kurenai_relief_trial_preserves_samples_and_filtering() {
+        let mut tuner = Tuner::new(60, true, vec![1, 4], false);
+        tuner.kurenai = true;
+        tuner.kurenai_relief = true;
+        let mut graphics = ultra();
+        let mut reduced = graphics.clone();
+        reduced.surface_detail = 0;
+        assert!(tuner.advance(&mut graphics, &scenes(5., Some(20.), 25.), 0));
+        assert_eq!(graphics, reduced);
+        assert!(!tuner.advance(&mut graphics, &scenes(5., Some(10.), 15.), 4));
+        assert!(tuner.passed());
     }
 
     #[test]
@@ -711,6 +734,7 @@ mod tests {
         let trials = report["trials"].as_array().unwrap();
         tuner.kurenai = kurenai;
         tuner.kurenai_post = report["image_effects"].as_bool().unwrap_or(false);
+        tuner.kurenai_relief = report["surface_relief"].as_bool().unwrap_or(false);
         for (index, trial) in trials.iter().enumerate() {
             let first = trial["first_scene"].as_u64().unwrap() as usize;
             let count = trial["scene_count"].as_u64().unwrap() as usize;

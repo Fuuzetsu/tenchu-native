@@ -53,6 +53,7 @@ use tenchu_assets::{ReadAt, Result};
 
 /// Shared magnification functions for WGSL shaders with `image` and
 /// `image_sampler` bindings.
+pub const RELIEF: &str = include_str!("gpu/relief.wgsl");
 pub const MAGNIFY: &str = include_str!("gpu/magnify.wgsl");
 
 const COLOR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;

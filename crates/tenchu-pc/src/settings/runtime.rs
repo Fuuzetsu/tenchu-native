@@ -62,6 +62,12 @@ impl Runtime {
                 Item::Reset => {
                     "Restore preferences for all games, clear rewind history and reset debug tools. Keep campaigns, missions, both heroes’ equipment and any edits to actors. This also resets tools in the session suspended by F7."
                 }
+                Item::SurfaceDetail => {
+                    "Infer fine grain and seams from opaque scenery. Bump shades the surface. Parallax also shifts nearby texture detail with the viewpoint. Requires textures and shading."
+                }
+                Item::SurfaceStrength => {
+                    "Adjust the depth of the surface detail. Zero restores the original texture and shading."
+                }
                 Item::Performance => {
                     "Chart CPU times and, where available, total GPU time for both views. Open F1 to freeze or clear the last 300 frames."
                 }
@@ -976,7 +982,9 @@ impl Runtime {
                 | ActorIdle | AnalogWalking | WalkThreshold | Bleeding | BleedingDetails
                 | BleedChance | BleedSeconds | BleedDamage | BandageLoadout | Bandages
                 | UseBandage | MedicineBleeding | Magnification | Antialiasing | ResetTweaks
-                | GameplayPreset | AssetPack | ReloadAssets => None,
+                | GameplayPreset | AssetPack | ReloadAssets | SurfaceDetail | SurfaceStrength => {
+                    None
+                }
                 _ => Some("This setting is unavailable in Kurenai."),
             };
         }

@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai adds **Surface depth** and **Depth strength** to F1 Graphics.
+  Modern High shades grain and seams. Modern Ultra adds parallax on
+  nearby surfaces. Auto-optimisation can disable the effect.
+
 - Kurenai now checks for a nearby ledge when a grappling pull hits
   a roof. Both heroes can catch the edge when controls are enabled.
 

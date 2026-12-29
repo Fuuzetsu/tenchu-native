@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai surface depth (2026-12-30)
+
+Optional host presentation. Reuse tenchu_assets::relief::mips and
+the Return from Darkness GPU height intersection, with shader parameters
+shared explicitly. Infer height from the active disc or replacement
+texture on eligible opaque stage batches. Keep the baked SMP color.
+Use the stage or debug light to shade local slopes. Vertices clipped by
+the VU path recover eye-relative coordinates by inverting the XYW
+projection. This affects neither visibility tests nor collision.
+
+The F1 switch, strength, demonstration presets and tuning change come
+from Tenchu Native. Record support in the benchmark report so older
+trials retain their sequence.
+
 ## Kurenai grapple impact and roof probes (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03

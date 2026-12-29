@@ -12,6 +12,7 @@ use wgpu::{self as w, util::DeviceExt};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Mode {
     Opaque,
+    Surface,
     Alpha,
     Add,
     Brighten,
@@ -81,6 +82,7 @@ impl Mode {
         use w::{BlendComponent as C, BlendFactor as F, BlendOperation as Op};
         let (src_factor, dst_factor, operation) = match self {
             Self::Opaque
+            | Self::Surface
             | Self::SkinOpaque
             | Self::RigidOpaque
             | Self::RigidRgb
@@ -161,10 +163,10 @@ pub(super) struct Focus {
 
 // Keep the host clip matrix first. Ordinary SMP strips additionally use
 // the four raw GS projection columns before conversion to viewport space.
-pub(super) type Uniforms = [[f32; 4]; 11];
+pub(super) type Uniforms = [[f32; 4]; 17];
 
 pub(super) const SCREEN: Uniforms = {
-    let mut view = [[0.; 4]; 11];
+    let mut view = [[0.; 4]; 17];
     view[6][0] = 1.;
     view
 };
@@ -294,6 +296,7 @@ impl Profile {
 #[derive(Clone)]
 struct Material {
     binding: w::BindGroup,
+    height: Option<w::BindGroup>,
     mipped: bool,
 }
 
@@ -315,6 +318,8 @@ pub(crate) struct Gpu {
     filters: [[w::BindGroup; 2]; 5],
     pub(super) filtering: u16,
     pub(super) mipmaps: bool,
+    pub(super) relief_maps: bool,
+    pub(super) use_relief: bool,
     pipelines: Pipelines,
     edges: edges::Selection,
     targets: Option<Targets>,
@@ -437,6 +442,8 @@ impl Gpu {
             filters,
             filtering: 0,
             mipmaps: false,
+            relief_maps: false,
+            use_relief: false,
             paint: None,
             images,
             textures: Vec::new(),
@@ -464,6 +471,7 @@ impl Gpu {
             source: w::ShaderSource::Wgsl(
                 [
                     tenchu_rfd::gpu::MAGNIFY,
+                    tenchu_rfd::gpu::RELIEF,
                     include_str!("stage.wgsl"),
                     if sampled.is_some() {
                         include_str!("edges.wgsl")
@@ -514,6 +522,7 @@ impl Gpu {
         });
         let modes = [
             Mode::Opaque,
+            Mode::Surface,
             Mode::Alpha,
             Mode::Add,
             Mode::Brighten,
@@ -613,10 +622,16 @@ impl Gpu {
                 && matches!(mode, Mode::WaterComposite | Mode::Camouflage | Mode::Shadow);
             let feedback_texture = matches!(
                 mode,
-                Mode::ScreenEffect | Mode::WaterComposite | Mode::Ripples | Mode::Camouflage
+                Mode::Surface
+                    | Mode::ScreenEffect
+                    | Mode::WaterComposite
+                    | Mode::Ripples
+                    | Mode::Camouflage
             );
             let full = mode as usize >= Mode::Shadow as usize;
-            let vertex = if matches!(mode, Mode::FarDefocus | Mode::NearDefocus) {
+            let vertex = if mode == Mode::Surface {
+                "surface_vertex"
+            } else if matches!(mode, Mode::FarDefocus | Mode::NearDefocus) {
                 "defocus_band"
             } else if mode == Mode::NearFocus {
                 "near_focus"
@@ -642,6 +657,7 @@ impl Gpu {
                 "world"
             };
             let fragment = match mode {
+                Mode::Surface => "surface_detail",
                 Mode::TextureCopy => "material_copy",
                 Mode::TextureAdd => "material_add",
                 Mode::WeaponCopy => "main",
@@ -814,6 +830,8 @@ impl Gpu {
             filters: self.filters.clone(),
             filtering: 0,
             mipmaps: false,
+            relief_maps: false,
+            use_relief: false,
             paint: None,
             images: self.images.clone(),
             textures: vec![self.textures[0].clone()],
@@ -828,6 +846,8 @@ impl Gpu {
         self.paint = None;
         self.filtering = 0;
         self.mipmaps = false;
+        self.relief_maps = false;
+        self.use_relief = false;
     }
 
     pub fn release_scene(&mut self) {
@@ -838,16 +858,31 @@ impl Gpu {
     }
 
     pub fn upload(&mut self, images: &[Image]) -> usize {
-        self.upload_pages(images, false, &[])
+        self.upload_pages(images, false, &[], &[])
     }
 
     pub fn upload_world(&mut self, images: &[Image], rgb_only: &[bool]) -> usize {
-        let base = self.upload_pages(images, self.mipmaps, rgb_only);
+        self.upload_stage(images, rgb_only, &[])
+    }
+
+    pub(super) fn upload_stage(
+        &mut self,
+        images: &[Image],
+        rgb_only: &[bool],
+        relief: &[bool],
+    ) -> usize {
+        let base = self.upload_pages(images, self.mipmaps, rgb_only, relief);
         self.paint_world(base, images, rgb_only);
         base
     }
 
-    fn upload_pages(&mut self, images: &[Image], mipmaps: bool, rgb_only: &[bool]) -> usize {
+    fn upload_pages(
+        &mut self,
+        images: &[Image],
+        mipmaps: bool,
+        rgb_only: &[bool],
+        relief: &[bool],
+    ) -> usize {
         let base = self.textures.len();
         for (i, image) in images.iter().enumerate() {
             let [width, height] = image.size;
@@ -855,8 +890,12 @@ impl Gpu {
                 self.textures.push(self.textures[0].clone());
                 continue;
             }
-            let (material, _) =
-                self.create_material(image, mipmaps, !rgb_only.get(i).copied().unwrap_or(false));
+            let (material, _) = self.create_material(
+                image,
+                mipmaps,
+                !rgb_only.get(i).copied().unwrap_or(false),
+                relief.get(i).copied().unwrap_or(false),
+            );
             self.textures.push(material);
         }
         base
@@ -864,7 +903,7 @@ impl Gpu {
 
     pub fn upload_material(&mut self, image: &Image) -> (usize, w::Texture) {
         let id = self.textures.len();
-        let (material, texture) = self.create_material(image, false, false);
+        let (material, texture) = self.create_material(image, false, false, false);
         self.textures.push(material);
         (id, texture)
     }
@@ -874,8 +913,8 @@ impl Gpu {
         image: &Image,
         mipmaps: bool,
         alpha_weighted: bool,
+        relief: bool,
     ) -> (Material, w::Texture) {
-        let [width, height] = image.size;
         let mut data = std::borrow::Cow::Borrowed(image.rgba.as_slice());
         let mut size = image.size;
         let mut levels = 1;
@@ -886,6 +925,35 @@ impl Gpu {
             size = size.map(|n| (n / 2).max(1));
             levels += 1;
         }
+        let (binding, texture) = self.texture_binding(image.size, levels, &data);
+        let height = if relief {
+            let sizes: Vec<_> = (0..=image.size[0].max(image.size[1]).ilog2())
+                .map(|l| image.size.map(|d| (d >> l).max(1)))
+                .collect();
+            let maps = tenchu_assets::relief::mips(image.size, &image.rgba, None, &sizes);
+            (!maps.is_empty()).then(|| {
+                self.texture_binding(image.size, sizes.len() as u32, &maps.concat())
+                    .0
+            })
+        } else {
+            None
+        };
+        (
+            Material {
+                binding,
+                height,
+                mipped: levels > 1,
+            },
+            texture,
+        )
+    }
+
+    fn texture_binding(
+        &self,
+        [width, height]: [u32; 2],
+        levels: u32,
+        data: &[u8],
+    ) -> (w::BindGroup, w::Texture) {
         let texture = self.device.create_texture_with_data(
             &self.queue,
             &w::TextureDescriptor {
@@ -903,7 +971,7 @@ impl Gpu {
                 view_formats: &[],
             },
             w::util::TextureDataOrder::LayerMajor,
-            &data,
+            data,
         );
         let view = texture.create_view(&Default::default());
         let binding = self.device.create_bind_group(&w::BindGroupDescriptor {
@@ -914,13 +982,7 @@ impl Gpu {
                 resource: w::BindingResource::TextureView(&view),
             }],
         });
-        (
-            Material {
-                binding,
-                mipped: levels > 1,
-            },
-            texture,
-        )
+        (binding, texture)
     }
 
     pub fn capture_target(&self, [width, height]: [u32; 2]) -> w::Texture {
@@ -1048,6 +1110,7 @@ impl Gpu {
         let id = self.textures.len();
         self.textures.push(Material {
             binding: image.image.clone(),
+            height: None,
             mipped: false,
         });
         (id, image)
@@ -1906,7 +1969,16 @@ impl Gpu {
                 pass.set_bind_group(0, binding, &[]);
             }
             pass.set_bind_group(1, &texture.binding, &[]);
-            Self::primitive(pass, pipelines, batch);
+            if self.use_relief
+                && batch.mode == Mode::Opaque
+                && let Some(height) = &texture.height
+            {
+                pass.set_bind_group(2, height, &[]);
+                pass.set_pipeline(&pipelines[Mode::Surface as usize]);
+                pass.draw_indexed(batch.indices.clone(), 0, 0..1);
+            } else {
+                Self::primitive(pass, pipelines, batch);
+            }
             if batch.fringe {
                 let fringe = if batch.mode == Mode::RigidOpaque {
                     Mode::RigidRgb

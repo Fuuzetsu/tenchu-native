@@ -210,7 +210,7 @@ Choose **F1 → General → Benchmarks…** to [measure four Kurenai
 scenes](performance.md#kurenai-on-the-japanese-ps2-disc). The offline
 campaign or seeded run stays paused. Esc cancels a measurement.
 **Auto-optimise graphics** can lower anisotropy or anti-aliasing and
-turn off character shadows, contact shading or image effects to reach
+turn off surface depth, character shadows, contact shading or image effects to reach
 your frame-rate target.
 
 In **F1 → Graphics**, set **Aspect ratio** to **16:9** for a wider view
@@ -239,6 +239,13 @@ Ultra use image effects on graphics
 adapters with floating-point render targets. Each camera processes
 the 3D scene separately, including cutscenes. The HUD and subtitles
 keep their colors. Use **F8** or Original to compare with the disc.
+
+**Surface depth** in **F1 → Graphics** uses fine contrast in opaque
+stage textures to estimate grain and seams. Modern High uses **Bump**
+for shading. Modern Ultra adds **Parallax**, which shifts nearby details
+as you move. Adjust **Depth strength** to taste. Zero, Original and F8
+keep the original surfaces. It requires textures and shading and leaves
+collision, characters, HUD and water unchanged.
 
 **Edge anti-aliasing** smooths 3D edges in both local views. Modern
 High requests 2× and Modern Ultra requests 4×. Available sample counts

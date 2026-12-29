@@ -257,7 +257,7 @@ fn kurenai_disc_stage_slices_the_mission_camera() -> tenchu_assets::Result<()> {
             .count();
         let mut view = gpu::SCREEN;
         view[..4].copy_from_slice(&aspect.clip(lens.matrix));
-        view[7..].copy_from_slice(&lens.matrix.to_cols_array_2d());
+        view[7..11].copy_from_slice(&lens.matrix.to_cols_array_2d());
         view[5][1] = 1.;
         view[6][0] = aspect.horizontal();
         let gpu = &mut graphics.gpu;
@@ -326,7 +326,7 @@ fn kurenai_smp_uses_gs_xyz_before_the_viewport_transform() -> tenchu_assets::Res
         Vec4::ZERO,
         Vec4::new(2080.18, 2048., 10000.04, 1.),
     );
-    view[7..].copy_from_slice(&gs.to_cols_array_2d());
+    view[7..11].copy_from_slice(&gs.to_cols_array_2d());
 
     let mut mesh = Mesh::default();
     mesh.scenery_batch(0, &quad(0., 1., [220, 0, 0]), 0x44, Vec3::ZERO, true);
@@ -400,7 +400,7 @@ fn kurenai_disc_player_selector_backdrops() -> tenchu_assets::Result<()> {
             let mesh = backdrop.mesh();
             let mut params = gpu::SCREEN;
             params[..4].copy_from_slice(&Aspect::Original.clip(view.matrix));
-            params[7..].copy_from_slice(&view.matrix.to_cols_array_2d());
+            params[7..11].copy_from_slice(&view.matrix.to_cols_array_2d());
             params[5][1] = 1.;
             gpu.draw(&target, &params, [0., 0., 320., 240.], true, |gpu, pass| {
                 mesh.bind(pass);

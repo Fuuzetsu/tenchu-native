@@ -4,6 +4,10 @@ struct Camera {
     rate: vec4<f32>,
     display: vec4<f32>,
     gs: mat4x4<f32>,
+    detail: vec4f,
+    eye: vec4f,
+    key_light: vec4f,
+    from_gs: mat3x3f,
     viewport: vec4<f32>,
     effect: vec4<f32>,
     defocus: vec4<f32>,
@@ -34,7 +38,7 @@ fn gs_position(xyzq: vec4f) -> vec4f {
     return vec4(p, xyzq.z / 230000000., 1.) / xyzq.w;
 }
 
-@vertex fn world(in: Vertex) -> Output {
+fn world_output(in: Vertex) -> Output {
     if in.position.w < 0. {
         let fan = gs_position(vec4f(in.position.xyz,-in.position.w));
         return Output(fan, in.uv, in.color, in.cutoff, fan.w);
@@ -49,6 +53,27 @@ fn gs_position(xyzq: vec4f) -> vec4f {
     }
     let p = view.projection * vec4(in.position.xyz, 1.);
     return Output(p * in.position.w, in.uv, in.color, in.cutoff, p.w);
+}
+
+@vertex fn world(in: Vertex) -> Output {
+    return world_output(in);
+}
+
+struct Surface {
+    @builtin(position) clip: vec4f,
+    @location(0) uv: vec2f,
+    @location(1) @interpolate(linear) color: vec4f,
+    @location(2) @interpolate(flat) cutoff: f32,
+    @location(3) point: vec3f,
+}
+
+@vertex fn surface_vertex(in: Vertex) -> Surface {
+    let v = world_output(in);
+    var point = in.position.xyz - view.eye.xyz;
+    if in.position.w < 0. {
+        point = (view.from_gs * vec3f(in.position.xy, 1.)) / -in.position.w;
+    }
+    return Surface(v.clip, in.uv, in.color, in.cutoff, point);
 }
 
 @vertex fn projected(in: Vertex) -> Output {
@@ -373,15 +398,20 @@ fn depth_fog(z: f32) -> vec4f {
 
 fn scene_texel(in: Output) -> vec4f {
     var texel = textureSample(image, image_sampler, in.uv);
+    return magnify_scene(in.uv, in.depth, texel, dpdx(in.uv), dpdy(in.uv));
+}
+
+fn magnify_scene(uv: vec2f, depth: f32, base: vec4f, du: vec2f, dv: vec2f) -> vec4f {
+    var texel = base;
     // Only world textures have extra levels. Render targets, GS masks,
     // particles and UI retain the source sampling at all settings.
     if view.display.z > 0. && textureNumLevels(image) > 1u {
         let size = vec2f(textureDimensions(image, 0));
-        let dx = dpdx(in.uv) * size;
-        let dy = dpdy(in.uv) * size;
+        let dx = du * size;
+        let dy = dv * size;
         let major = max(length(dx), length(dy));
-        if in.depth > 0. && major < 1. {
-            let detail = closeup(in.uv, abs(dx) + abs(dy), size, u32(view.display.z));
+        if depth > 0. && major < 1. {
+            let detail = closeup(uv, abs(dx) + abs(dy), size, u32(view.display.z));
             texel = mix(detail, texel, smoothstep(0.5, 1., major));
         }
     }
@@ -470,6 +500,26 @@ fn alpha_product(in: Output) -> vec4f {
 @fragment fn excess(in: Output) -> @location(0) vec4f {
     let amount = max(alpha_product(in).rgb - 1., vec3f(0.));
     return vec4f(amount, 0.);
+}
+
+// Opaque SMP strips use the free second image binding for a height map.
+// Keep the baked vertex lighting and vary only the local surface response.
+@fragment fn surface_detail(in: Surface) -> @location(0) vec4f {
+    let du = dpdx(in.uv);
+    let dv = dpdy(in.uv);
+    let bump = relief(in.uv, in.point, du, dv, view.detail.xyz, vec3f(0.), previous, image_sampler);
+    let base = textureSampleGrad(image, image_sampler, bump.uv, du, dv);
+    let texel = magnify_scene(bump.uv, 1., base, du, dv);
+    let color = texel * in.color;
+    if color.a < in.cutoff { discard; }
+
+    let delta = view.key_light.xyz - in.point;
+    let distance = max(length(delta), 0.001);
+    let reach = select(1., min(1., view.key_light.w / distance), view.key_light.w >= 0.);
+    let diffuse = dot(bump.slope, delta / distance) * reach * reach * view.detail.w;
+    let facing = inverseSqrt(1. + dot(bump.slope, bump.slope));
+    let shading = bump.cavity * clamp(0.5 + (0.5 - diffuse) * facing, 0.5, 1.5);
+    return vec4f(color.rgb * shading * view.rate.y, color.a);
 }
 
 @fragment fn main(in: Output) -> @location(0) vec4<f32> {

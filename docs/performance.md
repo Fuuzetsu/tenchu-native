@@ -53,9 +53,9 @@ graphics** measures Modern Ultra and saves the selected visual preset.
 If needed, Kurenai tests a 4× cap on anisotropy, reduced or disabled
 edge anti-aliasing and disabling character shadows. On compatible GPUs
 it also tries disabling contact shading and then all image effects.
-It starts with filtering when GPU work is further over budget. Reports
-record sample counts and image effects support so replay can use the
-same trials, including on older versions without those options.
+When GPU work is further over budget, the first trial turns off surface
+depth. Reports record which trials were available so older results can
+still be replayed.
 Esc, a window size change or
 loss of focus during the run cancels without applying a recommendation.
 The command supports the same presets and 30, 60 or 120 FPS targets and

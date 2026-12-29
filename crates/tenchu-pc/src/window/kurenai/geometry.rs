@@ -118,7 +118,21 @@ impl Mesh {
                 }
             }
         }
-        let base = gpu.upload_world(&scene.textures, &rgb_only);
+        let mut relief = Vec::new();
+        if gpu.relief_maps {
+            relief.resize(scene.textures.len(), false);
+            for chunk in scene.chunks.iter().filter(|c| c.flags & 0x8000_0000 == 0) {
+                for batch in &chunk.batches {
+                    if !batch.translucent
+                        && !matches!(batch.test, scenery::AlphaTest::FramebufferOnly)
+                        && let Some(i) = batch.texture
+                    {
+                        relief[i] = true;
+                    }
+                }
+            }
+        }
+        let base = gpu.upload_stage(&scene.textures, &rgb_only, &relief);
         let materials = super::materials::Materials::new(gpu, scene, base);
         scene.textures = Vec::new();
         let mut mesh = Self::default();

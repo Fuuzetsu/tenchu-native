@@ -844,6 +844,8 @@ impl Session {
             post: g.post,
             textures: g.textures,
             samples: g.samples,
+            surface_detail: g.surface_detail,
+            surface_strength: g.surface_strength,
             filtering: g.filtering(),
             magnification: if g.filtering() == 0 {
                 0
@@ -961,10 +963,18 @@ mod tests {
         s.apply_edit(Edit::Change(Item::Antialiasing, 1))?;
         assert_eq!(s.options().samples, 4);
         assert_eq!(s.store.load()?.graphics.samples, 4);
+        s.apply_edit(Edit::Change(Item::SurfaceDetail, 1))?;
+        s.apply_edit(Edit::Change(Item::SurfaceStrength, 1))?;
+        assert_eq!(s.options().surface_detail, 1);
+        let depth = s.options().surface_strength;
+        assert_eq!(depth, s.store.load()?.graphics.surface_strength);
         s.settings.retro = true;
         assert_eq!(s.options().samples, 1);
+        assert_eq!(s.options().surface_detail, 0);
         s.settings.retro = false;
         assert_eq!(s.options().samples, 4);
+        assert_eq!(s.options().surface_detail, 1);
+        assert_eq!(s.options().surface_strength, depth);
         s.apply_edit(Edit::Reset(Item::Antialiasing))?;
         assert_eq!(s.store.load()?.graphics.samples, 1);
         s.apply_edit(Edit::Change(Item::Trail, 1))?;

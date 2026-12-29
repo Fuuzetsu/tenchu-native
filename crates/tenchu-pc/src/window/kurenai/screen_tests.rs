@@ -385,3 +385,42 @@ fn kurenai_post_cameras_keep_bloom_out_of_the_other_view() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and graphics adapter"]
+fn kurenai_disc_surface_detail() -> Result<()> {
+    let (mut g, assets, w) = coop()?;
+    let target = g.gpu.capture_target([1280, 480]);
+    let original = draw(&mut g, &assets, &w, &target, "surface-original")?;
+    g.options.surface_strength = 100;
+    g.options.surface_detail = 1;
+    let bump = draw(&mut g, &assets, &w, &target, "surface-bump")?;
+    g.options.surface_detail = 2;
+    let parallax = draw(&mut g, &assets, &w, &target, "surface-parallax")?;
+    for (a, b) in [(&original, &bump), (&bump, &parallax)] {
+        let mut changed = [0; 2];
+        for (i, (left, right)) in a.chunks_exact(4).zip(b.chunks_exact(4)).enumerate() {
+            if left != right {
+                changed[i % 1280 / 640] += 1;
+            }
+        }
+        assert!(changed.into_iter().all(|n| n > 1024), "{changed:?}");
+    }
+    g.options.surface_strength = 0;
+    assert!(original == draw(&mut g, &assets, &w, &target, "")?);
+    g.options.surface_strength = 100;
+    g.options.surface_detail = 0;
+    assert!(original == draw(&mut g, &assets, &w, &target, "")?);
+    g.options.samples = 4;
+    g.options.magnification = 2;
+    g.options.filtering = 4;
+    g.options.surface_detail = 2;
+    let grade = draw(&mut g, &assets, &w, &target, "")?;
+    g.options.shading = false;
+    let flat = draw(&mut g, &assets, &w, &target, "")?;
+    g.options.surface_detail = 0;
+    assert!(flat == draw(&mut g, &assets, &w, &target, "")?);
+    g.options.shading = true;
+    assert!(grade != draw(&mut g, &assets, &w, &target, "")?);
+    Ok(())
+}

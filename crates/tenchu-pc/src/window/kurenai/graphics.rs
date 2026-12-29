@@ -74,6 +74,8 @@ pub(super) struct Options {
     pub samples: u32,
     pub filtering: u16,
     pub magnification: u16,
+    pub surface_detail: u16,
+    pub surface_strength: u16,
     pub shading: bool,
     pub shadows: bool,
     pub debug_light: Option<Light>,
@@ -101,6 +103,8 @@ impl Default for Options {
             samples: 1,
             filtering: 0,
             magnification: 0,
+            surface_detail: 0,
+            surface_strength: 0,
             shading: true,
             shadows: true,
             debug_light: None,
@@ -352,7 +356,7 @@ impl Graphics {
         if let Some(preview) = preview {
             let view = preview.projection;
             uniforms[..4].copy_from_slice(&Aspect::Original.clip(view.matrix));
-            uniforms[7..].copy_from_slice(&view.matrix.to_cols_array_2d());
+            uniforms[7..11].copy_from_slice(&view.matrix.to_cols_array_2d());
             for (i, (layer, data)) in backdrops.iter_mut().zip(&art.backdrops).enumerate() {
                 layer.prepare(&self.gpu, data, &view);
                 if i == 0 && !preview.water.is_empty() {
@@ -475,9 +479,17 @@ impl Graphics {
         // Build mips only on first use. Keep their original level zero
         // available for the F8 comparison and for GS texture-copy passes.
         let mipmaps = self.options.filtering >= 2 || self.options.magnification != 0;
+        let relief = self.options.surface_detail != 0
+            && self.options.surface_strength != 0
+            && self.options.textures
+            && self.options.shading;
         let new_scene = !matches!(&self.scene, Scene::Stage(s) if s.episode == world.stage.episode && s.heroes == heroes);
         let different_art = self.gpu.select_artwork(self.artwork.as_ref());
-        if new_scene || different_art || mipmaps && !self.gpu.mipmaps {
+        if new_scene
+            || different_art
+            || mipmaps && !self.gpu.mipmaps
+            || relief && !self.gpu.relief_maps
+        {
             let mut scene = assets.scenery(&world.stage)?;
             if new_scene {
                 self.gpu.release_scene();
@@ -486,6 +498,7 @@ impl Graphics {
                 self.gpu.release_textures();
             }
             self.gpu.mipmaps = mipmaps;
+            self.gpu.relief_maps = relief;
             self.gpu.set_artwork(self.artwork.clone());
             let areas = preview.then(|| areas::Areas::new(&scene));
             let (stage, chunks, materials) = Mesh::scenery(&mut self.gpu, &mut scene);
@@ -520,6 +533,7 @@ impl Graphics {
                 actors: Actors::default(),
             }));
         }
+        self.gpu.use_relief = relief;
         self.gpu.set_samples(self.options.samples);
         self.gpu.filtering = self.options.filtering.min(6);
         let split = self.options.split(world);
@@ -626,6 +640,25 @@ impl Graphics {
             } else {
                 fog.color.map(|c| f32::from(c) / 255.)
             };
+        let [rx, ry, rz] = if self.gpu.use_relief {
+            // The VU clipper supplies fan vertices in GS coordinates.
+            // Undo XYW projection to recover their eye-relative positions.
+            let axis = |[x, y, _, w]: [f32; 4]| glam::Vec3::new(x, y, w);
+            glam::Mat3::from_cols(axis(gx), axis(gy), axis(gz))
+                .inverse()
+                .to_cols_array_2d()
+        } else {
+            [[0.; 3]; 3]
+        };
+        let light = self
+            .options
+            .debug_light
+            .unwrap_or_else(|| world.display.environment.material(false).light);
+        let strength = if light.enabled {
+            glam::Vec3::from(light.color).max_element().clamp(0., 1.)
+        } else {
+            0.
+        };
         let uniforms = [
             x,
             y,
@@ -652,6 +685,19 @@ impl Graphics {
             gy,
             gz,
             gw,
+            [
+                f32::from(self.options.surface_detail.min(2)),
+                f32::from(self.options.surface_strength.min(100)) * 0.01,
+                tenchu_assets::relief::GRADIENT_RANGE,
+                strength,
+            ],
+            view.eye.extend(0.).to_array(),
+            (glam::Vec3::from(light.position) - view.eye)
+                .extend(if light.is_point() { light.radius } else { -1. })
+                .to_array(),
+            glam::Vec3::from(rx).extend(0.).to_array(),
+            glam::Vec3::from(ry).extend(0.).to_array(),
+            glam::Vec3::from(rz).extend(0.).to_array(),
         ];
         self.frame.clear();
         if draw_scene {

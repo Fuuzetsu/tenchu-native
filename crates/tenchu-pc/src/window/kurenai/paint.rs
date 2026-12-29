@@ -9,7 +9,7 @@ pub(super) struct Cache {
     art: Arc<Images>,
     enabled: bool,
     by_page: Vec<Option<Material>>,
-    uploaded: BTreeMap<(usize, bool), Material>,
+    uploaded: BTreeMap<(usize, bool, bool), Material>,
 }
 
 impl Gpu {
@@ -82,12 +82,16 @@ impl Gpu {
         }
         // The pack loader shares each distinct PNG in an Arc. Several
         // parts of a stage can use it under different original IDs.
-        let key = (Arc::as_ptr(image).addr(), self.mipmaps && alpha_weighted);
-        let material = cache
-            .uploaded
-            .get(&key)
-            .cloned()
-            .unwrap_or_else(|| self.create_material(image, self.mipmaps, alpha_weighted).0);
+        let relief = self.textures.get(page).is_some_and(|m| m.height.is_some());
+        let key = (
+            Arc::as_ptr(image).addr(),
+            self.mipmaps && alpha_weighted,
+            relief,
+        );
+        let material = cache.uploaded.get(&key).cloned().unwrap_or_else(|| {
+            self.create_material(image, self.mipmaps, alpha_weighted, relief)
+                .0
+        });
         let cache = self.paint.as_mut().unwrap();
         cache
             .uploaded

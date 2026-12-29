@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai technique and event camera tasks (2026-12-29)
+
+Adapted tenchu-kurenai-decomp 8ba3a03 src/camera/{tech,event}_*.c,
+include/{tech,event}_camera.h, src/character/{player_camera,
+player_camera_requests,bs04_event,player_stealth_event}.c and
+src/math/trig_fraction.c. Read TC.BIN and EC.BIN on the user's disc.
+A single priority 11000 script can be replaced by either kind of shot.
+Preserve the shared random draw even for a single candidate, the retry
+order after a blocked start or end, the deferred position on fallback,
+the fourth orbit lane, the last-frame wait and the separate action
+watch and fade in the player controller. The camera reads live models
+after character and weapon updates. Missing actor references are checked.
+
 ## Kurenai lock-on selection and gauge (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/character/{player_main,target,

@@ -80,24 +80,35 @@ fn kurenai_disc_world_startup() {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_world_combat() {
-    let mut w = load(12);
-    let mut alert = None;
-    let mut damage = None;
-    for tick in 1..=540 {
-        w.tick(&Default::default(), Default::default(), &mut || 7)
-            .unwrap();
-        if w.mission.master.precaution == 17 {
-            alert.get_or_insert(tick);
+    for (enabled, life) in [(true, 73.45086), (false, 73.932976)] {
+        let mut w = load(12);
+        w.mission.tech_camera_enabled = enabled;
+        let mut alert = None;
+        let mut damage = None;
+        for tick in 1..=540 {
+            w.tick(&Default::default(), Default::default(), &mut || 7)
+                .unwrap();
+            // The guard initiates a paired attack. Camera cuts share the damage RNG.
+            assert_eq!(w.camera.scripted(), enabled && (216..428).contains(&tick));
+            if tick == 428 && enabled {
+                assert_eq!(
+                    (w.mission.game.fade.mode, w.mission.game.fade.remaining),
+                    (0x20000000, 14)
+                );
+            }
+            if w.mission.master.precaution == 17 {
+                alert.get_or_insert(tick);
+            }
+            if w.player.actor.life < 100. {
+                damage.get_or_insert(tick);
+            }
         }
-        if w.player.actor.life < 100. {
-            damage.get_or_insert(tick);
-        }
+        assert!(alert.unwrap() < damage.unwrap());
+        assert_eq!(w.player.actor.life, w.mission.player_life.current);
+        assert!((w.player.actor.life - life).abs() < 0.001);
+        assert_eq!(w.mission.items.items.len(), 3);
+        assert!(w.mission.game.fade.finished());
     }
-    assert!(alert.unwrap() < damage.unwrap());
-    assert_eq!(w.player.actor.life, w.mission.player_life.current);
-    assert!((w.player.actor.life - 73.932976).abs() < 0.001);
-    assert_eq!(w.mission.items.items.len(), 3);
-    assert!(w.mission.game.fade.finished());
 }
 
 #[test]
@@ -117,7 +128,7 @@ fn kurenai_disc_camera_modes() {
             for _ in 1..=20 {
                 w.camera
                     .tick(
-                        p,
+                        (p, &w.roster),
                         &w.data.camera,
                         &w.stage,
                         &Port::default(),
@@ -205,5 +216,124 @@ fn kurenai_disc_lock_gauge() {
         if age == 0 {
             assert_eq!(gauge.matrix, root);
         }
+    }
+}
+
+fn camera_step(w: &mut World) -> usize {
+    let mut draws = 0;
+    w.camera
+        .tick(
+            (&w.player, &w.roster),
+            &w.data.camera,
+            &w.stage,
+            &Default::default(),
+            &mut w.mission,
+            &mut || {
+                draws += 1;
+                7
+            },
+        )
+        .unwrap();
+    w.mission.hit_events.clear();
+    let view = w.camera.view();
+    assert!(view.eye.is_finite() && view.target.is_finite() && w.camera.focal().is_finite());
+    draws
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_technique_camera() {
+    use tenchu_kurenai::mission::HitEvent;
+    let mut w = load(0);
+    for _ in 0..4 {
+        w.tick(&Default::default(), Default::default(), &mut || 7)
+            .unwrap();
+    }
+    let data = &w.data.camera.techniques;
+    assert_eq!(
+        (data.scenes.len(), data.cuts.len(), data.patterns.len()),
+        (73, 152, 605)
+    );
+    for mode in 0..73 {
+        let data = &w.data.camera.techniques;
+        let frames: Vec<_> = data.scenes[mode]
+            .clone()
+            .map(|i| data.cuts[i].frames)
+            .collect();
+        w.mission.camera_flags |= 4;
+        w.mission.hit_events.push(HitEvent::TechCamera {
+            actor: w.player.actor.id,
+            target: Some(0x101),
+            action: w.player.actor.action,
+            mode: mode as u8,
+        });
+        for n in frames {
+            assert_eq!(camera_step(&mut w), 1);
+            for _ in 1..n {
+                assert_eq!(camera_step(&mut w), 0);
+            }
+        }
+        let eye = w.camera.view().eye;
+        for _ in 0..2 {
+            assert_eq!(camera_step(&mut w), 0);
+            assert!(w.camera.scripted());
+            assert_eq!(w.camera.view().eye, eye);
+        }
+    }
+    w.player.actor.action += 1;
+    camera_step(&mut w);
+    assert!(!w.camera.scripted());
+    assert_eq!(
+        (w.mission.game.fade.mode, w.mission.game.fade.remaining),
+        (0x20000000, 15)
+    );
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_event_camera() {
+    use glam::Vec3;
+    use tenchu_kurenai::mission::HitEvent;
+    let mut w = load(0);
+    let events = &w.data.camera.events;
+    assert_eq!((events.scenes.len(), events.cuts.len()), (27, 52));
+    for scene in 0..27 {
+        let cuts = w.data.camera.events.scenes[scene].clone();
+        w.mission.hit_events.push(HitEvent::EventCamera {
+            scene: scene as u8,
+            event_group: scene == 0,
+            auto_finish: scene != 1,
+        });
+        for index in cuts {
+            let (frames, shot) = w.data.camera.events.cuts[index];
+            assert_eq!(camera_step(&mut w), 0);
+            let start = w.camera.view();
+            assert_eq!(start.eye, Vec3::from(shot.start.eye));
+            assert_eq!(start.target, Vec3::from(shot.start.target));
+            for _ in 1..frames {
+                assert_eq!(camera_step(&mut w), 0);
+            }
+            let end = w.camera.view();
+            match shot.movement {
+                0 => assert_eq!(end.eye, start.eye),
+                1..=3 => assert!(end.eye.distance(shot.end.eye.into()) < 0.01),
+                5 => {
+                    assert_eq!(start.target, end.target);
+                    let distance = start.eye.distance(start.target) + shot.radius_delta;
+                    assert!((distance.abs() - end.eye.distance(end.target)).abs() < 0.01);
+                    assert!((w.mission.quake.roll - shot.end.eye[2].to_radians()).abs() < 0.0001);
+                }
+                _ => (),
+            }
+        }
+        camera_step(&mut w);
+        assert!(w.camera.scripted());
+        if scene == 1 {
+            camera_step(&mut w);
+            assert!(w.camera.scripted());
+            w.mission.hit_events.push(HitEvent::KillEventCamera);
+        }
+        camera_step(&mut w);
+        assert!(!w.camera.scripted());
     }
 }

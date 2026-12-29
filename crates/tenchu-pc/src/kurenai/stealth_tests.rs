@@ -282,6 +282,7 @@ fn kurenai_disc_stealth_single() {
             let mut effect = false;
             let mut done = false;
             let mut victim_motions = Vec::new();
+            let mut camera = tenchu_kurenai::camera::Camera::new(&p, &data.camera);
             for tick in 1..=600 {
                 m.hit_events.clear();
                 m.combat.contacts(0);
@@ -303,6 +304,16 @@ fn kurenai_disc_stealth_single() {
                     .tick_enemy(0, &data, &stage, &mut p, &mut m, &mut || 0)
                     .unwrap();
                 let c = &roster.get(0).unwrap().unit.actor;
+                camera
+                    .tick(
+                        (&p, &roster),
+                        &data.camera,
+                        &stage,
+                        &port,
+                        &mut m,
+                        &mut || 0,
+                    )
+                    .unwrap();
                 if victim_motions.last() != Some(&c.motion) {
                     victim_motions.push(c.motion);
                 }
@@ -311,6 +322,7 @@ fn kurenai_disc_stealth_single() {
                     assert_eq!(p.actor.action, 0x4b + 2 * [0, 1, 2, 3, 4, 5, 1, 1][i]);
                     assert_eq!(c.action, p.actor.action + 1);
                     assert_eq!(p.model.lod, 0);
+                    assert_eq!(camera.scripted(), m.tech_camera_enabled);
                     if m.tech_camera_enabled {
                         assert!(m.hit_events.iter().any(|e|matches!(*e,HitEvent::TechCamera{target:Some(0x100),mode,..} if mode==technique+14*u8::from(hero==Hero::Rin))));
                     }
@@ -348,6 +360,8 @@ fn kurenai_disc_stealth_single() {
                 }
             }
             assert!(done, "{hero:?} case {i}");
+            assert!(!camera.scripted());
+            assert_eq!(m.camera_flags & 4, 0);
             assert_eq!(m.game.shift_locks, 0);
             assert_eq!(m.evaluation.stealth_kills, 1);
             assert_eq!(p.actor.offset_partner, None);

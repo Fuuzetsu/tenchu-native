@@ -106,6 +106,12 @@ pub enum HitEvent {
         frames: u8,
     },
     KillTechCamera(u32),
+    EventCamera {
+        scene: u8,
+        event_group: bool,
+        auto_finish: bool,
+    },
+    KillEventCamera,
     RenewCamera(u8),
     Skin(usize, u16),
     Actor(usize, ActorResponse),

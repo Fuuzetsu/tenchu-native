@@ -12,6 +12,19 @@ const PROBE: Query = Query {
     player: false,
 };
 
+pub(super) fn line(stage: &super::Stage, from: Vec3, to: Vec3) -> Option<(Vec3, bool)> {
+    let direction = to - from;
+    let object = PROBE
+        .search(&stage.groups, from, direction, Search::Line)
+        .line;
+    let end = object.map_or(to, |hit| hit.position);
+    let (point, soft) = match super::Ground::new(stage).trace(from, end, Diagonal::Fixed) {
+        Trace::Miss => (end, object?.surface(&stage.groups).flags & 0x1000000 != 0),
+        Trace::Hit { position, .. } | Trace::Exit { position, .. } => (position, false),
+    };
+    Some((from + normalized(direction) * point.distance(from), soft))
+}
+
 impl Frame<'_> {
     fn face(&self, origin: Vec3, direction: Vec3) -> Option<Contact> {
         PROBE
@@ -20,17 +33,7 @@ impl Frame<'_> {
     }
 
     pub(super) fn line(&self, from: Vec3, to: Vec3) -> Option<(Vec3, bool)> {
-        let direction = to - from;
-        let object = self.face(from, direction);
-        let end = object.map_or(to, |hit| hit.position);
-        let (point, soft) = match self.ground.trace(from, end, Diagonal::Fixed) {
-            Trace::Miss => (
-                end,
-                object?.surface(&self.stage.groups).flags & 0x1000000 != 0,
-            ),
-            Trace::Hit { position, .. } | Trace::Exit { position, .. } => (position, false),
-        };
-        Some((from + normalized(direction) * point.distance(from), soft))
+        line(self.stage, from, to)
     }
 
     fn ball(&self, mut eye: Vec3, radius: f32) -> Option<Vec3> {

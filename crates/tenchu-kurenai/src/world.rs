@@ -157,9 +157,10 @@ impl World {
             if matches!(phase, Phase::Objects | Phase::Running) {
                 m.run_items(stage, data, player, Some(roster), timer)?;
             }
-            m.quake.tick(&mut m.random, timer);
-            if *phase != Phase::Player {
-                camera.tick(player, &data.camera, stage, port, m, timer)?;
+            if *phase == Phase::Player {
+                m.quake.tick(&mut m.random, timer);
+            } else {
+                camera.tick((player, roster), &data.camera, stage, port, m, timer)?;
             }
             for actor in roster.actors_mut().chain(std::iter::once(&mut *player)) {
                 actor.update_cord();

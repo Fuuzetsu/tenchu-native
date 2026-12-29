@@ -235,7 +235,7 @@ impl Player {
                     .push(HitEvent::CancelStealth { actor, multiple });
             }
             self.actor.end_pair(m, false);
-            m.hit_events.push(HitEvent::KillTechCamera(0));
+            m.kill_tech_camera(false);
             self.air.steer_delay = 2;
             self.actor.step = 1;
         }

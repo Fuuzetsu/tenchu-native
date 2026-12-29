@@ -1,4 +1,7 @@
 //! Player camera framing and stick curves from SLPS-25384.
+mod script;
+pub use script::{Cut, Events, Pattern, Shot, Techniques};
+
 use super::{Assets, player::Hero};
 use crate::{ReadAt, Result, darkness::float, u32_le};
 
@@ -27,6 +30,8 @@ pub struct Rate {
 
 #[derive(Debug)]
 pub struct Presets {
+    pub events: Events,
+    pub techniques: Techniques,
     pub anchors: [[f32; 3]; 8],
     pub offsets: [Offset; 33],
     pub limits: [[f32; 4]; 13],
@@ -68,6 +73,12 @@ impl<S: ReadAt> Assets<S> {
         let angles = |at| rows(self.table(at, 9 * 4)?, 4, |r| float(r, 0));
         let id = hero as usize;
         Ok(Presets {
+            events: Events::parse(&crate::darkness::read(&self.disc, "BIN/EC.BIN", 0x1800)?)?,
+            techniques: Techniques::parse(&crate::darkness::read(
+                &self.disc,
+                "BIN/TC.BIN",
+                0xc800,
+            )?)?,
             anchors: rows(self.table(0x351520 + id * 128, 128)?, 16, vector)?,
             offsets: rows(self.table(0x351620 + id * 1056, 1056)?, 32, |r| {
                 Ok(Offset {

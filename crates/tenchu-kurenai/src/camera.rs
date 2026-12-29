@@ -3,6 +3,7 @@ mod aim;
 mod control;
 mod follow;
 mod quake;
+mod script;
 pub use quake::Quake;
 
 use crate::{
@@ -99,11 +100,7 @@ struct Frame<'a> {
 
 impl Frame<'_> {
     fn offset(&self, index: usize) -> Pair {
-        let pair = self.data.offsets[index];
-        Pair {
-            eye: pair.eye.into(),
-            target: pair.target.into(),
-        }
+        self.data.offsets[index].into()
     }
 }
 
@@ -119,7 +116,8 @@ pub struct Camera {
     pub direct: bool,
     pub indoor: bool,
     pub reset: u8,
-    pub scripted: bool,
+    script: Option<script::Script>,
+    technique_driver: Option<(usize, i32)>,
     /// Initial attribute if GetMapGroundHight leaves the stack byte untouched.
     pub attribute_fallback: u8,
     hold: i16,
@@ -142,11 +140,7 @@ impl Camera {
     pub fn new(player: &Player, data: &Presets) -> Self {
         let mode = data.modes[0];
         let offset = data.offsets[mode.offset];
-        let local = Pair {
-            eye: offset.eye.into(),
-            target: offset.target.into(),
-        }
-        .translate(data.anchors[mode.anchor].into());
+        let local = Pair::from(offset).translate(data.anchors[mode.anchor].into());
         let anchor = player.actor.stage_position;
         let yaw = player.model.rotation.y;
         let stored = local.world(anchor, yaw);
@@ -165,7 +159,7 @@ impl Camera {
     }
 
     pub fn view(&self) -> View {
-        let Pair { eye, target } = self.visible;
+        let Pair { eye, target } = self.script.as_ref().map_or(self.visible, |t| t.visible);
         let d = target - eye;
         View {
             eye,
@@ -176,23 +170,20 @@ impl Camera {
     }
 
     pub fn projection(&self, quake: &Quake) -> Projection {
-        Projection::camera(self.view(), self.focal_length, quake.center, quake.roll)
+        Projection::camera(self.view(), self.focal(), quake.center, quake.roll)
     }
 
     pub fn tick(
         &mut self,
-        player: &Player,
+        (player, roster): (&Player, &crate::enemy::Roster),
         data: &Presets,
         stage: &Stage,
         port: &Port,
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
-        for event in &m.hit_events {
-            if let HitEvent::RenewCamera(mode) = event {
-                self.reset |= if *mode == 0 { 1 } else { 3 };
-            }
-        }
+        self.update_script((player, roster), data, stage, m, timer)?;
+        m.quake.tick(&mut m.random, timer);
         if player.quake_requests != 0 {
             m.camera_flags |= 2;
         }
@@ -203,7 +194,7 @@ impl Camera {
             &mut m.camera_flags,
         );
         self.direct = m.camera_flags & 1 != 0;
-        if self.scripted {
+        if self.script.is_some() {
             self.reset |= 4;
             return Ok(());
         }

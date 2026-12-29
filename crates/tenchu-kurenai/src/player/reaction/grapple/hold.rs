@@ -38,7 +38,7 @@ impl Player {
                     self.model.hold(false);
                     self.actor.step = 3;
                     self.camera_action = 0x8000;
-                    m.hit_events.push(HitEvent::KillTechCamera(0x20000000));
+                    m.kill_tech_camera(true);
                 }
             }
             2 | 3 => {

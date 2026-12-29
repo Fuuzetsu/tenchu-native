@@ -24,7 +24,7 @@ impl Player {
         let c = &mut self.actor;
         if c.control_type == 0 {
             if self.motion_event & 3 == 1 && self.input.buttons.pressed & R1 != 0 {
-                m.hit_events.push(HitEvent::KillTechCamera(0));
+                m.kill_tech_camera(false);
                 c.change_action(0x48);
                 return Ok(true);
             }

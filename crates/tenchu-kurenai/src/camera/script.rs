@@ -1,0 +1,191 @@
+//! TechCam and EvCam replace one shared task at priority 11000.
+mod movement;
+mod technique;
+
+use super::{Camera, HitEvent, Mission, Pair, Player, Presets, Result, Stage, Vec3, wrap};
+use crate::enemy::Roster;
+use movement::{Movement, lens};
+use std::ops::Range;
+use tenchu_assets::kurenai::camera::Shot;
+
+#[derive(Default, Debug)]
+pub(super) struct Script {
+    pub(super) visible: Pair,
+    position: Pair,
+    focal: f32,
+    movement: Movement,
+    remaining: i16,
+    move_frames: i16,
+    cuts: Range<usize>,
+    actors: Option<[usize; 2]>,
+    anchor: u8,
+    origin: Vec3,
+    collision_offset: f32,
+    waiting: bool,
+    auto_finish: bool,
+    event_group: bool,
+}
+
+impl Mission {
+    pub(crate) fn kill_tech_camera(&mut self, fade_in: bool) {
+        let mode = if fade_in { 0x20000000 } else { 0x20000001 };
+        if self.camera_flags & 4 != 0 {
+            self.game.fade.start(15, mode, 0);
+        }
+        self.camera_flags &= !0x14;
+        self.hit_events.push(HitEvent::KillTechCamera(mode));
+    }
+}
+
+impl Camera {
+    pub fn focal(&self) -> f32 {
+        self.script.as_ref().map_or(self.focal_length, |s| s.focal)
+    }
+    pub fn scripted(&self) -> bool {
+        self.script.is_some()
+    }
+
+    pub(super) fn update_script(
+        &mut self,
+        (player, roster): (&Player, &Roster),
+        data: &Presets,
+        stage: &Stage,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
+        let mut stop = false;
+        for event in &m.hit_events {
+            match *event {
+                HitEvent::RenewCamera(mode) => self.reset |= if mode == 0 { 1 } else { 3 },
+                HitEvent::TechCamera {
+                    actor,
+                    target,
+                    action,
+                    mode,
+                } => {
+                    let cuts = data
+                        .techniques
+                        .scenes
+                        .get(usize::from(mode))
+                        .ok_or_else(|| format!("Invalid Kurenai technique camera {mode}"))?
+                        .clone();
+                    self.technique_driver = Some((actor, action));
+                    self.script = Some(Script {
+                        actors: Some([actor, target.unwrap_or(actor)]),
+                        cuts,
+                        event_group: self.script.as_ref().is_some_and(|s| s.event_group),
+                        ..Default::default()
+                    });
+                    stop = false;
+                }
+                HitEvent::EventCamera {
+                    scene,
+                    event_group,
+                    auto_finish,
+                } => {
+                    let cuts = data
+                        .events
+                        .scenes
+                        .get(usize::from(scene))
+                        .ok_or_else(|| format!("Invalid Kurenai event camera {scene}"))?
+                        .clone();
+                    self.script = Some(Script {
+                        cuts,
+                        auto_finish,
+                        event_group: event_group
+                            || self.script.as_ref().is_some_and(|s| s.event_group),
+                        ..Default::default()
+                    });
+                    stop = false;
+                }
+                HitEvent::KillTechCamera(mode) => {
+                    // A direct KillTechCamera only stops the script. The player controller
+                    // can still request its fade when the source action changes.
+                    if mode != 0 {
+                        self.technique_driver = None;
+                    }
+                    stop |= self.script.as_ref().is_some_and(|s| s.actors.is_some());
+                }
+                HitEvent::KillEventCamera => {
+                    stop |= self.script.as_ref().is_some_and(|s| s.actors.is_none())
+                }
+                _ => (),
+            }
+        }
+        let actor = |id| roster.actor(Some(id), player);
+        if let Some((id, action)) = self.technique_driver
+            && (m.game.cutscene_status & 1 != 0
+                || actor(id).is_none_or(|p| p.actor.action != action))
+        {
+            m.kill_tech_camera(true);
+            self.technique_driver = None;
+            stop |= self.script.as_ref().is_some_and(|s| s.actors.is_some());
+        }
+        let Some(s) = &mut self.script else {
+            return Ok(());
+        };
+        if stop || (s.waiting && s.auto_finish) {
+            self.script = None;
+            self.reset |= 1;
+            m.quake.roll = 0.;
+            return Ok(());
+        }
+        if s.waiting {
+            return Ok(());
+        }
+        let roll = &mut m.quake.roll;
+        if s.remaining == 0 {
+            let Some(index) = s.cuts.next() else {
+                s.waiting = true;
+                return Ok(());
+            };
+            *roll = 0.;
+            if let Some(ids) = s.actors {
+                let [source, target] = ids.map(actor);
+                let models = [
+                    &source.ok_or("Missing Kurenai technique source")?.model,
+                    &target.ok_or("Missing Kurenai technique target")?.model,
+                ];
+                let cut = &data.techniques.cuts[index];
+                let ticket = m.random.integer(cut.weight, timer());
+                s.select(&data.techniques, stage, models, cut, ticket);
+            } else {
+                let (frames, shot) = data.events.cuts[index];
+                s.start(shot, shot.start.into(), shot.end.into(), frames);
+            }
+            s.visible = s.position;
+        } else {
+            if s.move_frames != 0 {
+                s.movement.step(&mut s.position, s.move_frames, roll);
+            }
+            if let Some([source, target]) = s.actors {
+                let model = &actor(if s.anchor < 2 { source } else { target })
+                    .ok_or("Missing Kurenai camera anchor")?
+                    .model;
+                let source = &actor(source).ok_or("Missing Kurenai camera source")?.model;
+                s.follow(stage, model, source, &data.techniques.patterns[0]);
+            } else {
+                s.visible = s.position;
+            }
+        }
+        s.remaining -= 1;
+        if s.move_frames > 0 {
+            s.move_frames -= 1;
+        }
+        Ok(())
+    }
+}
+
+impl Script {
+    fn start(&mut self, shot: Shot, start: Pair, end: Pair, frames: i16) {
+        self.position = start;
+        self.remaining = frames;
+        self.move_frames = if shot.move_frames != 0 {
+            shot.move_frames
+        } else {
+            frames
+        };
+        self.movement = Movement::new(shot, start, end, self.move_frames);
+        self.focal = lens(shot.field_of_view);
+    }
+}

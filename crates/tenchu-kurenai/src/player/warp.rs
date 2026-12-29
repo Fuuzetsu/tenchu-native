@@ -87,7 +87,7 @@ impl Player {
         }
         let primary = c.control_type == 0;
         if primary {
-            m.hit_events.push(HitEvent::KillTechCamera(0x20000000));
+            m.kill_tech_camera(true);
         }
         self.camera_action = 22;
         c.action_flags2 |= 0x10800010;

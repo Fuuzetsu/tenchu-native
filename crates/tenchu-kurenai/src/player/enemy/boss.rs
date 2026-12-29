@@ -32,6 +32,7 @@ impl Actor {
                 self.model.lod = 0;
                 self.actor.action_flags2 |= 0x800000;
                 self.tech_camera(m, 0x35);
+                m.camera_flags |= 0x10;
                 let c = &mut self.actor;
                 m.master.play_stop = Some((c.id, c.action));
                 m.enemy_control |= 0x20;

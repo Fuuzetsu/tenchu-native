@@ -32,7 +32,8 @@ impl Player {
         action: i32,
         mode: u8,
     ) {
-        if m.tech_camera_enabled && !m.tech_camera_reserved {
+        if m.tech_camera_enabled && m.camera_flags & 0x10 == 0 {
+            m.camera_flags |= 4;
             self.actor.flags &= !0x400;
             self.model.bone10 = Default::default();
             m.hit_events.push(HitEvent::TechCamera {

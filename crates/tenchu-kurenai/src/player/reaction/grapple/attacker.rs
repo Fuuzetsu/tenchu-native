@@ -1,4 +1,4 @@
-use super::{ActorResponse, FallEnd, HitEvent, Mission, Player, Resources, Result, SQUARE, wrap};
+use super::{ActorResponse, FallEnd, Mission, Player, Resources, Result, SQUARE, wrap};
 
 impl Player {
     pub(in crate::player) fn hero_grab(&mut self, data: &Resources, m: &mut Mission) -> Result<()> {
@@ -149,7 +149,7 @@ impl Player {
                 return Ok(());
             }
             self.start_fixed_fall(0.77, 0.2);
-            m.hit_events.push(HitEvent::KillTechCamera(0x20000000));
+            m.kill_tech_camera(true);
             self.actor.step = 5;
         }
         if self.actor.step == 5 {

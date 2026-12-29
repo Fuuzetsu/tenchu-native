@@ -1,4 +1,4 @@
-use super::{FallEnd, HitEvent, Mission, Player, Resources, Result, Stage};
+use super::{FallEnd, Mission, Player, Resources, Result, Stage};
 use tenchu_assets::kurenai::sequence::Event;
 
 impl Player {
@@ -84,7 +84,7 @@ impl Player {
             && (self.motion_end() || boss == 6 && action != 0x45)
         {
             if boss == 10 {
-                m.hit_events.push(HitEvent::KillTechCamera(0x20000000));
+                m.kill_tech_camera(true);
                 self.actor.clash_frames = 20;
                 self.actor.step = 3;
             } else {

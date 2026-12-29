@@ -16,6 +16,15 @@ impl Enemy {
         let id = a.actor.definition;
         let action = a.actor.action;
         match (action, id) {
+            (0x36, 5 | 6 | 10) => a.wait_for_counter(data),
+            (0x33, 9) => self.charge(roster, data, player, m),
+            (0x35, 9) => a.intimidate(data, m),
+            (0x35, 10) => a.quick_draw(data, m),
+            (0x36, 8) => a.stamp(data, player, m, timer),
+            (0x37, 12) => a.earthquake(data),
+            (0x38, 6) | (0x39, 5 | 6) | (0x35 | 0x36, 12) => a.throw_windup(data),
+            (0x34, 7) => a.fixed_attack(data, 0x5e, 0, 10),
+            (0x40, 4) | (0x38, 12) => a.fixed_attack(data, 0x55, 0, 9),
             (0x41, 49) => self.dog_sleep(data),
             (0x33, 32 | 33 | 49) => self.dog_attack(roster, data, player),
             (0x35 | 0x37, 35) => a.kick(data, m, timer),

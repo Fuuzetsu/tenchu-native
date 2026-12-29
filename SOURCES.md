@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai boss attacks and counters (2026-12-29)
+
+Adapted the action routing and attack steps from tenchu-kurenai-decomp
+8ba3a03 src/character/{action_tables,boss_attacks,boss_counter,boss_special,
+bs07_charge,enemy_hit_branch,enemy_look_target,player_attack,
+player_turn_attack}.c. The disc fixtures exercise motion changes and
+contact-dependent branches. Shock commands and effect tasks are separate
+from the motion handlers.
+
 ## Kurenai paralysis technique and kunai (2026-12-29)
 
 Adapted from tenchu-kurenai-decomp 8ba3a03 src/character/{input_checks,

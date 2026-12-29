@@ -2,7 +2,7 @@ use super::Player;
 use crate::{combat::Combat, enemy::Enemy, mission::Mission};
 
 impl Player {
-    fn branch_contact(&mut self, combat: &Combat) -> i16 {
+    pub(in crate::player) fn branch_contact(&mut self, combat: &Combat) -> i16 {
         let a = &mut self.attack;
         if a.hit_step == 0 {
             a.hit_target = None;

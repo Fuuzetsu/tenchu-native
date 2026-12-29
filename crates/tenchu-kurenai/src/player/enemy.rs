@@ -3,6 +3,7 @@ mod boss;
 mod grab;
 mod idle;
 mod ranged;
+mod special;
 mod strikes;
 use super::{Actor, Control, Resources};
 use crate::{
@@ -220,6 +221,14 @@ impl Enemy {
             0x19 => a.fall(data, stage, m, timer)?,
             0x1a => a.hanging(data, stage)?,
             0x1b => a.drop_ledge(data, stage, m, timer)?,
+            0x1e | 0x37 if a.actor.definition == 6 => {
+                if a.actor.step == 0 {
+                    a.actor.action_flags = 0x10;
+                }
+                let motion = if a.actor.action == 0x1e { 0xa0 } else { 0x59 };
+                a.fixed_attack(data, motion, 0, 9)?
+            }
+            0x35 if a.actor.definition == 8 => a.melee(data, control, &m.combat)?,
             0x33 if !data.character(&a.actor).enemy_chains[0].is_empty() => {
                 a.combo(data, control, &m.combat)?
             }

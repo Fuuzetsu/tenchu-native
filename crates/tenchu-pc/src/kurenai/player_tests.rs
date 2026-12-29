@@ -440,6 +440,72 @@ fn kurenai_disc_crouch_rolls() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_roll_off_roof() {
+    fixture(|stage, data, _, mut control| {
+        // Roll from the same edge in four orientations. Holding Square before
+        // leaving the roof only starts a strike at the roll's motion event.
+        for (yaw, left, roll, square, strike) in [
+            (3, [127, 0], 111, 20, 27),
+            (1, [127, 254], 112, 20, 33),
+            (0, [0, 127], 113, 20, 31),
+            (2, [254, 127], 114, 20, 31),
+            (3, [127, 0], 111, 99, 99),
+        ] {
+            let mut start = stage.start;
+            start.position[0] += 200.;
+            start.yaw = yaw as f32 * std::f32::consts::FRAC_PI_2;
+            control.view.yaw = start.yaw;
+            control.view.eye = Vec3::new(start.yaw.sin(), 0., start.yaw.cos());
+            let mut p = Player::new(data, start).unwrap();
+            let mut port = Port::default();
+            let mut m = Mission::new(0, 1);
+            m.register_player(&mut p.actor);
+            let mut landed = false;
+            for tick in 0..140 {
+                port.update(Pad {
+                    buttons: R1
+                        | if tick == 14 {
+                            CROSS
+                        } else if tick >= square {
+                            SQUARE
+                        } else {
+                            0
+                        },
+                    left: if (5..=17).contains(&tick) {
+                        left
+                    } else {
+                        [127, 127]
+                    },
+                    ..Pad::default()
+                });
+                p.tick(data, stage, &port, control, &mut m, &mut || 0)
+                    .unwrap();
+                let c = &p.actor;
+                if tick == 15 {
+                    assert_eq!(c.motion, roll);
+                }
+                if tick < strike {
+                    assert_ne!(c.action, 0x32);
+                } else if tick == strike {
+                    assert_eq!(
+                        (c.action, c.motion, c.action_flags & 4),
+                        (0x32, if square == 99 { 69 } else { roll }, 4)
+                    );
+                } else if c.step == 2 {
+                    assert_eq!((c.action, c.motion, c.action_flags & 4), (0x32, 83, 0));
+                    landed = true;
+                    break;
+                } else {
+                    assert_eq!((c.action, c.motion), (0x32, 82));
+                }
+            }
+            assert!(landed);
+        }
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_knuckle_mounts() {
     fixture(|stage, data, mut player, control| {
         let mut m = Mission::new(0, 1);

@@ -420,6 +420,57 @@ fn kurenai_disc_guard_throws() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_reversal_release() {
+    use tenchu_kurenai::input::R1;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut stage = assets.stage(0).unwrap();
+    stage.start.yaw = 0.;
+    for hero in [Hero::Rin, Hero::Ayame] {
+        let mut data = Resources::load(&assets, hero).unwrap();
+        data.rates.level[1].offset_reversal = 1.;
+        data.rates.episode[0].offset_reversal = 100.;
+        for (height, press, expected) in [
+            (60., 1, (0x43, 0x42)),
+            (60., 3, (0x48, 0x49)),
+            (61., 1, (0x49, 1)),
+            (-61., 1, (0x49, 1)),
+        ] {
+            let (mut p, mut m, mut roster) = setup(&assets, &stage, &mut data, 1);
+            m.enemy_control = 1;
+            start(&data, &stage, &mut p, &mut m, &mut roster, 0);
+            let id = roster.get(1).unwrap().unit.actor.id;
+            let mut port = Port::default();
+            for tick in 0..=3 {
+                if tick > 0 {
+                    m.combat.contacts(0);
+                    m.hit_events.clear();
+                    if tick == 3 {
+                        // The release check reads the partner's model, before
+                        // either body is moved or its contact is rewritten.
+                        m.combat.poses.get_mut(&id).unwrap().translation.y =
+                            p.model.translation.y + height;
+                    }
+                    port.update(Pad {
+                        buttons: if tick >= press { R1 } else { 0 },
+                        ..Default::default()
+                    });
+                    p.tick(&data, &stage, &port, Default::default(), &mut m, &mut || 0)
+                        .unwrap();
+                    roster.apply_responses(&data, &mut m, 0).unwrap();
+                }
+                roster
+                    .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                    .unwrap();
+            }
+            let other = &roster.get(1).unwrap().unit.actor;
+            assert_eq!((p.actor.action, other.action), expected);
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_boss_throws() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();

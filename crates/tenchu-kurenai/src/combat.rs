@@ -101,7 +101,7 @@ impl Opponent {
 impl Combat {
     pub fn near_target(&self, position: Vec3, mut range_squared: f32) -> Option<&Opponent> {
         let mut nearest = None;
-        for o in self.players[0].iter().chain(&self.targets) {
+        for o in self.players.iter().flatten().chain(&self.targets) {
             if !o.human() || o.definition == 0x33 || o.life < 1. {
                 continue;
             }

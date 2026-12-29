@@ -31,6 +31,13 @@ pub struct Display {
 }
 
 impl Display {
+    pub(crate) fn costume(model: u16, costume: u8) -> u16 {
+        match (model, costume) {
+            (0, 0..=2) | (5, 0..=4) => model + u16::from(costume),
+            _ => model,
+        }
+    }
+
     pub(super) fn load(
         assets: &Assets<impl ReadAt>,
         stage: &crate::Stage,
@@ -40,10 +47,7 @@ impl Display {
         life: f32,
     ) -> Result<Self> {
         let environment = assets.environment(stage)?;
-        let player_archive = match (data.definition.model, costume) {
-            (0, 0..=2) | (5, 0..=4) => data.definition.model + u16::from(costume),
-            _ => data.definition.model,
-        };
+        let player_archive = Self::costume(data.definition.model, costume);
         let mut skins = BTreeMap::new();
         for slot in data
             .rigs

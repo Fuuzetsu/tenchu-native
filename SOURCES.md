@@ -1,5 +1,20 @@
 # Source provenance
 
+## Optional Kurenai two-player missions (2026-12-29)
+
+SLPS-25384 has a single call to CreatePlayer (0x182ba0) in gameDirectGame
+and a single call site for PlayerHitEntry (0x1c00e0), using slot zero.
+See tenchu-kurenai-decomp 8ba3a03 include/game_flow.h,
+src/game/direct.c and src/character/hit_entry.c. Two playable characters
+are a native extension. The player selection and shared-world approach
+follows tenchu-core/src/game/coop.rs, tenchu-core/src/tenchu2/world/coop.rs
+and the separated-player cases in tenchu-rfd/src/runtime/coop/.
+The campaign lead owns the story, warps and continue decisions. The
+other hero has a separate camera, HUD, inventory, contacts and motion.
+Both use the same enemy slots, item manager, stage geometry, score and
+random stream. The co-op disc fixtures exercise separate rooms with
+one enemy update order, shared door collision, scene handoff and pause.
+
 ## Kurenai ambient, positional and scene sounds (2026-12-29)
 
 Translated tenchu-kurenai-decomp 8ba3a03 src/sound/events_* and spatial_*,

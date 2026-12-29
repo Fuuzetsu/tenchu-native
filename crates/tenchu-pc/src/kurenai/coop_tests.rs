@@ -1,0 +1,222 @@
+use super::Assets;
+use glam::Vec3;
+use tenchu_assets::kurenai::player::Hero;
+use tenchu_kurenai::{
+    combat::Hit,
+    input::{Pad, Port, R2},
+    items::Rack,
+    mission::Mission,
+    player::Control,
+    world::{Phase, World},
+};
+
+fn load(ep: u8, scene: bool) -> World {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut world = World::load(
+        &assets,
+        Hero::for_episode(ep).unwrap(),
+        0,
+        Mission::new(i16::from(ep), 1),
+        0,
+        &Rack::from_save([-1; 100]),
+    )
+    .unwrap();
+    if !scene {
+        world.story = None;
+        world.mission.game.cutscene_status = 0;
+        world.mission.game.cutscene_mode = 0;
+        world.mission.game.hidden = false;
+    }
+    world.enable_coop(&assets, 0).unwrap();
+    world
+}
+
+fn step(w: &mut World, port: &Port) {
+    w.tick_coop([&Port::default(), port], [Control::default(); 2], &mut || 7)
+        .unwrap();
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_startup() {
+    for ep in [0, 1, 7, 9, 14, 16] {
+        let mut w = load(ep, false);
+        assert_eq!(w.phase(), Phase::Player);
+        step(&mut w, &Port::default());
+        let p = w.partner.as_ref().unwrap();
+        assert_ne!(p.data.definition.hero, w.data.definition.hero);
+        assert_eq!(w.mission.combat.players.map(|p| p.unwrap().id), [0, 1]);
+        assert_eq!(w.mission.combat.poses.len(), 2);
+        assert!(w.display.skins.contains_key(&p.archive()));
+        let start = p.player.actor.position;
+        for _ in 0..3 {
+            step(&mut w, &Port::default());
+        }
+        assert_eq!(w.phase(), Phase::Running);
+        assert_eq!(w.mission.stage_ticks, 1);
+        assert_eq!(w.mission.items.phase, 2);
+        let p = w.partner.as_ref().unwrap();
+        assert!(p.visible);
+        assert!((start - p.player.actor.position).length() < 150.);
+        assert_eq!(p.player_life.maximum, p.player.actor.maximum_life);
+        assert_eq!(w.mission.player_life.maximum, w.player.actor.maximum_life);
+        assert!(p.player.model.matrix.is_finite());
+        assert!(w.projection_for(1).matrix.is_finite());
+        let seed = w.mission.random;
+        let hud = p.hud_quads(&w.roster, &w.projection_for(1));
+        assert_eq!(
+            hud.len(),
+            p.hud_quads(&w.roster, &w.projection_for(1)).len()
+        );
+        assert_eq!(seed, w.mission.random);
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_controls_and_contacts() {
+    let mut w = load(0, false);
+    for _ in 0..8 {
+        step(&mut w, &Port::default());
+    }
+    w.mission.game.flags = 0;
+    let mut pad = Port::default();
+    pad.update(Pad {
+        buttons: R2,
+        ..Default::default()
+    });
+    step(&mut w, &pad);
+    let p = w.partner.as_ref().unwrap();
+    assert_eq!(w.player.input.buttons.held & R2, 0);
+    assert_eq!(p.player.input.buttons.held & R2, R2);
+    assert_ne!(w.projection_for(0).eye, w.projection_for(1).eye);
+
+    let combat = &mut w.mission.combat;
+    let one = combat.players[0].unwrap();
+    let two = combat.players[1].as_mut().unwrap();
+    two.strike.hits[0] = one.body;
+    combat.contacts(0);
+    assert_ne!(combat.players[0].unwrap().last_hit, Some(1));
+    let target = *combat
+        .targets
+        .iter()
+        .find(|o| (1000..10000).contains(&o.category) && o.body != Hit::None)
+        .unwrap();
+    let two = combat.players[1].as_mut().unwrap();
+    two.position = target.position;
+    two.strike.hits[0] = Hit::Sphere {
+        center: target.position - Vec3::Y * 40.,
+        radius: 30.,
+    };
+    combat.contacts(0);
+    assert_eq!(combat.object(Some(target.id)).unwrap().last_hit, Some(1));
+    assert_eq!(
+        combat.players[1].unwrap().strike.hit_object,
+        Some(target.id)
+    );
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_scene_and_pause() {
+    let mut w = load(0, false);
+    for _ in 0..4 {
+        step(&mut w, &Port::default());
+    }
+    w.mission.game.cutscene_status = 1;
+    step(&mut w, &Port::default());
+    assert!(!w.partner.as_ref().unwrap().visible);
+    assert!(w.mission.combat.players[1].is_none());
+    assert_eq!(w.projection_for(0).matrix, w.projection_for(1).matrix);
+    w.mission.game.cutscene_status = 0;
+    step(&mut w, &Port::default());
+    let p = w.partner.as_ref().unwrap();
+    assert!(p.visible);
+    assert_eq!(w.mission.combat.players[1].unwrap().id, 1);
+    let before = (
+        w.mission.stage_ticks,
+        w.player.model.frame,
+        p.player.model.frame,
+        w.mission.items.phase,
+    );
+    w.mission.game.paused = true;
+    step(&mut w, &Port::default());
+    assert_eq!(
+        before,
+        (
+            w.mission.stage_ticks,
+            w.player.model.frame,
+            w.partner.as_ref().unwrap().player.model.frame,
+            w.mission.items.phase
+        )
+    );
+}
+
+fn place_partner(w: &mut World, position: Vec3, yaw: f32) {
+    let unit = &mut w.partner.as_mut().unwrap().player;
+    unit.actor.position = position;
+    unit.actor.stage_position = position;
+    unit.actor.previous_stage_position = position;
+    unit.actor.rotation.y = yaw;
+    unit.model.set_position(position);
+    unit.model.set_direction(unit.actor.rotation);
+    unit.actor.update_contact(&mut w.mission.combat, true);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_remote_room() {
+    let mut w = load(0, false);
+    let port = Port::default();
+    for _ in 0..12 {
+        step(&mut w, &port);
+    }
+    let position = (0..w.roster.slot_count())
+        .filter_map(|i| w.roster.get(i))
+        .map(|e| e.unit.actor.stage_position)
+        .find(|&p| {
+            !w.stage
+                .object_visible(w.player.actor.position.into(), p.into())
+                && w.stage.object_visible(p.into(), p.into())
+        })
+        .unwrap();
+    place_partner(&mut w, position, 0.);
+    for _ in 0..35 {
+        step(&mut w, &port);
+    }
+    let remote = (0..w.roster.slot_count())
+        .filter_map(|i| w.roster.get(i))
+        .filter(|e| {
+            let c = &e.unit.actor;
+            c.target == Some(1)
+                && c.flags & 0x4000 == 0
+                && !w
+                    .stage
+                    .object_visible(w.player.actor.position.into(), c.position.into())
+        })
+        .count();
+    assert!(remote > 0);
+    assert_eq!(w.mission.items.phase, 45);
+    assert_eq!(w.mission.combat.players.map(|p| p.unwrap().id), [0, 1]);
+
+    let mut w = load(7, false);
+    for _ in 0..4 {
+        step(&mut w, &port);
+    }
+    let group = w
+        .stage
+        .groups
+        .iter()
+        .position(|g| g.flags & 0x40 != 0 && g.object == 0 && g.index == 0)
+        .unwrap();
+    assert_eq!(w.stage.groups[group].flags & 0x10, 0);
+    place_partner(
+        &mut w,
+        Vec3::new(13640., -2100., -970.),
+        -std::f32::consts::FRAC_PI_2,
+    );
+    step(&mut w, &port);
+    assert_ne!(w.stage.groups[group].flags & 0x10, 0);
+    assert!(w.objects.sounds.iter().any(|s| s.0 == 3153));
+}

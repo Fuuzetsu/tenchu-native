@@ -36,6 +36,7 @@ pub struct World {
     pub data: Resources,
     pub mission: Mission,
     pub player: Player,
+    pub partner: Option<Box<crate::coop::Partner>>,
     pub roster: Roster,
     pub show_hud: bool,
     phase: Phase,
@@ -89,6 +90,7 @@ impl World {
             data,
             mission,
             player,
+            partner: None,
             roster: Roster::pending(layout)?,
             show_hud: true,
             phase: Phase::Player,
@@ -111,7 +113,20 @@ impl World {
     pub fn tick(
         &mut self,
         port: &Port,
-        mut control: Control,
+        control: Control,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
+        self.tick_shared(
+            [port, &Port::default()],
+            [control, Control::default()],
+            timer,
+        )
+    }
+
+    pub(crate) fn tick_shared(
+        &mut self,
+        [port, second_port]: [&Port; 2],
+        [mut control, second_control]: [Control; 2],
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         let Self {
@@ -124,11 +139,13 @@ impl World {
             data,
             mission: m,
             player,
+            partner,
             roster,
             phase,
             placements,
             show_hud,
         } = self;
+        let mut partner = partner.as_deref_mut();
         if *phase == Phase::Running && !m.game.paused {
             let scene = story.as_ref().filter(|_| m.game.cutscene_status & 1 != 0);
             let bg = scene.map(|s| s.director.playback.screen.background);
@@ -146,6 +163,9 @@ impl World {
             }
             // EnemyHitTask is created by gameDirectGame after its own priority has passed.
             m.quake.eye = Some(camera.view().eye);
+            if let Some(p) = partner.as_deref_mut() {
+                p.quake.eye = Some(p.camera.view().eye);
+            }
             if *phase != Phase::Player {
                 display.wind.tick(&mut m.random, timer);
                 m.combat.contacts(m.game.flags);
@@ -160,6 +180,9 @@ impl World {
                     objects.initialize(m, timer);
                     m.register_player(&mut player.actor);
                     player.store_pose(data, m);
+                    if let Some(p) = partner.as_deref_mut() {
+                        p.register(m);
+                    }
                     if stage.episode >= 21 {
                         m.game.flags |= 1;
                     }
@@ -189,6 +212,9 @@ impl World {
                     .tick_items(m, player, &data.items, *show_hud, port.repeat)?;
                 m.lock_gauge.tick(roster);
                 display.hud.tick(m, *show_hud, timer);
+                if let Some(p) = partner.as_deref_mut() {
+                    p.tick_hud(m, roster, *show_hud, second_port, timer)?;
+                }
                 if let Some(sky) = &display.environment.sky {
                     display.sky.tick(sky);
                 }
@@ -206,8 +232,18 @@ impl World {
                         display.hud.reset_enemies();
                     }
                 }
-                roster.init_semimaru(data, m, &mut |_| true)?;
-                roster.tick_semimaru(data, stage, player, m, timer)?;
+                if let Some(p) = partner
+                    .as_deref_mut()
+                    .filter(|p| p.data.definition.hero == Hero::Rin)
+                {
+                    p.selected(m, |p, m| {
+                        roster.init_semimaru(&p.data, m, &mut |_| true)?;
+                        roster.tick_semimaru(&p.data, stage, &mut p.player, m, timer)
+                    })?;
+                } else {
+                    roster.init_semimaru(data, m, &mut |_| true)?;
+                    roster.tick_semimaru(data, stage, player, m, timer)?;
+                }
                 let first = m.hit_events.len();
                 control.view = camera.view();
                 control.port = 0;
@@ -228,11 +264,27 @@ impl World {
                     }
                 }
                 roster.apply_responses(data, m, first)?;
+                if let Some(p) = partner.as_deref_mut() {
+                    let scene = m.game.cutscene_status & 1 != 0
+                        || story.as_ref().is_some_and(|s| s.cast.player.active);
+                    p.sync(m, stage, player, scene, false)?;
+                    if p.visible {
+                        p.tick_actor(
+                            stage,
+                            streaming,
+                            roster,
+                            m,
+                            (second_port, second_control),
+                            timer,
+                        )?;
+                    }
+                }
                 if let Some(story) = story {
                     story.cast.tick_members(player, &story.director, m)?;
                 }
             }
         }
+        let before_story = player.actor.position;
         if *phase != Phase::Player && stage.episode < 21 {
             m.tick_episode(player, roster, data, stage, *show_hud, camera.scripted())?;
             m.tick_story_control(stage, data, player, port)?;
@@ -241,6 +293,9 @@ impl World {
                 .contains(&crate::game::Request::ClearBattleEffects)
             {
                 display.hud.reset_enemies();
+                if let Some(p) = partner.as_deref_mut() {
+                    p.hud.reset_enemies();
+                }
             }
             m.story_requests(data, player, roster)?;
         }
@@ -253,6 +308,12 @@ impl World {
                 story.as_ref().is_some_and(Story::reading),
             )?;
             m.game.record_position(stage, player);
+            if let Some(p) = partner.as_deref_mut()
+                && !paused
+                && before_story != player.actor.position
+            {
+                p.sync(m, stage, player, m.game.cutscene_status & 1 != 0, true)?;
+            }
             display.wind.region(player.actor.position);
             objects.cut = story.as_ref().map_or(0, |s| s.director.playback.cut);
             if !paused && m.game.cutscene_status & 1 == 0 {
@@ -269,7 +330,8 @@ impl World {
                     .flicker
                     .tick(&mut display.lights, |n| m.random.integer(n, timer()));
             }
-            objects.tick(stage, streaming, player, roster, m, timer);
+            let other = partner.as_deref().filter(|p| p.visible).map(|p| &p.player);
+            objects.tick_players(stage, streaming, (player, other), roster, m, timer);
             objects.background(stage, roster, player.actor.position, &display.lights, m);
         }
         if !paused {
@@ -277,10 +339,14 @@ impl World {
                 if !m.game.event_active {
                     roster.tick_master(data, m, &player.actor)?;
                 }
-                roster.tick_all(data, stage, player, m, timer)?;
+                roster.tick_all(data, stage, player, partner.as_deref_mut(), m, timer)?;
             }
             if !m.game.event_active {
                 player.check_bow(data)?;
+                if let Some(p) = partner.as_deref_mut().filter(|p| p.visible) {
+                    p.player.check_bow(&p.data)?;
+                    p.player.weapons.update(&p.player.model, &p.data.weapons);
+                }
                 m.tick_swarms(timer);
                 for actor in roster.actors_mut().chain(std::iter::once(&mut *player)) {
                     actor.weapons.update(&actor.model, &data.weapons);
@@ -291,13 +357,32 @@ impl World {
                     play.screen.tick_curtains(play.cut, m.game.cutscene_status);
                 }
                 if matches!(phase, Phase::Objects | Phase::Running) {
-                    m.run_items(stage, data, player, Some(roster), timer)?;
+                    m.run_items(
+                        stage,
+                        data,
+                        player,
+                        Some(roster),
+                        partner.as_deref_mut(),
+                        timer,
+                    )?;
                 }
             }
             if *phase == Phase::Player {
                 m.quake.tick(&mut m.random, timer);
             } else {
                 camera.tick((player, roster), &data.camera, stage, port, m, timer)?;
+                if let Some(p) = partner.as_deref_mut().filter(|p| p.visible) {
+                    p.selected(m, |p, m| {
+                        p.camera.tick(
+                            (&p.player, roster),
+                            &p.data.camera,
+                            stage,
+                            second_port,
+                            m,
+                            timer,
+                        )
+                    })?;
+                }
             }
             if !m.game.event_active {
                 for actor in roster.actors_mut().chain(std::iter::once(&mut *player)) {
@@ -312,6 +397,14 @@ impl World {
                 if *phase == Phase::Running {
                     m.tick_stealth_indicator(player, data, stage, *show_hud);
                 }
+                if let Some(p) = partner.as_deref_mut().filter(|p| p.visible) {
+                    p.player.update_cord();
+                    if *phase == Phase::Running {
+                        p.selected(m, |p, m| {
+                            m.tick_stealth_indicator(&p.player, &p.data, stage, *show_hud)
+                        });
+                    }
+                }
             }
             *phase = match phase {
                 Phase::Player => Phase::Enemies,
@@ -320,6 +413,9 @@ impl World {
             };
         }
         display.hud.queue(m, roster);
+        if let Some(p) = partner.as_deref_mut() {
+            p.hud.queue(m, roster);
+        }
         m.tick_clash_flash(paused, false);
         if !paused {
             display.fog.advance();
@@ -377,6 +473,16 @@ impl World {
                     }
                 }
             } else {
+                if let Some(p) = partner.filter(|p| p.visible) {
+                    display.advance(
+                        p.archive(),
+                        &mut p.player.model,
+                        p.camera.projection(&p.quake),
+                        false,
+                        &mut m.random,
+                        timer,
+                    );
+                }
                 for slot in (0..roster.slot_count()).rev() {
                     if let Some(e) = roster.get_mut(slot).filter(|e| !e.state.sleep) {
                         display.advance(

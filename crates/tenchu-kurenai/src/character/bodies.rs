@@ -201,11 +201,11 @@ impl Character {
             radius: self.radius,
             height: self.height,
         };
-        if let Some(other) = &combat.players[0]
-            && other.category != 0
-            && query.intersects(other.body)
-            && other.action_flags & 0x80000000000 == 0
-        {
+        if let Some(other) = combat.players.iter().flatten().find(|other| {
+            other.category != 0
+                && query.intersects(other.body)
+                && other.action_flags & 0x80000000000 == 0
+        }) {
             self.collide(other, position, false);
             if self.flags & 0x8000000 == 0 || self.action_flags & 0x40000000000 != 0 {
                 self.flags |= 0x1000000;

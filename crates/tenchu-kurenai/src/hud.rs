@@ -97,6 +97,16 @@ impl Hud {
         roster: &Roster,
         projection: &Projection,
     ) -> Vec<Quad> {
+        self.quads_with_lock(&m.lock_gauge, player, roster, projection)
+    }
+
+    pub(crate) fn quads_with_lock(
+        &self,
+        gauge: &crate::player::LockGauge,
+        player: &Player,
+        roster: &Roster,
+        projection: &Projection,
+    ) -> Vec<Quad> {
         let mut output = Vec::new();
         self.items.draw(&self.data, player, &mut output);
         if !self.visible {
@@ -111,7 +121,7 @@ impl Hud {
                 [128; 4],
             ));
         }
-        life::lock(&self.data, &m.lock_gauge, roster, projection, &mut output);
+        life::lock(&self.data, gauge, roster, projection, &mut output);
         self.enemies.draw(&self.data, &mut output);
         self.life.draw(&mut output);
         self.sensor.draw(&self.data, &mut output);

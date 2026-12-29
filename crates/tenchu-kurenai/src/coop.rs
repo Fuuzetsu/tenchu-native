@@ -1,0 +1,412 @@
+//! Optional local co-op. SLPS-25384 runs one player task. Reuse that task
+//! for each hero, selecting the owner's local state before each callback.
+//! The collision list, enemy roster, items, story, clock and RNG are shared.
+use crate::{
+    Assets, Stage,
+    camera::{Camera, Quake},
+    collision::{Query, Search},
+    enemy::{Enemy, Roster},
+    ground::Ground,
+    hud::Hud,
+    input::Port,
+    items::Selection,
+    math::sin_cos,
+    mission::{Health, Mission},
+    player::{Control, LockGauge, Player, Resources, Stealth, Warp, unlocked_abilities},
+    projection::Projection,
+    streaming::Streaming,
+    world::{Phase, World},
+};
+use glam::Vec3;
+use std::{collections::btree_map::Entry, mem::swap};
+use tenchu_assets::{
+    ReadAt, Result,
+    kurenai::{Start, player::Hero, ui::Quad},
+};
+
+pub const PARTNER: usize = 1;
+
+pub struct Partner {
+    pub player: Player,
+    pub data: Resources,
+    pub camera: Camera,
+    pub quake: Quake,
+    pub hud: Hud,
+    pub player_life: Health,
+    pub stealth: Stealth,
+    pub lock_gauge: LockGauge,
+    pub selection: Selection,
+    pub visible: bool,
+    pub(crate) eye: Vec3,
+    pub(crate) aim: Vec3,
+    archive: u16,
+    camera_flags: u32,
+    primary_pressed: u16,
+    stealth_effects: u32,
+    shuriken_facing_y: f32,
+}
+
+// Try the two sides of the story start, then behind the lead. A narrow
+// start with no unobstructed neighbour can share the authored point.
+fn alongside(stage: &Stage, lead: &Player, radius: f32) -> Start {
+    let p = lead.actor.stage_position;
+    let yaw = lead.model.angles.y;
+    let (s, c) = sin_cos(yaw);
+    let right = Vec3::new(c, 0., -s);
+    let path = Query {
+        mask: 0x840080,
+        exclude: 0,
+        player: true,
+    };
+    let floor = Query {
+        mask: 0x20000,
+        exclude: 0,
+        player: true,
+    };
+    let ground = Ground::new(stage);
+    for direction in [right, -right, Vec3::new(s, 0., c)] {
+        let offset = direction * (lead.actor.body_radius + radius + 10.);
+        let hits = path.search(
+            &stage.groups,
+            p - Vec3::Y * 80.,
+            offset,
+            Search::Nearest { radius },
+        );
+        if hits.line.is_some() || hits.near.is_some() {
+            continue;
+        }
+        let mut point = p + offset;
+        let hits = floor.search(
+            &stage.groups,
+            point - Vec3::Y * 60.,
+            Vec3::Y * 120.,
+            Search::Line,
+        );
+        point.y = hits.line.map_or_else(
+            || ground.player_altitude(point).height.y,
+            |hit| hit.position.y,
+        );
+        if (point.y - p.y).abs() <= 45. && stage.object_visible(p.into(), point.into()) {
+            return Start {
+                position: point.into(),
+                yaw,
+            };
+        }
+    }
+    Start {
+        position: p.into(),
+        yaw,
+    }
+}
+
+impl World {
+    /// Start the other protagonist with an independent copy of the chosen
+    /// equipment. Only the lead drives episode, checkpoint and save decisions.
+    pub fn enable_coop(&mut self, assets: &Assets<impl ReadAt>, costume: u8) -> Result<()> {
+        if self.partner.is_some() || self.phase() != Phase::Player {
+            return Err("Kurenai co-op needs a fresh mission".into());
+        }
+        let hero = match self.data.definition.hero {
+            Hero::Rin => Hero::Ayame,
+            Hero::Ayame => Hero::Rin,
+        };
+        let mut data = Resources::load(assets, hero)?;
+        data.load_enemies(assets, &self.roster.layout)?;
+        let mut player = Player::new(
+            &data,
+            alongside(&self.stage, &self.player, data.definition.radius),
+        )?;
+        player.actor.id = PARTNER;
+        player.actor.abilities = unlocked_abilities(hero, 0);
+        player.model.palette = data.definition.palette;
+        let archive = crate::world::Display::costume(data.definition.model, costume);
+        for resource in data.rigs.keys().copied().chain([archive]) {
+            if let Entry::Vacant(entry) = self.display.skins.entry(resource)
+                && let Some(skin) = assets.skin(resource)?
+            {
+                entry.insert(skin);
+            }
+        }
+        let mut partner = Box::new(Partner {
+            hud: Hud::load(assets, player.actor.maximum_life)?,
+            camera: Camera::new(&player, &data.camera),
+            player,
+            data,
+            archive,
+            visible: true,
+            quake: Default::default(),
+            player_life: Default::default(),
+            stealth: Default::default(),
+            lock_gauge: Default::default(),
+            selection: Selection {
+                chosen: self.mission.selection.chosen,
+                acquired: Vec::new(),
+            },
+            primary_pressed: 0,
+            camera_flags: 0,
+            stealth_effects: 0,
+            shuriken_facing_y: 0.,
+            eye: Vec3::ZERO,
+            aim: Vec3::ZERO,
+        });
+        partner.selected(&mut self.mission, |p, m| {
+            m.equip_loadout(&p.data.items, &mut p.player.actor, costume)
+        });
+        self.partner = Some(partner);
+        Ok(())
+    }
+
+    pub fn projection_for(&self, index: usize) -> Projection {
+        if let Some(p) = self
+            .partner
+            .as_ref()
+            .filter(|p| index == 1 && p.visible && self.mission.game.cutscene_status & 1 == 0)
+        {
+            p.camera.projection(&p.quake)
+        } else {
+            self.projection()
+        }
+    }
+
+    pub fn tick_coop(
+        &mut self,
+        ports: [&Port; 2],
+        controls: [Control; 2],
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
+        if self.partner.is_none() {
+            return Err("Kurenai co-op has no second player".into());
+        }
+        self.tick_shared(ports, controls, timer)
+    }
+}
+
+impl Partner {
+    pub fn archive(&self) -> u16 {
+        if self.player.actor.model_resource == self.data.definition.model {
+            self.archive
+        } else {
+            self.player.actor.model_resource
+        }
+    }
+
+    pub fn hud_quads(&self, roster: &Roster, projection: &Projection) -> Vec<Quad> {
+        if self.visible {
+            self.hud
+                .quads_with_lock(&self.lock_gauge, &self.player, roster, projection)
+        } else {
+            Vec::new()
+        }
+    }
+
+    // Port zero is the actor type that executes player code in Kurenai.
+    // Keep the current controller in that slot even for pad two.
+    fn switch(&mut self, m: &mut Mission) {
+        m.combat.players.swap(0, 1);
+        swap(&mut self.selection, &mut m.selection);
+        swap(&mut self.player_life, &mut m.player_life);
+        swap(&mut self.lock_gauge, &mut m.lock_gauge);
+        swap(&mut self.stealth, &mut m.stealth);
+        swap(&mut self.stealth_effects, &mut m.stealth_effects);
+        swap(&mut self.quake, &mut m.quake);
+        swap(&mut self.camera_flags, &mut m.camera_flags);
+        swap(&mut self.primary_pressed, &mut m.primary_pressed);
+        swap(&mut self.eye, &mut m.items.eye);
+        swap(&mut self.aim, &mut m.items.aim);
+        swap(&mut self.shuriken_facing_y, &mut m.shuriken_facing_y);
+    }
+
+    pub(crate) fn selected<T>(
+        &mut self,
+        m: &mut Mission,
+        run: impl FnOnce(&mut Self, &mut Mission) -> T,
+    ) -> T {
+        self.switch(m);
+        let first = m.hit_events.len();
+        let result = run(self, m);
+        for event in &mut m.hit_events[first..] {
+            if let crate::mission::HitEvent::Rumble { port, .. } = event {
+                *port = 1;
+            }
+        }
+        self.switch(m);
+        result
+    }
+
+    pub(crate) fn register(&mut self, m: &mut Mission) {
+        self.selected(m, |p, m| {
+            m.register_player(&mut p.player.actor);
+            p.player.store_pose(&p.data, m);
+        });
+    }
+
+    pub(crate) fn tick_hud(
+        &mut self,
+        m: &mut Mission,
+        roster: &mut Roster,
+        show: bool,
+        port: &Port,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
+        self.selected(m, |p, m| {
+            roster.tick_stealth_event(&p.data, &p.player, m, false)?;
+            p.hud
+                .tick_items(m, &mut p.player, &p.data.items, show, port.repeat)?;
+            m.lock_gauge.tick(roster);
+            p.hud.tick(m, show, timer);
+            Ok(())
+        })
+    }
+
+    pub(crate) fn tick_actor(
+        &mut self,
+        stage: &Stage,
+        stream: &Streaming,
+        roster: &mut Roster,
+        m: &mut Mission,
+        input: (&Port, Control),
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
+        let (port, mut control) = input;
+        control.view = self.camera.view();
+        control.port = 0;
+        control.judgment = m.game.judgment;
+        control.stage_read_status |= m.game.stage_read_status;
+        control.stage_load_paused |= stream.load_pause;
+        control.gimmick_flags |= stream.gimmicks;
+        self.selected(m, |p, m| {
+            let first = m.hit_events.len();
+            p.player
+                .tick_actor(&p.data, stage, port, control, m, timer)?;
+            roster.apply_responses(&p.data, m, first)
+        })
+    }
+
+    /// Authored scenes have a fixed cast. Suspend this actor and rejoin
+    /// beside the story hero after the scene or a checkpoint warp.
+    pub(crate) fn sync(
+        &mut self,
+        m: &mut Mission,
+        stage: &Stage,
+        lead: &Player,
+        scene: bool,
+        warp: bool,
+    ) -> Result<()> {
+        if scene {
+            if self.visible {
+                self.selected(m, |p, m| p.player.actor.leave_hit_list(&mut m.combat, true));
+                self.visible = false;
+            }
+            return Ok(());
+        }
+        if self.visible && !warp {
+            return Ok(());
+        }
+        let point = alongside(stage, lead, self.player.actor.body_radius);
+        self.selected(m, |p, m| {
+            p.player.warp(&p.data, m, point, Warp::Neutral)?;
+            p.player.actor.enter_hit_list(&mut m.combat, true);
+            p.player.actor.update_contact(&mut m.combat, true);
+            p.player.store_pose(&p.data, m);
+            p.camera = Camera::new(&p.player, &p.data.camera);
+            p.visible = true;
+            Ok(())
+        })
+    }
+}
+
+impl Enemy {
+    // Compare the same sight test for both heroes without committing
+    // either probe. The scheduled AI task updates its own perception.
+    fn sees_candidate(
+        &mut self,
+        data: &Resources,
+        stage: &Stage,
+        m: &Mission,
+        hero: &Player,
+    ) -> bool {
+        let c = &self.unit.actor;
+        let state = (c.flags, c.target_distance);
+        let seen = self.sees_player(data, stage, m, hero);
+        (self.unit.actor.flags, self.unit.actor.target_distance) = state;
+        seen
+    }
+
+    fn pick_player(&mut self, stage: &Stage, lead: &Player, p: &Partner, m: &Mission) -> bool {
+        let actor = &self.unit.actor;
+        if !p.visible
+            || actor.guard.mode == 45
+            || m.game.event_active
+            || m.game.cutscene_status & 1 != 0
+        {
+            return false;
+        }
+        let heroes = [lead.actor.id, p.player.actor.id];
+        for id in [actor.hold_partner, actor.offset_partner]
+            .into_iter()
+            .flatten()
+        {
+            if heroes.contains(&id) {
+                return id == PARTNER;
+            }
+        }
+        if let Some(hit) = m
+            .combat
+            .target(Some(actor.id))
+            .filter(|t| t.hit_confirmed != 0)
+            .and_then(|t| m.combat.object(t.last_hit))
+        {
+            let attacker = hit.owner.unwrap_or(hit.id);
+            if heroes.contains(&attacker) {
+                return attacker == PARTNER;
+            }
+        }
+        for hero in [lead, &p.player] {
+            if hero.actor.hold_partner == Some(actor.id)
+                || hero.actor.offset_partner == Some(actor.id)
+                || hero.actor.damage.target == Some(actor.id)
+                    && hero.actor.action_flags & 0x40000000000 != 0
+            {
+                return hero.actor.id == PARTNER;
+            }
+        }
+        let active = |hero: &Player| {
+            hero.actor.alive_check() == 1
+                && stage.object_visible(hero.actor.position.into(), actor.stage_position.into())
+        };
+        if !active(&p.player) {
+            return false;
+        }
+        if !active(lead) {
+            return true;
+        }
+        if let Some(id) = actor.target.filter(|id| heroes.contains(id))
+            && m.total_count.wrapping_add(self.state.placement as u32) & 15 != 0
+        {
+            return id == PARTNER;
+        }
+        let position = actor.stage_position;
+        let a = self.sees_candidate(&p.data, stage, m, lead);
+        let b = self.sees_candidate(&p.data, stage, m, &p.player);
+        if a != b {
+            return b;
+        }
+        position.distance_squared(p.player.actor.stage_position)
+            < position.distance_squared(lead.actor.stage_position)
+    }
+
+    pub(crate) fn follows_partner(
+        &mut self,
+        stage: &Stage,
+        lead: &Player,
+        p: &Partner,
+        m: &Mission,
+    ) -> bool {
+        let other = self.pick_player(stage, lead, p, m);
+        let c = &mut self.unit.actor;
+        if c.target == Some(PARTNER) || c.target == Some(lead.actor.id) {
+            c.target = Some(if other { PARTNER } else { lead.actor.id });
+        }
+        other
+    }
+}

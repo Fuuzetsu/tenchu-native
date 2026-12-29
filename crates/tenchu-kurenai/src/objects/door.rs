@@ -68,6 +68,26 @@ impl Door {
 
     fn trigger(&mut self, f: &Frame, block: u8, locks: u32) {
         let p = self.data;
+        let in_reach = |pos: Vec3| pos.cmpge(p.min.into()).all() && pos.cmple(p.max.into()).all();
+        // Prefer a hero in the trigger volume, then one peeking from
+        // cover. Ties keep the first pad in control of the panel.
+        let priority = |actor: &super::Player, block: u8| {
+            let side = u32::from(block & 31);
+            let valid = side == p.front_block || side == p.back_block;
+            let direction = if side == p.front_block {
+                p.front_facing
+            } else {
+                p.back_facing
+            };
+            let near = in_reach(actor.actor.position);
+            let can_open =
+                direction == facing(actor.actor.rotation.y) || actor.actor.action_flags & 10 == 8;
+            (valid, near, near && can_open, actor.wall_state() == 3)
+        };
+        let (actor, block) = f
+            .partner
+            .filter(|&(other, side)| priority(other, side) > priority(f.player, block))
+            .unwrap_or((f.player, block));
         let region = u32::from(block & 31);
         if region != p.front_block && region != p.back_block {
             if self.flags & BUSY == 0 {
@@ -80,9 +100,8 @@ impl Door {
             self.close();
             return;
         }
-        let player = &f.player.actor;
-        let position = player.position;
-        let near = position.cmpge(p.min.into()).all() && position.cmple(p.max.into()).all();
+        let player = &actor.actor;
+        let near = in_reach(player.position);
         if self.flags & DELAY != 0 && near {
             self.flags = BEGIN | CLOSE;
         }
@@ -95,8 +114,8 @@ impl Door {
             p.back_facing
         };
         let facing = direction == facing(player.rotation.y);
-        let pressed = f.player.input.buttons.pressed & 0x20 != 0;
-        let attached = f.player.wall_state() == 3;
+        let pressed = actor.input.buttons.pressed & 0x20 != 0;
+        let attached = actor.wall_state() == 3;
         let crouching = player.action_flags & 2 != 0;
         if self.flags & PEEK != 0 {
             let next = if near {

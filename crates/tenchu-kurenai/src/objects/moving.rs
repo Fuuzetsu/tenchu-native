@@ -165,9 +165,19 @@ impl Trap {
 
     fn advance(&mut self, f: &mut Frame, groups: &mut [Group], roster: &Roster, m: &mut Mission) {
         if self.step == 0 {
-            if self.contains(f.player.actor.position) {
+            let port = if self.contains(f.player.actor.position) {
+                Some(0)
+            } else if f
+                .partner
+                .is_some_and(|(p, _)| self.contains(p.actor.position))
+            {
+                Some(1)
+            } else {
+                None
+            };
+            if let Some(port) = port {
                 m.hit_events.push(HitEvent::Rumble {
-                    port: 0,
+                    port,
                     small: 1,
                     large: 100,
                     frames: 15,

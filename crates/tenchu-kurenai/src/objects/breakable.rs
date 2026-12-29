@@ -54,11 +54,11 @@ impl Marker {
         }
         let scene = f.status & 1 != 0;
         if !self.complete {
-            if let Some(player) = m.combat.players[0]
-                && player.category < 4
-                && player.action_flags & !0x02000103 == 0
-                && self.object.body.intersects(player.body)
-            {
+            if m.combat.players.iter().flatten().any(|player| {
+                player.category < 4
+                    && player.action_flags & !0x02000103 == 0
+                    && self.object.body.intersects(player.body)
+            }) {
                 m.combat.breakables.retain(|b| b.id != self.object.id);
                 self.complete = true;
                 stream.markers_left -= 1;
@@ -155,10 +155,11 @@ impl Breakable {
     fn body_attack(&self, m: &Mission) -> bool {
         let query = self.object.body;
         let attack = |p: &Opponent| p.action_flags & 0x800004 == 0x800004;
-        if let Some(player) = &m.combat.players[0]
-            && player.category < 4
-            && attack(player)
-            && query.intersects(player.body)
+        if m.combat
+            .players
+            .iter()
+            .flatten()
+            .any(|player| player.category < 4 && attack(player) && query.intersects(player.body))
         {
             return true;
         }

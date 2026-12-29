@@ -60,6 +60,7 @@ struct Frame<'a> {
     models: &'a mut Vec<Instance>,
     sounds: &'a mut Vec<(i32, Vec3)>,
     player: &'a mut Player,
+    partner: Option<(&'a Player, u8)>,
     status: u32,
     paused: bool,
     mask: u32,
@@ -282,13 +283,25 @@ impl Objects {
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) {
+        self.tick_players(stage, stream, (player, None), roster, m, timer);
+    }
+
+    pub(crate) fn tick_players(
+        &mut self,
+        stage: &mut Stage,
+        stream: &mut Streaming,
+        (player, partner): (&mut Player, Option<&Player>),
+        roster: &Roster,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) {
         self.initialize(m, timer);
         self.models.clear();
         self.sounds.clear();
         let status = m.game.cutscene_status;
         let step = m.game.judgment;
         let position = player.actor.position.into();
-        let mask = stream
+        let mut mask = stream
             .layout
             .visibility(stage, position, status, step, self.cut)
             .areas;
@@ -297,10 +310,22 @@ impl Objects {
             .first()
             .map_or(0, |grid| grid.lookup(player.actor.stage_position.into()));
         let door_block = stage.events.get(3).map_or(0, |grid| grid.lookup(position));
+        let partner = partner.map(|p| {
+            let position = p.actor.position.into();
+            mask |= stream
+                .layout
+                .visibility(stage, position, status, step, self.cut)
+                .areas;
+            (
+                p,
+                stage.events.get(3).map_or(0, |grid| grid.lookup(position)),
+            )
+        });
         let mut f = Frame {
             models: &mut self.models,
             sounds: &mut self.sounds,
             player,
+            partner,
             status,
             mask,
             paused: m.game.paused,

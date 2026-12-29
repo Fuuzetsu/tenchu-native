@@ -712,6 +712,10 @@ mod item_tests;
 mod enemy_tests;
 
 #[cfg(test)]
+#[path = "kurenai/coop_tests.rs"]
+mod coop_tests;
+
+#[cfg(test)]
 #[path = "kurenai/stealth_tests.rs"]
 mod stealth_tests;
 

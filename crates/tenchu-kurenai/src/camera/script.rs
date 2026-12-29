@@ -63,6 +63,11 @@ impl Camera {
                     action,
                     mode,
                 } => {
+                    if m.combat.players[1]
+                        .is_some_and(|other| actor == other.id || target == Some(other.id))
+                    {
+                        continue;
+                    }
                     let cuts = data
                         .techniques
                         .scenes

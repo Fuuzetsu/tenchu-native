@@ -244,6 +244,7 @@ impl Roster {
         data: &Resources,
         stage: &Stage,
         player: &mut Actor,
+        mut partner: Option<&mut crate::coop::Partner>,
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
@@ -252,8 +253,16 @@ impl Roster {
             if m.game.event_active != (m.game.event_slot == Some(slot)) {
                 continue;
             }
-            if self.get(slot).is_some() {
-                self.run_enemy(slot, data, stage, player, m, timer)?;
+            if let Some(enemy) = self.get_mut(slot) {
+                if let Some(p) = partner.as_deref_mut()
+                    && enemy.follows_partner(stage, player, p, m)
+                {
+                    p.selected(m, |p, m| {
+                        self.run_enemy(slot, &p.data, stage, &mut p.player, m, timer)
+                    })?;
+                } else {
+                    self.run_enemy(slot, data, stage, player, m, timer)?;
+                }
             } else {
                 self.init_slot(slot, data, stage, m, &mut |_| true, timer)?;
             }

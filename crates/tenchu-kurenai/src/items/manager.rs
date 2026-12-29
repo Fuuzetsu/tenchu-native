@@ -698,7 +698,7 @@ impl Mission {
         timer: &mut impl FnMut() -> u16,
     ) -> tenchu_assets::Result<()> {
         self.tick_swarms(timer);
-        self.run_items(stage, data, player, roster, timer)?;
+        self.run_items(stage, data, player, roster, None, timer)?;
         self.total_count = self.total_count.wrapping_add(1);
         Ok(())
     }
@@ -721,6 +721,7 @@ impl Mission {
         data: &crate::player::Resources,
         player: &mut Player,
         mut roster: Option<&mut crate::enemy::Roster>,
+        mut partner: Option<&mut crate::coop::Partner>,
         timer: &mut impl FnMut() -> u16,
     ) -> tenchu_assets::Result<()> {
         let first_event = self.hit_events.len();
@@ -748,10 +749,18 @@ impl Mission {
                 && roster
                     .as_deref()
                     .is_some_and(crate::enemy::Roster::bs04_alive);
-            let owner = manager.items[i]
-                .owner
-                .and_then(|id| roster.as_deref_mut()?.by_id_mut(id))
-                .map_or(&mut *player, |e| &mut e.unit);
+            let id = manager.items[i].owner;
+            let (owner, selection, eye, aim, data) = if let Some(p) = partner
+                .as_deref_mut()
+                .filter(|p| id == Some(p.player.actor.id))
+            {
+                (&mut p.player, &mut p.selection, p.eye, p.aim, &p.data)
+            } else {
+                let owner = id
+                    .and_then(|id| roster.as_deref_mut()?.by_id_mut(id))
+                    .map_or(&mut *player, |e| &mut e.unit);
+                (owner, &mut self.selection, manager.eye, manager.aim, data)
+            };
             let state = manager.items[i].state;
             if matches!(state, State::Spread | State::Caltrops) {
                 let done = if state == State::Spread {
@@ -862,14 +871,14 @@ impl Mission {
                     hive_active: &mut manager.hive_active,
                     stage,
                     total_count: self.total_count,
-                    eye: manager.eye,
-                    aim: manager.aim,
+                    eye,
+                    aim,
                     clear_arrow: &mut manager.clear_arrow,
                     cutscene: self.game.cutscene_status & 1 != 0,
                     fireworks_frames: &mut manager.fireworks_frames,
                     fireworks_source: &mut manager.fireworks_source,
                     owner,
-                    selection: &mut self.selection,
+                    selection,
                     rice: &mut manager.rice,
                     phase: &mut manager.hit_phase,
                     break_probe_used: &mut break_probe_used,

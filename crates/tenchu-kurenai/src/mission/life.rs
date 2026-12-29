@@ -283,7 +283,7 @@ impl Mission {
         let cause = self.damage_cause(c, source, damage, stealth);
         let owned = cause
             .owner
-            .is_some_and(|id| self.combat.players[0].is_some_and(|p| p.id == id));
+            .is_some_and(|id| self.combat.players.iter().flatten().any(|p| p.id == id));
         if c.flags & 2 == 0 {
             c.previous_life = c.life;
             c.life -= cause.damage * (0.7 + 0.3 * self.random.fraction(timer()));

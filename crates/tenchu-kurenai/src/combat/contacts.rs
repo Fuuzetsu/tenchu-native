@@ -141,7 +141,7 @@ impl Combat {
         if game_flags & 8 != 0 {
             return;
         }
-        if let Some(player) = &mut self.players[0] {
+        for player in self.players.iter_mut().flatten() {
             player_contacts(
                 player,
                 &mut self.targets,

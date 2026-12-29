@@ -94,6 +94,15 @@ pub(super) struct Effects {
 }
 
 impl super::Audio {
+    /// Current IOP master level for optional effects mixed outside the PS2 voice pool.
+    pub fn effects_level(&self) -> f32 {
+        let [l, r] = self
+            .effects
+            .master
+            .map(|gain| scale(0x4000, gain).unsigned_abs());
+        l.max(r) as f32 / 16384.
+    }
+
     /// One pass through the resident SE sample, outside both voice rings.
     pub fn ambient_clip(&self, sound: u16) -> Result<Clip> {
         let fx = &self.effects;

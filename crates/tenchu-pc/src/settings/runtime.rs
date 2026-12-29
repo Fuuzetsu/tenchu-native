@@ -74,13 +74,13 @@ impl Runtime {
                     "Set the opacity of hit spray, floor marks and pools. Zero hides all three. This does not change damage or the Bleeding option."
                 }
                 Item::Weather => {
-                    "Original keeps PS2 weather. Clear hides rain, splashes and lightning. Other modes draw rain or snow, with lightning during storms and blowing snow in a blizzard. Random starts clear and follows the forecast. Leaves, mist, audio and gameplay keep their original behavior."
+                    "Original keeps PS2 weather. Clear hides rain, splashes and lightning. Optional weather can add rain, wind and thunder. Random starts clear and follows the forecast. Leaves, mist, scene sounds and gameplay keep their original behavior."
                 }
                 Item::WeatherAmount => {
-                    "Set the density of optional rain or snow. The map’s rain height and fixed walls and roofs shelter the particles. Changes drawing only."
+                    "Set the density of optional rain or snow and the strength of added rain sounds. The map’s rain height and fixed walls and roofs shelter the particles."
                 }
                 Item::WeatherWind => {
-                    "Tilt optional rain and snow. Stronger wind also lengthens blowing snow in a blizzard. Flags, leaves and the game’s wind remain unchanged."
+                    "Tilt optional rain and snow. Stronger wind lengthens blowing snow in a blizzard and increases wind sounds. Flags, leaves and the game’s wind remain unchanged."
                 }
                 Item::WeatherHeading => {
                     "Choose the direction of falling rain and snow around the map. Zero degrees points along positive Z and 90 degrees along positive X."
@@ -95,13 +95,25 @@ impl Runtime {
                     "Set the width and visibility of rain streaks and the brightness of splashes. Zero hides both. Lightning uses its own setting."
                 }
                 Item::StormLightning => {
-                    "Set the brightness of optional flashes and bolts during Rainstorm or Snowstorm. Fixed overhead shelter blocks the flash at the camera. Zero disables both."
+                    "Set the brightness of optional flashes and bolts during Rainstorm or Snowstorm. Fixed overhead shelter blocks the flash at the camera. Zero hides both while allowing thunder."
                 }
                 Item::StormBolts => {
                     "Show branching lightning bolts in addition to the sky flash in optional storms. Walls and terrain hide the bolts behind them."
                 }
                 Item::StormInterval => {
-                    "Average seconds between visual lightning strikes in a storm. Timing follows the recorded weather clock, independent of gameplay randomness."
+                    "Average seconds between strikes. Thunder follows each flash with a short delay. Timing follows the recorded weather clock, independent of gameplay randomness."
+                }
+                Item::StormThunder => {
+                    "Set the volume of delayed thunder during Rainstorm and Snowstorm. Thunder can play with lightning hidden. Zero mutes added thunder."
+                }
+                Item::ThunderStyle => {
+                    "Choose the sound of thunder during optional storms. The timing of strikes stays the same."
+                }
+                Item::RainVolume => {
+                    "Add rain sounds during Rain and Rainstorm. Shelter muffles the sound at the local camera, or the first camera in split screen. The game’s sound effects volume applies."
+                }
+                Item::WindVolume => {
+                    "Add wind sounds during a blizzard. Stronger wind is louder. Cover along the wind direction muffles the sound at the local camera."
                 }
                 Item::ClearWeather => {
                     "Switch to Clear now. Hides precipitation and environmental lightning while keeping leaves, mist, stage sounds and story effects."
@@ -1008,7 +1020,7 @@ impl Runtime {
                 | BloodDeathSize => None,
                 Weather | WeatherAmount | WeatherWind | WeatherHeading | WeatherQuality
                 | WeatherDistance | RainStreaks | ClearWeather | StormLightning | StormBolts
-                | StormInterval => None,
+                | StormInterval | StormThunder | ThunderStyle | RainVolume | WindVolume => None,
                 WaitAfterDeath | LiveDeathScene | StealthCamera | Interpolation | Reset => None,
                 Post | Filmic | Bloom | BloomThreshold | Occlusion | OcclusionRadius | Contrast
                 | Saturation | Temperature | Gamma | Vignette | Sharpen | FogTint | Haze => None,

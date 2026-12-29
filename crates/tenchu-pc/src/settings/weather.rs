@@ -157,6 +157,30 @@ impl Weather {
         self.wind_volume = self.wind_volume.min(100);
     }
 
+    pub(crate) fn ambience(
+        &self,
+        exposed: impl FnOnce(glam::Vec3) -> bool,
+    ) -> tenchu_audio::Ambience {
+        let rain = if self.mode.rain() {
+            f32::from(self.rain_volume) * f32::from(self.amount) / 10000.0
+        } else {
+            0.0
+        };
+        let wind = if self.mode == WeatherMode::Blizzard {
+            f32::from(self.wind_volume) * (f32::from(self.wind) / 100.0).sqrt() / 100.0
+        } else {
+            0.0
+        };
+        if rain == 0.0 && wind == 0.0 {
+            return Default::default();
+        }
+        tenchu_audio::Ambience {
+            rain,
+            wind,
+            exposure: if exposed(self.direction()) { 1.0 } else { 0.0 },
+        }
+    }
+
     pub fn particles(&self) -> usize {
         let count =
             [384, 896, 1792][usize::from(self.quality.min(2))] * usize::from(self.amount) / 100;

@@ -246,17 +246,22 @@ impl Mixer {
         self.clear_effects();
     }
 
-    pub fn clear_effects(&mut self) {
+    /// End optional weather loops immediately, without stopping music, previews or thunder.
+    pub fn stop_ambience(&mut self) {
         self.weather_active = [false; 2];
         self.weather_clips = [None, None];
         self.weather_override = [false; 2];
+        self.ambience = None;
+    }
+
+    pub fn clear_effects(&mut self) {
+        self.stop_ambience();
         self.thunder_clips = [None, None];
         self.background_active = false;
         self.voices = std::array::from_fn(|_| None);
         self.preview = None;
         self.clips.clear();
         self.thunder = [None, None];
-        self.ambience = None;
         self.soundscape = None;
     }
 

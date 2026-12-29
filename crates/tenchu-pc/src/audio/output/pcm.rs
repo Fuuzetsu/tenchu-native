@@ -69,6 +69,17 @@ impl Pcm {
         }
     }
 
+    pub(crate) fn game_audio(&self) -> bool {
+        self.mode == Mode::Game && self.volume != 0
+    }
+
+    pub(crate) fn stop_ambience(&mut self) {
+        if self.ambience != Default::default() {
+            self.output.send(Command::StopAmbience);
+            self.ambience = Default::default();
+        }
+    }
+
     pub fn weather(
         &mut self,
         ambience: tenchu_audio::Ambience,
@@ -284,4 +295,52 @@ fn weather_follows_the_game_while_music_continues_during_pause() {
         playback.update();
         assert_eq!((0..256).all(|_| playback.frame() == song), paused);
     }
+}
+
+#[test]
+fn stopping_optional_rain_keeps_pcm_and_sound_previews() {
+    use super::Playback;
+    use tenchu_assets::audio::stream::Clip;
+    use tenchu_audio::library::{Rule, Selection, Shared};
+
+    let (output, rx) = Output::recording();
+    let mut playback = Playback::new(RATE, rx);
+    let mut pcm = Pcm::connect(output);
+    let cue = |value| Clip {
+        rate: RATE,
+        frames: vec![[value; 2]; 2048],
+    };
+    let library = Shared::default();
+    let rain = Rule {
+        clips: vec![cue(-10000).into()],
+        selection: Selection::Random,
+        gain: 1.,
+        muted: false,
+    };
+    library
+        .lock()
+        .unwrap()
+        .install(true, [("generated:rain".into(), rain)].into());
+    pcm.output().send(Command::Library(library));
+    let game = [0.1, -0.1];
+    pcm.write(&vec![game; 3000]);
+    pcm.weather(
+        tenchu_audio::Ambience {
+            rain: 1.,
+            wind: 0.,
+            exposure: 1.,
+        },
+        false,
+        None,
+    );
+    playback.update();
+    assert!((0..512).all(|_| playback.frame()[0] < game[0]));
+    pcm.preview(Some(cue(5000)));
+    pcm.stop_ambience();
+    playback.update();
+    assert!(!playback.mixer.has_weather());
+    assert!(playback.frame()[0] > game[0]);
+    pcm.preview(None);
+    playback.update();
+    assert_eq!(playback.frame(), game);
 }

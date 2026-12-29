@@ -1,5 +1,25 @@
 # Source provenance
 
+## Kurenai optional weather audio (2026-12-30)
+
+Checked tenchu-kurenai-decomp 8ba3a03 src/sound/game_volume.c,
+game_voice.c and the SLPS-25384 rain banks. The PC mixer takes the
+applied sound effect master after timed IOP commands. The optional
+sounds consume no PS2 voices, shared game RNG or stream requests.
+Original and F8 keep the disc mix. Authored effects remain active in
+other modes too. The optional loops and delayed thunder use this
+project’s tenchu-audio ambience, thunder and local library, with the
+same gain and exposure rules as the shared Weather settings.
+
+A single directional THIT and BOH listener query uses the lead camera
+in split screen and the displayed player’s camera in a network game.
+The ray includes active moving groups. The forecast and visible strikes
+both use the captured priority 23000 task count. Seek the strike delay
+from that count across host frame batches. Stop optional sounds on
+pause, mute and restore, leaving native pause cues and previews alone.
+Resuming restarts the loops and only future thunder cues. The PC mixer
+does not save individual ambience samples or resume thunder mid-roll.
+
 ## Kurenai co-op placement near scenery (2026-12-30)
 
 The optional second hero uses the Japanese stage's BOH geometry and

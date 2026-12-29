@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s optional weather adds rain, wind and delayed thunder with
+  independent volume controls. Shelter quiets the loops, and F8 switches
+  back to the original sound mix.
+
 - Kurenai co-op separates both heroes at the entrance to episode 13
   when a nearby wall leaves space on the other side.
 

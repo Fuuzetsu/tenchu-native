@@ -22,21 +22,31 @@ impl Storm {
         (self.seed >> 8) as f32 / 16777216.0
     }
 
+    fn cue(&self, settings: &Weather) -> ThunderCue {
+        ThunderCue {
+            seed: self.seed,
+            strength: self.strength * f32::from(settings.thunder) / 100.0,
+            pan: self.pan,
+            style: settings.thunder_style,
+        }
+    }
+
     pub fn tick(&mut self, settings: &Weather, center: Vec3) {
+        if self.advance(settings) {
+            self.strike(center);
+        }
+    }
+
+    fn advance(&mut self, settings: &Weather) -> bool {
         self.thunder = None;
         if !settings.mode.storm() {
             *self = Self::default();
-            return;
+            return false;
         }
         if let Some(age) = &mut self.age {
             *age += 1;
             if *age == self.delay {
-                self.thunder = Some(ThunderCue {
-                    seed: self.seed,
-                    strength: self.strength * f32::from(settings.thunder) / 100.0,
-                    pan: self.pan,
-                    style: settings.thunder_style,
-                });
+                self.thunder = Some(self.cue(settings));
             }
         }
         if self.remaining.is_none_or(|ticks| ticks == 0) {
@@ -50,11 +60,54 @@ impl Storm {
                 self.strength = 0.6 + self.random() * 0.4;
                 self.delay = (45.0 + self.random() * 90.0) as u16;
                 self.pan = self.random() * 0.8 - 0.4;
-                self.strike(center);
+                return true;
             }
         } else if let Some(remaining) = &mut self.remaining {
             *remaining -= 1;
         }
+        false
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn schedule(index: u32, interval: u32) -> (Self, u32) {
+        let mut storm = Self {
+            seed: index.wrapping_mul(0x9e3779b9),
+            remaining: Some(0),
+            ..Self::default()
+        };
+        let offset = ((0.4 + 0.2 * storm.random()) * interval as f32) as u32;
+        (storm, offset)
+    }
+
+    /// Match the visible strike on a 30 Hz timeline, even if the host
+    /// skipped the exact field or lightning is hidden. At the shortest
+    /// interval the previous strike can still be waiting for its thunder.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn field_thunder(
+        before: u32,
+        now: u32,
+        settings: &Weather,
+    ) -> Option<(u32, ThunderCue)> {
+        if before >= now || !settings.mode.storm() || settings.thunder == 0 {
+            return None;
+        }
+        let interval = u32::from(settings.lightning_interval.max(1)) * 30;
+        let current = now / interval;
+        for index in (current.saturating_sub(1)..=current).rev() {
+            let (mut storm, offset) = Self::schedule(index, interval);
+            let strike = index * interval + offset;
+            if strike > now || !storm.advance(settings) {
+                continue;
+            }
+            let due = strike + u32::from(storm.delay);
+            if before < due && due <= now {
+                // Strike generation advances the shared storm seed. Only
+                // build the bolt on a cue, independent of the camera.
+                storm.strike(Vec3::ZERO);
+                return Some((strike, storm.cue(settings)));
+            }
+        }
+        None
     }
 
     /// Index a variable strike time inside each interval. A direct seek,
@@ -65,12 +118,7 @@ impl Storm {
             return Self::default();
         }
         let interval = u32::from(settings.lightning_interval.max(1)) * 30;
-        let mut storm = Self {
-            seed: (tick / interval).wrapping_mul(0x9e3779b9),
-            remaining: Some(0),
-            ..Self::default()
-        };
-        let strike = ((0.4 + 0.2 * storm.random()) * interval as f32) as u32;
+        let (mut storm, strike) = Self::schedule(tick / interval, interval);
         if let Some(age @ 0..18) = (tick % interval).checked_sub(strike) {
             storm.tick(settings, center);
             storm.age = Some(age as u16);
@@ -183,6 +231,48 @@ impl Storm {
 mod tests {
     use super::*;
     use crate::settings::WeatherMode;
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn field_thunder_matches_the_visible_strike_after_skips_and_seeks() {
+        let mut settings = Weather {
+            mode: WeatherMode::Rainstorm,
+            lightning_interval: 8,
+            thunder_style: tenchu_audio::ThunderStyle::Rolling,
+            ..Default::default()
+        };
+        let mut expected = Vec::new();
+        for tick in 0..240 * 40 {
+            let mut storm = Storm::field(tick, Vec3::X, &settings);
+            if storm.age == Some(0) {
+                for _ in 0..storm.delay {
+                    storm.tick(&settings, Vec3::X);
+                }
+                expected.push((tick + u32::from(storm.delay), tick, storm.thunder.unwrap()));
+            }
+        }
+        assert_eq!(expected.len(), 40);
+        assert!(
+            expected
+                .iter()
+                .any(|&(due, tick, _)| due / 240 > tick / 240)
+        );
+        settings.lightning = 0;
+        for &(due, tick, cue) in expected.iter().rev() {
+            assert_eq!(
+                Storm::field_thunder(due - 7, due + 1, &settings),
+                Some((tick, cue))
+            );
+            assert_eq!(
+                Storm::field_thunder(due - 1, due, &settings),
+                Some((tick, cue))
+            );
+            assert!(Storm::field_thunder(due, due + 7, &settings).is_none());
+            assert!(Storm::field_thunder(due, tick, &settings).is_none());
+        }
+        settings.thunder = 0;
+        assert!(Storm::field_thunder(0, expected[0].0, &settings).is_none());
+    }
 
     #[test]
     #[ignore = "requires TENCHU_DISC and TENCHU_STORM_REVIEW; captures sky bolts over Mission 1 without advancing gameplay"]

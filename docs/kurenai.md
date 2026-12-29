@@ -234,9 +234,12 @@ and F8 use the disc’s cuts. Movement, detection and timing are unchanged.
 Choose **F1 → Weather** to keep the disc weather, clear precipitation,
 or try rain, snow, a storm, a blizzard or changing weather. Adjust
 amount, direction, wind strength, distance and detail. Both views follow
-the same weather clock. Buildings can block rain and snow. These choices
-affect the picture only. Mission scripts, enemy detection, movement and
-sound follow the game. Use **F8** to see the original weather.
+the same weather clock. Buildings can block rain and snow. Adjust
+the wind, rain and thunder volumes and choose a thunder sound. The lead
+camera sets the sound level in split screen. Online, each machine
+follows its own camera. Optional weather sounds stop during pause and
+rewind. The original stage sounds, mission scripts, enemy detection
+and movement stay intact. **F8** restores the disc weather and mix.
 
 In **F1 → Persistent effects**, choose the look of hit spray, floor
 marks and death pools separately. **Original HD** smooths enlarged

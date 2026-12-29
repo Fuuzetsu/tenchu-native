@@ -278,6 +278,26 @@ impl Campaign {
         &self.audio
     }
 
+    pub(super) fn weather_scene(&self) -> Option<&World> {
+        let Process::Game(run) = &self.process else {
+            return None;
+        };
+        let w = &run.world;
+        let g = &w.mission.game;
+        (!self.playing_movie()
+            && run.loading.is_none()
+            && run.result.is_none()
+            && !w.streaming.load_pause
+            && !w.story.as_ref().is_some_and(|s| s.reading())
+            && !g.hidden
+            && !g.paused
+            && !g.event_active
+            && g.player_pauses == 0
+            && (w.playing()
+                || w.mission.in_cutscene && w.phase() == tenchu_kurenai::world::Phase::Running))
+            .then_some(w)
+    }
+
     pub(super) fn has_mission_music(&self) -> bool {
         let Process::Game(run) = &self.process else {
             return false;

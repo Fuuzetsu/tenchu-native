@@ -109,6 +109,7 @@ impl Session {
             .map(|_| std::mem::take(&mut checkpoint.graphics));
         self.campaign
             .restore(checkpoint, imported, recorded.is_some())?;
+        self.silence_weather();
         self.death = Default::default();
         self.cinematic = Default::default();
         self.motion = Default::default();

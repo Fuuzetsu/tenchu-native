@@ -304,7 +304,7 @@ fn kurenai_disc_partner_weather_viewports() -> Result<()> {
 }
 
 #[test]
-fn kurenai_weather_settings_apply_to_visuals_only() {
+fn kurenai_weather_settings_affect_presentation_only() {
     use crate::settings::{
         Settings, WeatherMode,
         menu::{Item, Page, rows_for},
@@ -333,6 +333,10 @@ fn kurenai_weather_settings_apply_to_visuals_only() {
         Item::StormInterval,
         Item::StormLightning,
         Item::StormBolts,
+        Item::StormThunder,
+        Item::ThunderStyle,
+        Item::RainVolume,
+        Item::WindVolume,
     ] {
         assert!(rows.iter().any(|row| row.item == item));
         assert_ne!(runtime.help(item, "fallback"), "fallback");
@@ -342,9 +346,6 @@ fn kurenai_weather_settings_apply_to_visuals_only() {
         Item::PuddleCoverage,
         Item::RoofRunoff,
         Item::SnowCover,
-        Item::RainVolume,
-        Item::WindVolume,
-        Item::StormThunder,
     ] {
         assert!(rows.iter().all(|row| row.item != item));
     }

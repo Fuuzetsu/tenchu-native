@@ -27,6 +27,8 @@ mod randomizer;
 mod sounds;
 #[path = "tools.rs"]
 mod tools;
+#[path = "weather_audio.rs"]
+mod weather_audio;
 
 use super::{
     Launch, Players,
@@ -249,6 +251,13 @@ impl Session {
     }
 
     fn advance_timed(&mut self, time: &mut CpuFrame) -> Result<()> {
+        let before = self.weather_time();
+        self.advance_game(time)?;
+        self.update_weather_audio(before);
+        Ok(())
+    }
+
+    fn advance_game(&mut self, time: &mut CpuFrame) -> Result<()> {
         if self.benchmarks.active() {
             self.motion = Default::default();
             return Ok(());
@@ -674,6 +683,7 @@ impl ApplicationHandler for Application {
         }
     }
     fn suspended(&mut self, _: &ActiveEventLoop) {
+        self.session.silence_weather();
         self.session.benchmarks.interrupt("Cancelled on suspension");
         if self.session.multiplayer.client.is_some() {
             self.session

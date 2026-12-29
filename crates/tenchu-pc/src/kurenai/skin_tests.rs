@@ -1238,3 +1238,145 @@ fn kurenai_disc_shadow_volumes() {
     assert_eq!(totals, [59, 4678, 6609, 75]);
     assert_eq!(fallback, [48, 49, 50, 52, 53, 62]);
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_bomb_layers() {
+    use tenchu_kurenai::{
+        input::{Pad, Port, TRIANGLE},
+        items::Rack,
+        mission::{HitEvent, Mission},
+        particles::{
+            Blast, Task,
+            render::{self, Blend, Primitive, Texture},
+        },
+        player::{Control, View},
+        projection::Projection,
+        world::World,
+    };
+    let mut w = World::load(
+        &assets(),
+        Hero::Ayame,
+        0,
+        Mission::new(0, 1),
+        0,
+        &Rack::from_save([-1; 100]),
+    )
+    .unwrap();
+    w.story = None;
+    w.mission.game.cutscene_status = 0;
+    w.mission.game.cutscene_mode = 0;
+    w.mission.game.hidden = false;
+    let mut port = Port::default();
+    for _ in 0..8 {
+        w.tick(&port, Control::default(), &mut || 32768).unwrap();
+    }
+    w.mission.game.flags = 0;
+    w.player.actor.inventory.add(0x2715, 1);
+    let mut source = None;
+    for frame in 0..360 {
+        port.update(Pad {
+            buttons: if frame == 0 { TRIANGLE } else { 0 },
+            ..Default::default()
+        });
+        w.tick(&port, Control::default(), &mut || 32768).unwrap();
+        if let Some(pos) = w.mission.hit_events.iter().find_map(|event| match event {
+            HitEvent::Effect {
+                kind: 113,
+                position,
+                ..
+            } => Some(*position),
+            _ => None,
+        }) {
+            source = Some(pos);
+            break;
+        }
+    }
+    let center = source.unwrap();
+    let view = Projection::player(
+        View {
+            eye: center + Vec3::new(0., -300., 500.),
+            target: center,
+            ..Default::default()
+        },
+        450.,
+    );
+    let mut draws = [0; 6];
+    let mut lighting = Vec::new();
+    let mut counts = Vec::new();
+    for frame in 1..=230 {
+        let mut n = 0;
+        w.mission.tick_particles(&w.stage, &w.data, view, &mut || {
+            n += 1;
+            32768
+        });
+        counts.push(n);
+        let effects = &w.mission.particles;
+        if frame == 4 {
+            let tasks = effects
+                .tasks
+                .iter()
+                .filter_map(|task| match task {
+                    Task::Explosion(task) => {
+                        Some((task.layer, task.particles.len(), task.lines.len()))
+                    }
+                    _ => None,
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(
+                tasks,
+                [
+                    (Blast::Wave, 1, 0),
+                    (Blast::Flare, 1, 0),
+                    (Blast::Reflection, 1, 0),
+                    (Blast::Fires, 60, 0),
+                    (Blast::Ground, 7, 0),
+                    (Blast::Lines, 0, 10),
+                    (Blast::Lines2, 0, 10),
+                    (Blast::Smoke, 40, 0),
+                    (Blast::Shadow, 1, 0),
+                ]
+            );
+        }
+        for light in &effects.lights {
+            if light.radius == 500. {
+                assert_eq!(light.color, [2., 1.8, 1.16]);
+                lighting.push(frame);
+            }
+        }
+        render::draw(
+            &w,
+            view,
+            w.player.actor.position,
+            |tex, blend, primitive| {
+                let (Texture::Page(5), Primitive::Quad(q)) = (tex, primitive) else {
+                    return;
+                };
+                let v = &q[0];
+                if v.color[3] == 0 {
+                    return;
+                }
+                match (blend, v.color[0], v.color[1]) {
+                    (Blend::Alpha, 214, 146) => draws[0] += 1,
+                    (Blend::Alpha, 214, 67) => draws[1] += 1,
+                    (Blend::Alpha, 8, 8) => draws[2] += 1,
+                    (Blend::Subtract, 48, 48) => draws[3] += 1,
+                    (Blend::Add, 255, _) if v.position.w != 1. => draws[4] += 1,
+                    (Blend::Add, 255, _) => draws[5] += 1,
+                    _ => (),
+                }
+            },
+        );
+    }
+    assert_eq!(&counts[..4], [0, 150, 108, 240]);
+    assert_eq!(counts.iter().sum::<usize>(), 698);
+    assert_eq!(lighting, [11]);
+    assert!(draws.iter().all(|&n| n > 0), "{draws:?}");
+    assert!(
+        w.mission
+            .particles
+            .tasks
+            .iter()
+            .all(|t| !matches!(t, Task::Explosion(_)))
+    );
+}

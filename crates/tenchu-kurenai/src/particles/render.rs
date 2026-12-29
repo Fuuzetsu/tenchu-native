@@ -4,6 +4,7 @@ use glam::{Vec3, Vec4};
 
 mod animation;
 mod arrow;
+mod explosion;
 mod items;
 mod spline;
 
@@ -111,6 +112,7 @@ pub fn draw(
             match task {
                 super::Task::Animation(a) => draw.animation(world, a),
                 super::Task::Arrow(a) => draw.arrow(a),
+                super::Task::Explosion(a) => draw.explosion(a),
             }
         }
     }

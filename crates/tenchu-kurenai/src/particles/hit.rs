@@ -15,6 +15,10 @@ impl Effects {
             109 => (None, &[84]),
             110 => (Some(actor), &[148]),
             111 => (Some(actor), &[149]),
+            113..=115 | 117 => {
+                self.blast(position, super::Blast::Create(actor));
+                return;
+            }
             116 => (None, &[155, 156, 157]),
             120 => (Some(actor), &[150, 151, 152, 153]),
             121 => (Some(actor), &[155, 156, 157]),

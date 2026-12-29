@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai bomb explosion (2026-12-29)
+
+tenchu-kurenai-decomp 8ba3a03 src/item/bomb.c, src/particle/create_hit.c
+and src/particle/explosion_{call,create}.c keep the item position live
+for four launch ticks. include/explosion_effects.h and the remaining
+src/particle/explosion_*.c routines define nine tasks, fixed lifetime
+slots, light flash, spark-shadow copies and alternating smoke and flame
+draws. The flare-line vectors use both the initial translation and the
+transformed input of src/math/rotation.c. A bomb from episode 0 consumes
+698 timer reads in explosion callbacks, including the final zero-count
+shadow callback, independent of presentation cadence.
+
 ## Kurenai desktop state slots and timeline (2026-12-29)
 
 The PC host wraps each portable world and audio checkpoint in a campaign

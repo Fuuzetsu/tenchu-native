@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai bombs now show the floor wave, sparks, smoke, flash and
+  reflected light from the original explosion.
+
 - Kurenai has five savestate slots per campaign. F11 saves and F12
   loads, then F3 resumes. Enable rewind history in F1 → Simulation
   and press Ctrl+F12 to review play or export a clip. Imported clips

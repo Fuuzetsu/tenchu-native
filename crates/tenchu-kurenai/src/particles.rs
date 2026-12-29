@@ -5,6 +5,7 @@ mod arrow;
 mod blood;
 mod boss;
 mod emit;
+mod explosion;
 mod hit;
 pub mod render;
 use crate::{
@@ -20,6 +21,7 @@ use crate::{
 };
 pub use animation::Particle;
 pub use arrow::{ArrowExplosion, Flare, Layer};
+pub use explosion::{Blast, Explosion};
 use glam::{Mat4, Vec3};
 use std::f32::consts::FRAC_PI_4;
 use tenchu_assets::kurenai::{effects::Recipe, scenery::Light};
@@ -39,12 +41,21 @@ pub struct Effects {
 pub enum Task {
     Animation(Box<Animation>),
     Arrow(ArrowExplosion),
+    Explosion(Explosion),
 }
 
 impl Task {
     fn priority(&self) -> u16 {
         match self {
             Self::Animation(a) if a.floor_layer() => 20000,
+            Self::Explosion(a)
+                if matches!(
+                    a.layer,
+                    Blast::Wave | Blast::Reflection | Blast::Ground | Blast::Shadow
+                ) =>
+            {
+                20000
+            }
             Self::Arrow(a) if a.layer == Layer::Smoke => 23001,
             _ => 23000,
         }
@@ -618,6 +629,14 @@ impl Mission {
                 }
                 let impact = match task {
                     Task::Animation(a) => a.tick(&mut ctx),
+                    Task::Explosion(a) => {
+                        let layers = a.tick(&mut ctx);
+                        let origin = a.origin;
+                        for &layer in layers {
+                            effects.blast(origin, layer);
+                        }
+                        None
+                    }
                     Task::Arrow(a) => {
                         a.tick(&mut ctx);
                         None
@@ -635,6 +654,7 @@ impl Mission {
         effects.tasks.retain(|task| match task {
             Task::Animation(a) => a.phase != Phase::Done,
             Task::Arrow(a) => a.remaining >= 0,
+            Task::Explosion(a) => !a.done,
         });
         for task in effects.tasks.iter_mut().rev() {
             if let Task::Animation(a) = task {

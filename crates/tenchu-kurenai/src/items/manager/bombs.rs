@@ -81,6 +81,7 @@ impl Item {
 
     pub(super) fn blast(&mut self, ctx: &mut Update, kind: u16, position: Vec3) {
         if kind == 0x76 {
+            ctx.particles.arrow_explosion(position);
             ctx.events.push(HitEvent::GroundEffect { kind, position });
         }
         ctx.events.push(HitEvent::Blast {

@@ -1,5 +1,9 @@
 use super::*;
-use tenchu_kurenai::{input::TRIANGLE, mission::HitEvent};
+use tenchu_kurenai::{
+    input::TRIANGLE,
+    mission::HitEvent,
+    particles::{Layer, Task},
+};
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
@@ -19,7 +23,9 @@ fn kurenai_disc_arrows() {
                 let mut blast = None;
                 let mut restore = None;
                 let mut self_damage = None;
-                for tick in 0..235 {
+                let mut draws = 0;
+                let mut layers = vec![];
+                for tick in 0..300 {
                     m.combat.contacts(0);
                     m.hit_events.clear();
                     port.update(Pad {
@@ -53,6 +59,33 @@ fn kurenai_disc_arrows() {
                     {
                         assert!(blast.replace(tick).is_none());
                     }
+                    m.tick_particles(stage, data, Default::default(), &mut || {
+                        draws += 1;
+                        0
+                    });
+                    if let Some(start) = blast {
+                        let age = tick - start;
+                        let count = m.particles.tasks.len();
+                        if layers.last().is_none_or(|&(_, n)| n != count) {
+                            layers.push((age, count));
+                        }
+                        if age == 0 {
+                            assert_eq!(draws, 250);
+                        }
+                        if age == 11 {
+                            let Task::Arrow(smoke) = &m.particles.tasks[2] else {
+                                panic!()
+                            };
+                            assert_eq!(smoke.layer, Layer::Smoke);
+                            assert_eq!(smoke.particles[0].alpha, 255);
+                            let Task::Arrow(sparks) = &m.particles.tasks[3] else {
+                                panic!()
+                            };
+                            let s = &sparks.particles[0];
+                            assert_eq!(s.alpha, 202);
+                            assert_eq!(s.position, s.previous + s.velocity);
+                        }
+                    }
                     if let Some(o) = m.combat.targets.iter().find(|o| o.category == code) {
                         launch.get_or_insert((tick, o.velocity, o.strike.flags));
                         if let Hit::Sphere { radius, .. } = o.strike.hits[0] {
@@ -61,6 +94,12 @@ fn kurenai_disc_arrows() {
                     }
                 }
                 assert!(m.items.items.is_empty());
+                if fire && hold >= 0 {
+                    assert_eq!(layers, [(0, 4), (60, 3), (80, 2), (160, 1), (240, 0)]);
+                    assert_eq!(draws, 10880);
+                } else {
+                    assert_eq!(draws, 0);
+                }
                 let count = if fire { 1 } else { 3 };
                 assert_eq!(
                     player.actor.inventory.count(code),

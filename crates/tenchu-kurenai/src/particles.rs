@@ -1,6 +1,7 @@
 //! Particle tasks with gameplay callbacks run at 23000, followed by
 //! their projectile hit tasks at 23001. Equal priority runs newest first.
 mod animation;
+mod arrow;
 mod boss;
 use crate::{
     Stage,
@@ -14,6 +15,7 @@ use crate::{
     random::Random,
 };
 pub use animation::Particle;
+pub use arrow::{ArrowExplosion, Flare, Layer};
 use glam::{Mat4, Vec3};
 use std::f32::consts::FRAC_PI_4;
 use tenchu_assets::kurenai::effects::Recipe;
@@ -27,7 +29,23 @@ pub struct Effects {
 }
 
 #[derive(Debug)]
-pub struct Task {
+pub enum Task {
+    Animation(Animation),
+    Arrow(ArrowExplosion),
+}
+
+impl Task {
+    fn priority(&self) -> u16 {
+        match self {
+            Self::Animation(a) if a.floor_layer() => 20000,
+            Self::Arrow(a) if a.layer == Layer::Smoke => 23001,
+            _ => 23000,
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct Animation {
     pub kind: u16,
     pub position: Vec3,
     pub velocity: Vec3,
@@ -78,12 +96,12 @@ impl Effects {
         owner: Option<usize>,
         position: Vec3,
         angles: Vec3,
-    ) -> &mut Task {
+    ) -> &mut Animation {
         let mut rotation = orientation(angles, Vec3::ZERO);
         if angles.z.to_bits() != 0 {
             rotation = product(Mat4::from_rotation_z(angles.z), rotation);
         }
-        self.tasks.push(Task {
+        self.tasks.push(Task::Animation(Animation {
             kind,
             owner,
             position,
@@ -97,12 +115,21 @@ impl Effects {
             hit_height: 0.,
             delay: 0,
             landed: false,
-        });
-        self.tasks.last_mut().unwrap()
+        }));
+        self.last_animation()
+    }
+
+    fn last_animation(&mut self) -> &mut Animation {
+        let Some(Task::Animation(task)) = self.tasks.last_mut() else {
+            unreachable!()
+        };
+        task
     }
 
     fn add_hit(&mut self, combat: &mut Combat, position: Vec3) {
-        let task = self.tasks.last_mut().unwrap();
+        let id = 0x3000000 + self.next_id;
+        self.next_id = (self.next_id + 1) & 0xffffff;
+        let task = self.last_animation();
         let player = combat.players[0].map(|p| p.id);
         let (category, flags, damage, radius, height, owner) = match task.kind {
             174 => (0x2738, 0x2604a, 15., 10., -20., player),
@@ -111,8 +138,6 @@ impl Effects {
             239 | 240 => (10126, 0x2604a, 8., 0., 0., task.owner),
             _ => unreachable!(),
         };
-        let id = 0x3000000 + self.next_id;
-        self.next_id = (self.next_id + 1) & 0xffffff;
         let mut o = Opponent {
             id,
             position,
@@ -159,7 +184,7 @@ impl Effects {
     }
 }
 
-impl Task {
+impl Animation {
     fn delete_hit(&mut self, combat: &mut Combat) {
         if let Some(id) = self.hit.take() {
             combat.targets.retain(|o| o.id != id);
@@ -257,7 +282,7 @@ impl Task {
     }
 }
 
-impl Task {
+impl Animation {
     fn move_hit(&mut self, ctx: &mut Step) {
         let Some(id) = self.hit else { return };
         let combat = &mut *ctx.combat;
@@ -406,12 +431,20 @@ impl Mission {
             combat: &mut self.combat,
         };
         let count = effects.tasks.len();
-        for floor in [true, false] {
+        for priority in [20000, 23000, 23001] {
             for index in (0..count).rev() {
-                if effects.tasks[index].floor_layer() != floor {
+                let task = &mut effects.tasks[index];
+                if task.priority() != priority {
                     continue;
                 }
-                if let Some(position) = effects.tasks[index].tick(&mut ctx) {
+                let impact = match task {
+                    Task::Animation(a) => a.tick(&mut ctx),
+                    Task::Arrow(a) => {
+                        a.tick(&mut ctx);
+                        None
+                    }
+                };
+                if let Some(position) = impact {
                     effects.impact(ctx.combat, position);
                     self.hit_events.push(HitEvent::GroundEffect {
                         kind: 127,
@@ -420,9 +453,14 @@ impl Mission {
                 }
             }
         }
-        effects.tasks.retain(|task| task.phase != Phase::Done);
+        effects.tasks.retain(|task| match task {
+            Task::Animation(a) => a.phase != Phase::Done,
+            Task::Arrow(a) => a.remaining >= 0,
+        });
         for task in effects.tasks.iter_mut().rev() {
-            task.hit_update(ctx.combat);
+            if let Task::Animation(a) = task {
+                a.hit_update(ctx.combat);
+            }
         }
     }
 }

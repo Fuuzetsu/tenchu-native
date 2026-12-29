@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai arrow explosions (2026-12-29)
+
+Adapted tenchu-kurenai-decomp 8ba3a03 include/arrow_explosion.h,
+src/particle/{create_hit,create_hit_simple,arrow_create,arrow_fire,
+arrow_smoke,arrow_spark}.c and src/task/lifecycle.c. Fire arrow impacts
+and BS04's command 38 slot 4 share the four tasks. Smoke runs after
+sparks and both fire layers. The timer reads happen independently of
+visibility. Particle drawing remains separate.
+
 ## Kurenai BS04 ground fire (2026-12-29)
 
 Adapted effect 167 from tenchu-kurenai-decomp 8ba3a03

@@ -1,4 +1,4 @@
-use super::{Combat, Effects, Mat4, Mission, Task, Vec3, orientation};
+use super::{Animation, Combat, Effects, Mat4, Mission, Vec3, orientation};
 use crate::motion::{Model, transform};
 
 fn sand_surface(episode: i16, p: Vec3) -> Option<[u16; 2]> {
@@ -46,7 +46,7 @@ pub(super) fn sand_center(position: Vec3, rotation: Mat4) -> Vec3 {
 }
 
 impl Effects {
-    fn at_bone(&mut self, kind: u16, owner: usize, model: &Model, bone: usize) -> &mut Task {
+    fn at_bone(&mut self, kind: u16, owner: usize, model: &Model, bone: usize) -> &mut Animation {
         let task = self.create(kind, Some(owner), model.bone_position(bone), Vec3::ZERO);
         task.bone_index = bone as i32;
         task
@@ -91,12 +91,13 @@ impl Mission {
                     }
                 }
             }
+            4 => effects.arrow_explosion(model.bone_position(bone as usize)),
             _ => (),
         }
     }
 }
 
-impl Task {
+impl Animation {
     pub(super) fn floor_layer(&self) -> bool {
         matches!(self.kind, 93 | 94 | 99)
     }

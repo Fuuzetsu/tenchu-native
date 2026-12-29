@@ -39,6 +39,7 @@ pub enum GameMode {
 
 pub struct Mission {
     pub game: crate::game::GameControl,
+    pub total_count: u32,
     pub episode: i16,
     pub difficulty: i16,
     pub mode: GameMode,
@@ -77,6 +78,7 @@ impl Mission {
     pub fn new(episode: i16, difficulty: i16) -> Self {
         Self {
             game: crate::game::GameControl::default(),
+            total_count: 0,
             episode,
             difficulty,
             mode: GameMode::Story,

@@ -7,7 +7,7 @@ use crate::{
 use tenchu_assets::Result;
 
 impl Player {
-    fn sight_turn(&mut self, view: View) {
+    pub(super) fn sight_turn(&mut self, view: View) {
         let delta = view.target - view.eye;
         self.aim_turn(between(delta.x, delta.z, 0.));
     }

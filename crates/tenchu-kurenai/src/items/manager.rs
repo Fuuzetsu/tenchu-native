@@ -9,6 +9,7 @@ mod lures;
 mod mines;
 mod mouse;
 mod shuriken;
+mod spread;
 pub(crate) use shuriken::sight_target;
 mod pickup;
 mod placement;
@@ -85,6 +86,7 @@ enum State {
     DropStay,
     Knocked,
     Reflected,
+    Spread,
     Explosion,
     Bound,
     Stay,
@@ -120,6 +122,8 @@ pub struct Item {
     mouse_speed: f32,
     travel: f32,
     pub spin: f32,
+    blade: spread::Blade,
+    children: Vec<usize>,
     arc_phase: f32,
     drift: f32,
     speed_scale: f32,
@@ -205,6 +209,7 @@ impl Manager {
 
 struct Update<'a> {
     stage: &'a Stage,
+    total_count: u32,
     fireworks_frames: &'a mut i16,
     fireworks_source: &'a mut Vec3,
     rice: &'a mut lures::Rice,
@@ -307,6 +312,8 @@ impl Item {
                 self.planting(ctx)
             }
             State::Held => self.held(ctx),
+            State::Reflected | State::Release if self.code == 0x2742 => self.spread_blade(ctx),
+            State::Stay if self.code == 0x2742 => self.blade_stay(ctx),
             State::Reflected => self.shuriken(ctx),
             State::Release | State::Bound | State::Knocked if self.code == 0x2713 => {
                 self.shuriken(ctx)
@@ -384,7 +391,7 @@ impl Item {
                 self.body.flags |= 8;
                 self.step = 1;
             }
-            State::Initialize | State::MapInit | State::Kill => unreachable!(),
+            State::Spread | State::Initialize | State::MapInit | State::Kill => unreachable!(),
         }
         match self.draw {
             Draw::None => (),
@@ -469,6 +476,14 @@ impl Mission {
         manager.place(data, &self.selection, &mut self.random, timer);
         let mut i = 0;
         while i < manager.items.len() {
+            if manager.items[i].state == State::Spread {
+                if manager.spread_tick(i, player, &data.items, &mut self.random, timer) {
+                    manager.free.push(manager.items.remove(i).id);
+                } else {
+                    i += 1;
+                }
+                continue;
+            }
             let item = &mut manager.items[i];
             item.visible = false;
             if item.state == State::MapInit {
@@ -525,6 +540,7 @@ impl Mission {
             } else {
                 item.update(&mut Update {
                     stage,
+                    total_count: self.total_count,
                     fireworks_frames: &mut manager.fireworks_frames,
                     fireworks_source: &mut manager.fireworks_source,
                     owner: player,
@@ -564,6 +580,7 @@ impl Mission {
             }
             i += 1;
         }
+        self.total_count = self.total_count.wrapping_add(1);
         if manager.delete_timer > 0 {
             manager.delete_timer -= 1;
         }

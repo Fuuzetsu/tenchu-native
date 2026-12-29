@@ -39,6 +39,12 @@ impl Item {
         let c = &ctx.owner.actor;
         if self.step == 0 {
             self.body.flags |= 0x1000;
+            if self.code == 0x2742 {
+                self.angles.y = wrap(self.blade.index as f32 * (-PI / 16.) - PI / 4.);
+                self.step = 2;
+                self.visible = true;
+                return;
+            }
             if self.bottle() {
                 self.body.flags |= 0x8000;
                 self.angles.x = FRAC_PI_2;
@@ -46,7 +52,11 @@ impl Item {
             }
             self.step = 1;
         } else if self.user_action != c.action || c.action_flags2 & 0x1000000 != 0 {
-            self.interrupt(ctx);
+            if self.step == 2 {
+                self.body.flags |= 8;
+            } else {
+                self.interrupt(ctx);
+            }
         }
         self.visible = self.body.flags & 0x8000 == 0;
     }
@@ -301,7 +311,10 @@ impl Item {
             } else {
                 self.body.velocity.y *= 0.002;
             }
-            if self.code == 0x2713 {
+            if matches!(self.code, 0x2713 | 0x2742) {
+                if self.code == 0x2742 {
+                    self.direction = normalized(self.direction);
+                }
                 self.drag *= 0.2;
                 self.gravity = 0.02;
                 self.frames = 300;
@@ -319,7 +332,13 @@ impl Item {
         }
         self.body.velocity.x = self.direction.x * self.speed;
         self.body.velocity.z = self.direction.z * self.speed;
-        if self.body.velocity.y < if self.code == 0x2713 { 1. } else { 2. } {
+        if self.body.velocity.y
+            < if matches!(self.code, 0x2713 | 0x2742) {
+                1.
+            } else {
+                2.
+            }
+        {
             self.body.velocity.y += self.gravity;
         }
         self.speed = (self.speed - self.drag).max(0.);

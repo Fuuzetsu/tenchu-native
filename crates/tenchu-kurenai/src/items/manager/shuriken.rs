@@ -43,9 +43,12 @@ impl Item {
     pub(crate) fn respond(&mut self, response: ItemResponse) {
         match response {
             ItemResponse::Destroy => self.body.flags |= 8,
-            ItemResponse::Reflect(owner) | ItemResponse::Deflect(owner) if self.code == 0x2713 => {
+            ItemResponse::Reflect(owner) | ItemResponse::Deflect(owner)
+                if matches!(self.code, 0x2713 | 0x2742) =>
+            {
                 self.owner = Some(owner);
-                self.state = if matches!(response, ItemResponse::Reflect(_)) {
+                self.state = if self.code == 0x2742 || matches!(response, ItemResponse::Reflect(_))
+                {
                     State::Reflected
                 } else {
                     State::Knocked
@@ -145,19 +148,23 @@ impl Item {
         }
     }
 
+    pub(super) fn shuriken_effect(&mut self, ctx: &mut Update, kind: u16) {
+        if self.body.flags & 0x80000 == 0 {
+            self.body.flags |= 0x80000;
+            let position = self.body.position;
+            ctx.spark(self.id, kind, position);
+            ctx.events.push(HitEvent::Noise {
+                position,
+                range_squared: 1000000.,
+                kind: 2,
+                difficulty: 7,
+            });
+        }
+    }
+
     fn shuriken_fall(&mut self, ctx: &mut Update) {
         if self.state == State::Bound {
-            if self.body.flags & 0x80000 == 0 {
-                self.body.flags |= 0x80000;
-                let position = self.body.position;
-                ctx.spark(self.id, 0x68, position);
-                ctx.events.push(HitEvent::Noise {
-                    position,
-                    range_squared: 1000000.,
-                    kind: 2,
-                    difficulty: 7,
-                });
-            }
+            self.shuriken_effect(ctx, 0x68);
             self.body.velocity = self.body.normal * 2.;
             self.allow_owner(ctx);
         } else {

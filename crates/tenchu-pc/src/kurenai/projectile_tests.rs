@@ -220,3 +220,58 @@ fn kurenai_disc_crawl_shuriken() {
         assert_eq!(player.camera_action, 18);
     });
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_spread() {
+    fixture(|stage, data, mut player, control| {
+        let mut m = Mission::new(0, 1);
+        m.register_player(&mut player.actor);
+        player.actor.inventory.add(0x2742, 1);
+        let mut port = Port::default();
+        let mut impacts = vec![];
+        let mut launch = None;
+        let mut ids = vec![];
+        let mut end = 0;
+        for tick in 0..170 {
+            m.combat.contacts(0);
+            m.hit_events.clear();
+            port.update(Pad {
+                buttons: if tick == 0 { TRIANGLE } else { 0 },
+                ..Default::default()
+            });
+            player
+                .tick(data, stage, &port, control, &mut m, &mut || 0)
+                .unwrap();
+            m.tick_items(stage, data, &mut player, &mut || 0);
+            for e in &m.hit_events {
+                if matches!(e, HitEvent::GroundEffect { kind: 0x6b, .. }) {
+                    impacts.push(tick);
+                }
+            }
+            if tick < 10 {
+                assert_eq!(m.items.items.len(), (tick + 2).min(9));
+            }
+            if !m.combat.targets.is_empty() && launch.is_none() {
+                launch = Some(tick);
+                ids = m.combat.targets.iter().map(|o| o.strike.id).collect();
+            }
+            if m.items.items.is_empty() {
+                end = tick;
+                break;
+            }
+        }
+        assert_eq!(launch, Some(26));
+        assert_eq!(ids, [1; 8]);
+        let seventh = if data.definition.hero == Hero::Rin {
+            46
+        } else {
+            44
+        };
+        assert_eq!(impacts, [36, 36, 36, 37, 38, 42, seventh, 57]);
+        assert_eq!(end, 59);
+        assert_eq!(m.combat.attack_id, 9);
+        assert!(m.combat.targets.is_empty());
+        assert_eq!(player.actor.inventory.count(0x2742), 0);
+    });
+}

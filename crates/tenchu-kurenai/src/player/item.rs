@@ -2,6 +2,7 @@ mod hook;
 pub use hook::Grapple;
 mod place;
 mod pull;
+mod scatter;
 mod sight;
 mod throw;
 use super::{Control, Player, Resources};
@@ -151,6 +152,7 @@ impl Player {
             self.actor.action_flags2 |= 8;
         }
         match self.item.code {
+            0x2742 => self.spread_throw(data, control, m),
             0x2713 => self.sight_item(data, stage, control, m),
             0x2715 | 0x2719 | 0x2720 | 0x2723 | 0x274b => self.throw_item(data, control, m),
             0x2718 | 0x271f | 0x2722 | 0x2736 | 0x2745 => self.place_item(data, m),

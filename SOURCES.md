@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai spread shuriken (2026-12-29)
+
+Reference: user-provided tenchu-kurenai-decomp 8ba3a03, src/character/
+item_use_scatter.c, src/item/{spread_manager,spread_shuriken,
+spread_shuriken_flight,blowgun_collision,blowgun_flight,held,task_pool}.c,
+include/{spread_flight,projectile_flight}.h and src/system/frame.c.
+The task creates one blade per update and shares its attack ID across
+all eight. The original frame parity test delays some impact effects.
+Mission total_count currently advances with the item pass and starts at
+zero, pending integration with the global frame loop. A missing terrain
+attribute defaults to zero. Pool exhaustion retries child creation instead
+of dereferencing an absent allocation.
+
 ## Kurenai aimed throws and shuriken (2026-12-29)
 
 Reference: user-provided tenchu-kurenai-decomp 8ba3a03, src/character/

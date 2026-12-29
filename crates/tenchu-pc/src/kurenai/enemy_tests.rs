@@ -339,16 +339,21 @@ fn kurenai_disc_enemy_sight() {
     assert!(stand.range > 0. && stand.horizontal < std::f32::consts::PI);
     assert_eq!(sneak.range, stand.range * 0.6666667);
     assert!(preview(SightStance::Player).sees(&stage));
+    m.practice.damage_escalation.increment = 10;
     m.total_count = 14;
-    e.select_target(&others, &data, &stage, &m, &p);
+    e.select_target(&others, &data, &stage, &mut m, &p);
     assert_eq!(e.unit.actor.target_distance, 10000000.);
     m.total_count = 15;
-    e.select_target(&others, &data, &stage, &m, &p);
+    e.select_target(&others, &data, &stage, &mut m, &p);
     assert_ne!(e.unit.actor.flags & 0x80000000, 0);
     assert_eq!(
         e.unit.actor.target_distance,
         (40000. + (0.3 * p.actor.height).powi(2)).sqrt()
     );
+    assert_eq!(m.detections(e.unit.actor.id), Some((0, 0)));
+    m.alert(&data, &mut e.unit.actor, 17, 5).unwrap();
+    assert_eq!(m.detections(e.unit.actor.id), Some((1, 0)));
+    m.master.precaution = 1;
     e.unit.model.set_direction(Vec3::Y * std::f32::consts::PI);
     let locked = e.sight(&data, &m, &p, SightStance::Player).unwrap();
     assert_eq!(

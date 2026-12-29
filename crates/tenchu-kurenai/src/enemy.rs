@@ -185,6 +185,7 @@ impl Roster {
     }
 
     fn install(&mut self, slot: usize, task: Task, m: &mut Mission) {
+        m.guards.remove(&(0x100 + slot));
         let task = Some(task);
         if slot == self.slots.len() {
             self.slots.push(task);

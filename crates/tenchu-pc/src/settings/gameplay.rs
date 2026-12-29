@@ -81,6 +81,11 @@ pub(crate) fn kurenai_options(
         } else {
             settings.keep_enemies_active
         },
+        damage_escalation: if k.seeded {
+            k.damage_escalation
+        } else {
+            settings.kurenai_damage_escalation
+        },
         independent_attacks: if k.seeded {
             k.independent_attacks
         } else {
@@ -108,6 +113,7 @@ pub fn current_for(runtime: Runtime, settings: &Settings, debug: &Debug) -> Opti
             Runtime::Kurenai => {
                 let opts = kurenai_options(settings, debug);
                 opts.keep_active == p.active
+                    && !opts.damage_escalation.enabled()
                     && !opts.independent_attacks
                     && !opts.multi_target
                     && !opts.attack_assist

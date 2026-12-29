@@ -339,19 +339,7 @@ impl Practice {
                 }
             }
             DetectionDamage | DetectionDamageLimit => {
-                let slider = item.slider().unwrap();
-                let escalation = &mut settings.rfd_damage_escalation;
-                let defaults = tenchu_core::ai::escalation::Settings::default();
-                let (value, default) = if item == DetectionDamage {
-                    (&mut escalation.increment, defaults.increment)
-                } else {
-                    (&mut escalation.maximum, defaults.maximum)
-                };
-                *value = if reset {
-                    default
-                } else {
-                    (i32::from(*value) + step * slider.step).clamp(slider.min, slider.max) as u16
-                };
+                item.change_escalation(&mut settings.rfd_damage_escalation, step, reset);
             }
             Sheathing | DoubleGuard | UnarmedAttacks | SheathedOneHit | StaySheathed => {
                 let s = &mut settings.rfd_sheathing;

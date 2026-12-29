@@ -72,6 +72,8 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
     ] {
         change(&mut s, item, 1)?;
     }
+    change(&mut s, DetectionDamage, 3)?;
+    change(&mut s, DetectionDamageLimit, -1)?;
     change(&mut s, SightDistance, -2)?;
     let w = s.campaign.world_mut().unwrap();
     assert_eq!(
@@ -83,6 +85,10 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
             multi_target: true,
             attack_assist: true,
             independent_attacks: true,
+            damage_escalation: tenchu_core::ai::escalation::Settings {
+                increment: 30,
+                maximum: 75
+            },
             sight_percent: 50
         }
     );
@@ -90,6 +96,17 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
     assert!(!w.mission.lose_life(other, 200., None, 0, &mut || 0));
     assert_eq!(other.life, 15.);
     let settings = s.store.load()?;
+    assert_eq!(
+        settings.kurenai_damage_escalation,
+        w.mission.practice.damage_escalation
+    );
+    assert!(!settings.damage_escalation.enabled() && !settings.rfd_damage_escalation.enabled());
+    s.practice_edit(&Edit::Reset(DetectionDamage))?;
+    s.practice_edit(&Edit::Reset(DetectionDamageLimit))?;
+    assert_eq!(
+        s.store.load()?.kurenai_damage_escalation,
+        Default::default()
+    );
     assert!(settings.kurenai_independent_attacks);
     assert!(!settings.independent_attacks && !settings.rfd_independent_attacks);
     s.practice_edit(&Edit::Reset(IndependentAttacks))?;
@@ -213,6 +230,7 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
     assert_eq!(w.partner.as_ref().unwrap().player.actor.status & 1, 0);
     let bag = w.player.actor.inventory.active().len();
     s.settings.fast_preset_cutscenes = true;
+    change(&mut s, DetectionDamage, 1)?;
     change(&mut s, IndependentAttacks, 1)?;
     change(&mut s, MultiTargetAttacks, 1)?;
     change(&mut s, Armor, 1)?;

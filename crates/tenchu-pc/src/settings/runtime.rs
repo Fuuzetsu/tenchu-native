@@ -120,6 +120,12 @@ impl Runtime {
                 Item::KeepEnemiesActive => {
                     "Let distant guards think and move beyond their usual range. Scripted holds still apply. Changes RNG and encounters."
                 }
+                Item::DetectionDamage => {
+                    "A guard deals more damage each time they spot you again after returning to patrol and the stage calms down. Shared alarms alone do not count. Inspect actor shows that guard’s count and bonus. Turning this off clears all counts."
+                }
+                Item::DetectionDamageLimit => {
+                    "Limit extra damage from that guard and their weapons. +100% doubles health loss. Zero clears all counts. Hit reactions and timing stay unchanged."
+                }
                 Item::SightDistance => {
                     "Scale Kurenai guard sight range. Facing, posture, difficulty and terrain still apply."
                 }
@@ -855,8 +861,9 @@ impl Runtime {
                 | KurenaiHealth | KurenaiSkills | GodMode | Stealth | Armor | GiveItems
                 | ClearItems | Inventory(_) | RememberExperiment | RememberItems
                 | ReduceItemCounts | SightDistance | KeepEnemiesActive | MultiTargetAttacks
-                | AttackAssist | IndependentAttacks | Filtering | Magnification | ResetTweaks
-                | GameplayPreset | AssetPack | ReloadAssets => None,
+                | DetectionDamage | DetectionDamageLimit | AttackAssist | IndependentAttacks
+                | Filtering | Magnification | ResetTweaks | GameplayPreset | AssetPack
+                | ReloadAssets => None,
                 _ => Some("This setting is unavailable in Kurenai."),
             };
         }

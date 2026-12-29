@@ -240,6 +240,18 @@ react to bodies, direct hits and story events. **F1 → Simulation** also
 lets you scale sight distance or keep distant guards moving. These
 options can change encounters and the sequence of random draws.
 
+Under **F1 → Simulation**, set **Damage per repeat detection** to
+make a guard’s next encounter more dangerous. The first time a guard
+spots you, their attacks do normal damage. Once the stage calms down
+and the guard returns to patrol, spotting either local player again
+raises that guard’s damage. Hearing another guard’s alarm doesn’t count.
+**Maximum detection damage bonus** caps the increase for direct hits
+and weapons. A bonus of 100% doubles health loss.
+
+Use **Inspect actor** to check a guard’s count and bonus. Switching
+either value to zero clears all counts. The default is off. F7 changes
+last for the current attempt. Network rooms use the original damage.
+
 **F1 → Simulation → Forward melee assist** favors a visible opponent
 straight ahead when you start a forward combo. It follows that opponent
 during the wind-up and lets go if they leave range or move behind cover.

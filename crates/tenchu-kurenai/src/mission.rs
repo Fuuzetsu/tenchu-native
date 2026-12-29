@@ -43,6 +43,7 @@ pub enum GameMode {
 pub struct Mission {
     #[serde(skip)]
     pub practice: crate::practice::Options,
+    pub(crate) guards: std::collections::BTreeMap<usize, crate::practice::Guard>,
     pub game: crate::game::GameControl,
     pub total_count: u32,
     pub episode: i16,
@@ -118,6 +119,7 @@ impl Mission {
             costumes: [0; 2],
             mode: GameMode::Story,
             practice: Default::default(),
+            guards: Default::default(),
             items: crate::items::Manager::default(),
             particles: Default::default(),
             selection: crate::items::Selection::default(),

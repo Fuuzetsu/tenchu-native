@@ -91,6 +91,26 @@ pub struct Slider {
 }
 
 impl Item {
+    pub(crate) fn change_escalation(
+        self,
+        escalation: &mut tenchu_core::ai::escalation::Settings,
+        step: i32,
+        reset: bool,
+    ) {
+        let slider = self.slider().unwrap();
+        let defaults = tenchu_core::ai::escalation::Settings::default();
+        let (value, default) = if self == Item::DetectionDamage {
+            (&mut escalation.increment, defaults.increment)
+        } else {
+            (&mut escalation.maximum, defaults.maximum)
+        };
+        *value = if reset {
+            default
+        } else {
+            (i32::from(*value) + step * slider.step).clamp(slider.min, slider.max) as u16
+        };
+    }
+
     pub fn slider(self) -> Option<Slider> {
         let (min, max, step, scale) = match self {
             Self::EnemyExecutions => (0, 100, 5, 1),

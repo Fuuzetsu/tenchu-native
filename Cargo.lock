@@ -3357,6 +3357,7 @@ dependencies = [
  "serde-big-array",
  "tenchu-assets",
  "tenchu-audio",
+ "tenchu-core",
 ]
 
 [[package]]

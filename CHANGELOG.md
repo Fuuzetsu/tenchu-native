@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now supports **Damage per repeat detection** in **F1 →
+  Simulation**. Inspect a guard to see how many times they spotted
+  you and how much extra damage they deal. The setting starts off.
+
 - Kurenai local co-op now lets each hero choose supplies in Story
   and All Missions. Retry restores both bags. Unused items and
   pickups return to the right hero after a win.

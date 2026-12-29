@@ -258,7 +258,7 @@ impl Enemy {
         roster: &Roster,
         data: &Resources,
         stage: &Stage,
-        m: &Mission,
+        m: &mut Mission,
         player: &Actor,
     ) {
         let c = &mut self.unit.actor;
@@ -266,6 +266,7 @@ impl Enemy {
             && (c.action_flags & 0x4000000c020 != 0 || (m.ignore_player() && !c.chase_exempt))
         {
             c.flags &= !0x80000000;
+            m.guard_view(c, None);
             return;
         }
         if (!c.companion() && m.enemy_control & 1 != 0)
@@ -281,6 +282,7 @@ impl Enemy {
             c.target = Some(player.actor.id);
             self.sees_player(data, stage, m, player)
         };
+        m.guard_view(&self.unit.actor, visible.then_some(player.actor.id));
         if visible {
             self.unit.actor.flags |= 0x80000000;
         } else {

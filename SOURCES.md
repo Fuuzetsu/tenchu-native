@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai repeat detection damage (2026-12-30)
+
+Optional native setting shared with the prior games via
+tenchu-core::ai::escalation::{Settings, Encounters}. See also RFD's
+enemy/encounters.rs for delayed confirmation and actors/damage.rs for
+floating damage scaling. The SLPS-25384 target selection runs every
+sixteen fields. Only a successful line check against a player can
+supply the remembered target. Patrol state 1 with stage precaution
+at most 1 rearms the guard. Combat state 17 or a level 17 alert
+confirms the same target. Clear on slot reuse and on disabling the
+option. Mission::lose_life uses the credited source of direct and item
+damage after the original difficulty, armor and random calculations.
+No extra draws or movement commands are issued.
+
 ## Kurenai rigid requests (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 include/model_legacy.h and

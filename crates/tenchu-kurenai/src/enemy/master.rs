@@ -158,6 +158,9 @@ impl Mission {
         }
         self.pending_precaution = self.pending_precaution.max(message);
         let cut = self.game.cutscene_status;
+        if message == 17 {
+            self.guard_alert(c);
+        }
         if message == 17
             && cut & 4 == 0
             && (1000..5100).contains(&c.category)

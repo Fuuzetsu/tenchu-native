@@ -288,6 +288,16 @@ impl Mission {
             c.previous_life = c.life;
             let loss = cause.damage * (0.7 + 0.3 * self.random.fraction(timer()));
             if !player || !self.practice.god_mode {
+                let loss = if player
+                    && loss > 0.
+                    && self.practice.damage_escalation.enabled()
+                    && let Some((_, bonus)) = cause.owner.and_then(|id| self.detections(id))
+                    && bonus > 0
+                {
+                    loss * (1. + f32::from(bonus) / 100.)
+                } else {
+                    loss
+                };
                 c.life -= loss;
                 if player {
                     self.score.player_damage();
@@ -400,6 +410,62 @@ mod tests {
         t.poison_flags = 1;
         m.lose_life(&mut t, damage, None, 0x40, &mut || 0);
         assert_eq!((m.player_life.current, m.player_life.status), (90.9, 0x20));
+    }
+
+    #[test]
+    fn repeat_sightings_scale_only_the_owners_health_damage() {
+        let mut m = mission();
+        m.practice.damage_escalation.increment = 80;
+        m.practice.damage_escalation.maximum = 50;
+        let mut guard = enemy(1000);
+        guard.target = Some(1);
+        guard.behavior_state = 1;
+        m.guard_view(&guard, None);
+        m.guard_alert(&guard);
+        assert_eq!(m.detections(8), Some((0, 0)));
+        m.guard_view(&guard, Some(1));
+        m.guard_alert(&guard);
+        m.master.precaution = 17;
+        m.guard_view(&guard, None);
+        m.guard_view(&guard, Some(1));
+        m.guard_alert(&guard);
+        assert_eq!(m.detections(8), Some((1, 0)));
+        m.master.precaution = 1;
+        guard.behavior_state = 9;
+        m.guard_view(&guard, Some(1));
+        m.guard_alert(&guard);
+        assert_eq!(m.detections(8), Some((1, 0)));
+        guard.behavior_state = 1;
+        m.guard_view(&guard, Some(1));
+        m.guard_alert(&guard);
+        assert_eq!(m.detections(8), Some((2, 50)));
+        for (id, category, owner, expected) in [
+            (8, 1000, None, 79.),
+            (990, 10003, Some(8), 79.),
+            (990, 10003, Some(9), 86.),
+            (9, 1000, None, 86.),
+        ] {
+            m.random = Default::default();
+            let mut player = Character {
+                life: 100.,
+                control_type: 0,
+                ..Default::default()
+            };
+            let hit = Opponent {
+                id,
+                category,
+                owner,
+                ..Default::default()
+            };
+            let mut timer = [0].into_iter();
+            assert!(!m.lose_life(&mut player, 20., Some(&hit), 0, &mut || {
+                timer.next().unwrap()
+            }));
+            assert_eq!(player.life, expected);
+        }
+        m.set_practice(Default::default());
+        m.practice.damage_escalation.increment = 50;
+        assert_eq!(m.detections(8), None);
     }
 
     #[test]

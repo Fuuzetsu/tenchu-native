@@ -305,6 +305,13 @@ fn actors(b: &mut Builder, w: &World, d: &Debug) {
                 format!("Actor #{}   Model {}   HP {}", a.id, a.kind, a.health),
                 format!("X {x:.1}   Y {y:.1}   Z {z:.1}"),
             ]);
+            if let Some((count, extra)) = w.mission.detections(a.id) {
+                b.labels.push(Label(
+                    Anchor::TopLeft([10., 102.]),
+                    format!("Detections {count}   Damage +{extra}%"),
+                    [1., 0.85, 0.2],
+                ));
+            }
             if let Some(c) = w.mission.combat.object(Some(a.id)) {
                 b.labels.push(Label(
                     Anchor::TopLeft([10., 80.]),

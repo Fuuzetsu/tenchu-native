@@ -1,8 +1,9 @@
 //! Optional local practice controls. The host reapplies these switches to
 //! local sessions. Inventory edits and temporary equipment belong to the
 //! character and therefore survive a checkpoint.
-use crate::{mission::Mission, world::World};
+use crate::{character::Character, mission::Mission, world::World};
 use tenchu_assets::{Result, kurenai::player::Hero};
+use tenchu_core::ai::escalation::{Encounters, Settings};
 
 /// Supply IDs in Kurenai item-menu order by numeric ID. The hook, weapons,
 /// armour, keys, progression items and special equipment are never edited.
@@ -28,6 +29,7 @@ pub struct Options {
     pub multi_target: bool,
     pub attack_assist: bool,
     pub independent_attacks: bool,
+    pub damage_escalation: Settings,
     pub sight_percent: u16,
 }
 
@@ -40,12 +42,65 @@ impl Default for Options {
             multi_target: false,
             attack_assist: false,
             independent_attacks: false,
+            damage_escalation: Default::default(),
             sight_percent: 100,
         }
     }
 }
 
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Guard {
+    visible: Option<usize>,
+    encounters: Encounters,
+}
+
 impl Mission {
+    pub fn set_practice(&mut self, options: Options) {
+        if !options.damage_escalation.enabled() {
+            self.guards.clear();
+        }
+        self.practice = options;
+    }
+
+    pub fn detections(&self, id: usize) -> Option<(u16, u16)> {
+        let settings = self.practice.damage_escalation;
+        let guard = self.guards.get(&id)?;
+        settings.enabled().then(|| {
+            (
+                guard.encounters.detections,
+                guard.encounters.bonus(settings),
+            )
+        })
+    }
+
+    // The patrol can confirm an earlier sighting on a later task tick.
+    // Reactions to noises and shared alarms can set the same combat flags.
+    pub(crate) fn guard_view(&mut self, c: &Character, visible: Option<usize>) {
+        if !self.practice.damage_escalation.enabled() || c.companion() || c.chase_exempt {
+            return;
+        }
+        let guard = self.guards.entry(c.id).or_default();
+        guard
+            .encounters
+            .prepare(true, c.behavior_state == 1 && self.master.precaution <= 1);
+        guard.visible = visible;
+        if c.behavior_state == 17 {
+            self.guard_alert(c);
+        }
+    }
+
+    pub(crate) fn guard_alert(&mut self, c: &Character) {
+        if self.practice.damage_escalation.enabled()
+            && !self.in_cutscene
+            && self.game.cutscene_status & 4 == 0
+            && let Some(g) = self.guards.get_mut(&c.id)
+            && g.visible.is_some()
+            && g.visible == c.target
+        {
+            g.encounters.see_player();
+        }
+    }
+
     pub(crate) fn ignore_player(&self) -> bool {
         self.practice.stealth && !self.in_cutscene && self.game.cutscene_status & 4 == 0
     }

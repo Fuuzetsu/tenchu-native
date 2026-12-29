@@ -98,7 +98,9 @@ impl Session {
         };
         let debug = &self.debug;
         let saved = self.settings.experiment;
-        world.mission.practice = gameplay::kurenai_options(&self.settings, debug);
+        world
+            .mission
+            .set_practice(gameplay::kurenai_options(&self.settings, debug));
         for (hero, c) in players(world) {
             let counts = saved
                 .kurenai_items(hero)
@@ -187,11 +189,13 @@ impl Session {
             d.kurenai.multi_target = false;
             d.kurenai.attack_assist = false;
             d.kurenai.independent_attacks = false;
+            d.kurenai.damage_escalation = Default::default();
         } else {
             self.settings.keep_enemies_active = preset.active;
             self.settings.kurenai_multi_target_attacks = false;
             self.settings.kurenai_attack_assist = false;
             self.settings.kurenai_independent_attacks = false;
+            self.settings.kurenai_damage_escalation = Default::default();
             self.settings.sight_percent = preset.sight;
             self.settings.cutscene_speed = preset.cutscene_speed(&self.settings);
             self.settings
@@ -235,6 +239,8 @@ impl Session {
                 | AttackAssist
                 | MultiTargetAttacks
                 | IndependentAttacks
+                | DetectionDamage
+                | DetectionDamageLimit
                 | SightDistance
                 | ClickTeleport
                 | ClickKill
@@ -273,6 +279,14 @@ impl Session {
                 } else {
                     item.change_setting(&mut self.settings, delta);
                 }
+            }
+            DetectionDamage | DetectionDamageLimit => {
+                let options = if seeded {
+                    &mut self.debug.kurenai.damage_escalation
+                } else {
+                    &mut self.settings.kurenai_damage_escalation
+                };
+                item.change_escalation(options, delta, reset);
             }
             IndependentAttacks if seeded => {
                 self.debug.kurenai.independent_attacks =
@@ -385,6 +399,8 @@ impl Session {
                         | SightDistance
                         | MultiTargetAttacks
                         | IndependentAttacks
+                        | DetectionDamage
+                        | DetectionDamageLimit
                         | AttackAssist
                 ))
         {

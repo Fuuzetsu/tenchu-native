@@ -155,6 +155,7 @@ pub struct Settings {
     pub kurenai_all_areas: bool,
     pub kurenai_multi_target_attacks: bool,
     pub kurenai_independent_attacks: bool,
+    pub kurenai_damage_escalation: tenchu_core::ai::escalation::Settings,
     pub kurenai_attack_assist: bool,
     pub kurenai_hud_size: u16,
     pub rfd_all_areas: bool,
@@ -282,6 +283,7 @@ impl Default for Settings {
             kurenai_all_areas: false,
             kurenai_multi_target_attacks: false,
             kurenai_independent_attacks: false,
+            kurenai_damage_escalation: Default::default(),
             kurenai_attack_assist: false,
             kurenai_hud_size: 100,
             rfd_all_areas: false,
@@ -434,6 +436,7 @@ impl Settings {
         self.environment_sight.validate();
         self.damage_escalation.validate();
         self.rfd_damage_escalation.validate();
+        self.kurenai_damage_escalation.validate();
         self.rfd_reinforcement_limit = self
             .rfd_reinforcement_limit
             .min(tenchu_assets::darkness::layout::ACTOR_SLOTS);

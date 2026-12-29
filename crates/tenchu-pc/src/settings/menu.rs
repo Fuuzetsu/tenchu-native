@@ -503,6 +503,8 @@ pub fn rows_for(
     };
     let escalation = if runtime == super::runtime::Runtime::Darkness {
         s.rfd_damage_escalation
+    } else if runtime == super::runtime::Runtime::Kurenai {
+        super::gameplay::kurenai_options(s, d).damage_escalation
     } else {
         s.damage_escalation
     };

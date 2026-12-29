@@ -274,3 +274,49 @@ impl Actor {
         Ok(())
     }
 }
+
+impl Enemy {
+    pub(super) fn rolling_throw(
+        &mut self,
+        roster: &Roster,
+        data: &Resources,
+        player: &Actor,
+    ) -> Result<()> {
+        let a = &mut self.unit;
+        if a.actor.step == 0 {
+            a.actor.flags |= 0x30000;
+            a.actor.action_flags = 2;
+            a.actor.action_flags2 |= 8;
+            a.change_motion(data, 0x70, 0)?;
+            a.item.code = if a.actor.action == 0x41 {
+                0x276b
+            } else if a.actor.definition == 13 {
+                0x2742
+            } else {
+                0x274d
+            };
+            a.actor.command_speed = -15.5;
+            a.actor.command_damping = 0.935;
+            a.actor.step = 1;
+        } else {
+            a.add_movement(a.actor.rotation.y, a.actor.command_speed);
+            a.actor.command_speed *= a.actor.command_damping;
+            if a.motion_end() {
+                let code = if a.actor.inventory.count(a.item.code) == 0 {
+                    0x276b
+                } else {
+                    a.item.code
+                };
+                if a.actor.inventory.count(code) != 0 && self.use_inventory(data, code)? {
+                    return Ok(());
+                }
+                self.unit.neutral_motion(data, 4, 4)?;
+            }
+        }
+        let c = &self.unit.actor;
+        if c.control_type != 0 && c.flags & 0x80000000 != 0 {
+            self.look_target(roster, player, 0.1);
+        }
+        Ok(())
+    }
+}

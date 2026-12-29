@@ -157,18 +157,24 @@ impl Enemy {
     }
 
     pub(super) fn enemy_item(&mut self, data: &Resources) -> Result<bool> {
-        let a = &mut self.unit;
         let id = self.state.selected_item;
-        if self.state.buttons & 0x10 != 0
-            && (10000..10100).contains(&id)
-            && a.actor.inventory.enemy_use(&data.items, id)?
-        {
-            if id == 10091 {
-                self.state.selected_item = data.character(&a.actor).secret.item;
-            }
-            return Ok(a.select_item(self.state.selected_item));
+        if self.state.buttons & 0x10 != 0 && (10000..10100).contains(&id) {
+            return self.use_inventory(data, id);
         }
         Ok(false)
+    }
+
+    pub(super) fn use_inventory(&mut self, data: &Resources, id: i16) -> Result<bool> {
+        let a = &mut self.unit;
+        if !a.actor.inventory.enemy_use(&data.items, id)? {
+            return Ok(false);
+        }
+        self.state.selected_item = if id == 0x276b {
+            data.character(&a.actor).secret.item
+        } else {
+            id
+        };
+        Ok(a.select_item(self.state.selected_item))
     }
 
     pub fn patrol_action(

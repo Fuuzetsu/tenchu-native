@@ -346,3 +346,78 @@ fn kurenai_disc_bowgun_warnings() {
         .unwrap();
     assert_eq!(roster.get(1).unwrap().unit.actor.action, 0x37);
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_rival_attacks() {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    for id in [8, 11, 13, 14] {
+        let mut data =
+            Resources::load(&assets, if id == 8 { Hero::Rin } else { Hero::Ayame }).unwrap();
+        for (action, stock) in [
+            (0x33, false),
+            (0x35, false),
+            (0x40, false),
+            (0x41, false),
+            (0x40, true),
+        ] {
+            if id == 8 && action != 0x33 {
+                continue;
+            }
+            let (mut p, mut m, mut roster) =
+                attacking_guard(&assets, &stage, &mut data, id, action, 350.);
+            let requested = if id == 13 { 0x2742 } else { 0x274d };
+            let inventory = &mut roster.get_mut(1).unwrap().unit.actor.inventory;
+            if stock {
+                assert!(inventory.add(requested, 2));
+            }
+            let before = (inventory.count(requested), inventory.count(0x276b));
+            let mut trace = vec![];
+            let mut count = 0;
+            for tick in 1..=300 {
+                m.hit_events.clear();
+                roster
+                    .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                    .unwrap();
+                m.tick_items_with_roster(&stage, &data, &mut p, Some(&mut roster), &mut || 0)
+                    .unwrap();
+                let a = &roster.get(1).unwrap().unit;
+                if trace
+                    .last()
+                    .is_none_or(|&(_, motion)| motion != a.actor.motion)
+                {
+                    trace.push((tick, a.actor.motion));
+                }
+                count = count.max(m.items.items.len());
+                if a.actor.action == 1 {
+                    break;
+                }
+            }
+            let a = &roster.get(1).unwrap().unit;
+            assert_eq!(a.actor.action, 1);
+            let after = (
+                a.actor.inventory.count(requested),
+                a.actor.inventory.count(0x276b),
+            );
+            match action {
+                0x33 if id == 8 => assert_eq!(trace, [(1, 84), (18, 85), (44, 86), (109, 0)]),
+                0x33 => assert_eq!(trace, [(1, 84), (21, 85), (38, 86), (105, 0)]),
+                0x35 => {
+                    assert_eq!(before, after);
+                    assert_eq!((a.item.code, count), (0x2742, 9));
+                }
+                _ if stock => {
+                    assert_eq!(after, (before.0 - 1, before.1));
+                    assert_eq!(a.item.code, requested);
+                }
+                _ => {
+                    assert_eq!(after, (before.0, before.1 - 1));
+                    assert_eq!((a.item.code, count), (0x2713, 1));
+                    assert_eq!(trace, [(1, 112), (38, 120), (62, 121), (95, 0)]);
+                }
+            }
+        }
+    }
+}

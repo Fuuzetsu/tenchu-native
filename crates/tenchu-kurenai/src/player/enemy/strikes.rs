@@ -16,6 +16,13 @@ impl Enemy {
         let id = a.actor.definition;
         let action = a.actor.action;
         match (action, id) {
+            (0x35, 11 | 13 | 14) => {
+                if !a.select_item(0x2742) {
+                    a.return_neutral(data, 5)?;
+                }
+                Ok(())
+            }
+            (0x40 | 0x41, 11 | 13 | 14) => self.rolling_throw(roster, data, player),
             (0x34, 2) => a.fixed_attack(data, 0x5e, 0, 8),
             (0x35, 2) => a.fixed_attack(data, 0x58, 0, 9),
             (0x36, 2) => a.fixed_attack(data, 0x5a, 0, 9),

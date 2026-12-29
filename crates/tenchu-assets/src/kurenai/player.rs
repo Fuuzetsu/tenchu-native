@@ -95,14 +95,18 @@ impl<S: ReadAt> Assets<S> {
             .collect()
     }
 
+    pub(super) fn hero_combo(&self, hero: Hero) -> Result<Vec<ComboMotion>> {
+        match hero {
+            Hero::Ayame => self.combo(0x351020, 6),
+            Hero::Rin => self.combo(0x350fd0, 8),
+        }
+    }
+
     pub fn player(&self, hero: Hero) -> Result<PlayerDefinition> {
         Ok(PlayerDefinition {
             hero,
             base: self.character(hero as u16)?,
-            combo: match hero {
-                Hero::Ayame => self.combo(0x351020, 6)?,
-                Hero::Rin => self.combo(0x350fd0, 8)?,
-            },
+            combo: self.hero_combo(hero)?,
             lance: self.combo(0x351050, 2)?,
             lance_motions: self.motion_table(
                 match hero {

@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai rival chains and rolling throws (2026-12-29)
+
+Adapted tenchu-kurenai-decomp 8ba3a03 src/character/{action_tables,
+pl00_combo,pl01_combo,bs09_rolling,enemy_utility_items}.c and
+src/items/carry_counts.c. The rival definitions use the same Ayame
+or Rin rows as the corresponding player actions. BS09's direct
+spread uses no inventory slot. The roll probes the requested item
+before spending the secret slot and resolving its actual item ID.
+
 ## Kurenai BS04 paired and solo combos (2026-12-29)
 
 Use SLPS-25384 g_Bs04_0Combo_F at 0036d7c0 and g_Bs04_1Combo_F at

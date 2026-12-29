@@ -141,14 +141,22 @@ impl Player {
     }
 
     fn combo_start(&mut self, data: &Resources, control: Control) -> Result<()> {
-        let lance = matches!(self.weapons.primary.kind, 19 | 25);
-        let current = if self.actor.selector.is_none() && !lance && self.attack_branch(control) {
-            data.definition.combo.len() - 1
+        let lance = self.actor.selector.is_none() && matches!(self.weapons.primary.kind, 19 | 25);
+        let current = if matches!(self.actor.definition, 0 | 1 | 8 | 11 | 13 | 14)
+            && !lance
+            && self.attack_branch(control)
+        {
+            if matches!(self.actor.definition, 0 | 8) {
+                5
+            } else {
+                7
+            }
         } else {
             0
         };
         self.attack.combo = Combo {
             current,
+            variant: current,
             lance,
             second: self.actor.action == 0x34
                 || self.actor.definition == 6 && self.actor.guard.mode != 5,
@@ -179,10 +187,12 @@ impl Player {
         let end = f32::from(data.resolve(self.selected_motion)?.end);
         if self.actor.definition == 6 {
             self.bs04_branch(m, timer);
-        } else if self.actor.selector.is_some() {
-            self.enemy_branch(end);
+        } else if matches!(self.actor.definition, 0 | 8) {
+            self.combo_branch(Hero::Ayame, control, end);
+        } else if matches!(self.actor.definition, 1 | 11 | 13 | 14) {
+            self.combo_branch(Hero::Rin, control, end);
         } else {
-            self.combo_branch(data.definition.hero, control, end);
+            self.enemy_branch(end);
         }
         if self.actor.action_flags & 4 == 0 && self.model.index >= self.combo_motion(data).cancel {
             self.actor.flags &= !0x20000;

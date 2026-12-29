@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai Semimaru task (2026-12-29)
+
+Ported the separate companion lifecycle and shared character update from
+tenchu-kurenai-decomp 8ba3a03 src/character/player_{initialize,create}.c,
+semimaru_{task,init,main}.c, enemy_semimaru_call.c and command.c. The
+priority 100 task participates in collision but does not occupy an enemy
+slot. Disc fixtures use Rin's bone item, full timer expiry, repeated call,
+sleep and offscreen removal. No emulated play trace was available.
+
 ## Kurenai companion decisions (2026-12-29)
 
 Ported follow, rest, wake, wall turns, combat entry and lost-target waits

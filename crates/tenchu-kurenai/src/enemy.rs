@@ -24,6 +24,7 @@ mod normal;
 mod patrol;
 mod perception;
 mod pursuit;
+mod semimaru;
 mod sight;
 mod signals;
 mod tactics;
@@ -91,6 +92,8 @@ pub struct Roster {
     slots: Vec<Option<Task>>,
     order: Vec<usize>,
     pub kill_requested: bool,
+    semimaru_ready: bool,
+    pub semimaru: Option<Box<Enemy>>,
 }
 
 impl Roster {
@@ -118,6 +121,8 @@ impl Roster {
             slots: Vec::new(),
             order: Vec::new(),
             kill_requested: false,
+            semimaru_ready: false,
+            semimaru: None,
         };
         for placement in 0..roster.layout.initial {
             roster.spawn(placement, placement, mission, timer);
@@ -213,6 +218,7 @@ impl Roster {
         mut ready: impl FnMut(u16) -> bool,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
+        self.init_semimaru(data, m, &mut ready)?;
         for &slot in self.order.iter().rev() {
             let task = &mut self.slots[slot];
             if let Some(Task::Created { placement, delay }) = *task {

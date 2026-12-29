@@ -199,11 +199,11 @@ impl Enemy {
         player: &Actor,
     ) {
         let c = &mut self.unit.actor;
-        if c.action_flags & 0x4000000c020 != 0 {
+        if !c.companion() && c.action_flags & 0x4000000c020 != 0 {
             c.flags &= !0x80000000;
             return;
         }
-        if m.enemy_control & 1 != 0
+        if (!c.companion() && m.enemy_control & 1 != 0)
             || m.total_count.wrapping_add(self.state.placement as u32) & 15 != 0
         {
             return;
@@ -254,6 +254,11 @@ impl Roster {
     pub fn actor<'a>(&'a self, id: Option<usize>, player: &'a Actor) -> Option<&'a Actor> {
         if id == Some(player.actor.id) {
             return Some(player);
+        }
+        if let Some(e) = self.semimaru.as_deref()
+            && Some(e.unit.actor.id) == id
+        {
+            return Some(&e.unit);
         }
         Some(&self.get(id?.checked_sub(0x100)?)?.unit)
     }

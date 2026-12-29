@@ -645,7 +645,8 @@ impl Mission {
         player: &mut Player,
         timer: &mut impl FnMut() -> u16,
     ) {
-        self.tick_items_with_roster(stage, data, player, None, timer);
+        self.tick_items_with_roster(stage, data, player, None, timer)
+            .expect("No companion animation to resolve without a roster");
     }
 
     pub fn tick_items_with_roster(
@@ -655,7 +656,7 @@ impl Mission {
         player: &mut Player,
         mut roster: Option<&mut crate::enemy::Roster>,
         timer: &mut impl FnMut() -> u16,
-    ) {
+    ) -> tenchu_assets::Result<()> {
         let first_event = self.hit_events.len();
         let manager = &mut self.items;
         manager.tick_swarms(
@@ -683,8 +684,7 @@ impl Mission {
         while i < manager.items.len() {
             let owner = manager.items[i]
                 .owner
-                .and_then(|id| id.checked_sub(0x100))
-                .and_then(|slot| roster.as_deref_mut()?.get_mut(slot))
+                .and_then(|id| roster.as_deref_mut()?.by_id_mut(id))
                 .map_or(&mut *player, |e| &mut e.unit);
             let state = manager.items[i].state;
             if matches!(state, State::Spread | State::Caltrops) {
@@ -817,9 +817,12 @@ impl Mission {
                     } else if self.enemy_control & 4 == 0
                         && let Some(actor) = self.enemies.semimaru
                     {
+                        let position = item.body.position;
+                        if let Some(roster) = roster.as_deref_mut() {
+                            roster.call_semimaru(data, &mut self.combat, position, item.angles)?;
+                        }
                         self.enemy_control |= 4;
                         self.semimaru_frames = 2400;
-                        let position = item.body.position;
                         self.hit_events.push(HitEvent::Summon {
                             actor,
                             position,
@@ -847,5 +850,6 @@ impl Mission {
             manager.delete_timer -= 1;
         }
         self.enemy_signals(first_event);
+        Ok(())
     }
 }

@@ -63,8 +63,7 @@ impl Roster {
     pub fn apply_responses(&mut self, m: &mut Mission, first: usize) {
         for i in first..m.hit_events.len() {
             if let HitEvent::Actor(id, response) = m.hit_events[i]
-                && let Some(slot) = id.checked_sub(0x100)
-                && let Some(e) = self.get_mut(slot)
+                && let Some(e) = self.by_id_mut(id)
             {
                 e.unit.react_to(m, response);
             }
@@ -82,7 +81,11 @@ impl Enemy {
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
+        let companion = self.unit.actor.companion();
         if !self.begin_tick(data, stage, m, &player.actor) {
+            if companion && m.game.cutscene_status & 1 == 0 && m.semimaru_frames <= 0 {
+                self.dismiss(m, false);
+            }
             return Ok(());
         }
         let control = Control {
@@ -109,7 +112,7 @@ impl Enemy {
                 &data.rates,
                 timer,
             )
-            && !a.actor.check_paralysis(control, m.in_cutscene)
+            && (companion || !a.actor.check_paralysis(control, m.in_cutscene))
         {
             if a.actor.action_flags & 0x20000000 == 0 && a.actor.deep_water(stage) {
                 if a.actor.definition == 49 {
@@ -117,13 +120,20 @@ impl Enemy {
                 } else {
                     a.actor.change_action(0x5e);
                 }
-            } else {
+            } else if !companion {
                 a.check_pickup(m, self.state.ignore_rice);
             }
         }
         m.respond_to(player, first);
-        let has_pose = data.character(&a.actor).motions[2].is_some();
-        m.try_win_pose(&mut a.actor, has_pose);
+        if companion {
+            if m.semimaru_frames <= 0 {
+                self.dismiss(m, true);
+                return Ok(());
+            }
+        } else {
+            let has_pose = data.character(&a.actor).motions[2].is_some();
+            m.try_win_pose(&mut a.actor, has_pose);
+        }
         a.move_direction = a.actor.rotation.y;
         self.select_target(roster, data, stage, m, player);
         self.state.buttons = 0;
@@ -131,7 +141,7 @@ impl Enemy {
             self.think(roster, data, stage, player, m, timer)?;
         }
         let a = &mut self.unit;
-        if m.game.flags & 4 != 0 {
+        if !companion && m.game.flags & 4 != 0 {
             self.state.movement_buttons = 0;
             self.state.buttons = 0;
         }
@@ -144,7 +154,7 @@ impl Enemy {
         a.matched_commands = 0;
         a.actor.recover();
         a.update_status(data, m);
-        if self.state.retreat_delay > 0 {
+        if !companion && self.state.retreat_delay > 0 {
             self.state.retreat_delay -= 1;
         }
         match a.actor.action {

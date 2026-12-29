@@ -1287,7 +1287,8 @@ fn kurenai_disc_guards_and_rice() {
         let rice = &mut m.items.items[0];
         let id = rice.id;
         rice.body.position = c.position;
-        m.tick_items_with_roster(&stage, &data, &mut p, Some(&mut roster), &mut || 0);
+        m.tick_items_with_roster(&stage, &data, &mut p, Some(&mut roster), &mut || 0)
+            .unwrap();
         let mut meal = Vec::new();
         for tick in 0..260 {
             if tick == 10 && interrupt {
@@ -1297,7 +1298,8 @@ fn kurenai_disc_guards_and_rice() {
             roster
                 .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
                 .unwrap();
-            m.tick_items_with_roster(&stage, &data, &mut p, Some(&mut roster), &mut || 0);
+            m.tick_items_with_roster(&stage, &data, &mut p, Some(&mut roster), &mut || 0)
+                .unwrap();
             let e = roster.get(1).unwrap();
             let c = &e.unit.actor;
             if c.action == 0x63 && meal.last().is_none_or(|&(_, step)| step != c.step) {
@@ -1374,7 +1376,8 @@ fn kurenai_disc_guard_shots() {
             m.tick_items_with_roster(&stage, &data, &mut p, Some(&mut roster), &mut || {
                 draws += 1;
                 0
-            });
+            })
+            .unwrap();
             let a = &roster.get(1).unwrap().unit;
             if let Some(projectile) = before
                 && a.item.held.is_none()
@@ -1455,7 +1458,8 @@ fn kurenai_disc_mask_and_top() {
             roster
                 .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
                 .unwrap();
-            m.tick_items_with_roster(&stage, &data, &mut p, Some(&mut roster), &mut || 0);
+            m.tick_items_with_roster(&stage, &data, &mut p, Some(&mut roster), &mut || 0)
+                .unwrap();
             if let Some(it) = m.items.items.first()
                 && it.hit_target == Some(p.actor.id)
             {
@@ -1677,5 +1681,103 @@ fn kurenai_disc_friend_chase() {
             _ => 16,
         };
         assert_eq!(e.unit.actor.behavior_state, state, "lost tick {tick}");
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_semimaru_task() {
+    use tenchu_kurenai::{
+        input::{Pad, Port, TRIANGLE},
+        mission::HitEvent,
+        player::{Control, View},
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut p = Player::new(&data, stage.start).unwrap();
+    let mut layout = assets.enemy_layout(0, 0).unwrap();
+    layout.initial = 0;
+    data.load_enemies(&assets, &layout).unwrap();
+    let mut m = Mission::new(0, 1);
+    m.register_player(&mut p.actor);
+    let mut roster = Roster::make(layout, &mut m, &mut || 0).unwrap();
+    for ready in [false, true, true] {
+        roster
+            .initialize(&data, &stage, &mut m, |_| ready, &mut || 0)
+            .unwrap();
+    }
+    let id = m.enemies.semimaru.unwrap();
+    assert!(m.combat.targets.is_empty());
+    let mut port = Port::default();
+    let control = Control {
+        view: View {
+            yaw: stage.start.yaw,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    p.actor.inventory.add(0x274b, 2);
+    for hidden in [false, true] {
+        let mut called = None;
+        let mut slept = false;
+        let mut dismissed = None;
+        for tick in 0..2500 {
+            m.hit_events.clear();
+            m.combat.contacts(0);
+            port.update(Pad {
+                buttons: if tick == 0 { TRIANGLE } else { 0 },
+                ..Default::default()
+            });
+            roster
+                .tick_semimaru(&data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            p.tick(&data, &stage, &port, control, &mut m, &mut || 0)
+                .unwrap();
+            roster.tick_master(&data, &mut m, &p.actor).unwrap();
+            m.tick_items_with_roster(&stage, &data, &mut p, Some(&mut roster), &mut || 0)
+                .unwrap();
+            let e = roster.semimaru.as_mut().unwrap();
+            let c = &e.unit.actor;
+            if let Some(pos) = m.hit_events.iter().find_map(|ev| match ev {
+                HitEvent::Summon {
+                    actor, position, ..
+                } if *actor == id => Some(*position),
+                _ => None,
+            }) {
+                assert_eq!(called, None);
+                called = Some(tick);
+                assert_eq!(
+                    (c.position, c.motion, c.action, m.semimaru_frames),
+                    (pos, 0x45, 0x19, 2400)
+                );
+                assert!(
+                    m.combat
+                        .targets
+                        .iter()
+                        .any(|t| t.id == id && t.chase_exempt)
+                );
+                if hidden {
+                    e.state.sleep = true;
+                    m.semimaru_frames = 1;
+                }
+            }
+            slept |= c.motion == 0x98;
+            assert_eq!(
+                (m.pending_precaution, m.enemies.alive, m.score.enemies),
+                (1, 0, 0)
+            );
+            if called.is_some() && m.enemy_control & 4 == 0 {
+                dismissed = Some(tick);
+                assert_eq!((c.action, c.motion), (-1, -1));
+                assert_eq!(m.hit_events.contains(&HitEvent::Sound(id, 0x3e)), !hidden);
+                assert!(!m.combat.targets.iter().any(|t| t.id == id));
+                break;
+            }
+        }
+        assert_eq!(called, Some(52));
+        assert_eq!(dismissed, Some(if hidden { 54 } else { 2453 }));
+        assert_eq!(slept, !hidden);
     }
 }

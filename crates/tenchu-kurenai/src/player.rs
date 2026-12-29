@@ -145,12 +145,16 @@ impl Resources {
     }
 
     pub fn load_enemies(&mut self, assets: &Assets<impl ReadAt>, layout: &Layout) -> Result<()> {
-        for row in &layout.placements {
-            if row.guard_mode == 0 {
-                continue;
-            }
-            if let Entry::Vacant(slot) = self.characters.entry(row.selector) {
-                let def = assets.character(u16::from(row.selector))?;
+        let companion = (self.definition.hero == Hero::Rin).then_some(49);
+        for selector in layout
+            .placements
+            .iter()
+            .filter(|row| row.guard_mode != 0)
+            .map(|row| row.selector)
+            .chain(companion)
+        {
+            if let Entry::Vacant(slot) = self.characters.entry(selector) {
+                let def = assets.character(u16::from(selector))?;
                 Self::load_rig(assets, &mut self.rigs, def.model)?;
                 for entry in def.motions.iter().flatten() {
                     Self::load_bank(assets, &mut self.banks, entry)?;

@@ -57,13 +57,13 @@ impl Enemy {
         let c = &mut self.unit.actor;
         let distance = (c.position - player.position).length();
         self.state.player_distance = distance;
-        if player.action_flags & 0x10 == 0 {
+        if !c.companion() && player.action_flags & 0x10 == 0 {
             c.flags &= !0x20;
         }
         if m.game.cutscene_status & 1 != 0 {
             return false;
         }
-        if c.life >= 1.0 && !self.state.sleep && m.master.distance > distance {
+        if !c.companion() && c.life >= 1.0 && !self.state.sleep && m.master.distance > distance {
             m.master.distance = distance;
         }
         let visible = stage.object_visible(player.position.into(), c.stage_position.into());
@@ -71,7 +71,9 @@ impl Enemy {
             return false;
         }
         let c = &mut self.unit.actor;
-        m.pending_precaution = m.pending_precaution.max(c.behavior_state as u8);
+        if !c.companion() {
+            m.pending_precaution = m.pending_precaution.max(c.behavior_state as u8);
+        }
         c.read_contact(&mut m.combat, false);
         c.action_flags2 &= !0x800;
         c.previous_stage_position = c.stage_position;

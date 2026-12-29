@@ -224,3 +224,207 @@ fn kurenai_disc_item_choice_uses_buffered_diagonals_and_a_copy_of_stock() {
     assert_eq!(tick(&mut screen, 0, &mut flags), Some(ItemChoice::Play));
     assert!(calls >= 48 + 2 * 76);
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_kaiden_rewards_use_the_presentation_stream_and_commit_in_order() {
+    use tenchu_assets::kurenai::player::Hero;
+    use tenchu_kurenai::{
+        input::{CIRCLE, DOWN, Port, RIGHT},
+        mission::Mission,
+        random::Random,
+        results::{Ability, Destination, Event, Phase, Results},
+    };
+    let assets = disc();
+    let t = assets.save_tables().unwrap();
+    assert_eq!(
+        t.results.heroes.each_ref().map(|h| h.camera.len()),
+        [301, 275]
+    );
+    assert_eq!(t.results.monzen_camera.len(), 360);
+    let mut save = Save::default();
+    let mut loadout = save.loadout(Hero::Rin);
+    loadout.take(&t.item_menu, 10008).unwrap();
+    let mut world = loadout
+        .load_world(&assets, 0, Mission::new(0, 1), &save)
+        .unwrap();
+    world.mission.game.next_episode = Some(1);
+    world.mission.score.scrolls = [1, 2, 2, 1, 3];
+    world.mission.random = Random::default();
+    world.mission.stage_ticks = 3599;
+    let mut r = Results::new(&mut world, 0, loadout, &mut save).unwrap();
+    assert_eq!(r.score.rank(), 4);
+    assert_eq!(r.score.time, [0, 59, 9]);
+    let mut calls = 0;
+    let mut p = Port::default();
+    for i in 0..=49 {
+        p.digital.pressed = if matches!(i, 5 | 7) { CIRCLE } else { 0 };
+        p.menu_repeat = if i == 6 { RIGHT } else { 0 };
+        assert_eq!(
+            r.tick(&mut save, &t, &p, &mut || {
+                calls += 1;
+                7
+            })
+            .unwrap(),
+            None
+        );
+        if i == 6 {
+            assert_eq!(r.panel.camera.unwrap().fov, 50.);
+            assert_eq!(r.panel.arrows, 0x25);
+            assert!(r.panel.detail);
+            assert_eq!(r.panel.letters.len(), 64);
+        }
+    }
+    assert_eq!(r.phase(), Phase::Items);
+    assert_eq!(calls, 821);
+    let awards = r
+        .rewards
+        .groups
+        .each_ref()
+        .map(|g| g.iter().map(|s| s.item - 10000).collect::<Vec<_>>());
+    assert_eq!(
+        awards,
+        [
+            vec![8, 1, 3, 4],
+            vec![20, 19, 10, 6, 9, 17, 2, 5, 18],
+            vec![52, 59, 51, 53, 50, 61],
+            vec![31]
+        ]
+    );
+    assert_eq!(save.game.characters[1].stock[31], -1);
+    let mut voices = Vec::new();
+    for _ in 0..800 {
+        p.menu_repeat = DOWN;
+        p.digital.pressed = if r.phase() == Phase::Items || r.abilities.awaiting_input() {
+            CIRCLE
+        } else {
+            0
+        };
+        r.tick(&mut save, &t, &p, &mut || 7).unwrap();
+        for event in &r.events {
+            if let Event::AbilityVoice(id) = event {
+                voices.push(*id);
+            }
+        }
+        if r.phase() == Phase::Destination {
+            break;
+        }
+        assert_eq!(save.game.missions[1].available, -1);
+    }
+    assert_eq!(r.phase(), Phase::Destination);
+    assert!(r.improved);
+    assert_eq!(voices, [19, 21]);
+    assert_eq!(r.abilities.counted, [1, 2, 2, 1, 3]);
+    assert_eq!(r.abilities.earned, 30);
+    assert_eq!(
+        r.abilities.list[..3],
+        [Ability::New, Ability::New, Ability::Locked]
+    );
+    assert_eq!(save.game.characters[1].stock[31], 1);
+    assert_eq!(save.game.characters[1].stock[8], 8);
+    assert_eq!(save.game.characters[1].unlocks, 0x140);
+    assert_eq!(save.game.characters[1].points, 0);
+    assert_eq!(save.game.missions[0].time[1][0][1], 3594);
+    assert_eq!(save.game.missions[1].available, 0);
+    p.digital.pressed = CIRCLE;
+    let next = (0..100).find_map(|_| r.tick(&mut save, &t, &p, &mut || 7).unwrap());
+    assert_eq!(next, Some(Destination::NextEpisode(1)));
+    assert_eq!(save.game.characters[1].points, 30);
+    assert_eq!(Save::decode(&save.encode()).unwrap(), save);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_result_panels_and_replay_records() {
+    use tenchu_assets::kurenai::player::Hero;
+    use tenchu_kurenai::{
+        input::{CIRCLE, CROSS, DOWN, Port, RIGHT, START, TRIANGLE},
+        mission::{GameMode, Mission},
+        random::Random,
+        results::{Destination, Phase, Results},
+    };
+    let assets = disc();
+    let t = assets.save_tables().unwrap();
+    for (rank, points) in [0, 1, 100, 200, 300].into_iter().enumerate() {
+        let mut save = Save::default();
+        save.game.characters[1].stock[31] = 0;
+        save.game.characters[1].unlocks = 0x1fff;
+        save.game.characters[1].points = 99998;
+        let loadout = save.loadout(Hero::Rin);
+        let mut world = loadout
+            .load_world(&assets, 0, Mission::new(0, 2), &save)
+            .unwrap();
+        world.mission.mode = if rank == 4 {
+            GameMode::Story
+        } else {
+            GameMode::AllMissions
+        };
+        world.mission.game.next_episode = Some(if rank == 4 { 100 } else { 1 });
+        world.mission.random = Random::default();
+        world.mission.score.secret = points - 450;
+        world.mission.score.scrolls[2] = 1;
+        let mut r = Results::new(&mut world, 2, loadout, &mut save).unwrap();
+        assert_eq!(r.score.rank() as usize, rank);
+        let mut port = Port::default();
+        for _ in 0..800 {
+            r.tick(&mut save, &t, &port, &mut || 7).unwrap();
+            if r.panel.awaiting_input() {
+                break;
+            }
+        }
+        assert!(r.panel.awaiting_input());
+        if rank == 0 {
+            assert_eq!(r.panel.effects.len(), 9);
+            assert_eq!(r.panel.effects[8].flare, 1.);
+        }
+        port.menu_repeat = RIGHT;
+        r.tick(&mut save, &t, &port, &mut || 7).unwrap();
+        port.menu_repeat = DOWN;
+        for _ in 0..20 {
+            r.tick(&mut save, &t, &port, &mut || 7).unwrap();
+        }
+        assert_eq!(r.panel.scroll_y, -(r.panel.row_count - 4) * 32);
+        assert_eq!(r.panel.arrows, 0x49);
+        let mut leaves = false;
+        port.menu_repeat = 0;
+        for _ in 0..600 {
+            port.digital.pressed =
+                if r.panel.awaiting_input() || r.rewards.awaiting_input() || r.abilities.counting()
+                {
+                    CIRCLE
+                } else {
+                    0
+                };
+            r.tick(&mut save, &t, &port, &mut || 7).unwrap();
+            leaves |= r.rewards.leaves.len() == 60;
+            if r.phase() == Phase::Destination {
+                break;
+            }
+        }
+        assert_eq!(r.phase(), Phase::Destination);
+        assert!(leaves);
+        assert!(r.rewards.groups[3].is_empty());
+        assert_eq!(save.game.missions[0].rank[1][2][2], rank as i8);
+        assert_eq!(save.game.missions[1].available, -1);
+        if rank == 4 {
+            port.digital.pressed = CIRCLE | START | TRIANGLE;
+            r.tick(&mut save, &t, &port, &mut || 7).unwrap();
+            assert_eq!(r.phase(), Phase::Destination);
+        }
+        port.digital.pressed = [CIRCLE, START, TRIANGLE, CROSS, CROSS][rank];
+        let next = (0..100).find_map(|_| r.tick(&mut save, &t, &port, &mut || 7).unwrap());
+        assert_eq!(
+            next,
+            Some(
+                [
+                    Destination::PlayerSelect,
+                    Destination::ItemSelect,
+                    Destination::MissionSelect,
+                    Destination::TitleMovie,
+                    Destination::TitleMovie
+                ][rank]
+            )
+        );
+        assert_eq!(save.game.characters[1].points, 99999);
+    }
+}

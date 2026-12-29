@@ -1,0 +1,268 @@
+//! Post-mission tasks in priority order with the scenes and sound banks resident.
+mod abilities;
+mod effects;
+mod panel;
+mod rewards;
+
+use crate::{
+    game::Fade,
+    input::{CIRCLE, CROSS, Port, START, TRIANGLE},
+    items::Rack,
+    mission::GameMode,
+    random::Random,
+    save::{Loadout, Save},
+    score::MissionResult,
+    world::World,
+};
+use tenchu_assets::{
+    Result,
+    kurenai::{player::Hero, save::Tables},
+};
+
+pub use abilities::{Abilities, Ability};
+pub use effects::{Leaf, Letter, MonzenEffect};
+pub use panel::Panel;
+pub use rewards::Rewards;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Event {
+    PlayMusic(u8),
+    StopMusic,
+    Sound(u16, u8),
+    StopVoice,
+    LoadAbility(u8),
+    AbilityVoice(u8),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Destination {
+    NextEpisode(u8),
+    ItemSelect,
+    MissionSelect,
+    PlayerSelect,
+    TitleMovie,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Phase {
+    Score,
+    Items,
+    Abilities,
+    Destination,
+    Leaving,
+}
+
+pub struct Results {
+    pub mode: GameMode,
+    pub hero: Hero,
+    pub episode: u8,
+    pub layout: u8,
+    pub difficulty: i16,
+    pub next_episode: u8,
+    pub score: MissionResult,
+    pub random: Random,
+    pub fade: Fade,
+    pub panel: Panel,
+    pub rewards: Rewards,
+    pub abilities: Abilities,
+    pub events: Vec<Event>,
+    pub improved: bool,
+    rack: Rack,
+    step: u16,
+    child: i16,
+    choice: Option<Destination>,
+}
+
+impl Results {
+    /// Use after the game exit has latched its route, before discarding the player.
+    pub fn new(world: &mut World, layout: u8, loadout: Loadout, save: &mut Save) -> Result<Self> {
+        let mission = &mut world.mission;
+        if !(0..18).contains(&mission.episode)
+            || layout > 2
+            || !(0..3).contains(&mission.difficulty)
+            || !matches!(
+                mission.mode,
+                GameMode::Story | GameMode::AllMissions | GameMode::Direct
+            )
+            || world.data.definition.hero != loadout.hero
+        {
+            return Err("Invalid Kurenai story results".into());
+        }
+        let next_episode = match mission.game.next_episode {
+            Some(next) => next,
+            None if mission.mode == GameMode::Story => {
+                mission.next_episode(&world.roster, &world.player.actor)?
+            }
+            None => 100,
+        };
+        mission.score.exit(mission.stage_ticks as i32);
+        let mut rack = loadout.rack;
+        if matches!(mission.mode, GameMode::Story | GameMode::AllMissions) {
+            rack.store_remaining(&mut world.player.actor.inventory)?;
+        }
+        save.game.collect(mission);
+        let score = mission.score.result();
+        Ok(Self {
+            mode: mission.mode,
+            hero: loadout.hero,
+            episode: mission.episode as u8,
+            layout,
+            difficulty: mission.difficulty,
+            next_episode,
+            score,
+            random: mission.random,
+            fade: Fade::default(),
+            panel: Panel::new(&score),
+            rewards: Rewards::default(),
+            abilities: Abilities::default(),
+            events: Vec::new(),
+            improved: false,
+            rack,
+            step: 0,
+            child: 0,
+            choice: None,
+        })
+    }
+
+    pub fn phase(&self) -> Phase {
+        match self.step {
+            0..=600 => Phase::Score,
+            601 | 602 => Phase::Items,
+            700..=702 => Phase::Abilities,
+            703 => Phase::Destination,
+            _ => Phase::Leaving,
+        }
+    }
+
+    fn choose(&self, pressed: u16) -> Option<Destination> {
+        if self.mode == GameMode::Direct
+            || (self.mode == GameMode::Story && self.next_episode == 100)
+        {
+            return (pressed & CROSS != 0).then_some(Destination::TitleMovie);
+        }
+        if pressed & CIRCLE != 0 {
+            Some(if self.mode == GameMode::Story {
+                Destination::NextEpisode(self.next_episode)
+            } else {
+                Destination::PlayerSelect
+            })
+        } else if pressed & START != 0 {
+            Some(Destination::ItemSelect)
+        } else if pressed & TRIANGLE != 0 {
+            Some(Destination::MissionSelect)
+        } else if self.mode == GameMode::AllMissions && pressed & CROSS != 0 {
+            Some(Destination::TitleMovie)
+        } else {
+            None
+        }
+    }
+
+    fn main_task(&mut self, save: &mut Save, pressed: u16) -> Result<Option<Destination>> {
+        match self.step {
+            0 => {
+                self.fade.mode = 0x20000000;
+                self.fade.remaining = -1;
+                self.fade.alpha = 128.;
+                self.step = match self.score.rank() {
+                    4 => 300,
+                    0 => 100,
+                    _ => 200,
+                };
+            }
+            100 => {
+                self.panel.active = true;
+                self.step = 102;
+            }
+            200 | 300 => self.step += 1,
+            201 | 301 => {
+                self.panel.active = true;
+                self.step += 1;
+            }
+            302 => {
+                self.panel.letters.resize(64, Letter::default());
+                self.step = 303;
+            }
+            102 | 202 | 303 if self.child != 0 => {
+                self.events.push(Event::PlayMusic(5));
+                self.fade.start(30, 0x20000000, 0);
+                self.step = 600;
+            }
+            600 if self.child == 2 => {
+                self.rewards.active = true;
+                self.step = 601;
+            }
+            601 if self.child == 3 => {
+                self.child = -1;
+                self.step = 602;
+            }
+            602 if self.child == 4 => {
+                self.child = -5;
+                self.fade.alpha = 0.;
+                save.game.characters[self.hero as usize].stock = self.rack.save();
+                self.step = 700;
+            }
+            700 => self.step = 701,
+            701 => {
+                self.child = 0;
+                self.step = 702;
+            }
+            702 | 703 if self.child != 0 => {
+                if self.step == 702 {
+                    if matches!(self.mode, GameMode::Story | GameMode::AllMissions) {
+                        self.improved = save.game.record(
+                            self.episode,
+                            self.hero,
+                            self.layout,
+                            self.difficulty,
+                            &self.score,
+                            (self.mode == GameMode::Story).then_some(self.next_episode),
+                        )?;
+                    }
+                    self.step = 703;
+                }
+                self.choice = self.choose(pressed);
+                if self.choice.is_some() {
+                    self.events.push(Event::Sound(22, 2));
+                    self.step = 999;
+                }
+            }
+            999 => {
+                self.fade.start(60, 0x40000000, 0);
+                self.step = 1000;
+            }
+            1000 if self.fade.finished() => {
+                if self.child == -2 {
+                    self.events.push(Event::StopMusic);
+                    self.step = 1001;
+                } else {
+                    self.child = -1;
+                }
+            }
+            1001 => return Ok(self.choice),
+            _ => (),
+        }
+        Ok(None)
+    }
+
+    pub fn tick(
+        &mut self,
+        save: &mut Save,
+        tables: &Tables,
+        port: &Port,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<Option<Destination>> {
+        self.events.clear();
+        let choice = self.main_task(save, port.digital.pressed)?;
+        if self.panel.active {
+            self.tick_panel(&tables.results, port, timer);
+        }
+        if self.rewards.active {
+            self.tick_rewards(&tables.results, port.digital.pressed, timer)?;
+        }
+        if self.step >= 702 {
+            self.tick_abilities(save, &tables.results, port.digital.pressed);
+        }
+        self.fade.tick(false);
+        Ok(choice)
+    }
+}

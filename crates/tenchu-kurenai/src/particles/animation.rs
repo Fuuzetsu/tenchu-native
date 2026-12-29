@@ -1,5 +1,5 @@
 use super::Step;
-use crate::{math::wrap, motion::transform};
+use crate::{math::wrap, motion::transform, random::Random};
 use glam::{Mat4, Vec3};
 use tenchu_assets::kurenai::effects::{Range, Recipe};
 
@@ -40,15 +40,8 @@ impl Particle {
         restart: bool,
     ) {
         let r = &ctx.recipes[usize::from(kind)];
-        let duration = r.duration[0] + ctx.integer(r.duration[1] - r.duration[0]);
-        let mut position = Vec3::ZERO;
-        let mut velocity = Vec3::ZERO;
-        let mut acceleration = Vec3::ZERO;
-        for i in 0..3 {
-            position[i] = sample(&r.position, i, ctx.fraction());
-            velocity[i] = sample(&r.velocity, i, ctx.fraction());
-            acceleration[i] = sample(&r.acceleration, i, ctx.fraction());
-        }
+        self.sample(kind, r, restart, ctx.random, ctx.timer);
+        let (position, velocity, acceleration) = (self.position, self.velocity, self.acceleration);
         self.position = transform(rotation, position.extend(1.)).truncate() + origin;
         self.velocity = transform(rotation, velocity.extend(1.)).truncate();
         self.acceleration = if matches!(kind, 93 | 94 | 96..=99 | 227 | 236 | 290) {
@@ -56,16 +49,41 @@ impl Particle {
         } else {
             transform(rotation, acceleration.extend(1.)).truncate()
         };
+        if !restart && matches!(kind, 93 | 94 | 99 | 239 | 240 | 290) {
+            self.position.y = ctx.ground.height(self.position).y - 1.5;
+        }
+    }
+
+    pub(crate) fn sample(
+        &mut self,
+        kind: u16,
+        r: &Recipe,
+        restart: bool,
+        rng: &mut Random,
+        timer: &mut dyn FnMut() -> u16,
+    ) {
+        let duration = r.duration[0] + rng.integer(r.duration[1] - r.duration[0], timer());
+        let mut position = Vec3::ZERO;
+        let mut velocity = Vec3::ZERO;
+        let mut acceleration = Vec3::ZERO;
+        for i in 0..3 {
+            position[i] = sample(&r.position, i, rng.fraction(timer()));
+            velocity[i] = sample(&r.velocity, i, rng.fraction(timer()));
+            acceleration[i] = sample(&r.acceleration, i, rng.fraction(timer()));
+        }
+        self.position = position;
+        self.velocity = velocity;
+        self.acceleration = acceleration;
         if r.rotating && kind != 179 {
             // Literal double constants in tnEffectSetAnimPos.
             #[allow(clippy::approx_constant)]
-            let angle = -3.14 + 6.28 * f64::from(ctx.fraction());
+            let angle = -3.14 + 6.28 * f64::from(rng.fraction(timer()));
             self.angle = angle as f32;
-            self.spin = r.spin[0] + (r.spin[1] - r.spin[0]) * ctx.fraction();
+            self.spin = r.spin[0] + (r.spin[1] - r.spin[0]) * rng.fraction(timer());
         }
         for i in 0..3 {
-            self.start[i] = sample(&r.start_size, i, ctx.fraction());
-            self.target[i] = sample(&r.target_size, i, ctx.fraction());
+            self.start[i] = sample(&r.start_size, i, rng.fraction(timer()));
+            self.target[i] = sample(&r.target_size, i, rng.fraction(timer()));
         }
         self.size = self.start;
         self.frame = 0;
@@ -84,12 +102,9 @@ impl Particle {
         if !restart {
             self.life = duration;
             self.uv = r.texture.uv;
-            self.picture = ctx.integer(r.texture.pictures);
-            if matches!(kind, 93 | 94 | 99 | 239 | 240 | 290) {
-                self.position.y = ctx.ground.height(self.position).y - 1.5;
-            }
+            self.picture = rng.integer(r.texture.pictures, timer());
             if matches!(kind, 174 | 176 | 177 | 236 | 284 | 287) {
-                self.material_frame = ctx.integer(self.material_duration);
+                self.material_frame = rng.integer(self.material_duration, timer());
             }
         }
     }
@@ -99,6 +114,25 @@ impl Particle {
     }
 
     pub(super) fn play(&mut self, kind: u16, r: &Recipe, wind: Vec3) {
+        self.animate(kind, r, wind, r.colors);
+    }
+
+    pub(crate) fn monzen(&mut self, kind: u16, r: &Recipe, dim: &mut bool) {
+        let colors = if *dim {
+            let [red, green, blue, _] = r.colors[1];
+            [r.colors[1], [red, green, blue, 0]]
+        } else {
+            r.colors
+        };
+        self.animate(kind, r, Vec3::ZERO, colors);
+        if kind == 214 && self.material_ended() {
+            self.material_frame = 0;
+            self.material_duration = self.life;
+            *dim = true;
+        }
+    }
+
+    fn animate(&mut self, kind: u16, r: &Recipe, wind: Vec3, colors: [[u8; 4]; 2]) {
         if r.rotating {
             self.angle = if kind == 179 {
                 wrap(self.frame as f32 * r.spin[1])
@@ -119,9 +153,9 @@ impl Particle {
         if self.material_frame < self.material_duration {
             self.material_frame += 1;
             let weight = self.material_frame as f32 / self.material_duration as f32;
-            for i in 0..4 {
-                self.color[i] = (f32::from(r.colors[0][i]) * (1. - weight)
-                    + f32::from(r.colors[1][i]) * weight) as u8;
+            for (i, channel) in self.color.iter_mut().enumerate() {
+                *channel = (f32::from(colors[0][i]) * (1. - weight)
+                    + f32::from(colors[1][i]) * weight) as u8;
             }
         }
         let t = &r.texture;

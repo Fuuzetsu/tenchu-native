@@ -1,5 +1,25 @@
 # Source provenance
 
+## Kurenai post-mission results (2026-12-29)
+
+Ported tenchu-kurenai-decomp 8ba3a03 src/game/direct.c,
+src/menu/result_{main,kaiden,monzen,normal,contents,letters,rank_draw,
+item_rewards,item_draw,record}.c and src/menu/ability_results_control.c.
+Read the reward lists, stage bonuses, scroll values, threshold and voice
+tables from SLPS-25384 and the three camera sequences from ARC/RESULTS.BIN.
+Unlock abilities during counting. Commit stock after the reward fade and
+points after the destination fade. Stage records use the chosen route and
+the displayed time. The task order follows src/task/{dispatch,lifecycle}.c.
+
+Shared random draws come from the mist, 64 letter tasks, Monzen sun
+and torches, the item lottery and 60 leaves. Used src/particle/{momiji,
+momiji_draw,create_stage,create_stage_task,task_initialize,task_set,
+task_update,animation_setup,animation_position,animation_size,
+animation_special}.c with the existing effect recipes and particle sampler.
+A diagnostic timer that never permits a new slot returns an error after
+65536 rejected draws. Timing assumes resident scenes and sound banks.
+Model, sprite and sound output and particle visibility culling are separate.
+
 ## Kurenai scene rendering and offscreen capture (2026-12-29)
 
 Use tenchu-kurenai-decomp 8ba3a03 src/stage/display.c for visibility and

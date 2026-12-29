@@ -26,7 +26,7 @@ impl State {
         self.patrol.probe = frames;
     }
 
-    fn take_probe(&mut self) -> bool {
+    pub(super) fn take_probe(&mut self) -> bool {
         let frames = self.patrol.probe;
         self.patrol.probe = frames.wrapping_sub(1);
         frames > 0

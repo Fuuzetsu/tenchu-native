@@ -1092,7 +1092,11 @@ fn attacking_guard(
         .extend(1.)
         .into();
     row.selector = id;
-    row.guard_mode = if id < 15 { id - 1 } else { id + 2 };
+    row.guard_mode = match id {
+        49 => 44,
+        ..15 => id - 1,
+        _ => id + 2,
+    };
     row.yaw_degrees = if distance < 0. { 180 } else { 0 };
     data.load_enemies(assets, &layout).unwrap();
     let mut roster = Roster::make(layout, &mut m, &mut || 0).unwrap();
@@ -1596,5 +1600,82 @@ fn kurenai_disc_alert_transitions() {
             (8, m.master.noises[0].position, 8)
         );
         assert_eq!(e.state.investigation_frames, 9 * tick);
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_friend_chase() {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    for (distance, phase, wait, expected) in [
+        (125., 0, 0, (1, 0x1001, 3)),
+        (350., 0, 0, (1, 0x1000, 3)),
+        (200., 5, 0, (6, 0x1004, 3)),
+        (375., 6, 0, (0, 0, 1)),
+        (95., 0, 0, (10, 0, 1)),
+        (100., 11, 599, (11, 0, 1)),
+        (101., 11, 600, (20, 0x2088, 0x41)),
+        (250., 40, 0, (41, 0, 1)),
+        (260., 42, 0, (40, 0, 1)),
+    ] {
+        let (mut p, mut m, mut roster) =
+            attacking_guard(&assets, &stage, &mut data, 49, 1, distance);
+        let c = &mut roster.get_mut(1).unwrap().unit.actor;
+        c.chase_exempt = true;
+        c.flags &= !0x80000000;
+        c.behavior_state = 15;
+        c.behavior_step = phase;
+        c.item_evasion_cooldown = wait;
+        roster
+            .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+            .unwrap();
+        let e = roster.get(1).unwrap();
+        let c = &e.unit.actor;
+        assert_eq!(
+            (c.behavior_step, e.state.buttons, c.action),
+            expected,
+            "distance {distance}"
+        );
+        if c.action == 0x41 {
+            let mut asleep = false;
+            for _ in 0..100 {
+                roster
+                    .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                    .unwrap();
+                let c = &roster.get(1).unwrap().unit.actor;
+                if c.motion == 0x98 {
+                    asleep = true;
+                    break;
+                }
+            }
+            assert!(asleep);
+            m.master.precaution = 8;
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            assert_eq!(roster.get(1).unwrap().unit.actor.motion, 0x99);
+        }
+    }
+    let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 49, 1, 350.);
+    let c = &mut roster.get_mut(1).unwrap().unit.actor;
+    c.chase_exempt = true;
+    c.flags &= !0x80000000;
+    for tick in 0..=62 {
+        if tick == 62 {
+            roster.get_mut(1).unwrap().unit.actor.flags |= 0x80000000;
+        }
+        roster
+            .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+            .unwrap();
+        let e = roster.get(1).unwrap();
+        let state = match tick {
+            61 => 15,
+            62 => 17,
+            _ => 16,
+        };
+        assert_eq!(e.unit.actor.behavior_state, state, "lost tick {tick}");
     }
 }

@@ -94,6 +94,7 @@ impl Enemy {
                         }
                         self.state.placement_flags |= 0x400;
                         match c.guard.mode {
+                            44 => self.reset_behavior(15),
                             1..=16 | 46 => self.boss_normal(roster, data, player, m)?,
                             17..=39 | 47..=54 => {
                                 self.normal(roster, data, stage, player, m, timer)?
@@ -103,6 +104,8 @@ impl Enemy {
                     }
                     2 | 3 => self.lured(roster, data, stage, player, m, timer)?,
                     4 => self.watch_fireworks(data, m)?,
+                    5..=13 if c.guard.mode == 44 => self.reset_behavior(15),
+                    15 | 16 => self.follow(data, stage, &player.actor, m, timer),
                     5..=14 | 17 if c.guard.mode == 54 => c.behavior_state = 1,
                     5..=7 if matches!(c.guard.mode, 1..=13 | 46) => {
                         self.boss_normal(roster, data, player, m)?

@@ -1,5 +1,13 @@
 # Source provenance
 
+## Kurenai companion decisions (2026-12-29)
+
+Ported follow, rest, wake, wall turns, combat entry and lost-target waits
+from tenchu-kurenai-decomp 8ba3a03 src/character/friend_{chase,status}.c,
+enemy_decision_{data,table_change}.c and src/math/vu_vector.c. Exercised
+the decisions with the 49/44 character and existing Em11 actions in
+isolated roster slots before connecting the separate summon task.
+
 ## Kurenai alert changes (2026-12-29)
 
 Ported the state dispatch and search transitions from tenchu-kurenai-decomp

@@ -15,6 +15,7 @@ mod commands;
 mod engagement;
 mod escape;
 mod evidence;
+mod friend;
 mod initialize;
 mod investigate;
 mod master;

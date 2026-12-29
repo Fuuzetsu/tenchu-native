@@ -4,6 +4,12 @@ use super::{Assets, Stage};
 use crate::{ReadAt, Result, darkness::float, u16_le, u32_le};
 use std::ops::Range;
 
+mod gtex;
+mod mesh;
+
+pub use gtex::SceneTexture;
+pub use mesh::{Batch, Chunk, Scenery, Vertex, Visibility};
+
 const SLOTS: usize = 24;
 const HEADER: usize = 72 + SLOTS * 8;
 

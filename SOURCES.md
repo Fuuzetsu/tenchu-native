@@ -1,5 +1,23 @@
 # Source provenance
 
+## Kurenai scenery and stage textures (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/stage/{display,background_display,
+background_stream,beniya_spy}.c, src/model/{list_insert,background_initialize,
+background_display}.c and src/vu/background.vsm. The supplied SMP models
+use the same DMA, VIF, GIF and indexed texture layout as the existing
+tenchu-assets darkness::stages::area decoder. An independent disc walk
+verified Q=1 and ADC control 0 or 2048, all strip and texture counts,
+and both PRIM modes. Keep consecutive triangle order and the GS blend
+equation separate from the model sort group. The host Image alpha
+conversion saturates above 128, including 27 source textures that use
+such values.
+
+The shared and episode GTEX.BIN tables follow src/scene/{episode,
+episode_tables,texture_memory,menu_texture_tables}.c and src/texture/alpha.c.
+Use the existing K2Tx 8-bit decoder and preserve the Normal and Keep
+alpha modes. Loading screens, player equipment and EXTRA.BIN are separate.
+
 ## Kurenai background residency (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 include/stage.h and

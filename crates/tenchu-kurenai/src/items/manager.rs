@@ -335,10 +335,8 @@ impl Item {
     fn free_slot(&self) -> FreeSlot {
         let work = if let Some(rope) = &self.rope {
             rope.target
-        } else if matches!(self.code, 0x2747 | 0x276a) {
+        } else if self.code == 0x2747 {
             self.direction
-        } else if self.code == 0x2742 && self.parent.is_some() {
-            self.blade.start
         } else {
             self.body.normal
         };
@@ -437,7 +435,21 @@ impl Item {
                 ctx.spark(self.id, 0x69, self.body.position);
                 self.body.flags |= 0x200008;
             }
-            State::Reflected | State::Release if self.code == 0x2742 => self.spread_blade(ctx),
+            State::Reflected | State::Release if matches!(self.code, 0x2742 | 0x2772) => {
+                self.spread_blade(ctx)
+            }
+            State::Release | State::Reflected | State::Knocked if self.code == 0x2771 => {
+                self.machine_gun(ctx)
+            }
+            State::Bound | State::Stay | State::DropBound | State::DropStay
+                if self.code == 0x2771 =>
+            {
+                ctx.events.push(HitEvent::GroundEffect {
+                    kind: 0xa0,
+                    position: self.body.position,
+                });
+                self.body.flags |= 8;
+            }
             State::Release | State::Reflected | State::Knocked if self.code == 0x276a => {
                 self.explosive_kunai(ctx)?
             }
@@ -449,7 +461,7 @@ impl Item {
             }
             State::Explosion if self.code == 0x276a => self.kunai_blast(ctx),
             State::Release if self.code == 0x2780 => self.paralysis_kunai(ctx),
-            State::Stay if self.code == 0x2742 => self.blade_stay(ctx),
+            State::Stay if matches!(self.code, 0x2742 | 0x2772) => self.blade_stay(ctx),
             State::Bound | State::Stay if matches!(self.code, 0x2717 | 0x276b | 0x2770) => {
                 ctx.spark(self.id, 0x69, self.body.position);
                 self.body.flags |= 0x200008;
@@ -508,7 +520,16 @@ impl Item {
             State::Water
                 if !matches!(
                     self.code,
-                    0x2735 | 0x2714 | 0x271f | 0x2722 | 0x2738 | 0x2745 | 0x276b | 0x276f | 0x2770
+                    0x2735
+                        | 0x2714
+                        | 0x271f
+                        | 0x2722
+                        | 0x2738
+                        | 0x2745
+                        | 0x276b
+                        | 0x276f
+                        | 0x2770
+                        | 0x2771
                 ) =>
             {
                 self.sink(ctx)

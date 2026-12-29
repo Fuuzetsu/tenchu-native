@@ -28,6 +28,20 @@ impl Player {
         Ok(())
     }
 
+    pub(in crate::player) fn release_spread<'a>(
+        &mut self,
+        m: &'a mut Mission,
+    ) -> Result<&'a mut crate::items::Item> {
+        let item = self
+            .item
+            .held
+            .take()
+            .and_then(|id| m.items.item_mut(id))
+            .ok_or("Missing Kurenai spread manager")?;
+        item.body.flags |= 0x4000;
+        Ok(item)
+    }
+
     pub(super) fn spread_throw(
         &mut self,
         data: &Resources,
@@ -54,13 +68,7 @@ impl Player {
                 self.actor.step = 2;
             }
             2 if self.motion_event & 1 != 0 => {
-                let item = self
-                    .item
-                    .held
-                    .take()
-                    .and_then(|id| m.items.item_mut(id))
-                    .ok_or("Missing Kurenai spread manager")?;
-                item.body.flags |= 0x4000;
+                let item = self.release_spread(m)?;
                 if self.actor.control_type == 0 && self.input.buttons.held & L1 != 0 {
                     item.aim_point = Some(normalized(control.view.target - control.view.eye));
                 }

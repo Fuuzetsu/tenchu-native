@@ -62,24 +62,21 @@ impl Item {
             ItemResponse::Reflect(owner) | ItemResponse::Deflect(owner)
                 if matches!(
                     self.code,
-                    0x2713
-                        | 0x2768
-                        | 0x2769
-                        | 0x276a
-                        | 0x2770
-                        | 0x2717
-                        | 0x271b
-                        | 0x272f
-                        | 0x276b
-                        | 0x2742
-                        | 0x274d
-                        | 0x2765
-                        | 0x2747
-                        | 0x276f
+                    0x2713 | 0x2768 | 0x2769 | 0x276a | 0x2770
+                        ..=0x2772
+                            | 0x2717
+                            | 0x271b
+                            | 0x272f
+                            | 0x276b
+                            | 0x2742
+                            | 0x274d
+                            | 0x2765
+                            | 0x2747
+                            | 0x276f
                 ) =>
             {
                 self.owner = Some(owner);
-                self.state = if matches!(self.code, 0x2742 | 0x2747)
+                self.state = if matches!(self.code, 0x2742 | 0x2747 | 0x2772)
                     || matches!(response, ItemResponse::Reflect(_))
                 {
                     if self.code == 0x272f {
@@ -101,13 +98,23 @@ impl Item {
         if c.control_type == 0 {
             return None;
         }
+        self.limited_direction(c, ctx.combat, PI / 3., PI / 90.)
+    }
+
+    pub(super) fn limited_direction(
+        &self,
+        c: &super::Character,
+        combat: &super::Combat,
+        pitch_limit: f32,
+        yaw_limit: f32,
+    ) -> Option<(usize, Vec3)> {
         let target = c.target?;
-        let pose = ctx.combat.poses.get(&target)?;
+        let pose = combat.poses.get(&target)?;
         let d = self.body.position - pose.bones[20].w_axis.truncate();
         let facing = c.rotation.y;
-        let yaw = wrap(d.x.atan2(d.z) - facing).clamp(-PI / 90., PI / 90.);
+        let yaw = wrap(d.x.atan2(d.z) - facing).clamp(-yaw_limit, yaw_limit);
         let horizontal = (d.x * d.x + d.z * d.z).sqrt();
-        let pitch = wrap((-d.y).atan2(horizontal)).clamp(-PI / 3., PI / 3.);
+        let pitch = wrap((-d.y).atan2(horizontal)).clamp(-pitch_limit, pitch_limit);
         // The retail matrix applies the two yaw rotations separately.
         let x = -yaw.sin() * pitch.cos();
         let z = -yaw.cos() * pitch.cos();

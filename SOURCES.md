@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai BS02 attacks (2026-12-29)
+
+Used the user's tenchu-kurenai-decomp 8ba3a03 src/character/{action_tables,
+bs02_attacks,bs02_gun_direction,boss_attacks,enemy_look_target,weapon}.c,
+src/item/{machine_gun,machine_gun_flight,target_limit,held,definitions,
+spread_projectiles,spread_bati,spread_shuriken,hit_registration}.c and
+include/{machine_gun,spread_flight,game_item}.h. Use the previous
+weapon task's segment for fixed bursts, and bone 20 for limited
+tracking. Bati spin is independent of heading. The sweep origin
+shares work570 with the retained surface normal. Machine gun
+and explosive kunai shot directions occupy work560 instead.
+
 ## Kurenai BS04 jump and explosive kunai (2026-12-29)
 
 The dedicated jump row is the SLPS-25384 Bs04_AttackJparam at

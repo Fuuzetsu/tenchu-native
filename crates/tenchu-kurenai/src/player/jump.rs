@@ -495,13 +495,7 @@ impl Player {
                 if self.actor.step == 1
                     && self.model.frame > 0.3 * f32::from(data.resolve(self.selected_motion)?.end)
                 {
-                    let spread = self
-                        .item
-                        .held
-                        .take()
-                        .and_then(|id| m.items.item_mut(id))
-                        .ok_or("Lost Kurenai explosive kunai spread")?;
-                    spread.body.flags |= 0x4000;
+                    self.release_spread(m)?;
                     self.actor.step = 2;
                 }
                 if self.jump_end() {

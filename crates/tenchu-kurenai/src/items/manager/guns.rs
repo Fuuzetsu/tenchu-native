@@ -122,3 +122,77 @@ impl Item {
         self.step = 1;
     }
 }
+
+impl Item {
+    pub(crate) fn fire_machine_gun(
+        &mut self,
+        owner: &super::Player,
+        combat: &super::Combat,
+        axis: Option<Vec3>,
+    ) {
+        use std::f32::consts::{FRAC_PI_4, FRAC_PI_6};
+        self.release(&owner.model);
+        self.direction = axis.unwrap_or_else(|| {
+            self.limited_direction(&owner.actor, combat, FRAC_PI_4, FRAC_PI_6)
+                .map_or_else(
+                    || super::flight::direction(owner.actor.rotation.y),
+                    |(_, direction)| direction,
+                )
+        });
+    }
+
+    pub(super) fn machine_gun(&mut self, ctx: &mut Update) {
+        self.visible = true;
+        if self.step == 0 {
+            self.step = 1;
+            if self.state != State::Release {
+                self.body.velocity.x *= -1.;
+                self.body.velocity.z *= -1.;
+                self.angles = super::projectile::orientation(self.body.velocity);
+                ctx.events.push(HitEvent::Effect {
+                    actor: ctx.owner.actor.id,
+                    kind: 0x9f,
+                    position: self.body.position,
+                    angles: self.direction,
+                });
+                return;
+            }
+            ctx.combat.next_id();
+            self.body.radius = 10.;
+            self.enter(ctx.combat);
+            let o = ctx.combat.object_mut(Some(self.id)).unwrap();
+            o.strike.flags = 0x4020012;
+            o.strike.damage = 5.;
+            o.collision_flags |= 4;
+            o.attack_filter |= 2;
+            ctx.owner.effects.push(crate::player::Effect::Hit {
+                id: 0x9f,
+                position: None,
+                direction: None,
+            });
+            ctx.events.push(HitEvent::ItemEffect {
+                item: self.id,
+                kind: 0x9e,
+            });
+            ctx.events.push(HitEvent::Sound(self.id, 0x39));
+            self.body.velocity = self.direction * 24.;
+        }
+        let hit = super::spread::dart_sweep(
+            ctx.stage,
+            &mut self.body.position,
+            self.body.radius,
+            self.body.velocity,
+        );
+        self.body.velocity.y += 0.01;
+        self.angles = super::projectile::orientation(self.body.velocity);
+        if hit != 0 {
+            self.state = State::Bound;
+            self.step = 0;
+        } else {
+            ctx.combat.object_mut(Some(self.id)).unwrap().strike.hits[0] = Hit::Sphere {
+                center: self.body.position,
+                radius: 5.,
+            };
+        }
+    }
+}

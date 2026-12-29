@@ -490,3 +490,96 @@ fn kurenai_disc_explosive_kunai() {
     assert_eq!(changes, [(1, 74), (23, 82), (70, 73), (91, 0)]);
     assert_eq!(blasts, [55, 57, 57, 57, 57]);
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_bs02_bursts() {
+    use tenchu_kurenai::mission::HitEvent;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    for (action, distance) in [
+        (0x33, 200.),
+        (0x33, 201.),
+        (0x41, 180.),
+        (0x35, 350.),
+        (0x36, 350.),
+        (0x37, 350.),
+        (0x38, 350.),
+        (0x39, 350.),
+        (0x3a, 350.),
+        (0x3b, 350.),
+    ] {
+        let (mut p, mut m, mut roster) =
+            attacking_guard(&assets, &stage, &mut data, 4, action, distance);
+        p.tick(
+            &data,
+            &stage,
+            &Default::default(),
+            Default::default(),
+            &mut m,
+            &mut || 0,
+        )
+        .unwrap();
+        roster.get_mut(1).unwrap().unit.actor.target = Some(p.actor.id);
+        let mut shots = vec![];
+        let mut changes = vec![];
+        let mut spread = vec![];
+        for tick in 1..=400 {
+            m.hit_events.clear();
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            m.tick_items_with_roster(&stage, &data, &mut p, Some(&mut roster), &mut || 0)
+                .unwrap();
+            let a = &roster.get(1).unwrap().unit.actor;
+            for event in &m.hit_events {
+                if let HitEvent::ItemEffect { item, kind } = *event {
+                    let o = m.combat.targets.iter().find(|o| o.id == item).unwrap();
+                    if kind == 0x9e {
+                        shots.push((tick, o.strike.id, o.velocity));
+                    }
+                    if kind == 0x67 {
+                        spread.push((tick, o.strike.id));
+                    }
+                }
+            }
+            if changes.last().is_none_or(|&(_, motion)| motion != a.motion) {
+                changes.push((tick, a.motion));
+            }
+            if a.action == 1 {
+                break;
+            }
+        }
+        match action {
+            0x33 if distance == 200. => assert_eq!(changes, [(1, 85), (60, 0)]),
+            0x33 | 0x41 => assert_eq!(changes, [(1, 84), (18, 85), (77, 0)]),
+            0x35 => {
+                assert_eq!(changes, [(1, 93), (54, 88), (89, 91), (134, 0)]);
+                assert_eq!(
+                    shots
+                        .iter()
+                        .map(|&(tick, id, _)| (tick, id))
+                        .collect::<Vec<_>>(),
+                    [(63, 2), (70, 4), (77, 6)]
+                );
+                assert!(shots.iter().all(|(_, _, v)| v.z < -23.9));
+            }
+            0x36 | 0x3a => {
+                assert_eq!(changes, [(1, 90), (286, 0)]);
+                assert_eq!(shots.len(), 20);
+                assert!(shots[0].2.x < -19.);
+            }
+            0x37 | 0x39 => {
+                assert_eq!(changes, [(1, 89), (150, 0)]);
+                assert_eq!(shots.len(), 11);
+                assert!(shots[0].2.y > 14.);
+            }
+            _ => {
+                assert_eq!(changes, [(1, 92), (106, 0)]);
+                assert_eq!(spread, [(45, 1); 8]);
+            }
+        }
+    }
+}

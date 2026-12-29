@@ -50,7 +50,10 @@ impl Item {
                 self.visible = true;
                 return;
             }
-            if matches!(self.code, 0x2717 | 0x271b | 0x276b | 0x2747 | 0x276f) {
+            if matches!(
+                self.code,
+                0x2717 | 0x271b | 0x276b | 0x2747 | 0x276f | 0x2771
+            ) {
                 if self.code != 0x276b {
                     self.body.flags |= 0x8000;
                 }
@@ -62,7 +65,7 @@ impl Item {
                 self.step = 12;
                 return;
             }
-            if self.code == 0x276a {
+            if matches!(self.code, 0x276a | 0x2772) {
                 self.step = 2;
                 self.visible = true;
                 return;
@@ -454,6 +457,7 @@ impl Item {
                     | 0x2747
                     | 0x274d
                     | 0x2765
+                    | 0x2772
             ) {
                 if self.code != 0x2713 {
                     self.direction = normalized(self.direction);

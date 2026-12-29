@@ -26,6 +26,7 @@ pub struct Attack {
     hits: [Option<usize>; 3],
     arcana_wait: f32,
     pub item_aim: Option<f32>,
+    pub(in crate::player) bs02_far: bool,
 }
 
 impl Player {

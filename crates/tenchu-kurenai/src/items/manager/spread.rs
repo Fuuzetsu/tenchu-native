@@ -13,10 +13,10 @@ use tenchu_assets::kurenai::items::Items;
 #[derive(Default, Debug)]
 pub(super) struct Blade {
     pub(super) shared_id: u16,
+    heading: f32,
     turn_step: f32,
     turn: f32,
     acceleration: f32,
-    pub(super) start: Vec3,
     check: bool,
 }
 
@@ -50,6 +50,7 @@ impl Manager {
             return true;
         }
         let (limit, spread, frames, bone) = match parent.code {
+            0x2772 => (8, FRAC_PI_2, 20., 7),
             0x276a => (5, 0.87266463, 26., 7),
             0x2780 => (3, FRAC_PI_6, 20., 5),
             _ => (8, FRAC_PI_3, 26., 7),
@@ -128,14 +129,20 @@ pub(super) fn dart_sweep(stage: &Stage, p: &mut Vec3, radius: f32, movement: Vec
 impl Item {
     fn spread_start(&mut self, ctx: &mut Update) {
         self.body.radius = 10.;
-        self.speed = 32. - ctx.fraction() * 2.;
+        self.speed = if self.code == 0x2772 { 20. } else { 32. };
+        self.speed -= ctx.fraction() * 2.;
         if ctx.owner.actor.status & 0x40 != 0 {
             self.speed *= 1.5;
         }
         self.angles.y += ctx.owner.actor.rotation.y;
+        self.blade.heading = self.angles.y;
         self.enter(ctx.combat);
         let o = ctx.combat.object_mut(Some(self.id)).unwrap();
-        o.strike.flags = 0x2000c;
+        o.strike.flags = if self.code == 0x2772 {
+            0x402000c
+        } else {
+            0x2000c
+        };
         o.strike.damage = 30.;
         o.strike.id = self.blade.shared_id;
         o.collision_flags |= 4;
@@ -148,7 +155,8 @@ impl Item {
         if let Some(aim) = self.aim_point {
             self.drift += 18. * aim.y;
         }
-        self.blade.start = self.body.position;
+        // sweepStart aliases the retained normal at item offset 0x570.
+        self.body.normal = self.body.position;
         if self.child_index == 0 {
             ctx.events.push(HitEvent::Sound(self.id, 0x33));
         }
@@ -156,19 +164,24 @@ impl Item {
     }
 
     fn blade_steer(&mut self, acceleration: f32) {
-        let (s, c) = sin_cos(wrap(self.angles.y));
-        self.angles.y = wrap(self.angles.y + self.blade.turn_step);
+        let (s, c) = sin_cos(wrap(self.blade.heading));
+        self.blade.heading = wrap(self.blade.heading + self.blade.turn_step);
+        self.angles.y = if self.code == 0x2772 {
+            wrap(FRAC_PI_3 + self.angles.y)
+        } else {
+            self.blade.heading
+        };
         self.drift += self.blade.acceleration;
         self.blade.acceleration += acceleration;
         self.body.velocity = Vec3::new(-s * self.speed, self.drift, -c * self.speed);
     }
 
-    fn blade_sweep(&mut self, ctx: &Update, reflected: bool) -> u8 {
+    fn blade_sweep(&mut self, ctx: &Update, alternate: bool) -> u8 {
         let mut movement = self.body.velocity;
         let mut start = self.body.position;
-        if reflected {
+        if alternate {
             if !self.blade.check {
-                self.blade.start = start;
+                self.body.normal = start;
                 self.body.position += movement;
                 self.blade.check = true;
                 return 0;
@@ -182,9 +195,9 @@ impl Item {
             start.z = origin.z;
             self.body.flags |= 0x100;
         }
-        self.body.velocity = (start + movement) - self.blade.start;
-        if reflected {
-            start = self.blade.start;
+        self.body.velocity = (start + movement) - self.body.normal;
+        if alternate {
+            start = self.body.normal;
             movement = self.body.velocity;
         }
         let hit = dart_sweep(ctx.stage, &mut start, self.body.radius, movement);
@@ -196,7 +209,7 @@ impl Item {
         let reflected = self.state == State::Reflected;
         if reflected {
             if self.step == 0 {
-                self.angles.y = wrap(self.angles.y + PI);
+                self.blade.heading = wrap(self.blade.heading + PI);
                 self.step = 1;
             }
             self.blade_steer(0.008);
@@ -212,9 +225,10 @@ impl Item {
             }
             self.blade_steer(0.001);
         }
-        let hit = self.blade_sweep(ctx, reflected);
+        let alternate = reflected || self.code == 0x2772;
+        let hit = self.blade_sweep(ctx, alternate);
         if hit != 0 {
-            if !reflected {
+            if !alternate {
                 self.body.flags |= 0x200000;
             }
             self.state = if hit == 2 { State::Water } else { State::Stay };

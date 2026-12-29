@@ -33,6 +33,8 @@ impl Enemy {
             (0x36, 3) => a.sand_throw(data),
             (0x37, 3) => a.fixed_attack(data, 0x5d, 0, 9),
             (0x3e..=0x40, 6) => self.avoid_bowgun(roster, data, player),
+            (0x33 | 0x41, 4) => self.bs02_melee(roster, data, player),
+            (0x35..=0x3b, 4) => self.bs02_burst(roster, data, player, m),
             (0x35, 5) => {
                 if a.actor.step == 1 && a.motion_event & 1 != 0 {
                     m.paralysis_hit(stage, a.actor.id, player.actor.stage_position);

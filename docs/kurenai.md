@@ -213,6 +213,13 @@ are higher. Floor snapping starts a metre above the destination.
 **Teleport player** moves player one. If a jump skips the trigger that
 loads scenery at your destination, the tool loads the required block.
 Wait for any active room transition to finish before moving there.
+Open **Place / edit mission actors** and search the current mission by
+model, role or placement number. Select a row, choose **Facing (degrees)**
+and press **Place new actor**. The new actor has its own health and gear
+and follows the original patrol route, so it can walk away from the
+placement point. Placing actors can change the score and objectives.
+Mid-mission saves keep them. Retry reloads the original mission.
+
 **Move selected here** works for
 either local player or an active enemy. Defeating a guard runs the game's
 death sequence. Removing one retires the task. Both can change objectives.

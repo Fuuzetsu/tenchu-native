@@ -294,6 +294,40 @@ mod tests {
         for _ in 0..90 {
             tick(&mut s)?;
         }
+        s.actor_catalog();
+        let from = s
+            .campaign
+            .world()
+            .unwrap()
+            .actor_templates()
+            .find(|(_, d)| (1000..5100).contains(&d.category))
+            .unwrap()
+            .0;
+        s.panel.spawn_model = from.to_string();
+        assert!(
+            s.panel
+                .actor_models
+                .iter()
+                .any(|r| r.0 == s.panel.spawn_model)
+        );
+        s.panel.spawn_yaw = 90;
+        s.debug.selected_actor = 0;
+        s.actor_tool(Item::ActorPosition)?;
+        s.debug.target[0] += 180;
+        s.actor_tool(Item::SpawnActor)?;
+        let spawned = s.debug.selected_actor;
+        let slot = spawned - 0x100;
+        assert_eq!(
+            s.campaign
+                .world()
+                .unwrap()
+                .roster
+                .get(slot)
+                .unwrap()
+                .state
+                .placement,
+            from
+        );
         use tenchu_kurenai::input::Pulse;
         s.pads.ports[1].vibration.request(Pulse::Grip, 0, 50, 30);
         tick(&mut s)?;
@@ -305,6 +339,11 @@ mod tests {
         s.campaign.main_menu()?;
         s.state_file(&state, false)?;
         assert!(s.paused && s.campaign.world().unwrap().partner.is_some());
+        let actor = s.campaign.world().unwrap().roster.get(slot).unwrap();
+        assert_eq!(
+            (actor.unit.actor.id, actor.state.placement),
+            (spawned, from)
+        );
         assert!(bytes(&s)? == start);
         let v = s.pads.ports[1].vibration;
         assert_eq!((v.pulse, v.motors), (Pulse::Grip, [0, 50]));

@@ -529,7 +529,8 @@ impl Session {
             Edit::Change(item @ (PickActorPosition | PickTeleport), _) => self.arm_pick(item)?,
             Edit::Coordinate(axis, value) => self.debug.target[axis] = value,
             Edit::Change(
-                item @ (ActorPosition | MoveActor | KillActor | RemoveActor | Teleport),
+                item
+                @ (ActorPosition | MoveActor | KillActor | RemoveActor | Teleport | SpawnActor),
                 _,
             ) => {
                 self.actor_tool(item)?;

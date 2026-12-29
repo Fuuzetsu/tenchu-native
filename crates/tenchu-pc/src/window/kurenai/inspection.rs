@@ -1,4 +1,4 @@
-//! Read-only overlays. Builder clips against ordinary 0..1 depth while
+//! Actor edits and overlays. Builder clips against ordinary 0..1 depth while
 //! Kurenai's renderer uses a reversed GS Z buffer.
 use super::super::graphics::{self, WireVertex};
 use super::{Graphics, Session};
@@ -378,6 +378,32 @@ fn fit_labels(labels: &mut [Label], [left, top, width, height]: [f32; 4], size: 
 }
 
 impl Session {
+    pub(super) fn actor_catalog(&mut self) {
+        self.panel.actor_models.clear();
+        if let Some(w) = self.campaign.world() {
+            self.panel
+                .actor_models
+                .extend(w.actor_templates().map(|(index, d)| {
+                    let row = &w.roster.layout.placements[index];
+                    let role = match d.category {
+                        100..1000 => "Civilian",
+                        9000..10000 => "Boss",
+                        _ => "Enemy",
+                    };
+                    (
+                        index.to_string(),
+                        format!(
+                            "#{} · {role} · model {} · AI {} · {} HP",
+                            index + 1,
+                            d.model,
+                            row.guard_mode,
+                            d.life as i32
+                        ),
+                    )
+                }));
+        }
+    }
+
     pub(super) fn actor_tool(
         &mut self,
         item: crate::settings::menu::Item,
@@ -392,36 +418,51 @@ impl Session {
             .campaign
             .world_mut()
             .ok_or("Start a mission to edit actors.")?;
-        let id = if item == Teleport {
+        let mut id = if item == Teleport {
             w.player()
         } else {
             self.debug.selected_actor
         };
-        let actor = w.actor(id).ok_or("Select an actor in this mission.")?;
-        let edit = match item {
+        let mut destination = Vec3::from_array(self.debug.target.to_array().map(|v| v as f32));
+        if matches!(item, MoveActor | Teleport | SpawnActor) && self.debug.snap_to_floor {
+            destination = w
+                .floor_below(destination)
+                .ok_or("No floor below the destination.")?;
+        }
+        match item {
             ActorPosition => {
+                let actor = w.actor(id).ok_or("Select an actor in this mission.")?;
                 self.debug.target = actor.position.round().as_ivec3().to_array().into();
                 return Ok(());
             }
-            KillActor => ActorEdit::Defeat,
-            RemoveActor => ActorEdit::Remove,
-            MoveActor | Teleport => {
-                let mut point = Vec3::from_array(self.debug.target.to_array().map(|v| v as f32));
-                if self.debug.snap_to_floor {
-                    point = w
-                        .floor_below(point)
-                        .ok_or("No floor below the destination.")?;
-                }
-                ActorEdit::Move(point)
+            SpawnActor => {
+                let source = self
+                    .panel
+                    .spawn_model
+                    .parse()
+                    .map_err(|_| "Choose a mission actor.")?;
+                id = w.spawn_actor(
+                    source,
+                    destination,
+                    self.panel.spawn_yaw,
+                    &mut super::host_timer(),
+                )?;
+                self.debug.selected_actor = id;
             }
+            KillActor => w.edit_actor(id, ActorEdit::Defeat)?,
+            RemoveActor => w.edit_actor(id, ActorEdit::Remove)?,
+            MoveActor | Teleport => w.edit_actor(id, ActorEdit::Move(destination))?,
             _ => return Err("Unknown actor command.".into()),
-        };
-        w.edit_actor(id, edit)?;
+        }
         if self.rewind.preview {
             self.rewind.branch()?;
             self.rewind.sync(&mut self.debug);
         }
-        self.notice = Some(format!("Edited actor #{id}"));
+        self.notice = Some(if item == SpawnActor {
+            format!("Placed actor #{id}")
+        } else {
+            format!("Edited actor #{id}")
+        });
         Ok(())
     }
 

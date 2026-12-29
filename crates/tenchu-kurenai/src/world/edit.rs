@@ -44,8 +44,8 @@ impl World {
         Some(line.line.map_or(position.with_y(y), |hit| hit.position))
     }
 
-    pub fn edit_actor(&mut self, id: usize, edit: ActorEdit) -> Result<()> {
-        let m = &mut self.mission;
+    fn check_edit(&self, edit: ActorEdit) -> Result<()> {
+        let m = &self.mission;
         if self.phase != Phase::Running
             || m.game.screen != Screen::Playing
             || m.game.continuing
@@ -65,6 +65,53 @@ impl World {
         {
             return Err("The destination is outside the current stage.".into());
         }
+        Ok(())
+    }
+
+    pub fn actor_templates(
+        &self,
+    ) -> impl Iterator<Item = (usize, &tenchu_assets::kurenai::character::Definition)> {
+        self.roster
+            .layout
+            .placements
+            .iter()
+            .enumerate()
+            .filter_map(|(index, row)| {
+                if !row.enabled(self.mission.difficulty as u8) {
+                    return None;
+                }
+                self.data.characters.get(&row.selector).map(|d| (index, d))
+            })
+    }
+
+    pub fn spawn_actor(
+        &mut self,
+        placement: usize,
+        position: Vec3,
+        degrees: i16,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<usize> {
+        self.check_edit(ActorEdit::Move(position))?;
+        if self.roster.kill_requested || !self.actor_templates().any(|(id, _)| id == placement) {
+            return Err("Choose an actor from the current mission.".into());
+        }
+        let point = Start {
+            position: position.into(),
+            yaw: crate::math::wrap(0.017453292 * f32::from(degrees.rem_euclid(360))),
+        };
+        self.roster.place(
+            placement,
+            point,
+            &self.data,
+            &self.stage,
+            &mut self.mission,
+            timer,
+        )
+    }
+
+    pub fn edit_actor(&mut self, id: usize, edit: ActorEdit) -> Result<()> {
+        self.check_edit(edit)?;
+        let m = &mut self.mission;
         if self.player.actor.id == id {
             let point = destination(&self.player.actor, edit)?;
             self.streaming.teleport(&self.stage, point.position)?;

@@ -180,7 +180,11 @@ impl Roster {
         timer: &mut impl FnMut() -> u16,
     ) {
         let delay = (m.random.integer(40, timer()) + 10) as i16;
-        let task = Some(Task::Created { placement, delay });
+        self.install(slot, Task::Created { placement, delay }, m);
+    }
+
+    fn install(&mut self, slot: usize, task: Task, m: &mut Mission) {
+        let task = Some(task);
         if slot == self.slots.len() {
             self.slots.push(task);
         } else {
@@ -190,20 +194,22 @@ impl Roster {
         m.enemies.alive = m.enemies.alive.wrapping_add(1);
     }
 
+    fn vacancy(&self) -> Option<usize> {
+        self.slots
+            .iter()
+            .position(Option::is_none)
+            .or_else(|| (self.slots.len() + 1 < 128).then_some(self.slots.len()))
+    }
+
     pub fn add(
         &mut self,
         placement: usize,
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<Option<usize>> {
-        let slot = self
-            .slots
-            .iter()
-            .position(Option::is_none)
-            .unwrap_or(self.slots.len());
-        if slot == self.slots.len() && slot + 1 >= 128 {
+        let Some(slot) = self.vacancy() else {
             return Ok(None);
-        }
+        };
         if placement >= self.layout.placements.len() {
             return Err(format!("Missing Kurenai enemy placement {placement}"));
         }
@@ -384,6 +390,53 @@ impl Roster {
         Ok(())
     }
 
+    fn prepare(
+        &self,
+        slot: usize,
+        placement: usize,
+        delay: i16,
+        data: &Resources,
+        m: &mut Mission,
+    ) -> Result<Option<Pending>> {
+        let row = &self.layout.placements[placement];
+        let Some(mut pending) = Pending::prepare(slot, placement, delay, row, data, m)? else {
+            return Ok(None);
+        };
+        if let Some(&Some(life)) = self.challenge_life.get(placement) {
+            pending.actor.life = life;
+            pending.actor.previous_life = life;
+            pending.actor.maximum_life = life;
+        }
+        Ok(Some(pending))
+    }
+
+    // F1 can place a fresh task while paused. All resources for the
+    // current placement table are already resident.
+    pub(crate) fn place(
+        &mut self,
+        placement: usize,
+        point: tenchu_assets::kurenai::Start,
+        data: &Resources,
+        stage: &Stage,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<usize> {
+        let slot = self.vacancy().ok_or("The mission actor list is full.")?;
+        let delay = (m.random.integer(40, timer()) + 10) as i16;
+        let mut p = self
+            .prepare(slot, placement, delay, data, m)?
+            .ok_or("The actor is unavailable at this difficulty.")?;
+        let c = &mut p.actor;
+        c.position = point.position.into();
+        c.stage_position = c.position;
+        c.previous_stage_position = c.position;
+        c.rotation.y = point.yaw;
+        let enemy = p.activate(data, stage, m, timer)?;
+        let id = enemy.unit.actor.id;
+        self.install(slot, Task::Running(Box::new(enemy)), m);
+        Ok(id)
+    }
+
     fn init_slot(
         &mut self,
         slot: usize,
@@ -393,21 +446,15 @@ impl Roster {
         ready: &mut impl FnMut(u16) -> bool,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
-        let task = &mut self.slots[slot];
-        if let Some(Task::Created { placement, delay }) = *task {
-            let row = &self.layout.placements[placement];
-            let Some(mut pending) = Pending::prepare(slot, placement, delay, row, data, m)? else {
-                *task = None;
+        if let Some(Task::Created { placement, delay }) = self.slots[slot] {
+            let Some(pending) = self.prepare(slot, placement, delay, data, m)? else {
+                self.slots[slot] = None;
                 m.enemies.alive -= 1;
                 return Ok(());
             };
-            if let Some(&Some(life)) = self.challenge_life.get(placement) {
-                pending.actor.life = life;
-                pending.actor.previous_life = life;
-                pending.actor.maximum_life = life;
-            }
-            *task = Some(Task::Loading(Box::new(pending)));
+            self.slots[slot] = Some(Task::Loading(Box::new(pending)));
         }
+        let task = &mut self.slots[slot];
         *task = match task.take() {
             Some(Task::Loading(_)) if self.kill_requested => {
                 m.enemies.alive -= 1;

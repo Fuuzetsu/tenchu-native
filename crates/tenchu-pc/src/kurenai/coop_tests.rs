@@ -630,3 +630,58 @@ fn kurenai_disc_coop_remote_fire_scroll() {
     }
     assert!(flight && blast, "flight {flight}, ground hit {blast}");
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_place_guard() {
+    use tenchu_kurenai::world::ActorEdit;
+    let mut w = load(0, false);
+    let idle = Port::default();
+    for _ in 0..12 {
+        step(&mut w, &idle);
+    }
+    let (source, model, health) = w
+        .actor_templates()
+        .find_map(|(i, d)| {
+            ((1000..5100).contains(&d.category)
+                && w.roster.get(i).is_some()
+                && !w.roster.layout.placements[i].routes.is_empty())
+            .then_some((i, d.model, d.life))
+        })
+        .unwrap();
+    let original = w.roster.get(source).unwrap().unit.actor.id;
+    let pos = w.player.actor.position - Vec3::Z * 180.;
+    let before = (w.roster.active_count(), w.mission.enemies.alive);
+    assert!(w.spawn_actor(usize::MAX, pos, 0, &mut || panic!()).is_err());
+    assert!(
+        w.spawn_actor(source, Vec3::NAN, 0, &mut || panic!())
+            .is_err()
+    );
+    let id = w.spawn_actor(source, pos, 270, &mut || 7).unwrap();
+    assert_ne!(id, original);
+    let copy = w.roster.get(id - 0x100).unwrap();
+    assert_eq!(copy.state.placement, source);
+    let c = &copy.unit.actor;
+    assert_eq!(
+        (c.position, c.stage_position, c.previous_stage_position),
+        (pos, pos, pos)
+    );
+    assert!((c.rotation.y + std::f32::consts::FRAC_PI_2).abs() < 1e-5);
+    assert_eq!((c.life, c.model_resource), (health, model));
+    assert!(w.mission.combat.poses.contains_key(&id));
+    assert_eq!(w.mission.enemies.alive, before.1 + 1);
+    assert_eq!(w.roster.active_count(), before.0 + 1);
+    for _ in 0..8 {
+        step(&mut w, &idle);
+    }
+    assert!(w.mission.combat.object(Some(id)).is_some());
+    assert_eq!(w.roster.get(source).unwrap().unit.actor.id, original);
+    w.edit_actor(id, ActorEdit::Remove).unwrap();
+    for _ in 0..8 {
+        step(&mut w, &idle);
+    }
+    assert_eq!(w.roster.active_count(), before.0);
+    assert!(w.mission.combat.object(Some(id)).is_none());
+    assert_eq!(w.mission.combat.players.map(|p| p.unwrap().id), [0, 1]);
+    assert_eq!(w.spawn_actor(source, pos, 0, &mut || 7).unwrap(), id);
+}

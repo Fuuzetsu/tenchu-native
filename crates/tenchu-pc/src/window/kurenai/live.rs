@@ -83,6 +83,12 @@ struct Session {
     cursor: Option<winit::dpi::PhysicalPosition<f64>>,
 }
 
+// TIMER0_MODE=0x83. The source resets COUNT at frame entry.
+fn host_timer() -> impl FnMut() -> u16 {
+    let start = Instant::now();
+    move || (start.elapsed().as_nanos() * 15734 / 1_000_000_000) as u16
+}
+
 impl Session {
     fn new(assets: Disc, launch: Launch) -> Result<Self> {
         let store = Store::new()?;
@@ -318,13 +324,10 @@ impl Session {
             if self.pads.ports[0].digital.pressed != 0 {
                 self.notice = None;
             }
-            // TIMER0_MODE=0x83. The source resets COUNT at frame entry.
-            // Host elapsed HSync periods cannot reproduce the EE cycle trace.
-            let start = Instant::now();
             let previous = self.campaign.generation;
-            let samples = self.campaign.tick(&mut self.pads.ports, &mut || {
-                (start.elapsed().as_nanos() * 15734 / 1_000_000_000) as u16
-            })?;
+            let samples = self
+                .campaign
+                .tick(&mut self.pads.ports, &mut host_timer())?;
             if self.offer_next_roll() {
                 break;
             }

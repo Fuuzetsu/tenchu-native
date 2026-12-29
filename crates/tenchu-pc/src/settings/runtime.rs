@@ -781,9 +781,9 @@ impl Runtime {
                 | Hitboxes | Collision | CollisionOnly | Events | Labels | Patrols | Trail
                 | SoundTriggers | Sight | SightStance | Xray | InspectActor | Shadows
                 | StateSlot | SaveState | Target(0..=2) | PlayerPosition | CameraPosition
-                | ActorPosition | SnapFloor | Teleport | MoveActor | KillActor | RemoveActor
-                | PickTeleport | PickActorPosition | ClickKill | ClickTeleport | LoadState
-                | RewindHistory | RewindSpeed | Randomizer | Rewind | KurenaiPlayer
+                | ActorPosition | SnapFloor | Teleport | SpawnActor | MoveActor | KillActor
+                | RemoveActor | PickTeleport | PickActorPosition | ClickKill | ClickTeleport
+                | LoadState | RewindHistory | RewindSpeed | Randomizer | Rewind | KurenaiPlayer
                 | KurenaiWidescreen | KurenaiAllAreas | KurenaiHudSize | SharpText
                 | KurenaiHealth | KurenaiSkills | GodMode | Stealth | Armor | GiveItems
                 | ClearItems | Inventory(_) | RememberExperiment | RememberItems

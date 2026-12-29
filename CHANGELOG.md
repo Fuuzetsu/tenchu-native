@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai's **F1 → Teleport / actor** can place additional mission
+  actors with their original equipment, moves and patrol routes.
+
 - In Kurenai, **F1 → Vibration** now adjusts ten effects individually.
   Mid-mission states and rewind clips include the current and queued
   pulses. Earlier Kurenai development states and clips are incompatible.

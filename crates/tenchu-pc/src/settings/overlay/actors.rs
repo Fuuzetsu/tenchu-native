@@ -19,7 +19,7 @@ pub(super) fn show(
     }
     ui.collapsing("Place / edit mission actors", |ui| {
         ui.weak(if runtime == Runtime::Kurenai {
-            "Move a player or a loaded enemy. Removing an enemy retires its task and can affect objectives. These edits last until the mission reloads."
+            "Place a fresh copy of a mission actor with its own health and equipment. Copies keep the original patrol route. Adding or removing an actor can affect objectives until the mission reloads."
         } else if runtime == Runtime::Darkness {
             "Place a copy of a mission enemy with its native AI. Actor edits can change objectives. Changes last until the next mission load."
         } else if runtime == Runtime::Tenchu2 {

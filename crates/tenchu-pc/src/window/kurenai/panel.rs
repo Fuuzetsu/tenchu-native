@@ -87,6 +87,9 @@ impl Panel {
             } else if session.panel.open || session.rewind.preview {
                 if session.panel.open {
                     session.navigation(ctx);
+                    if session.panel.page == settings::menu::Page::Actor {
+                        session.actor_catalog();
+                    }
                 }
                 let edits = settings::overlay::show(
                     ctx,

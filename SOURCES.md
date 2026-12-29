@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai F1 actor placement (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/character/{enemy_creation,
+enemy_initialize,enemy_master_lifecycle,enemy_checks,enemy_patrol_setup}.c
+and src/patrol. Native editor extension following the Return from Darkness
+actor picker. Place a new task in the first vacant slot using an enabled
+JP placement, the loaded definition, its patrol program and the current
+challenge health override. Apply the chosen coordinates and facing before
+initializing its motion, weapon, collision and pose. Perform the already
+resident setup immediately for the paused editor. Ordinary scripted adds
+keep their existing load and activation ticks. Preserve the immutable
+placement index so restoring a checkpoint only needs the original disc.
+
 ## Kurenai split-screen effect timing (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/particle/{task_render,

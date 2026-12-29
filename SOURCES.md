@@ -1,5 +1,12 @@
 # Source provenance
 
+The same sequence callback and src/particle/{create_bone,create_bone_task,
+animation_end,animation_special}.c control opcodes 31, 35, 36 and 45.
+Opcode 31 takes the life of both effects from the sequence and refreshes
+the spline every tick and the sparks at material rollover. Opcode 45
+spawns a single flash and eight streaks at the captured bone. The disc
+fixture checks motion 83 for selector 0 and 87 for selector 6.
+
 ## Kurenai concealment particles, object loops and flashes (2026-12-30)
 
 Used `src/character/{pl00_concealment,player_clash_effect,enemy_clash_player,

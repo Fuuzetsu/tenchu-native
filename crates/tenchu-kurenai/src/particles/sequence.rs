@@ -16,6 +16,30 @@ fn tint(resource: u16, costume: u8, bone: usize) -> u8 {
 }
 
 impl Effects {
+    pub(crate) fn sequence_bone(
+        &mut self,
+        owner: usize,
+        model: &Model,
+        kind: u8,
+        bone: usize,
+        frames: i16,
+    ) {
+        match kind {
+            68 => {
+                for layer in [215, 216] {
+                    self.at_bone(layer, owner, model, bone).frames = i32::from(frames);
+                }
+            }
+            63 => {
+                for layer in [54, 55] {
+                    self.create(layer, Some(owner), model.bone_position(bone), Vec3::ZERO);
+                }
+            }
+            // Commands 35 and 36 dispatch 69 and 70, both empty.
+            _ => (),
+        }
+    }
+
     pub(crate) fn bone_burst(&mut self, owner: usize, model: &Model, bone: i16, yaw: f32) {
         if !self.no_blood {
             let position = model.bone_position(bone as usize);

@@ -63,6 +63,20 @@ impl Player {
                 }
                 Event::ShowParts(mask) => self.model.parts |= mask,
                 Event::HideParts(mask) => self.model.parts &= !mask,
+                Event::BoneEffect {
+                    kind,
+                    bone,
+                    parameter,
+                } => {
+                    mission.particles.sequence_bone(
+                        c.id,
+                        &self.model,
+                        kind,
+                        bone as usize,
+                        parameter.unwrap_or_default(),
+                    );
+                    self.events.push(command.event);
+                }
                 Event::Foot { kind, bone } => {
                     mission.foot_effect(stage, c, &self.model, kind, bone);
                     self.events.push(command.event);

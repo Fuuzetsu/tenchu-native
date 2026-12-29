@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai combat effects now follow moving blades and character bones.
+
 - Kurenai’s local **F1 → Experiment** controls can change guard awareness
   and activation, protect the players and provide separate practice
   supplies in co-op. Network games keep the standard rules.

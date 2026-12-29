@@ -43,6 +43,7 @@ pub(super) fn random_phase(kind: u16) -> bool {
             | 190
             | 193
             | 205
+            | 216
             | 6
             | 7
             | 8

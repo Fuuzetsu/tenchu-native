@@ -121,7 +121,7 @@ impl Animation {
             .get(self.bone_index as usize)
             .unwrap_or(&pose.bones[0]);
         self.position = bone.w_axis.truncate();
-        if matches!(self.kind, 7 | 8 | 325..=328 | 331 | 341..=346) {
+        if matches!(self.kind, 7 | 8 | 216 | 341..=346) {
             return;
         }
         self.rotation = match self.kind {

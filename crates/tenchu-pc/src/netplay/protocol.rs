@@ -14,6 +14,7 @@ pub enum Title {
     Gaisen,
     Tenchu2,
     Darkness,
+    Kurenai,
 }
 
 impl Title {
@@ -22,6 +23,7 @@ impl Title {
             Self::Gaisen => "Tenchu 1",
             Self::Tenchu2 => "Tenchu 2",
             Self::Darkness => "Return from Darkness",
+            Self::Kurenai => "Tenchu Kurenai",
         }
     }
 
@@ -35,6 +37,12 @@ impl Title {
             {
                 return Err("The randomizer must match the room's game".into());
             }
+        }
+        if self == Self::Kurenai
+            && (!(1..=18).contains(&configuration.options.mission)
+                || !(1..=3).contains(&configuration.options.layout))
+        {
+            return Err("Choose a Kurenai story episode and a layout from 1 to 3.".into());
         }
         if self == Self::Darkness {
             configuration.rfd_coop_stage()?;

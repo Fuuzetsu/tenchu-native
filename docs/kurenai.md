@@ -66,6 +66,19 @@ Rin and Ayame play the same mission with separate cameras and HUDs.
 Player one handles the menus and story progression. Story scenes use
 one shared view. Training, Survival and Boss Practice are single-player.
 
+## Network co-op
+
+Both players need matching builds and their own Japanese disc. Open
+**F1 → General → Network multiplayer** to host or join a room. The host
+chooses the story episode, layout and difficulty. Each player gets a
+full-screen camera and uses the local player-one bindings.
+
+Player one controls the in-game pause menu and story decisions. F1 opens
+the room panel during play. The game keeps running while the panel is
+open, with your character receiving neutral input. Leave the room to
+return to your offline game. Room progress stays in memory and does
+not overwrite campaign saves.
+
 ## Desktop tools and saves
 
 | Key | Function |

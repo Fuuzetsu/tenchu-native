@@ -2,6 +2,8 @@
 pub mod direct;
 pub mod invite;
 #[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod kurenai;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod lockstep;
 pub mod protocol;
 #[cfg(not(target_arch = "wasm32"))]

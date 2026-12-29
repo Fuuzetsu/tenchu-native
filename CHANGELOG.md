@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Host or join Kurenai story co-op from F1 → General → Network
+  multiplayer. Each player has a full-screen view. Room sessions keep
+  offline campaigns and saves separate.
+
 - Touch controls in Kurenai provide two sticks, independent
   directional buttons and the PS2 button layout. Use F1 → General
   to move, resize or mirror the controls.

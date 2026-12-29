@@ -1,6 +1,8 @@
 //! Native window and 60 Hz pad sampling for Kurenai.
 #[path = "history.rs"]
 mod history;
+#[path = "network.rs"]
+mod network;
 #[path = "panel.rs"]
 mod panel;
 #[path = "tools.rs"]
@@ -37,6 +39,8 @@ struct Session {
     campaign: Campaign,
     rewind: crate::window::rewind::native::Rewind<Session>,
     control: bool,
+    multiplayer: crate::window::multiplayer::Multiplayer,
+    network: network::Network,
     audio: Option<Pcm>,
     controls: Controls,
     touch: crate::touch::Overlay,
@@ -94,6 +98,8 @@ impl Session {
             campaign,
             rewind: Default::default(),
             control: false,
+            multiplayer: Default::default(),
+            network: Default::default(),
             audio,
             controls: Controls::kurenai(players == Players::Keyboard),
             pads: Default::default(),
@@ -171,6 +177,10 @@ impl Session {
             self.reset_input();
         }
         let update = self.controls.poll(self.focused);
+        if self.multiplayer.active() {
+            self.update_room(elapsed);
+            return Ok(());
+        }
         self.campaign.disconnected |= update.disconnected;
         if self.menu_active() && update.menu_pressed != 0 {
             self.controller(update.menu_pressed);

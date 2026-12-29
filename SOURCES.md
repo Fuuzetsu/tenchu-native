@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai two-player rooms (2026-12-30)
+
+This optional mode reuses Tenchu Native’s confirmed-input sessions, relay
+and local co-op. Each participant opens a temporary campaign at the same
+story episode, layout and difficulty. Player one controls pause and story
+choices. The guest applies the lead device’s live timer reads in order
+at the same game calls. See read-only tenchu-kurenai-decomp 8ba3a03
+src/math/random.c and src/system/{ee_initialize,frame}.c for the COUNT
+register reads, HSync mode and frame reset. The host uses native elapsed
+time, which does not reproduce EE instruction timing. Only pending ticks
+survive for retransmission. Both clients compare checkpoint hashes with
+common graphics metadata and keep their own visual settings. Tests use
+local WebSocket peers, including loss, jitter, a restart and returning
+to two distinct offline games.
+
 ## Kurenai manual save and load dialogs (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/menu/{option_state,option_pages}.c,

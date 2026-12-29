@@ -29,6 +29,7 @@ use tenchu_kurenai::{
 
 #[derive(Clone, Copy)]
 pub(super) struct Options {
+    pub network_view: Option<usize>,
     pub hud: bool,
     pub curtains: bool,
     pub fog: Option<f32>,
@@ -43,6 +44,7 @@ pub(super) struct Options {
 impl Default for Options {
     fn default() -> Self {
         Self {
+            network_view: None,
             hud: true,
             curtains: true,
             fog: Some(1.),
@@ -349,6 +351,9 @@ impl Graphics {
         let split = world.partner.as_ref().is_some_and(|p| p.visible)
             && world.mission.game.cutscene_status & 1 == 0
             && !world.mission.in_cutscene;
+        if split && let Some(local) = self.options.network_view {
+            return self.draw_view(assets, world, ui, target, local.min(1), 1);
+        }
         let count = if split { 2 } else { 1 };
         for index in 0..count {
             self.draw_view(assets, world, ui, target, index, count)?;
@@ -485,8 +490,8 @@ impl Graphics {
             gpu::Frame {
                 target,
                 view: &uniforms,
-                rect: viewport(target, index, count),
-                clear: index == 0,
+                rect: viewport(target, if count == 1 { 0 } else { index }, count),
+                clear: count == 1 || index == 0,
             },
             (!game.hidden && self.options.shadows).then_some(&stage.actors.shadows),
             |gpu, pass| {

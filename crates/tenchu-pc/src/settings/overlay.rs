@@ -347,8 +347,8 @@ fn show_on_screen(
                             if runtime!=Runtime::Kurenai {action_button(ui, "Benchmarks…", Edit::Benchmark, runtime, &mut edits);}
                             action_button(ui, "Presets / save as…", Edit::PresetLibrary, runtime, &mut edits);
                             action_button(ui, "Controls…", Edit::Controls, runtime, &mut edits);
-                            if runtime!=Runtime::Kurenai {
                             action_button(ui, "Network multiplayer…", Edit::Multiplayer, runtime, &mut edits);
+                            if runtime!=Runtime::Kurenai {
                             if ui.button("Custom audio…").clicked() { menu.combat_sounds.open(runtime==Runtime::Darkness); }
                             action_button(ui, "Randomizer… (F7)", Edit::Randomizer, runtime, &mut edits);
                             }

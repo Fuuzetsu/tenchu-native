@@ -1137,6 +1137,7 @@ impl Runtime {
             && !matches!(
                 edit,
                 Edit::Preset(_)
+                    | Edit::Multiplayer
                     | Edit::SeekRewind(_)
                     | Edit::ResumeRewind
                     | Edit::SelectRewind(_)

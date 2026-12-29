@@ -175,7 +175,7 @@ impl Multiplayer {
                         if ui.button("Leave room").clicked() { event = Some(Event::Leave); }
                     });
                 } else {
-                    if self.title!=Title::Darkness {
+                    if matches!(self.title,Title::Gaisen | Title::Tenchu2) {
                         ui.weak("Hosting from an active F7 run shares its seed and roll. End the run first for a standard room.");
                     }
                     if let Some(connect) = self.connect_panel(ui, &mut clipboard) {
@@ -219,10 +219,12 @@ fn two_player(
             if title == Title::Darkness {
                 rfd_arena(ui, configuration, false);
             }
-            if title == Title::Tenchu2 && configuration.randomizer.is_none() {
+            if matches!(title, Title::Tenchu2 | Title::Kurenai)
+                && configuration.randomizer.is_none()
+            {
                 use tenchu_core::ai::Difficulty;
                 let current = &mut configuration.options.mission;
-                egui::ComboBox::from_id_salt("t2-mission")
+                egui::ComboBox::from_id_salt("coop-mission")
                     .selected_text(
                         missions
                             .iter()
@@ -234,6 +236,18 @@ fn two_player(
                             ui.selectable_value(current, *id, label);
                         }
                     });
+                if title == Title::Kurenai {
+                    ui.horizontal(|ui| {
+                        ui.label("Layout");
+                        for layout in 1..=3 {
+                            ui.selectable_value(
+                                &mut configuration.options.layout,
+                                layout,
+                                layout.to_string(),
+                            );
+                        }
+                    });
+                }
                 ui.horizontal(|ui| {
                     for (choice, name) in [
                         (Difficulty::Easy, "Easy"),

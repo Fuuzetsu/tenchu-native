@@ -46,7 +46,7 @@ impl Launcher {
 
 impl Session {
     pub(super) fn menu_active(&self) -> bool {
-        self.panel.open || self.launcher.is_some()
+        self.panel.open || self.launcher.is_some() || self.multiplayer.active()
     }
 
     fn open_launcher(&mut self) {
@@ -108,6 +108,15 @@ impl Session {
     }
 
     pub(super) fn key(&mut self, key: Key, pressed: bool) {
+        if self.multiplayer.active() {
+            if pressed && (key == Key::F1 || self.multiplayer.open && key == Key::Escape) {
+                self.multiplayer.open = !self.multiplayer.open;
+                self.reset_input();
+            } else if !self.multiplayer.open {
+                self.controls.key(key, pressed);
+            }
+            return;
+        }
         if pressed && self.controls.capturing() {
             self.controls.editor_key(key);
             return;
@@ -427,6 +436,7 @@ impl Session {
             return Err(error.into());
         }
         match edit {
+            Edit::Multiplayer => self.open_room(),
             Edit::Controls => {
                 self.controls.clear();
                 self.controls.editor.open = true;
@@ -562,6 +572,7 @@ impl Session {
         let g = &s.graphics;
         let camera = self.debug.camera;
         super::super::graphics::Options {
+            network_view: self.network_view(),
             hud: s.show_hud && !self.debug.photo_mode,
             curtains: !g.hide_cinematic_bars && !self.debug.photo_mode,
             fog: g.fog.then_some(f32::from(g.fog_distance) / 100.),

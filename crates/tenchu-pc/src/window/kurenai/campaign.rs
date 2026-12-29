@@ -2,6 +2,7 @@
 //! gameplay until results have returned spare items to the character's rack.
 use super::graphics::Graphics;
 use crate::{kurenai::save::Storage, source::DiscSource};
+use std::rc::Rc;
 use tenchu_assets::{
     Result,
     kurenai::{
@@ -59,7 +60,7 @@ impl Process {
 }
 
 pub(super) struct Campaign {
-    assets: Disc,
+    assets: Rc<Disc>,
     storage: Storage,
     save: Save,
     backup: Option<Box<Save>>,
@@ -86,6 +87,21 @@ fn hero(episode: u8) -> Result<Hero> {
 impl Campaign {
     pub fn open(
         assets: Disc,
+        storage: Storage,
+        quick: Option<(u8, u8)>,
+        coop: bool,
+    ) -> Result<Self> {
+        Self::with_disc(Rc::new(assets), storage, quick, coop)
+    }
+
+    pub(super) fn for_network(&self, request: Request) -> Result<Self> {
+        let mut room = Self::with_disc(Rc::clone(&self.assets), Storage::volatile(), None, true)?;
+        room.launch(request, true)?;
+        Ok(room)
+    }
+
+    fn with_disc(
+        assets: Rc<Disc>,
         storage: Storage,
         quick: Option<(u8, u8)>,
         coop: bool,

@@ -56,7 +56,14 @@ impl Panel {
     pub fn run(&mut self, session: &mut Session, window: &Window) -> egui::FullOutput {
         let input = self.state.take_egui_input(window);
         self.context.run(input, |ctx| {
-            if session.launcher.is_some() {
+            if session.multiplayer.active() {
+                if let Some(event) = session
+                    .multiplayer
+                    .show(ctx, || self.state.clipboard_text())
+                {
+                    session.room_action(event);
+                }
+            } else if session.launcher.is_some() {
                 session.launcher_ui(ctx);
             } else if session.panel.open || session.rewind.preview {
                 if session.panel.open {
@@ -164,7 +171,11 @@ impl Session {
             self.controls.touch(self.touch.sample());
             return;
         }
-        let tools = self.menu_active() || self.dialog.active() || self.rewind.preview;
+        let tools = if self.multiplayer.active() {
+            self.multiplayer.open || self.network_view().is_none()
+        } else {
+            self.menu_active() || self.dialog.active() || self.rewind.preview
+        };
         let mode = if self.debug.camera.is_some() {
             Mode::FreeCamera
         } else if self.paused {

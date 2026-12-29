@@ -1,5 +1,23 @@
 # Source provenance
 
+## Kurenai SMP frustum tests and sliced fans (2026-12-30)
+
+Read tenchu-kurenai-decomp 8ba3a03 src/camera/{projection,view}.c,
+src/model/background_display.c and src/vu/background.vsm. The Japanese
+SMP packets carry two GIF tags, STQ/control, color, signed positions and
+eight bounding corners. The packet tags select a fan and strip with the
+same ABE setting. Keep the original corner order for replacement fans.
+The decoded 33,893 bounding boxes match the positions of the 1,274,493
+triangles in the supplied SMP files.
+
+Use SetClipMatrix's 512 by 452 frustum with near 16 for packet rejection
+and the 4,000 by 4,000 frustum for triangle slicing. Expand crossing faces
+about their centroid by 1.001, clip in homogeneous Z, Y, X order and
+truncate interpolated color components. Carry world positions through
+the same intersections for host projection. This avoids the VU's inverse
+matrix round trip and can differ in floating point rounding. Nothing
+in the projection feeds the movement camera, residency, or collision.
+
 ## Kurenai co-op pickups (2026-12-30)
 
 The optional co-op extension uses the hero variants and exclusions in

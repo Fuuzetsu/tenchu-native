@@ -9,8 +9,46 @@ use crate::{
 pub struct Scenery {
     pub layout: Layout,
     pub chunks: Vec<Chunk>,
+    pub strips: Vec<Strip>,
     pub textures: Vec<Image>,
     pub texture_names: Vec<String>,
+}
+
+/// One VU packet. Index offsets count each triangle once in the
+/// original order of the SMP models and their material batches.
+pub struct Strip {
+    pub indices: std::ops::Range<u32>,
+    pub bounds: [[f32; 3]; 2],
+    reversed: u64,
+}
+
+impl Strip {
+    fn read(start: u32, data: &[u8], reversed: &[bool]) -> Result<Self> {
+        if !(1..=64).contains(&reversed.len()) {
+            return Err("Invalid Kurenai background strip size".into());
+        }
+        let mut low = [i16::MAX; 3];
+        let mut high = [i16::MIN; 3];
+        for i in 0..8 {
+            let p = crate::short3(data, 6 * i)?;
+            for j in 0..3 {
+                low[j] = low[j].min(p[j]);
+                high[j] = high[j].max(p[j]);
+            }
+        }
+        Ok(Self {
+            indices: start..start + 3 * reversed.len() as u32,
+            bounds: [low.map(f32::from), high.map(f32::from)],
+            reversed: reversed
+                .iter()
+                .rev()
+                .fold(0, |m, &bit| (m << 1) | u64::from(bit)),
+        })
+    }
+
+    pub fn reversed(&self, index: u32) -> bool {
+        self.reversed & (1 << ((index - self.indices.start) / 3)) != 0
+    }
 }
 
 pub struct Chunk {
@@ -114,6 +152,7 @@ impl Batch {
         data: &[u8],
         textures: &mut Vec<Image>,
         pixels: &mut usize,
+        mut strips: Option<&mut Vec<Strip>>,
     ) -> Result<(Vec<Self>, Vec<String>)> {
         // Bound the total expanded allocation even for overlapping pixel offsets.
         let table = u32_le(data, 0x28)? as usize;
@@ -132,10 +171,20 @@ impl Batch {
             }
         }
         let mut tests = Vec::with_capacity(count);
-        let area = stages::area_with_materials(data, |packet| {
-            tests.push(AlphaTest::read(packet)?);
-            Ok(())
-        })?;
+        let area = stages::area_with_materials(
+            data,
+            |packet| {
+                tests.push(AlphaTest::read(packet)?);
+                Ok(())
+            },
+            |data, winding| {
+                if let Some(strips) = strips.as_deref_mut() {
+                    let start = strips.last().map_or(0, |s| s.indices.end);
+                    strips.push(Strip::read(start, data, winding)?);
+                }
+                Ok(())
+            },
+        )?;
         if tests.len() != count {
             return Err("Missing Kurenai background register packet".into());
         }
@@ -251,21 +300,25 @@ impl<S: ReadAt> Assets<S> {
         let mut textures = Vec::new();
         let mut texture_names = Vec::new();
         let mut pixels = 0;
+        let mut strips = Vec::new();
         for &model in &layout.models {
             let data = slice(&bytes, model.offset as usize, model.bytes as usize)?;
             let (batches, names) =
-                Batch::read_model(data, &mut textures, &mut pixels).map_err(|e| {
-                    format!(
-                        "{} file {}, model {}: {e}",
-                        stage.background, model.file, model.model
-                    )
-                })?;
+                Batch::read_model(data, &mut textures, &mut pixels, Some(&mut strips)).map_err(
+                    |e| {
+                        format!(
+                            "{} file {}, model {}: {e}",
+                            stage.background, model.file, model.model
+                        )
+                    },
+                )?;
             chunks.push(Chunk::new(model, batches));
             texture_names.extend(names);
         }
         Ok(Scenery {
             layout,
             chunks,
+            strips,
             textures,
             texture_names,
         })

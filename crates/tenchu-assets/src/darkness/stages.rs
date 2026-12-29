@@ -144,7 +144,7 @@ fn load_selected(disc: &Disc<impl ReadAt>, id: u8, selected: Option<usize>) -> R
 }
 
 pub fn area(data: &[u8]) -> Result<Area> {
-    area_with_materials(data, |_| Ok(()))
+    area_with_materials(data, |_| Ok(()), |_, _| Ok(()))
 }
 
 /// The PS2 Kurenai files set per-material GS registers in the DIRECT
@@ -152,6 +152,7 @@ pub fn area(data: &[u8]) -> Result<Area> {
 pub(crate) fn area_with_materials(
     data: &[u8],
     mut direct: impl FnMut(&[u8]) -> Result<()>,
+    mut bounds: impl FnMut(&[u8], &[bool]) -> Result<()>,
 ) -> Result<Area> {
     if slice(data, 0, SIGNATURE.len())? != SIGNATURE {
         return Err("Invalid stage model".into());
@@ -242,6 +243,8 @@ pub(crate) fn area_with_materials(
                     }
                     let texture = material.ok_or("Stage geometry has no material")?;
                     let mut strip = Vec::new();
+                    let mut reversed = [false; 256];
+                    let first = triangles.len();
                     let mut start = 0;
                     let mut previous_restart = false;
                     for (i, uv) in coordinates.iter().enumerate() {
@@ -259,6 +262,7 @@ pub(crate) fn area_with_materials(
                             let mut vertices = [strip[i - 2], strip[i - 1], strip[i]];
                             if (i - start) & 1 == 0 {
                                 vertices.swap(0, 1);
+                                reversed[triangles.len() - first] = true;
                             }
                             triangles.push(Triangle {
                                 vertices,
@@ -267,6 +271,13 @@ pub(crate) fn area_with_materials(
                             });
                         }
                     }
+                    // The final eight positions classify the entire VU packet.
+                    // A clipped fan reads the original three consecutive
+                    // corners, before the winding correction above.
+                    bounds(
+                        &block[coordinates.len() * 6..],
+                        &reversed[..triangles.len() - first],
+                    )?;
                 }
                 _ => {}
             }

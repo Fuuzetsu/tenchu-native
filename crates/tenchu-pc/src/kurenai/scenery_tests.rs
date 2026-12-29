@@ -67,6 +67,7 @@ fn kurenai_disc_scenery_geometry() {
     let mut tests = std::collections::BTreeMap::<_, (usize, usize)>::new();
     let mut animated = [0; 4];
     let mut counts = [0; 5];
+    let mut strip_count = 0;
     let mut maps = std::collections::BTreeSet::new();
     for episode in (0..=17).chain(19..=39) {
         let stage = assets.stage(episode).unwrap();
@@ -101,6 +102,35 @@ fn kurenai_disc_scenery_geometry() {
             continue;
         }
         let scene = assets.scenery(&stage).unwrap();
+        // Check all VU packet boundaries against the independently decoded
+        // material triangles. The final eight V3-16 positions are exact.
+        let mut start = 0;
+        let mut vertices = scene
+            .chunks
+            .iter()
+            .flat_map(|c| &c.batches)
+            .flat_map(|batch| {
+                batch
+                    .indices
+                    .iter()
+                    .map(|&i| batch.vertices[i as usize].position)
+            });
+        for strip in &scene.strips {
+            assert_eq!(strip.indices.start, start);
+            let mut low = [f32::INFINITY; 3];
+            let mut high = [f32::NEG_INFINITY; 3];
+            for _ in strip.indices.clone() {
+                let p = vertices.next().unwrap();
+                for i in 0..3 {
+                    low[i] = low[i].min(p[i]);
+                    high[i] = high[i].max(p[i]);
+                }
+            }
+            assert_eq!(strip.bounds, [low, high]);
+            start = strip.indices.end;
+        }
+        assert!(vertices.next().is_none());
+        strip_count += scene.strips.len();
         let resident = scene.initial();
         let player = stage.start.position;
         let visible: Vec<_> = scene
@@ -245,6 +275,7 @@ fn kurenai_disc_scenery_geometry() {
         ]
         .into()
     );
+    assert_eq!(strip_count, 33893);
     assert_eq!(animated, [50, 3, 13, 5]);
     assert_eq!(counts, [245, 3456, 42862880, 1274493, 205905]);
 }

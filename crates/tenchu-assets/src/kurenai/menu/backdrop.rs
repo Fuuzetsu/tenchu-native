@@ -85,7 +85,7 @@ impl<S: ReadAt> Assets<S> {
         let mut backgrounds = |file: &dyn ReadAt, rows: [(u64, usize, bool); 2]| -> Result<()> {
             for (offset, size, follow_eye) in rows {
                 let bytes = file.read(offset, size)?;
-                let (batches, _) = Batch::read_model(&bytes, &mut art.pages, &mut pixels)?;
+                let (batches, _) = Batch::read_model(&bytes, &mut art.pages, &mut pixels, None)?;
                 art.backdrops.push(Backdrop {
                     follow_eye,
                     batches,

@@ -44,8 +44,6 @@ pub struct Partner {
     pub visible: bool,
     pub(crate) eye: Vec3,
     pub(crate) aim: Vec3,
-    #[serde(skip)]
-    archive: u16,
     camera_flags: u32,
     primary_pressed: u16,
     stealth_effects: u32,
@@ -63,7 +61,7 @@ pub(crate) struct PartnerSnapshot {
     enemy_distance: f32,
     stealth: Stealth,
     lock_gauge: LockGauge,
-    selection: Selection,
+    pub(crate) selection: Selection,
     visible: bool,
     eye: Vec3,
     aim: Vec3,
@@ -212,7 +210,6 @@ impl World {
             camera: Camera::new(&player, &data.camera),
             player,
             data,
-            archive,
             visible: true,
             quake: Default::default(),
             fog: self.display.fog,
@@ -272,7 +269,7 @@ impl Partner {
 
     pub fn archive(&self) -> u16 {
         if self.player.actor.model_resource == self.data.definition.model {
-            self.archive
+            self.data.player_archive
         } else {
             self.player.actor.model_resource
         }

@@ -51,7 +51,21 @@ impl WorldSnapshot {
     /// across task creation and partially installed background loads.
     pub fn compatible(&self, world: &World) -> bool {
         let groups = &world.stage.groups;
-        self.key == world.identity()
+        let mut identity = world.identity();
+        // Older co-op checkpoints keyed P2 to the disguise model. Check the
+        // saved costume before accepting that temporary resource as the key.
+        if let (Some(saved), Some(live)) = (&self.partner, &world.partner)
+            && saved.player.actor.status & 0x20 != 0
+            && self.key.partner == Some(saved.player.actor.model_resource)
+            && live
+                .data
+                .rigs
+                .contains_key(&saved.player.actor.model_resource)
+            && saved.selection.current_costume == live.selection.current_costume
+        {
+            identity.partner = self.key.partner;
+        }
+        self.key == identity
             && self.mission.episode == i16::from(self.key.episode)
             && self.mission.difficulty == self.key.difficulty
             && self.mission.mode == self.key.mode
@@ -105,7 +119,7 @@ impl World {
             hero: self.data.definition.hero,
             costumes: self.mission.costumes,
             archive: self.display.player_archive,
-            partner: self.partner.as_ref().map(|p| p.archive()),
+            partner: self.partner.as_ref().map(|p| p.data.player_archive),
         }
     }
 

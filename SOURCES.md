@@ -1,5 +1,11 @@
 # Source provenance
 
+The co-op checkpoint uses P2's permanent costume archive throughout
+the temporary model change from tenchu-kurenai-decomp 8ba3a03
+src/character/{item_use_magic,item_disguise_models,status_time}.c. Restore the
+current disguise from the player task. Validate older captures with
+the equipped costume and loaded rig.
+
 ## Kurenai fog tint and atmospheric haze (2026-12-30)
 
 Reuse the F1 Post palette, the linear-to-display exponent from

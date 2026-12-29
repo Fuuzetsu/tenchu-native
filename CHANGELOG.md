@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Loading and rewinding Kurenai co-op states now work while player
+  two is disguised, including compatible earlier disguise states.
+
 - Kurenai’s **F1 → Image effects** adds distance fog colors and
   atmospheric haze. Both work with split-screen and edge anti-aliasing.
 

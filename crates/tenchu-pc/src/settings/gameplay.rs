@@ -86,6 +86,16 @@ pub(crate) fn kurenai_options(
         } else {
             settings.kurenai_damage_escalation
         },
+        strict_corpse_sight: if k.seeded {
+            k.strict_corpse_sight
+        } else {
+            settings.kurenai_strict_corpse_sight
+        },
+        quick_shuriken_dodge: if k.seeded {
+            k.quick_shuriken_dodge
+        } else {
+            settings.kurenai_quick_shuriken_dodge
+        },
         independent_attacks: if k.seeded {
             k.independent_attacks
         } else {
@@ -114,6 +124,8 @@ pub fn current_for(runtime: Runtime, settings: &Settings, debug: &Debug) -> Opti
                 let opts = kurenai_options(settings, debug);
                 opts.keep_active == p.active
                     && !opts.damage_escalation.enabled()
+                    && !opts.strict_corpse_sight
+                    && !opts.quick_shuriken_dodge
                     && !opts.independent_attacks
                     && !opts.multi_target
                     && !opts.attack_assist

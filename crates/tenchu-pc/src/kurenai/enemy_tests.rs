@@ -751,6 +751,29 @@ fn kurenai_disc_guard_evidence() {
             t.life = 0.;
             t.behavior_state = 0;
             m.combat.corpses.enter(t.id);
+            if !seen && !fireworks {
+                let (_, _, mut observers) =
+                    attacking_guard(&assets, &stage, &mut data, 24, 1, 200.);
+                let observer = observers.get_mut(1).unwrap();
+                let position = roster.get(2).unwrap().unit.model.position;
+                // The original anchor is visible while the animated body is below ground.
+                roster
+                    .get_mut(2)
+                    .unwrap()
+                    .unit
+                    .model
+                    .set_position(position + Vec3::Y * 300.);
+                m.practice.strict_corpse_sight = true;
+                assert_eq!(observer.find_body(&roster, &data, &stage, &m), None);
+                assert_eq!(observer.state.corpse_memory, 0);
+                m.practice.strict_corpse_sight = false;
+                assert_eq!(
+                    observer.find_body(&roster, &data, &stage, &m),
+                    Some(body_position)
+                );
+                roster.get_mut(2).unwrap().unit.model.set_position(position);
+                m.practice.strict_corpse_sight = true;
+            }
         }
         m.items.fireworks_frames = i16::from(fireworks) * 300;
         let sound = origin + Vec3::Y * 3000.;
@@ -1548,6 +1571,59 @@ fn kurenai_disc_mask_and_top() {
         } else {
             assert_eq!((attached, death, p.actor.life), (Some(30), Some(211), 0.));
         }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_shuriken_evasion() {
+    use glam::Vec3;
+    use tenchu_kurenai::{
+        input::Port,
+        player::{Control, View},
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
+    for (quick, item, difficulty, fast) in [
+        (false, 10003, 1, false),
+        (true, 10003, 1, true),
+        (true, 10006, 1, false),
+        (false, 10003, 2, true),
+    ] {
+        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 24, 1, 650.);
+        m.master.precaution = 17;
+        m.difficulty = difficulty;
+        m.practice.quick_shuriken_dodge = quick;
+        let e = roster.get_mut(1).unwrap();
+        e.unit.actor.target_distance = 650.;
+        e.unit.actor.behavior_step = 1;
+        let target = e.unit.model.bone_position(1) + Vec3::X * 10.;
+        let control = Control {
+            view: View {
+                eye: target - Vec3::Z * 650.,
+                target,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        p.tick(&data, &stage, &Port::default(), control, &mut m, &mut || 0)
+            .unwrap();
+        p.actor.action_flags |= 0x20000;
+        p.item.code = item;
+        m.random = Default::default();
+        roster
+            .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || u16::MAX)
+            .unwrap();
+        let e = roster.get(1).unwrap();
+        assert_eq!(e.state.buttons & !0x40, 0x2002, "item {item} quick {quick}");
+        assert_eq!(
+            e.state.buttons & 0x40 != 0,
+            fast,
+            "item {item} quick {quick}"
+        );
+        assert_eq!(e.unit.actor.behavior_step == 31, !fast);
     }
 }
 

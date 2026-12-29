@@ -30,6 +30,8 @@ pub struct Options {
     pub attack_assist: bool,
     pub independent_attacks: bool,
     pub damage_escalation: Settings,
+    pub quick_shuriken_dodge: bool,
+    pub strict_corpse_sight: bool,
     pub sight_percent: u16,
 }
 
@@ -43,6 +45,8 @@ impl Default for Options {
             attack_assist: false,
             independent_attacks: false,
             damage_escalation: Default::default(),
+            quick_shuriken_dodge: false,
+            strict_corpse_sight: false,
             sight_percent: 100,
         }
     }

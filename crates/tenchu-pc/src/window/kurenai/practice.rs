@@ -189,12 +189,16 @@ impl Session {
             d.kurenai.multi_target = false;
             d.kurenai.attack_assist = false;
             d.kurenai.independent_attacks = false;
+            d.kurenai.quick_shuriken_dodge = false;
+            d.kurenai.strict_corpse_sight = false;
             d.kurenai.damage_escalation = Default::default();
         } else {
             self.settings.keep_enemies_active = preset.active;
             self.settings.kurenai_multi_target_attacks = false;
             self.settings.kurenai_attack_assist = false;
             self.settings.kurenai_independent_attacks = false;
+            self.settings.kurenai_quick_shuriken_dodge = false;
+            self.settings.kurenai_strict_corpse_sight = false;
             self.settings.kurenai_damage_escalation = Default::default();
             self.settings.sight_percent = preset.sight;
             self.settings.cutscene_speed = preset.cutscene_speed(&self.settings);
@@ -239,6 +243,8 @@ impl Session {
                 | AttackAssist
                 | MultiTargetAttacks
                 | IndependentAttacks
+                | QuickShurikenDodge
+                | StrictCorpseSight
                 | DetectionDamage
                 | DetectionDamageLimit
                 | SightDistance
@@ -279,6 +285,15 @@ impl Session {
                 } else {
                     item.change_setting(&mut self.settings, delta);
                 }
+            }
+            QuickShurikenDodge | StrictCorpseSight => {
+                let value = match (item, seeded) {
+                    (QuickShurikenDodge, true) => &mut self.debug.kurenai.quick_shuriken_dodge,
+                    (QuickShurikenDodge, false) => &mut self.settings.kurenai_quick_shuriken_dodge,
+                    (_, true) => &mut self.debug.kurenai.strict_corpse_sight,
+                    (_, false) => &mut self.settings.kurenai_strict_corpse_sight,
+                };
+                *value = !reset && !*value;
             }
             DetectionDamage | DetectionDamageLimit => {
                 let options = if seeded {
@@ -399,6 +414,8 @@ impl Session {
                         | SightDistance
                         | MultiTargetAttacks
                         | IndependentAttacks
+                        | QuickShurikenDodge
+                        | StrictCorpseSight
                         | DetectionDamage
                         | DetectionDamageLimit
                         | AttackAssist

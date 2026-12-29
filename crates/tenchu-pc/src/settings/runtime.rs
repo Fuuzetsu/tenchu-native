@@ -120,6 +120,12 @@ impl Runtime {
                 Item::KeepEnemiesActive => {
                     "Let distant guards think and move beyond their usual range. Scripted holds still apply. Changes RNG and encounters."
                 }
+                Item::StrictCorpseSight => {
+                    "Guards must see the animated body as well as its original discovery point. Covering the body with a wall or terrain can keep it hidden."
+                }
+                Item::QuickShurikenDodge => {
+                    "Fighters with a quick sidestep use it instead of the sustained sidestep against aimed shuriken, as on Hard. Other items and the original aim and distance checks are unchanged."
+                }
                 Item::DetectionDamage => {
                     "A guard deals more damage each time they spot you again after returning to patrol and the stage calms down. Shared alarms alone do not count. Inspect actor shows that guard’s count and bonus. Turning this off clears all counts."
                 }
@@ -861,9 +867,9 @@ impl Runtime {
                 | KurenaiHealth | KurenaiSkills | GodMode | Stealth | Armor | GiveItems
                 | ClearItems | Inventory(_) | RememberExperiment | RememberItems
                 | ReduceItemCounts | SightDistance | KeepEnemiesActive | MultiTargetAttacks
-                | DetectionDamage | DetectionDamageLimit | AttackAssist | IndependentAttacks
-                | Filtering | Magnification | ResetTweaks | GameplayPreset | AssetPack
-                | ReloadAssets => None,
+                | QuickShurikenDodge | StrictCorpseSight | DetectionDamage
+                | DetectionDamageLimit | AttackAssist | IndependentAttacks | Filtering
+                | Magnification | ResetTweaks | GameplayPreset | AssetPack | ReloadAssets => None,
                 _ => Some("This setting is unavailable in Kurenai."),
             };
         }

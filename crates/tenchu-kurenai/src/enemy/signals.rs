@@ -35,11 +35,10 @@ impl Enemy {
         timer: &mut impl FnMut() -> u16,
     ) -> Result<bool> {
         let c = &mut self.unit.actor;
-        if c.behavior_step == 31
-            || roster
-                .actor(c.target, player)
-                .is_none_or(|t| t.actor.action_flags & 0x20000 == 0)
-        {
+        let Some(target) = roster.actor(c.target, player) else {
+            return Ok(false);
+        };
+        if c.behavior_step == 31 || target.actor.action_flags & 0x20000 == 0 {
             return Ok(false);
         }
         let body = self.unit.model.bone_position(1);
@@ -55,8 +54,13 @@ impl Enemy {
         let chance = [10, 30, 100]
             .get(m.difficulty as usize)
             .ok_or("Invalid Kurenai evasion level")?;
+        let quick = m.practice.quick_shuriken_dodge
+            && target.actor.id == player.actor.id
+            && target.item.code == 10003
+            && !m.in_cutscene
+            && m.game.cutscene_status & 4 == 0;
         if matches!(c.definition,3..=8|10|11|13|14|22..=27)
-            && m.random.integer(100, timer()) <= *chance
+            && (m.random.integer(100, timer()) <= *chance || quick)
         {
             self.state.buttons = buttons | 0x40;
         } else {

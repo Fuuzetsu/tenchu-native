@@ -2970,6 +2970,8 @@ pub fn rows_for(
                 "Strict corpse visibility",
                 on(if runtime == super::runtime::Runtime::Darkness {
                     s.rfd_strict_corpse_sight
+                } else if runtime == super::runtime::Runtime::Kurenai {
+                    super::gameplay::kurenai_options(s, d).strict_corpse_sight
                 } else {
                     s.strict_corpse_sight
                 }),
@@ -2980,6 +2982,8 @@ pub fn rows_for(
                 "Quick shuriken evasion",
                 on(if runtime == super::runtime::Runtime::Darkness {
                     s.rfd_quick_shuriken_dodge
+                } else if runtime == super::runtime::Runtime::Kurenai {
+                    super::gameplay::kurenai_options(s, d).quick_shuriken_dodge
                 } else {
                     s.quick_shuriken_dodge
                 }),

@@ -240,6 +240,18 @@ react to bodies, direct hits and story events. **F1 → Simulation** also
 lets you scale sight distance or keep distant guards moving. These
 options can change encounters and the sequence of random draws.
 
+Two optional guard settings are available in **F1 → Simulation**.
+
+- **Quick shuriken evasion** gives eligible fighters the Hard difficulty
+  sidestep when you aim a shuriken at them. It keeps their normal range
+  and aim checks. Other items use the selected difficulty.
+- **Strict corpse visibility** checks the animated body as well as its
+  usual discovery point. A wall or terrain can hide a body until the
+  guard moves to a clearer position.
+
+Both settings start off, apply to either local player and stay out of
+network rooms.
+
 Under **F1 → Simulation**, set **Damage per repeat detection** to
 make a guard’s next encounter more dangerous. The first time a guard
 spots you, their attacks do normal damage. Once the stage calms down

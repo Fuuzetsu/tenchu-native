@@ -87,6 +87,14 @@ impl Enemy {
     ) -> Option<Vec3> {
         let c = &self.unit.actor;
         let sight = data.character(c).sight_range;
+        let strict = |body: &Enemy| {
+            if !m.practice.strict_corpse_sight {
+                return true;
+            }
+            let eye = self.unit.model.bone_position(9);
+            let target = body.unit.model.bone_position(1);
+            enemy_eyes(stage, eye, target - eye, !0x10, 0x10)
+        };
         let mut best = sight * sight;
         let mut found = None;
         for (corpse, distance) in roster.corpses_in_range(m, c.position, best) {
@@ -105,6 +113,7 @@ impl Enemy {
                     t.position,
                     std::f32::consts::FRAC_PI_2,
                 )
+                && strict(corpse)
             {
                 found = Some((t.position, bit));
                 best = distance;
@@ -127,7 +136,10 @@ impl Enemy {
                 continue;
             }
             let distance = (c.stage_position - t.stage_position).length_squared();
-            if distance < best && c.sees_object(stage, &self.unit.model, t.position, 1.3962634) {
+            if distance < best
+                && c.sees_object(stage, &self.unit.model, t.position, 1.3962634)
+                && strict(target)
+            {
                 best = distance;
                 hanging = Some(t.stage_position);
             }

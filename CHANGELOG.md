@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai adds **Quick shuriken evasion** and **Strict corpse
+  visibility** to the optional guard settings in F1.
+- Kurenai now waits for voice banks when opening and closing
+  cutscenes, viewing rewards and switching bosses in Survival.
 - Kurenai now supports **Damage per repeat detection** in **F1 →
   Simulation**. Inspect a guard to see how many times they spotted
   you and how much extra damage they deal. The setting starts off.

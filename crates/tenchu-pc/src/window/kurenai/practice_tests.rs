@@ -68,6 +68,8 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
         MultiTargetAttacks,
         AttackAssist,
         IndependentAttacks,
+        StrictCorpseSight,
+        QuickShurikenDodge,
         RememberExperiment,
     ] {
         change(&mut s, item, 1)?;
@@ -85,6 +87,8 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
             multi_target: true,
             attack_assist: true,
             independent_attacks: true,
+            quick_shuriken_dodge: true,
+            strict_corpse_sight: true,
             damage_escalation: tenchu_core::ai::escalation::Settings {
                 increment: 30,
                 maximum: 75
@@ -107,6 +111,11 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
         s.store.load()?.kurenai_damage_escalation,
         Default::default()
     );
+    assert!(settings.kurenai_strict_corpse_sight && settings.kurenai_quick_shuriken_dodge);
+    assert!(!settings.strict_corpse_sight && !settings.rfd_strict_corpse_sight);
+    assert!(!settings.quick_shuriken_dodge && !settings.rfd_quick_shuriken_dodge);
+    s.practice_edit(&Edit::Reset(QuickShurikenDodge))?;
+    s.practice_edit(&Edit::Reset(StrictCorpseSight))?;
     assert!(settings.kurenai_independent_attacks);
     assert!(!settings.independent_attacks && !settings.rfd_independent_attacks);
     s.practice_edit(&Edit::Reset(IndependentAttacks))?;
@@ -231,6 +240,8 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
     let bag = w.player.actor.inventory.active().len();
     s.settings.fast_preset_cutscenes = true;
     change(&mut s, DetectionDamage, 1)?;
+    change(&mut s, StrictCorpseSight, 1)?;
+    change(&mut s, QuickShurikenDodge, 1)?;
     change(&mut s, IndependentAttacks, 1)?;
     change(&mut s, MultiTargetAttacks, 1)?;
     change(&mut s, Armor, 1)?;

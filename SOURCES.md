@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai guard visibility and shuriken options (2026-12-30)
+
+Read tenchu-kurenai-decomp 8ba3a03 src/character/{enemy_item_evasion,
+enemy_target_select,enemy_detect_bodies,enemy_look_range_checks}.c.
+Optional native F1 switches follow the earlier games. For an aimed
+shuriken choose the Hard sidestep branch on eligible fighters. Keep
+the source angle, distance, target, action, definition whitelist and
+random draw. The additional body visibility check uses the same
+object and terrain ray from the eye bone (9) to the current body
+bone (1). The original check still gates discovery. Neither extension
+affects default gameplay or network rooms.
+
 ## Kurenai repeat detection damage (2026-12-30)
 
 Optional native setting shared with the prior games via

@@ -878,3 +878,68 @@ fn kurenai_disc_guard_battle_actions() {
     assert_eq!(p.actor.damage.source, Some(0x101));
     assert_eq!(e.unit.actor.damage.target, Some(p.actor.id));
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_guard_air() {
+    use glam::Vec3;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    for (action, distance) in [(0xb, 0.), (0xd, 0.), (0x14, 0.), (0x37, 199.), (0x37, 200.)] {
+        let mut p = Player::new(&data, stage.start).unwrap();
+        let mut layout = assets.enemy_layout(0, 0).unwrap();
+        layout.initial = 2;
+        layout.placements[1].position = (p.actor.position - Vec3::Z * 300.).extend(1.).into();
+        layout.placements[1].yaw_degrees = 0;
+        data.load_enemies(&assets, &layout).unwrap();
+        let mut m = Mission::new(0, 1);
+        m.register_player(&mut p.actor);
+        let mut roster = Roster::make(layout, &mut m, &mut || 0).unwrap();
+        for _ in 0..2 {
+            roster
+                .initialize(&data, &stage, &mut m, |_| true, &mut || 0)
+                .unwrap();
+        }
+        let c = &mut roster.get_mut(1).unwrap().unit.actor;
+        c.behavior_state = 17;
+        c.target_distance = distance;
+        c.flags |= 0x8000;
+        c.change_action(action);
+        m.enemy_control = 1;
+        let (start, attack, finish) = match action {
+            0xb => (101, None, 24),
+            0xd => (103, None, 24),
+            0x14 => (72, None, 67),
+            _ if distance < 200. => (78, Some(29), 120),
+            _ => (71, Some(31), 114),
+        };
+        let mut strike = None;
+        for tick in 0..=finish {
+            m.combat.contacts(0);
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            let c = &roster.get(1).unwrap().unit.actor;
+            if tick == 0 {
+                assert_eq!(c.motion, start);
+            }
+            if tick == 1 {
+                match action {
+                    0xb => assert_eq!(c.movement, -12. * Vec3::Z),
+                    0xd => assert_eq!(c.movement, 12. * Vec3::X),
+                    0x14 => assert_eq!(c.movement.y, -13.7),
+                    _ if distance < 200. => assert_eq!(c.movement.y, -10.),
+                    _ => assert_eq!(c.movement, Vec3::ZERO),
+                }
+            }
+            if c.action == 0x32 {
+                strike.get_or_insert(tick);
+            }
+            assert_eq!(c.action == 1, tick == finish);
+            m.total_count += 1;
+        }
+        assert_eq!(strike, attack);
+    }
+}

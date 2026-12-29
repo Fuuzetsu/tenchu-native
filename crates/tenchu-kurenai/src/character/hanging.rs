@@ -16,6 +16,9 @@ use tenchu_assets::kurenai::stage_number;
 
 impl Character {
     pub(crate) fn can_climb(&self, stage: &Stage, model: &Model) -> bool {
+        if self.control_type != 0 {
+            return true;
+        }
         let mut position = self.stage_position.with_y(model.bone_position(11).y);
         let height = model.world_bounds[0].y - model.world_bounds[1].y;
         if WALL

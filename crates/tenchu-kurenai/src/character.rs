@@ -111,6 +111,7 @@ impl Character {
             inventory,
             action: 1,
             action_flags2: 0x1003,
+            behavior_state: 17,
             flags: 0x8000,
             ..Self::at(start, definition)
         }

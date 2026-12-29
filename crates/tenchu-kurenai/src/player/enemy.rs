@@ -142,9 +142,21 @@ impl Enemy {
         a.matched_commands = 0;
         a.actor.recover();
         a.update_status(data, m);
+        if self.state.retreat_delay > 0 {
+            self.state.retreat_delay -= 1;
+        }
         match a.actor.action {
             1..=4 => self.battle_action(roster, data, stage, player, m, timer)?,
             5..=7 => self.patrol_action(data, stage, player, m, timer)?,
+            0xb..=0xe => self.battle_step(roster, data, player)?,
+            0x13..=0x17 => a.jump(data, m, timer)?,
+            0x19 => a.fall(data, m)?,
+            0x1a => a.hanging(data, stage)?,
+            0x1b => a.drop_ledge(data, m)?,
+            0x32 if a.actor.definition != 6 => a.jump_attack(data)?,
+            0x35 if a.actor.definition == 6 => a.jump(data, m, timer)?,
+            0x37 if matches!(a.actor.definition, 8 | 22..=27) => a.jump(data, m, timer)?,
+            0x39 if matches!(a.actor.definition, 11 | 13 | 14) => a.jump(data, m, timer)?,
             0x61 => a.use_item(data, stage, control, m, timer)?,
             0x59 => a.win_pose(data, m, timer)?,
             0x62 => a.pickup(data, m)?,

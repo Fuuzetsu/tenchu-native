@@ -105,6 +105,17 @@ impl Enemy {
                 17 => s.behavior_history |= 0x11,
                 _ => (),
             },
+            3 => {
+                if c.behavior_state > 7 && s.hang_retreat != 0 {
+                    s.buttons = 0x4000;
+                } else {
+                    if c.behavior_state > 7 {
+                        s.retreat_delay = 60;
+                    }
+                    s.movement_buttons = 0;
+                    s.buttons = 0x1000;
+                }
+            }
             4 | 13 => {
                 s.behavior_time = 0;
                 c.behavior_step = 0;

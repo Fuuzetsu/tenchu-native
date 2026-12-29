@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai combat steps and airborne actions (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_step.c`,
+`bs00_combo.c`, `enemy_jump_select.c`, `enemy_jump_data.c`,
+`enemy_main.c`, `enemy_think_actions.c`, `jump_orbit.c`,
+`player_initialize.c`, `player_jump.c`, `player_jump_cancel.c`,
+`player_jump_attack.c`, `player_fall.c`, `player_hanging.c`,
+`collision_hang_clearance.c` and `target_turn.c`. Read glb_enemyJparam at
+0x3499c0. Verified dispatch by definition ID against the ELF symbols.
+Use the shared jump orbit with separate launch flags, voice, attack
+trigger and landing checks. The special Bs04 kunai attack still needs
+its projectile task.
+
 ## Kurenai battle commands and grab entry (2026-12-29)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/action_tables.c`,

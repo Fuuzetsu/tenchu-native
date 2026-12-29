@@ -318,3 +318,63 @@ impl Enemy {
         Ok(())
     }
 }
+
+impl Enemy {
+    pub(super) fn battle_step(
+        &mut self,
+        roster: &Roster,
+        data: &Resources,
+        player: &Actor,
+    ) -> Result<()> {
+        let a = &mut self.unit;
+        let action = a.actor.action;
+        let root_only =
+            matches!(a.actor.definition, 5 | 6) || (a.actor.definition == 2 && action != 0xb);
+        if a.actor.step == 0 {
+            if !root_only {
+                a.move_speed = if action == 0xc { -12. } else { 12. };
+            }
+            a.actor.flags |= 0x30000;
+            a.actor.action_flags2 |= 8;
+            a.change_motion(data, 0x65 + action - 0xb, 0)?;
+            a.actor.step = 1;
+        } else if a.actor.step == 1 {
+            if !root_only && a.model.index < 25 {
+                let yaw = a.actor.rotation.y;
+                let angle = match action {
+                    0xd => wrap(yaw - FRAC_PI_2),
+                    0xe => wrap(yaw + FRAC_PI_2),
+                    _ => yaw,
+                };
+                a.add_movement(angle, a.move_speed);
+                a.move_speed *= 0.96;
+            }
+            if a.model.index >= 23 {
+                a.actor.action_flags2 &= !8;
+            }
+            if a.motion_end() {
+                a.return_neutral(data, 1)?;
+            }
+        }
+        if a.actor.flags & 0x80000000 != 0 {
+            self.look_target(roster, player, 0.1);
+        }
+        if !root_only {
+            let a = &mut self.unit;
+            if action == 0xb && self.state.buttons & 0x1000 != 0 {
+                if a.matched_commands & 0x100 != 0 {
+                    a.actor.change_action(0x16);
+                } else if a.matched_commands & 2 != 0 {
+                    a.actor.change_action(0x34);
+                }
+            } else if action == 0xc
+                && a.matched_commands & 1 != 0
+                && self.state.buttons & 0x4000 != 0
+                && data.character(&a.actor).actions[0x35]
+            {
+                a.actor.change_action(0x35);
+            }
+        }
+        Ok(())
+    }
+}

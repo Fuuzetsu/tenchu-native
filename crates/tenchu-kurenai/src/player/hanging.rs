@@ -50,6 +50,9 @@ impl Player {
         self.actor.action_flags |= 4;
         self.model.hold(true);
         self.air.steer_delay = 22;
+        if self.actor.control_type != 0 {
+            self.actor.ledge.flags |= 1;
+        }
         Ok(())
     }
 

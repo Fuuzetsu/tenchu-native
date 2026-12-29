@@ -116,8 +116,16 @@ impl<S: ReadAt> Assets<S> {
     }
 
     pub fn jumps(&self) -> Result<[Jump; 13]> {
+        self.jump_table(0x3474b0)
+    }
+
+    pub fn enemy_jumps(&self) -> Result<[Jump; 13]> {
+        self.jump_table(0x3499c0)
+    }
+
+    fn jump_table(&self, address: usize) -> Result<[Jump; 13]> {
         let mut jumps = [Jump::default(); 13];
-        let rows = self.table(0x3474b0, jumps.len() * 24)?;
+        let rows = self.table(address, jumps.len() * 24)?;
         for (jump, row) in jumps.iter_mut().zip(rows.chunks_exact(24)) {
             *jump = Jump {
                 initial_speed: float(row, 0)?,

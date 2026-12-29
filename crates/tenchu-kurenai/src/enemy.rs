@@ -61,6 +61,8 @@ pub struct State {
     pub escape_heading: f32,
     pub player_distance: f32,
     pub escape_state: i8,
+    pub hang_retreat: i8,
+    pub retreat_delay: i8,
     pub special_attack_ready: i8,
     pub ignore_rice: bool,
     pub reserved_1780: u16,

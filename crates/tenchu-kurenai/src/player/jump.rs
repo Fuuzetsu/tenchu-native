@@ -47,7 +47,11 @@ impl Player {
     }
 
     fn orbit(&mut self, params: Jump) {
-        self.airborne_movement(params.gravity, matches!(self.move_mode, 4 | 10..=12));
+        let retain = matches!(self.move_mode, 4 | 10..=12)
+            || (self.move_mode == 2
+                && self.actor.control_type != 0
+                && self.actor.behavior_state >= 14);
+        self.airborne_movement(params.gravity, retain);
         self.add_movement(self.actor.command_angle, self.actor.command_speed);
         self.actor.command_speed *= params.damping;
         let steer = if matches!(self.move_mode, 5 | 7 | 8) {
@@ -85,6 +89,28 @@ impl Player {
     }
 
     fn jump_cancel(&mut self, data: &Resources) -> Result<bool> {
+        if self.actor.control_type != 0 {
+            if self.input.buttons.buffered & CROSS == 0 {
+                return Ok(false);
+            }
+            let buttons = self.input.buttons.held;
+            let next = if buttons & R1 != 0 {
+                self.actor.action_flags &= !2;
+                0x3e
+            } else if self.matched_commands & 0x100 != 0 {
+                0x16
+            } else if self.matched_commands & 0x200 != 0 {
+                0x15
+            } else if buttons & 0x1000 != 0 {
+                0x14
+            } else if buttons & 0x4000 != 0 {
+                0x17
+            } else {
+                0x13
+            };
+            self.actor.change_action(next);
+            return Ok(true);
+        }
         if self.input.buttons.held & R1 != 0 {
             self.crouch(data)?;
             return Ok(true);
@@ -113,7 +139,7 @@ impl Player {
 
     pub(super) fn check_jump_attack(&mut self, data: &Resources) -> bool {
         if self.actor.action_flags2 & 0x40 != 0
-            && data.definition.actions[0x32]
+            && data.character(&self.actor).actions[0x32]
             && (matches!(self.move_mode, 10..=12) || self.input.buttons.held & SQUARE != 0)
         {
             self.actor.change_action(0x32);
@@ -145,7 +171,13 @@ impl Player {
         true
     }
 
-    pub(super) fn jump(&mut self, data: &Resources) -> Result<()> {
+    pub(super) fn jump(
+        &mut self,
+        data: &Resources,
+        m: &mut crate::mission::Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
+        let player = self.actor.control_type == 0;
         if self.actor.step == 0 {
             self.move_mode = match self.actor.action {
                 0x13 => 0,
@@ -159,6 +191,11 @@ impl Player {
                     }
                 }
                 0x17 => 3,
+                0x35 => 12,
+                0x37 | 0x39 if self.actor.target.is_some() && self.actor.target_distance < 200. => {
+                    11
+                }
+                0x37 | 0x39 => 10,
                 0x5f => 7,
                 0x60 => 8,
                 0x3a => {
@@ -168,13 +205,22 @@ impl Player {
                 }
                 _ => unreachable!(),
             };
-            let params = data.jumps[self.move_mode as usize];
+            let table = if player {
+                &data.jumps
+            } else {
+                &data.enemy_jumps
+            };
+            let params = table[self.move_mode as usize];
             self.air.jump = Some(params);
             self.camera_action = if self.move_mode == 3 { 6 } else { 4 };
-            self.actor.think(1);
+            if self.actor.behavior_state == 17 {
+                self.actor.think(1);
+            }
             self.actor.flags |= 0x30000;
             self.actor.action_flags2 = (self.actor.action_flags2 | 8) & !0x1d0;
-            if matches!(self.move_mode, 4 | 10..=12) {
+            if matches!(self.move_mode, 4 | 10..=12)
+                || (!player && self.actor.behavior_state >= 14 && matches!(self.move_mode, 2 | 3))
+            {
                 self.actor.action_flags2 |= 0x10;
             }
             self.change_motion(data, params.start.into(), 0)?;
@@ -208,7 +254,11 @@ impl Player {
                 } else {
                     0x4f
                 });
-                self.actor.action_flags2 |= 0x100;
+                if player {
+                    self.actor.action_flags2 |= 0x100;
+                } else {
+                    self.voice(data, m, 26, timer);
+                }
                 self.actor.step += 1;
             }
             3 => {
@@ -219,11 +269,12 @@ impl Player {
                     self.actor.step += 1;
                     return Ok(());
                 }
-                if self.wall_jump_check() {
+                if player && self.wall_jump_check() {
                     self.actor.action_flags2 |= 0x100;
                     return Ok(());
                 }
-                if self.model.index >= 11
+                if player
+                    && self.model.index >= 11
                     && self.input.buttons.buffered & CROSS != 0
                     && matches!(self.move_mode, 0 | 1)
                 {
@@ -267,7 +318,8 @@ impl Player {
             }
             1 => {
                 if self.jump_end() {
-                    if self.input.buttons.held & R1 == 0
+                    if self.actor.control_type == 0
+                        && self.input.buttons.held & R1 == 0
                         && self.air.start_height - self.actor.stage_position.y < -600.0
                     {
                         self.change_motion(data, 0x46, 0)?;
@@ -298,10 +350,15 @@ impl Player {
                     self.actor.step = 2;
                     return Ok(());
                 }
-                self.check_jump_attack(data);
+                if self.actor.control_type == 0 {
+                    self.check_jump_attack(data);
+                }
             }
             2 => {
-                if self.actor.motion != 0x46 && self.input.buttons.held & R1 != 0 {
+                if self.actor.control_type == 0
+                    && self.actor.motion != 0x46
+                    && self.input.buttons.held & R1 != 0
+                {
                     self.actor.action_flags &= !4;
                     return self.crouch(data);
                 }

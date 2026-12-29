@@ -20,6 +20,7 @@ pub mod projection;
 pub mod random;
 pub mod save;
 pub mod score;
+pub mod skin;
 pub mod world;
 
 #[cfg(test)]

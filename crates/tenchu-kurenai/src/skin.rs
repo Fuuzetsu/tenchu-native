@@ -1,0 +1,257 @@
+//! Draw-time character deformation. This pass never advances the model clock.
+use crate::motion::{Model, product, transform};
+use glam::{Mat4, Vec3, Vec4};
+use tenchu_assets::kurenai::{
+    motion::{BONES, Rig},
+    skin::{Attachment, Character, Geometry, Mesh, Point, Skin},
+};
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Vertex {
+    pub position: Vec3,
+    pub normal: Vec3,
+    pub uv: [f32; 2],
+    pub color: [f32; 4],
+    /// Homogeneous weight for STQ interpolation. Most vertices have W = 1.
+    pub w: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Material {
+    pub texture: Option<usize>,
+    /// Depth-writing threshold on a 0..255 alpha scale.
+    pub alpha_test: u8,
+    pub blend: bool,
+    pub cull: bool,
+    pub flags: u32,
+    pub primitive: u16,
+}
+
+type Matrices = [Mat4; BONES + 2];
+
+fn matrices(model: &Model, rig: &Rig) -> Matrices {
+    std::array::from_fn(|i| {
+        let j = if i >= BONES { i - 17 } else { i };
+        product(model.bone(i), Mat4::from_cols_array(&rig.bind[j]))
+    })
+}
+
+fn attachment(model: &Model, rig: &Rig, data: &Attachment) -> Matrices {
+    let mut parent = model.bone(data.parent);
+    parent.x_axis *= model.scale;
+    parent.y_axis *= model.scale;
+    parent.z_axis *= model.scale;
+    let mut basis = Mat4::from_cols_array(&rig.bind[data.parent]);
+    basis.w_axis = Vec4::W;
+    let mut child = Model::new(&data.level.rig);
+    child.matrix = product(parent, basis);
+    child.finish_pose(false);
+    matrices(&child, &data.level.rig)
+}
+
+fn deform(p: &Point, bones: &[Mat4]) -> Vertex {
+    let a = bones[usize::from(p.bones[0])];
+    let position = Vec3::from(p.position).extend(1.);
+    let mut world = transform(a, position);
+    if p.weights != [4096, 0] {
+        let b = bones[usize::from(p.bones[1])];
+        let [wa, wb] = p.weights.map(|v| f32::from(v) / 4096.);
+        world = world * wa + transform(b, position) * wb;
+    }
+    // The VU uses the first matrix alone for a two-bone normal.
+    Vertex {
+        position: world.truncate() / world.w,
+        normal: transform(a, Vec3::from(p.normal).extend(0.)).truncate(),
+        uv: [0.; 2],
+        color: [1.; 4],
+        w: world.w,
+    }
+}
+
+fn emit_mesh(
+    mesh: &Mesh,
+    bones: &[Mat4],
+    palette: usize,
+    flags: u32,
+    emit: &mut impl FnMut(Material, [Vertex; 3]),
+) {
+    let mut vertices = [Vertex::default(); 72];
+    for batch in mesh {
+        let material = Material {
+            texture: Some(palette + batch.texture),
+            alpha_test: if bones.len() == 1 {
+                2
+            } else if flags & 0x10000 != 0 {
+                128
+            } else if flags & 0x20000 != 0 {
+                8
+            } else {
+                192
+            },
+            blend: batch.primitive & 0x40 != 0,
+            cull: bones.len() == 1,
+            primitive: batch.primitive,
+            flags,
+        };
+        for (dst, p) in vertices.iter_mut().zip(&batch.points) {
+            *dst = deform(p, bones);
+        }
+        let vertex = |i: usize| {
+            let corner = batch.corners[i];
+            Vertex {
+                uv: corner.uv,
+                ..vertices[usize::from(corner.index)]
+            }
+        };
+        if batch.primitive & 7 == 3 {
+            for i in (2..batch.corners.len()).step_by(3) {
+                emit(material, [vertex(i - 2), vertex(i - 1), vertex(i)]);
+            }
+        } else {
+            for i in 2..batch.corners.len() {
+                if !batch.corners[i].skip {
+                    let a = i - 2 + (i & 1);
+                    let b = i - 1 - (i & 1);
+                    emit(material, [vertex(a), vertex(b), vertex(i)]);
+                }
+            }
+        }
+    }
+}
+
+fn lod(character: &Character, model: &Model, eye: Vec3, focal_length: f32) -> Option<usize> {
+    let mut lod = model.lod;
+    if lod != 0 && lod & 0x80 == 0 {
+        let distance = if model.flags & 0x80000000 != 0 {
+            eye.distance_squared(model.translation)
+        } else {
+            eye.distance_squared(model.position) / (focal_length / 450.)
+        };
+        lod = match (distance - 40000.) as i32 {
+            ..250000 => 1,
+            250000..1000000 => 2,
+            1000000..25000000 => 3,
+            _ => return None,
+        };
+    }
+    if lod & 3 >= 2 {
+        // The file mapper shifts after the final bit, then LOD shifts by 7.
+        // This leaves model slots 0..3 in availability bits 5..2, reversed.
+        let mask = character
+            .levels
+            .iter()
+            .enumerate()
+            .fold(0, |bits, (i, level)| {
+                bits | (u32::from(level.is_some()) << (5 - i))
+            });
+        let desired = 1u32.wrapping_shl(lod.into());
+        if mask & desired == 0 {
+            lod -= 1;
+            if mask & (desired >> 1) == 0 {
+                lod -= 1;
+            }
+        }
+        lod = lod.max(1);
+    }
+    Some(usize::from(lod & 3))
+}
+
+/// Distance and hide flags at request time. View clipping is handled by the renderer.
+pub fn visible(skin: &Skin, model: &Model, eye: Vec3, in_cutscene: bool) -> bool {
+    let distance = eye.distance_squared(model.position);
+    let near = if matches!(skin.resource, 20 | 36) {
+        14400.
+    } else {
+        1225.
+    };
+    model.render_flags & 0x3000 == 0 && distance <= 16000000. && (in_cutscene || distance > near)
+}
+
+pub fn draw(
+    skin: &Skin,
+    model: &Model,
+    eye: Vec3,
+    focal_length: f32,
+    mut emit: impl FnMut(Material, [Vertex; 3]),
+) {
+    let Geometry::Character(character) = &skin.geometry else {
+        return;
+    };
+    if model.render_flags & 0x3000 != 0 {
+        return;
+    }
+    let Some(lod) = lod(character, model, eye, focal_length) else {
+        return;
+    };
+    let Some(level) = character.level(lod) else {
+        return;
+    };
+    let bones = matrices(model, &level.rig);
+    let mut palette = (model.palette as usize & 3) * skin.texture_slots;
+    if palette >= skin.textures.len() {
+        palette = 0;
+    }
+    let mut submit = |mesh: &Mesh, bones: &Matrices| {
+        emit_mesh(mesh, bones, palette, model.render_flags, &mut emit)
+    };
+    submit(&level.mesh, &bones);
+    if lod < 2 && model.render_flags & 0x10 == 0 {
+        for channel in 0..4 {
+            if model.parts & (0x100 << channel) != 0
+                && let Some(shape) = character.shape(lod, channel, 0)
+            {
+                submit(shape, &bones);
+            }
+        }
+    }
+    for (i, mesh) in character.optional.iter().enumerate() {
+        if model.parts & (1 << i) != 0
+            && let Some(mesh) = mesh
+        {
+            submit(mesh, &bones);
+        }
+    }
+    if model.parts & 0x2000 != 0
+        && lod < 2
+        && let Some(mesh) = character.detail[lod]
+            .as_ref()
+            .or(character.detail[0].as_ref())
+    {
+        submit(mesh, &bones);
+    }
+    if model.parts & 0x1000 != 0
+        && let Some(base) = character.level(0)
+    {
+        for data in character.attachments.iter().flatten() {
+            submit(&data.level.mesh, &attachment(model, &base.rig, data));
+        }
+    }
+}
+
+/// Rigid legacy models use the owning task's world matrix directly.
+pub fn draw_weapon(skin: &Skin, matrix: Mat4, mut emit: impl FnMut(Material, [Vertex; 3])) {
+    if let Geometry::Object { mesh, .. } = &skin.geometry {
+        emit_mesh(mesh, &[matrix], 0, 0, &mut emit);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nonunit_weight_preserves_homogeneous_position_and_first_normal() {
+        let p = Point {
+            position: [4., 0., 0.],
+            normal: [1., 0., 0.],
+            bones: [0, 1],
+            weights: [2048, 1024],
+        };
+        let mut second = Mat4::from_rotation_z(std::f32::consts::PI);
+        second.w_axis = Vec4::new(8., 0., 0., 1.);
+        let v = deform(&p, &[Mat4::IDENTITY, second]);
+        assert_eq!(v.position.x, 4.);
+        assert_eq!(v.w, 0.75);
+        assert_eq!(v.normal, Vec3::X);
+    }
+}

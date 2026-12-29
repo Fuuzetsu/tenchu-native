@@ -22,7 +22,7 @@ mod pitfall;
 pub mod player;
 pub mod scenery;
 pub mod sequence;
-mod skin;
+pub mod skin;
 pub use pitfall::Pitfall;
 mod stage;
 pub mod streaming;

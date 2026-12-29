@@ -1,0 +1,150 @@
+use super::{Assets, SLOTS};
+use glam::{Mat4, Vec3};
+use tenchu_assets::kurenai::{
+    player::Hero,
+    skin::{Geometry, Skin},
+};
+use tenchu_kurenai::{
+    motion::Model,
+    skin::{Material, Vertex, draw, draw_weapon},
+};
+
+fn assets() -> Assets<impl tenchu_assets::ReadAt> {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap()
+}
+
+fn check(skin: &Skin, material: Material, triangle: [Vertex; 3]) {
+    assert!(material.texture.is_some_and(|id| id < skin.textures.len()));
+    for v in triangle {
+        assert!(v.position.is_finite());
+        assert!(v.normal.is_finite());
+        assert!(v.uv.into_iter().all(f32::is_finite));
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_skin_models() {
+    let assets = assets();
+    let mut counts = [0; 7];
+    let mut totals = [0; 3];
+    for id in 0..SLOTS {
+        let Some(skin) = assets.skin(id).unwrap_or_else(|e| panic!("slot {id} {e}")) else {
+            continue;
+        };
+        let Geometry::Character(c) = &skin.geometry else {
+            panic!()
+        };
+        counts[0] += 1;
+        counts[1] += c.levels.iter().flatten().count();
+        counts[2] += c.shapes.iter().flatten().flatten().flatten().count();
+        counts[3] += c.detail.iter().flatten().count();
+        counts[4] += c.optional.iter().flatten().count();
+        counts[5] += c.attachments.iter().flatten().count();
+        counts[6] += skin.textures.len();
+        for mesh in c
+            .levels
+            .iter()
+            .flatten()
+            .map(|level| &level.mesh)
+            .chain(c.optional.iter().flatten())
+            .chain(c.shapes.iter().flatten().flatten().flatten())
+            .chain(c.detail.iter().flatten())
+            .chain(c.attachments.iter().flatten().map(|part| &part.level.mesh))
+        {
+            for batch in mesh {
+                totals[0] += batch.points.len();
+                totals[1] += batch.points.iter().filter(|p| p.weights[1] != 0).count();
+                totals[2] += batch.corners.iter().filter(|c| !c.skip).count();
+            }
+        }
+        let mut model = Model::new(&c.level(0).unwrap().rig);
+        model.finish_pose(true);
+        model.parts |= 0xff;
+        for lod in [0, 1, 2, 3] {
+            model.lod = 0x80 | lod;
+            let mut triangles = 0;
+            draw(&skin, &model, Vec3::Z * 300., 450., |material, tri| {
+                check(&skin, material, tri);
+                triangles += 1;
+            });
+            assert!(triangles > 0, "Empty slot {id} detail {lod}");
+        }
+    }
+    assert_eq!(counts, [65, 129, 806, 30, 65, 29, 217]);
+    assert_eq!(totals, [806764, 52872, 522403]);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_legacy_models() {
+    let assets = assets();
+    for (slot, limit, expected) in [
+        (77, 38, [33, 5005]),
+        (78, 112, [49, 2979]),
+        (79, 44, [42, 4564]),
+    ] {
+        let mut counts = [0; 2];
+        for id in 0..limit {
+            let found = if slot == 77 {
+                assets.weapon_skin(id)
+            } else {
+                assets.legacy_skin(slot, id)
+            };
+            let Some(skin) = found.unwrap_or_else(|e| panic!("slot {slot} model {id} {e}")) else {
+                continue;
+            };
+            counts[0] += 1;
+            let mut triangles = 0;
+            draw_weapon(
+                &skin,
+                Mat4::from_translation(Vec3::Y * 100.),
+                |material, tri| {
+                    check(&skin, material, tri);
+                    assert!(material.cull);
+                    triangles += 1;
+                },
+            );
+            assert!(triangles > 0);
+            counts[1] += triangles;
+        }
+        assert_eq!(counts, expected);
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_ayame_pose() {
+    let assets = assets();
+    let def = assets.player(Hero::Ayame).unwrap();
+    let skin = assets.skin(def.model).unwrap().unwrap();
+    let run = def.motions[1].unwrap();
+    let bank = assets.motions(run.resource).unwrap().unwrap();
+    let clip = bank.clip(run.id).unwrap();
+    let rig = assets.rigs(def.model).unwrap()[0].take().unwrap();
+    let mut model = Model::new(&rig);
+    model.select(clip, Vec3::ZERO, Vec3::ZERO, 0);
+    for _ in 0..3 {
+        model.tick(clip, false);
+        model.finish_pose(true);
+    }
+    let mut count = 0;
+    let mut low = Vec3::splat(f32::MAX);
+    let mut high = Vec3::splat(f32::MIN);
+    let mut sample = |material, tri: [Vertex; 3]| {
+        check(&skin, material, tri);
+        count += 1;
+        for v in tri {
+            low = low.min(v.position);
+            high = high.max(v.position);
+        }
+    };
+    draw(&skin, &model, Vec3::Z * 300., 450., &mut sample);
+    assert_eq!(count, 2929 + 276 + 330 + 437 + 437 + 414);
+    assert!(high.y - low.y > 80. && high.y - low.y < 200.);
+    model.parts |= 0x80;
+    let mut with_weapon = 0;
+    draw(&skin, &model, Vec3::Z * 300., 450., |_, _| with_weapon += 1);
+    assert_eq!(with_weapon, count + 123);
+}

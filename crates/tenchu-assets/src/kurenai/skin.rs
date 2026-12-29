@@ -1,5 +1,77 @@
-//! TgMD character model directory.
-use crate::{Result, slice};
+//! TgMD skinned characters and TgKP objects. Geometry stays in bind space.
+use super::Assets;
+use crate::{Result, pixels::Image, slice};
+
+mod character;
+mod legacy;
+mod packets;
+mod textures;
+
+pub use character::{Attachment, Character, Level};
+
+pub struct Skin {
+    pub resource: u16,
+    /// All texture slots for palette 0, then all for palette 1 and 2 if present.
+    pub textures: Vec<Image>,
+    pub texture_slots: usize,
+    pub geometry: Geometry,
+}
+
+pub enum Geometry {
+    Character(Box<Character>),
+    Object { index: u16, mesh: Mesh },
+}
+
+pub type Mesh = Vec<Batch>;
+
+pub struct Batch {
+    pub points: Vec<Point>,
+    pub corners: Vec<Corner>,
+    pub texture: usize,
+    pub primitive: u16,
+}
+
+impl Batch {
+    fn triangles(&self) -> usize {
+        if self.primitive & 7 == 3 {
+            self.corners.len() / 3
+        } else {
+            self.corners
+                .iter()
+                .skip(2)
+                .filter(|corner| !corner.skip)
+                .count()
+        }
+    }
+}
+
+fn check_triangles(mesh: Mesh, expected: u32) -> Result<Mesh> {
+    if mesh.iter().map(Batch::triangles).sum::<usize>() != expected as usize {
+        return Err("Kurenai model triangle count mismatch".into());
+    }
+    Ok(mesh)
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Point {
+    pub position: [f32; 3],
+    pub normal: [f32; 3],
+    pub bones: [u8; 2],
+    pub weights: [i16; 2],
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Corner {
+    pub uv: [f32; 2],
+    pub index: u8,
+    /// The GS still advances the strip for a suppressed vertex.
+    pub skip: bool,
+}
+
+fn at(data: &[u8], offset: u32) -> Result<&[u8]> {
+    data.get(offset as usize..)
+        .ok_or_else(|| format!("Kurenai model offset {offset:#x} outside file"))
+}
 
 pub(super) fn initial_parts(file: &[u8]) -> Result<u32> {
     let bytes = slice(file, 0, 400)?;

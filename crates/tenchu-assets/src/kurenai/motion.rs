@@ -33,7 +33,7 @@ pub struct Bank {
 }
 
 impl<S: ReadAt> Assets<S> {
-    fn character_file(&self, slot: u16, field: usize) -> Result<Option<Vec<u8>>> {
+    pub(super) fn character_file(&self, slot: u16, field: usize) -> Result<Option<Vec<u8>>> {
         if slot >= SLOTS {
             return Err(format!("Invalid Kurenai character slot {slot}"));
         }

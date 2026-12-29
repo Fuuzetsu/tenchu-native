@@ -1,5 +1,24 @@
 # Source provenance
 
+## Kurenai skinned meshes and legacy models (2026-12-29)
+
+Ported tenchu-kurenai-decomp 8ba3a03 src/model/{file_mapping,data_mapping,
+texture_mapping,legacy_mapping,legacy_draw,skin_draw,skin_request,
+skin_visibility_parameters,skin_lod,vu1_program,vu1_matrix_initialize,
+attachment_matrices,attachment_packet,skin_pass_packets}.c, src/texture/
+{alpha,tex0_palette,upload_auto}.c, src/character/weapon_modelled.c and
+src/vu/{skin,legacy}.vsm. Read the Japanese ARC/CHARA.BIN directly. Reuse
+the existing RFD K2Tx decoder for each mapped CLUT. Slot 61's third
+palette reads into adjacent file data. Six weighted batches upload an
+extra unused pair. Preserve both weights for positions, including the
+twelve nonunit sums, and use the first bone alone for normals.
+
+The draw interface exports source-world geometry, normals, UVs and
+material state. Legacy objects take the owning task's matrix. At this
+point the shape packets use target zero and the attached skeletons use
+their initialized local transforms. Shape clocks, cloth, attachment
+dynamics, the weapon highlight and the host lighting pass are separate.
+
 ## Kurenai scenery and stage textures (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/stage/{display,background_display,

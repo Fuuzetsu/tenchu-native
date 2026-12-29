@@ -722,3 +722,7 @@ mod cutscene_tests;
 #[cfg(test)]
 #[path = "kurenai/scenery_tests.rs"]
 mod scenery_tests;
+
+#[cfg(test)]
+#[path = "kurenai/skin_tests.rs"]
+mod skin_tests;

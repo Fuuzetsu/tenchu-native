@@ -10,6 +10,7 @@ impl Player {
         if self.actor.control_type == 0 {
             m.hit_events.push(HitEvent::Communication {
                 sender: self.actor.id,
+                target: None,
                 kind,
                 frames,
             });

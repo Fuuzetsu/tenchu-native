@@ -47,6 +47,7 @@ impl Enemy {
             if !upper {
                 m.hit_events.push(HitEvent::Communication {
                     sender: a.actor.id,
+                    target: None,
                     kind: 1,
                     frames: 30,
                 });

@@ -34,6 +34,7 @@ pub struct Master {
     pub communication: u8,
     pub communication_frames: i16,
     pub communication_sender: Option<usize>,
+    communication_target: Option<usize>,
     pub noise_disabled: [bool; 4],
     pub noises: [Noise; 4],
     write: usize,
@@ -119,16 +120,30 @@ impl Mission {
                 }
                 HitEvent::Communication {
                     sender,
+                    target,
                     kind,
                     frames,
                 } => {
                     master.communication_sender = Some(sender);
+                    master.communication_target = target;
                     master.communication = kind;
                     master.communication_frames = frames;
                 }
                 _ => (),
             }
         }
+    }
+
+    // A warning lasts twenty fields. The archer and his ally may
+    // pursue different heroes, or change targets while it is active.
+    pub(crate) fn bowgun_warning_position(&self) -> Option<Vec3> {
+        let id = self.master.communication_target?;
+        self.combat
+            .players
+            .iter()
+            .flatten()
+            .find(|p| p.id == id)
+            .map(|p| p.stage_position)
     }
 
     pub(super) fn timing(&self, data: &Resources) -> Result<Timing> {
@@ -253,6 +268,7 @@ impl Roster {
             master.communication_frames -= 1;
             if master.communication_frames == 0 {
                 master.communication = 0;
+                master.communication_target = None;
             }
         }
         let cut = m.game.cutscene_status & 4 != 0;

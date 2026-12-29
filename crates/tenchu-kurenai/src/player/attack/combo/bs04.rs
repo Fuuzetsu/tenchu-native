@@ -15,10 +15,13 @@ impl Player {
         let held = match m.master.communication {
             3 | 6 => {
                 c.communication_move = 1;
-                let Some(target) = m.combat.players[0] else {
+                let Some(target) = m
+                    .bowgun_warning_position()
+                    .or_else(|| m.combat.players[0].as_ref().map(|p| p.stage_position))
+                else {
                     return;
                 };
-                let d = c.stage_position - target.stage_position;
+                let d = c.stage_position - target;
                 if d.x * d.x + d.z * d.z >= 62500. {
                     return;
                 }
@@ -108,12 +111,14 @@ impl Player {
                         if i == 0 || i == 6 {
                             m.hit_events.push(HitEvent::Communication {
                                 sender: self.actor.id,
+                                target: None,
                                 kind: 11,
                                 frames: 40,
                             });
                         } else if m.random.integer(100, timer()) < if i == 1 { 70 } else { 100 } {
                             m.hit_events.push(HitEvent::Communication {
                                 sender: self.actor.id,
+                                target: None,
                                 kind: 12,
                                 frames: 10,
                             });

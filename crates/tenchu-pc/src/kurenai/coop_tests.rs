@@ -1348,7 +1348,7 @@ fn kurenai_disc_coop_overhead_bolts() {
             Some(selected)
         );
         assert!(w.mission.hit_events.iter().any(|e| matches!(
-            e, HitEvent::Communication {sender, kind: 6, frames: 20} if *sender == id
+            e, HitEvent::Communication {sender, target, kind: 6, frames: 20} if *sender == id && *target == Some(selected)
         )));
         let hero = [&w.player, &w.partner.as_ref().unwrap().player][selected];
         let (s, c) = sin_cos(hero.model.rotation.y);
@@ -1364,7 +1364,16 @@ fn kurenai_disc_coop_overhead_bolts() {
                 .collect::<Vec<_>>()
         };
         assert_eq!(bolts(&w), [center]);
-        // Once the ascent ends the four new bolts share the same centre.
+        // The other boss starts a combo near P1. He should step out
+        // only if the warning places the volley near him, even after
+        // the archer switches targets.
+        let position = w.player.actor.stage_position + Vec3::Z * 185.;
+        let ally = w.spawn_actor(0, position, 0, &mut || 7).unwrap() - 0x100;
+        let c = &mut w.roster.get_mut(ally).unwrap().unit.actor;
+        c.flags |= 0x80008000;
+        c.target = Some(0);
+        c.behavior_state = 17;
+        c.change_action(0x33);
         w.roster.get_mut(id - 0x100).unwrap().unit.actor.target = Some(1 - selected);
         for (i, axis) in [Vec3::Z, Vec3::NEG_Z, Vec3::X, Vec3::NEG_X]
             .into_iter()
@@ -1373,6 +1382,11 @@ fn kurenai_disc_coop_overhead_bolts() {
             step(&mut w, &idle);
             assert_eq!(bolts(&w)[i + 1], center + axis * 60.);
         }
+        for _ in 90..=107 {
+            step(&mut w, &idle);
+        }
+        let ally = &w.roster.get(ally).unwrap().unit.actor;
+        assert_eq!(ally.action, if selected == 0 { 0x3e } else { 0x33 });
     }
 }
 

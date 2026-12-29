@@ -107,7 +107,11 @@ impl Enemy {
             }
             3 | 6
                 if c.definition == 6
-                    && horizontal(c.stage_position - player.actor.stage_position) < 62500. =>
+                    && horizontal(
+                        c.stage_position
+                            - m.bowgun_warning_position()
+                                .unwrap_or(player.actor.stage_position),
+                    ) < 62500. =>
             {
                 self.state.buttons = 0x1088;
                 self.unit.actor.communication_move = 1;

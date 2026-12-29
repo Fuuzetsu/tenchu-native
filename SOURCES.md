@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai co-op bowgun warnings (2026-12-30)
+
+In tenchu-kurenai-decomp 8ba3a03 src/item/bowgun.c sends message 6 at
+the top of the bowgun volley. The tactical decision in src/character/
+enemy_communication.c and the combo cancel in bs04_bowgun.c test
+the current glbPlayer position against the same 250-unit horizontal
+radius. The co-op message preserves that hero's identity for 20 fields,
+independent of subsequent AI target selection. In episode 13 the second
+boss was aborting motion 84 even when the five bolts were centred on
+the other hero over 450 units away.
+
 ## Kurenai clash recovery (2026-12-30)
 
 The supplied 8ba3a030 `src/character/enemy_clash_player.c` reads the

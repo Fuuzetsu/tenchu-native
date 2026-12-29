@@ -77,19 +77,22 @@ impl Item {
                 self.body.velocity = Vec3::Y * 20.;
                 // BowGunComesDown reads the current player after the ascent.
                 // In co-op this is the hero the shooter is pursuing now.
-                let (position, yaw) = ctx.combat.players[1]
-                    .as_ref()
-                    .filter(|p| ctx.owner.actor.target == Some(p.id))
-                    .and_then(|p| {
-                        let pose = ctx.combat.poses.get(&p.id)?;
-                        Some((p.stage_position, pose.object_yaw))
-                    })
-                    .unwrap_or(ctx.primary);
+                let (position, yaw, target) = if let Some(p) = &ctx.combat.players[1]
+                    && ctx.owner.actor.target == Some(p.id)
+                    && let Some(pose) = ctx.combat.poses.get(&p.id)
+                {
+                    (p.stage_position, pose.object_yaw, Some(p.id))
+                } else {
+                    let (position, yaw) = ctx.primary;
+                    let target = ctx.combat.players[0].as_ref().map(|p| p.id);
+                    (position, yaw, target)
+                };
                 self.body.position = position + straight(yaw, 20.);
                 self.body.position.y -= 900.;
                 self.child_index = 0;
                 ctx.events.push(HitEvent::Communication {
                     sender: ctx.owner.actor.id,
+                    target,
                     kind: 6,
                     frames: 20,
                 });

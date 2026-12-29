@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op the second boss now sidesteps an incoming bowgun
+  volley based on the hero it threatens, even if the bosses switch targets.
+
 - In Kurenai’s custom audio editor, **Show shared weather** makes rain,
   wind and thunder available for replacement across games. Kurenai-only
   exports keep these shared sounds separate.

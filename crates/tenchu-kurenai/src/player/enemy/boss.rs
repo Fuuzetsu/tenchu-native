@@ -88,6 +88,7 @@ impl Actor {
             1 => {
                 m.hit_events.push(HitEvent::Communication {
                     sender: self.actor.id,
+                    target: None,
                     kind: 11,
                     frames: 120,
                 });
@@ -138,6 +139,7 @@ impl Actor {
                     }
                     m.hit_events.push(HitEvent::Communication {
                         sender: self.actor.id,
+                        target: None,
                         kind: 14,
                         frames: 10,
                     });

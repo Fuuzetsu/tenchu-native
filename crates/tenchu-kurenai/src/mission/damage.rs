@@ -185,6 +185,7 @@ pub enum HitEvent {
     EnemyMotion(usize, i32),
     Communication {
         sender: usize,
+        target: Option<usize>,
         kind: u8,
         frames: i16,
     },

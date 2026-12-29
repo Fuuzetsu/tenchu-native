@@ -1,16 +1,10 @@
 use super::{Options, Page, State, button_for};
+use crate::menu::alpha;
 use crate::save::Save;
 use tenchu_assets::kurenai::{
     menu::{Art, Definition},
     ui::{Blend, Quad, SOLID},
 };
-
-fn alpha(mut q: Quad, a: u8) -> Quad {
-    for color in &mut q.color {
-        color[3] = a;
-    }
-    q
-}
 
 fn offset(mut q: Quad, x: f32) -> Quad {
     for v in &mut q.xy {

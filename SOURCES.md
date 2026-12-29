@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai optional mode selectors (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/{boss_practice,survival}/
+menu{,_draw,_numbers,_mist}.c, src/scene/{menu_loaders,
+menu_texture_tables}.c, src/game/menu.c, src/graphics/{sprite_texture,
+sprite_offset}.c and src/process/title.c. Load the Japanese EXTRA.BIN
+pages and SLPS-25384 sprite tables for costumes, opponents, labels and
+records. Reopen at the retained player, level and opponent while
+preserving the survival selector's difficulty reset, unlock checks,
+blink order, input priority and two distinct stamp distances.
+
 ## Kurenai item models (2026-12-29)
 
 The item submissions follow tenchu-kurenai-decomp 8ba3a03

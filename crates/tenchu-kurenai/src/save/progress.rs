@@ -190,7 +190,7 @@ impl Progress {
             .fold(0, i32::wrapping_add)
     }
 
-    pub fn extras(&mut self) -> Extras {
+    pub fn check_survival(&mut self) -> bool {
         let survival = self.story_cleared(1);
         if survival {
             for stage in &mut self.survival[1..] {
@@ -203,6 +203,11 @@ impl Progress {
             }
         }
 
+        survival
+    }
+
+    pub fn extras(&mut self) -> Extras {
+        let survival = self.check_survival();
         let cleared = self.story_cleared(0);
         if cleared {
             for c in &mut self.characters {

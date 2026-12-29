@@ -1,3 +1,4 @@
+use super::fixed;
 use super::{Art, Blend, Hero, ItemSelect, Projection, Quad, tint};
 use crate::{
     math::sin_cos,
@@ -114,15 +115,11 @@ fn cursor(page: usize, s: ItemSprite, art: &Art, hero: Hero, frame: &ItemFrame) 
             1792. + (dx * cos - dy * sin) + x,
             1936. + (dx * sin + dy * cos) / 2. + y,
         ]
-        .map(fixed4);
+        .map(fixed);
         p[0] -= 1792.;
         p[1] -= 1936.;
     }
     quad
-}
-
-fn fixed4(n: f32) -> f32 {
-    (n * 16.).trunc() / 16.
 }
 
 fn title(out: &mut Vec<Quad>, art: &Art, menu: &ItemSelect, frame: &ItemFrame) {
@@ -197,10 +194,10 @@ fn stock(out: &mut Vec<Quad>, art: &Art, menu: &ItemSelect) {
             out.push(Quad::rect(
                 art.page(3),
                 [
-                    fixed4(a.x) - 1792.,
-                    fixed4(a.y) - 1936.,
-                    fixed4(b.x) - 1792.,
-                    fixed4(b.y) - 1936.,
+                    fixed(a.x) - 1792.,
+                    fixed(a.y) - 1936.,
+                    fixed(b.x) - 1792.,
+                    fixed(b.y) - 1936.,
                 ],
                 [u, 209.5, u + 18., 227.5],
                 [128; 4],
@@ -232,7 +229,7 @@ pub(super) fn draw(out: &mut Vec<Quad>, art: &Art, menu: &ItemSelect) {
         } else {
             [1792. - dx, 1936. - dy, 2304. + dx, 2160. + dy]
         }
-        .map(fixed4);
+        .map(fixed);
         out.push(fullscreen(
             8,
             [l - 1792., t - 1936., r - 1792., b - 1936.],
@@ -245,7 +242,7 @@ pub(super) fn draw(out: &mut Vec<Quad>, art: &Art, menu: &ItemSelect) {
         let v = f32::from(s.v) + 0.5;
         out.push(Quad::rect(
             art.page(12),
-            [x, 0., x + fixed4(31. * s.scale), fixed4(255. * s.scale)],
+            [x, 0., x + fixed(31. * s.scale), fixed(255. * s.scale)],
             [u, v, u + 31., v + 511.],
             tint(s.alpha.into()),
             Blend::Alpha,

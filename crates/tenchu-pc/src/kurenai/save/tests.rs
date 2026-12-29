@@ -1011,3 +1011,123 @@ fn kurenai_disc_rounds_in_the_running_world() {
         assert_eq!(tenths, if episode == 21 { 1 } else { start - 1 });
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_round_selector_records_locks_and_reentry() {
+    use tenchu_assets::kurenai::{menu::Screen, player::Hero};
+    use tenchu_kurenai::{
+        input::{CIRCLE, CROSS, LEFT, Port, R1, RIGHT},
+        menu::{Action, Event, Menu, Tick},
+        mission::GameMode,
+        random::Random,
+    };
+    let assets = disc();
+    let tables = assets.save_tables().unwrap();
+    let mut save = Save::default();
+    save.game.characters[1].selected_costume = 3;
+    save.game.bosses[10].status = 0;
+    save.game.bosses[10].times[1][2][0] = 3600 + 3 * 60 + 12;
+    save.game.survival[0].status = 0;
+    save.game.survival[0].scores[1][0] = 654321;
+    for mut menu in [Menu::practice(), Menu::survival()] {
+        let practice = menu.screen() == Screen::Practice;
+        let art = assets.menu_art(menu.screen()).unwrap();
+        let mut rng = Random::default();
+        let mut tick = |menu: &mut Menu, buttons| {
+            let mut port = Port::default();
+            port.digital.pressed = buttons;
+            port.menu_repeat = buttons;
+            let mut events = Vec::new();
+            let action = menu
+                .tick(&mut Tick {
+                    save: &mut save,
+                    tables: &tables,
+                    art: &art,
+                    port: &port,
+                    flags: &mut 0,
+                    random: &mut rng,
+                    timer: &mut || 0,
+                    events: &mut events,
+                })
+                .unwrap();
+            let quads = menu.draw(&save, &art);
+            assert!(quads.iter().all(|q| q.page < art.pages.len()));
+            (action, events, quads)
+        };
+        let (_, events, quads) = tick(&mut menu, RIGHT | R1);
+        assert_eq!(
+            events[0],
+            Event::Music {
+                id: 8,
+                repeat: true
+            }
+        );
+        assert_eq!(menu.request.hero, Hero::Rin);
+        let opponent = if practice { 9 } else { 5 };
+        assert_eq!(quads[opponent].color[0], [0, 0, 0, 64]);
+        assert!(
+            quads
+                .iter()
+                .any(|q| q.page == art.extra(if practice { 6 } else { 7 }))
+        );
+        tick(&mut menu, CIRCLE);
+        let (_, events, quads) = tick(&mut menu, CIRCLE);
+        assert_eq!(events, [Event::Sound(24, 2)]);
+        assert_eq!(quads[opponent].color[0], [0, 0, 0, 128]);
+        let (_, _, quads) = tick(&mut menu, LEFT);
+        assert_eq!(quads[opponent].color[0], [128; 4]);
+        if practice {
+            assert_eq!(menu.request.episode, 31);
+            assert_eq!(menu.request.difficulty, 2);
+            let numbers: Vec<_> = quads
+                .iter()
+                .filter(|q| {
+                    q.xy[0][1] == 96. && q.uv[0][1] == 276.5 && q.xy[1][0] - q.xy[0][0] == 8.
+                })
+                .map(|q| q.uv[0][0])
+                .collect();
+            assert_eq!(numbers, [128.5, 136.5, 208.5, 128.5, 152.5, 216.5, 144.5]);
+        } else {
+            assert_eq!(menu.request.episode, 33);
+            assert_eq!(menu.request.difficulty, 1);
+            let numbers: Vec<_> = quads
+                .iter()
+                .filter(|q| {
+                    q.xy[0][1] == 78. && q.uv[0][1] == 204.5 && q.xy[1][0] - q.xy[0][0] == 8.
+                })
+                .map(|q| q.uv[0][0])
+                .collect();
+            assert_eq!(numbers, [184.5, 176.5, 168.5, 160.5, 152.5, 144.5]);
+        }
+        let (_, events, _) = tick(&mut menu, CIRCLE);
+        assert_eq!(events, [Event::Sound(22, 2), Event::StopMusic]);
+        for _ in 0..76 {
+            assert!(tick(&mut menu, 0).0.is_none());
+        }
+        let (Some(Action::Play(request, loadout)), _, _) = tick(&mut menu, 0) else {
+            panic!()
+        };
+        assert_eq!(
+            request.mode,
+            if practice {
+                GameMode::BossPractice
+            } else {
+                GameMode::Survival
+            }
+        );
+        assert_eq!(request.hero, loadout.hero);
+        let mut menu = Menu::round(request);
+        assert_eq!(menu.request, request);
+        tick(&mut menu, CROSS);
+        let mut action = None;
+        for _ in 0..24 {
+            action = tick(&mut menu, 0).0;
+            if menu.screen() == Screen::Title {
+                break;
+            }
+        }
+        assert_eq!(menu.screen(), Screen::Title);
+        assert_eq!(matches!(action, Some(Action::Gallery)), !practice);
+    }
+}

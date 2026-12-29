@@ -1,4 +1,5 @@
-use super::{GameMode, Missions, PI, Request, pulse, stage};
+use super::{GameMode, Missions, PI, Request, stage};
+use crate::menu::{alpha, fixed, moved, pulse};
 use crate::{
     math::sin_cos,
     save::{Save, first_episode},
@@ -7,25 +8,6 @@ use tenchu_assets::kurenai::{
     menu::{Art, Definition},
     ui::{Blend, Quad},
 };
-
-fn moved(mut q: Quad, x: f32, y: f32) -> Quad {
-    for v in &mut q.xy {
-        v[0] += x;
-        v[1] += y;
-    }
-    q
-}
-
-fn alpha(mut q: Quad, a: u8) -> Quad {
-    for c in &mut q.color {
-        c[3] = a;
-    }
-    q
-}
-
-fn fixed(v: f32) -> f32 {
-    (v * 16.).trunc() / 16.
-}
 
 fn extra(s: Definition, art: &Art, index: usize) -> Quad {
     s.uploaded(art.extra(index), s.x, s.y)

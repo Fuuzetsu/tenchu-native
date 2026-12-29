@@ -19,6 +19,8 @@ pub enum Screen {
     Players,
     Missions,
     Items,
+    Practice,
+    Survival,
     PracticeResult,
     SurvivalResult,
     Results { hero: Hero, rank: u8, costume: u8 },
@@ -50,6 +52,7 @@ pub struct Art {
     pub items: Box<ItemGraphics>,
     pub results: Box<ResultGraphics>,
     pub round: Option<Box<RoundGraphics>>,
+    pub selector: Vec<Sprite>,
     pub missions: Box<MissionGraphics>,
     pub title: [Sprite; 13],
     pub glyphs: [Sprite; 5],
@@ -129,6 +132,7 @@ impl<S: ReadAt> Assets<S> {
             items: Box::new(self.item_graphics()?),
             results: Box::new(self.result_graphics()?),
             round: None,
+            selector: Vec::new(),
             missions: Box::new(self.mission_graphics()?),
             title: self.menu_sprites(0x2c35d0)?,
             glyphs: self.menu_sprites(0x2c36b0)?,
@@ -145,6 +149,19 @@ impl<S: ReadAt> Assets<S> {
                 art.players = Some(Box::new(self.player_graphics()?));
                 art.read(self, GRAPHICS, 0x2b6db0)?;
                 art.read(self, "ARC/PLSEL.BIN", 0x2b6df0)?;
+            }
+            Screen::Practice | Screen::Survival => {
+                let (textures, records, count) = if screen == Screen::Practice {
+                    (0x2b84d0, 0x3d3ae0, 66)
+                } else {
+                    (0x2b8010, 0x37f110, 40)
+                };
+                art.read(self, "ARC/EXTRA.BIN", textures)?;
+                art.selector = self
+                    .table(records, count * 12)?
+                    .chunks_exact(12)
+                    .map(Sprite::decode)
+                    .collect::<Result<_>>()?;
             }
             Screen::PracticeResult | Screen::SurvivalResult => {
                 let practice = screen == Screen::PracticeResult;

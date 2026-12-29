@@ -4,6 +4,7 @@ mod items;
 mod missions;
 mod options;
 mod players;
+mod round;
 mod title;
 use crate::{
     game::Fade,
@@ -17,6 +18,7 @@ use crate::{
 use missions::Missions;
 use options::{Options, Outcome};
 use players::Players;
+use round::RoundSelector;
 use tenchu_assets::Result;
 use tenchu_assets::kurenai::{
     menu::{Art, Screen, Sprite},
@@ -57,6 +59,29 @@ impl Tick<'_> {
     fn integer(&mut self, n: i32) -> i32 {
         self.random.integer(n, (self.timer)())
     }
+}
+
+fn moved(mut q: Quad, x: f32, y: f32) -> Quad {
+    for v in &mut q.xy {
+        v[0] += x;
+        v[1] += y;
+    }
+    q
+}
+
+fn alpha(mut q: Quad, a: u8) -> Quad {
+    for c in &mut q.color {
+        c[3] = a;
+    }
+    q
+}
+
+fn fixed(v: f32) -> f32 {
+    (v * 16.).trunc() / 16.
+}
+
+fn pulse(phase: f32) -> u8 {
+    (128. * phase.sin()).abs() as u8
 }
 
 fn tint(alpha: f32) -> [u8; 4] {
@@ -115,6 +140,7 @@ enum State {
     Players(Players),
     Missions(Missions),
     Items(Box<ItemSelect>),
+    Round(RoundSelector),
 }
 
 pub struct Menu {
@@ -151,6 +177,36 @@ impl Menu {
         }
     }
 
+    pub fn practice() -> Self {
+        Self::round(Request {
+            mode: GameMode::BossPractice,
+            episode: 21,
+            hero: Hero::Ayame,
+            ..Default::default()
+        })
+    }
+
+    pub fn survival() -> Self {
+        Self::round(Request {
+            mode: GameMode::Survival,
+            episode: 34,
+            hero: Hero::Ayame,
+            ..Default::default()
+        })
+    }
+
+    /// Reopen the selector at the retained episode and hero after RoundChoice::Selector.
+    pub fn round(mut request: Request) -> Self {
+        request.layout = 0;
+        if request.mode == GameMode::Survival {
+            request.difficulty = 1;
+        }
+        Self {
+            request,
+            state: State::Round(RoundSelector::new(request.hero)),
+        }
+    }
+
     pub fn screen(&self) -> Screen {
         match self.state {
             State::Title(_) => Screen::Title,
@@ -158,6 +214,8 @@ impl Menu {
             State::Options(..) => Screen::Options,
             State::Missions(_) => Screen::Missions,
             State::Items(_) => Screen::Items,
+            State::Round(_) if self.request.mode == GameMode::BossPractice => Screen::Practice,
+            State::Round(_) => Screen::Survival,
         }
     }
 
@@ -168,6 +226,7 @@ impl Menu {
             State::Options(page, _) => &page.fade,
             State::Missions(page) => &page.fade,
             State::Items(page) => &page.fade,
+            State::Round(page) => &page.fade,
         }
     }
 
@@ -187,6 +246,7 @@ impl Menu {
                 State::Options(page, _) => page.draw(&mut out, save, art),
                 State::Missions(page) => page.draw(&mut out, &self.request, save, art),
                 State::Items(page) => items::draw(&mut out, art, page),
+                State::Round(page) => page.draw(&mut out, &self.request, save, art),
             }
         }
         out
@@ -282,6 +342,21 @@ impl Menu {
                             tick.save.game.narration(self.request.episode);
                             return Ok(Some(Action::Narration(self.request.episode)));
                         }
+                    }
+                }
+            }
+            State::Round(page) => {
+                if let Some(confirmed) = page.tick(&mut self.request, tick)? {
+                    if confirmed {
+                        return Ok(Some(Action::Play(
+                            self.request,
+                            Box::new(tick.save.loadout(self.request.hero)),
+                        )));
+                    }
+                    let gallery = self.request.mode == GameMode::Survival;
+                    *self = Self::title(true);
+                    if gallery {
+                        return Ok(Some(Action::Gallery));
                     }
                 }
             }

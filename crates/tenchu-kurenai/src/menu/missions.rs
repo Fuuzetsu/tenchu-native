@@ -60,10 +60,6 @@ fn stage(episode: u8) -> usize {
 fn sound(tick: &mut Tick, id: u16) {
     tick.events.push(Event::Sound(id, 1));
 }
-fn pulse(phase: f32) -> u8 {
-    (128. * phase.sin()).abs() as u8
-}
-
 impl Missions {
     fn init(&mut self, request: &mut Request, tick: &mut Tick) {
         if request.mode == GameMode::Story {

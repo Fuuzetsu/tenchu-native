@@ -335,19 +335,14 @@ impl Session {
             }
             self.record_state();
             let mut motors = [[0; 2]; 4];
-            for (dst, port) in motors.iter_mut().zip(&self.pads.ports) {
-                let [small, large] = port.vibration.motors;
-                *dst = [
-                    u16::from(large) * 257,
-                    if small == 0 { 0 } else { u16::MAX },
-                ];
+            let mut gains = [0.; 4];
+            if self.settings.frontend.rumble && !step {
+                for (i, port) in self.pads.ports.iter().enumerate() {
+                    (motors[i], gains[i]) =
+                        self.settings.vibration.kurenai_feedback(port.vibration);
+                }
             }
-            let intensity = if self.settings.frontend.rumble && !step {
-                f32::from(self.settings.vibration.intensity) / 100.
-            } else {
-                0.
-            };
-            self.controls.xbox_feedback(motors, [intensity; 4]);
+            self.controls.xbox_feedback(motors, gains);
             if !silent && let Some(pcm) = &self.audio {
                 pcm.write(&samples.map(|frame| frame.map(|s| f32::from(s) / 32768.)));
             }

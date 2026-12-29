@@ -772,22 +772,22 @@ impl Runtime {
         if self == Self::Kurenai {
             return match item {
                 MenuButtons | Fps | Focus | MenuPause | Fullscreen | Vsync | Hud | Volume
-                | Vibration | VibrationIntensity | Pause | Step | Speed | CutsceneSpeed
-                | Screenshot | PhotoMode | FreeCamera | FlightSpeed | Fov | FocusPlayer
-                | FocusActor | Actor | FollowActor | FollowDistance | Overhead | SaveCamera
-                | RecenterOrbit | MouseSensitivity | StickSensitivity | StickDeadzone
-                | InvertCameraY | RestoreCamera | Preset | Retro | HideCinematicBars | Fog
-                | FogDistance | Textures | Exposure | Shading | Hitboxes | Collision
-                | CollisionOnly | Events | Labels | Patrols | Trail | SoundTriggers | Sight
-                | SightStance | Xray | InspectActor | Shadows | StateSlot | SaveState
-                | Target(0..=2) | PlayerPosition | CameraPosition | ActorPosition | SnapFloor
-                | Teleport | MoveActor | KillActor | RemoveActor | PickTeleport
-                | PickActorPosition | ClickKill | ClickTeleport | LoadState | RewindHistory
-                | RewindSpeed | Randomizer | Rewind | KurenaiPlayer | KurenaiWidescreen
-                | KurenaiAllAreas | KurenaiHudSize | SharpText | KurenaiHealth | KurenaiSkills
-                | GodMode | Stealth | Armor | GiveItems | ClearItems | Inventory(_)
-                | RememberExperiment | RememberItems | ReduceItemCounts | SightDistance
-                | KeepEnemiesActive => None,
+                | Vibration | VibrationIntensity | KurenaiVibration(_) | Pause | Step | Speed
+                | CutsceneSpeed | Screenshot | PhotoMode | FreeCamera | FlightSpeed | Fov
+                | FocusPlayer | FocusActor | Actor | FollowActor | FollowDistance | Overhead
+                | SaveCamera | RecenterOrbit | MouseSensitivity | StickSensitivity
+                | StickDeadzone | InvertCameraY | RestoreCamera | Preset | Retro
+                | HideCinematicBars | Fog | FogDistance | Textures | Exposure | Shading
+                | Hitboxes | Collision | CollisionOnly | Events | Labels | Patrols | Trail
+                | SoundTriggers | Sight | SightStance | Xray | InspectActor | Shadows
+                | StateSlot | SaveState | Target(0..=2) | PlayerPosition | CameraPosition
+                | ActorPosition | SnapFloor | Teleport | MoveActor | KillActor | RemoveActor
+                | PickTeleport | PickActorPosition | ClickKill | ClickTeleport | LoadState
+                | RewindHistory | RewindSpeed | Randomizer | Rewind | KurenaiPlayer
+                | KurenaiWidescreen | KurenaiAllAreas | KurenaiHudSize | SharpText
+                | KurenaiHealth | KurenaiSkills | GodMode | Stealth | Armor | GiveItems
+                | ClearItems | Inventory(_) | RememberExperiment | RememberItems
+                | ReduceItemCounts | SightDistance | KeepEnemiesActive => None,
                 _ => Some("This setting is unavailable in Kurenai."),
             };
         }
@@ -800,6 +800,10 @@ impl Runtime {
                 | KurenaiHudSize
                 | KurenaiAllAreas
         ) {
+            return Some("Only available in Kurenai.");
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if matches!(item, KurenaiVibration(_)) {
             return Some("Only available in Kurenai.");
         }
         #[cfg(not(target_arch = "wasm32"))]

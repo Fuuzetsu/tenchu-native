@@ -346,7 +346,7 @@ impl Player {
                             kind: 2,
                             difficulty: 4,
                         });
-                        self.vibrate(mission, 1, 100, 30);
+                        self.vibrate(mission, crate::input::Pulse::Landing, 1, 100, 30);
                         self.events.push(Event::Noise {
                             distance: 1000,
                             kind: 2,

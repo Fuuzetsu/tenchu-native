@@ -75,6 +75,12 @@ from movement and the D-pad.
 | L2, R2 | Z, C |
 | Start, Select | P, M or Tab |
 
+Open **F1 → Vibration** to adjust the overall strength and ten types
+of feedback. Set a level to 0% to mute that effect or 100% to keep its
+original strength. The overall level applies across games. The ten
+individual levels apply only to Kurenai on this device. The game's
+Options menu must also have vibration turned on.
+
 On a touchscreen, **F1 → General → Touch controls** opens the layout
 editor. Select Automatic or Always to use the overlay for player one.
 The D-pad can select items while you keep moving with the left stick.
@@ -258,6 +264,8 @@ Quick launches, randomizer runs and network rooms skip these writes.
 Each campaign has its own Kurenai save file and five mid-mission state
 slots. Select a slot under **F1 → Simulation**. Loading pauses the game.
 Press F3 to resume. Regular campaign saves and savestates are separate.
+Older Kurenai development states and rewind clips from before
+`kurenai-jp-4` are incompatible. Regular campaign saves still load.
 
 Set a nonzero history length under **F1 → Simulation** before using rewind.
 The timeline lets you seek, review either direction or export a clip.

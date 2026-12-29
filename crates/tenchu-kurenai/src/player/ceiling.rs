@@ -30,7 +30,13 @@ impl Player {
         }
         if self.warning.step == 2 {
             self.warning.remaining = 30;
-            self.vibrate(mission, 0, self.warning.strength, 30);
+            self.vibrate(
+                mission,
+                crate::input::Pulse::Grip,
+                0,
+                self.warning.strength,
+                30,
+            );
             self.warning.strength += 15;
             self.warning.step = 3;
         }
@@ -41,7 +47,13 @@ impl Player {
                 return;
             }
             self.warning.remaining = 30;
-            self.vibrate(mission, 0, self.warning.strength, 30);
+            self.vibrate(
+                mission,
+                crate::input::Pulse::Grip,
+                0,
+                self.warning.strength,
+                30,
+            );
             self.warning.step = 4;
         }
         if self.warning.step == 4 {
@@ -129,7 +141,7 @@ impl Player {
             self.model.hold(true);
             self.actor.action_flags2 |= 0x800000;
             self.actor.step = 20;
-            self.vibrate(mission, 0, 0, 1);
+            self.vibrate(mission, crate::input::Pulse::Grip, 0, 0, 1);
             return Ok(());
         }
         if (2..100).contains(&self.actor.step)

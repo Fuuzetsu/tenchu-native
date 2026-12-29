@@ -18,14 +18,21 @@ const DIRECTIONS: [f32; 8] = [
 const GUARD: [u64; 5] = [1 << 47, 1 << 48, 1 << 21, 1 << 46, 1 << 51];
 
 impl Player {
-    pub(super) fn vibrate(&mut self, m: &mut Mission, small: i16, large: i16, frames: i32) {
+    pub(super) fn vibrate(
+        &mut self,
+        m: &mut Mission,
+        pulse: crate::input::Pulse,
+        small: i16,
+        large: i16,
+        frames: i32,
+    ) {
         self.events.push(Event::Vibration {
             player_only: false,
             small,
             large,
             frames,
         });
-        m.vibrate(small, large, frames);
+        m.vibrate(pulse, small, large, frames);
     }
 
     pub(super) fn sequence(
@@ -238,7 +245,13 @@ impl Player {
                     frames,
                 } => {
                     if !player_only || c.control_type == 0 {
-                        mission.vibrate(small, large, frames);
+                        use crate::input::Pulse;
+                        let pulse = if c.control_type == 0 {
+                            Pulse::PlayerMotion
+                        } else {
+                            Pulse::EnemyMotion
+                        };
+                        mission.vibrate(pulse, small, large, frames);
                     }
                     self.events.push(command.event);
                 }

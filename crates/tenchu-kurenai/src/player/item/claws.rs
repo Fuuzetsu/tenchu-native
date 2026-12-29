@@ -83,7 +83,7 @@ impl Player {
                 self.climb_stamina -= self.item.frames;
                 if self.climb_stamina < 0 || !held {
                     self.item.frames = 8;
-                    self.vibrate(m, 0, 0, 1);
+                    self.vibrate(m, crate::input::Pulse::Grip, 0, 0, 1);
                     self.actor.step = if self.climb_stamina < 0 { 4 } else { 3 };
                 } else {
                     self.climb_warning(m);
@@ -166,7 +166,7 @@ impl Player {
             };
             self.change_motion(data, 0x92, 0)?;
             self.model.hold(true);
-            self.vibrate(m, 0, 0, 1);
+            self.vibrate(m, crate::input::Pulse::Grip, 0, 0, 1);
             self.actor.step = 10;
         }
         Ok(())

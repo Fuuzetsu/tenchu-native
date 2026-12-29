@@ -245,6 +245,8 @@ pub enum Item {
     VibrationAction(RumbleAction),
     #[cfg(not(target_arch = "wasm32"))]
     RfdVibration(tenchu_rfd::Pulse),
+    #[cfg(not(target_arch = "wasm32"))]
+    KurenaiVibration(tenchu_kurenai::input::Pulse),
     Reset,
     Fog,
     FogDistance,
@@ -1041,6 +1043,17 @@ pub fn rows_for(
                         Item::RfdVibration(pulse),
                         label,
                         format!("{}%", s.vibration.xbox_intensity(pulse)),
+                        help,
+                    )
+                }));
+            } else if runtime == super::runtime::Runtime::Kurenai {
+                #[cfg(not(target_arch = "wasm32"))]
+                rows.extend(tenchu_kurenai::input::Pulse::ALL.map(|pulse| {
+                    let (label, help) = super::vibration::kurenai_description(pulse);
+                    (
+                        Item::KurenaiVibration(pulse),
+                        label,
+                        format!("{}%", s.vibration.kurenai_intensity(pulse)),
                         help,
                     )
                 }));

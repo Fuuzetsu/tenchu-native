@@ -743,7 +743,8 @@ impl Campaign {
                 for event in self.events.iter().copied() {
                     // The options preview calls PadActuateSet2 before the flag is stored.
                     if let menu::Event::Vibration(s, l, n) = event {
-                        port.vibration.request(s, l, n);
+                        port.vibration
+                            .request(tenchu_kurenai::input::Pulse::Options, s, l, n);
                     }
                     self.audio
                         .event(&self.assets, event, &mut self.random, timer)?;

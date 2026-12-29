@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai controller feedback controls (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/pad/{vibration,update}.c,
+src/menu/option_config.c, src/character/{sequence_events,offset_life,
+player_ceiling_action,player_fall,item_use_claws,enemy_damage_helpers}.c,
+src/{hud/sensor_control,stage/pitfall}.c and
+src/cutscene/{system_commands,read_stage_sound}.c. Associate each original
+request with the caller and distinguish the player and enemy tasks that
+run sequence events. Keep the source motor values, per-port overwrite
+order and pad-read delay. Only the hardware adapter multiplies the
+latched strength by the two local levels. This also covers the controller
+selected for the local participant in a network room.
+
 ## Kurenai optical camouflage (2026-12-30)
 
 tenchu-kurenai-decomp 8ba3a03 src/model/{skin_draw,skin_pass_packets,

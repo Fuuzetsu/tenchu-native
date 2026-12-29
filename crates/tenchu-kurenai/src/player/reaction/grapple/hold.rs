@@ -73,7 +73,7 @@ impl Player {
                 self.target_motion(data, 169, 0)?;
                 self.damage_params(data, m, (-1, 21, 1, 0), timer)?;
                 if m.combat.players[0].is_some_and(|p| p.id == self.actor.id) {
-                    self.vibrate(m, 0, 100, 18);
+                    self.vibrate(m, crate::input::Pulse::Hit, 0, 100, 18);
                 }
                 self.model.set_slow_frames(4);
                 self.impact_from(m, self.actor.damage.source, false);

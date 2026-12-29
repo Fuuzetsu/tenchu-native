@@ -294,6 +294,10 @@ mod tests {
         for _ in 0..90 {
             tick(&mut s)?;
         }
+        use tenchu_kurenai::input::Pulse;
+        s.pads.ports[1].vibration.request(Pulse::Grip, 0, 50, 30);
+        tick(&mut s)?;
+        s.pads.ports[1].vibration.request(Pulse::Alert, 1, 120, 5);
         s.state_file(&state, true)?;
         let start = bytes(&s)?;
         let pcm = tick(&mut s)?;
@@ -302,7 +306,11 @@ mod tests {
         s.state_file(&state, false)?;
         assert!(s.paused && s.campaign.world().unwrap().partner.is_some());
         assert!(bytes(&s)? == start);
+        let v = s.pads.ports[1].vibration;
+        assert_eq!((v.pulse, v.motors), (Pulse::Grip, [0, 50]));
         assert!(tick(&mut s)? == pcm);
+        let v = s.pads.ports[1].vibration;
+        assert_eq!((v.pulse, v.motors), (Pulse::Alert, [1, 120]));
         assert_eq!(s.pads.ports[1].digital.pressed & L1, 0);
         assert!(bytes(&s)? == next);
 

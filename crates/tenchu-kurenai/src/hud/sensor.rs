@@ -76,6 +76,7 @@ impl Sensor {
             } else {
                 if status == 8 && m.game.stage_read_status & 4 == 0 {
                     m.hit_events.push(HitEvent::Rumble {
+                        pulse: crate::input::Pulse::Alert,
                         port: 0,
                         small: 120,
                         large: 120,

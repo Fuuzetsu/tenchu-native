@@ -124,7 +124,7 @@ impl Item {
             Item::StickDeadzone => (5, 40, 1, 1),
             Item::FollowDistance => (20, 100, 2, 1),
             #[cfg(not(target_arch = "wasm32"))]
-            Item::RfdVibration(_) => (0, 200, 5, 1),
+            Item::RfdVibration(_) | Item::KurenaiVibration(_) => (0, 200, 5, 1),
             Item::VibrationIntensity | Item::VibrationAction(_) => (0, 200, 5, 1),
             Item::MotionStrength => (0, 200, 5, 1),
             Item::MotionResponse | Item::MotionWind => (0, 100, 5, 1),
@@ -363,6 +363,8 @@ impl Item {
             Self::VibrationIntensity => &mut settings.vibration.intensity,
             #[cfg(not(target_arch = "wasm32"))]
             Self::RfdVibration(pulse) => settings.vibration.rfd.entry(pulse).or_insert(100),
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::KurenaiVibration(pulse) => settings.vibration.kurenai.entry(pulse).or_insert(100),
             Self::VibrationAction(action) => {
                 settings.vibration.actions.entry(action).or_insert(100)
             }
@@ -670,6 +672,11 @@ impl Item {
         #[cfg(not(target_arch = "wasm32"))]
         if let Self::RfdVibration(pulse) = self {
             settings.vibration.rfd.remove(&pulse);
+            return true;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Self::KurenaiVibration(pulse) = self {
+            settings.vibration.kurenai.remove(&pulse);
             return true;
         }
         if let Self::VibrationAction(action) = self {

@@ -101,6 +101,7 @@ pub enum HitEvent {
     StealthFlash,
     Rumble {
         port: u8,
+        pulse: crate::input::Pulse,
         small: i16,
         large: i16,
         frames: i32,
@@ -603,6 +604,7 @@ impl Character {
         if c.control_type == 0 {
             m.hit_events.push(HitEvent::Rumble {
                 port: 0,
+                pulse: crate::input::Pulse::Grab,
                 small: 1,
                 large: 100,
                 frames: 30,

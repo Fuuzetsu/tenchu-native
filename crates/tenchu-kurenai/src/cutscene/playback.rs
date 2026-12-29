@@ -130,7 +130,7 @@ impl Director {
             Phase::ReadStage => {
                 if !self.playback.stage_silenced {
                     self.playback.stage_silenced = true;
-                    m.vibrate(0, 0, 0);
+                    m.vibrate(crate::input::Pulse::Cutscene, 0, 0, 0);
                     m.game.sound(Event::StopSceneVoices);
                 }
                 self.playback.roll = 0.;

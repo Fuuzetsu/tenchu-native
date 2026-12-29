@@ -207,12 +207,10 @@ impl Session {
         let mut motors = [[0; 2]; 4];
         let mut gains = [0.; 4];
         if !blocked && self.settings.frontend.rumble {
-            let [small, large] = self.pads.ports[slot].vibration.motors;
-            motors[0] = [
-                u16::from(large) * 257,
-                if small == 0 { 0 } else { u16::MAX },
-            ];
-            gains[0] = f32::from(self.settings.vibration.intensity) / 100.;
+            (motors[0], gains[0]) = self
+                .settings
+                .vibration
+                .kurenai_feedback(self.pads.ports[slot].vibration);
         }
         self.controls.xbox_feedback(motors, gains);
         Ok(())

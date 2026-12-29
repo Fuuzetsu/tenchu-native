@@ -59,17 +59,61 @@ impl Buttons {
     }
 }
 
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    serde::Serialize,
+    serde::Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Pulse {
+    #[default]
+    Options,
+    PlayerMotion,
+    EnemyMotion,
+    Hit,
+    Grab,
+    Landing,
+    Grip,
+    Trap,
+    Alert,
+    Cutscene,
+}
+
+impl Pulse {
+    pub const ALL: [Self; 10] = [
+        Self::Options,
+        Self::PlayerMotion,
+        Self::EnemyMotion,
+        Self::Hit,
+        Self::Grab,
+        Self::Landing,
+        Self::Grip,
+        Self::Trap,
+        Self::Alert,
+        Self::Cutscene,
+    ];
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Vibration {
     pub motors: [u8; 2],
-    pending: Option<[u8; 2]>,
+    pub pulse: Pulse,
+    pending: Option<(Pulse, [u8; 2])>,
     remaining: i32,
 }
 
 impl crate::mission::Mission {
-    pub(crate) fn vibrate(&mut self, small: i16, large: i16, frames: i32) {
+    pub(crate) fn vibrate(&mut self, pulse: Pulse, small: i16, large: i16, frames: i32) {
         self.hit_events.push(crate::mission::HitEvent::Rumble {
             port: 0,
+            pulse,
             small,
             large,
             frames,
@@ -85,26 +129,28 @@ impl crate::mission::Mission {
         for &event in &self.hit_events {
             if let crate::mission::HitEvent::Rumble {
                 port,
+                pulse,
                 small,
                 large,
                 frames,
             } = event
                 && let Some(controller) = ports.get_mut(usize::from(port))
             {
-                controller.vibration.request(small, large, frames);
+                controller.vibration.request(pulse, small, large, frames);
             }
         }
     }
 }
 
 impl Vibration {
-    pub fn request(&mut self, small: i16, large: i16, frames: i32) {
-        self.pending = Some([u8::from(small != 0), large as u8]);
+    pub fn request(&mut self, pulse: Pulse, small: i16, large: i16, frames: i32) {
+        self.pending = Some((pulse, [u8::from(small != 0), large as u8]));
         self.remaining = frames;
     }
 
     fn tick(&mut self) {
-        if let Some(motors) = self.pending.take() {
+        if let Some((pulse, motors)) = self.pending.take() {
+            self.pulse = pulse;
             self.motors = motors;
         } else if self.remaining > 0 {
             self.remaining -= 1;

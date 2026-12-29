@@ -110,14 +110,15 @@ fn actuators_respect_port_order_and_the_save_option() {
     use crate::mission::{HitEvent, Mission};
     let mut m = Mission::new(0, 1);
     let [mut a, mut b] = [Port::default(), Port::default()];
-    m.vibrate(0, 100, 30);
+    m.vibrate(Pulse::Hit, 0, 100, 30);
     m.hit_events.push(HitEvent::Rumble {
         port: 1,
+        pulse: Pulse::Grip,
         small: -1,
         large: 0x1ff,
         frames: 300,
     });
-    m.vibrate(1, 80, 12);
+    m.vibrate(Pulse::Alert, 1, 80, 12);
     m.actuate([&mut a, &mut b], false);
     a.update(Pad::default());
     b.update(Pad::default());
@@ -129,9 +130,13 @@ fn actuators_respect_port_order_and_the_save_option() {
         [a.vibration.motors, b.vibration.motors],
         [[1, 80], [1, 255]]
     );
+    assert_eq!(
+        [a.vibration.pulse, b.vibration.pulse],
+        [Pulse::Alert, Pulse::Grip]
+    );
     assert_eq!(b.vibration.remaining, 300);
     m.hit_events.clear();
-    m.vibrate(0, 0, 0);
+    m.vibrate(Pulse::Cutscene, 0, 0, 0);
     m.actuate([&mut a, &mut b], true);
     a.update(Pad::default());
     b.update(Pad::default());
@@ -141,7 +146,7 @@ fn actuators_respect_port_order_and_the_save_option() {
 #[test]
 fn vibration_does_not_spend_a_frame_on_the_trigger_tick() {
     let mut port = Port::default();
-    port.vibration.request(-1, 257, 1);
+    port.vibration.request(Pulse::Options, -1, 257, 1);
     port.update(Pad::default());
     assert_eq!(port.vibration.motors, [1, 1]);
     port.update(Pad::default());

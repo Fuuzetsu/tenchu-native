@@ -206,6 +206,7 @@ impl Trap {
             };
             if let Some(port) = port {
                 m.hit_events.push(HitEvent::Rumble {
+                    pulse: crate::input::Pulse::Trap,
                     port,
                     small: 1,
                     large: 100,

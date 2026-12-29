@@ -1,0 +1,145 @@
+use super::{Enemy, Roster, chase::horizontal, navigation::forward};
+use crate::{
+    math::{normalized, wrap},
+    mission::Mission,
+    player::Actor,
+};
+use glam::Vec3;
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_3};
+use tenchu_assets::Result;
+
+fn projected_aim(m: &Mission, body: Vec3) -> Vec3 {
+    let eye = m.items.eye;
+    normalized(m.items.aim) * (body - eye).length() + eye
+}
+
+impl Enemy {
+    pub(super) fn evade_aim(
+        &mut self,
+        roster: &Roster,
+        player: &Actor,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<bool> {
+        let c = &mut self.unit.actor;
+        if c.behavior_step == 31
+            || roster
+                .actor(c.target, player)
+                .is_none_or(|t| t.actor.action_flags & 0x20000 == 0)
+        {
+            return Ok(false);
+        }
+        let body = self.unit.model.bone_position(1);
+        let delta = body - projected_aim(m, body);
+        if c.target_distance <= 200.
+            || c.target_distance >= 1200.
+            || delta.length_squared() >= 10000.
+        {
+            return Ok(false);
+        }
+        let side = normalized(delta).dot(-forward(FRAC_PI_2 + c.rotation.y));
+        let buttons = if side < 0. { 0x2002 } else { 0x8002 };
+        let chance = [10, 30, 100]
+            .get(m.difficulty as usize)
+            .ok_or("Invalid Kurenai evasion level")?;
+        if matches!(c.definition,3..=8|10|11|13|14|22..=27)
+            && m.random.integer(100, timer()) <= *chance
+        {
+            self.state.buttons = buttons | 0x40;
+        } else {
+            self.state.buttons = buttons;
+            self.state.movement_buttons = buttons;
+            c.behavior_step = 31;
+            self.state.behavior_time = 50;
+            c.item_evasion_cooldown = m.random.integer(20, timer()) + 100;
+        }
+        Ok(true)
+    }
+
+    pub(super) fn communication(
+        &mut self,
+        roster: &Roster,
+        player: &Actor,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> bool {
+        self.state.buttons = 0;
+        let c = &self.unit.actor;
+        let sender = m.master.communication_sender;
+        if sender == Some(c.id) {
+            return false;
+        }
+        let Some(sender) = roster.actor(sender, player) else {
+            return false;
+        };
+        let sender = &sender.actor;
+        let scene = c.guard.mode == 1 && m.game.cutscene_status & 4 != 0;
+        match m.master.communication {
+            1 | 2 | 4 | 5 if c.definition == 6 => {
+                let d = c.stage_position - sender.stage_position;
+                let projected =
+                    sender.stage_position + horizontal(d).sqrt() * forward(sender.rotation.y);
+                if horizontal(c.stage_position - projected) >= 22500. {
+                    return false;
+                }
+                let relative = wrap(wrap(d.x.atan2(d.z)) - sender.rotation.y);
+                let yaw =
+                    wrap(sender.rotation.y + if relative < 0. { -FRAC_PI_2 } else { FRAC_PI_2 });
+                let turn = wrap(yaw - c.rotation.y);
+                self.state.buttons = if (0.0..2. * FRAC_PI_3).contains(&turn) {
+                    0x8088
+                } else if (-2. * FRAC_PI_3..0.).contains(&turn) {
+                    0x4088
+                } else {
+                    0x1088
+                };
+                self.state.communication_move = 0;
+            }
+            3 | 6
+                if c.definition == 6
+                    && horizontal(c.stage_position - player.actor.stage_position) < 62500. =>
+            {
+                self.state.buttons = 0x1088;
+                self.state.communication_move = 1;
+            }
+            11 if c.definition == 6 || scene => (),
+            12 | 13 if c.definition == 7 => {
+                let roll = m.random.integer(100, timer());
+                let (start, end) = if c.target_distance < 500. {
+                    (80, 90)
+                } else if c.target_distance < 1000. {
+                    (40, 70)
+                } else {
+                    (15, 30)
+                };
+                self.state.buttons = if roll > start && roll <= end {
+                    0x84
+                } else {
+                    0x4080
+                };
+            }
+            14 if c.definition == 7 => self.state.buttons = 0x8080,
+            15 if scene => {
+                let Some(target) = roster.actor(c.target, player) else {
+                    return false;
+                };
+                let body = self.unit.model.bone_position(1);
+                let p = if target.actor.action_flags & 0x20000 != 0 {
+                    projected_aim(m, body)
+                } else {
+                    let origin = target.model.bone_position(1);
+                    origin + forward(target.actor.rotation.y) * (body - origin).length()
+                };
+                if c.target_distance <= 50.
+                    || c.target_distance >= 1200.
+                    || (body - p).length_squared() >= 10000.
+                {
+                    return false;
+                }
+                self.state.buttons = 0x2088;
+            }
+            _ => return false,
+        }
+        true
+    }
+}

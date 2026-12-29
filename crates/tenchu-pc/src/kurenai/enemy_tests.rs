@@ -943,3 +943,69 @@ fn kurenai_disc_guard_air() {
         assert_eq!(strike, attack);
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_chase_slots() {
+    use glam::Vec3;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut p = Player::new(&data, stage.start).unwrap();
+    let mut m = Mission::new(0, 1);
+    m.register_player(&mut p.actor);
+    let mut layout = assets.enemy_layout(0, 0).unwrap();
+    layout.initial = 6;
+    for (i, row) in layout.placements[1..6].iter_mut().enumerate() {
+        row.position = (p.actor.position + Vec3::Z * 200. + Vec3::X * (120. * i as f32))
+            .extend(1.)
+            .into();
+    }
+    data.load_enemies(&assets, &layout).unwrap();
+    let mut roster = Roster::make(layout, &mut m, &mut || 0).unwrap();
+    for _ in 0..2 {
+        roster
+            .initialize(&data, &stage, &mut m, |_| true, &mut || 0)
+            .unwrap();
+    }
+    for (slot, distance) in [(1, 300.), (2, 200.), (3, 310.), (4, 150.), (5, 300.)] {
+        let c = &mut roster.get_mut(slot).unwrap().unit.actor;
+        c.behavior_state = 17;
+        c.target_distance = distance;
+        c.flags |= 0x80008000;
+        c.change_action(1);
+        roster
+            .tick_enemy(slot, &data, &stage, &mut p, &mut m, &mut || 0)
+            .unwrap();
+        let e = roster.get(slot).unwrap();
+        if slot < 5 {
+            assert_eq!(e.unit.actor.behavior_step, 10);
+            assert_eq!(e.state.target_memory, 120);
+        } else {
+            assert_eq!(
+                (e.unit.actor.behavior_state, e.state.behavior_time),
+                (13, 40)
+            );
+        }
+    }
+    assert_eq!(m.master.combat_slots, [4, 2, 1].map(Some));
+    assert_eq!(roster.get(4).unwrap().shot_wait(&roster, &mut m), 40);
+    roster.get_mut(2).unwrap().unit.actor.life = 0.;
+    assert_eq!(roster.get(4).unwrap().shot_wait(&roster, &mut m), 20);
+    assert_eq!(m.master.combat_slots, [Some(4), None, Some(1)]);
+    roster.get_mut(1).unwrap().unit.actor.flags &= !0x80000000;
+    roster
+        .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+        .unwrap();
+    let guard = roster.get(1).unwrap();
+    assert_eq!(
+        (guard.unit.actor.behavior_state, guard.state.target_memory),
+        (14, 119)
+    );
+    roster.get_mut(1).unwrap().unit.actor.flags |= 0x08000000;
+    roster
+        .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+        .unwrap();
+    assert_eq!(roster.get(1).unwrap().state.target_memory, 0);
+}

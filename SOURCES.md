@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai combat pursuit slots and evasion (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_chase.c`,
+`enemy_think_kill.c`, `enemy_decision_kill_range.c`, `enemy_item_evasion.c`,
+`enemy_target_select.c`, `enemy_communication.c`, `enemy_master_flags.c`,
+`warp_checks.c` and `bs04_event.c`. Keep slot insertion order, placement
+identity, stale distance replacement, shot delay, the LOS memory reset,
+and the inclusive chance comparisons. Camera flags are explicit inputs
+pending the camera task. Only the first part of combat decisions through
+entering attack range is included here.
+
 ## Kurenai combat steps and airborne actions (2026-12-29)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_step.c`,

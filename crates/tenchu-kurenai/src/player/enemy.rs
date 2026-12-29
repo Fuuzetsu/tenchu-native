@@ -73,7 +73,7 @@ impl Roster {
 impl Enemy {
     pub(crate) fn tick(
         &mut self,
-        roster: &Roster,
+        roster: &mut Roster,
         data: &Resources,
         stage: &Stage,
         player: &mut Actor,

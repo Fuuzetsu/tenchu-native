@@ -24,6 +24,7 @@ pub struct Master {
     pub grace: i16,
     pub level: i16,
     pub sender: Option<usize>,
+    pub combat_slots: [Option<usize>; 3],
     pub distance: f32,
     pub status: i16,
     pub stop: i16,

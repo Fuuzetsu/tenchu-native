@@ -11,6 +11,7 @@ use tenchu_assets::{Result, kurenai::patrol::Layout};
 mod activity;
 mod chase;
 mod commands;
+mod engagement;
 mod evidence;
 mod initialize;
 mod investigate;
@@ -20,6 +21,7 @@ mod normal;
 mod patrol;
 mod perception;
 mod sight;
+mod signals;
 mod talk;
 pub use talk::Talk;
 mod walking;
@@ -60,6 +62,8 @@ pub struct State {
     pub movement_buttons: u32,
     pub escape_heading: f32,
     pub player_distance: f32,
+    pub target_memory: i16,
+    pub communication_move: i16,
     pub escape_state: i8,
     pub hang_retreat: i8,
     pub retreat_delay: i8,

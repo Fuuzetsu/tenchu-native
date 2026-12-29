@@ -51,7 +51,7 @@ impl Enemy {
 
     pub(crate) fn think(
         &mut self,
-        roster: &Roster,
+        roster: &mut Roster,
         data: &Resources,
         stage: &Stage,
         player: &Actor,
@@ -101,8 +101,13 @@ impl Enemy {
                     }
                 }
                 7 => s.behavior_history |= 7,
-                8..=16 => s.behavior_history |= 0xd,
-                17 => s.behavior_history |= 0x11,
+                14 | 17 => {
+                    s.behavior_history |= if c.behavior_state == 14 { 0xd } else { 0x11 };
+                    if matches!(c.guard.mode,1..=39|44|46..=53) {
+                        self.engage(roster, data, player, m, timer)?;
+                    }
+                }
+                8..=13 | 15 | 16 => s.behavior_history |= 0xd,
                 _ => (),
             },
             3 => {

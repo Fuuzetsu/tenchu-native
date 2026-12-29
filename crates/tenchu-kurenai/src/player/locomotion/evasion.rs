@@ -140,6 +140,7 @@ impl Player {
     pub(in crate::player) fn squat_move(
         &mut self,
         data: &Resources,
+        stage: &crate::Stage,
         control: Control,
     ) -> Result<()> {
         if self.input.level == 0 {
@@ -148,6 +149,7 @@ impl Player {
         if self.actor.step == 0 {
             self.actor.action_flags = 2;
             self.model.hold(false);
+            self.crawl.check = 0;
             self.actor.step = 1;
         }
         if self.turn_to(control.lock_target, 0.10471976) == Turn::Untargeted {
@@ -159,6 +161,11 @@ impl Player {
         let held = self.input.buttons.held;
         let motion = if stick < FRAC_PI_6 {
             self.add_movement(self.actor.rotation.y, 2.2);
+            if self.enter_crawl(stage, control) {
+                self.actor.action_flags2 &= !0x80000000;
+                self.actor.change_action(10);
+                return Ok(());
+            }
             0x6b
         } else if stick < 1.9198622 || (stick < 2.6179938 && held & R2 != 0) {
             let angle = wrap(self.actor.rotation.y + if left { -FRAC_PI_2 } else { FRAC_PI_2 });

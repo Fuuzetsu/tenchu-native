@@ -22,6 +22,7 @@ use tenchu_assets::{
     },
 };
 
+mod crawl;
 mod hanging;
 mod jump;
 mod locomotion;
@@ -123,6 +124,10 @@ pub struct Control {
     pub port: u8,
     pub precaution: u8,
     pub pending_precaution: u8,
+    pub cutscene_status: u32,
+    pub stage_read_status: u32,
+    pub judgment: i16,
+    pub primary_position: Option<Vec3>,
 }
 
 pub struct Player {
@@ -140,6 +145,7 @@ pub struct Player {
     pub events: Vec<Event>,
     pub sounds: Vec<u16>,
     air: jump::Air,
+    crawl: crawl::Crawl,
     hang_turn: hanging::Turn,
     command_speed: f32,
     command_angle: f32,
@@ -185,6 +191,7 @@ impl Player {
             events: Vec::new(),
             sounds: Vec::new(),
             air: jump::Air::default(),
+            crawl: crawl::Crawl::default(),
             hang_turn: hanging::Turn::default(),
             command_speed: 0.0,
             command_angle: 0.0,
@@ -260,7 +267,7 @@ impl Player {
                 disabled: control.game_flags & (1 << control.port) != 0,
                 direct_camera: control.view.direct,
                 limit_actions: control.game_flags & 0x20 != 0,
-                disable_attack: self.status & 0x10 != 0,
+                disable_attack: !self.crawl.task && self.status & 0x10 != 0,
             },
         );
         if self.input.lock_on {
@@ -272,7 +279,10 @@ impl Player {
         c.previous_stage_position = c.stage_position;
         c.movement = Vec3::ZERO;
         c.rotation = self.model.rotation;
-        if !self.hold_heading
+        if self.crawl.task {
+            self.move_heading = control.view.yaw;
+            self.previous_stick = port.angle;
+        } else if !self.hold_heading
             || wrap(self.previous_stick - port.angle).abs() > FRAC_PI_4
             || self.input.level == 0
         {
@@ -378,11 +388,12 @@ impl Player {
     ) -> Result<()> {
         self.events.clear();
         self.sounds.clear();
+        let crawling = self.crawl.task;
         self.read_input(port, control);
         if self.offset_prohibition > 0 {
             self.offset_prohibition -= 1;
         }
-        if self.actor.action_flags & 0x200 == 0 {
+        if !crawling && self.actor.action_flags & 0x200 == 0 {
             self.command_check(data, port, control);
         }
         match self.actor.action {
@@ -391,7 +402,8 @@ impl Player {
             2 => self.lock_run(data, control)?,
             3 => self.run(data)?,
             8 => self.squat_idle(data, control)?,
-            9 => self.squat_move(data, control)?,
+            9 => self.squat_move(data, stage, control)?,
+            10 | 12 => self.crawl(data, stage, control)?,
             0xb => self.step(data, control)?,
             0xf..=0x12 => self.roll(data, control)?,
             0x3e => self.squat_turn(data)?,
@@ -404,7 +416,9 @@ impl Player {
 
             action => return Err(format!("Unimplemented Kurenai player action {action:#x}")),
         }
-        self.sequence(data)?;
+        if !crawling {
+            self.sequence(data)?;
+        }
         let motion = self.actor.motion;
         if self.model.tick(data.clip(motion)?, false) {
             self.actor.action_flags2 |= 4;
@@ -436,6 +450,13 @@ impl Player {
             self.actor.position = self.actor.stage_position - self.actor.body_offset;
         }
         self.model.set_position(self.actor.position);
+        if crawling {
+            if self.actor.action_flags & 0x40000 == 0 {
+                self.crawl.task = false;
+                self.actor.action_flags2 &= !0x10800000;
+            }
+            return Ok(());
+        }
         if self.offset_state == 1 {
             if self.actor.action_flags & 0x10 == 0 {
                 self.offset_state = 0;

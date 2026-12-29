@@ -13,6 +13,7 @@ pub struct Stage {
     pub initial: Vec<BackgroundBlock>,
     pub ground: Vec<GroundBank>,
     pub events: Vec<Area>,
+    pub crawl: Vec<super::CrawlRegion>,
     pub groups: Vec<Group>,
 }
 
@@ -102,10 +103,10 @@ impl GroundBank {
 impl<S: ReadAt> Assets<S> {
     pub fn stage(&self, episode: u8) -> Result<Stage> {
         // BackCtrlInitSet selects separate story, boss and extra tables.
-        let (table, index) = match episode {
-            0..=20 => (0x344c80, episode),
-            21..=31 => (0x344d00, episode - 21),
-            32..=39 => (0x344ce0, episode - 32),
+        let (table, procedures, index) = match episode {
+            0..=20 => (0x344c80, 0x344d30, episode),
+            21..=31 => (0x344d00, 0x344db0, episode - 21),
+            32..=39 => (0x344ce0, 0x344d90, episode - 32),
             _ => return Err(format!("Invalid Kurenai episode {episode}")),
         };
         let init = self.pointer(table + usize::from(index) * 4)?;
@@ -143,6 +144,7 @@ impl<S: ReadAt> Assets<S> {
             initial,
             ground,
             events,
+            crawl: self.crawl_regions(self.pointer(procedures + usize::from(index) * 4)?)?,
             // Slot 19 has a background row but no gameGetStageNumber mapping.
             groups: match stage_number(episode) {
                 Some(stage) => self.collision(stage)?,

@@ -8,6 +8,8 @@ use crate::{
 use sha2::{Digest, Sha256};
 
 pub mod collision;
+mod crawl;
+pub use crawl::CrawlRegion;
 pub mod input;
 pub mod motion;
 pub mod player;

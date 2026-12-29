@@ -13,6 +13,7 @@ fn standing(heights: [f32; 4]) -> (Character, Stage) {
         ground: vec![grid(heights)],
         groups: Vec::new(),
         events: Vec::new(),
+        crawl: Vec::new(),
         initial: Vec::new(),
     };
     (

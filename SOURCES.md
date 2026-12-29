@@ -1,5 +1,26 @@
 # Source provenance
 
+## Kurenai crawl regions and movement (2026-12-29)
+
+Reference is the supplied tenchu-kurenai-decomp `7ad678e`, in
+`src/stage/{map00,map03,map04,map07,map50,region_data,crawl_regions,
+event_blocks,event_query,player_queries}.c` and
+`src/character/{player_squat_move,player_crawl,player_crawl_checks,
+player_crawl_helpers,player_crawl_action,player_main}.c`. The loader
+uses the verified SLPS-25384 stage procedure slot at offset 28 and
+reads each 28-byte region record from the player's disc. The stage 3
+procedure also serves selector 25. Event grid 1 uses the same floor
+and inclusive edge indexing as the existing Area reader.
+
+The scalar player retains the shared ledge and crawl anchor, four-frame
+entry count after initial detection, unsnapped stage position during
+entry, separate control path inside the corridor, and action 12 during
+exit. The voice target helper always returns null in the reference.
+Fixtures cover both directions in episode 0, the episode 2 judgment
+gate and differing stage 7 entrances by episode. Stage load, cutscene,
+judgment and primary player state are caller inputs. Item use and
+other actor interactions are pending.
+
 ## Kurenai evasive actions (2026-12-29)
 
 Based on the supplied tenchu-kurenai-decomp `7ad678e`,

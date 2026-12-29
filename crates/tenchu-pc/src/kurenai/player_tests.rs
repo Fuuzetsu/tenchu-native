@@ -415,3 +415,73 @@ fn kurenai_disc_step() {
         }
     });
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_crawl_regions() {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(2).unwrap();
+    let entrance = [4955.0, -1907.0, -1440.0];
+    let mut p = entrance;
+    assert_eq!(stage.crawl_region(&mut p, entrance, 0), 4);
+    assert_eq!(p[2], -1450.0);
+    assert_eq!(stage.crawl_region(&mut p, entrance, 2), 0);
+    assert_eq!(stage.crawl_region(&mut p, stage.start.position, 0), 1);
+    for (episode, direction) in [(15, 6), (16, 0), (17, 0)] {
+        let stage = assets.stage(episode).unwrap();
+        let p = [19350.0, -2170.0, -7827.5];
+        let mut probe = p;
+        assert_eq!(stage.events[1].raw(p), 35);
+        assert_eq!(stage.crawl_region(&mut probe, p, 0), direction);
+    }
+    for episode in [7, 25] {
+        let stage = assets.stage(episode).unwrap();
+        let p = [17645.0, -3045.0, -2232.5];
+        let mut probe = p;
+        assert_eq!(stage.crawl_region(&mut probe, p, 0), 6);
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_crawl_through() {
+    use std::f32::consts::FRAC_PI_2;
+    fixture(|stage, data, _, control| {
+        for (x, yaw, exit) in [(4955.0, FRAC_PI_2, 224), (4530.0, -FRAC_PI_2, 229)] {
+            let mut start = stage.start;
+            start.position = [x, -1925.0, -1450.0];
+            start.yaw = yaw;
+            let mut player = Player::new(data, start).unwrap();
+            let mut port = Port::default();
+            for tick in 0..=exit + 24 {
+                port.update(Pad {
+                    buttons: R1,
+                    left: [127, if tick >= 3 { 0 } else { 127 }],
+                    ..Pad::default()
+                });
+                let before = player.actor.position;
+                player.tick(data, stage, &port, control).unwrap();
+                let c = &player.actor;
+                match tick {
+                    7 => assert_eq!(c.action, 9),
+                    8 => assert_eq!(c.action, 10),
+                    34 => {
+                        assert_eq!(c.motion, 152);
+                        assert!((c.position.x - c.stage_position.x).abs() > 95.0);
+                    }
+                    37 => assert_eq!(c.position, c.stage_position),
+                    90..=180 => {
+                        assert_eq!((c.action, c.step), (10, 13));
+                        assert!((c.position.x - before.x + 1.5 * yaw.signum()).abs() < 0.001);
+                    }
+                    t if t == exit => assert_eq!((c.action, c.step, c.motion), (12, 14, 153)),
+                    _ => (),
+                }
+            }
+            assert_eq!((player.actor.action, player.actor.motion), (8, 106));
+            assert!((player.actor.position.x - x).abs() > 450.0);
+            assert_eq!(player.actor.position.y, -1907.0);
+        }
+    });
+}

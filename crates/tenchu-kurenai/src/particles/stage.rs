@@ -133,9 +133,18 @@ impl StageEffects {
     }
 
     pub(crate) fn select(&mut self, environment: &Environment, areas: u32, lights: &[Light]) {
+        for task in &mut self.emitters {
+            if let Source::Group(i) = task.source {
+                task.visible = areas & (1 << environment.effects[usize::from(i)].block) != 0;
+            }
+        }
+        self.select_lights(lights.iter().enumerate().map(|(i, &l)| (8 + i as u16, l)));
+    }
+
+    pub(crate) fn select_lights(&mut self, lights: impl Iterator<Item = (u16, Light)>) {
         let mut banks = [[Vec3::ZERO; 64]; 3];
         let mut counts = [0; 3];
-        for (index, light) in lights.iter().enumerate() {
+        for (index, light) in lights {
             let bank = if light.flags & 0x6000 != 0 {
                 0
             } else if light.flags & 0x8400 != 0 {
@@ -153,7 +162,7 @@ impl StageEffects {
                 // after its vector. The light ID array starts at vector 32
                 // and overwrites part of the later active vectors.
                 if bank == 2 && slot % 4 != 3 {
-                    banks[bank][32 + slot / 4][slot % 4] = f32::from_bits(8 + index as u32);
+                    banks[bank][32 + slot / 4][slot % 4] = f32::from_bits(u32::from(index));
                 }
                 counts[bank] += 1;
             }
@@ -163,10 +172,7 @@ impl StageEffects {
                 Source::Candle => 0,
                 Source::Torch => 1,
                 Source::Andon => 2,
-                Source::Group(i) => {
-                    task.visible = areas & (1 << environment.effects[usize::from(i)].block) != 0;
-                    continue;
-                }
+                Source::Group(_) => continue,
             };
             let slot = usize::from(task.slot);
             task.visible = slot < counts[bank];

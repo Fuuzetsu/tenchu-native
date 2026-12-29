@@ -18,6 +18,12 @@ use tenchu_assets::{
     },
 };
 
+pub(super) enum Ambient<'a> {
+    Local,
+    Actor(&'a Character),
+    Scene([f32; 3]),
+}
+
 #[derive(serde::Serialize)]
 pub struct Display {
     pub hud: Hud,
@@ -131,7 +137,7 @@ impl Display {
         archive: u16,
         model: &mut Model,
         projection: Projection,
-        actor: Option<&Character>,
+        ambient: Ambient<'_>,
         mission: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) {
@@ -145,11 +151,18 @@ impl Display {
         model.camera_distance_squared = projection.eye.distance_squared(model.position);
         let scene = mission.game.cutscene_status & 1 != 0;
         if skin::visible(skin, model, projection.eye, scene) {
-            let position = actor.map_or(model.translation, |c| c.stage_position);
-            let shade = actor.map_or(1., |c| mission.particles.burning_shade(c.id));
-            let target = self.environment.lighting(position.into()).ambient;
-            for (v, c) in model.ambient_color.iter_mut().zip(target) {
-                let color = c * shade;
+            let target = match ambient {
+                Ambient::Scene(rgb) => rgb,
+                Ambient::Local => self.environment.lighting(model.translation.into()).ambient,
+                Ambient::Actor(c) => {
+                    let shade = mission.particles.burning_shade(c.id);
+                    self.environment
+                        .lighting(c.stage_position.into())
+                        .ambient
+                        .map(|v| v * shade)
+                }
+            };
+            for (v, color) in model.ambient_color.iter_mut().zip(target) {
                 *v = if scene { color } else { *v * 0.8 + color * 0.2 };
             }
             skin::advance(

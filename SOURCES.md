@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai event lighting (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/stage/{light_control,light_resources}.c
+and src/cutscene/{read_sound,system_commands,lighting,prop_transform}.c
+determine the active lamp indices, the separate particle banks and the
+moving light on a model bone. Followed character_commands.c,
+src/model/{light_settings,shadow_request,skin_draw,skin_lighting}.c and
+src/lighting/nearest_model.c for per-actor ambient and directional slots
+and the two model-space point lights. The Japanese gallery streams use
+ambient slot 1 for their RGB command. The opening gameplay scene checks
+emitter placement independently of gallery playback.
+
 ## Kurenai path and sound inspection (2026-12-30)
 
 The F1 overlay reuses Tenchu Native’s debug/trail and the RFD scaled

@@ -130,15 +130,20 @@ impl Track {
                         });
                     }
                     0x54 => {
-                        self.lights = [
+                        let values = [
                             w[0] as i16,
                             (w[0] >> 16) as i16,
                             w[1] as i16,
                             (w[1] >> 16) as i16,
                             slot as i16,
-                        ]
+                        ];
+                        for (target, value) in self.lights.iter_mut().zip(values) {
+                            if value >= 0 {
+                                *target = value;
+                            }
+                        }
                     }
-                    0x56 => self.ambient = arg,
+                    0x56 => self.lights[4] = arg as i16,
                     0x62 => body.model.palette = slot as i8,
                     0x68 => {
                         self.restore |= 2;

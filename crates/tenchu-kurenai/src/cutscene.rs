@@ -3,6 +3,7 @@ pub mod cast;
 mod story;
 pub use story::Story;
 mod gates;
+mod lighting;
 mod playback;
 mod screen;
 mod system;

@@ -131,3 +131,133 @@ fn kurenai_disc_scene_screen() {
     assert!(frames > 125);
     assert!(peak > 40);
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_scene_lantern() {
+    let data = assets();
+    let mut p = Playhouse::load(&data, &Save::default(), 3, 0, Default::default()).unwrap();
+    let mut last = None;
+    let mut moved = false;
+    let mut ambient = false;
+    let mut released = false;
+    for _ in 0..3500 {
+        if p.tick(&data, &Default::default(), &mut || 7).unwrap() {
+            break;
+        }
+        let w = &p.world;
+        let story = w.story.as_ref().unwrap();
+        let track = &story.cast.player;
+        let screen = &story.director.playback.screen;
+        if w.mission.game.hidden || story.projection().is_none() {
+            continue;
+        }
+        assert_eq!(screen.lights.len(), 6);
+        assert_eq!(screen.ambient, Some(Vec3::new(0.1785, 0.1897, 0.1785)));
+        let lights = &w.display.lights;
+        assert!(lights[..6].iter().all(|l| l.enabled && l.flags == 0x400));
+        if track.visible && track.lights[4] == 1 {
+            ambient |= w.player.model.ambient_color == [0.1785, 0.1897, 0.1785];
+        }
+        if let Some(lantern) = &track.props.lantern {
+            assert_eq!(lantern.light.slot, 14);
+            let light = lights[6];
+            assert_eq!(Vec3::from_array(light.position), lantern.light.position);
+            assert_eq!(light.radius, lantern.light.radius);
+            assert_eq!(Vec3::from_array(light.color), lantern.light.color);
+            assert!(light.enabled);
+            moved |= last.is_some_and(|prev| prev != light.position);
+            last = Some(light.position);
+        } else if moved {
+            assert_eq!(lights.len(), 6);
+            released = true;
+        }
+    }
+    assert!(moved && ambient && released);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_scene_extra_lights() {
+    let data = assets();
+    let mut p = Playhouse::load(&data, &Save::default(), 37, 0, Default::default()).unwrap();
+    let mut masks = Vec::new();
+    for _ in 0..14000 {
+        if p.tick(&data, &Default::default(), &mut || 7).unwrap() {
+            break;
+        }
+        let w = &p.world;
+        if w.mission.game.hidden || w.story.as_ref().unwrap().projection().is_none() {
+            continue;
+        }
+        let lights = &w.display.lights;
+        assert!(lights[..4].iter().all(|l| l.enabled && l.flags == 0x400));
+        let mask = (
+            lights.get(4).is_some_and(|l| l.enabled),
+            lights.get(5).is_some_and(|l| l.enabled),
+        );
+        if masks.last() != Some(&mask) {
+            masks.push(mask);
+        }
+    }
+    assert_eq!(
+        masks,
+        [
+            (true, false),
+            (false, false),
+            (false, true),
+            (false, false),
+            (true, false)
+        ]
+    );
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_scene_lamp_emitters() {
+    use tenchu_kurenai::{items::Rack, mission::Mission};
+    let data = assets();
+    let mut w = World::load(
+        &data,
+        super::Hero::Rin,
+        0,
+        Mission::new(0, 1),
+        0,
+        &Rack::from_save([-1; 100]),
+    )
+    .unwrap();
+    let director = &mut w.story.as_mut().unwrap().director;
+    director.scene = 0;
+    director.phase = tenchu_kurenai::cutscene::Phase::ReadSound;
+    w.mission.in_cutscene = true;
+    for _ in 0..16 {
+        w.tick(&Default::default(), Default::default(), &mut || 7)
+            .unwrap();
+        if w.story.as_ref().unwrap().projection().is_none() {
+            continue;
+        }
+        let env = &w.display.environment;
+        let lights = &w.display.lights;
+        assert_eq!(lights.len(), 13);
+        assert_eq!(lights[0].flags, 0x200);
+        assert_eq!(lights[2].flags, 0x2000);
+        for (index, light) in lights.iter().enumerate() {
+            let mut emitters = w
+                .mission
+                .particles
+                .stage
+                .frames(env, false)
+                .filter(|(_, origin, _)| *origin == Vec3::from_array(light.position))
+                .map(|(kind, _, _)| kind)
+                .collect::<Vec<_>>();
+            emitters.sort_unstable();
+            if index < 2 {
+                assert_eq!(emitters, [36, 37]);
+            } else {
+                assert_eq!(emitters, [9]);
+            }
+        }
+        return;
+    }
+    panic!("opening never selected scene lamps");
+}

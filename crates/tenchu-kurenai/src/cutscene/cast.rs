@@ -65,7 +65,6 @@ pub struct Track {
     pub cues: Vec<Cue>,
     pub props: Props,
     pub lights: [i16; 5],
-    pub ambient: u32,
     pub active: bool,
     pub restoring: bool,
     pub warp: Option<Start>,
@@ -90,7 +89,6 @@ impl Track {
         *self = Self {
             active: true,
             initializing: true,
-            ambient: self.ambient,
             ..Self::new(self.index)
         };
     }

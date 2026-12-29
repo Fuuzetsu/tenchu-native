@@ -100,9 +100,18 @@ impl<S: ReadAt> Drawing<'_, S> {
         weapons: Option<&Weapons>,
         track: Option<&Track>,
     ) -> Result<()> {
-        let light =
+        let light = if let Some((track, story)) = track.zip(self.world.story.as_ref()) {
+            let point = model.position.into();
+            story
+                .director
+                .playback
+                .screen
+                .material(track, self.environment)
+                .model_lighting(point, point, self.lights)
+        } else {
             self.environment
-                .model_lighting(position.into(), model.position.into(), self.lights);
+                .model_lighting(position.into(), model.position.into(), self.lights)
+        };
         if let Some(track) = track {
             for prop in track
                 .props

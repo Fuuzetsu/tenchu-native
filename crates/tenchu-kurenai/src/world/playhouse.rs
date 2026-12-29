@@ -116,10 +116,7 @@ impl Playhouse {
         m.game.stage_events = 0;
         m.game.cutscene_status = 0x30;
         w.show_hud = false;
-        w.display.lights = w
-            .display
-            .environment
-            .lights(w.player.actor.position.into(), self.selection.areas);
+        w.display.lights.clear();
         m.particles
             .stage
             .select(&w.display.environment, self.selection.areas, &[]);
@@ -188,6 +185,8 @@ impl Playhouse {
         }
         story.cast.tick_members(&mut w.player, d, m)?;
         story.cast.tick_objects(&w.player, &w.data, m);
+        story.lights(&mut w.display.lights, &mut m.particles.stage);
+        let d = &mut story.director;
         w.objects.cut = d.playback.cut;
         d.playback
             .screen

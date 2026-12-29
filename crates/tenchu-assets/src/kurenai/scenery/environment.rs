@@ -23,7 +23,11 @@ impl Environment {
     }
 
     pub fn lighting(&self, position: [f32; 3]) -> Material {
-        self.lighting.materials[usize::from(self.shades.shaded(position))]
+        self.material(self.shades.shaded(position))
+    }
+
+    pub fn material(&self, shaded: bool) -> Material {
+        self.lighting.materials[usize::from(shaded)]
     }
 
     pub fn lights(&self, viewer: [f32; 3], area_mask: u32) -> Vec<Light> {

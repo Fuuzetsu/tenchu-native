@@ -18,6 +18,7 @@ use crate::{
     tutorial::{self, Tutorial},
 };
 pub use checkpoint::WorldSnapshot;
+use display::Ambient;
 pub use display::Display;
 pub use edit::ActorEdit;
 pub use playhouse::Playhouse;
@@ -323,6 +324,7 @@ impl World {
                         *phase == Phase::Enemies,
                     )?;
                     if read && m.game.cutscene_status & 1 != 0 {
+                        display.lights.clear();
                         m.particles.stage.clear_lights();
                         display.hud.reset_enemies();
                     }
@@ -513,6 +515,7 @@ impl World {
                 }
                 if let Some(story) = story {
                     story.cast.tick_objects(player, data, m);
+                    story.lights(&mut display.lights, &mut m.particles.stage);
                     let play = &mut story.director.playback;
                     play.screen.tick_layers(play.cut, m.game.cutscene_status);
                 }
@@ -684,20 +687,31 @@ impl World {
                     crate::objects::Spy::RESOURCE,
                     &mut spy.model,
                     projection,
-                    None,
+                    Ambient::Local,
                     m,
                     timer,
                 );
             }
             for (slot, model) in animals.models_mut() {
-                display.advance(slot, model, projection, None, m, timer);
+                display.advance(slot, model, projection, Ambient::Local, m, timer);
             }
             if !scene || story.as_ref().is_some_and(|s| s.cast.player.visible) {
+                let ambient = if let Some(s) = story.as_ref().filter(|_| scene) {
+                    Ambient::Scene(
+                        s.director
+                            .playback
+                            .screen
+                            .material(&s.cast.player, &display.environment)
+                            .ambient,
+                    )
+                } else {
+                    Ambient::Actor(&player.actor)
+                };
                 display.advance(
                     display.archive(player.actor.model_resource),
                     &mut player.model,
                     projection,
-                    Some(&player.actor),
+                    ambient,
                     m,
                     timer,
                 );
@@ -715,7 +729,14 @@ impl World {
                             actor.archive,
                             &mut actor.model,
                             projection,
-                            None,
+                            Ambient::Scene(
+                                story
+                                    .director
+                                    .playback
+                                    .screen
+                                    .material(&actor.track, &display.environment)
+                                    .ambient,
+                            ),
                             m,
                             timer,
                         );
@@ -727,7 +748,7 @@ impl World {
                         p.archive(),
                         &mut p.player.model,
                         p.camera.projection(&p.quake),
-                        Some(&p.player.actor),
+                        Ambient::Actor(&p.player.actor),
                         m,
                         timer,
                     );
@@ -738,7 +759,7 @@ impl World {
                             e.unit.actor.model_resource,
                             &mut e.unit.model,
                             projection,
-                            Some(&e.unit.actor),
+                            Ambient::Actor(&e.unit.actor),
                             m,
                             timer,
                         );
@@ -751,7 +772,7 @@ impl World {
                         e.unit.actor.model_resource,
                         &mut e.unit.model,
                         projection,
-                        Some(&e.unit.actor),
+                        Ambient::Actor(&e.unit.actor),
                         m,
                         timer,
                     );

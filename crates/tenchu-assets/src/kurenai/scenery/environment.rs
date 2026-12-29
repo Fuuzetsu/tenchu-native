@@ -1,5 +1,5 @@
 use super::{
-    Assets, Darkness, Fog, Landscape, Light, Material, ModelLighting, Sky, Stage,
+    Assets, Darkness, EffectGroup, Fog, Landscape, Light, Material, ModelLighting, Sky, Stage,
     lighting::Lighting,
     shade::{Background, Shades},
 };
@@ -8,6 +8,7 @@ use crate::{ReadAt, Result, darkness, slice, u16_le, u32_le};
 pub struct Environment {
     pub sky: Option<Sky>,
     pub landscape: Option<Landscape>,
+    pub effects: Vec<EffectGroup>,
     lighting: Lighting,
     shades: Shades,
     pub darkness: Vec<Darkness>,
@@ -93,7 +94,8 @@ impl<S: ReadAt> Assets<S> {
                     .ok_or("Invalid Kurenai SSP section")?,
             ))
         };
-        let lighting = Lighting::read(block(0x50)?.ok_or("Missing Kurenai stage lights")?)?;
+        let lights = block(0x50)?.ok_or("Missing Kurenai stage lights")?;
+        let lighting = Lighting::read(lights)?;
         let shades = block(0x60)?
             .map(Shades::read)
             .transpose()?
@@ -118,6 +120,7 @@ impl<S: ReadAt> Assets<S> {
         // has no darkness entries, and SetStgLightData installs lights only.
         Ok(Environment {
             sky: self.sky(episode)?,
+            effects: self.stage_effects(episode, lights)?,
             landscape: self.landscape(episode)?,
             lighting,
             shades,

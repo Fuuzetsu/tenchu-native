@@ -4,6 +4,7 @@ use super::{Assets, Stage};
 use crate::{ReadAt, Result, darkness::float, u16_le, u32_le};
 use std::ops::Range;
 
+mod effects;
 mod environment;
 mod fog;
 mod gtex;
@@ -13,6 +14,7 @@ mod mesh;
 mod shade;
 mod sky;
 
+pub use effects::EffectGroup;
 pub use environment::Environment;
 pub use fog::Fog;
 pub use gtex::SceneTexture;

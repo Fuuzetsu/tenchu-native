@@ -1,5 +1,13 @@
 # Source provenance
 
+## Kurenai stage emitters (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 include/{stage_resources,stage_effects}.h
+and src/stage/{effect_resources,effect_types}.c locate effect groups in
+the SSP lights section. Map the authoring IDs using STGEffectTypeIDTbl
+at 0x344e60 in the Japanese executable, retaining group flags and block
+visibility. Read the positions directly from the supplied disc.
+
 ## Kurenai foot contacts and water splashes (2026-12-30)
 
 tenchu-kurenai-decomp 8ba3a03 src/character/{sequence_events,sequence_foot,

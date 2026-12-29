@@ -1909,3 +1909,38 @@ mod drops;
 
 #[path = "skin_tests/foot.rs"]
 mod foot;
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_stage_emitters() {
+    let a = assets();
+    let (mut groups, mut positions) = (0, 0);
+    for episode in (0..=17).chain(19..=39) {
+        let stage = a.stage(episode).unwrap();
+        let bank = a.environment(&stage).unwrap().effects;
+        groups += bank.len();
+        for group in &bank {
+            positions += group.positions.len();
+            assert!(
+                group
+                    .positions
+                    .iter()
+                    .flatten()
+                    .copied()
+                    .all(f32::is_finite)
+            );
+        }
+        match episode {
+            0 => {
+                assert_eq!(bank[0].positions[0], [2905.5, -1612.5, -7729.5]);
+                let e = &bank[1];
+                assert_eq!((e.block, e.kind, e.flags), (0, 16, 29));
+            }
+            12 => assert_eq!(bank[1].kind, 20),
+            19 | 20 | 32 => assert!(bank.is_empty()),
+            15..=17 | 29..=31 | 38 | 39 => assert_eq!(bank[0].kind, 46),
+            _ => {}
+        }
+    }
+    assert_eq!((groups, positions), (188, 1339));
+}

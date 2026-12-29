@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai keeps the camera facing the corner while either hero throws
+  items from cover or scatters caltrops, then returns to the wall.
+
 - Fixed an episode 12 co-op crash when player two was holding the last
   boss as the other two fell. The scene now waits for the grab to finish.
 

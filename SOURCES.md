@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai corner throw camera direction (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{player_attachment,player_camera,player_camera_requests,
+item_use_dispatch,item_use_scatter,item_use_throw,item_use_throw_types}.c`,
+`src/items/player_use.c` and the JP item table at `0x3506b0`.
+Player_Attache registers the wall facing against the item action ID as
+soon as the corner throw starts. Both return paths register it again
+for the wall action. The camera follows that facing through sides 1 and
+2. The fixture supplies the corner stop after the slide starts and
+exercises the five inventory entries allowed on a wall.
+
 ## Kurenai three-boss scene (2026-12-30)
 
 Traced the supplied 8ba3a030 `src/game/{episode_events,battle_control}.c`

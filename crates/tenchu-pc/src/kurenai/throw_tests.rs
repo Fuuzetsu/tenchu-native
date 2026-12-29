@@ -3,6 +3,82 @@ use tenchu_kurenai::{input::TRIANGLE, mission::HitEvent};
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_wall_throw_camera() {
+    use std::f32::consts::{FRAC_PI_2, PI};
+    use tenchu_kurenai::{camera::Camera, items::Rack, world::World};
+
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    for hero in [Hero::Rin, Hero::Ayame] {
+        let w = World::load(
+            &assets,
+            hero,
+            0,
+            Mission::new(0, 1),
+            0,
+            &Rack::from_save([-1; 100]),
+        )
+        .unwrap();
+        let (stage, data) = (&w.stage, &w.data);
+        for (axis, x, yaw, motion) in [(254, 4955., PI, 0x8b), (0, 5020., -PI, 0x8c)] {
+            let mut start = stage.start;
+            start.position = [x, -1925., -1450.];
+            start.yaw = FRAC_PI_2;
+            for code in [0x2714, 0x2715, 0x2719, 0x2723, 0x2737] {
+                let mut player = Player::new(data, start).unwrap();
+                let mut m = Mission::new(0, 1);
+                m.register_player(&mut player.actor);
+                player.actor.inventory.add(code, 1);
+                let mut camera = Camera::new(&player, &data.camera);
+                let mut port = Port::default();
+                for tick in 0..120 {
+                    if tick == 23 {
+                        // Supply the corner stop after entering the wall slide.
+                        assert_eq!(player.wall_state(), 2);
+                        player.actor.attachment.corner = 10;
+                    }
+                    port.update(Pad {
+                        buttons: R1 | if tick == 24 { TRIANGLE } else { 0 },
+                        left: [if (21..=23).contains(&tick) { axis } else { 127 }, 127],
+                        ..Default::default()
+                    });
+                    player
+                        .tick(data, stage, &port, Control::default(), &mut m, &mut || 0)
+                        .unwrap();
+                    m.tick_items(stage, data, &mut player, &mut || 0);
+                    camera
+                        .tick(
+                            (&player, &w.roster),
+                            &data.camera,
+                            stage,
+                            &port,
+                            &mut m,
+                            &mut || 0,
+                        )
+                        .unwrap();
+                    if tick >= 23 {
+                        assert_eq!(
+                            player.wall_camera_yaw(),
+                            Some(yaw),
+                            "{hero:?} {code:#x} tick {tick}"
+                        );
+                    }
+                    if tick == 24 {
+                        assert_eq!((player.actor.action, player.actor.motion), (0x61, motion));
+                    }
+                    if tick >= 44 {
+                        assert!(camera.yaw.abs() > 3.12, "{hero:?} {code:#x} tick {tick}");
+                    }
+                }
+                assert_eq!((player.actor.action, player.actor.step), (0x1c, 2));
+                assert_eq!(player.actor.inventory.count(code), 0);
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_bombs() {
     for (code, timer) in [(0x2715, 32768), (0x2715, 0), (0x2720, 0), (0x2723, 0)] {
         fixture(|stage, data, mut player, control| {

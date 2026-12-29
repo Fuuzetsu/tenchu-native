@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- F1 → Overlays in Kurenai can show hitboxes, collision surfaces, event
+  regions, patrol paths and actor labels in either camera. X-ray reveals
+  lines behind walls and collision-only mode hides the scene.
+
 - Kurenai enemies can drop scrolls, items and weapons. Ambient chickens,
   cats and mice follow their stage routes, with reactions and sounds
   that can alert nearby guards.

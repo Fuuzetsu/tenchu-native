@@ -265,6 +265,36 @@ impl Mesh {
         self.screen_batch(0, mode, start);
     }
 
+    pub fn wires(&mut self, vertices: &[super::WireVertex]) {
+        if vertices.is_empty() {
+            return;
+        }
+        let start = self.indices.len() as u32;
+        let first = self.vertices.len() as u32;
+        self.vertices.extend(vertices.iter().map(|v| {
+            let [x, y, z] = v.screen;
+            let [r, g, b] = v.color;
+            Vertex {
+                position: [
+                    2048. + x * 256. / 160.,
+                    2048. + y * 112. / 120.,
+                    (1. - z) * 230000000.,
+                    1.,
+                ],
+                uv: [0.; 2],
+                color: [r, g, b, 1.],
+                cutoff: 0.,
+            }
+        }));
+        self.indices.extend(first..self.vertices.len() as u32);
+        self.batches.push(Batch {
+            image: 0,
+            mode: Mode::Effect,
+            fringe: false,
+            indices: start..self.indices.len() as u32,
+        });
+    }
+
     pub fn effect(&mut self, page: Page, blend: Blend, primitive: Primitive) {
         let first = self.vertices.len() as u32;
         let start = self.indices.len() as u32;

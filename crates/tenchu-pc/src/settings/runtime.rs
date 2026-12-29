@@ -15,6 +15,7 @@ impl Runtime {
             &[
                 Page::General,
                 Page::Graphics,
+                Page::Overlays,
                 Page::Camera,
                 Page::Simulation,
                 Page::Vibration,
@@ -28,6 +29,17 @@ impl Runtime {
         if self == Self::Kurenai {
             return match item {
                 Item::Step => "Advance one 60 Hz update, then remain paused.",
+                Item::Collision => {
+                    "Show the ground height grid and object collision faces within 20 metres of the camera. Green marks gentle slopes, orange marks steep ground and blue marks object faces."
+                }
+                Item::Events => {
+                    "Show nonzero event regions near the camera. Regions that extend vertically beyond the grid are clipped to 20 metres."
+                }
+                Item::Hitboxes => "Cyan marks contact volumes. Amber shows active attack shapes.",
+                Item::Labels => "Show each active actor’s ID, model and health.",
+                Item::Patrols => {
+                    "Show the active routes of loaded patrols, connecting walk and run destinations at ground height."
+                }
                 Item::Rewind => {
                     "Ctrl+F12 plays backward at 60 updates per second. F3 resumes at the selected point and discards later frames."
                 }
@@ -687,8 +699,9 @@ impl Runtime {
                 | Screenshot | PhotoMode | FreeCamera | FlightSpeed | Fov | FocusPlayer
                 | FocusActor | Actor | Overhead | SaveCamera | RestoreCamera | Preset | Retro
                 | HideCinematicBars | Fog | FogDistance | Textures | Exposure | Shading
-                | Shadows | StateSlot | SaveState | LoadState | RewindHistory | RewindSpeed
-                | Rewind => None,
+                | Hitboxes | Collision | CollisionOnly | Events | Labels | Patrols | Xray
+                | InspectActor | Shadows | StateSlot | SaveState | LoadState | RewindHistory
+                | RewindSpeed | Rewind => None,
                 _ => Some("This setting is unavailable in Kurenai."),
             };
         }

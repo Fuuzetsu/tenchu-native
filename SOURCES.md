@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai F1 inspection overlays (2026-12-30)
+
+Reused Tenchu Native’s debug::inspection scene and debug::overlay line
+builder, converting the renderer’s reversed GS depth for line clipping.
+Live shapes come from combat::Hit and Strike, including active slots.
+Stage faces are read from the runtime BOH groups. Height-map triangle
+edges use the active GroundBank selected by Ground::quad, following
+tenchu-kurenai-decomp 8ba3a03 src/stage/event_blocks.c and the ground,
+collision and patrol sources cited below. Route lines connect commands 5
+and 11 from each guard’s active route, with height from the stage grid.
+These are optional diagnostic views and do not alter the simulation.
+
 ## Kurenai ambient animals (2026-12-30)
 
 The Japanese executable supplies animal_tbl, animal_set_tbl, np12_mot,

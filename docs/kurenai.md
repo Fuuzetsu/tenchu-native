@@ -94,6 +94,12 @@ not overwrite campaign saves.
 | F11, F12 | Save or load the selected state slot |
 | Ctrl+F12 | Start or stop rewind preview |
 
+Use **F1 → Overlays** to inspect hitboxes, terrain, object collision,
+event regions and patrol paths. Cyan outlines show bodies and amber
+outlines show active attacks. Enable X-ray to see through walls, or
+enable Collision only to hide the stage and characters. Terrain and
+object lines cover roughly 20 metres around the camera.
+
 Each campaign has its own Kurenai save file and five mid-mission state
 slots. Select a slot under **F1 → Simulation**. Loading pauses the game.
 Press F3 to resume. Regular campaign saves and savestates are separate.

@@ -53,7 +53,12 @@ impl Panel {
         handled
     }
 
-    pub fn run(&mut self, session: &mut Session, window: &Window) -> egui::FullOutput {
+    pub fn run(
+        &mut self,
+        session: &mut Session,
+        window: &Window,
+        graphics: &mut super::Graphics,
+    ) -> egui::FullOutput {
         let input = self.state.take_egui_input(window);
         self.context.run(input, |ctx| {
             if session.multiplayer.active() {
@@ -108,6 +113,7 @@ impl Panel {
                         });
                 }
             }
+            session.inspection(ctx, graphics);
             session.show_touch(ctx);
         })
     }

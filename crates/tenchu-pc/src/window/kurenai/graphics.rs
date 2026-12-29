@@ -31,6 +31,7 @@ use tenchu_kurenai::{
 pub(super) struct Options {
     pub network_view: Option<usize>,
     pub hud: bool,
+    pub collision_only: bool,
     pub curtains: bool,
     pub fog: Option<f32>,
     pub exposure: f32,
@@ -46,6 +47,7 @@ impl Default for Options {
         Self {
             network_view: None,
             hud: true,
+            collision_only: false,
             curtains: true,
             fog: Some(1.),
             exposure: 1.,
@@ -58,7 +60,28 @@ impl Default for Options {
     }
 }
 
+pub(super) struct WireVertex {
+    pub screen: [f32; 3],
+    pub color: [f32; 3],
+}
+
+impl Options {
+    pub fn split(&self, world: &World) -> bool {
+        world.partner.as_ref().is_some_and(|p| p.visible)
+            && world.mission.game.cutscene_status & 1 == 0
+            && !world.mission.in_cutscene
+    }
+
+    pub fn projection(&self, world: &World, index: usize) -> Projection {
+        self.camera.filter(|_| index == 0).map_or_else(
+            || world.projection_for(index),
+            |v| Projection::player(v, self.focal),
+        )
+    }
+}
+
 pub(super) struct Graphics {
+    pub wires: [Vec<WireVertex>; 2],
     pub options: Options,
     pub(super) gpu: Gpu,
     scene: Scene,
@@ -98,7 +121,7 @@ struct Pages {
     base: usize,
 }
 
-fn clip(lens: Mat4) -> [[f32; 4]; 4] {
+pub(super) fn clip(lens: Mat4) -> [[f32; 4]; 4] {
     let gs_to_clip = Mat4::from_cols(
         Vec4::X / 256.,
         Vec4::NEG_Y / 112.,
@@ -108,9 +131,8 @@ fn clip(lens: Mat4) -> [[f32; 4]; 4] {
     (gs_to_clip * lens).to_cols_array_2d()
 }
 
-fn viewport(target: &wgpu::Texture, index: usize, count: usize) -> [f32; 4] {
-    let width = target.width() as f32 / count as f32;
-    let height = target.height() as f32;
+pub(super) fn viewport([w, height]: [f32; 2], index: usize, count: usize) -> [f32; 4] {
+    let width = w / count as f32;
     let scale = (width / 4.).min(height / 3.);
     [
         width * index as f32 + (width - scale * 4.) * 0.5,
@@ -132,6 +154,7 @@ impl Graphics {
         Ok(Self {
             gpu: Gpu::new(adapter, format).await?,
             options: Options::default(),
+            wires: Default::default(),
             scene: Scene::Empty,
             frame: Mesh::default(),
         })
@@ -187,7 +210,7 @@ impl Graphics {
         self.gpu.draw(
             target,
             &[[0.; 4]; 6],
-            viewport(target, 0, 1),
+            viewport([target.width() as f32, target.height() as f32], 0, 1),
             true,
             |gpu, pass| {
                 if !self.frame.batches.is_empty() {
@@ -287,7 +310,7 @@ impl Graphics {
         self.gpu.draw(
             target,
             &uniforms,
-            viewport(target, 0, 1),
+            viewport([target.width() as f32, target.height() as f32], 0, 1),
             true,
             |gpu, pass| {
                 self.frame.bind(pass);
@@ -357,9 +380,7 @@ impl Graphics {
                 actors: Actors::default(),
             }));
         }
-        let split = world.partner.as_ref().is_some_and(|p| p.visible)
-            && world.mission.game.cutscene_status & 1 == 0
-            && !world.mission.in_cutscene;
+        let split = self.options.split(world);
         if split && let Some(local) = self.options.network_view {
             return self.draw_view(assets, world, ui, target, local.min(1), 1);
         }
@@ -392,10 +413,8 @@ impl Graphics {
             .position
             .to_array();
         let camera = self.options.camera.filter(|_| index == 0);
-        let view = camera.map_or_else(
-            || world.projection_for(index),
-            |v| Projection::player(v, self.options.focal),
-        );
+        let view = self.options.projection(world, index);
+        let draw_scene = !game.hidden && !self.options.collision_only;
         let visible = stage
             .scene
             .visible_mask(&world.streaming.resident, world.background_mask(player));
@@ -416,14 +435,14 @@ impl Graphics {
             ],
         ];
         self.frame.clear();
-        if !game.hidden {
+        if draw_scene {
             self.frame.rect([0., 0., 512., 224.], [r, g, b, 1.]);
             stage
                 .overlay
                 .background(&mut self.frame, world, index, camera);
         }
         let background = self.frame.batches.len();
-        if !game.hidden {
+        if draw_scene {
             stage.actors.draw(
                 &mut self.gpu,
                 assets,
@@ -437,12 +456,13 @@ impl Graphics {
             }
         }
         let effects = self.frame.batches.len();
-        if !game.hidden {
+        if draw_scene {
             stage
                 .overlay
                 .effects(&mut self.frame, world, view, player.into());
         }
-        let overlay = self.frame.batches.len();
+        let wires = self.frame.batches.len();
+        self.frame.wires(&self.wires[index]);
         if !game.hidden && self.options.hud && camera.is_none() {
             if world.show_hud {
                 stage.overlay.hud(&mut self.frame, world, index);
@@ -519,13 +539,17 @@ impl Graphics {
                 effect,
                 target,
                 view: &uniforms,
-                rect: viewport(target, if count == 1 { 0 } else { index }, count),
+                rect: viewport(
+                    [target.width() as f32, target.height() as f32],
+                    if count == 1 { 0 } else { index },
+                    count,
+                ),
                 clear: count == 1 || index == 0,
             },
-            (!game.hidden && self.options.shadows).then_some(&stage.actors.shadows),
+            (draw_scene && self.options.shadows).then_some(&stage.actors.shadows),
             |gpu, pass| {
                 let mut visible = visible.peekable();
-                if !game.hidden {
+                if draw_scene {
                     self.frame.bind(pass);
                     gpu.batch(pass, &self.frame, 0..background);
                     stage.stage.bind(pass);
@@ -538,16 +562,16 @@ impl Graphics {
                 visible
             },
             |gpu, pass, visible| {
-                if !game.hidden {
+                if draw_scene {
                     self.frame.bind(pass);
-                    gpu.batch(pass, &self.frame, effects..overlay);
+                    gpu.batch(pass, &self.frame, effects..wires);
                     stage.stage.bind(pass);
                     for i in visible {
                         gpu.batch(pass, &stage.stage, stage.chunks[i].clone());
                     }
                 }
                 self.frame.bind(pass);
-                gpu.batch(pass, &self.frame, overlay..after_effect);
+                gpu.batch(pass, &self.frame, wires..after_effect);
             },
             |gpu, pass| {
                 self.frame.bind(pass);

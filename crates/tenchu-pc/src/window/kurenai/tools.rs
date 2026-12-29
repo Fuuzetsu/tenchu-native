@@ -466,6 +466,25 @@ impl Session {
                 });
                 return self.apply_edit(Edit::Preset(list[index].0));
             }
+            Edit::Change(
+                item @ (Hitboxes | Collision | CollisionOnly | Events | Labels | Patrols | Xray
+                | InspectActor),
+                delta,
+            ) => {
+                let world = self
+                    .campaign
+                    .world()
+                    .ok_or("Start a mission before inspecting the scene.")?;
+                self.debug.change_tool(world, item, delta)?;
+            }
+            Edit::Reset(
+                item @ (Hitboxes | Collision | CollisionOnly | Events | Labels | Patrols | Xray
+                | InspectActor),
+            ) => {
+                if let Some(world) = self.campaign.world() {
+                    self.debug.reset_tool(world, item)?;
+                }
+            }
             Edit::Change(StateSlot, delta) => {
                 self.debug.state_slot =
                     (i32::from(self.debug.state_slot) + delta).rem_euclid(5) as u8;
@@ -573,6 +592,7 @@ impl Session {
         let camera = self.debug.camera;
         super::super::graphics::Options {
             network_view: self.network_view(),
+            collision_only: self.debug.collision_only && !self.debug.photo_mode,
             hud: s.show_hud && !self.debug.photo_mode,
             curtains: !g.hide_cinematic_bars && !self.debug.photo_mode,
             fog: g.fog.then_some(f32::from(g.fog_distance) / 100.),

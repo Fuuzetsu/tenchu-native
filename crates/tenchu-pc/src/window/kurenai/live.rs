@@ -1,6 +1,8 @@
 //! Native window and 60 Hz pad sampling for Kurenai.
 #[path = "history.rs"]
 mod history;
+#[path = "inspection.rs"]
+mod inspection;
 #[path = "network.rs"]
 mod network;
 #[path = "panel.rs"]
@@ -429,7 +431,7 @@ impl View {
             Err(wgpu::SurfaceError::Timeout) => return Ok(()),
             Err(e) => return Err(e.to_string()),
         };
-        let output = self.panel.run(session, &self.window);
+        let output = self.panel.run(session, &self.window, &mut self.graphics);
         self.graphics.options = session.options();
         session.campaign.draw(&mut self.graphics, &frame.texture)?;
         let capture = std::mem::take(&mut session.capture).then(|| {

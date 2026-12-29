@@ -1,0 +1,386 @@
+//! Read-only overlays. Builder clips against ordinary 0..1 depth while
+//! Kurenai's renderer uses a reversed GS Z buffer.
+use super::super::graphics::{self, WireVertex};
+use super::{Graphics, Session};
+use crate::debug::{self, Anchor, Debug, Label, inspection::Scene, overlay::Builder};
+use glam::{Mat4, Vec3};
+use tenchu_kurenai::{combat::Hit, ground::Ground, world::World};
+
+type Color = [f32; 3];
+
+fn ring(b: &mut Builder, center: Vec3, x: Vec3, z: Vec3, color: Color) {
+    let mut previous = center + x;
+    for i in 1..=20 {
+        let (s, c) = (i as f32 * std::f32::consts::TAU / 20.).sin_cos();
+        let next = center + x * c + z * s;
+        b.line(previous, next, color);
+        previous = next;
+    }
+}
+
+fn tube(b: &mut Builder, start: Vec3, end: Vec3, r: f32, color: Color) {
+    let axis = (end - start).try_normalize().unwrap_or(Vec3::Y);
+    let x = axis.any_orthonormal_vector();
+    let z = axis.cross(x);
+    for center in [start, end] {
+        ring(b, center, x * r, z * r, color);
+    }
+    for off in [x, -x, z, -z] {
+        b.line(start + off * r, end + off * r, color);
+    }
+}
+
+fn shape(b: &mut Builder, hit: Hit, color: Color) {
+    match hit {
+        Hit::None => {}
+        Hit::Cylinder {
+            center,
+            offset,
+            height,
+            radius,
+        } => {
+            let a = center + offset;
+            tube(b, a, a + Vec3::Y * height, radius, color);
+        }
+        Hit::Sphere { center, radius } => {
+            for (x, z) in [(Vec3::X, Vec3::Z), (Vec3::X, Vec3::Y), (Vec3::Y, Vec3::Z)] {
+                ring(b, center, x * radius, z * radius, color);
+            }
+        }
+        Hit::Vector { start, end, radius } => {
+            b.line(start, end, color);
+            if radius > 0. {
+                tube(b, start, end, radius, color);
+            }
+        }
+        Hit::Box { center, extent } => b.box_at(center - extent, center + extent, color),
+    }
+}
+
+fn hitboxes(b: &mut Builder, w: &World) {
+    let combat = &w.mission.combat;
+    for actor in combat
+        .players
+        .iter()
+        .flatten()
+        .chain(&combat.targets)
+        .chain(&combat.spikes)
+        .chain(&combat.breakables)
+    {
+        shape(b, actor.body, [0., 0.9, 1.]);
+        for (slot, hit) in actor.strike.slots.iter().zip(actor.strike.hits) {
+            if slot.as_ref().is_some_and(|s| s.shape != 0) {
+                shape(b, hit, [1., 0.6, 0.]);
+            }
+        }
+    }
+}
+
+fn patrols(b: &mut Builder, w: &World) {
+    let ground = Ground::new(&w.stage);
+    for i in 0..w.roster.slot_count() {
+        let Some(e) = w.roster.get(i) else { continue };
+        let Some(route) = w
+            .roster
+            .layout
+            .placements
+            .get(e.state.placement)
+            .and_then(|row| row.routes.get(usize::from(e.state.patrol.route)))
+        else {
+            continue;
+        };
+        let mut last = None;
+        for command in &route.commands {
+            if matches!(command.code, 5 | 11) {
+                let mut p = Vec3::new(
+                    f32::from(command.x) * 10.,
+                    e.unit.actor.position.y,
+                    f32::from(command.z) * 10.,
+                );
+                let h = ground.height(p);
+                if h.attribute.is_some() {
+                    p.y = h.y;
+                }
+                p.y -= 10.;
+                if let Some(a) = last {
+                    b.line(a, p, [0.45, 1., 0.45]);
+                }
+                b.line(p, p - Vec3::Y * 40., [1., 1., 0.35]);
+                last = Some(p);
+            }
+            if command.flags & 2 != 0 {
+                break;
+            }
+        }
+    }
+}
+
+const RANGE: f32 = 2000.;
+
+fn terrain(b: &mut Builder, w: &World, eye: Vec3) {
+    let ground = Ground::new(&w.stage);
+    for bank in &w.stage.ground {
+        let [left, top] = bank.origin;
+        let s = bank.spacing;
+        let x0 = ((eye.x - left - RANGE) / s).floor() as usize;
+        let z0 = ((top - eye.z - RANGE) / s).floor() as usize;
+        let x1 = (((eye.x - left + RANGE) / s).ceil() as usize).min(bank.dimensions[0]);
+        let z1 = (((top - eye.z + RANGE) / s).ceil() as usize).min(bank.dimensions[1]);
+        for z in z0..z1 {
+            for x in x0..x1 {
+                let p = Vec3::new(
+                    left + (x as f32 + 0.5) * s,
+                    eye.y,
+                    top - (z as f32 + 0.5) * s,
+                );
+                if let Some(quad) = ground.quad(p) {
+                    let [a, right, lower, _] = quad.vertices;
+                    if a.x != left + x as f32 * s || a.z != top - z as f32 * s {
+                        continue;
+                    }
+                    let color = if ground.height(p).attribute.is_some() {
+                        [0.25, 0.82, 0.42]
+                    } else {
+                        [1., 0.4, 0.25]
+                    };
+                    b.line(a, right, color);
+                    b.line(a, lower, color);
+                    b.line(right, lower, color);
+                }
+            }
+        }
+    }
+    for group in &w.stage.groups {
+        if group.flags & 0x10 != 0
+            || eye.distance(Vec3::from(group.sphere.center)) > RANGE + group.sphere.radius
+        {
+            continue;
+        }
+        for face in &group.faces {
+            if eye.distance(Vec3::from(face.sphere.center)) > RANGE + face.sphere.radius {
+                continue;
+            }
+            let [a, c, d] = face.vertices.map(Vec3::from);
+            let color = if group.flags & 0x40 != 0 {
+                [1., 0.75, 0.12]
+            } else {
+                [0.27, 0.54, 1.]
+            };
+            b.line(a, c, color);
+            b.line(c, d, color);
+            b.line(d, a, color);
+        }
+    }
+}
+
+fn events(b: &mut Builder, w: &World, eye: Vec3) {
+    let Some(grid) = w.stage.events.get(1) else {
+        return;
+    };
+    let (low, high) = (eye - Vec3::splat(RANGE), eye + Vec3::splat(RANGE));
+    for area in grid.regions(|id| id > 0) {
+        let mut min = Vec3::from(area.low);
+        let mut max = Vec3::from(area.high);
+        if min.cmpgt(high).any() || max.cmplt(low).any() {
+            continue;
+        }
+        min.y = min.y.max(low.y);
+        max.y = max.y.min(high.y);
+        b.box_at(min, max, [1., 0.4, 0.78]);
+    }
+}
+
+fn actors(b: &mut Builder, w: &World, d: &Debug) {
+    for a in w.actors() {
+        let selected = a.id == d.selected_actor;
+        if d.labels
+            && let Some(xy) = b.project(a.position - Vec3::Y * (a.height + 24.))
+        {
+            b.labels.push(Label(
+                Anchor::SmallProjected(xy),
+                format!("#{}  {:02x}  HP {}", a.id, a.kind, a.health),
+                if selected {
+                    [1., 0.85, 0.2]
+                } else {
+                    [0.7, 0.95, 1.]
+                },
+            ));
+        }
+        if d.inspect_actor && selected {
+            let [x, y, z] = a.position.to_array();
+            b.inspection([
+                format!("Actor #{}   Model {}   HP {}", a.id, a.kind, a.health),
+                format!("X {x:.1}   Y {y:.1}   Z {z:.1}"),
+            ]);
+            if let Some(c) = w.mission.combat.object(Some(a.id)) {
+                b.labels.push(Label(
+                    Anchor::TopLeft([10., 80.]),
+                    format!(
+                        "Action {}   Step {}   Motion {}",
+                        c.action, c.step, c.motion
+                    ),
+                    [0.7, 0.95, 1.],
+                ));
+            }
+        }
+    }
+}
+
+fn build(
+    w: &World,
+    d: &Debug,
+    view: tenchu_kurenai::projection::Projection,
+    vertices: &mut Vec<WireVertex>,
+) -> Vec<Label> {
+    let matrix = Mat4::from_cols_array_2d(&graphics::clip(view.matrix));
+    let mut normal = matrix.transpose();
+    normal.z_axis = normal.w_axis - normal.z_axis;
+    let mut b = Builder::new(normal.transpose(), 4. / 3., d.xray);
+    if d.collision || d.collision_only {
+        terrain(&mut b, w, view.eye);
+    }
+    if d.events {
+        events(&mut b, w, view.eye);
+    }
+    if d.hitboxes {
+        hitboxes(&mut b, w);
+    }
+    if d.patrols {
+        patrols(&mut b, w);
+    }
+    if d.labels || d.inspect_actor {
+        actors(&mut b, w, d);
+    }
+    let result = b.finish();
+    vertices.extend(result.geometry.vertices.into_iter().map(|v| WireVertex {
+        screen: v.position,
+        color: v.color,
+    }));
+    result.labels
+}
+
+impl Session {
+    pub(super) fn inspection(&self, ctx: &egui::Context, graphics: &mut Graphics) {
+        let d = &self.debug;
+        for wires in &mut graphics.wires {
+            wires.clear();
+        }
+        if d.photo_mode
+            || !(d.collision
+                || d.collision_only
+                || d.events
+                || d.hitboxes
+                || d.patrols
+                || d.labels
+                || d.inspect_actor)
+            || self.multiplayer.active()
+        {
+            return;
+        }
+        let Some(w) = self.campaign.world() else {
+            return;
+        };
+        let opts = self.options();
+        let count = if opts.split(w) { 2 } else { 1 };
+        let size = ctx.screen_rect().size();
+        if size.x <= 0. || size.y <= 0. {
+            return;
+        }
+        for index in 0..count {
+            let view = opts.projection(w, index);
+            let mut labels = build(w, d, view, &mut graphics.wires[index]);
+            let [left, top, width, height] = graphics::viewport([size.x, size.y], index, count);
+            for Label(anchor, _, _) in &mut labels {
+                match anchor {
+                    Anchor::Projected([x, y]) | Anchor::SmallProjected([x, y]) => {
+                        *x = (left + *x * width) / size.x;
+                        *y = (top + *y * height) / size.y;
+                    }
+                    Anchor::TopLeft([x, y]) => {
+                        *x += left;
+                        *y += top;
+                    }
+                    _ => {}
+                }
+            }
+            debug::overlay::paint_labels(ctx, &labels);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tenchu_assets::kurenai::player::Hero;
+    use tenchu_kurenai::{Assets, mission::Mission, player::Control, save::Save};
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+    fn kurenai_disc_inspection_split_screen() -> tenchu_assets::Result<()> {
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+        let save = Save::default();
+        let mut w = save.loadout(Hero::for_episode(3).unwrap()).load_world(
+            &assets,
+            0,
+            Mission::new(3, 1),
+            &save,
+        )?;
+        w.enable_coop(&assets, 0)?;
+        w.story = None;
+        w.mission.game.cutscene_status = 0;
+        w.mission.game.cutscene_mode = 0;
+        w.mission.game.hidden = false;
+        for _ in 0..64 {
+            w.tick_coop(
+                [&Default::default(), &Default::default()],
+                [Control::default(); 2],
+                &mut || 7,
+            )?;
+        }
+        let mut g = pollster::block_on(async {
+            let adapter = wgpu::Instance::default()
+                .request_adapter(&Default::default())
+                .await
+                .unwrap();
+            Graphics::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+        })?;
+        assert!(g.options.split(&w));
+        let target = g.gpu.capture_target([768, 288]);
+        let read = |g: &mut Graphics| -> tenchu_assets::Result<Vec<u8>> {
+            g.draw(&assets, &w, &target)?;
+            crate::capture::read_pixels(&g.gpu.device, &g.gpu.queue, &target)
+        };
+        let plain = read(&mut g)?;
+        let mut d = Debug::default();
+        d.hitboxes = true;
+        d.labels = true;
+        d.inspect_actor = true;
+        d.selected_actor = w.player.actor.id;
+        d.xray = true;
+        let labels = build(&w, &d, w.projection_for(1), &mut g.wires[1]);
+        assert!(labels.iter().any(|l| l.1.contains("Actor #")));
+        assert!(!g.wires[1].is_empty());
+        let hit = read(&mut g)?;
+        let mut changed = 0;
+        for (a, b) in plain.chunks_exact(768 * 4).zip(hit.chunks_exact(768 * 4)) {
+            assert_eq!(&a[..384 * 4], &b[..384 * 4]);
+            changed += a.iter().zip(b).filter(|(a, b)| a != b).count();
+        }
+        assert!(changed > 50);
+        d.xray = false;
+        g.wires[1].clear();
+        build(&w, &d, w.projection_for(1), &mut g.wires[1]);
+        assert_ne!(read(&mut g)?, hit);
+        d.collision = true;
+        d.patrols = true;
+        d.events = true;
+        build(&w, &d, w.projection_for(0), &mut g.wires[0]);
+        assert!(
+            g.wires[0]
+                .iter()
+                .all(|vertex| vertex.screen.iter().all(|x| x.is_finite()))
+        );
+        Ok(())
+    }
+}

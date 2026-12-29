@@ -66,11 +66,17 @@ impl Session {
     fn refresh_equipment(&mut self) {
         let debug = &mut self.debug;
         debug.inventory.clear();
+        debug.actor_behavior = None;
+        debug.actor_combat = None;
         debug.bandages = None;
         debug.inventory_unlimited = false;
         let Some(world) = self.campaign.world_mut() else {
             return;
         };
+        if let Some((overrides, combat)) = world.guard_behavior(debug.selected_actor) {
+            debug.actor_behavior = Some(overrides);
+            debug.actor_combat = combat;
+        }
         debug.kurenai.coop = world.partner.is_some();
         if !debug.kurenai.coop {
             debug.kurenai.player = 0
@@ -208,6 +214,7 @@ impl Session {
             d.kurenai.damage_escalation = Default::default();
             d.kurenai.bleeding = Default::default();
             d.kurenai.walking = Default::default();
+            d.kurenai.behavior = Default::default();
         } else {
             self.settings.keep_enemies_active = preset.active;
             self.settings.kurenai_multi_target_attacks = false;
@@ -218,6 +225,7 @@ impl Session {
             self.settings.kurenai_damage_escalation = Default::default();
             self.settings.kurenai_bleeding = Default::default();
             self.settings.kurenai_walking = Default::default();
+            self.settings.kurenai_behavior = Default::default();
             self.settings.sight_percent = preset.sight;
             self.settings.cutscene_speed = preset.cutscene_speed(&self.settings);
             self.settings
@@ -265,6 +273,15 @@ impl Session {
                 | StrictCorpseSight
                 | AnalogWalking
                 | WalkThreshold
+                | BehaviorProfiles
+                | BehaviorCombat
+                | BehaviorIdle
+                | BehaviorQuickTurns
+                | BehaviorShuriken
+                | BehaviorProgression
+                | BehaviorSeed
+                | ActorCombat
+                | ActorIdle
                 | Bleeding
                 | BleedingDetails
                 | BleedChance
@@ -323,6 +340,26 @@ impl Session {
                     (_, false) => &mut self.settings.kurenai_strict_corpse_sight,
                 };
                 *value = !reset && !*value;
+            }
+            BehaviorProfiles | BehaviorCombat | BehaviorShuriken | BehaviorIdle
+            | BehaviorQuickTurns | BehaviorProgression | BehaviorSeed => {
+                let behavior = if seeded {
+                    &mut self.debug.kurenai.behavior
+                } else {
+                    &mut self.settings.kurenai_behavior
+                };
+                crate::settings::behavior::change(behavior, item, delta, reset);
+            }
+            ActorCombat | ActorIdle => {
+                let mut overrides = self
+                    .debug
+                    .actor_behavior
+                    .ok_or("Select a living patrol guard in a local mission.")?;
+                crate::settings::behavior::change_actor(&mut overrides, item, delta, reset);
+                self.campaign
+                    .world_mut()
+                    .ok_or("Start a local mission.")?
+                    .set_guard_behavior(self.debug.selected_actor, overrides)?;
             }
             AnalogWalking | WalkThreshold => {
                 let walking = if seeded {
@@ -469,7 +506,18 @@ impl Session {
             && saved.remember_items
             && !saved.reduce_item_counts;
         self.apply_practice(restore);
-        if restore || item == Bleeding {
+        if restore
+            || matches!(
+                item,
+                Bleeding
+                    | BehaviorProfiles
+                    | BehaviorCombat
+                    | BehaviorProgression
+                    | BehaviorSeed
+                    | ActorCombat
+                    | ActorIdle
+            )
+        {
             self.refresh_equipment();
         }
         if !seeded
@@ -486,6 +534,13 @@ impl Session {
                         | DetectionDamageLimit
                         | AnalogWalking
                         | WalkThreshold
+                        | BehaviorProfiles
+                        | BehaviorCombat
+                        | BehaviorShuriken
+                        | BehaviorIdle
+                        | BehaviorQuickTurns
+                        | BehaviorProgression
+                        | BehaviorSeed
                         | Bleeding
                         | MedicineBleeding
                         | BleedChance

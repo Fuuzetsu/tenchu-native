@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **F1 → Enemy behavior** in Kurenai adds guard profiles, per-guard
+  overrides, patrol and lookout controls and optional Watchman
+  shuriken. Overrides and remaining throws survive saves and rewind.
+  Earlier Kurenai development states and recordings are incompatible.
+  Campaign progress is unchanged.
+
 - Nearby Kurenai item sounds share loop channels according to the
   last model positions seen by each player’s camera.
 

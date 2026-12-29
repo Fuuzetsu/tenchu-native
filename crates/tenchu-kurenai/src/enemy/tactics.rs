@@ -92,7 +92,7 @@ impl Enemy {
         }
     }
 
-    fn select_move(
+    pub(super) fn select_move(
         &mut self,
         roster: &Roster,
         stage: &Stage,

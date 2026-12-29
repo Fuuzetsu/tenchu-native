@@ -2226,3 +2226,102 @@ mod paired;
 mod particles;
 #[path = "enemy_tests/world.rs"]
 mod world;
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_guard_profiles() {
+    use tenchu_core::ai::profiles::Combat;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
+
+    for (combat, decision, buttons) in [
+        (Combat::Original, 12, 0),
+        (Combat::Coward, 85, 0),
+        (Combat::Reckless, 40, 0x80),
+        (Combat::Cautious, 30, 0x4002),
+        (Combat::Flanker, 30, 0x8002),
+    ] {
+        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 15, 1, 149.);
+        m.practice.behavior.enabled = true;
+        m.practice.behavior.combat = combat;
+        m.total_count = if combat == Combat::Cautious { 47 } else { 3 };
+        let guard = roster.get_mut(1).unwrap();
+        guard.state.behavior_time = 50;
+        let c = &mut guard.unit.actor;
+        c.step = 4;
+        c.think = 0;
+        c.behavior_step = 10;
+        c.flags &= !0x30000;
+        for n in 0..2 {
+            let c = &mut roster.get_mut(1).unwrap().unit.actor;
+            c.target_distance = 149.;
+            c.flags |= 0x80000000;
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            let e = roster.get(1).unwrap();
+            if n == 0 {
+                assert_eq!(e.unit.actor.behavior_step, decision, "{combat:?}");
+            } else {
+                assert_eq!(e.state.buttons, buttons, "{combat:?}");
+            }
+            m.total_count += 1;
+        }
+    }
+
+    let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 15, 1, 535.);
+    let inventory = roster.get(1).unwrap().unit.actor.inventory.count(10003);
+    m.practice.behavior.combat = Combat::Watchman;
+    m.practice.behavior.watchman_shuriken = true;
+    for (tick, enabled, throws) in [
+        (0, true, true),
+        (119, true, false),
+        (120, true, true),
+        (240, false, false),
+        (241, true, true),
+        (400, true, false),
+    ] {
+        m.total_count = tick;
+        m.practice.behavior.enabled = enabled;
+        let guard = roster.get_mut(1).unwrap();
+        guard.state.behavior_time = 50;
+        let c = &mut guard.unit.actor;
+        c.change_action(1);
+        c.step = 4;
+        c.think = 0;
+        c.behavior_state = 17;
+        c.behavior_step = 10;
+        c.flags = (c.flags | 0x80008000) & !0x30000;
+        c.target_distance = 535.;
+        roster
+            .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+            .unwrap();
+        assert_eq!(
+            roster.get(1).unwrap().unit.actor.action == 0x61,
+            throws,
+            "field {tick}"
+        );
+        if throws {
+            for _ in 0..55 {
+                m.total_count += 1;
+                roster
+                    .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                    .unwrap();
+            }
+        }
+    }
+    assert_eq!(
+        m.items
+            .items
+            .iter()
+            .filter(|item| item.code == 10003)
+            .count(),
+        3
+    );
+    assert_eq!(
+        roster.get(1).unwrap().unit.actor.inventory.count(10003),
+        inventory
+    );
+}

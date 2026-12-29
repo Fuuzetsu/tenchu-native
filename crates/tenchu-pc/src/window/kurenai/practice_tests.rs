@@ -122,6 +122,7 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
             multi_target: true,
             attack_assist: true,
             walk_threshold: Some(55),
+            behavior: Default::default(),
             independent_attacks: true,
             quick_shuriken_dodge: true,
             strict_corpse_sight: true,
@@ -368,4 +369,107 @@ fn kurenai_disc_practice_guard_perception() -> Result<()> {
     guard.state.sleep = true;
     assert!(!guard.begin_tick(&w.data, &w.stage, m, &t.actor));
     Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_practice_guard_roles() -> Result<()> {
+    use crate::window::rewind::native::Target;
+    use Item::*;
+    use tenchu_core::ai::profiles::{Combat, Idle};
+    let root = std::env::temp_dir().join(format!("tenchu-krn-roles-{}", std::process::id()));
+    std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+    let mut s = Session::with_campaign(
+        campaign(true)?,
+        Settings::default(),
+        Store {
+            path: root.join("settings.json"),
+        },
+        Players::Keyboard,
+        None,
+        crate::settings::library::Manager::new(root.join("presets.json")),
+    );
+    for _ in 0..16 {
+        s.campaign.tick(&mut s.pads.ports, &mut || 7)?;
+    }
+    s.sync_practice(false);
+    let change = |s: &mut Session, item, delta| -> Result<()> {
+        assert!(s.practice_edit(&Edit::Change(item, delta))?);
+        Ok(())
+    };
+    assert!(Runtime::Kurenai.pages().contains(&Page::EnemyBehavior));
+    let rows = rows_for(
+        Runtime::Kurenai,
+        Page::EnemyBehavior,
+        &s.settings,
+        &s.debug,
+        false,
+    );
+    assert!(rows.iter().any(|r| r.item == BehaviorSeed));
+    assert!(rows.iter().all(|r| r.item != EnemyExecutions));
+    s.debug.selected_actor = 0;
+    assert!(s.practice_edit(&Edit::Change(ActorCombat, 1)).is_err());
+    let w = s.campaign.world_mut().unwrap();
+    let id = (0..w.roster.slot_count())
+        .map(|slot| slot + 0x100)
+        .find(|&id| w.guard_behavior(id).is_some())
+        .ok_or("No ordinary guard")?;
+    let placement = w.roster.get(id - 0x100).unwrap().state.placement;
+    let extra = w.spawn_actor(
+        placement,
+        w.player.actor.position - glam::Vec3::Z * 180.,
+        0,
+        &mut || 7,
+    )?;
+    assert!(w.guard_behavior(extra).is_none());
+    s.debug.selected_actor = id;
+    for item in [
+        BehaviorProfiles,
+        BehaviorSeed,
+        BehaviorShuriken,
+        BehaviorIdle,
+        BehaviorQuickTurns,
+    ] {
+        change(&mut s, item, 1)?;
+    }
+    let saved = s.store.load()?;
+    assert!(saved.kurenai_behavior.enabled && saved.kurenai_behavior.watchman_shuriken);
+    assert_eq!(saved.kurenai_behavior.seed, 2);
+    assert_eq!(saved.kurenai_behavior.idle, Idle::Patrol);
+    assert!(!saved.kurenai_behavior.quick_turns);
+    assert_eq!(saved.rfd_behavior, Default::default());
+    assert_eq!(saved.behavior_profiles, Default::default());
+    assert!(gameplay::current_for(Runtime::Kurenai, &saved, &s.debug).is_none());
+    change(&mut s, ActorCombat, 3)?;
+    change(&mut s, ActorIdle, 3)?;
+    let expected = s.debug.actor_behavior.unwrap();
+    assert_eq!(expected.combat, Some(Combat::Reckless));
+    assert_eq!(expected.idle, Some(Idle::Lookout));
+    assert_eq!(s.debug.actor_combat, Some(Combat::Reckless));
+    change(&mut s, BehaviorProgression, 1)?;
+    assert_eq!(s.debug.actor_combat, None);
+    s.practice_edit(&Edit::Reset(BehaviorProgression))?;
+    let snapshot = s
+        .campaign
+        .checkpoint(&s.pads, &s.settings, &mut Recorder::default())?;
+    s.practice_edit(&Edit::Reset(ActorCombat))?;
+    s.practice_edit(&Edit::Reset(ActorIdle))?;
+    assert_eq!(s.debug.actor_behavior, Some(Default::default()));
+    s.restore_frame(&snapshot, false, false)?;
+    assert_eq!(
+        s.campaign.world().unwrap().guard_behavior(id),
+        Some((expected, Some(Combat::Reckless)))
+    );
+    s.campaign.retry()?;
+    for _ in 0..16 {
+        s.campaign.tick(&mut s.pads.ports, &mut || 7)?;
+    }
+    s.sync_practice(false);
+    assert_eq!(
+        s.campaign.world().unwrap().guard_behavior(id).unwrap().0,
+        Default::default()
+    );
+    s.practice_edit(&Edit::GameplayPreset(0))?;
+    assert_eq!(s.store.load()?.kurenai_behavior, Default::default());
+    std::fs::remove_dir_all(root).map_err(|e| e.to_string())
 }

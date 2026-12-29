@@ -23,6 +23,7 @@ pub fn allows(hero: Hero, id: u8) -> bool {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Options {
+    pub behavior: tenchu_core::ai::profiles::Settings,
     pub god_mode: bool,
     pub stealth: bool,
     pub keep_active: bool,
@@ -39,6 +40,7 @@ pub struct Options {
 impl Default for Options {
     fn default() -> Self {
         Self {
+            behavior: Default::default(),
             god_mode: false,
             stealth: false,
             keep_active: false,

@@ -520,6 +520,8 @@ pub fn rows_for(
     };
     let behavior = if runtime == super::runtime::Runtime::Darkness {
         s.rfd_behavior
+    } else if runtime == super::runtime::Runtime::Kurenai {
+        super::gameplay::kurenai_options(s, d).behavior
     } else {
         s.behavior_profiles
     };

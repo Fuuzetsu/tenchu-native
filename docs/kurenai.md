@@ -248,6 +248,24 @@ react to bodies, direct hits and story events. **F1 → Simulation** also
 lets you scale sight distance or keep distant guards moving. These
 options can change encounters and the sequence of random draws.
 
+Use **F1 → Enemy behavior** to change how ordinary guards patrol
+and fight in a local mission. Profiles start off. The starting roster
+keeps its bosses, civilians, animals and scripted conversations.
+Actors added later keep their original AI.
+
+- **Seeded mix** assigns a combat style from the guard's placement,
+  type and the assignment seed. **Later-mission progression** starts
+  profiles in mission 6 on Easy, 4 on Normal or 2 on Hard.
+- A **Watchman** reacts to incoming attacks and low health. Turn on
+  **Watchman shuriken** for three extra throws per guard. Switching
+  profiles does not replenish them.
+- Choose **Stationary lookout** to stop a patrol or **Player-direction
+  trace** to face the current player. **Follow patrol** follows the
+  original route with optional quick turns for changes over 90 degrees.
+- Use **Selected actor** to override one guard. Reset its combat or
+  idle row to use the global style again. Retry clears overrides.
+  Saves and rewind retain individual assignments and throw counts.
+
 Two optional guard settings are available in **F1 → Simulation**.
 
 - **Quick shuriken evasion** gives eligible fighters the Hard difficulty

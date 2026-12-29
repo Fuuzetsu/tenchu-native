@@ -350,6 +350,9 @@ mod tests {
         // Reject both slots and recordings even with a short body.
         let start = bytes(&s)?;
         for signature in [
+            "kurenai-jp-12",
+            "kurenai-jp-12/seed",
+            "kurenai-jp-12/coop/seed",
             "kurenai-jp-11",
             "kurenai-jp-11/seed",
             "kurenai-jp-11/coop/seed",

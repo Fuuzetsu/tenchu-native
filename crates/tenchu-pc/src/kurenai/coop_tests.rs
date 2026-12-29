@@ -1208,3 +1208,49 @@ fn kurenai_disc_coop_stealth_pairs() {
         assert_eq!(w.mission.score.stealth_kills as usize, owners.len());
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_change_patrol_roles() {
+    use tenchu_core::ai::profiles::{Idle, Overrides};
+
+    let mut w = load(0, false);
+    w.mission.practice.stealth = true;
+    w.mission.practice.keep_active = true;
+    w.mission.practice.behavior.enabled = true;
+    let guard = |w: &World| {
+        let c = &w.roster.get(1).unwrap().unit.actor;
+        (c.action, c.position, c.rotation.y)
+    };
+    let advance = |w: &mut World, ticks| {
+        for _ in 0..ticks {
+            step(w, &Port::default());
+        }
+        guard(w)
+    };
+    let change = |w: &mut World, idle| {
+        w.set_guard_behavior(0x101, Overrides { idle, combat: None })
+            .unwrap();
+    };
+    let (walk, at, _) = advance(&mut w, 40);
+    assert_eq!(walk, 6);
+    change(&mut w, Some(Idle::Lookout));
+    let (idle, stop, yaw) = advance(&mut w, 16);
+    assert_eq!(idle, 5);
+    assert!(at.distance(stop) < 10.);
+    assert_eq!(advance(&mut w, 80), (idle, stop, yaw));
+    change(&mut w, Some(Idle::TracePlayer));
+    let (watch, position, bearing) = advance(&mut w, 80);
+    assert_eq!((watch, position), (idle, stop));
+    assert!((bearing - yaw).abs() > 1.);
+    let c = &w.roster.get(1).unwrap().unit.actor;
+    let hero = if c.target == Some(1) {
+        &w.partner.as_ref().unwrap().player
+    } else {
+        &w.player
+    };
+    let delta = stop - hero.actor.position;
+    assert!((bearing - delta.x.atan2(delta.z)).abs() < 0.001);
+    change(&mut w, None);
+    assert!(advance(&mut w, 80).1.distance(stop) > 30.);
+}

@@ -40,6 +40,7 @@ impl Runtime {
                 Page::Simulation,
                 Page::Experiment,
                 Page::Movement,
+                Page::EnemyBehavior,
                 Page::Bleeding,
                 Page::Vibration,
             ]
@@ -51,6 +52,27 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Kurenai {
             return match item {
+                Item::BehaviorProfiles => {
+                    "Change how ordinary guards on the starting roster patrol and fight. Bosses, animals, civilians, scripted conversations and later spawns keep their original AI. Saved separately for Kurenai."
+                }
+                Item::BehaviorCombat => {
+                    "Coward runs away, Reckless closes in for an attack, Cautious waits for an opening and Flanker steps sideways. Watchman reacts to attacks, health and distance. Seeded mix assigns each guard a style."
+                }
+                Item::BehaviorShuriken => {
+                    "Give Watchmen three extra shuriken for ranged attacks. Turning profiles off and on keeps the remaining stock. Saves and rewind restore it."
+                }
+                Item::BehaviorProgression => {
+                    "Start using profiles at mission 6 on Easy, 4 on Normal or 2 on Hard. Alternate story paths use their shared mission number."
+                }
+                Item::BehaviorQuickTurns => {
+                    "When Follow patrol is active, face the next destination immediately for a turn over 90 degrees. Turn this off to keep the original turning speed."
+                }
+                Item::BehaviorSeed => {
+                    "Seeded mix uses the placement number, guard type and seed. Assignments leave the game's random sequence untouched."
+                }
+                Item::BehaviorIdle => {
+                    "Follow the authored route, stand watch or turn toward the current player. Follow patrol uses a lookout when no route is available. Guard vision and hearing still apply."
+                }
                 Item::AnalogWalking => {
                     "Adjust free movement without changing attacks, lock-on, swimming or grabs. Hold Walk (Left Alt or left stick click by default) to walk at any tilt. Off restores the PS2 threshold."
                 }
@@ -892,9 +914,11 @@ impl Runtime {
                 | ReduceItemCounts | SightDistance | KeepEnemiesActive | MultiTargetAttacks
                 | QuickShurikenDodge | StrictCorpseSight | DetectionDamage
                 | DetectionDamageLimit | AttackAssist | IndependentAttacks | Filtering
-                | AnalogWalking | WalkThreshold | Bleeding | BleedingDetails | BleedChance
-                | BleedSeconds | BleedDamage | BandageLoadout | Bandages | UseBandage
-                | MedicineBleeding | Magnification | Antialiasing | ResetTweaks
+                | BehaviorProfiles | BehaviorCombat | BehaviorIdle | BehaviorProgression
+                | BehaviorSeed | BehaviorQuickTurns | BehaviorShuriken | ActorCombat
+                | ActorIdle | AnalogWalking | WalkThreshold | Bleeding | BleedingDetails
+                | BleedChance | BleedSeconds | BleedDamage | BandageLoadout | Bandages
+                | UseBandage | MedicineBleeding | Magnification | Antialiasing | ResetTweaks
                 | GameplayPreset | AssetPack | ReloadAssets => None,
                 _ => Some("This setting is unavailable in Kurenai."),
             };

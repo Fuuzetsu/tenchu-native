@@ -197,6 +197,9 @@ impl Enemy {
         a.move_direction = a.actor.rotation.y;
         self.select_target(roster, data, stage, m, player);
         self.state.buttons = 0;
+        if let Some(profile) = &mut self.state.profile {
+            profile.request = None;
+        }
         if (m.practice.keep_active || self.can_move(true, 3500.)) && m.enemy_control & 1 == 0 {
             self.think(roster, data, stage, player, m, timer)?;
         }

@@ -24,6 +24,7 @@ mod navigation;
 mod normal;
 mod patrol;
 mod perception;
+mod profiles;
 mod pursuit;
 mod semimaru;
 mod sight;
@@ -46,6 +47,7 @@ pub struct Enemy {
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct State {
+    pub(crate) profile: Option<profiles::Profile>,
     pub placement: usize,
     pub sleep: bool,
     pub removal_flags: u16,
@@ -90,7 +92,11 @@ pub struct State {
 
 #[derive(serde::Serialize, serde::Deserialize)]
 enum Task {
-    Created { placement: usize, delay: i16 },
+    Created {
+        placement: usize,
+        delay: i16,
+        initial: bool,
+    },
     Loading(Box<Pending>),
     Ready(Box<Pending>),
     Running(Box<Enemy>),
@@ -169,7 +175,7 @@ impl Roster {
         mission.pending_precaution = 1;
         mission.semimaru_frames = 0;
         for placement in 0..self.layout.initial {
-            self.spawn(placement, placement, mission, timer);
+            self.spawn(placement, placement, true, mission, timer);
         }
     }
 
@@ -177,11 +183,20 @@ impl Roster {
         &mut self,
         slot: usize,
         placement: usize,
+        initial: bool,
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) {
         let delay = (m.random.integer(40, timer()) + 10) as i16;
-        self.install(slot, Task::Created { placement, delay }, m);
+        self.install(
+            slot,
+            Task::Created {
+                placement,
+                delay,
+                initial,
+            },
+            m,
+        );
     }
 
     fn install(&mut self, slot: usize, task: Task, m: &mut Mission) {
@@ -215,7 +230,7 @@ impl Roster {
         if placement >= self.layout.placements.len() {
             return Err(format!("Missing Kurenai enemy placement {placement}"));
         }
-        self.spawn(slot, placement, m, timer);
+        self.spawn(slot, placement, false, m, timer);
         Ok(Some(slot))
     }
 
@@ -457,12 +472,21 @@ impl Roster {
         ready: &mut impl FnMut(u16) -> bool,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
-        if let Some(Task::Created { placement, delay }) = self.slots[slot] {
-            let Some(pending) = self.prepare(slot, placement, delay, data, m)? else {
+        if let Some(Task::Created {
+            placement,
+            delay,
+            initial,
+        }) = self.slots[slot]
+        {
+            let Some(mut pending) = self.prepare(slot, placement, delay, data, m)? else {
                 self.slots[slot] = None;
                 m.enemies.alive -= 1;
                 return Ok(());
             };
+            if initial {
+                pending.state.profile =
+                    profiles::Profile::new(&self.layout.placements[placement], &pending.actor, m);
+            }
             self.slots[slot] = Some(Task::Loading(Box::new(pending)));
         }
         let task = &mut self.slots[slot];

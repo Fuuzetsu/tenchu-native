@@ -1,5 +1,22 @@
 # Source provenance
 
+## Kurenai optional guard behavior (2026-12-30)
+
+Reused tenchu-core ai/profiles assignments and the PC behavior UI
+from b483a3ee. Combat choices follow tenchu-rfd enemy/fight/profile
+within the PS2 task decisions. The opt-in rules keep the Japanese
+enemy_battle_input, enemy_behavior_normal, enemy_patrol_control,
+enemy_escape, enemy_attack_weights, enemy_move_select and
+enemy_item_check paths in tenchu-kurenai-decomp 8ba3a03 src/character.
+Limit profiles to guards on the starting roster in modes 17 through
+39 below category 5100, excluding scripts for conversations, sleep
+and story actions. Both sight and the route cursor survive a temporary
+lookout override. Only committed Watchman throws spend one of three
+extra shots. Check the 120 field cooldown, normal item count, direct
+combat decisions, seeded assignment, individual overrides, preset
+reset and restoring between assignment changes. Checkpoint jp-13 adds
+the guard state to the unreleased jp-12 item display records.
+
 ## Kurenai item model distances for competing loop requests (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/item/{loop_sound,main,

@@ -157,6 +157,17 @@ impl Enemy {
     }
 
     pub(super) fn enemy_item(&mut self, data: &Resources) -> Result<bool> {
+        if self.state.buttons & 0x10 != 0
+            && let Some(profile) = self.state.profile.as_mut()
+            && let Some(tick) = profile.request.take()
+        {
+            if self.unit.select_item(10003) {
+                profile.remaining -= 1;
+                profile.last_throw = Some(tick);
+                return Ok(true);
+            }
+            return Ok(false);
+        }
         let id = self.state.selected_item;
         if self.state.buttons & 0x10 != 0 && (10000..10100).contains(&id) {
             return self.use_inventory(data, id);

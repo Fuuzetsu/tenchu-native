@@ -76,6 +76,9 @@ impl Enemy {
                 };
                 match c.behavior_state {
                     1 => {
+                        if self.idle_profile(roster, data, stage, player, m)? {
+                            return Ok(());
+                        }
                         self.change_route();
                         let c = &mut self.unit.actor;
                         if c.flags & 0xc0000 == 0x40000 {
@@ -213,6 +216,7 @@ impl Enemy {
                     }
                 }
                 5 | 11 => {
+                    let turn = self.patrol_turn(m, turn);
                     if self.walk_to_goal(stage, row, turn, m, timer)? {
                         return Ok(());
                     }

@@ -193,7 +193,9 @@ impl Enemy {
         if self.unit.actor.flags & 0x80000000 != 0 && self.evade_aim(roster, player, m, timer)? {
             return Ok(());
         }
-        if self.communication(roster, player, m, timer) {
+        if self.communication(roster, player, m, timer)
+            || self.profile_combat(roster, data, stage, player, m, timer)
+        {
             return Ok(());
         }
         let c = &mut self.unit.actor;

@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Co-op pickups now respect each hero’s equipment. Ayame leaves
+  Rin’s rope for her, preventing a crash on a snare hit. Shared
+  supplies use the receiving hero’s variant.
+
 - Kurenai co-op now waits for player two to release a carried body
   before starting a story scene.
 

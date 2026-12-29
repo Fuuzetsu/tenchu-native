@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai co-op pickups (2026-12-30)
+
+The optional co-op extension uses the hero variants and exclusions in
+`tenchu-kurenai-decomp` 8ba3a03 `src/item/map_remap.c` for the second
+player at reservation and receipt. The single shared item stays in the
+lead hero's form through an interruption. The generic equipment copy
+also adapts the two armor IDs from the disc item menu. Campaign players
+keep separate item choices. In `src/character/{action_tables,damage_hit,
+pl00_cord_attack,pl00_cord_victim}.c` the rope owner's table supplies
+both handlers. The Japanese executable has 0x46 and 0x47 only for Rin
+among the heroes. Episode 2 layout 2 places a wrapped rope at
+(10178.94, -1600, -5567.52). Ayame previously picked it up and lacked
+a receiver callback on contact. JP fixtures exercise both directions
+of pickup, handoff, copied equipment, menu and practice eligibility.
+
 ## Kurenai co-op entry into story scenes (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03,

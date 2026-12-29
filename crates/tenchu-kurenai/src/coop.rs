@@ -9,7 +9,7 @@ use crate::{
     ground::Ground,
     hud::Hud,
     input::Port,
-    items::Selection,
+    items::{Item, Selection},
     math::sin_cos,
     mission::{Health, Mission},
     player::{Control, LockGauge, Player, Resources, Stealth, Warp, unlocked_abilities},
@@ -153,10 +153,27 @@ fn alongside(stage: &Stage, lead: &Player, radius: f32) -> Start {
 }
 
 impl World {
-    /// Start the other protagonist with an independent copy of the chosen
-    /// equipment. Only the lead drives episode, checkpoint and save decisions.
+    /// Copy the chosen equipment using the other protagonist's item variants.
+    /// Campaign co-op passes each hero's own selection to enable_coop_with_items.
     pub fn enable_coop(&mut self, assets: &Assets<impl ReadAt>, costume: u8) -> Result<()> {
-        self.enable_coop_with_items(assets, costume, self.mission.selection.chosen)
+        let hero = self.data.definition.hero.other();
+        let mut chosen = tenchu_assets::kurenai::items::Loadout::default();
+        let shared = self
+            .mission
+            .selection
+            .chosen
+            .into_iter()
+            .take_while(|s| s.item != 0);
+        for (dst, stack) in chosen.iter_mut().zip(shared.filter_map(|mut s| {
+            s.item = match s.item {
+                0x2732 | 0x2733 => 0x2732 + hero as i16,
+                code => Item::hero_variant(code, hero)?,
+            };
+            Some(s)
+        })) {
+            *dst = stack;
+        }
+        self.enable_coop_with_items(assets, costume, chosen)
     }
 
     pub(crate) fn enable_coop_with_items(

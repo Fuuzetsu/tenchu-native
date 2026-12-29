@@ -534,6 +534,120 @@ fn kurenai_disc_coop_revolving_wall() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_item_variants() {
+    use tenchu_kurenai::world::ActorEdit;
+    for (ep, route, code, other, interrupt) in [
+        (2, 2, 0x2748, None, false),
+        (6, 0, 0x274e, None, false),
+        (5, 2, 0x2720, Some(0x2723), false),
+        (6, 0, 0x2721, Some(0x271c), false),
+        (5, 2, 0x2720, Some(0x2723), true),
+        (6, 0, 0x2721, Some(0x271c), true),
+    ] {
+        let mut w = layout(ep, false, route);
+        let idle = Port::default();
+        for _ in 0..60 {
+            step(&mut w, &idle);
+        }
+        w.mission.game.flags = 0;
+        let item = w
+            .mission
+            .items
+            .items
+            .iter()
+            .find(|i| i.code == code || i.stored_code == code)
+            .unwrap();
+        let point = item.body.position;
+        let count = if item.code == code {
+            1
+        } else {
+            item.stored_count as u8
+        };
+        w.edit_actor(1, ActorEdit::Move(point)).unwrap();
+        let mut reserved = false;
+        for _ in 0..64 {
+            step(&mut w, &idle);
+            let partner = &mut w.partner.as_mut().unwrap().player.actor;
+            if partner.action == 0x62 {
+                reserved = true;
+                if interrupt {
+                    partner.change_action(1);
+                    break;
+                }
+            }
+        }
+        let partner = &w.partner.as_ref().unwrap().player.actor;
+        assert_eq!(reserved, other.is_some());
+        assert_eq!(partner.inventory.count(code), 0);
+        if let Some(variant) = other {
+            assert_eq!(
+                partner.inventory.count(variant),
+                if interrupt { 0 } else { count }
+            );
+            if !interrupt {
+                continue;
+            }
+        }
+        // An incompatible or interrupted pickup leaves the original
+        // stack and count for the hero the map was loaded for.
+        let away = partner.position + Vec3::X * 180.;
+        w.edit_actor(1, ActorEdit::Move(away)).unwrap();
+        w.edit_actor(0, ActorEdit::Move(point)).unwrap();
+        for _ in 0..64 {
+            step(&mut w, &idle);
+            if w.player.actor.inventory.count(code) > 0 {
+                break;
+            }
+        }
+        assert_eq!(w.player.actor.inventory.count(code), count);
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_equipment() {
+    use tenchu_assets::kurenai::items::{BASE, Stack};
+    use tenchu_kurenai::{
+        items::Inventory,
+        practice::{SUPPLIES, allows},
+        save::Save,
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let menu = assets.save_tables().unwrap().item_menu;
+    let stock = Rack::from_save([9; 100]);
+    for (hero, exclusive, common, mapped) in [
+        (Hero::Rin, 0x2748, 0x271f, 0x2722),
+        (Hero::Ayame, 0x274e, 0x274d, 0x2746),
+    ] {
+        for (i, id) in SUPPLIES.into_iter().enumerate() {
+            let mut loadout = Save::default().loadout(hero);
+            loadout.rack = stock.clone();
+            let code = BASE + i16::from(id);
+            let selectable = loadout.take(&menu, code).is_ok();
+            let mut bag = Inventory::default();
+            let mut counts = [None; SUPPLIES.len()];
+            counts[i] = Some(1);
+            bag.edit_supplies(hero, &counts).unwrap();
+            assert_eq!(allows(hero, id), selectable, "{hero:?} {code:#x}");
+            assert_eq!(bag.count(code), u8::from(selectable));
+        }
+        let mut m = Mission::new(0, 1);
+        for (slot, item) in m.selection.chosen.iter_mut().zip([BASE, exclusive, common]) {
+            *slot = Stack { item, count: 1 };
+        }
+        let mut w = World::load(&assets, hero, 0, m, 0, &stock).unwrap();
+        w.enable_coop(&assets, 0).unwrap();
+        let partner = &w.partner.as_ref().unwrap().player.actor.inventory;
+        assert_eq!(w.player.actor.inventory.count(exclusive), 1);
+        assert_eq!(partner.count(exclusive), 0);
+        assert_eq!(partner.count(common), 0);
+        assert_eq!(partner.count(mapped), 1);
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_shared_route_item() {
     use tenchu_kurenai::{game::Exit, world::ActorEdit};
     for ep in [7, 8] {

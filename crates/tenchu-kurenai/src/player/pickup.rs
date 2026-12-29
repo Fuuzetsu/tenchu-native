@@ -1,15 +1,38 @@
 use super::{Player, Resources};
 use crate::{
+    character::Character,
+    coop::PARTNER,
     input::R1,
+    items::Item,
     mission::{HitEvent, Mission},
 };
-use tenchu_assets::Result;
+use tenchu_assets::{Result, kurenai::player::Hero};
 
 fn scroll(code: i16) -> Option<i16> {
     match code {
         0x2777 => Some(1),
         0x277a..=0x277d => Some(code - 0x2778),
         _ => None,
+    }
+}
+
+fn pickup_contents(c: &Character, item: &Item) -> Option<(i16, u8)> {
+    let (code, count) = if item.code == 0x2774 {
+        (item.stored_code, item.stored_count as u8)
+    } else {
+        (item.code, 1)
+    };
+    // Placements have already been converted for the lead. Keep the
+    // shared package intact in case the partner's pickup is interrupted.
+    if c.control_type == 0 && c.id == PARTNER {
+        let hero = if c.definition == 0 {
+            Hero::Rin
+        } else {
+            Hero::Ayame
+        };
+        Some((Item::hero_variant(code, hero)?, count))
+    } else {
+        Some((code, count))
     }
 }
 
@@ -56,10 +79,8 @@ impl Player {
                 _ => (),
             }
         }
-        let code = if item.code == 0x2774 {
-            item.stored_code
-        } else {
-            item.code
+        let Some((code, _)) = pickup_contents(c, item) else {
+            return false;
         };
         if scroll(item.code).is_none() && !c.inventory.has_room(code) {
             if primary {
@@ -91,11 +112,8 @@ impl Player {
             c.kaiden_points = c.kaiden_points.wrapping_add(level);
             return Ok(());
         }
-        let (code, count) = if item.code == 0x2774 {
-            (item.stored_code, item.stored_count as u8)
-        } else {
-            (item.code, 1)
-        };
+        let (code, count) =
+            pickup_contents(c, item).ok_or("Invalid Kurenai pickup for this hero")?;
         c.receive_item(code, count, &mut m.selection);
         Ok(())
     }

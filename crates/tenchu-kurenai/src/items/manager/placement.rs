@@ -1,4 +1,4 @@
-use super::{Manager, State};
+use super::{Item, Manager, State};
 use crate::{
     items::{Rack, Selection},
     player::Resources,
@@ -23,27 +23,34 @@ pub(super) struct Loader {
     rack: Rack,
 }
 
+impl Item {
+    pub(crate) fn hero_variant(code: i16, hero: Hero) -> Option<i16> {
+        use Hero::{Ayame, Rin};
+        Some(match (hero, code) {
+            (Rin, 0x2721) => 0x271c,
+            (Rin, 0x2722) => 0x271f,
+            (Rin, 0x2723) => 0x2720,
+            (Rin, 0x274d) => 0x2746,
+            (Rin, 0x274a | 0x274b | 0x274e | 0x2761) => return None,
+            (Ayame, 0x271c) => 0x2721,
+            (Ayame, 0x271f) => 0x2722,
+            (Ayame, 0x2720) => 0x2723,
+            (Ayame, 0x2746) => 0x274d,
+            (Ayame, 0x2748 | 0x2749 | 0x2760) => return None,
+            (Ayame, 0x274a) => 0x274b,
+            _ => code,
+        })
+    }
+}
+
 fn remap(code: i16, hero: Hero, rack: &Rack, selection: &Selection) -> Option<i16> {
-    use Hero::{Ayame, Rin};
-    Some(match (hero, code) {
-        (Rin, 0x2721) => 0x271c,
-        (Rin, 0x2722) => 0x271f,
-        (Rin, 0x2723) => 0x2720,
-        (Rin, 0x274d) => 0x2746,
-        (Rin, 0x274a | 0x274b | 0x274e | 0x2761) => return None,
-        (Ayame, 0x271c) => 0x2721,
-        (Ayame, 0x271f) => 0x2722,
-        (Ayame, 0x2720) => 0x2723,
-        (Ayame, 0x2746) => 0x274d,
-        (Ayame, 0x2748 | 0x2749 | 0x2760) => return None,
-        (Ayame, 0x274a) => 0x274b,
-        (Rin, 0x2760) | (Ayame, 0x2761)
-            if rack.acquired(code) || selection.chosen.iter().any(|s| s.item == code) =>
-        {
-            return None;
-        }
-        _ => code,
-    })
+    let code = Item::hero_variant(code, hero)?;
+    if matches!(code, 0x2760 | 0x2761)
+        && (rack.acquired(code) || selection.chosen.iter().any(|s| s.item == code))
+    {
+        return None;
+    }
+    Some(code)
 }
 
 impl Manager {

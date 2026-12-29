@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fixed Rin’s mask in co-op, including the missions where she
+  removes it. Enemies start with their scripted facial expressions.
+
 - Bright Kurenai particles and distortion effects now use the full
   PS2 alpha range, including in split-screen and with anti-aliasing.
 

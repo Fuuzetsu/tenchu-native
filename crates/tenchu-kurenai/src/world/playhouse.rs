@@ -118,6 +118,7 @@ impl Playhouse {
         d.scene = self.selection.scene;
         d.phase = Phase::ReadSound;
         // CutReadMuseum recreates the track-one actor for each chained scene.
+        w.player.model.parts = w.data.rigs[&w.data.definition.model].parts;
         w.player.weapons = Weapons::new(w.data.definition.weapon)?;
         let m = &mut w.mission;
         m.in_cutscene = true;

@@ -297,11 +297,12 @@ impl World {
                     m.master.status = 2;
                 }
                 Phase::Enemies => {
-                    if player.actor.model_resource < 5 {
-                        if matches!(stage.episode, 1 | 2) {
-                            player.model.parts &= !1;
-                        } else {
-                            player.model.parts |= 1;
+                    let mask = u32::from(!matches!(stage.episode, 1 | 2));
+                    for p in std::iter::once(&mut *player)
+                        .chain(partner.as_deref_mut().map(|p| &mut p.player))
+                    {
+                        if p.actor.model_resource < 5 {
+                            p.model.parts = (p.model.parts & !1) | mask;
                         }
                     }
                     roster.start(m, timer);

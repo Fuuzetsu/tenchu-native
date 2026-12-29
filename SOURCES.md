@@ -1,5 +1,13 @@
 # Source provenance
 
+Read-only tenchu-kurenai-decomp 8ba3a03 src/character/{options,
+enemy_initialize,player_initialize,semimaru_init}.c and src/game/
+{control_task,starting_settings}.c apply actor part defaults at
+creation, then remove Rin's mask in episodes 1 and 2. Apply the same
+episode rule to the co-op partner. Enemy step 2 starts the eye and
+mouth scripts through src/shape/control.c before selecting a pose.
+src/cutscene/museum_player_create.c uses the bare skin's parts instead.
+
 In the same source, src/cutscene/character_commands.c stores handles
 for the new fixed or attached task, and src/task/lifecycle.c inserts
 newer tasks before older ones of the same priority. Overwriting a

@@ -113,6 +113,12 @@ impl Pending {
         } = self;
         let def = data.character(&c);
         let mut model = Model::new(&data.rigs[&def.model]);
+        if model.parts & 0x100 != 0 {
+            model.shapes[0].animate(0, true);
+        }
+        if model.parts & 0x200 != 0 {
+            model.shapes[1].animate(2, true);
+        }
         model.nearest_lights = [0, 3];
         model.set_direction(c.rotation);
         model.set_position(c.position);
@@ -162,11 +168,6 @@ impl Pending {
             weapons.restore |= 1;
         }
         weapons.attach(&c);
-        match def.id {
-            0 | 2 | 3 | 7 | 33 => model.parts |= 1,
-            16 | 17 | 20 | 21 | 23 | 26 => model.parts |= 0x80,
-            _ => (),
-        }
         if (1000..9000).contains(&c.category) {
             m.score.enemies = m.score.enemies.wrapping_add(1);
         } else if c.category == 100 {

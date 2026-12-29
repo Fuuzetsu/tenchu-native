@@ -393,6 +393,12 @@ impl Player {
         weapons: Weapons,
         selected_motion: Motion,
     ) -> Self {
+        // CmnJob_CharactorOptionSetting follows weapon setup for all actors.
+        match actor.definition {
+            0 | 2 | 3 | 7 | 33 => model.parts |= 1,
+            16 | 17 | 20 | 21 | 23 | 26 => model.parts |= 0x80,
+            _ => (),
+        }
         // player_init and enemy_init select a pose but submit no skin.
         // The first main task calls motionMatrixUpdateFinal on request.
         model.skipped_request = true;

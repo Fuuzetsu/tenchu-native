@@ -25,6 +25,64 @@ fn check(skin: &Skin, material: Material, triangle: [Vertex; 3]) {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_rin_mask() {
+    use tenchu_kurenai::{
+        items::Rack,
+        mission::{GameMode, Mission},
+        world::World,
+    };
+
+    let assets = assets();
+    for (ep, mode, hero, costume, triangles) in [
+        (0, GameMode::AllMissions, Hero::Ayame, 0, 5112),
+        (1, GameMode::Story, Hero::Rin, 1, 4952),
+        (2, GameMode::AllMissions, Hero::Ayame, 2, 4496),
+        (21, GameMode::BossPractice, Hero::Ayame, 1, 5118),
+        (32, GameMode::Tutorial, Hero::Rin, 1, 5118),
+        (33, GameMode::Survival, Hero::Ayame, 2, 4666),
+    ] {
+        let mut mission = Mission::new(ep, 1);
+        mission.mode = mode;
+        let mut world = World::load(
+            &assets,
+            hero,
+            0,
+            mission,
+            costume,
+            &Rack::from_save([-1; 100]),
+        )
+        .unwrap();
+        world.enable_coop(&assets, costume).unwrap();
+        let port = Default::default();
+        for step in 0..2 {
+            world
+                .tick_coop([&port, &port], Default::default(), &mut || 7)
+                .unwrap();
+            let p = if hero == Hero::Rin {
+                &world.player
+            } else {
+                &world.partner.as_ref().unwrap().player
+            };
+            let model = &p.model;
+            assert_eq!(model.parts & 1 != 0, step == 0 || !matches!(ep, 1 | 2));
+            if step == 1 {
+                let skin = &world.display.skins[&u16::from(costume)];
+                let mut count = 0;
+                draw(
+                    skin,
+                    model,
+                    model.position + Vec3::Z * 300.,
+                    450.,
+                    |_, _| count += 1,
+                );
+                assert_eq!(count, triangles, "{mode:?}, episode {ep}");
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_armor_rigs() {
     use tenchu_kurenai::{
         items::Rack,
@@ -45,7 +103,7 @@ fn kurenai_disc_armor_rigs() {
             (primary.other(), &partner.player, partner.archive()),
         ] {
             let (base, triangles) = match hero {
-                Hero::Rin => (0, 4496),
+                Hero::Rin => (0, 4666),
                 Hero::Ayame => (5, 4428),
             };
             assert_eq!(archive, base + 2);

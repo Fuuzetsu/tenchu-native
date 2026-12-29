@@ -49,6 +49,11 @@ fn kurenai_disc_enemy_creation() {
     assert_eq!(boss.actor.status_delay, 49);
     assert_eq!(boss.actor.life, 100.0);
     assert_eq!(boss.weapons.restore, 1);
+    for model in [&boss.model, &roster.get(3).unwrap().unit.model] {
+        let [eyes, mouth, ..] = model.shapes;
+        assert_eq!((eyes.animation, mouth.animation), (0, 2));
+        assert_eq!((eyes.flags, mouth.flags), (5, 5));
+    }
     let secret = boss.actor.inventory.active()[0];
     assert_eq!((secret.item, secret.count), (10091, 0));
     let guard = roster.get(3).unwrap();

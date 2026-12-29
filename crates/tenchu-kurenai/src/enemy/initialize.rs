@@ -65,8 +65,8 @@ impl Pending {
                 c.inventory.add(item as i16, 1);
             }
         }
-        if let Some(count) = def.secret_count {
-            c.inventory.add(0x276b, count);
+        if def.secret.item != 0 {
+            c.inventory.add(0x276b, def.secret.count);
         }
         match def.id {
             13 => {

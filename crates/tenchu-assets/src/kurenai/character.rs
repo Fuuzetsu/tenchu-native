@@ -15,7 +15,7 @@ pub struct Motion {
 pub struct Definition {
     pub id: u16,
     pub palette: i8,
-    pub secret_count: Option<u8>,
+    pub secret: super::items::Stack,
     pub model: u16,
     pub weapon: u16,
     pub category: i16,
@@ -135,7 +135,10 @@ impl<S: ReadAt> Assets<S> {
         Ok(Definition {
             id,
             palette: data[8] as i8,
-            secret_count: (u16_le(secret, 0)? != 0).then_some(u16_le(secret, 2)? as u8),
+            secret: super::items::Stack {
+                item: crate::i16_le(secret, 0)?,
+                count: u16_le(secret, 2)? as u8,
+            },
             actions,
             motions: self
                 .motion_table(self.pointer(address + 24)?, if id < 2 { 263 } else { 264 })?,

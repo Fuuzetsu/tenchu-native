@@ -46,11 +46,11 @@ impl Enemy {
         }
         if m.enemy_control & 0x40 == 0 {
             if (c.stage_position - player.stage_position).length_squared() < 1440000. {
-                self.state.out_of_range = 0;
-            } else if self.state.out_of_range > 300 {
+                c.status_time = 0;
+            } else if c.status_time > 300 {
                 m.game.special_end = true;
             } else {
-                self.state.out_of_range += 1;
+                c.status_time += 1;
             }
         }
         if c.life < c.maximum_life {

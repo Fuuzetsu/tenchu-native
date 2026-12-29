@@ -1,3 +1,4 @@
+mod idle;
 use super::{Actor, Control, Resources};
 use crate::{
     Stage,
@@ -122,15 +123,26 @@ impl Enemy {
         a.move_direction = a.actor.rotation.y;
         self.select_target(roster, data, stage, m, player);
         let a = &mut self.unit;
-        a.input.buttons = Default::default();
+        if m.game.flags & 4 != 0 {
+            self.state.buttons = 0;
+        }
+        let buttons = self.state.buttons as u16;
+        a.input.buttons = crate::input::Buttons {
+            held: buttons,
+            pressed: buttons,
+            buffered: buttons,
+        };
         a.matched_commands = 0;
         a.actor.recover();
         a.update_status(data, m);
         match a.actor.action {
+            5..=7 => self.patrol_action(data, stage, player, m, timer)?,
+            0x61 => a.use_item(data, stage, control, m, timer)?,
             0x59 => a.win_pose(data, m, timer)?,
             0x62 => a.pickup(data, m)?,
             _ => a.reaction_action(data, stage, control, m, timer)?,
         }
+        let a = &mut self.unit;
         a.sequence(data, stage, m, timer)?;
         a.advance_motion(data)?;
         a.set_world_position(data);

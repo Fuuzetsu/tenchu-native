@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai guard idle, walking and turning (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_active.c`,
+`enemy_action_input.c`, `enemy_idle_input.c`, `enemy_patrol.c`,
+`enemy_patrol_neutral.c`, `enemy_stealth_check.c`, `offset_partner.c`,
+`attachment_assassination.c` and `action_control.c`. Preserve enemy
+command priority, walk versus run flags, the movement tick before a
+stop, distraction and idle animation states, and secret item remapping.
+The stealth initiation sets paired actions 0x4d/0x4e. Those actions and
+the jump and attack follow-ups still need their respective handlers.
+Use the shared status-time halfword for the tailing timeout.
+
 ## Kurenai target perception (2026-12-29)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_main.c`,

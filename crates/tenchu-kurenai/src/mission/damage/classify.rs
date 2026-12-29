@@ -18,8 +18,8 @@ enum Victim {
     Bear,
 }
 
-fn blocked(stage: &Stage, source: &Opponent, model: &Model) -> bool {
-    let from = source.stage_position - Vec3::Y * 60.0;
+pub(crate) fn blocked(stage: &Stage, position: Vec3, radius: f32, model: &Model) -> bool {
+    let from = position - Vec3::Y * 60.0;
     Query {
         mask: 0x840000,
         exclude: 0,
@@ -29,9 +29,7 @@ fn blocked(stage: &Stage, source: &Opponent, model: &Model) -> bool {
         &stage.groups,
         from,
         model.bone_position(1) - from,
-        Search::Nearest {
-            radius: source.radius,
-        },
+        Search::Nearest { radius },
     )
     .line
     .is_some()
@@ -221,7 +219,8 @@ impl Mission {
             .is_some_and(Opponent::human);
         match kind {
             0x240 | 0x280 if human && (victim == Player || kind == 0x240) => {
-                if source.life < 1.0 || blocked(stage, source, model) {
+                if source.life < 1.0 || blocked(stage, source.stage_position, source.radius, model)
+                {
                     return -1;
                 }
                 return if kind == 0x240 { 11 } else { 12 };
@@ -241,7 +240,9 @@ impl Mission {
             }
             0x2c0 if victim != Player && human_owner => return 13,
             0x300 if victim != Player && human => {
-                if source.category == 2 && source.motion == 0x44 || blocked(stage, source, model) {
+                if source.category == 2 && source.motion == 0x44
+                    || blocked(stage, source.stage_position, source.radius, model)
+                {
                     return -1;
                 }
                 return 14;

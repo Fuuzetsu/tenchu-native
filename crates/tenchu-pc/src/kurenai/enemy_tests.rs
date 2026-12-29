@@ -393,7 +393,7 @@ fn kurenai_disc_tail_failure() {
     m.game.judgment = 1;
     p.actor.stage_position = e.unit.actor.stage_position + glam::Vec3::X * 1200.;
     e.check_tailing(&mut m, &p.actor);
-    assert_eq!(e.state.out_of_range, 0);
+    assert_eq!(e.unit.actor.status_time, 0);
     m.enemy_control &= !0x40;
     for _ in 0..301 {
         e.check_tailing(&mut m, &p.actor);
@@ -407,5 +407,62 @@ fn kurenai_disc_tail_failure() {
     e.unit.actor.poison_flags = 3;
     e.check_tailing(&mut m, &p.actor);
     assert!(m.game.special_end);
-    assert_eq!((e.state.out_of_range, e.unit.actor.poison_flags), (0, 0));
+    assert_eq!(
+        (e.unit.actor.status_time, e.unit.actor.poison_flags),
+        (0, 0)
+    );
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_guard_actions() {
+    use glam::Vec3;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut layout = assets.enemy_layout(0, 0).unwrap();
+    layout.initial = 2;
+    layout.placements[1].yaw_degrees = 0;
+    data.load_enemies(&assets, &layout).unwrap();
+    let mut p = Player::new(&data, stage.start).unwrap();
+    let mut m = Mission::new(0, 1);
+    m.register_player(&mut p.actor);
+    let mut roster = Roster::make(layout, &mut m, &mut || 0).unwrap();
+    for _ in 0..2 {
+        roster
+            .initialize(&data, &stage, &mut m, |_| true, &mut || 0)
+            .unwrap();
+    }
+    let e = roster.get_mut(1).unwrap();
+    let mut action = |e: &mut tenchu_kurenai::enemy::Enemy, buttons| {
+        e.unit.actor.movement = Vec3::ZERO;
+        e.state.buttons = buttons;
+        e.patrol_action(&data, &stage, &mut p, &mut m, &mut || 0)
+            .unwrap();
+    };
+    action(e, 0x1000);
+    assert_eq!((e.unit.actor.action, e.unit.actor.motion), (6, 8));
+    action(e, 0x1002);
+    assert_eq!(e.unit.actor.motion, 10);
+    assert_eq!(e.unit.actor.movement.z, -1.3);
+    action(e, 0x1004);
+    assert_eq!(e.unit.actor.motion, 9);
+    assert_eq!(e.unit.actor.movement.z, -6.5);
+    action(e, 0);
+    assert_eq!((e.unit.actor.action, e.unit.actor.motion), (5, 8));
+    assert_eq!(e.unit.actor.movement.z, -1.3);
+    e.unit.actor.step = 4;
+    action(e, 0x2000);
+    action(e, 0x2000);
+    assert_eq!((e.unit.actor.action, e.unit.actor.motion), (7, 13));
+    assert_eq!(e.unit.actor.rotation.y, 0.66 * 0.08726646);
+    action(e, 0x8000);
+    assert_eq!(e.unit.actor.rotation.y, 0.);
+    action(e, 0);
+    e.unit.actor.step = 4;
+    e.state.selected_item = 10091;
+    action(e, 0x10);
+    assert_eq!(e.unit.actor.inventory.count(10091), 3);
+    assert_eq!((e.unit.actor.action, e.state.selected_item), (0x61, 10003));
 }

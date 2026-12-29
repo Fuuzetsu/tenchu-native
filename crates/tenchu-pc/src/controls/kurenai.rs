@@ -1,5 +1,6 @@
 //! PS2 digital directions operate the inventory independently of the left stick.
-use super::{Controls, WALK, bindings::Target};
+use super::{Bindings, Controls, PadInput, WALK, bindings::Target};
+use gilrs::Button;
 use tenchu_kurenai::input::{self, Pad};
 use winit::keyboard::KeyCode;
 
@@ -27,21 +28,57 @@ fn axis(value: f32) -> u8 {
     (127. + value.clamp(-1., 1.) * 128.).round() as u8
 }
 
-fn digital(bits: u32) -> u16 {
-    [
-        (Target::DpadUp, input::UP),
-        (Target::DpadDown, input::DOWN),
-        (Target::DpadLeft, input::LEFT),
-        (Target::DpadRight, input::RIGHT),
-    ]
-    .into_iter()
-    .fold(bits as u16, |value, (target, direction)| {
-        if bits & target.description().1 != 0 {
-            value | direction
-        } else {
-            value
+const DIRECTIONS: [(Target, Target); 4] = [
+    (Target::Up, Target::DpadUp),
+    (Target::Down, Target::DpadDown),
+    (Target::Left, Target::DpadLeft),
+    (Target::Right, Target::DpadRight),
+];
+const MOVEMENT: u32 = (input::UP | input::DOWN | input::LEFT | input::RIGHT) as u32;
+
+// The shared layout binds W and Up to the same action. Separate them before
+// held keys and taps are merged, when the physical source is still known.
+pub(super) fn key(code: KeyCode, bits: u32) -> u32 {
+    if matches!(
+        code,
+        KeyCode::ArrowLeft | KeyCode::ArrowRight | KeyCode::ArrowUp | KeyCode::ArrowDown
+    ) && let Some((_, dpad)) = DIRECTIONS
+        .iter()
+        .find(|(movement, _)| bits == movement.description().1)
+    {
+        return dpad.description().1;
+    }
+    bits
+}
+
+pub(super) fn direction_buttons(bindings: &Bindings, pressed: impl Fn(Button) -> bool) -> u32 {
+    let mut bits = 0;
+    for (movement, dpad) in DIRECTIONS {
+        for binding in bindings.0[&movement].controller.into_iter().flatten() {
+            if let PadInput::Button(button) = binding
+                && pressed(button)
+            {
+                let target = match button {
+                    Button::DPadUp | Button::DPadDown | Button::DPadLeft | Button::DPadRight => {
+                        dpad
+                    }
+                    _ => movement,
+                };
+                bits |= target.description().1;
+            }
         }
-    })
+    }
+    bits
+}
+
+fn digital(bits: u32) -> u16 {
+    let mut value = bits as u16;
+    for (direction, dpad) in DIRECTIONS {
+        if bits & dpad.description().1 != 0 {
+            value |= direction.description().1 as u16;
+        }
+    }
+    value
 }
 
 impl Controls {
@@ -64,19 +101,8 @@ impl Controls {
             .keys
             .iter()
             .fold(std::mem::take(&mut self.pending_keys), |v, &key| {
-                v | self.bindings.key(key)
+                v | self.packet_key(key)
             });
-        let arrows = [
-            KeyCode::ArrowLeft,
-            KeyCode::ArrowRight,
-            KeyCode::ArrowUp,
-            KeyCode::ArrowDown,
-        ]
-        .into_iter()
-        .filter(|k| self.held(*k))
-        .fold(0, |mask, key| mask | self.bindings.key(key)) as u16;
-        let movement =
-            keys as u16 & (input::UP | input::DOWN | input::LEFT | input::RIGHT) & !arrows;
         let walk = keys as u16 & WALK != 0;
         let touch = (self.touch.sample.buttons & !self.touch.blocked)
             | std::mem::take(&mut self.touch.pending);
@@ -87,7 +113,8 @@ impl Controls {
                 return None;
             }
             let held = port.buttons() | std::mem::take(&mut port.pending);
-            let mut buttons = digital(held);
+            let bound = if i == 0 { held | keys } else { held };
+            let mut buttons = digital(held & !MOVEMENT);
             let raw = std::array::from_fn(|j| {
                 if port.axes_blocked[j / 2] {
                     0.
@@ -99,28 +126,28 @@ impl Controls {
             let mut right = self.bindings.bound_stick(raw, Target::RIGHT_STICK);
             if i == 0 {
                 // Keyboard Walk uses the same bit as the pad's physical L3 click.
-                buttons |= (digital(keys) & !(movement | WALK)) | digital(touch);
+                buttons |= digital(keys & !MOVEMENT & !u32::from(WALK)) | digital(touch);
                 if let Some(stick) = self.touch.stick(0) {
                     left = stick;
                 }
                 if let Some(stick) = self.touch.stick(1) {
                     right = stick;
                 }
-                let stick = |negative, positive, analog| {
-                    if movement & (negative | positive) == 0 {
-                        return analog;
-                    }
-                    let scale = if walk { 0.5 } else { 1. };
-                    (f32::from(u8::from(movement & positive != 0))
-                        - f32::from(u8::from(movement & negative != 0)))
-                        * scale
-                };
-                left.x = stick(input::LEFT, input::RIGHT, left.x);
-                left.y = stick(input::DOWN, input::UP, left.y);
             }
-            let look = if i == 0 { held | keys } else { held };
+            let movement = (bound & MOVEMENT) as u16;
+            let stick = |negative, positive, analog| {
+                if movement & (negative | positive) == 0 {
+                    return analog;
+                }
+                let scale = if i == 0 && walk { 0.5 } else { 1. };
+                (f32::from(u8::from(movement & positive != 0))
+                    - f32::from(u8::from(movement & negative != 0)))
+                    * scale
+            };
+            left.x = stick(input::LEFT, input::RIGHT, left.x);
+            left.y = stick(input::DOWN, input::UP, left.y);
             let [left_key, right_key, down, up] =
-                Target::RIGHT_STICK.map(|key| look & key.description().1 != 0);
+                Target::RIGHT_STICK.map(|key| bound & key.description().1 != 0);
             if left_key || right_key {
                 right.x = f32::from(right_key) - f32::from(left_key);
             }
@@ -140,12 +167,19 @@ impl Controls {
 mod tests {
     use super::*;
     use tenchu_kurenai::input::Port;
-    #[test]
-    fn keyboard_right_stick_is_independent_and_remappable() {
+
+    fn controls() -> Controls {
         let mut c = Controls {
             xbox: Some(Default::default()),
             ..Default::default()
         };
+        c.xbox.as_mut().unwrap().ps2 = true;
+        c
+    }
+
+    #[test]
+    fn keyboard_right_stick_is_independent_and_remappable() {
+        let mut c = controls();
         c.key(KeyCode::KeyW, true);
         c.key(KeyCode::ArrowRight, true);
         c.key(KeyCode::Home, true);
@@ -177,12 +211,8 @@ mod tests {
             bindings::PadInput,
         };
         use gilrs::Button;
-        let mut c = Controls {
-            xbox: Some(Default::default()),
-            ..Default::default()
-        };
+        let mut c = controls();
         let ports = c.xbox.as_mut().unwrap();
-        ports.ps2 = true;
         c.bindings
             .bind_controller(Target::LookUp, 1, PadInput::Button(Button::South));
         let mut reading = Reading::default();
@@ -205,11 +235,64 @@ mod tests {
     }
 
     #[test]
+    fn released_arrow_and_same_direction_movement_reach_different_ps2_inputs() {
+        let mut c = controls();
+        c.key(KeyCode::ArrowLeft, true);
+        c.key(KeyCode::ArrowLeft, false);
+        let packet = c.kurenai_pads()[0].unwrap();
+        assert_eq!((packet.buttons, packet.left), (input::LEFT, [127; 2]));
+        assert_eq!(c.kurenai_pads()[0], Some(Pad::default()));
+
+        c.key(KeyCode::KeyW, true);
+        c.key(KeyCode::ArrowUp, true);
+        let packet = c.kurenai_pads()[0].unwrap();
+        assert_eq!((packet.buttons, packet.left), (input::UP, [127, 0]));
+        c.key(KeyCode::ArrowUp, false);
+        c.key(KeyCode::Numpad8, true);
+        assert_eq!(c.kurenai_pads()[0], Some(packet));
+
+        c.clear();
+        c.bindings
+            .bind_key(Target::Triangle, 0, KeyCode::ArrowLeft)
+            .unwrap();
+        c.key(KeyCode::ArrowLeft, true);
+        c.key(KeyCode::ArrowLeft, false);
+        assert_eq!(c.kurenai_pads()[0].unwrap().buttons, input::TRIANGLE);
+    }
+
+    #[test]
+    fn second_pad_can_use_a_movement_button_while_cycling_items() {
+        use super::super::backend::{Change, Event, Reading};
+        let mut c = controls();
+        c.reserve_keyboard(true);
+        c.bindings
+            .bind_controller(Target::Right, 1, PadInput::Button(Button::North));
+        let mut reading = Reading::default();
+        reading.set_button(Button::North, true);
+        reading.set_button(Button::DPadRight, true);
+        let ports = c.xbox.as_mut().unwrap();
+        ports.event(
+            &Event {
+                id: 1,
+                reading,
+                raw_reading: None,
+                description: String::new(),
+                change: Change::Button(Button::North, true),
+            },
+            &c.bindings,
+            None,
+            true,
+        );
+        c.key(KeyCode::AltLeft, true);
+        let [a, b] = c.kurenai_pads();
+        assert_eq!(a, Some(Pad::default()));
+        let b = b.unwrap();
+        assert_eq!((b.buttons, b.left), (input::RIGHT, [255, 127]));
+    }
+
+    #[test]
     fn movement_and_inventory_are_separate() {
-        let mut controls = Controls {
-            xbox: Some(Default::default()),
-            ..Default::default()
-        };
+        let mut controls = controls();
         let mut port = Port::default();
         controls.key(KeyCode::KeyW, true);
         controls.key(KeyCode::ArrowRight, true);
@@ -229,10 +312,7 @@ mod tests {
 
     #[test]
     fn keyboard_reserved_and_two_controller_packets() {
-        let mut c = Controls {
-            xbox: Some(Default::default()),
-            ..Default::default()
-        };
+        let mut c = controls();
         let p = &mut c.xbox.as_mut().unwrap().pads[0];
         p.axes = [-1., 0., 0., 1.];
         p.sample(1, u32::from(input::SQUARE | input::L3), true);

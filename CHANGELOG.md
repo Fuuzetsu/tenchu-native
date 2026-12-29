@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai keeps inventory taps separate from movement, including when
+  W and Up are pressed together. Gamepad buttons assigned to movement
+  now move the intended player while the D-pad selects items.
+
 - Kurenai checks the camera at launch for aimed projectiles, including
   shots fired while crawling. Each co-op camera is tracked separately.
   Development savestates and rewind clips now require `kurenai-jp-19`.

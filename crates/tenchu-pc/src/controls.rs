@@ -324,6 +324,15 @@ impl Controls {
         })
     }
 
+    fn packet_key(&self, code: KeyCode) -> u32 {
+        let bits = self.bindings.key(code);
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.xbox.as_ref().is_some_and(|ports| ports.ps2) {
+            return kurenai::key(code, bits);
+        }
+        bits
+    }
+
     pub fn key(&mut self, code: KeyCode, pressed: bool) -> bool {
         if self.keys.contains(&code) != pressed {
             self.controller_history
@@ -332,7 +341,7 @@ impl Controls {
         if pressed {
             let changed = self.keys.insert(code);
             if changed {
-                self.pending_keys |= self.bindings.key(code);
+                self.pending_keys |= self.packet_key(code);
             }
             changed
         } else {

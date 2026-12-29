@@ -124,7 +124,11 @@ impl Ports {
         pad.stick = std::array::from_fn(|i| direction(pad.axes[i], pad.stick[i]));
         let directions = u32::from(input::UP | input::DOWN | input::LEFT | input::RIGHT);
         let held = bindings.controller(|b| reading.pressed(b), pad.stick) & !directions
-            | bindings.controller(|b| reading.pressed(b), [0; 4]) & directions;
+            | if self.ps2 {
+                super::kurenai::direction_buttons(bindings, |b| reading.pressed(b))
+            } else {
+                bindings.controller(|b| reading.pressed(b), [0; 4]) & directions
+            };
         let right_thumb = reading.pressed(Button::RightThumb)
             && bindings.0[&Target::Sheathe].controller == [None; 2]
             && !bindings.0.values().any(|row| {

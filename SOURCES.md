@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai patrol execution and conversation (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `include/enemy_character.h`,
+`include/enemy_talk.h`, `src/character/enemy_main.c`, `enemy_think_dispatch.c`,
+`enemy_decision_table_change.c`, `enemy_patrol_control.c`, `enemy_utility_items.c`,
+`enemy_look_angle.c`, `movement.c`, `enemy_master_lifecycle.c`,
+`enemy_master_main.c`, `enemy_talk_setup.c`, `enemy_talk_run.c`,
+`src/math/distance.c` and `vu_vector.c`. Guard commands run before the
+action and motion update. SLPS-25384 g_TalkEventData at 0x34c6b0 contains
+40 definitions, with separate streams per participant. Use the Japanese
+60 Hz duration conversion and emit sound IDs and stops. The patrol
+execution tests exercise the master, two 9100 tasks and interruption.
+Other behavior dispatch and alert decisions are separate work.
+
 ## Kurenai guard navigation (2026-12-29)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_patrol_control.c`,

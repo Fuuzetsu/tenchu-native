@@ -9,11 +9,14 @@ use glam::Vec3;
 use tenchu_assets::{Result, kurenai::patrol::Layout};
 
 mod activity;
+mod commands;
 mod initialize;
 mod master;
 mod navigation;
 mod patrol;
 mod sight;
+mod talk;
+pub use talk::Talk;
 mod walking;
 use initialize::Pending;
 pub use master::{Master, Noise};
@@ -39,6 +42,8 @@ pub struct State {
     pub patrol_range_squared: f32,
     pub anchor: Vec3,
     pub patrol: Patrol,
+    pub think_step: i16,
+    pub think_time: i16,
     pub goal: Vec3,
     pub behavior_time: i16,
     pub behavior_history: u16,

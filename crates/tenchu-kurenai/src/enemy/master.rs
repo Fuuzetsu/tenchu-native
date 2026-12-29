@@ -17,6 +17,7 @@ pub struct Noise {
 
 #[derive(Default)]
 pub struct Master {
+    pub talk: super::Talk,
     pub precaution: u8,
     pub previous: u8,
     pub frames: i16,
@@ -197,6 +198,7 @@ impl Roster {
         if m.semimaru_frames > 0 {
             m.semimaru_frames -= 1;
         }
+        master.talk.tick(self, player, &mut m.hit_events)?;
         if master.communication_frames > 0 {
             master.communication_frames -= 1;
             if master.communication_frames == 0 {

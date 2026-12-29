@@ -76,9 +76,7 @@ impl Enemy {
         let delta = self.state.goal - c.position;
         if delta.x * delta.x + delta.z * delta.z < 1600. {
             let p = &mut self.state.patrol;
-            let frames = p.frames;
-            p.frames = frames.wrapping_sub(1);
-            if frames <= 0 {
+            if p.expired() {
                 p.advance();
             }
             return Ok(false);

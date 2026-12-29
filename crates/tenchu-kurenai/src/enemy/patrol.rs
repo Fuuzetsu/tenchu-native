@@ -19,10 +19,12 @@ pub struct Patrol {
     pub wait: i16,
     pub look: i16,
     pub prior_turn: u16,
+    /// Also the current talk action while waiting for a conversation.
     pub counter: i16,
     pub wall_step: i16,
     pub wall_heading: f32,
     pub wall_turn: f32,
+    /// Also the requested participant number during a conversation.
     pub wall_attempts: i16,
     pub blocked: i16,
     pub probe: i32,

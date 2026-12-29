@@ -4,8 +4,22 @@ use crate::{ReadAt, Result, darkness::float, i16_le, u16_le, u32_le};
 
 #[derive(Debug, Default)]
 pub struct Layout {
+    pub talk: Option<Conversation>,
     pub initial: usize,
     pub placements: Vec<Placement>,
+}
+
+#[derive(Debug)]
+pub struct Conversation {
+    pub range: f32,
+    pub roles: [Vec<Line>; 2],
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Line {
+    pub duration: f32,
+    pub sound: i16,
+    pub action: i16,
 }
 
 #[derive(Debug)]
@@ -149,6 +163,30 @@ impl<S: ReadAt> Assets<S> {
         })
     }
 
+    fn conversation(&self, episode: usize) -> Result<Option<Conversation>> {
+        let Some(row) = self.object(0x34c6b0, 12)?.nth(episode) else {
+            return Ok(None);
+        };
+        let mut roles = [Vec::new(), Vec::new()];
+        for (index, role) in roles.iter_mut().enumerate() {
+            let ptr = u32_le(row, 4 + index * 4)? as usize;
+            for entry in self.object(ptr, 8)? {
+                role.push(Line {
+                    duration: float(entry, 0)?,
+                    sound: i16_le(entry, 4)?,
+                    action: i16_le(entry, 6)?,
+                });
+            }
+            if role.last().is_none_or(|line| line.action != 3) {
+                return Err(format!("Unterminated Kurenai conversation at {ptr:#x}"));
+            }
+        }
+        Ok(Some(Conversation {
+            range: float(row, 0)?,
+            roles,
+        }))
+    }
+
     pub fn enemy_layout(&self, episode: u8, pattern: u8) -> Result<Layout> {
         if pattern >= 3 {
             return Err(format!("Invalid Kurenai enemy pattern {pattern}"));
@@ -165,6 +203,7 @@ impl<S: ReadAt> Assets<S> {
                 .collect::<Result<_>>()?
         };
         Ok(Layout {
+            talk: self.conversation(index / 3)?,
             initial,
             placements,
         })

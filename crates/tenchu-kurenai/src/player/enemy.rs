@@ -122,8 +122,13 @@ impl Enemy {
         m.try_win_pose(&mut a.actor, has_pose);
         a.move_direction = a.actor.rotation.y;
         self.select_target(roster, data, stage, m, player);
+        self.state.buttons = 0;
+        if self.can_move(true, 3500.) && m.enemy_control & 1 == 0 {
+            self.think(roster, data, stage, player, m, timer)?;
+        }
         let a = &mut self.unit;
         if m.game.flags & 4 != 0 {
+            self.state.movement_buttons = 0;
             self.state.buttons = 0;
         }
         let buttons = self.state.buttons as u16;

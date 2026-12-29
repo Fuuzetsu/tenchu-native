@@ -584,3 +584,91 @@ fn kurenai_disc_guard_obstacles() {
     assert!(e.danger(&stage, &m, 0., 200.));
     assert!(!e.jump_wall(&stage, &m, 0.));
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_patrol_execution() {
+    use glam::Vec3;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    for (slots, interrupt, last) in [
+        (&[1][..], false, 979),
+        (&[4, 3][..], false, 733),
+        (&[4, 3][..], true, 200),
+    ] {
+        let mut layout = assets.enemy_layout(0, 0).unwrap();
+        layout.initial = 5;
+        data.load_enemies(&assets, &layout).unwrap();
+        let mut p = Player::new(&data, stage.start).unwrap();
+        let mut m = Mission::new(0, 1);
+        p.actor.action_flags |= 0x100;
+        p.actor.position = Vec3::new(1155., -1200., -9550.);
+        p.actor.stage_position = p.actor.position;
+        m.register_player(&mut p.actor);
+        let mut roster = Roster::make(layout, &mut m, &mut || 0).unwrap();
+        for _ in 0..2 {
+            roster
+                .initialize(&data, &stage, &mut m, |_| true, &mut || 0)
+                .unwrap();
+        }
+        for tick in 0..=last {
+            if interrupt && tick == 200 {
+                roster.get_mut(4).unwrap().unit.actor.motion = 10;
+            }
+            if tick == 4 {
+                p.actor.stage_position.z -= 1.;
+            }
+            m.combat.contacts(0);
+            m.hit_events.clear();
+            roster.tick_master(&data, &mut m, &p.actor).unwrap();
+            if interrupt && tick == 200 {
+                assert!(
+                    m.hit_events
+                        .contains(&tenchu_kurenai::mission::HitEvent::StopSound(3098))
+                );
+            }
+            for &slot in slots {
+                roster
+                    .tick_enemy(slot, &data, &stage, &mut p, &mut m, &mut || 0)
+                    .unwrap();
+                let e = roster.get(slot).unwrap();
+                let c = &e.unit.actor;
+                let route = &e.state.patrol;
+                match (slot, tick) {
+                    (1, 557) => {
+                        assert_eq!((c.action, c.footstep_count, route.frames), (5, 15, 59));
+                        assert!((c.position.x - 1868.1962).abs() < 0.01);
+                    }
+                    (1, 617) => assert_eq!((route.index, route.frames), (1, -1)),
+                    (1, 619) => assert_eq!((c.action, c.motion), (7, 13)),
+                    (1, 693) => {
+                        assert_eq!(route.index, 2);
+                        assert_eq!(c.rotation.y, std::f32::consts::PI * 0.75);
+                    }
+                    (1, 907) => assert_eq!((c.footstep_count, c.behavior_step), (0, 80)),
+                    (1, 939) => assert_eq!(c.behavior_step, 82),
+                    (1, 978) => assert_eq!((c.behavior_step, c.motion), (83, 14)),
+                    (1, _) => (),
+                    (_, 3) => assert_eq!(m.master.talk.step, 1),
+                    (_, 4) => assert_eq!(m.master.talk.step, 2),
+                    (4, 186) => {
+                        assert_eq!((c.motion, e.unit.sounds.as_slice()), (144, &[3098][..]))
+                    }
+                    (3, 342) => {
+                        assert_eq!((c.motion, e.unit.sounds.as_slice()), (144, &[3099][..]))
+                    }
+                    (_, 200 | 670) if interrupt || tick == 670 => {
+                        assert_eq!((c.motion, c.behavior_step, route.index), (8, 1, 1));
+                        assert_eq!(m.master.talk.step, 100);
+                    }
+                    (4, 733) => assert_eq!(c.motion, 13),
+                    (3, 733) => assert_eq!(c.motion, 12),
+                    _ => (),
+                }
+            }
+            m.total_count += 1;
+        }
+    }
+}

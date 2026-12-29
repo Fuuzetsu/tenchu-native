@@ -102,6 +102,7 @@ pub enum HitEvent {
     },
     Corpse(usize),
     Sound(usize, u16),
+    StopSound(u16),
     SimpleEffect(u16),
     Communication {
         sender: usize,

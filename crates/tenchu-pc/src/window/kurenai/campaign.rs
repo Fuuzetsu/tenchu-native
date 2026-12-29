@@ -35,6 +35,7 @@ struct Run {
     world: World,
     pause: Pause,
     result: Option<RoundResult>,
+    story_after_tutorial: bool,
 }
 
 enum Process {
@@ -141,6 +142,14 @@ impl Campaign {
         m.mode = request.mode;
         m.random = self.random;
         let mut world = loadout.load_world(&self.assets, request.layout, m, &self.save)?;
+        let mut story_after_tutorial = false;
+        if let Some(tutorial) = &mut world.tutorial {
+            tutorial.configure(&self.save.game);
+            story_after_tutorial = match &self.process {
+                Process::Game(run) => run.story_after_tutorial,
+                _ => self.process.page() == Some(Page::Missions),
+            };
+        }
         if self.coop
             && matches!(
                 request.mode,
@@ -164,6 +173,7 @@ impl Campaign {
             world,
             pause: Default::default(),
             result: None,
+            story_after_tutorial,
         }));
         self.art = None;
         self.movie = None;
@@ -280,6 +290,9 @@ impl Campaign {
                 if run.world.mission.game.paused {
                     return format!("{title} · Paused");
                 }
+                if run.world.tutorial.is_some() {
+                    return format!("{title} · Tutorial · {:?}", run.request.hero);
+                }
                 if let Some(round) = &run.world.round {
                     let mode = if round.request.mode == GameMode::BossPractice {
                         "Boss Practice"
@@ -328,7 +341,7 @@ impl Campaign {
         pads.read(samples, context, &self.inputs);
     }
 
-    fn action(&mut self, action: Action) -> Result<()> {
+    fn action(&mut self, action: Action, held: u16) -> Result<()> {
         match action {
             Action::Play(request, loadout) => self.start(request, *loadout)?,
             Action::Load => {
@@ -345,7 +358,20 @@ impl Campaign {
             Action::Narration(episode) => self.play_movie(Part::Narration(episode)),
             Action::TitleMovie => self.play_movie(Part::Title),
             Action::Practice => self.process = Process::Menu(Box::new(Menu::practice())),
-            Action::Tutorial | Action::Gallery => (),
+            Action::Tutorial => {
+                let request = Request {
+                    mode: GameMode::Tutorial,
+                    episode: 32,
+                    hero: if held & tenchu_kurenai::input::L1 != 0 {
+                        Hero::Rin
+                    } else {
+                        Hero::Ayame
+                    },
+                    ..Default::default()
+                };
+                self.start(request, self.save.loadout(request.hero))?;
+            }
+            Action::Gallery => (),
         }
         Ok(())
     }
@@ -492,7 +518,7 @@ impl Campaign {
                         .event(&self.assets, event, &mut self.random, timer)?;
                 }
                 if let Some(action) = action {
-                    self.action(action)?;
+                    self.action(action, port.digital.held)?;
                 }
             }
             Process::Game(run) => {
@@ -518,7 +544,19 @@ impl Campaign {
                 let m = &run.world.mission;
                 flags = m.game.flags;
                 paused = m.game.paused;
-                if let Some(round) = run.world.round.as_deref() {
+                if let Some(tutorial) = run.world.tutorial.as_ref().filter(|t| t.finished()) {
+                    if tutorial.apply(&mut self.save.game) && self.backup.is_none() {
+                        self.storage.auto_save(&mut self.save, &self.tables)?;
+                    }
+                    self.random = m.random;
+                    self.audio.end_world();
+                    self.audio.music(Music::Stop);
+                    self.process = Process::Menu(Box::new(if run.story_after_tutorial {
+                        Menu::missions(Request::default())
+                    } else {
+                        Menu::title(true)
+                    }));
+                } else if let Some(round) = run.world.round.as_deref() {
                     if round.record_ready() && run.result.is_none() {
                         let result = RoundResult::new(round, &run.world, &mut self.save)?;
                         self.round_dirty |= result.rank.is_some();
@@ -628,7 +666,8 @@ mod tests {
         let request = Request::default();
         let mut loadout = c.save.loadout(request.hero);
         loadout.take(&c.tables.item_menu, 10008).unwrap();
-        c.action(Action::Play(request, Box::new(loadout))).unwrap();
+        c.action(Action::Play(request, Box::new(loadout)), 0)
+            .unwrap();
         c.tick(&mut p, &mut || 7).unwrap();
         let Process::Game(run) = &mut c.process else {
             panic!()
@@ -689,6 +728,40 @@ mod tests {
     }
     #[test]
     #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_tutorial_return_paths() -> Result<()> {
+        use tenchu_kurenai::input::{CROSS, L1};
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let root = std::env::temp_dir().join(format!("tenchu-krn-lessons-{}", std::process::id()));
+        let file = root.join(CARD_FILE);
+        let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+        let mut c = Campaign::open(assets, Storage::at(file.clone()), None, true)?;
+        for (held, hero, page) in [
+            (0, Hero::Ayame, Page::Title),
+            (L1, Hero::Rin, Page::Missions),
+        ] {
+            if page == Page::Missions {
+                c.process = Process::Menu(Box::new(Menu::missions(Request::default())));
+            }
+            c.action(Action::Tutorial, held)?;
+            let w = c.world().unwrap();
+            assert_eq!(w.data.definition.hero, hero);
+            assert!(w.partner.is_none());
+            let mut pads = [Port::default(), Port::default()];
+            for step in 0..64 {
+                pads[0].digital.pressed = if step == 48 { CROSS } else { 0 };
+                c.tick(&mut pads, &mut || 7)?;
+                if c.world().is_none() {
+                    break;
+                }
+            }
+            assert_eq!(c.process.page(), Some(page));
+            assert!(!file.exists());
+        }
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
     fn kurenai_disc_round_pause_and_save() -> Result<()> {
         use tenchu_kurenai::results::RoundStatus;
         let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
@@ -697,7 +770,7 @@ mod tests {
         let file = root.join(CARD_FILE);
         let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
         let mut c = Campaign::open(assets, Storage::at(file.clone()), None, false)?;
-        c.action(Action::Practice)?;
+        c.action(Action::Practice, 0)?;
         c.load_art()?;
         assert_eq!(c.process.page(), Some(Page::Practice));
 

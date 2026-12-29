@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai tutorial process (2026-12-29)
+
+The desktop campaign dispatch, return paths and save flag follow
+tenchu-kurenai-decomp 8ba3a03 src/process/tutorial.c and hero selection
+in src/game/direct.c. Clear hit effects at the lesson transitions in
+src/tutorial/{control,game,lesson_combat}.c with the same pool operation
+as Boss Practice. The desktop host checks the held L1 flag on dispatch,
+without waiting for PS2 setup and I/O frames.
+
 ## Kurenai training stage (2026-12-29)
 
 Translated tenchu-kurenai-decomp 8ba3a03 src/tutorial/{create,resources,
@@ -15,7 +24,7 @@ The stage controller uses the same residency, player warp, hit lists,
 inventory, enemy tasks, sound and save data as regular play. Disc fixtures
 exercise selector navigation, replacement enemies, projectile contacts,
 noise duration, completion rewards and repeat visits. Retail frame timing,
-the practice blood cleanup and visual matching remain to be checked.
+visual matching remain to be checked.
 
 ## Kurenai hit spray and ground marks (2026-12-29)
 

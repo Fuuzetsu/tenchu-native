@@ -192,6 +192,7 @@ impl Tutorial {
                 return Ok(());
             }
             tick.hud.reset_enemies();
+            m.particles.kill_practice_blood();
             self.lesson_state = 2;
         }
         if self.lesson_state == 2 {

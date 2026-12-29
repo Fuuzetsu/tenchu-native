@@ -170,6 +170,7 @@ impl Tutorial {
         if self.status & TRANSITION != 0 {
             self.status &= !TRANSITION;
             self.state = 0;
+            tick.m.particles.kill_practice_blood();
             tick.m.items.delete_timer = 10;
             tick.m.selection.acquired.clear();
             tick.hud.reset_enemies();
@@ -365,6 +366,7 @@ impl Tutorial {
                 m.game.fade.start(15, 0x20000000, 0);
                 self.status = (self.status & !LOADING) | NEXT_LINE;
                 self.pulse_falling = true;
+                m.particles.kill_practice_blood();
                 self.state = 2;
             }
             2 => {

@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now opens all eight training lessons from the title screen
+  and new-game setup. Hold L1 when entering to train as Rin.
+  Completing lessons updates the current campaign's training record.
+  Combat now shows blood spray and ground marks when enabled.
+
 - The Kurenai character selector now shows the moonlit rooftop, and
   the highest and lowest mission ranks show their 3D result scenes.
   Thrown items now leave trails and ground impacts emit effects.

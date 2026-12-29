@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai co-op paralysis orbit (2026-12-30)
+
+The supplied `src/particle/{create_hit,animation_special,control_flags}.c`
+at 8ba3a030 issues the inner orbit, recipe 92, when the floor effect
+consumes the bind signal. Use the hero identified by the live area
+task at that instant. The spell can catch someone other than its
+initial target. The outer rings still begin at the cast point. The
+episode 15 regression triggers the original caster's 0x35 attack
+with the heroes separated and checks field 60.
+
 ## Kurenai precipitation selection and time (2026-12-30)
 
 Checked tenchu-kurenai-decomp 8ba3a03 src/particle/{create_environment,

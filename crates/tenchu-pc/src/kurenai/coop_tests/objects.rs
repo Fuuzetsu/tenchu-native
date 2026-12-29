@@ -374,3 +374,40 @@ fn kurenai_disc_coop_remote_water() -> Result<()> {
     assert_eq!(inspect(&w), (18., 0., Vec::new()));
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_paralysis_ring() -> Result<()> {
+    use tenchu_kurenai::particles::Task;
+    let mut w = load(15, false);
+    for _ in 0..12 {
+        step(&mut w, &Port::default());
+    }
+    let at = w.player.actor.position + Vec3::X * 350.;
+    w.edit_actor(1, ActorEdit::Move(at))?;
+    let id = w.spawn_actor(0, at + Vec3::Z * 250., 0, &mut || 0)?;
+    let caster = &mut w.roster.get_mut(id - 0x100).unwrap().unit.actor;
+    assert_eq!(caster.definition, 5);
+    caster.flags |= 0x80008000;
+    caster.behavior_state = 17;
+    caster.change_action(0x35);
+    caster.target = Some(1);
+    w.mission.enemy_control = 1;
+    for tick in 0..=62 {
+        w.tick_coop([&Port::default(); 2], [Default::default(); 2], &mut || 0)?;
+        let ring = w
+            .mission
+            .particles
+            .tasks
+            .iter()
+            .find_map(|task| match task {
+                Task::Animation(a) if a.kind == 92 => Some(a.position),
+                _ => None,
+            });
+        let partner = &w.partner.as_ref().unwrap().player.actor;
+        assert_ne!(w.player.actor.action, 0x27);
+        assert_eq!(partner.action == 0x27, tick >= 60);
+        assert_eq!(ring, (tick >= 60).then_some(partner.stage_position));
+    }
+    Ok(())
+}

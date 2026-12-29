@@ -827,6 +827,7 @@ impl Mission {
         scene: Option<Scene<'_>>,
         timer: &mut impl FnMut() -> u16,
     ) {
+        let partner_bound = self.particles.paralysis == 1 && self.partner_bound();
         let effects = &mut self.particles;
         effects.lights.clear();
         let mut ctx = Step {
@@ -895,8 +896,18 @@ impl Mission {
             // dispatch pass at 23000, before older tasks in that group.
             if priority == 20000 && ctx.spawn_ring {
                 let player = scene
-                    .map(|s| (s.player.actor.id, s.player.actor.stage_position))
-                    .or_else(|| ctx.combat.players[0].map(|p| (p.id, p.stage_position)));
+                    .and_then(|s| {
+                        if partner_bound {
+                            s.partner
+                        } else {
+                            Some(s.player)
+                        }
+                    })
+                    .map(|p| (p.actor.id, p.actor.stage_position))
+                    .or_else(|| {
+                        ctx.combat.players[usize::from(partner_bound)]
+                            .map(|p| (p.id, p.stage_position))
+                    });
                 if let Some((id, point)) = player {
                     effects.create(92, Some(id), point, Vec3::ZERO);
                 }

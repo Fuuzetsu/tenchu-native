@@ -108,6 +108,13 @@ impl Mission {
         }
     }
 
+    pub(crate) fn partner_bound(&self) -> bool {
+        self.areas
+            .active
+            .iter()
+            .any(|task| matches!(task.kind, Kind::PartnerBound))
+    }
+
     pub fn tick_area_hits(&mut self, player: &Character, shutdown: bool) {
         self.tick_team_areas(player, None, shutdown)
     }

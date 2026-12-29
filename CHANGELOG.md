@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s paralysis ring now surrounds the hero caught by the spell
+  in co-op, including when player two takes the hit.
+
 - Kurenai supports **Scale2x** and **Scale4x** under **F1 → Visual
   assets → Texture reconstruction** in both cameras. Local PNGs
   keep their own resolution. F8 restores the original textures.

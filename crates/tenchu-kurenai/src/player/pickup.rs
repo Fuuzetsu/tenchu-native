@@ -14,7 +14,7 @@ fn scroll(code: i16) -> Option<i16> {
 }
 
 impl Player {
-    pub(super) fn check_pickup(&mut self, m: &mut Mission) -> bool {
+    pub(super) fn check_pickup(&mut self, m: &mut Mission, ignore_rice: bool) -> bool {
         let c = &mut self.actor;
         let primary = c.control_type == 0;
         let life = if primary {
@@ -38,8 +38,23 @@ impl Player {
         if item.body.flags & 0x24 != 4 {
             return false;
         }
-        if !primary && matches!(item.code, 0x2765..=0x2767) {
-            return false;
+        if !primary {
+            match item.code {
+                0x2765..=0x2767 => return false,
+                0x2719 if c.flags & 0x8000 != 0 || ignore_rice => {
+                    item.kick_rice(c);
+                    return false;
+                }
+                0x2719 if c.definition != 49 => {
+                    c.poison_owner = item.owner;
+                    c.change_action(0x63);
+                    item.reserve(c);
+                    self.item.held = Some(item.id);
+                    return true;
+                }
+                _ if c.definition == 49 && scroll(item.code).is_none() => return false,
+                _ => (),
+            }
         }
         let code = if item.code == 0x2774 {
             item.stored_code
@@ -155,5 +170,65 @@ impl crate::character::Character {
         if self.inventory.add(code, count) && self.control_type == 0 {
             selection.mark_acquired(code);
         }
+    }
+}
+
+impl crate::enemy::Enemy {
+    pub(super) fn eat(
+        &mut self,
+        data: &Resources,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
+        let a = &mut self.unit;
+        match a.actor.step {
+            0 => {
+                a.actor.action_flags2 |= 8;
+                a.actor.action_flags = 0x4000000;
+                a.camera_action = 0;
+                a.actor.think(8);
+                a.change_motion(data, 0xea, 0)?;
+                a.actor.step = 1;
+            }
+            1 if a.model.index >= 50 => {
+                if let Some(item) = a.item.held.and_then(|id| m.items.item_mut(id)) {
+                    item.take_rice(&a.actor);
+                }
+                a.events.push(super::Event::AnimateShape {
+                    channel: 1,
+                    animation: 7,
+                });
+                a.actor.step = 2;
+            }
+            2 | 3 => {
+                if a.actor.step == 2 && a.model.index >= 160 {
+                    a.kill_held(m);
+                    let seconds = if m.random.integer(3, timer()) == 1 {
+                        4
+                    } else {
+                        15
+                    };
+                    let owner = a.actor.poison_owner;
+                    m.poison(&mut a.actor, &a.model, seconds, 0, 1, owner);
+                    self.state.ignore_rice = true;
+                    a.events.push(super::Event::AnimateShape {
+                        channel: 1,
+                        animation: 2,
+                    });
+                    a.actor.step = 3;
+                }
+                if a.motion_end() {
+                    a.actor.action_flags2 &= !8;
+                    a.actor.action_flags &= !0x4000000;
+                    return a.return_neutral(data, 24);
+                }
+            }
+            _ => (),
+        }
+        if self.state.buttons & 0x20 != 0 {
+            a.actor.change_action(1);
+            a.actor.action_flags &= !0x4000000;
+        }
+        Ok(())
     }
 }

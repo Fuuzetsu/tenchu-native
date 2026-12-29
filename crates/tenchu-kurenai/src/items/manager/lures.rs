@@ -179,3 +179,38 @@ impl Item {
         }
     }
 }
+
+impl Item {
+    pub(crate) fn kick_rice(&mut self, c: &Character) {
+        self.state = super::State::KickedRice;
+        self.step = 0;
+        self.owner = Some(c.id);
+        self.body.flags &= !0x20;
+    }
+
+    pub(crate) fn take_rice(&mut self, c: &Character) {
+        self.state = super::State::Held;
+        self.step = 0;
+        self.owner = Some(c.id);
+        self.user_action = c.action;
+        self.body.flags |= 0x1000;
+    }
+
+    pub(super) fn kicked_rice(&mut self, ctx: &mut Update) {
+        if self.step == 0 {
+            self.speed = 4.;
+            self.angles.y = wrap(ctx.owner.actor.rotation.y + FRAC_PI_2);
+            self.direction = direction(self.angles.y);
+            self.body.velocity.y = -6.;
+            self.step = 1;
+            self.body.flags &= !4;
+            self.bounce_count = 0;
+            if let Some(o) = ctx.combat.object_mut(Some(self.id)) {
+                o.strike.hits[0] = Hit::None;
+                o.body = Hit::None;
+            }
+        }
+        self.angles.x = wrap(self.angles.x + 0.34906584);
+        self.move_horizontal(ctx, true);
+    }
+}

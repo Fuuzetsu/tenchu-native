@@ -107,7 +107,7 @@ impl Player {
         true
     }
 
-    fn kill_held(&mut self, m: &mut Mission) {
+    pub(super) fn kill_held(&mut self, m: &mut Mission) {
         if let Some(item) = self.item.held.take().and_then(|id| m.items.item_mut(id)) {
             item.body.flags |= 8;
         }

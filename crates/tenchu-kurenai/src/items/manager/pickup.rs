@@ -43,6 +43,16 @@ impl Item {
     }
 
     pub(super) fn picking_up(&mut self, ctx: &mut Update) {
+        if self.code == 0x2719 && self.user_action == 0x63 {
+            let c = &ctx.owner.actor;
+            if self.user_action != c.action || c.action_flags2 & 0x1000000 != 0 {
+                self.body.flags &= !0x24;
+                self.state = State::KickedRice;
+                self.step = 0;
+            }
+            self.visible = true;
+            return;
+        }
         if self.step == 0 {
             self.pickup_body(ctx.combat, false);
             self.step = 1;

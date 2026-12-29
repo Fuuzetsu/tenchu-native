@@ -1222,3 +1222,95 @@ fn kurenai_disc_enemy_strikes() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_guards_and_rice() {
+    use tenchu_kurenai::{
+        input::{Pad, Port, TRIANGLE},
+        player::{Control, View},
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    for (alert, interrupt) in [(false, false), (true, false), (false, true)] {
+        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 24, 5);
+        m.enemy_control = 1;
+        let mut port = Port::default();
+        let control = Control {
+            view: View {
+                yaw: stage.start.yaw,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        p.actor.inventory.add(0x2719, 1);
+        for tick in 0..120 {
+            port.update(Pad {
+                buttons: if tick == 0 { TRIANGLE } else { 0 },
+                ..Default::default()
+            });
+            p.tick(&data, &stage, &port, control, &mut m, &mut || 0)
+                .unwrap();
+            m.tick_items(&stage, &data, &mut p, &mut || 0);
+        }
+        let c = &mut roster.get_mut(1).unwrap().unit.actor;
+        c.behavior_state = 1;
+        if !alert {
+            c.flags &= !0x8000;
+        }
+        let before = c.life;
+        let guard = c.id;
+        let rice = &mut m.items.items[0];
+        let id = rice.id;
+        rice.body.position = c.position;
+        m.tick_items_with_roster(&stage, &data, &mut p, Some(&mut roster), &mut || 0);
+        let mut meal = Vec::new();
+        for tick in 0..260 {
+            if tick == 10 && interrupt {
+                roster.get_mut(1).unwrap().unit.actor.change_action(1);
+            }
+            m.combat.contacts(0);
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            m.tick_items_with_roster(&stage, &data, &mut p, Some(&mut roster), &mut || 0);
+            let e = roster.get(1).unwrap();
+            let c = &e.unit.actor;
+            if c.action == 0x63 && meal.last().is_none_or(|&(_, step)| step != c.step) {
+                meal.push((tick, c.step));
+                assert_eq!(c.poison_owner, Some(p.actor.id));
+                let it = m.items.item(id).unwrap();
+                assert_eq!(it.owner, Some(guard));
+                if c.step == 2 {
+                    assert_eq!(it.body.flags & 0x1020, 0x1020);
+                } else if c.step == 3 {
+                    assert!(e.state.ignore_rice);
+                    assert_eq!(c.poison_duration, 1020);
+                }
+            }
+            if tick == 15 && (alert || interrupt) {
+                let it = m.items.item(id).unwrap();
+                assert_eq!(it.owner, Some(guard));
+                assert_eq!(it.body.flags & 0x24, 0);
+                assert_eq!(it.body.velocity.y, if alert { 1. } else { -3.5 });
+                assert_eq!(c.poison_flags & 3, 0);
+                break;
+            }
+        }
+        if alert {
+            assert!(meal.is_empty());
+        } else if interrupt {
+            assert_eq!(meal, [(2, 1)]);
+        } else {
+            assert_eq!(meal, [(2, 1), (52, 2), (162, 3)]);
+            let c = &roster.get(1).unwrap().unit.actor;
+            assert_eq!(
+                (c.action, c.life, c.damage.owner),
+                (0x2b, before - 3.5, None)
+            );
+            assert!(m.items.item(id).is_none());
+        }
+    }
+}

@@ -620,7 +620,7 @@ impl Player {
         }
         self.update_status(data, mission);
         if crawling {
-            self.check_pickup(mission);
+            self.check_pickup(mission, false);
         } else if !substituting
             && !self.abyss_check(stage, mission)
             && self.actor.action_flags & 0x200 == 0
@@ -634,7 +634,7 @@ impl Player {
             )
             && !self.actor.check_paralysis(control, mission.in_cutscene)
             && !self.swimming_check(data, stage)?
-            && !self.check_pickup(mission)
+            && !self.check_pickup(mission, false)
         {
             self.command_check(data, port, control);
         }

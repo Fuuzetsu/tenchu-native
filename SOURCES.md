@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai poisoned rice pickup and consumption (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/{enemy_main,item_acquire,item_acquire_checks,enemy_eat,item_use_support,poison,enemy_damage_dango}.c`,
+`include/game_character.h` and `src/item/{pickup_control,held,behavior_support,direction,physics,dango}.c`.
+Resolve live character owners during the item task. Preserve the original
+owner before reserving a rice ball, the different kick timing before and
+after an interrupted pickup, the two eating thresholds and ownerless
+direct damage in the later reaction.
+
 ## Kurenai guard attacks, kicks and dog actions (2026-12-29)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/action_tables.c`,

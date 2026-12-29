@@ -115,6 +115,7 @@ enum State {
     MapInit,
     Stationary,
     PickingUp,
+    KickedRice,
     Expiring,
     Dummy,
     Snorkel,
@@ -480,6 +481,7 @@ impl Item {
             State::Explosion => self.explosion(ctx),
             State::Stationary => self.stationary(ctx),
             State::PickingUp => self.picking_up(ctx),
+            State::KickedRice => self.kicked_rice(ctx),
             State::Expiring => self.expiring(ctx),
             State::Snorkel => {
                 if self.step == 0 {
@@ -618,6 +620,17 @@ impl Mission {
         player: &mut Player,
         timer: &mut impl FnMut() -> u16,
     ) {
+        self.tick_items_with_roster(stage, data, player, None, timer);
+    }
+
+    pub fn tick_items_with_roster(
+        &mut self,
+        stage: &Stage,
+        data: &crate::player::Resources,
+        player: &mut Player,
+        mut roster: Option<&mut crate::enemy::Roster>,
+        timer: &mut impl FnMut() -> u16,
+    ) {
         let first_event = self.hit_events.len();
         let manager = &mut self.items;
         manager.tick_swarms(
@@ -643,14 +656,19 @@ impl Mission {
         let mut break_probe_used = false;
         let mut i = 0;
         while i < manager.items.len() {
+            let owner = manager.items[i]
+                .owner
+                .and_then(|id| id.checked_sub(0x100))
+                .and_then(|slot| roster.as_deref_mut()?.get_mut(slot))
+                .map_or(&mut *player, |e| &mut e.unit);
             let state = manager.items[i].state;
             if matches!(state, State::Spread | State::Caltrops) {
                 let done = if state == State::Spread {
-                    manager.spread_tick(i, player, &data.items, &mut self.random, timer)
+                    manager.spread_tick(i, owner, &data.items, &mut self.random, timer)
                 } else {
                     manager.caltrop_tick(
                         i,
-                        player,
+                        owner,
                         &data.items,
                         &mut self.combat,
                         &mut self.random,
@@ -749,7 +767,7 @@ impl Mission {
                     cutscene: self.game.cutscene_status & 1 != 0,
                     fireworks_frames: &mut manager.fireworks_frames,
                     fireworks_source: &mut manager.fireworks_source,
-                    owner: player,
+                    owner,
                     selection: &mut self.selection,
                     rice: &mut manager.rice,
                     phase: &mut manager.hit_phase,

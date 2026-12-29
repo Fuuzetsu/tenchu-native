@@ -117,7 +117,7 @@ impl Enemy {
                     a.actor.change_action(0x5e);
                 }
             } else {
-                a.check_pickup(m);
+                a.check_pickup(m, self.state.ignore_rice);
             }
         }
         m.respond_to(player, first);
@@ -173,6 +173,7 @@ impl Enemy {
             0x61 => a.use_item(data, stage, control, m, timer)?,
             0x59 => a.win_pose(data, m, timer)?,
             0x62 => a.pickup(data, m)?,
+            0x63 => self.eat(data, m, timer)?,
             _ => a.reaction_action(data, stage, control, m, timer)?,
         }
         let a = &mut self.unit;

@@ -3270,8 +3270,12 @@ Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/{enemy_main,item_acqui
 `include/game_character.h` and `src/item/{pickup_control,held,behavior_support,direction,physics,dango}.c`.
 Resolve live character owners during the item task. Preserve the original
 owner before reserving a rice ball, the different kick timing before and
-after an interrupted pickup, the two eating thresholds and ownerless
-direct damage in the later reaction.
+after an interrupted pickup and the two eating thresholds. In
+`src/character/{action_tables,enemy_damage_poison}.c` Em11 (selector 32)
+assigns enemyPoisonDamage to both 0x26 and 0x2b. It keeps the attacker
+and applies base damage 3. The other eaters use enemyDangoSibire,
+ownerless base damage 5 and the longer recovery. A disc pickup fixture
+checks both reactions with selectors 32 and 33 sharing the same clips.
 
 ## Kurenai guard attacks, kicks and dog actions (2026-12-29)
 

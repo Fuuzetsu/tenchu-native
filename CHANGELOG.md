@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fixed a guard in Kurenai taking the wrong amount of damage and
+  losing track of the attacker after eating poisoned rice.
+
 - **F1 → Simulation** in Kurenai now lets Coward guards and witnesses
   call for help from cover. You can set the group size and population
   limit. In co-op, new guards stay out of sight of both players.

@@ -90,7 +90,8 @@ impl Player {
         cutscene: u32,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
-        let rice = self.actor.action == 0x2b;
+        // Em11 maps both poison slots to enemyPoisonDamage.
+        let rice = self.actor.action == 0x2b && self.actor.definition != 32;
         let step = self.actor.step;
         match (rice, step) {
             (_, 0) => self.begin_poison(data, m, rice, timer)?,

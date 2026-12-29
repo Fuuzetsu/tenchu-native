@@ -1329,8 +1329,15 @@ fn kurenai_disc_guards_and_rice() {
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
     let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
-    for (alert, interrupt) in [(false, false), (true, false), (false, true)] {
-        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 24, 5, 250.);
+    for (selector, alert, interrupt) in [
+        (24, false, false),
+        (24, true, false),
+        (24, false, true),
+        (32, false, false),
+        (33, false, false),
+    ] {
+        let (mut p, mut m, mut roster) =
+            attacking_guard(&assets, &stage, &mut data, selector, 5, 250.);
         m.enemy_control = 1;
         let mut port = Port::default();
         let control = Control {
@@ -1387,6 +1394,10 @@ fn kurenai_disc_guards_and_rice() {
                     assert_eq!(c.poison_duration, 1020);
                 }
             }
+            if tick == 179 && matches!(selector, 32 | 33) {
+                let motion = if selector == 32 { 32 } else { 24 };
+                assert_eq!((c.action, c.motion), (0x2b, motion));
+            }
             if tick == 15 && (alert || interrupt) {
                 let it = m.items.item(id).unwrap();
                 assert_eq!(it.owner, Some(guard));
@@ -1403,10 +1414,15 @@ fn kurenai_disc_guards_and_rice() {
         } else {
             assert_eq!(meal, [(2, 1), (52, 2), (162, 3)]);
             let c = &roster.get(1).unwrap().unit.actor;
-            assert_eq!(
-                (c.action, c.life, c.damage.owner),
-                (0x2b, before - 3.5, None)
-            );
+            if selector == 32 {
+                assert_eq!((c.action, c.damage.owner), (5, Some(p.actor.id)));
+                assert!((c.life - (before - 2.1)).abs() < 0.0001);
+            } else {
+                assert_eq!(
+                    (c.action, c.life, c.damage.owner),
+                    (0x2b, before - 3.5, None)
+                );
+            }
             assert!(m.items.item(id).is_none());
         }
     }

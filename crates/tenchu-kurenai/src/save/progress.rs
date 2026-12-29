@@ -232,16 +232,23 @@ impl Progress {
     /// checkGalleryRelease also reports already enabled modes and costumes.
     pub fn check_gallery(&mut self, tables: &Tables) -> bool {
         let extras = self.extras();
-        let mut released = extras.survival || extras.costumes;
+        let movie = self.check_movie();
+        let pictures = self.check_pictures(tables);
+        extras.survival || extras.costumes || movie || pictures
+    }
+
+    pub(crate) fn check_movie(&mut self) -> bool {
         let complete = self.missions.iter().all(|m| {
             m.rank
                 .iter()
                 .flatten()
                 .all(|row| row.iter().any(|&rank| rank != -1))
         });
-        if complete {
-            released |= unlock(&mut self.movies[31]);
-        }
+        complete && unlock(&mut self.movies[31])
+    }
+
+    pub(crate) fn check_pictures(&mut self, tables: &Tables) -> bool {
+        let mut released = false;
         for [boss, image] in tables.boss_gallery {
             if self.bosses[boss as usize].status != -1 {
                 released |= unlock(&mut self.gallery[image as usize]);

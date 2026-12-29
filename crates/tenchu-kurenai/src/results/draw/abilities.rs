@@ -70,45 +70,9 @@ impl Results {
         }
     }
 
-    fn explanation(&self, out: &mut Vec<Quad>, art: &Art) {
-        for (i, s) in art.results.explanation.iter().enumerate() {
-            out.push(s.quad(art, if i == 0 { 20 } else { 24 }, 0));
-        }
-        let x = fixed(self.abilities.explanation_x.max(0.));
-        if x > 0. {
-            let left = (x - 16.).max(0.);
-            let mut q = rect(art.page(24), [left, 50., x, 154.], [left, 146., x, 351.]);
-            q.color[0][3] = 0;
-            q.color[2][3] = 0;
-            out.push(q);
-        }
-        out.push(rect(
-            art.page(24),
-            [x, 50., 512., 154.],
-            [x, 146., 511., 351.],
-        ));
-    }
-
     pub(super) fn ability_panel(&self, out: &mut Vec<Quad>, art: &Art) {
         let a = &self.abilities;
-        let bg = if a.explaining { 30 } else { 16 };
-        let uv = [0., 0.5, 511., 448.];
-        out.push(Quad::rect(art.page(bg), FRAME, uv, [128; 4], Blend::Opaque));
-        out.push(Quad::rect(
-            art.page(8),
-            FRAME,
-            uv,
-            [128; 4],
-            Blend::Custom(0x4a),
-        ));
-        let u = 512. - a.background_scroll;
-        out.push(Quad::rect(
-            art.page(12),
-            FRAME,
-            [u, 0.5, u + 512., 448.],
-            [128, 128, 128, 64],
-            Blend::Custom(0x54),
-        ));
+        ability_background(out, art, a.explaining, a.background_scroll);
         for dx in a.mist {
             for mut q in art.results.mist {
                 q.page = art.extra(0);
@@ -119,7 +83,7 @@ impl Results {
             }
         }
         if a.explaining {
-            self.explanation(out, art);
+            explanation(out, art, a.explanation_x);
         } else {
             self.points(out, art);
         }
@@ -127,4 +91,44 @@ impl Results {
             button(out, art, 8, 204.);
         }
     }
+}
+
+pub(crate) fn explanation(out: &mut Vec<Quad>, art: &Art, scroll: f32) {
+    for (i, s) in art.results.explanation.iter().enumerate() {
+        out.push(s.quad(art, if i == 0 { 20 } else { 24 }, 0));
+    }
+    let x = fixed(scroll.max(0.));
+    if x > 0. {
+        let left = (x - 16.).max(0.);
+        let mut q = rect(art.page(24), [left, 50., x, 154.], [left, 146., x, 351.]);
+        q.color[0][3] = 0;
+        q.color[2][3] = 0;
+        out.push(q);
+    }
+    out.push(rect(
+        art.page(24),
+        [x, 50., 512., 154.],
+        [x, 146., 511., 351.],
+    ));
+}
+
+pub(crate) fn ability_background(out: &mut Vec<Quad>, art: &Art, explaining: bool, scroll: f32) {
+    let bg = if explaining { 30 } else { 16 };
+    let uv = [0., 0.5, 511., 448.];
+    out.push(Quad::rect(art.page(bg), FRAME, uv, [128; 4], Blend::Opaque));
+    out.push(Quad::rect(
+        art.page(8),
+        FRAME,
+        uv,
+        [128; 4],
+        Blend::Custom(0x4a),
+    ));
+    let u = 512. - scroll;
+    out.push(Quad::rect(
+        art.page(12),
+        FRAME,
+        [u, 0.5, u + 512., 448.],
+        [128, 128, 128, 64],
+        Blend::Custom(0x54),
+    ));
 }

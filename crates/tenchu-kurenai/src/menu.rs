@@ -1,7 +1,9 @@
 //! Front-end updates with resident textures. The host clocks and presents these
 //! separately, including any requested sound or movie.
+mod gallery;
 mod items;
 mod missions;
+mod mist;
 mod options;
 mod players;
 pub(crate) mod preview;
@@ -34,6 +36,9 @@ pub use title::{Choice, Title};
 pub enum Event {
     Music { id: u8, repeat: bool },
     StopMusic,
+    PlayerBank(u8),
+    AbilityVoice(u8),
+    StopVoice,
     Sound(u16, u8),
     Vibration(i16, i16, i32),
 }
@@ -61,6 +66,11 @@ impl Tick<'_> {
     fn integer(&mut self, n: i32) -> i32 {
         self.random.integer(n, (self.timer)())
     }
+}
+
+fn region(mut q: Quad, [l, t, r, b]: [f32; 4]) -> Quad {
+    q.uv = [[l, t], [r, t], [l, b], [r, b]];
+    q
 }
 
 fn moved(mut q: Quad, x: f32, y: f32) -> Quad {
@@ -131,6 +141,8 @@ pub enum Action {
     TitleMovie,
     Tutorial,
     Gallery,
+    Movie(i16),
+    Cutscene(u8),
     Practice,
     Save,
     Load,
@@ -143,6 +155,7 @@ enum State {
     Missions(Missions),
     Items(Box<ItemSelect>),
     Round(RoundSelector),
+    Gallery(Box<gallery::Gallery>),
 }
 
 pub struct Menu {
@@ -176,6 +189,14 @@ impl Menu {
         Self {
             request,
             state: State::Items(Box::new(ItemSelect::new(save.loadout(request.hero)))),
+        }
+    }
+
+    /// On Action::Gallery, pass true if the previous screen was Survival.
+    pub fn gallery(from_survival: bool) -> Self {
+        Self {
+            request: Request::default(),
+            state: State::Gallery(Box::new(gallery::Gallery::new(from_survival))),
         }
     }
 
@@ -218,6 +239,7 @@ impl Menu {
             State::Items(_) => Screen::Items,
             State::Round(_) if self.request.mode == GameMode::BossPractice => Screen::Practice,
             State::Round(_) => Screen::Survival,
+            State::Gallery(ref page) => Screen::Gallery(page.screen()),
         }
     }
 
@@ -229,6 +251,7 @@ impl Menu {
             State::Missions(page) => &page.fade,
             State::Items(page) => &page.fade,
             State::Round(page) => &page.fade,
+            State::Gallery(page) => &page.fade,
         }
     }
 
@@ -248,6 +271,7 @@ impl Menu {
                 State::Options(page, _) => page.draw(&mut out, save, art),
                 State::Missions(page) => page.draw(&mut out, &self.request, save, art),
                 State::Items(page) => items::draw(&mut out, art, page),
+                State::Gallery(page) => page.draw(&mut out, save, art),
                 State::Round(page) => page.draw(&mut out, &self.request, save, art),
             }
         }
@@ -347,6 +371,12 @@ impl Menu {
                     }
                 }
             }
+            State::Gallery(page) => match page.tick(tick) {
+                Some(gallery::Exit::Survival) => *self = Self::survival(),
+                Some(gallery::Exit::Title) => *self = Self::title(true),
+                Some(gallery::Exit::Host(action)) => return Ok(Some(action)),
+                None => (),
+            },
             State::Round(page) => {
                 if let Some(confirmed) = page.tick(&mut self.request, tick)? {
                     if confirmed {

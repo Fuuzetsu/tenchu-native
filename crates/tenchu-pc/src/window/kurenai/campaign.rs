@@ -371,7 +371,18 @@ impl Campaign {
                 };
                 self.start(request, self.save.loadout(request.hero))?;
             }
-            Action::Gallery => (),
+            Action::Gallery => {
+                let survival = self
+                    .art
+                    .as_ref()
+                    .is_some_and(|a| a.screen == Page::Survival);
+                self.process = Process::Menu(Box::new(Menu::gallery(survival)));
+            }
+            Action::Movie(code) => self.play_movie(Part::Gallery(
+                code.try_into()
+                    .map_err(|_| "Invalid Kurenai gallery movie")?,
+            )),
+            Action::Cutscene(_) => self.audio.music(Music::Stop),
         }
         Ok(())
     }

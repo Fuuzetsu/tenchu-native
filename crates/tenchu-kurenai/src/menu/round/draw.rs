@@ -1,14 +1,9 @@
 use super::{GameMode, Request, RoundSelector, Save, index, unlocked};
-use crate::menu::{Art, Blend, Quad, alpha, fixed, moved, pulse, sprite, tint};
+use crate::menu::{Art, Blend, Quad, alpha, fixed, moved, pulse, region, sprite, tint};
 
 fn part(art: &Art, i: usize) -> Quad {
     let s = art.selector[i];
     sprite(art.page(21), s, s.pos, [128; 4])
-}
-
-fn region(mut q: Quad, [l, t, r, b]: [f32; 4]) -> Quad {
-    q.uv = [[l, t], [r, t], [l, b], [r, b]];
-    q
 }
 
 fn numbers(out: &mut Vec<Quad>, page: usize, x: f32, y: f32, text: &str, practice: bool) {
@@ -34,29 +29,6 @@ fn numbers(out: &mut Vec<Quad>, page: usize, x: f32, y: f32, text: &str, practic
 }
 
 impl RoundSelector {
-    fn backdrop(&self, out: &mut Vec<Quad>, art: &Art) {
-        out.push(Quad::rect(
-            art.page(4),
-            [0., 0., 512., 224.],
-            [fixed(self.scroll), 0., fixed(511. + self.scroll), 447.],
-            [128; 4],
-            Blend::Opaque,
-        ));
-        for offset in self.mist {
-            for [x, u, a, b] in [[0., 0., 48., 0.], [368., 128., 0., 48.]] {
-                let mut q = Quad::rect(
-                    art.page(0),
-                    [x, 0., x + 144., 224.],
-                    [fixed(u + offset), 0.5, fixed(u + 25. + offset), 303.5],
-                    [128; 4],
-                    Blend::Alpha,
-                );
-                q.color = [tint(a), tint(b), tint(a), tint(b)];
-                out.push(q);
-            }
-        }
-    }
-
     fn portraits(&self, out: &mut Vec<Quad>, save: &Save, art: &Art, practice: bool) {
         let y = self.angle.map(|a| 100. + 11.547 * a.cos());
         let rear = usize::from(y[0] > y[1]);
@@ -182,7 +154,8 @@ impl RoundSelector {
     pub(in crate::menu) fn draw(&self, out: &mut Vec<Quad>, r: &Request, save: &Save, art: &Art) {
         let Some(index) = index(r) else { return };
         let practice = r.mode == GameMode::BossPractice;
-        self.backdrop(out, art);
+        self.backdrop.draw(out, art.page(4), 0.);
+        self.backdrop.mist(out, art.page(0));
         let (id, base) = if practice { (54, 10) } else { (34, 14) };
         let rgb = if unlocked(r, save) { 128 } else { 0 };
         let color = [rgb, rgb, rgb, if self.step < 2 { 64 } else { 128 }];

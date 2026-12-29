@@ -36,8 +36,7 @@ pub(super) struct RoundSelector {
     angle: [f32; 2],
     arrow: f32,
     difficulty: f32,
-    scroll: f32,
-    mist: [f32; 2],
+    backdrop: super::mist::Backdrop,
 }
 
 impl RoundSelector {
@@ -123,15 +122,8 @@ impl RoundSelector {
             offset[0] = (offset[0] - 54.).max(0.);
             offset[1] = (offset[1] + 94.5).min(0.);
         }
-        self.scroll -= 0.2;
-        if self.scroll < 0. {
-            self.scroll += 512.;
-        }
+        self.backdrop.tick(true);
         for i in 0..2 {
-            self.mist[i] -= [0.05, 0.12][i];
-            if self.mist[i] < 0. {
-                self.mist[i] += 256.;
-            }
             let target = if i == r.hero as usize { 0. } else { REAR };
             self.angle[i] += 0.3 * (target - self.angle[i]);
             self.blink[i] = self.blink[i].saturating_sub(1);

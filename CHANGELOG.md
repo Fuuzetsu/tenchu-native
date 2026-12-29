@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai's gallery opens the artwork, movie, rankings, abilities,
+  costume and Survival pages. Gallery movies return to the same page.
+  Gun smoke, muzzle flashes, clash sparks and firecracker effects are visible in play.
+
 - Kurenai now opens all eight training lessons from the title screen
   and new-game setup. Hold L1 when entering to train as Rin.
   Completing lessons updates the current campaign's training record.

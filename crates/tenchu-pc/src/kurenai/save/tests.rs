@@ -1183,3 +1183,223 @@ fn kurenai_disc_round_selector_records_locks_and_reentry() {
         assert_eq!(matches!(action, Some(Action::Gallery)), !practice);
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_gallery_pages_preserve_transitions_and_save_flags() {
+    use tenchu_assets::kurenai::{
+        menu::{GalleryPage, Screen},
+        player::Hero,
+    };
+    use tenchu_kurenai::{
+        audio,
+        input::{CIRCLE, CROSS, DOWN, LEFT, Port, R1, RIGHT, UP},
+        menu::{Action, Event, Menu, Tick},
+        random::Random,
+    };
+    let assets = disc();
+    let tables = assets.save_tables().unwrap();
+    let mut art = assets.menu_art(Screen::Gallery(GalleryPage::Menu)).unwrap();
+    assert_eq!(art.pages.len(), 19);
+    let mut menu = Menu::gallery(false);
+    let mut save = Save::default();
+    let mut tick = |menu: &mut Menu, save: &mut Save, key, frames| {
+        let mut events = Vec::new();
+        let mut action = None;
+        let mut quads = Vec::new();
+        for frame in 0..frames {
+            let mut port = Port::default();
+            if frame == 0 {
+                port.menu_repeat = key;
+                port.digital.pressed = key;
+            }
+            let mut sounds = Vec::new();
+            let next = menu
+                .tick(&mut Tick {
+                    save,
+                    tables: &tables,
+                    art: &art,
+                    port: &port,
+                    flags: &mut 0,
+                    random: &mut Random::default(),
+                    timer: &mut || 0,
+                    events: &mut sounds,
+                })
+                .unwrap();
+            events.extend(sounds);
+            if next.is_some() {
+                assert!(action.is_none());
+                action = next;
+            }
+            if menu.screen() != art.screen {
+                art = assets.menu_art(menu.screen()).unwrap();
+            }
+            quads = menu.draw(save, &art);
+            assert!(quads.iter().all(|q| q.page < art.pages.len()));
+        }
+        (action, events, quads)
+    };
+
+    // The locked Survival entry uses the disabled title and comment.
+    let (_, events, q) = tick(&mut menu, &mut save, 0, 65);
+    assert_eq!(
+        events,
+        [
+            Event::PlayerBank(0),
+            Event::Music {
+                id: 9,
+                repeat: true
+            }
+        ]
+    );
+    assert_eq!(q.len(), 17);
+    let (_, events, q) = tick(&mut menu, &mut save, UP | CIRCLE, 1);
+    assert_eq!(events, [Event::Sound(24, 2)]);
+    assert_eq!(q[15].uv[0], [0.5, 380.]);
+    tick(&mut menu, &mut save, DOWN, 1);
+
+    let m = &mut save.game.missions[0];
+    m.available = 1;
+    m.rank[0][1][1] = 0;
+    m.score[0][1][1] = -253;
+    m.time[0][1][1] = 504;
+    let (_, _, q) = tick(&mut menu, &mut save, CIRCLE, 66);
+    assert_eq!(
+        q.iter()
+            .filter(|q| q.color[0] == [128, 16, 16, 128])
+            .count(),
+        4
+    );
+    assert!(tick(&mut menu, &mut save, DOWN, 1).1.is_empty());
+    save.game.missions[17].available = 1;
+    assert_eq!(
+        tick(&mut menu, &mut save, DOWN | RIGHT | R1, 1).1,
+        [Event::Sound(21, 3)]
+    );
+    assert!(tick(&mut menu, &mut save, CROSS, 108).0.is_none());
+
+    // Rin's first listed ability is index 6, scene 8, voice 19.
+    tick(&mut menu, &mut save, DOWN | CIRCLE, 66);
+    tick(&mut menu, &mut save, DOWN | CIRCLE, 1);
+    assert_eq!(
+        tick(&mut menu, &mut save, CIRCLE, 1).1,
+        [Event::Sound(24, 2)]
+    );
+    save.game.characters[1].unlocks = 1 << 6;
+    let (_, events, q) = tick(&mut menu, &mut save, CIRCLE, 48);
+    assert!(q.len() >= 10);
+    assert_eq!(
+        menu.screen(),
+        Screen::Gallery(GalleryPage::Ability {
+            hero: Hero::Rin,
+            id: 8
+        })
+    );
+    assert_eq!(
+        events,
+        [
+            Event::Sound(22, 2),
+            Event::AbilityVoice(19),
+            Event::Sound(4001, 1)
+        ]
+    );
+    assert!(matches!(
+        audio::Event::from(events[1]),
+        audio::Event::Cutscene {
+            block: 18,
+            number: 19
+        }
+    ));
+    let (_, events, _) = tick(&mut menu, &mut save, CROSS, 108);
+    assert_eq!(events, [Event::Sound(22, 2), Event::StopVoice]);
+    assert!(matches!(
+        audio::Event::from(events[1]),
+        audio::Event::StopVoice(1)
+    ));
+    tick(&mut menu, &mut save, CROSS, 1);
+    tick(&mut menu, &mut save, CROSS, 108);
+
+    // Picture page 19 is locked. The old thumbnail stays inside the scissor.
+    tick(&mut menu, &mut save, DOWN | CIRCLE, 66);
+    assert_eq!(menu.screen(), Screen::Gallery(GalleryPage::Pictures));
+    let (_, _, q) = tick(&mut menu, &mut save, LEFT, 2);
+    let thumb = q
+        .iter()
+        .find(|q| q.page == 19 && q.xy[0][1] == 78.)
+        .unwrap();
+    assert_eq!(thumb.xy[0], [160., 78.]);
+    assert_eq!(thumb.xy[3], [364., 157.]);
+    tick(&mut menu, &mut save, 0, 38);
+    assert_eq!(
+        tick(&mut menu, &mut save, CIRCLE, 1).1,
+        [Event::Sound(24, 2)]
+    );
+    tick(&mut menu, &mut save, RIGHT, 39);
+    let (_, _, q) = tick(&mut menu, &mut save, CIRCLE, 3);
+    assert_eq!(q.last().unwrap().color[0], [128, 128, 128, 6]);
+    assert_eq!(save.game.gallery[0], 1);
+    let (_, _, q) = tick(&mut menu, &mut save, 0, 21);
+    assert_eq!(q.last().unwrap().color[0], [128; 4]);
+    tick(&mut menu, &mut save, CROSS, 10);
+    assert!(matches!(
+        tick(&mut menu, &mut save, CROSS, 108).0,
+        Some(Action::Save)
+    ));
+
+    tick(&mut menu, &mut save, DOWN | CIRCLE, 66);
+    assert_eq!(menu.screen(), Screen::Gallery(GalleryPage::Movies));
+    let (action, events, _) = tick(&mut menu, &mut save, CIRCLE, 53);
+    assert!(matches!(action, Some(Action::Movie(1))));
+    assert_eq!(save.game.movies[0], 1);
+    assert_eq!(events, [Event::Sound(22, 2), Event::StopMusic]);
+    tick(&mut menu, &mut save, 0, 86);
+    assert!(matches!(
+        tick(&mut menu, &mut save, CROSS, 108).0,
+        Some(Action::Save)
+    ));
+
+    save.game.cutscenes[40] = 0;
+    tick(&mut menu, &mut save, DOWN | CIRCLE, 66);
+    assert_eq!(menu.screen(), Screen::Gallery(GalleryPage::Cutscenes));
+    tick(&mut menu, &mut save, LEFT, 39);
+    let (action, events, _) = tick(&mut menu, &mut save, CIRCLE, 32);
+    assert!(matches!(action, Some(Action::Cutscene(40))));
+    assert_eq!(save.game.cutscenes[40], 1);
+    assert_eq!(events, [Event::StopMusic, Event::Sound(22, 2)]);
+    tick(&mut menu, &mut save, 0, 70);
+    assert!(matches!(
+        tick(&mut menu, &mut save, CROSS, 108).0,
+        Some(Action::Save)
+    ));
+
+    // Re-entry from survival starts on row six. The original EXTRA.BIN texture
+    // list stores Rin's second alternate outfit before her first one.
+    for m in &mut save.game.missions {
+        for hero in &mut m.rank {
+            hero[0][1] = 1;
+        }
+    }
+    save.game.characters[1].points = 1000;
+    menu = Menu::gallery(true);
+    tick(&mut menu, &mut save, 0, 65);
+    tick(&mut menu, &mut save, UP | CIRCLE, 65);
+    tick(&mut menu, &mut save, RIGHT | CIRCLE, 1);
+    assert_eq!(
+        tick(&mut menu, &mut save, UP | CIRCLE, 1).1,
+        [Event::Sound(24, 2), Event::Sound(21, 3)]
+    );
+    let (_, events, q) = tick(&mut menu, &mut save, UP | CIRCLE, 1);
+    assert_eq!(q[6].page, 11);
+    assert_eq!(events, [Event::Sound(22, 2), Event::Sound(21, 3)]);
+    assert_eq!(save.game.characters[1].selected_costume, 2);
+    assert_eq!(save.game.costumes(), [0, 3]);
+    assert_eq!(save.game.characters[1].costumes[2], 1);
+    assert!(tick(&mut menu, &mut save, CROSS, 16).1.is_empty());
+    assert!(matches!(
+        tick(&mut menu, &mut save, CROSS, 108).0,
+        Some(Action::Save)
+    ));
+    tick(&mut menu, &mut save, DOWN | CIRCLE, 32);
+    assert_eq!(menu.screen(), Screen::Survival);
+    assert_eq!(Save::decode(&save.encode()).unwrap(), save);
+}

@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai Extras, gallery and rankings (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/menu/extras_*.c,
+src/scene/{menu_loaders,menu_texture_tables}.c, src/graphics/
+{sprite_texture,sprite_offset}.c and src/game/menu.c. Read SLPS-25384
+sprite records at 0x36cf50..0x36d6b4 and the EXTRA.BIN directories at
+0x2b89c0, 0x2b8b00, 0x2b8d10, 0x2b8f20 and 0x2b92c0. The two ability
+index tables also supply the RESULTS.BIN explanation and voice number.
+The portable task handles menu transitions, timed fades and scrolls,
+scores across all layouts, costume changes and the per-page unlock and
+view flags. Page sets are resident while viewing a category. The host
+receives movie, cutscene and save requests and resumes the same menu
+after each.
+
 ## Kurenai hit, muzzle and throwable effects (2026-12-29)
 
 tenchu-kurenai-decomp 8ba3a03 src/particle/{create_hit,animation_delay,

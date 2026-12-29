@@ -1,6 +1,7 @@
 //! Post-mission tasks in priority order with the scenes and sound banks resident.
 mod abilities;
 mod draw;
+pub(crate) use draw::{ability_background, explanation};
 mod effects;
 mod panel;
 mod preview;

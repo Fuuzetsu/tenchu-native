@@ -2,6 +2,8 @@
 mod backdrop;
 pub use backdrop::{Backdrop, Cast, Illumination};
 mod definitions;
+mod gallery;
+pub use gallery::{GalleryGraphics, GalleryPage};
 mod items;
 pub use items::{ItemGraphics, ItemSprite};
 mod players;
@@ -23,6 +25,7 @@ pub enum Screen {
     Items,
     Practice,
     Survival,
+    Gallery(GalleryPage),
     PracticeResult,
     SurvivalResult,
     Results { hero: Hero, rank: u8, costume: u8 },
@@ -56,6 +59,7 @@ pub struct Art {
     pub items: Box<ItemGraphics>,
     pub results: Box<ResultGraphics>,
     pub round: Option<Box<RoundGraphics>>,
+    pub gallery: Option<Box<GalleryGraphics>>,
     pub selector: Vec<Sprite>,
     pub missions: Box<MissionGraphics>,
     pub title: [Sprite; 13],
@@ -138,6 +142,7 @@ impl<S: ReadAt> Assets<S> {
             items: Box::new(self.item_graphics()?),
             results: Box::new(self.result_graphics()?),
             round: None,
+            gallery: None,
             selector: Vec::new(),
             missions: Box::new(self.mission_graphics()?),
             title: self.menu_sprites(0x2c35d0)?,
@@ -155,6 +160,9 @@ impl<S: ReadAt> Assets<S> {
                 art.players = Some(Box::new(self.player_graphics()?));
                 art.read(self, GRAPHICS, 0x2b6db0)?;
                 art.read(self, "ARC/PLSEL.BIN", 0x2b6df0)?;
+            }
+            Screen::Gallery(page) => {
+                art.gallery = Some(Box::new(self.gallery_graphics(&mut art, page)?));
             }
             Screen::Practice | Screen::Survival => {
                 let (textures, records, count) = if screen == Screen::Practice {

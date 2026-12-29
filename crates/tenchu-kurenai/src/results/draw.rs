@@ -6,6 +6,7 @@ use tenchu_assets::kurenai::{
 };
 
 mod abilities;
+pub(crate) use abilities::{ability_background, explanation};
 mod panel;
 mod rewards;
 

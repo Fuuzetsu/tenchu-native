@@ -33,6 +33,12 @@ impl From<menu::Event> for Event {
             })
         } else if let Menu::StopMusic = request {
             Self::Music(Music::Stop)
+        } else if let Menu::PlayerBank(number) = request {
+            Self::Player(number)
+        } else if let Menu::AbilityVoice(number) = request {
+            Self::Cutscene { block: 18, number }
+        } else if let Menu::StopVoice = request {
+            Self::StopVoice(1)
         } else if let Menu::Sound(id, voice) = request {
             if voice == 0 {
                 Self::Sound(id)

@@ -109,6 +109,7 @@ impl Audio {
             roster,
             player,
             objects,
+            animals,
             ..
         } = world;
         self.events(
@@ -145,6 +146,9 @@ impl Audio {
             }
             if let Some(other) = id.checked_sub(0x100).and_then(|slot| roster.get(slot)) {
                 return Some(other.unit.actor.position);
+            }
+            if let Some(point) = animals.position(id) {
+                return Some(point);
             }
             items.item(id).map(|item| item.body.position).or_else(|| {
                 items

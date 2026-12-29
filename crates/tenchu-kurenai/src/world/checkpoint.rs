@@ -25,6 +25,7 @@ pub struct WorldSnapshot {
     doors: Vec<bool>,
     display: DisplaySnapshot,
     objects: crate::objects::Objects,
+    animals: crate::animal::Animals,
     streaming: Streaming,
     story: Option<Story>,
     camera: Camera,
@@ -63,6 +64,7 @@ impl WorldSnapshot {
                     .map(|g| g.faces.len())
                     .sum::<usize>()
             && self.objects.compatible(&world.objects)
+            && self.animals.compatible(&world.animals)
             && self.streaming.compatible(&world.streaming)
             && self.roster.compatible(&world.roster)
             && self.partner.is_some() == world.partner.is_some()
@@ -111,6 +113,7 @@ impl World {
         out.value(&doors)?;
         out.value(&self.display)?;
         out.value(&self.objects)?;
+        out.value(&self.animals)?;
         out.value(&self.streaming)?;
         out.value(&self.story)?;
         out.value(&self.camera)?;
@@ -158,6 +161,7 @@ impl World {
         }
         state.objects.reuse(&mut self.objects);
         self.objects = state.objects;
+        self.animals.restore(state.animals);
         self.display.restore(state.display);
         self.story = state.story;
         self.streaming = state.streaming;

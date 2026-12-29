@@ -76,6 +76,7 @@ impl Display {
         stage: &crate::Stage,
         data: &Resources,
         story: Option<&Story>,
+        animals: &crate::animal::Animals,
         costume: u8,
         life: f32,
     ) -> Result<Self> {
@@ -87,6 +88,7 @@ impl Display {
             .keys()
             .copied()
             .chain([player_archive])
+            .chain(animals.slots())
             .chain((stage.episode == 16).then_some(crate::objects::Spy::RESOURCE))
             .chain(
                 story

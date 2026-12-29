@@ -230,6 +230,9 @@ impl Actors {
                 None,
             )?;
         }
+        for (slot, model) in world.animals.models() {
+            drawing.model(slot, model, model.translation, None, None)?;
+        }
         let cast = world.story.as_ref().map(|s| &s.cast);
         drawing.player(&world.player, cast.map(|c| &c.player).filter(|t| t.active))?;
         if let Some(cast) = cast {

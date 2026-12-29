@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai enemies can drop scrolls, items and weapons. Ambient chickens,
+  cats and mice follow their stage routes, with reactions and sounds
+  that can alert nearby guards.
+
 - Kurenai stealth attacks now pause the affected tasks on impact, show
   the cut-in and apply negative and zoom effects to the player's view.
 

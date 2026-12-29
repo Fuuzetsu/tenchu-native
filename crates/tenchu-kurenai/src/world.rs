@@ -35,6 +35,7 @@ pub struct World {
     pub stage: Stage,
     pub display: Display,
     pub objects: crate::objects::Objects,
+    pub animals: crate::animal::Animals,
     pub streaming: Streaming,
     pub story: Option<Story>,
     pub camera: Camera,
@@ -91,6 +92,7 @@ impl World {
         } else {
             None
         };
+        let animals = crate::animal::Animals::load(assets, episode, pattern)?;
         let mut world = Self {
             objects,
             display: Display::load(
@@ -98,9 +100,11 @@ impl World {
                 &stage,
                 &data,
                 story.as_ref(),
+                &animals,
                 costume,
                 player.actor.maximum_life,
             )?,
+            animals,
             story,
             streaming,
             stage,
@@ -189,6 +193,7 @@ impl World {
             stage,
             display,
             objects,
+            animals,
             streaming,
             data,
             mission: m,
@@ -472,6 +477,9 @@ impl World {
                 }
                 roster.tick_all(data, stage, player, partner.as_deref_mut(), m, timer)?;
             }
+            if matches!(phase, Phase::Objects | Phase::Running) {
+                animals.tick(stage, &player.actor, m, timer);
+            }
             if !m.game.event_active && m.game.player_pauses == 0 {
                 player.check_bow(data)?;
                 if let Some(p) = partner.as_deref_mut().filter(|p| p.visible) {
@@ -569,6 +577,8 @@ impl World {
                 Phase::Enemies => Phase::Objects,
                 Phase::Objects | Phase::Running => Phase::Running,
             };
+        } else if *phase == Phase::Running {
+            animals.tick(stage, &player.actor, m, timer);
         }
         if let Some(tutorial) = tutorial {
             tutorial.late(m, player, timer);
@@ -589,6 +599,7 @@ impl World {
             stage,
             display,
             objects,
+            animals,
             streaming,
             mission: m,
             player,
@@ -625,6 +636,9 @@ impl World {
                     m,
                     timer,
                 );
+            }
+            for (slot, model) in animals.models_mut() {
+                display.advance(slot, model, projection, None, m, timer);
             }
             if !scene || story.as_ref().is_some_and(|s| s.cast.player.visible) {
                 display.advance(

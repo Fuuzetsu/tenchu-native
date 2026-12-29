@@ -114,6 +114,7 @@ fn kurenai_disc_checkpoint_world() -> Result<()> {
     for (episode, mode, coop) in [
         (0, GameMode::Story, false),
         (1, GameMode::Story, true),
+        (5, GameMode::Direct, false),
         (16, GameMode::Direct, false),
         (21, GameMode::BossPractice, false),
         (32, GameMode::Tutorial, false),

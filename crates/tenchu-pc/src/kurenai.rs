@@ -786,3 +786,7 @@ mod tutorial_tests;
 #[cfg(test)]
 #[path = "kurenai/checkpoint_tests.rs"]
 mod checkpoint_tests;
+
+#[cfg(test)]
+#[path = "kurenai/animal_tests.rs"]
+mod animal_tests;

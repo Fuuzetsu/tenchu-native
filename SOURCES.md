@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai ambient animals (2026-12-30)
+
+The Japanese executable supplies animal_tbl, animal_set_tbl, np12_mot,
+np04_mot and np07_mot. The game reads placements, escape positions and
+routes through these symbols, with rigs, skins and extra motions from
+ARC/CHARA.BIN. The task logic follows the read-only tenchu-kurenai-decomp
+8ba3a03 src/animal, include/animal_motion.h and src/game/system.c.
+Task creation order and pause handling follow src/task/lifecycle.c and
+dispatch.c. The height probe and model requests use src/collision/
+background_contact_query.inl, src/stage/shade_query.c, src/motion/game.c
+and src/model/skin_{bind,initialize,request}.c. Cat calls enter the guard
+noise list and the moving sounds follow src/sound/spatial_requests.c.
+These animals are separate from combat enemies. Tests use direct mission
+state fixtures.
+
 ## Kurenai corpse drops and weapon pickups (2026-12-30)
 
 tenchu-kurenai-decomp 8ba3a03 src/character/{item_drop,enemy_death_loop,

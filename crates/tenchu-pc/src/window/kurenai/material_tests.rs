@@ -519,3 +519,141 @@ fn kurenai_delta_blends_use_the_full_alpha_byte() -> Result<()> {
     assert_eq!(pixel(7), [31, 32, 33, 255]);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC and a graphics adapter"]
+fn kurenai_disc_particle_alpha_above_unity() -> Result<()> {
+    use glam::Vec4;
+    use tenchu_kurenai::particles::render::{Blend, Primitive, Vertex};
+
+    fn expected(dst: [u8; 3], src: [u8; 4]) -> [u8; 3] {
+        std::array::from_fn(|i| {
+            let d = i32::from(dst[i]);
+            let amount = (i32::from(src[i]) - d) * i32::from(src[3]);
+            (d + (amount >> 7)).clamp(0, 255) as u8
+        })
+    }
+
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let recipes = assets.effects()?;
+    let recipe = &recipes[255];
+    assert_eq!((recipe.blend, recipe.primitive), (1, 2));
+    let image = assets
+        .scene_textures(0)?
+        .into_iter()
+        .find(|t| t.page == u16::from(recipe.environment))
+        .unwrap()
+        .image;
+    let [u, v] = recipe.texture.uv.map(usize::from);
+    let [w, h] = recipe.texture.extent.map(usize::from);
+    let (x, y, texel) = (v..v + h)
+        .flat_map(|y| (u..u + w).map(move |x| (x, y)))
+        .map(|(x, y)| {
+            let i = (x + y * image.size[0] as usize) * 4;
+            (x, y, <[u8; 4]>::try_from(&image.rgba[i..i + 4]).unwrap())
+        })
+        .max_by_key(|p| p.2[3])
+        .unwrap();
+    let color = recipe.colors[0];
+    let source = std::array::from_fn(|i| {
+        let value = if i == 3 {
+            texel[3].div_ceil(2)
+        } else {
+            texel[i]
+        };
+        ((u16::from(value) * u16::from(color[i])) >> 7).min(255) as u8
+    });
+    assert_eq!(source[3], 191);
+    let mut gpu = pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .unwrap();
+        Gpu::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+    })?;
+    let size = image.size;
+    let page = Page {
+        image: gpu.upload(&[image]),
+        size,
+        ..Page::SOLID
+    };
+    let mut mesh = Mesh::default();
+    let bg = [2, 248, 100];
+    mesh.rect(
+        [0., 0., 512., 224.],
+        [2. / 255., 248. / 255., 100. / 255., 1.],
+    );
+    let mut sprite = |left: f32, page, color, uv| {
+        let quad = [
+            [left, 0.],
+            [left + 100., 0.],
+            [left, 224.],
+            [left + 100., 224.],
+        ]
+        .map(|[x, y]| Vertex {
+            position: Vec4::new(x + 1792., y + 1936., 115000000., 1.),
+            color,
+            uv,
+        });
+        mesh.effect(page, Blend::Alpha, Primitive::Quad(quad));
+    };
+    let saturated = [200, 30, 200, 192];
+    let mid = [48, 160, 84, 208];
+    let low = [100, 110, 120, 64];
+    let next = [140, 112, 144, 180];
+    sprite(0., Page::SOLID, saturated, [0.; 2]);
+    sprite(100., Page::SOLID, mid, [0.; 2]);
+    // Overlap in one image batch with alpha on both sides of 128.
+    for color in [mid, low, next] {
+        sprite(200., Page::SOLID, color, [0.; 2]);
+    }
+    sprite(300., page, color, [x as f32 + 0.5, y as f32 + 0.5]);
+    mesh.effect(
+        Page::SOLID,
+        Blend::Alpha,
+        Primitive::Line([400., 500.].map(|x| Vertex {
+            position: Vec4::new(x + 1792., 2048.5, 115000000., 1.),
+            color: mid,
+            uv: [0.; 2],
+        })),
+    );
+    mesh.upload(&gpu);
+    let target = gpu.capture_target([512, 224]);
+    for samples in [1, 4] {
+        gpu.set_samples(samples);
+        if samples > 1 && gpu.samples() == 1 {
+            break;
+        }
+        gpu.draw(
+            &target,
+            &gpu::SCREEN,
+            [0., 0., 512., 224.],
+            true,
+            |gpu, pass| {
+                mesh.bind(pass);
+                gpu.batch(pass, &mesh, 0..mesh.batches.len());
+            },
+        );
+        let pixels = crate::capture::read_pixels(&gpu.device, &gpu.queue, &target)?;
+        let pixel = |x: usize| &pixels[(112 * 512 + x) * 4..][..4];
+        assert_eq!(&pixel(50)[..2], &[255, 0]);
+        for (x, target) in [
+            (50, expected(bg, saturated)),
+            (150, expected(bg, mid)),
+            (250, expected(expected(expected(bg, mid), low), next)),
+            (350, expected(bg, source)),
+            (450, expected(bg, mid)),
+        ] {
+            let p = pixel(x);
+            assert_eq!(p[3], 255);
+            for (i, want) in target.iter().enumerate() {
+                assert!(
+                    p[i].abs_diff(*want) <= 2,
+                    "samples={samples} x={x}, {p:?} vs {target:?}"
+                );
+            }
+        }
+    }
+    Ok(())
+}

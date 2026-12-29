@@ -33,12 +33,18 @@ pub(super) enum Mode {
     Effect,
     EffectAdd,
     EffectSubtract,
+    EffectAlphaRange,
+    EffectExtrapolate,
+    EffectExcess,
     VolumeAdd,
     VolumeSubtract,
     Line,
     LineAlpha,
     LineAdd,
     LineSubtract,
+    LineAlphaRange,
+    LineExtrapolate,
+    LineExcess,
     Overlay,
     Flat,
     Curtain,
@@ -101,7 +107,10 @@ impl Mode {
                 return None;
             }
             Self::Masked => (F::DstAlpha, F::OneMinusDstAlpha, Op::Add),
-            Self::VolumeAdd
+            Self::EffectExtrapolate | Self::LineExtrapolate => (F::One, F::SrcAlpha, Op::Subtract),
+            Self::EffectExcess
+            | Self::LineExcess
+            | Self::VolumeAdd
             | Self::TextureAdd
             | Self::Add
             | Self::FrameAdd
@@ -507,12 +516,18 @@ impl Gpu {
             Mode::Effect,
             Mode::EffectAdd,
             Mode::EffectSubtract,
+            Mode::EffectAlphaRange,
+            Mode::EffectExtrapolate,
+            Mode::EffectExcess,
             Mode::VolumeAdd,
             Mode::VolumeSubtract,
             Mode::Line,
             Mode::LineAlpha,
             Mode::LineAdd,
             Mode::LineSubtract,
+            Mode::LineAlphaRange,
+            Mode::LineExtrapolate,
+            Mode::LineExcess,
             Mode::Overlay,
             Mode::Flat,
             Mode::Curtain,
@@ -636,6 +651,9 @@ impl Gpu {
                 | Mode::EffectSubtract
                 | Mode::LineSubtract => "subtract",
                 Mode::RgbAdd => "rgb_add",
+                Mode::EffectAlphaRange | Mode::LineAlphaRange => "alpha_range",
+                Mode::EffectExtrapolate | Mode::LineExtrapolate => "extrapolate",
+                Mode::EffectExcess | Mode::LineExcess => "excess",
                 Mode::Glow => "ui_add",
                 Mode::Darken => "ui_subtract",
                 Mode::Brighten | Mode::FrameBrighten | Mode::WeaponBrighten => "brighten",
@@ -1162,10 +1180,9 @@ impl Gpu {
         );
         let batch = &mesh.batches[batch];
         mesh.bind(&mut pass);
-        pass.set_pipeline(&self.scene_pipelines()[batch.mode as usize]);
         pass.set_bind_group(0, &self.clamped, &[]);
         pass.set_bind_group(1, &image.image, &[]);
-        pass.draw_indexed(batch.indices.clone(), 0, 0..1);
+        Self::primitive(&mut pass, self.scene_pipelines(), batch);
         pass.set_bind_group(0, &self.global, &[]);
         pass
     }
@@ -1698,6 +1715,46 @@ impl Gpu {
         self.draw_batches(pass, mesh, range, &self.pipelines);
     }
 
+    fn primitive(
+        pass: &mut w::RenderPass<'_>,
+        pipelines: &Pipelines,
+        batch: &super::geometry::Batch,
+    ) {
+        if !batch.full_alpha {
+            pass.set_pipeline(&pipelines[batch.mode as usize]);
+            pass.draw_indexed(batch.indices.clone(), 0, 0..1);
+            return;
+        }
+        // A line or triangle can change the destination for the next one.
+        // Finish all three passes before starting an overlapping primitive.
+        let (step, modes) = if batch.mode == Mode::LineAlpha {
+            (
+                2,
+                [
+                    Mode::LineAlphaRange,
+                    Mode::LineExtrapolate,
+                    Mode::LineExcess,
+                ],
+            )
+        } else {
+            debug_assert_eq!(batch.mode, Mode::Effect);
+            (
+                3,
+                [
+                    Mode::EffectAlphaRange,
+                    Mode::EffectExtrapolate,
+                    Mode::EffectExcess,
+                ],
+            )
+        };
+        for start in batch.indices.clone().step_by(step as usize) {
+            for mode in modes {
+                pass.set_pipeline(&pipelines[mode as usize]);
+                pass.draw_indexed(start..start + step, 0, 0..1);
+            }
+        }
+    }
+
     fn draw_batches(
         &self,
         pass: &mut w::RenderPass<'_>,
@@ -1724,8 +1781,7 @@ impl Gpu {
                 pass.set_bind_group(0, binding, &[]);
             }
             pass.set_bind_group(1, &texture.binding, &[]);
-            pass.set_pipeline(&pipelines[batch.mode as usize]);
-            pass.draw_indexed(batch.indices.clone(), 0, 0..1);
+            Self::primitive(pass, pipelines, batch);
             if batch.fringe {
                 let fringe = if batch.mode == Mode::RigidOpaque {
                     Mode::RigidRgb

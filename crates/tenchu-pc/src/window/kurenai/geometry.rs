@@ -26,6 +26,7 @@ pub(super) struct Batch {
     pub image: usize,
     pub mode: Mode,
     pub fringe: bool,
+    pub full_alpha: bool,
     pub clamp: bool,
     pub indices: Range<u32>,
 }
@@ -273,6 +274,7 @@ impl Mesh {
                 indices: indices..self.indices.len() as u32,
                 clamp,
                 fringe: false,
+                full_alpha: false,
             });
         }
     }
@@ -339,6 +341,7 @@ impl Mesh {
                 mode,
                 clamp: false,
                 fringe,
+                full_alpha: false,
                 indices: start..start + 3,
             });
         }
@@ -377,6 +380,7 @@ impl Mesh {
             mode,
             clamp: false,
             fringe: false,
+            full_alpha: false,
             indices: start..start + 6,
         });
     }
@@ -444,6 +448,7 @@ impl Mesh {
                 mode,
                 clamp,
                 fringe: false,
+                full_alpha: false,
                 indices: start..end,
             });
         }
@@ -492,6 +497,7 @@ impl Mesh {
             mode: Mode::Effect,
             clamp: false,
             fringe: false,
+            full_alpha: false,
             indices: start..self.indices.len() as u32,
         });
     }
@@ -523,6 +529,11 @@ impl Mesh {
         }));
         self.indices.extend(indices.iter().map(|&i| first + i));
         self.screen_batch(page.image, mode, start, false);
+        // Keep the whole distortion grid in its one captured batch,
+        // including the first cell whose corner alpha may all be zero.
+        if blend == Blend::Alpha && vertices.iter().any(|p| p.color[3] > 128) {
+            self.batches.last_mut().unwrap().full_alpha = true;
+        }
     }
 
     pub fn quad(&mut self, page: Page, q: &Quad) {

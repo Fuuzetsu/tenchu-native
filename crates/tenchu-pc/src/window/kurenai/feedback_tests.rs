@@ -3,12 +3,12 @@ use glam::Vec4;
 use gpu::Capture;
 use tenchu_kurenai::particles::render::{Blend, Primitive, Vertex};
 
-fn sample(mesh: &mut Mesh, source: Capture, left: f32, right: f32, u: f32) {
+fn sample(mesh: &mut Mesh, source: Capture, left: f32, right: f32, u: f32, alpha: u8) {
     let size = source.size();
     let vertices = [[left, 64.], [right, 64.], [left, 160.], [right, 160.]].map(|[x, y]| Vertex {
         position: Vec4::new(1792. + x, 1936. + y, 115000000., 1.),
         uv: [u, 112.],
-        color: [128; 4],
+        color: [128, 128, 128, alpha],
     });
     mesh.effect(
         Page {
@@ -32,6 +32,9 @@ fn kurenai_feedback_samples_prior_effects_in_each_camera() -> Result<()> {
     })?;
     let target = gpu.capture_target([1499, 357]);
     for swap in [false, true] {
+        if swap {
+            gpu.set_samples(4);
+        }
         for side in 0..2 {
             let mut view = gpu::SCREEN;
             if side == 1 {
@@ -43,13 +46,14 @@ fn kurenai_feedback_samples_prior_effects_in_each_camera() -> Result<()> {
             color[channel] = 1.;
             mesh.rect([0., 64., 64., 160.], color);
             let first = mesh.screen_boundary();
-            sample(&mut mesh, Capture::Framebuffer, 164., 244., 24.);
+            sample(&mut mesh, Capture::Framebuffer, 164., 244., 24., 128);
             let second = mesh.screen_boundary();
-            // Both cells of this grid should sample the first sprite.
-            sample(&mut mesh, Capture::Distortion, 284., 324., 102.);
-            sample(&mut mesh, Capture::Distortion, 324., 364., 102.);
+            // All three cells of this grid should sample the first sprite.
+            sample(&mut mesh, Capture::Distortion, 284., 324., 102., 128);
+            sample(&mut mesh, Capture::Distortion, 324., 364., 102., 128);
+            sample(&mut mesh, Capture::Distortion, 364., 388., 102., 176);
             let third = mesh.screen_boundary();
-            sample(&mut mesh, Capture::Framebuffer, 396., 476., 340.);
+            sample(&mut mesh, Capture::Framebuffer, 396., 476., 340., 128);
             let captures = [
                 (first, Capture::Framebuffer),
                 (second, Capture::Distortion),
@@ -95,6 +99,9 @@ fn kurenai_feedback_samples_prior_effects_in_each_camera() -> Result<()> {
                 (204., 223),
                 (300., 171),
                 (340., 171),
+                // Source alpha 176 times TEXA 112 gives 154. Apply
+                // that to 195 from the accumulation copy.
+                (376., 234),
                 (436., 150),
             ] {
                 let pos = side as f32 + 0.5 + (x / 512. - 0.5) * scale;

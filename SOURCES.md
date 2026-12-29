@@ -178,9 +178,19 @@ For ALPHA 0x48 and 0x42, form the signed color increment using the full
 alpha byte and a seven-bit arithmetic shift. WGPU adds or subtracts this
 magnitude from each covered sample. This avoids saturating the multiplier
 at unity. Sampler filtering and the uploaded alpha convention remain
-unchanged. Other GS equations including 0x44 still use their existing
-hardware blend factors. Checked the real T-FADE packet over both mission
-views and read back clipped, textured and untextured color cases.
+unchanged. Checked the real T-FADE packet over both mission views and
+read back clipped, textured and untextured color cases.
+
+For ALPHA 0x44, 26 Japanese particle recipes using blend selector 1
+have endpoints above 128. For example, recipe 255 on GTEX page 4 can
+reach 191 after texture modulation. Above 128 the destination term of
+(Cs - Cd) * As / 128 + Cd is negative. For these projected sprites,
+lines and triangles, subtract Cd * (As / 128 - 1) from the portion of
+Cs * As / 128 that fits the attachment. Add the remaining source term
+before the next primitive. The passes share sample coverage and the same
+captured framebuffer when the recipe uses one. The host attachment still
+rounds to normalized bytes between passes. The ordinary alpha range and
+other material families retain their existing hardware blend factors.
 
 ## Kurenai optional reinforcement calls (2026-12-30)
 

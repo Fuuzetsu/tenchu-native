@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Bright Kurenai particles and distortion effects now use the full
+  PS2 alpha range, including in split-screen and with anti-aliasing.
+
 - Kurenai keeps stage props visible when cutscenes reuse a slot,
   including episodes 7 and 8. Older development states and rewind
   clips are incompatible. Regular campaign saves still load.

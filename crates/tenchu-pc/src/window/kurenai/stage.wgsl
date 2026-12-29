@@ -425,6 +425,34 @@ fn blend_amount(in: Output, modulated: vec4f, subtract: bool, failed: bool) -> v
     return blend_amount(in, gs_bytes(ui_texel(in)) * in.color, true, false);
 }
 
+// In ALPHA=0x44 the destination coefficient changes sign above
+// As=128. Keep the ordinary path for the lower part of a mixed batch.
+@fragment fn alpha_range(in: Output) -> @location(0) vec4f {
+    let texel = scene_texel(in);
+    let c = texel * in.color;
+    if c.a < in.cutoff || trunc(gs_bytes(texel).a * in.color.a) > 128. { discard; }
+    return c;
+}
+
+fn alpha_product(in: Output) -> vec4f {
+    let source = trunc(clamp(scene_bytes(in), vec4f(0.), vec4f(255.)));
+    if source.a <= 128. { discard; }
+    let a = source.a / 128.;
+    return vec4f(source.rgb * a / 255., a - 1.);
+}
+
+// Cs*A - Cd*(A-1) can exceed one before subtraction. Subtract
+// from min(Cs*A, 1) first. Where there is excess to add back,
+// 0 <= Cd*(A-1) < 1, so this subtraction never clips below zero.
+@fragment fn extrapolate(in: Output) -> @location(0) vec4f {
+    return min(alpha_product(in), vec4f(1.));
+}
+
+@fragment fn excess(in: Output) -> @location(0) vec4f {
+    let amount = max(alpha_product(in).rgb - 1., vec3f(0.));
+    return vec4f(amount, 0.);
+}
+
 @fragment fn main(in: Output) -> @location(0) vec4<f32> {
     let c = sample_color(in);
     if c.a < in.cutoff { discard; }

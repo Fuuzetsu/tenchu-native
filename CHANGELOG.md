@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai supports right-button mouse drag for the follow camera and
+  aiming. Enable **Mouse camera** in **F1 → Movement**.
+
 - In Kurenai episodes 0 and 15, boss health and timer events now let
   player two finish a grab before taking control.
 

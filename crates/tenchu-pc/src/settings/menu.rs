@@ -1000,11 +1000,15 @@ pub fn rows_for(
                 Item::CameraRelative,
                 if xbox {
                     "Orbit camera controls"
+                } else if ps2_actions.is_some() {
+                    "Mouse camera"
                 } else {
                     "Camera-relative controls"
                 },
                 on(if xbox {
                     s.rfd_camera_relative
+                } else if ps2_actions.is_some() {
+                    s.kurenai_mouse_camera
                 } else {
                     s.navigation.camera_relative
                 }),

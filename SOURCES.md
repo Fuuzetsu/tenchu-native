@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai optional mouse camera (2026-12-30)
+
+Direct display checks against the JP follow and aim tables at
+0x3521a0, 0x3521f0, 0x352250 and 0x3522a0 show the projected center
+moving left with increasing X and down with increasing Y. Direct
+camera modes 0x17 through 0x26 read the left stick. The follow camera
+reads the right. Use the existing digital and analog packet path, with
+movement and bound stick input taking precedence on active axes. Only
+apply mouse motion to the local input before submitting an online pad,
+using the assigned camera. No changes to PS2 acceleration or zoom.
+
 ## Kurenai battle transitions in co-op (2026-12-30)
 
 Compared 8ba3a030 `src/game/{episode_control,episode_events,battle_control}.c`

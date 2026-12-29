@@ -207,7 +207,14 @@ impl Session {
             let pad = if blocked {
                 Default::default()
             } else {
-                self.controls.kurenai_pads()[0].unwrap_or_default()
+                let mut pad = self.controls.kurenai_pads()[0].unwrap_or_default();
+                self.mouse.sample(
+                    &mut pad,
+                    self.campaign.world(),
+                    slot,
+                    &self.settings.navigation,
+                );
+                pad
             };
             if !stream.advance(client, pad)? {
                 self.clock.discard_host_backlog();

@@ -763,6 +763,10 @@ impl Session {
                             KurenaiHudSize.reset_setting(&mut self.settings);
                         }
                     }
+                    Edit::Change(CameraRelative, _) => {
+                        self.settings.kurenai_mouse_camera = !self.settings.kurenai_mouse_camera;
+                    }
+                    Edit::Reset(CameraRelative) => self.settings.kurenai_mouse_camera = false,
                     Edit::Change(ClearWeather, _) => {
                         self.settings.graphics.weather.mode = settings::WeatherMode::Clear;
                     }
@@ -962,6 +966,12 @@ mod tests {
             assert!(!rows.is_empty(), "{}", page.title());
             assert!(rows.iter().all(|r| RUNTIME.unavailable(r.item).is_none()));
         }
+        s.apply_edit(Edit::Change(Item::CameraRelative, 1))?;
+        let saved = s.store.load()?;
+        assert!(saved.kurenai_mouse_camera);
+        assert!(!saved.navigation.camera_relative && !saved.rfd_camera_relative);
+        s.apply_edit(Edit::Reset(Item::CameraRelative))?;
+        assert!(!s.store.load()?.kurenai_mouse_camera);
         s.apply_edit(Edit::Change(Item::Performance, 1))?;
         assert!(s.store.load()?.show_performance);
         s.apply_edit(Edit::Reset(Item::Performance))?;

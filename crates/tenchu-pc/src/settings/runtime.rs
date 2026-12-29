@@ -207,6 +207,12 @@ impl Runtime {
                 Item::GuardControls => {
                     "With Circle set to Crouch, move block and grab to R1. This matters when you changed the PS2 layout in Options. The other button takes over R1’s old action."
                 }
+                Item::CameraRelative => {
+                    "Hold the right mouse button and drag to turn the gameplay camera or aim. Movement already follows the view. Uses the original PS2 stick response. Mouse sensitivity and Invert camera vertical axis also apply."
+                }
+                Item::MouseSensitivity => {
+                    "Adjust mouse speed for actor orbit and the gameplay camera. When Mouse camera is on, higher settings reach the fastest PS2 stick speeds with less motion."
+                }
                 Item::AlignAim => {
                     "Turn toward your gameplay camera as you enter manual look, grapple or held item aim. Each hero uses their own view. Wall and crawl controls, quick throws and the starting pitch stay unchanged."
                 }
@@ -1081,7 +1087,8 @@ impl Runtime {
                 WaitAfterDeath | LiveDeathScene | StealthCamera | Interpolation | Reset => None,
                 Post | Filmic | Bloom | BloomThreshold | Occlusion | OcclusionRadius | Contrast
                 | Saturation | Temperature | Gamma | Vignette | Sharpen | FogTint | Haze => None,
-                CircleAction | GuardControls | BackSpecial | AlignAim | MusicWhilePaused => None,
+                CircleAction | GuardControls | BackSpecial | CameraRelative | AlignAim
+                | MusicWhilePaused => None,
                 ReinforcementsPerCall
                 | ReinforcementLimit
                 | RandomReinforcements

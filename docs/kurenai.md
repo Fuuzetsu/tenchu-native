@@ -433,6 +433,12 @@ their usual weapons. Tilt the left stick fully behind the hero and
 press Square while standing or running. Stealth kills and attacks on
 downed enemies still take priority.
 
+In **F1 → Movement**, enable **Mouse camera** and drag with the right
+mouse button to turn the camera or aim. Adjust **Mouse sensitivity** and
+**Invert camera vertical axis** on the same page. Keyboard and stick
+input take priority on the axes you’re using. The mouse controls the first
+local camera in split-screen and your own player online.
+
 In **F1 → Movement**, turn on **Start aiming toward camera** to face
 your view when you press Look, ready the grappling hook or hold an item
 to aim. It leaves quick throws and the starting pitch unchanged. Each

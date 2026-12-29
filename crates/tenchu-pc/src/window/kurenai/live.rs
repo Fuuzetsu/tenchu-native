@@ -3,6 +3,8 @@
 mod benchmark;
 #[cfg(not(target_os = "android"))]
 pub(crate) use benchmark::command as benchmark_command;
+#[path = "camera_input.rs"]
+mod camera_input;
 #[path = "cinematic.rs"]
 mod cinematic;
 #[path = "custom_audio.rs"]
@@ -77,6 +79,7 @@ struct Session {
     randomizer: randomizer::Randomizer,
     audio: Option<Pcm>,
     controls: Controls,
+    mouse: camera_input::MouseCamera,
     touch: crate::touch::Overlay,
     pads: Pads,
     settings: Settings,
@@ -184,11 +187,13 @@ impl Session {
             dialog: Default::default(),
             fps: 0.,
             cursor: None,
+            mouse: Default::default(),
         }
     }
 
     fn reset_input(&mut self) {
         self.debug.looking = false;
+        self.mouse = Default::default();
         self.touch.clear();
         self.controls.clear();
         self.clock.discard_host_backlog();
@@ -391,7 +396,12 @@ impl Session {
                     self.campaign.coop.then(Default::default),
                 ]
             } else {
-                self.controls.kurenai_pads()
+                let mut pads = self.controls.kurenai_pads();
+                if let Some(first) = &mut pads[0] {
+                    self.mouse
+                        .sample(first, self.campaign.world(), 0, &self.settings.navigation);
+                }
+                pads
             };
             self.campaign.read(&mut self.pads, samples);
             self.pads.ports[0].walk_modifier |= walk;
@@ -784,6 +794,9 @@ impl ApplicationHandler for Application {
                 state,
                 ..
             } => {
+                if button == winit::event::MouseButton::Right {
+                    session.mouse_button(state == ElementState::Pressed);
+                }
                 let picked = button == winit::event::MouseButton::Left
                     && state == ElementState::Pressed
                     && session
@@ -821,6 +834,17 @@ impl ApplicationHandler for Application {
     fn exiting(&mut self, events: &ActiveEventLoop) {
         // The clipboard worker must stop before winit releases the display.
         self.suspended(events);
+    }
+
+    fn device_event(
+        &mut self,
+        _: &ActiveEventLoop,
+        _: winit::event::DeviceId,
+        event: winit::event::DeviceEvent,
+    ) {
+        if let winit::event::DeviceEvent::MouseMotion { delta: (dx, dy) } = event {
+            self.session.mouse_motion(dx, dy);
+        }
     }
 
     fn about_to_wait(&mut self, _: &ActiveEventLoop) {

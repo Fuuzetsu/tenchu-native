@@ -1,0 +1,65 @@
+use super::{Director, Phase, cast::Cast};
+use crate::{
+    Assets, Stage,
+    enemy::Roster,
+    input::Port,
+    mission::Mission,
+    player::{Player, View},
+    projection::Projection,
+};
+use glam::Vec2;
+use tenchu_assets::{ReadAt, Result, kurenai::player::Hero};
+
+pub struct Story {
+    pub director: Director,
+    pub cast: Cast,
+}
+
+impl Story {
+    pub fn load(assets: &Assets<impl ReadAt>, m: &mut Mission, costumes: [u8; 2]) -> Result<Self> {
+        let program = assets.cutscenes(m.episode as u8)?;
+        let cast = Cast::load(assets, &program, costumes)?;
+        Ok(Self {
+            director: Director::new(program, m)?,
+            cast,
+        })
+    }
+
+    pub fn reading(&self) -> bool {
+        matches!(
+            self.director.phase,
+            Phase::ReadScene | Phase::ReadSound | Phase::ReadStage | Phase::Resume
+        )
+    }
+
+    pub fn projection(&self) -> Option<Projection> {
+        if !matches!(self.director.phase, Phase::Playing | Phase::Finish) {
+            return None;
+        }
+        let p = &self.director.playback;
+        let view = View {
+            eye: p.eye,
+            target: p.target,
+            ..View::default()
+        };
+        Some(Projection::camera(view, 640., Vec2::splat(2048.), p.roll))
+    }
+
+    pub(crate) fn tick(
+        &mut self,
+        m: &mut Mission,
+        actors: (&Player, &mut Roster),
+        stage: &Stage,
+        port: &Port,
+        hero: Hero,
+        setup: bool,
+    ) -> Result<()> {
+        let d = &mut self.director;
+        match d.phase {
+            Phase::Setup | Phase::Waiting | Phase::Fade | Phase::ReadScene | Phase::ReadSound => {
+                d.tick_start(m, actors.1, stage, actors.0, setup)
+            }
+            _ => d.tick_playback(m, hero, port),
+        }
+    }
+}

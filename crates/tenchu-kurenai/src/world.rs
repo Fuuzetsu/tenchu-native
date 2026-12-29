@@ -2,11 +2,13 @@
 use crate::{
     Assets, Stage,
     camera::Camera,
+    cutscene::Story,
     enemy::Roster,
     input::Port,
     items::Rack,
-    mission::Mission,
+    mission::{GameMode, Mission},
     player::{Control, Player, Resources},
+    projection::Projection,
     streaming::Streaming,
 };
 use tenchu_assets::{
@@ -25,6 +27,7 @@ pub enum Phase {
 pub struct World {
     pub stage: Stage,
     pub streaming: Streaming,
+    pub story: Option<Story>,
     pub camera: Camera,
     pub data: Resources,
     pub mission: Mission,
@@ -55,7 +58,15 @@ impl World {
         mission.game.stage_read_status = 1;
         mission.equip_loadout(&data.items, &mut player.actor, costume);
         let placements = Some((assets.item_map(episode, pattern)?, rack.clone()));
+        let costumes = mission.costumes;
+        let story =
+            if episode < 18 && matches!(mission.mode, GameMode::Story | GameMode::AllMissions) {
+                Some(Story::load(assets, &mut mission, costumes)?)
+            } else {
+                None
+            };
         Ok(Self {
+            story,
             streaming: Streaming::new(assets, &stage)?,
             stage,
             camera: Camera::new(&player, &data.camera),
@@ -67,6 +78,13 @@ impl World {
             phase: Phase::Player,
             placements,
         })
+    }
+
+    pub fn projection(&self) -> Projection {
+        self.story
+            .as_ref()
+            .and_then(Story::projection)
+            .unwrap_or_else(|| self.camera.projection(&self.mission.quake))
     }
 
     pub fn phase(&self) -> Phase {
@@ -82,6 +100,7 @@ impl World {
     ) -> Result<()> {
         let Self {
             camera,
+            story,
             stage,
             streaming,
             data,
@@ -138,6 +157,16 @@ impl World {
             if *phase != Phase::Player && !m.game.event_active {
                 roster.tick_stealth_event(data, player, m, false)?;
                 m.lock_gauge.tick(roster);
+                if let Some(story) = story {
+                    story.tick(
+                        m,
+                        (player, roster),
+                        stage,
+                        port,
+                        data.definition.hero,
+                        *phase == Phase::Enemies,
+                    )?;
+                }
                 roster.init_semimaru(data, m, &mut |_| true)?;
                 roster.tick_semimaru(data, stage, player, m, timer)?;
                 let first = m.hit_events.len();
@@ -147,8 +176,22 @@ impl World {
                 control.stage_read_status |= m.game.stage_read_status;
                 control.stage_load_paused |= streaming.load_pause;
                 control.gimmick_flags |= streaming.gimmicks;
-                player.tick_actor(data, stage, port, control, m, timer)?;
+                if let Some(story) = story
+                    && story.cast.player.active
+                {
+                    story.cast.tick_player(player, data, &story.director, m)?;
+                } else {
+                    player.tick_actor(data, stage, port, control, m, timer)?;
+                    if m.game.cutscene_status & 1 != 0
+                        && let Some(story) = story
+                    {
+                        story.cast.start_player(player, data)?;
+                    }
+                }
                 roster.apply_responses(data, m, first)?;
+                if let Some(story) = story {
+                    story.cast.tick_members(player, &story.director, m)?;
+                }
             }
         }
         if *phase != Phase::Player && stage.episode < 21 {
@@ -157,7 +200,13 @@ impl World {
             m.story_requests(data, player, roster)?;
         }
         if matches!(phase, Phase::Objects | Phase::Running) {
-            streaming.tick(stage, data, player, m, false)?;
+            streaming.tick(
+                stage,
+                data,
+                player,
+                m,
+                story.as_ref().is_some_and(Story::reading),
+            )?;
             m.game.record_position(stage, player);
         }
         if !paused {
@@ -173,6 +222,11 @@ impl World {
                 for actor in roster.actors_mut().chain(std::iter::once(&mut *player)) {
                     actor.weapons.update(&actor.model, &data.weapons);
                 }
+                if let Some(story) = story {
+                    story.cast.tick_objects(player, data, m);
+                    let play = &mut story.director.playback;
+                    play.screen.tick_curtains(play.cut, m.game.cutscene_status);
+                }
                 if matches!(phase, Phase::Objects | Phase::Running) {
                     m.run_items(stage, data, player, Some(roster), timer)?;
                 }
@@ -187,7 +241,11 @@ impl World {
                     actor.update_cord();
                 }
                 m.tick_area_hits(&player.actor, false);
-                m.tick_particles(stage, data, camera.projection(&m.quake), timer);
+                let projection = story
+                    .as_ref()
+                    .and_then(Story::projection)
+                    .unwrap_or_else(|| camera.projection(&m.quake));
+                m.tick_particles(stage, data, projection, timer);
                 if *phase == Phase::Running {
                     m.tick_stealth_indicator(player, data, stage, *show_hud);
                 }

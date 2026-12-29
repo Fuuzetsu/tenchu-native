@@ -51,6 +51,7 @@ impl Save {
         mission.stealth.enabled = self.settings.stealth_kills;
         mission.boss_status = self.game.bosses.map(|boss| boss.status as i8);
         mission.cutscene_unlock = self.game.cutscenes;
+        mission.costumes = std::array::from_fn(|i| self.game.characters[i].selected_costume as u8);
     }
 }
 

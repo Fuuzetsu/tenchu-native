@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai story scenes in the game task list (2026-12-29)
+
+Schedule the player and resident cast around CUTMAN, game control, the
+map manager and camera tasks using tenchu-kurenai-decomp 8ba3a03.
+See the references below for the individual scene and game routines.
+Story and All Missions load the episode program and apply the saved
+costumes. Use the camera projection selected by the current scene for
+effects. Disc loads are synchronous and sound requests are still cues.
+
 ## Kurenai item selection (2026-12-29)
 
 Ported the menu controls and supply changes from tenchu-kurenai-decomp

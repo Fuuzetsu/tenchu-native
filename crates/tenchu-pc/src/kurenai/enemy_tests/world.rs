@@ -9,6 +9,17 @@ use tenchu_kurenai::{
 };
 
 fn load(episode: u8) -> World {
+    // Isolate the game tasks in the progression and combat fixtures. These
+    // set judgments and battle flags directly instead of running CUTMAN.
+    let mut world = story(episode);
+    world.story = None;
+    world.mission.game.cutscene_status = 0;
+    world.mission.game.cutscene_mode = 0;
+    world.mission.game.hidden = false;
+    world
+}
+
+fn story(episode: u8) -> World {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     World::load(
@@ -339,5 +350,46 @@ fn kurenai_disc_event_camera() {
         }
         camera_step(&mut w);
         assert!(!w.camera.scripted());
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_world_opening() {
+    use tenchu_kurenai::{
+        cutscene::Phase as Cut,
+        input::{Port, START},
+    };
+    // The final cut requests a boss battle. Both skip and normal playback
+    // must execute its commands before releasing actors and the camera.
+    for (skip, ticks) in [(false, 3092), (true, 13)] {
+        let mut w = story(6);
+        let mut port = Port::default();
+        for tick in 1..=ticks {
+            if skip && tick == 8 {
+                port.digital.held = START;
+            }
+            w.tick(&port, Default::default(), &mut || 7).unwrap();
+            let story = w.story.as_ref().unwrap();
+            if tick == 7 {
+                assert!(story.cast.player.active && !w.mission.game.hidden);
+                assert_eq!(story.director.phase, Cut::Playing);
+                assert_eq!(w.projection().eye, story.director.playback.eye);
+            }
+            if tick == ticks - 1 {
+                assert!(w.mission.game.hidden);
+                assert_eq!(story.director.phase, Cut::Resume);
+            }
+        }
+        let story = w.story.as_ref().unwrap();
+        let g = &w.mission.game;
+        assert_eq!(story.director.phase, Cut::Waiting);
+        assert!(!story.cast.player.active && !g.hidden);
+        assert_eq!((g.judgment, g.cutscene_status, g.episode_step), (1, 4, 3));
+        assert_eq!(w.player.actor.position.to_array(), [13370., -2700., -1934.]);
+        assert_eq!(
+            w.projection().eye,
+            w.camera.projection(&w.mission.quake).eye
+        );
     }
 }

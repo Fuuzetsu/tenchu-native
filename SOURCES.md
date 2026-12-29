@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai grapple impact and roof probes (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{collision_floor_dispatch,collision_head,attachment_rope,
+attachment_rope_extra,attachment_hold,hold_roof,item_rope_move}.c`.
+The airborne grapple retries a facing-relative roof probe from bone 4
+after an upward collision and before the forced fall. The control check
+is shared by the anchor, hand, head and ordinary hold probes. An isolated
+episode 1 fixture starts a pull towards BOH group 132 on the Japanese
+disc, covering the sloped roof grab and the blocked fall for both heroes.
+
 ## Kurenai performance charts (2026-12-30)
 
 Use the existing desktop Performance history and renderer/timing.rs

@@ -604,6 +604,13 @@ impl Player {
             return Ok(());
         }
         if head {
+            if self.actor.action == 0x64 {
+                self.actor.action_flags2 &= !0x10;
+                if self.catch_overhang(stage, control.game_flags) {
+                    return Ok(());
+                }
+                self.actor.action_flags2 |= 0x10;
+            }
             self.actor.rotation.x = 0.0;
             self.actor.action_flags2 |= 0x800;
             self.change_motion(data, 0x45, 0)?;

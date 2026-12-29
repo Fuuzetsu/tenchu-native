@@ -913,7 +913,7 @@ impl Player {
             0x1a => self.hanging(data, stage)?,
             0x1b => self.drop_ledge(data, stage, mission, timer)?,
             0x62 => self.pickup(data, mission)?,
-            0x64 => self.pull_rope(data, stage, control.view, mission)?,
+            0x64 => self.pull_rope(data, stage, control, mission)?,
             0x65 => self.substitute(data, stage, mission, timer)?,
             0x66 => self.ceiling(data, mission, timer)?,
             0x68 => self.paralysis_attack(data, mission)?,

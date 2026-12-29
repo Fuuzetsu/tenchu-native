@@ -150,3 +150,57 @@ fn kurenai_disc_hook_cancel_and_miss() {
         }
     });
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_hook_under_eave() {
+    fixture(|stage, data, _, control| {
+        let impact = if data.definition.hero == Hero::Rin {
+            29
+        } else {
+            30
+        };
+        for blocked in [false, true] {
+            let start = Start {
+                position: [7446., -1300., -6150.],
+                yaw: -FRAC_PI_2,
+            };
+            let mut player = Player::new(data, start).unwrap();
+            let mut m = Mission::new(0, 1);
+            m.register_player(&mut player.actor);
+            let port = Port::default();
+            for _ in 0..2 {
+                player
+                    .tick(data, stage, &port, control, &mut m, &mut || 0)
+                    .unwrap();
+            }
+
+            // Seed the pull under group 132. The head hits the sloped eave
+            // before the hand reaches the anchor on the wall behind it.
+            player.actor.action_flags |= 0x80;
+            player.actor.change_action(0x64);
+            player.item.grapple.anchor.point = Vec3::new(7943., -1777., -6150.);
+            m.game.flags |= u32::from(blocked);
+            for _ in 0..impact {
+                player
+                    .tick(data, stage, &port, control, &mut m, &mut || 0)
+                    .unwrap();
+            }
+            assert_eq!((player.actor.action, player.actor.step), (0x64, 3));
+            player
+                .tick(data, stage, &port, control, &mut m, &mut || 0)
+                .unwrap();
+            let c = &player.actor;
+            assert_eq!(c.action_flags2 & 0x10100, 0x10100);
+            if blocked {
+                assert_eq!((c.action, c.motion), (0x19, 0x45));
+                assert_ne!(c.action_flags2 & 0x10, 0);
+            } else {
+                assert_eq!((c.action, c.motion), (0x1a, 0x83));
+                assert_eq!(c.action_flags2 & 0x10, 0);
+                assert!((c.ledge.anchor.x - 7828.89).abs() < 0.01);
+                assert!((c.ledge.anchor.y + 1764.49).abs() < 0.01);
+            }
+        }
+    });
+}

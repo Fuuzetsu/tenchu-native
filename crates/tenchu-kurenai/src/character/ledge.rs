@@ -318,17 +318,21 @@ impl Character {
 
     pub(crate) fn try_hold(&mut self, stage: &Stage, model: &Model, game_flags: u32) {
         if self.life < 1.0
+            || (0x13ec..0x2328).contains(&self.category)
             || self.action_flags & 0x4c0 != 0
             || self.action_flags2 & 0x90 != 0
-            || game_flags & 1 != 0
         {
             return;
         }
         let forward = -heading(self.rotation.y);
-        let position = (self.stage_position + forward * 10.0)
-            .with_y(self.stage_position.y - self.height.abs() - 30.0);
+        let y = if self.control_type == 0 {
+            self.stage_position.y - self.height.abs() - 30.0
+        } else {
+            self.stage_position.y - 210.0
+        };
+        let position = (self.stage_position + forward * 10.0).with_y(y);
         let movement = (forward * 100.0).with_y(80.0);
-        self.hold_probe(stage, model, position, movement);
+        self.hold_probe(stage, model, position, movement, game_flags);
     }
 
     pub(crate) fn hold_probe(
@@ -337,7 +341,12 @@ impl Character {
         model: &Model,
         origin: Vec3,
         delta: Vec3,
+        game_flags: u32,
     ) -> bool {
+        let blocked = if self.control_type == 0 { 1 } else { 4 };
+        if game_flags & blocked != 0 {
+            return false;
+        }
         let hits = Query {
             mask: 0x860000,
             ..WALL

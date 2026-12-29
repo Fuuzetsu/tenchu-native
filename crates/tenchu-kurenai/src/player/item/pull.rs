@@ -1,10 +1,9 @@
-use super::{Mission, Player, Resources};
+use super::{Control, Mission, Player, Resources};
 use crate::{
     Stage,
     collision::player_hit_point,
     input::TRIANGLE,
     math::{between, normalized, sin_cos, wrap},
-    player::View,
 };
 use glam::Vec3;
 use tenchu_assets::Result;
@@ -15,7 +14,18 @@ impl Player {
         Vec3::new(-s, 0., -c)
     }
 
-    fn reach_ledge(&mut self, stage: &Stage) {
+    // Player_RopeMoveHoldCheck backs away from the roof after a head
+    // impact. This uses bone 4, independent of the anchor and hand probes.
+    pub(in crate::player) fn catch_overhang(&mut self, stage: &Stage, game_flags: u32) -> bool {
+        let bone = self.model.bone_position(4);
+        let forward = self.rope_forward();
+        let origin = (bone - forward * 40.).with_y(bone.y.min(self.actor.stage_position.y) - 60.);
+        let delta = (forward * 120.).with_y(90.);
+        self.actor
+            .hold_probe(stage, &self.model, origin, delta, game_flags)
+    }
+
+    fn reach_ledge(&mut self, stage: &Stage, game_flags: u32) {
         let g = &self.item.grapple;
         let anchor = g.anchor.point;
         let forward = self.rope_forward();
@@ -30,6 +40,7 @@ impl Player {
                 &self.model,
                 anchor + forward * 20. - Vec3::Y * height,
                 (forward * reach).with_y(down),
+                game_flags,
             )
         {
             return;
@@ -62,7 +73,13 @@ impl Player {
         Ok(())
     }
 
-    fn pull_step(&mut self, data: &Resources, stage: &Stage, m: &mut Mission) -> Result<()> {
+    fn pull_step(
+        &mut self,
+        data: &Resources,
+        stage: &Stage,
+        m: &mut Mission,
+        game_flags: u32,
+    ) -> Result<()> {
         self.air.steer_delay = self.air.steer_delay.wrapping_add(1);
         if self.air.steer_delay >= 10
             && self.input.buttons.buffered & TRIANGLE != 0
@@ -103,11 +120,11 @@ impl Player {
                 return Ok(());
             }
         }
-        self.reach_ledge(stage);
+        self.reach_ledge(stage, game_flags);
         Ok(())
     }
 
-    fn pull_landing(&mut self, data: &Resources, stage: &Stage) -> Result<()> {
+    fn pull_landing(&mut self, data: &Resources, stage: &Stage, game_flags: u32) -> Result<()> {
         if let Some(height) = player_hit_point(stage, self.actor.stage_position, 90.) {
             self.camera_action = 0;
             self.actor.action_flags &= !0x20000004;
@@ -122,7 +139,10 @@ impl Player {
         }
         let origin = self.model.bone_position(9) - Vec3::Y * 100.;
         let delta = (self.rope_forward() * 100.).with_y(100.);
-        if !self.actor.hold_probe(stage, &self.model, origin, delta) {
+        if !self
+            .actor
+            .hold_probe(stage, &self.model, origin, delta, game_flags)
+        {
             self.actor.step = 6;
             self.release_rope(data, false)?;
         }
@@ -133,7 +153,7 @@ impl Player {
         &mut self,
         data: &Resources,
         stage: &Stage,
-        view: View,
+        control: Control,
         m: &mut Mission,
     ) -> Result<()> {
         let step = self.actor.step;
@@ -173,14 +193,16 @@ impl Player {
             }
             3 | 4 => {
                 if self.actor.step == 3
-                    && self.camera_dummy_height.is_some_and(|h| view.target.y < h)
+                    && self
+                        .camera_dummy_height
+                        .is_some_and(|h| control.view.target.y < h)
                 {
                     self.actor.action_flags2 &= !0x10;
                     self.actor.step = 4;
                 }
-                self.pull_step(data, stage, m)?;
+                self.pull_step(data, stage, m, control.game_flags)?;
             }
-            5 => self.pull_landing(data, stage)?,
+            5 => self.pull_landing(data, stage, control.game_flags)?,
             6 => self.release_rope(data, false)?,
             10 if self.motion_end() => {
                 self.actor.action_flags &= !0x80;

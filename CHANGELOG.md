@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now checks for a nearby ledge when a grappling pull hits
+  a roof. Both heroes can catch the edge when controls are enabled.
+
 - Kurenai now supports **F1 → General → Restore defaults**. It resets
   shared preferences and debug tools without changing mission progress
   or either player’s equipment.

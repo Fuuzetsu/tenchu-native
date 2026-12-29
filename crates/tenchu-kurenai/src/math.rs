@@ -58,6 +58,11 @@ pub fn sin_cos(angle: f32) -> (f32, f32) {
     (sample(index), sample(index + 180))
 }
 
+pub(crate) fn sin_cos_degrees(degrees: i32) -> (f32, f32) {
+    let index = degrees + degrees;
+    (sample(index), sample(index + 180))
+}
+
 pub(crate) fn normalized(v: Vec3) -> Vec3 {
     let length = v.length();
     if length == 0.0 {

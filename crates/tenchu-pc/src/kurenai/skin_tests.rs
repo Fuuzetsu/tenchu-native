@@ -1168,3 +1168,65 @@ fn kurenai_disc_flash_and_firecracker() {
         assert!(start.is_some(), "{code:x}");
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_shadow_volumes() {
+    use tenchu_kurenai::{
+        player::View,
+        projection::Projection,
+        skin::shadow::{Operation, Requests},
+    };
+    let assets = assets();
+    let mut totals = [0; 4];
+    let mut fallback = Vec::new();
+    for id in 0..SLOTS {
+        let Some(skin) = assets.skin(id).unwrap() else {
+            continue;
+        };
+        let Geometry::Character(c) = &skin.geometry else {
+            panic!()
+        };
+        if let Some(s) = &c.shadow {
+            totals[0] += 1;
+            totals[1] += s.vertices.len();
+            totals[2] += s.faces.len();
+            totals[3] += s.vertices.iter().filter(|v| v.bone >= 30).count();
+        } else {
+            fallback.push(id);
+        }
+        let mut model = Model::new(&c.level(0).unwrap().rig);
+        model.finish_pose(true);
+        let view = Projection::player(
+            View {
+                eye: model.position + Vec3::new(30., -200., 450.),
+                target: model.position - Vec3::Y * 90.,
+                ..Default::default()
+            },
+            450.,
+        );
+        let mut list = Requests::default();
+        let mut faces = Vec::new();
+        for i in 0..4 {
+            let mut counts = [0; 2];
+            list.draw(&skin, &model, view, false, |op, tri| {
+                assert!(tri.iter().all(|v| v.is_finite()
+                    && v.truncate() * 16. == (v.truncate() * 16.).trunc()
+                    && v.z == v.z.trunc()));
+                counts[usize::from(op == Operation::Subtract)] += 1;
+            });
+            if i == 3 {
+                assert_eq!(counts, [0, 0]);
+            } else {
+                faces.push(counts);
+            }
+        }
+        assert_eq!(faces[0], faces[1]);
+        assert_eq!(faces[1], faces[2]);
+        if matches!(id, 0 | 5 | 49) {
+            assert!(faces[0].iter().all(|&n| n > 0), "{id} {faces:?}");
+        }
+    }
+    assert_eq!(totals, [59, 4678, 6609, 75]);
+    assert_eq!(fallback, [48, 49, 50, 52, 53, 62]);
+}

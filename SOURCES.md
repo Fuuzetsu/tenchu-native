@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai character shadow geometry (2026-12-29)
+
+tenchu-kurenai-decomp 8ba3a03 include/{model_file,model_shadow,
+model_shadow_helpers}.h and src/model/shadow_{control,request,volume,
+front,faces}.c describe the shadow meshes in CHARA.BIN, the three group
+3 requests and the order of their signed caps and edges. The fallback
+fan uses 17 of 18 rim samples. src/math/{shadow_matrix,vu_projection}.c
+and SHADOW_CALC in src/vu/resident.vsm define the directional projection,
+Y limit and screen rounding. Request gates and height come from
+src/character/player_main.c and src/cutscene/character_playback.c.
+
 ## Kurenai Playhouse (2026-12-29)
 
 The gallery's in-engine scenes follow tenchu-kurenai-decomp 8ba3a03

@@ -9,6 +9,7 @@ use crate::{
 };
 
 pub struct Character {
+    pub shadow: Option<super::Shadow>,
     pub levels: [Option<Level>; 4],
     pub detail: [Option<Mesh>; 2],
     pub optional: [Option<Mesh>; 8],
@@ -125,6 +126,7 @@ impl<S: ReadAt> Assets<S> {
             }
         }
         let mut character = Box::new(Character {
+            shadow: entry(7)?.map(super::Shadow::parse).transpose()?,
             levels,
             detail,
             optional,

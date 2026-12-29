@@ -7,11 +7,13 @@ mod dynamics;
 mod legacy;
 mod packets;
 pub mod placements;
+mod shadow;
 mod shapes;
 mod textures;
 
 pub use character::{Attachment, Character, Level};
 pub use dynamics::{Cloth, Parameters, Strip};
+pub use shadow::{Shadow, ShadowVertex};
 pub use shapes::ShapeCommand;
 
 pub struct Skin {

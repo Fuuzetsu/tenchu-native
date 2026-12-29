@@ -3,6 +3,7 @@ mod attachment;
 mod cloth;
 pub use attachment::Attachments;
 pub use cloth::Fabric;
+pub mod shadow;
 mod shapes;
 pub use shapes::Shape;
 

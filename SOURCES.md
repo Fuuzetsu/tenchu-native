@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai grappling hook (2026-12-29)
+
+Adapted from `tenchu-kurenai-decomp` at `8ba3a03`,
+`src/character/{item_use_grappling_hook,item_use_support,item_reticle,
+item_rope_move,target_angle,ground_probe,attachment_rope,attachment_rope_extra}.c`,
+`src/item/{grappling_hook,grappling_hook_hit,grappling_hook_launch,
+grappling_hook_draw,held,lifecycle}.c`, and `src/math/{direction,orientation}.c`.
+The aim and launch rays share the grid and object probe but have different
+origins. Preserve the curved head's previous-position test, settling delay,
+and the pull's extra ledge checks. The strip uses the source's point
+order and is sampled without advancing the simulation. Disc fixtures
+supply a fixed camera, exercise release, cancellation and a water miss
+and take both heroes onto an episode 0 roof. Camera control and rendering
+of the reticle, hook, line and effects are still pending.
+
 ## Kurenai item layout and pickup (2026-12-29)
 
 Reference `tenchu-kurenai-decomp` at `8ba3a03`, `include/item_map.h`,

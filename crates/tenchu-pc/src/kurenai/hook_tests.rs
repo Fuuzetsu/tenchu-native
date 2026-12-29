@@ -1,0 +1,151 @@
+use super::*;
+use std::f32::consts::FRAC_PI_2;
+use tenchu_assets::kurenai::Start;
+use tenchu_kurenai::{input::TRIANGLE, mission::HitEvent};
+
+const COURTYARD: Start = Start {
+    position: [3487.5, -1300., -1487.5],
+    yaw: -FRAC_PI_2,
+};
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_hook_to_roof() {
+    fixture(|stage, data, _, mut control| {
+        control.view.yaw = COURTYARD.yaw;
+        control.view.target = Vec3::from(COURTYARD.position) - Vec3::Y * 120.;
+        control.view.eye = control.view.target + Vec3::new(-200., 120., 0.);
+        let catch = if data.definition.hero == Hero::Ayame {
+            168
+        } else {
+            167
+        };
+        for jump in [false, true] {
+            let mut player = Player::new(data, COURTYARD).unwrap();
+            player.actor.inventory.add(0x2710, 1);
+            let mut m = Mission::new(0, 1);
+            let mut port = Port::default();
+            m.register_player(&mut player.actor);
+            for tick in 0..=if jump { 143 } else { 261 } {
+                port.update(Pad {
+                    buttons: if tick < 60 || (jump && tick == 141) {
+                        TRIANGLE
+                    } else {
+                        0
+                    },
+                    left: [127, if tick > 200 { 0 } else { 127 }],
+                    ..Default::default()
+                });
+                player
+                    .tick(data, stage, &port, control, &mut m, &mut || 0)
+                    .unwrap();
+                m.tick_items(stage, data, &player, &mut || 0);
+                let c = &player.actor;
+                match tick {
+                    0 => assert_eq!((c.action, c.motion, player.camera_action), (0x61, 129, 36)),
+                    28 => assert_eq!(player.reticle, Some(false)),
+                    29 => {
+                        assert_eq!(player.reticle, Some(true));
+                        assert!((player.item.grapple.anchor.point.x - 4216.368).abs() < 0.01);
+                    }
+                    60 => assert_eq!((c.motion, c.step, player.reticle), (130, 4, None)),
+                    79 => {
+                        assert!((player.item.grapple.anchor.point.x - 4202.7).abs() < 0.1);
+                        assert!(m.hit_events.contains(&HitEvent::Sound(c.id, 0x54)));
+                    }
+                    89 => {
+                        let hook = &m.items.items[0];
+                        let points = hook.rope_points();
+                        assert_eq!(points.len(), 11);
+                        assert_eq!(points.last(), Some(&hook.body.position));
+                        assert_eq!(points, hook.rope_points());
+                    }
+                    116 => assert_ne!(m.items.items[0].body.flags & 0x4000, 0),
+                    117 => assert_eq!((c.action, c.step), (0x64, 0)),
+                    132 => {
+                        assert_eq!((c.motion, c.step), (131, 4));
+                        assert_eq!(
+                            m.items.items[0].rope_points()[0],
+                            player.model.bone_position(9)
+                        );
+                    }
+                    141 if jump => {
+                        assert_eq!((c.action, c.motion), (0x17, 74));
+                        assert!(m.hit_events.contains(&HitEvent::Sound(c.id, 0x55)));
+                    }
+                    t if t == catch => assert_eq!((c.action, c.step), (0x1a, 0)),
+                    t if t == catch + 1 => assert_eq!(c.motion, 99),
+                    200 => assert_eq!((c.action, c.step, c.position.y), (0x1a, 4, -1907.)),
+                    261 => {
+                        assert_eq!((c.action, c.position.y), (1, -1907.));
+                        assert!(c.position.x > 4230.);
+                    }
+                    _ => (),
+                }
+            }
+            assert_eq!(player.actor.inventory.count(0x2710), 1);
+            assert!(m.score.no_items);
+            assert!(m.items.items.is_empty());
+        }
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_hook_cancel_and_miss() {
+    fixture(|stage, data, _, mut control| {
+        for (cancel, water, end) in [(true, false, 37), (false, false, 62), (false, true, 162)] {
+            let mut start = COURTYARD;
+            if water {
+                start.position = [10462.5, -919., -9162.5];
+            }
+            let mut player = Player::new(data, start).unwrap();
+            player.actor.inventory.add(0x2710, 1);
+            let mut m = Mission::new(0, 1);
+            let mut port = Port::default();
+            m.register_player(&mut player.actor);
+            control.view.yaw = start.yaw;
+            control.view.target = player.actor.position - Vec3::Y * 120.;
+            control.view.eye =
+                control.view.target + Vec3::new(-200., if water || cancel { 120. } else { 0. }, 0.);
+            for tick in 0..=end {
+                let buttons = if cancel && tick == 32 {
+                    SQUARE | TRIANGLE
+                } else if (water && (97..160).contains(&tick))
+                    || (!water && tick < if cancel { 32 } else { 60 })
+                {
+                    TRIANGLE
+                } else {
+                    0
+                };
+                port.update(Pad {
+                    buttons,
+                    ..Default::default()
+                });
+                player
+                    .tick(data, stage, &port, control, &mut m, &mut || 0)
+                    .unwrap();
+                m.tick_items(stage, data, &player, &mut || 0);
+                if cancel && tick == 32 {
+                    assert_eq!((player.actor.step, player.item.held), (6, None));
+                }
+                if !water && !cancel {
+                    assert_eq!(player.reticle, None);
+                }
+                if water && tick == 125 {
+                    assert_eq!((player.actor.motion, player.reticle), (209, Some(false)));
+                }
+            }
+            assert!(m.items.items.is_empty());
+            let c = &player.actor;
+            if water {
+                assert_eq!((c.action, c.motion), (0x5b, 197));
+            } else if cancel {
+                // The buffered square survives the return to neutral.
+                assert_eq!(c.action, 0x33);
+            } else {
+                assert_eq!(c.action, 1);
+            }
+        }
+    });
+}

@@ -928,3 +928,6 @@ mod items;
 
 #[path = "placement_tests.rs"]
 mod placements;
+
+#[path = "hook_tests.rs"]
+mod hook;

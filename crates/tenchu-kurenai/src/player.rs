@@ -30,7 +30,7 @@ mod ceiling;
 mod crawl;
 mod hanging;
 mod item;
-pub use item::ItemUse;
+pub use item::{Grapple, ItemUse};
 mod jump;
 mod locomotion;
 mod pickup;
@@ -167,6 +167,7 @@ pub struct Player {
     pub weapons: Weapons,
     pub attack: Attack,
     pub item: ItemUse,
+    pub reticle: Option<bool>,
     pub move_direction: f32,
     pub camera_dummy_height: Option<f32>,
     pub camera_action: u8,
@@ -221,6 +222,7 @@ impl Player {
             weapons,
             attack: Attack::default(),
             item: ItemUse::default(),
+            reticle: None,
             camera_dummy_height: None,
             move_direction: 0.0,
             camera_action: 0,
@@ -443,6 +445,7 @@ impl Player {
         self.actor
             .read_contact(&mut mission.combat, control.port == 0);
         self.events.clear();
+        self.reticle = None;
         self.effects.clear();
         self.whistle_requested = false;
         self.quake_requests = 0;
@@ -532,13 +535,14 @@ impl Player {
             0x3d => self.arcana(data, combat)?,
             0x61 => (),
             0x62 => self.pickup(data, mission)?,
+            0x64 => self.pull_rope(data, stage, control.view, mission)?,
             0x65 => self.substitute(data, stage, mission, timer)?,
             0x66 => self.ceiling(data)?,
             action => return Err(format!("Unimplemented Kurenai player action {action:#x}")),
         }
         // Selecting an item calls its first step immediately, before the sequence pass.
         if self.actor.action == 0x61 && self.actor.death_cause != 1 {
-            self.use_item(data, mission)?;
+            self.use_item(data, stage, control, mission)?;
         }
         if !crawling && !substituting {
             self.sequence(data, stage, mission, timer)?;

@@ -1,5 +1,7 @@
 //! Item task list. The frame phase resets hit testing before the oldest
 //! task runs. Even the callbacks named "draw" can change collision state.
+mod hook;
+pub use hook::{Anchor, Rope};
 mod medicine;
 mod pickup;
 mod placement;
@@ -61,6 +63,9 @@ enum State {
     Dummy,
     Snorkel,
     Held,
+    HookFlight,
+    HookWait,
+    HookPull,
     Release,
     Drop,
     DropBound,
@@ -83,6 +88,7 @@ pub struct Item {
     pub alpha: f32,
     pub visible: bool,
     pub angles: Vec3,
+    pub rope: Option<Rope>,
     pub attached_bone: usize,
     pub user_action: i32,
     pub bounce_count: i16,
@@ -161,6 +167,7 @@ struct Update<'a> {
     events: &'a mut Vec<HitEvent>,
     random: &'a mut Random,
     phase: &'a mut u8,
+    sound_delay: &'a mut [i16; 8],
     timer: &'a mut dyn FnMut() -> u16,
 }
 
@@ -219,6 +226,8 @@ impl Item {
         let owner = &ctx.owner.actor;
         let stage = ctx.stage;
         match self.state {
+            State::Held if self.code == 0x2710 => self.hook(ctx),
+            State::HookFlight | State::HookWait | State::HookPull => self.hook(ctx),
             State::Held | State::Release | State::Drop | State::DropBound => self.medicine(ctx),
             State::Stay | State::Bound | State::Water if self.code != 0x2735 => self.medicine(ctx),
             State::Stationary => self.stationary(ctx),
@@ -381,6 +390,7 @@ impl Mission {
                     stage,
                     owner: player,
                     phase: &mut manager.hit_phase,
+                    sound_delay: &mut manager.sound_delay,
                     combat: &mut self.combat,
                     events: &mut self.hit_events,
                     random: &mut self.random,

@@ -6,7 +6,7 @@ use tenchu_assets::{
 };
 
 mod manager;
-pub use manager::{Item, Manager};
+pub use manager::{Anchor, Item, Manager, Rope};
 pub mod physics;
 mod rack;
 pub use rack::Rack;

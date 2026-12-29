@@ -1,4 +1,8 @@
-use super::{Player, Resources};
+mod hook;
+pub use hook::Grapple;
+mod pull;
+use super::{Control, Player, Resources};
+use crate::{Stage, math::wrap};
 use crate::{
     input::TRIANGLE,
     mission::{HitEvent, Mission},
@@ -13,6 +17,11 @@ pub struct ItemUse {
     pub motion: i32,
     pub saved_motion: i32,
     pub saved_step: i16,
+    pub grapple: Grapple,
+    aim: f32,
+    turn_progress: f32,
+    turn_speed: f32,
+    turn_complete: bool,
     blend: i16,
 }
 
@@ -89,7 +98,48 @@ impl Player {
         true
     }
 
-    pub(super) fn use_item(&mut self, data: &Resources, m: &mut Mission) -> Result<()> {
+    fn kill_held(&mut self, m: &mut Mission) {
+        if let Some(item) = self.item.held.take().and_then(|id| m.items.item_mut(id)) {
+            item.body.flags |= 8;
+        }
+    }
+
+    fn aim_turn(&mut self, angle: f32) {
+        let item = &mut self.item;
+        item.aim = wrap(angle - self.actor.rotation.y);
+        item.turn_complete = false;
+        item.turn_progress = 0.;
+        item.turn_speed = if item.aim < 0. {
+            -0.34906584
+        } else {
+            0.34906584
+        };
+    }
+
+    fn item_turn(&mut self) {
+        let item = &mut self.item;
+        if item.turn_complete {
+            return;
+        }
+        item.turn_progress += item.turn_speed;
+        if (item.aim < 0. && item.turn_progress <= item.aim)
+            || (item.aim >= 0. && item.turn_progress >= item.aim)
+        {
+            item.turn_complete = true;
+            item.turn_speed += item.aim - item.turn_progress;
+        }
+        let step = item.turn_speed;
+        self.turn(step);
+        self.item.turn_speed *= 0.8;
+    }
+
+    pub(super) fn use_item(
+        &mut self,
+        data: &Resources,
+        stage: &Stage,
+        control: Control,
+        m: &mut Mission,
+    ) -> Result<()> {
         if self.actor.step == 0 {
             if self.actor.control_type == 0 && !matches!(self.item.code, 0x2710 | 0x273a) {
                 m.score.no_items = false;
@@ -97,6 +147,7 @@ impl Player {
             self.actor.action_flags2 |= 8;
         }
         match self.item.code {
+            0x2710 => self.hook_action(data, stage, control.view, m),
             0x2711 | 0x2712 | 0x2724 | 0x2744 | 0x274f | 0x2750 => self.recovery_item(data, m),
             code => Err(format!("Unimplemented Kurenai item {code:#x}")),
         }

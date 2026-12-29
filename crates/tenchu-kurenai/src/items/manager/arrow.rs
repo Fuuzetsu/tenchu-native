@@ -167,7 +167,7 @@ impl Item {
             && (std::mem::take(ctx.clear_arrow)
                 || ctx
                     .combat
-                    .object(self.hit_target)
+                    .damage_owner(self.hit_target)
                     .is_none_or(|o| o.action_flags2 & END_HOST != 0))
         {
             self.body.flags |= 8;

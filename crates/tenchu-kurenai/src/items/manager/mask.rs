@@ -44,8 +44,8 @@ impl Item {
     }
 
     pub(super) fn mask(&mut self, ctx: &mut Update) {
-        if ctx.combat.object(self.hit_target).is_none_or(|t| {
-            t.action_flags2 & 0x40801000000 != 0
+        if ctx.combat.damage_owner(self.hit_target).is_none_or(|t| {
+            t.action_flags2 & super::attachment::END_HOST != 0
                 || self.state == State::MaskGrab && t.action != self.user_action
         }) {
             self.body.flags |= 8;
@@ -107,7 +107,7 @@ impl Item {
     }
 
     pub(super) fn top(&mut self, ctx: &mut Update) {
-        let Some(t) = ctx.combat.object(self.hit_target) else {
+        let Some(t) = ctx.combat.damage_owner(self.hit_target) else {
             self.body.flags |= 8;
             return;
         };

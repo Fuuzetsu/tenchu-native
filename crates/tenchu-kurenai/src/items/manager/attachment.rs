@@ -221,7 +221,7 @@ impl Item {
     }
 
     pub(super) fn bell(&mut self, ctx: &mut Update) {
-        let target = ctx.combat.object(self.hit_target);
+        let target = ctx.combat.damage_owner(self.hit_target);
         if self.hit_target.is_some() && target.is_none() {
             self.body.flags |= 8;
             return;

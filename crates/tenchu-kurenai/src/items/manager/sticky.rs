@@ -29,7 +29,7 @@ impl Item {
         if self.hit_target.is_some() {
             if ctx
                 .combat
-                .object(self.hit_target)
+                .damage_owner(self.hit_target)
                 .is_none_or(|o| o.action_flags2 & super::attachment::END_HOST != 0)
             {
                 self.body.flags |= 8;

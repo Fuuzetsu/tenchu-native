@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai attachments outside the hit list (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{enemy_activity,enemy_death,enemy_death_loop,enemy_lifecycle,
+hit_entry,player_carry_carrier,player_carry_corpse}.c` and
+`src/item/{arrow,decoy_bell,haze_guruma_move,omen,koma_attachment,visibility}.c`.
+Temporary inactivity and death remove the guard's collider while the
+original task retains its model and continues to own attached items.
+Arrow, bell, sticky bomb and mask checks inspect the host's flags,
+including the 0x1000000 retirement flag. Koma reads its target's action
+and drop flags. Keep the host record current on retirement even if the
+hit task has already unregistered it.
+
 ## Kurenai removed bodies (2026-12-30)
 
 Checked supplied 8ba3a030 `src/character/{enemy_lifecycle,hit_entry,

@@ -1,3 +1,5 @@
+#[path = "coop_tests/attachments.rs"]
+mod attachments;
 #[path = "coop_tests/objects.rs"]
 mod objects;
 use super::Assets;

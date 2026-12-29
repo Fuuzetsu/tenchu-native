@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai, attached arrows, bells and sticky bombs stay on the guard
+  when they go out of range or a player carries the body. They disappear
+  when the guard leaves the mission.
+
 - Removing a body through **F1 → Teleport / actor** in Kurenai now
   prevents either player from getting stuck trying to lift it.
 

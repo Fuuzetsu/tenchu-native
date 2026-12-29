@@ -332,6 +332,8 @@ impl Roster {
                 }
                 c.action = -1;
                 c.motion = -1;
+                // An inactive or carried host may already be outside the hit list.
+                c.update_contact(&mut m.combat, false);
             } else if step == 2 {
                 if c.flags & 0x800 == 0 {
                     m.enemies.alive = m.enemies.alive.wrapping_sub(1);

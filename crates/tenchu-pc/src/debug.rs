@@ -33,7 +33,6 @@ pub struct KurenaiPractice {
     pub pending: [tenchu_kurenai::practice::Counts; 2],
     #[cfg(not(target_arch = "wasm32"))]
     pub generation: Option<u64>,
-    #[cfg(not(target_arch = "wasm32"))]
     pub initial_armor: [bool; 2],
     #[cfg(not(target_arch = "wasm32"))]
     pub initial_skills: [u32; 2],

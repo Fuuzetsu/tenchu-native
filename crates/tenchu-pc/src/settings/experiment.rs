@@ -184,7 +184,10 @@ impl Experiment {
         }
         self.god_mode = self.remember && debug.god_mode;
         self.stealth = self.remember && debug.stealth;
-        self.armor = self.remember && debug.armor;
+        // Equipment in Kurenai can set the same bit as the practice option.
+        let equipped =
+            runtime == Runtime::Kurenai && debug.kurenai.initial_armor[debug.kurenai.player];
+        self.armor = self.remember && debug.armor && (!equipped || self.armor);
         self.click_teleport = self.remember && debug.click_teleport;
         self.click_kill = self.remember && debug.click_kill;
     }

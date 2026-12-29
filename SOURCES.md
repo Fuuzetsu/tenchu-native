@@ -1,5 +1,13 @@
 # Source provenance
 
+## Kurenai practice armor and equipment (2026-12-30)
+
+The original outfit sets status bit 0 independently of the host's
+practice options in the Japanese game. Use the initial status captured
+after equip_loadout as the reset value for each local hero. A saved
+practice toggle may add protection. A naturally equipped outfit must
+not teach that toggle to the next mission or to the other games.
+
 ## Kurenai local multi-target melee (2026-12-30)
 
 The original pass in tenchu-kurenai-decomp 8ba3a03 src/collision/{hit_task,

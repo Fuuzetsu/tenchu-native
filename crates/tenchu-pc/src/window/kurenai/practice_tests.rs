@@ -172,6 +172,26 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
     for (_, c) in players(w) {
         assert_eq!(c.inventory.active().len(), 1);
     }
+    // A remembered switch must neither disable the equipped outfit
+    // nor copy its protection to other characters on retry.
+    assert!(s.settings.experiment.remember && !s.settings.experiment.armor);
+    let mut costumes = [None; 2];
+    costumes[request.hero as usize] = Some(2);
+    s.campaign.launch_with_costumes(request, true, costumes)?;
+    s.sync_practice(false);
+    assert_eq!(s.debug.kurenai.initial_armor, [true, false]);
+    assert!(s.debug.armor);
+    change(&mut s, GodMode, 1)?;
+    assert!(!s.store.load()?.experiment.armor);
+    change(&mut s, Armor, 1)?;
+    assert!(!s.debug.armor);
+    s.practice_edit(&Edit::Reset(Armor))?;
+    assert!(s.debug.armor);
+    s.campaign.retry()?;
+    s.sync_practice(false);
+    let w = s.campaign.world_mut().unwrap();
+    assert_eq!(w.player.actor.status & 1, 1);
+    assert_eq!(w.partner.as_ref().unwrap().player.actor.status & 1, 0);
     std::fs::remove_dir_all(root).map_err(|e| e.to_string())
 }
 

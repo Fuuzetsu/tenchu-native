@@ -164,8 +164,8 @@ impl Session {
             for (i, (_, c)) in players(world).enumerate() {
                 debug.kurenai.initial_armor[i] = c.status & 1 != 0;
                 debug.kurenai.initial_skills[i] = c.abilities;
-                if saved.remember && !restored && !seeded {
-                    c.status = (c.status & !1) | u16::from(saved.armor);
+                if saved.remember && saved.armor && !restored && !seeded {
+                    c.status |= 1;
                 }
             }
         }

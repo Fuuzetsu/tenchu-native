@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Remembered F1 settings in Kurenai now preserve armor from an
+  equipped outfit. Wearing armor no longer applies its protection to
+  the other player or future missions through remembered settings.
 - In Kurenai, **F1 → Simulation → Multi-target player attacks** lets
   either local player hit several characters in one melee swing.
 - Restored Kurenai’s moon and corrected the skies in early Beniya

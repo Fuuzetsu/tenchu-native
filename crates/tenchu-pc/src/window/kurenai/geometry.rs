@@ -3,7 +3,7 @@ mod stage_view;
 use super::gpu::{Gpu, Mode};
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
-pub(super) use stage_view::StageDraw;
+pub(super) use stage_view::{StageDraw, StageView};
 use std::ops::Range;
 use tenchu_assets::kurenai::{
     scenery::{self, ModelLighting, Scenery},

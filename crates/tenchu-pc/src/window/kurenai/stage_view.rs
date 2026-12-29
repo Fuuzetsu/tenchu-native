@@ -3,25 +3,47 @@
 use super::{Batch, Gpu, Mesh, Vertex};
 use std::ops::Range;
 use tenchu_assets::kurenai::scenery::{self, Strip};
-use tenchu_kurenai::scenery::{BackgroundClip, StripDraw};
+use tenchu_kurenai::{
+    projection::Projection,
+    scenery::{BackgroundClip, StripDraw},
+};
 
 pub(in crate::window::kurenai::graphics) struct StageDraw<'a> {
     pub source: &'a Mesh,
     pub strips: &'a [Strip],
     pub batches: &'a [Batch],
-    pub clip: BackgroundClip,
+    pub chunks: &'a [Range<usize>],
+    pub visible: &'a [usize],
+    pub preview: bool,
+}
+
+#[derive(Default)]
+pub(in crate::window::kurenai::graphics) struct StageView {
+    pub mesh: Mesh,
+    clip: BackgroundClip,
+    ordinary: Vec<u32>,
+    visible: Vec<usize>,
+    preview: bool,
 }
 
 impl StageDraw<'_> {
-    pub fn prepare(
-        mut self,
-        gpu: &Gpu,
-        dst: &mut Mesh,
-        ranges: impl Iterator<Item = Range<usize>>,
-    ) {
+    pub fn prepare(&self, gpu: &Gpu, cached: &mut StageView, view: &Projection, horizontal: f32) {
+        // Immutable SMP data and seams derived from this ordered room list
+        // determine all index ranges. Textures and fog update independently.
+        if !cached.clip.update(view, horizontal)
+            && cached.visible == self.visible
+            && cached.preview == self.preview
+        {
+            return;
+        }
+        cached.visible.clear();
+        cached.visible.extend_from_slice(self.visible);
+        cached.preview = self.preview;
+        let dst = &mut cached.mesh;
+        let ordinary = &mut cached.ordinary;
+        let ranges = self.visible.iter().map(|&i| self.chunks[i].clone());
         dst.clear();
         dst.batches.extend_from_slice(self.batches);
-        let mut ordinary = Vec::new();
         let mut last: Option<usize> = None;
         let source = self.source;
         let strips = self.strips;
@@ -44,19 +66,19 @@ impl StageDraw<'_> {
                 let indices =
                     strip.indices.start.max(range.start)..strip.indices.end.min(range.end);
                 let data = &source.indices[indices.start as usize..indices.end as usize];
-                match self.clip.classify(strip.bounds) {
+                match cached.clip.classify(strip.bounds) {
                     StripDraw::Reject => (),
                     StripDraw::Full => dst.indices.extend_from_slice(data),
                     StripDraw::Test => {
                         ordinary.clear();
                         for (i, tri) in data.chunks_exact(3).enumerate() {
                             let reversed = strip.reversed(indices.start + 3 * i as u32);
-                            if !self.replace(dst, tri, reversed) {
+                            if !self.replace(&mut cached.clip, dst, tri, reversed) {
                                 ordinary.extend_from_slice(tri);
                             }
                         }
                         // The fan XGKICKs precede the strip with ADC holes.
-                        dst.indices.extend_from_slice(&ordinary);
+                        dst.indices.extend_from_slice(ordinary);
                     }
                 }
             }
@@ -66,7 +88,22 @@ impl StageDraw<'_> {
         dst.upload_with_prefix(gpu, &self.source.vertices);
     }
 
-    fn replace(&mut self, dst: &mut Mesh, tri: &[u32], reversed: bool) -> bool {
+    fn replace(
+        &self,
+        clip: &mut BackgroundClip,
+        dst: &mut Mesh,
+        tri: &[u32],
+        reversed: bool,
+    ) -> bool {
+        let pos = |idx: u32| {
+            let [x, y, z, _] = self.source.vertices[idx as usize].position;
+            [x, y, z]
+        };
+        match clip.triangle(pos(tri[0]), pos(tri[1]), pos(tri[2])) {
+            StripDraw::Reject => return true,
+            StripDraw::Full => return false,
+            StripDraw::Test => (),
+        }
         let mut points: [Vertex; 3] =
             std::array::from_fn(|j| self.source.vertices[tri[j] as usize]);
         if reversed {
@@ -80,9 +117,7 @@ impl StageDraw<'_> {
                 color: p.color,
             }
         });
-        let Some(fan) = self.clip.slice(input) else {
-            return false;
-        };
+        let fan = clip.slice(input);
         let base = (self.source.vertices.len() + dst.vertices.len()) as u32;
         dst.vertices.extend(fan.iter().map(|p| Vertex {
             position: [p.position[0], p.position[1], p.position[2], 0.],
@@ -130,7 +165,7 @@ fn kurenai_disc_stage_slices_the_mission_camera() -> tenchu_assets::Result<()> {
     let target = graphics.gpu.capture_target([640, 480]);
     let seed = world.mission.random;
     let mut initial = None;
-    for wide in [false, true, false] {
+    for wide in [false, false, true, false] {
         graphics.options.widescreen = wide;
         graphics.draw(&assets, &world, &target)?;
         let lens = graphics.options.projection(&world, 0);
@@ -141,7 +176,13 @@ fn kurenai_disc_stage_slices_the_mission_camera() -> tenchu_assets::Result<()> {
         let (slots, mask) = areas::room(&world, 0, world.player.actor.position.into(), false);
         let visible: Vec<_> = s.scene.visible_mask(&slots, mask).collect();
         let pool = s.stage.vertices.len() as u32;
-        let fans = s.projected.indices.iter().filter(|&&i| i >= pool).count();
+        let fans = s
+            .projected
+            .mesh
+            .indices
+            .iter()
+            .filter(|&&i| i >= pool)
+            .count();
         let mut view = gpu::SCREEN;
         view[..4].copy_from_slice(&aspect.clip(lens.matrix));
         view[5][1] = 1.;
@@ -166,7 +207,7 @@ fn kurenai_disc_stage_slices_the_mission_camera() -> tenchu_assets::Result<()> {
             capture::read_pixels(&gpu.device, &gpu.queue, &target)
         };
         let raw = draw(&s.stage, "whole")?;
-        let clipped = draw(&s.projected, "sliced")?;
+        let clipped = draw(&s.projected.mesh, "sliced")?;
         let changed = raw
             .chunks_exact(4)
             .zip(clipped.chunks_exact(4))

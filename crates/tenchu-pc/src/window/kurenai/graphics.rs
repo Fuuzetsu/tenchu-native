@@ -175,7 +175,7 @@ struct Stage {
     areas: Option<areas::Areas>,
     materials: materials::Materials,
     stage: Mesh,
-    projected: Mesh,
+    projected: geometry::StageView,
     actors: Actors,
     overlay: overlay::Overlay,
     messages: tenchu_assets::kurenai::messages::Messages,
@@ -506,7 +506,7 @@ impl Graphics {
                 areas,
                 materials,
                 stage,
-                projected: Mesh::default(),
+                projected: geometry::StageView::default(),
                 actors: Actors::default(),
             }));
         }
@@ -552,8 +552,8 @@ impl Graphics {
         }
         let draw_scene = !game.hidden && !self.options.collision_only;
         let resident = &world.streaming.resident;
-        let (batches, chunks, visible) = if draw_scene && camera.is_some() && self.options.all_areas
-        {
+        let preview = draw_scene && camera.is_some() && self.options.all_areas;
+        let (batches, chunks, visible) = if preview {
             // The initial upload drains the source batches. On first activation
             // recover only the overlap table, preserving all GPU resources.
             let areas = match &mut stage.areas {
@@ -595,15 +595,13 @@ impl Graphics {
                 source: &stage.stage,
                 strips: &stage.scene.strips,
                 batches,
-                clip: tenchu_kurenai::scenery::BackgroundClip::new(&view, aspect.horizontal()),
+                chunks,
+                visible: &visible,
+                preview,
             }
-            .prepare(
-                &self.gpu,
-                &mut stage.projected,
-                visible.iter().map(|&i| chunks[i].clone()),
-            );
+            .prepare(&self.gpu, &mut stage.projected, &view, aspect.horizontal());
         }
-        let scenery = &stage.projected;
+        let scenery = &stage.projected.mesh;
         let [x, y, z, w] = aspect.clip(view.matrix);
         let [r, g, b] = fog.color.map(|c| f32::from(c) / 255.);
         let uniforms = [

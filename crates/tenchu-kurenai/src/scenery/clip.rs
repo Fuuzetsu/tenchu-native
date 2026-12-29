@@ -1,8 +1,5 @@
 //! BackgroundFramePacket and the Slice path of the stage VU program.
-use crate::{
-    motion::{product, transform},
-    projection::Projection,
-};
+use crate::{motion::product, projection::Projection};
 use glam::{Mat4, Vec2, Vec3, Vec4};
 use tenchu_assets::kurenai::scenery::Vertex;
 
@@ -15,9 +12,12 @@ pub enum StripDraw {
     Test,
 }
 
+type Frustum = [[f32; 4]; 4];
+
+#[derive(Default)]
 pub struct BackgroundClip {
-    normal: Mat4,
-    wide: Mat4,
+    normal: Frustum,
+    wide: Frustum,
     polygon: Vec<Point>,
     output: Vec<Point>,
     fan: Vec<Vertex>,
@@ -50,17 +50,28 @@ impl Point {
     }
 }
 
-fn flags(p: Vec4) -> u32 {
-    let w = Vec3::splat(p.w.abs());
-    p.truncate().cmpgt(w).bitmask() | p.truncate().cmplt(-w).bitmask() << 3
+#[inline]
+fn project(m: &Frustum, [x, y, z]: [f32; 3]) -> [f32; 4] {
+    let at = |i: usize| m[0][i] * x + m[1][i] * y + m[2][i] * z + m[3][i];
+    [at(0), at(1), at(2), at(3)]
 }
 
-fn project(matrix: Mat4, v: [f32; 3]) -> Vec4 {
-    transform(matrix, Vec3::from(v).extend(1.))
+#[inline]
+fn flags(m: &Frustum, point: [f32; 3]) -> u32 {
+    let [x, y, z, w] = project(m, point);
+    let w = w.abs();
+    (x > w) as u32
+        | ((y > w) as u32) << 1
+        | ((z > w) as u32) << 2
+        | ((x < -w) as u32) << 3
+        | ((y < -w) as u32) << 4
+        | ((z < -w) as u32) << 5
 }
 
 impl BackgroundClip {
-    pub fn new(view: &Projection, horizontal: f32) -> Self {
+    /// Refresh the two camera matrices. Only their exact values enter
+    /// the strip and triangle decisions. Screen shake is applied later.
+    pub fn update(&mut self, view: &Projection, horizontal: f32) -> bool {
         let lens = |near: f32, far: f32, width: f32, height: f32| {
             let xmax = near * (width * 0.5) / view.focal_length;
             let ymax = near * (height * 0.5) / view.focal_length;
@@ -70,32 +81,47 @@ impl BackgroundClip {
                 Vec4::new(0., 0., (far + near) / (far - near), 1.),
                 Vec4::Z * (far * near * -2. / (far - near)),
             );
-            product(clip, view.view)
+            product(clip, view.view).to_cols_array_2d()
         };
-        Self {
-            normal: lens(16., 13107200., 512., 452.),
-            wide: lens(0.5, 6553600., 4000., 4000.),
-            polygon: Vec::new(),
-            output: Vec::new(),
-            fan: Vec::new(),
-        }
+        let normal = lens(16., 13107200., 512., 452.);
+        let wide = lens(0.5, 6553600., 4000., 4000.);
+        let changed = self.normal != normal || self.wide != wide;
+        self.normal = normal;
+        self.wide = wide;
+        changed
     }
 
     pub fn classify(&self, bounds: [[f32; 3]; 2]) -> StripDraw {
+        // The VU reduces eight masks using AND and OR. Once either
+        // reduction is decisive its remaining corners cannot change it.
+        const ORDER: [usize; 8] = [0, 7, 1, 6, 2, 5, 3, 4];
+        let corner = |i: usize| [bounds[i & 1][0], bounds[i >> 1 & 1][1], bounds[i >> 2][2]];
         let mut common = 63;
-        let mut outer = 0;
-        for i in 0..8 {
-            let p = [bounds[i & 1][0], bounds[(i >> 1) & 1][1], bounds[i >> 2][2]];
-            common &= flags(project(self.normal, p));
-            outer |= flags(project(self.wide, p));
+        for i in ORDER {
+            common &= flags(&self.normal, corner(i));
+            if common == 0 {
+                break;
+            }
         }
         if common != 0 {
-            StripDraw::Reject
-        } else if outer == 0 {
-            StripDraw::Full
-        } else {
-            StripDraw::Test
+            return StripDraw::Reject;
         }
+        for i in ORDER {
+            if flags(&self.wide, corner(i)) != 0 {
+                return StripDraw::Test;
+            }
+        }
+        StripDraw::Full
+    }
+
+    pub fn triangle(&self, a: [f32; 3], b: [f32; 3], c: [f32; 3]) -> StripDraw {
+        if flags(&self.wide, a) == 0 && flags(&self.wide, b) == 0 && flags(&self.wide, c) == 0 {
+            return StripDraw::Full;
+        }
+        if flags(&self.normal, a) & flags(&self.normal, b) & flags(&self.normal, c) != 0 {
+            return StripDraw::Reject;
+        }
+        StripDraw::Test
     }
 
     fn cut(&mut self, axis: usize, sign: f32) {
@@ -116,26 +142,15 @@ impl BackgroundClip {
         std::mem::swap(&mut self.polygon, &mut self.output);
     }
 
-    /// None keeps the ordinary triangle. Some replaces it with a fan,
-    /// including the empty fan for complete rejection.
-    pub fn slice(&mut self, triangle: [Vertex; 3]) -> Option<&[Vertex]> {
-        if triangle
-            .iter()
-            .all(|v| flags(project(self.wide, v.position)) == 0)
-        {
-            return None;
-        }
-        let [a, b, c] = triangle.map(|v| flags(project(self.normal, v.position)));
-        if a & b & c != 0 {
-            return Some(&[]);
-        }
+    /// Build the replacement fan for a triangle classified as Test.
+    pub fn slice(&mut self, triangle: [Vertex; 3]) -> &[Vertex] {
         let [a, b, c] = triangle.map(|v| Vec3::from(v.position) * (1. / 3.));
         let center = a + b + c;
         self.polygon.clear();
         for v in triangle {
             let world = center + (Vec3::from(v.position) - center) * 1.001;
             self.polygon.push(Point {
-                clip: transform(self.normal, world.extend(1.)),
+                clip: project(&self.normal, world.into()).into(),
                 world,
                 uv: v.uv.into(),
                 color: Vec4::from(v.color) * 128.,
@@ -151,7 +166,7 @@ impl BackgroundClip {
         // ordinary stage projection also supplies each new vertex's Q.
         self.fan.clear();
         self.fan.extend(self.polygon.iter().map(Point::vertex));
-        Some(&self.fan)
+        &self.fan
     }
 }
 
@@ -168,7 +183,10 @@ mod tests {
             },
             512.,
         );
-        BackgroundClip::new(&view, horizontal)
+        let mut clip = BackgroundClip::default();
+        assert!(clip.update(&view, horizontal));
+        assert!(!clip.update(&view, horizontal));
+        clip
     }
 
     fn point(x: f32, z: f32) -> Vertex {
@@ -181,7 +199,7 @@ mod tests {
 
     #[test]
     fn strip_rejection_and_fan_selection_use_different_lenses() {
-        let mut original = clip(1.);
+        let original = clip(1.);
         assert_eq!(
             original.classify([[-1., -1., 2.], [1., 1., 15.]]),
             StripDraw::Reject
@@ -197,16 +215,13 @@ mod tests {
             original.classify([[-5., -5., -1.], [5., 5., 24.]]),
             StripDraw::Test
         );
-        assert!(
-            original
-                .slice([point(-1., 3.), point(0., 4.), point(1., 3.)])
-                .is_none()
+        assert_eq!(
+            original.triangle([-1., 0., 3.], [0., 0., 4.], [1., 0., 3.]),
+            StripDraw::Full
         );
-        assert!(
-            original
-                .slice([point(-1., 3.), point(0., -1.), point(1., 3.)])
-                .unwrap()
-                .is_empty()
+        assert_eq!(
+            original.triangle([-1., 0., 3.], [0., 0., -1.], [1., 0., 3.]),
+            StripDraw::Reject
         );
     }
 
@@ -226,7 +241,11 @@ mod tests {
             uv: [0., 1.],
             ..point(-5., 32.)
         };
-        let fan = view.slice([a, b, c]).unwrap();
+        assert_eq!(
+            view.triangle(a.position, b.position, c.position),
+            StripDraw::Test
+        );
+        let fan = view.slice([a, b, c]);
         assert_eq!(fan.len(), 4);
         let mut hits = 0;
         for v in fan {

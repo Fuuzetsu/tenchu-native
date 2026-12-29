@@ -193,9 +193,11 @@ fn water_sample(uv: vec2f) -> vec4f {
         let ratio = (in.clip.xy - 0.5) / (in.color.xy - 0.5);
         let pixel = vec2(0., 0.5) + ratio * vec2(511.5, 223.);
         color = water_sample(pixel / vec2(512., 224.));
-        if color.a < 0.5 { discard; }
+        // The explicit accumulation clear uses RGBA zero. Carry
+        // untouched alpha through filtering for the final sprite.
+        if color.a < 0.5 { return vec4f(0.); }
     }
-    return vec4f(color.rgb, 1.);
+    return color;
 }
 
 @fragment fn water_composite(in: Output) -> @location(0) vec4f {
@@ -207,7 +209,11 @@ fn water_composite_color(in: Output) -> vec4f {
     // The final sprite runs between the centers of the two outer texels.
     let size = vec2f(textureDimensions(image));
     let uv = (in.uv * (size - 1.) + 0.5) / size;
-    return textureSampleLevel(image, image_sampler, uv, 0.);
+    // TEST=0x3c80b also tests the filtered source alpha (GEQUAL 128),
+    // independently of the destination high bit at the covered samples.
+    let color = textureSampleLevel(image, image_sampler, uv, 0.);
+    if color.a < 0.5 { discard; }
+    return vec4f(color.rgb, 1.);
 }
 
 fn full_vertex(index: u32, depth: f32) -> Output {

@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai frame-water alpha at shorelines (2026-12-30)
+
+Verified tenchu-kurenai-decomp 8ba3a03 src/model/background_water.c,
+src/graphics/{framebuffer_write,framebuffer_texture,accumulation_texture}.c.
+_make_framewater clears PSMCT32 to transparent black. Its unperturbed
+sprite and jittered rows use TEST 0x3080b. Preserve their sampled alpha
+and leave holes transparent in the reduced image. The final sprite uses
+TEST 0x3c80b. Check filtered alpha against 128 and the framebuffer high
+bit independently. Dry or partially filtered samples that fail the source
+test keep the original model color. The display output stays opaque.
+
 Read-only tenchu-kurenai-decomp 8ba3a03 src/character/{options,
 enemy_initialize,player_initialize,semimaru_init}.c and src/game/
 {control_task,starting_settings}.c apply actor part defaults at

@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Removed thin dark seams at water edges in Kurenai, including
+  when edge anti-aliasing is enabled.
+
 - Fixed Rin’s mask in co-op, including the missions where she
   removes it. Enemies start with their scripted facial expressions.
 

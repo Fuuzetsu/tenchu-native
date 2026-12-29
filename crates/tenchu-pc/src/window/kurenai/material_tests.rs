@@ -106,10 +106,75 @@ fn kurenai_water_uses_both_masks_and_preserves_depth() -> Result<()> {
         Gpu::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
     })?;
     test_water(&mut gpu)?;
+    water_edges(&mut gpu)?;
     gpu.set_samples(4);
     if gpu.samples() > 1 {
         test_water(&mut gpu)?;
+        water_edges(&mut gpu)?;
     }
+    Ok(())
+}
+
+fn water_edges(gpu: &mut Gpu) -> Result<()> {
+    use tenchu_kurenai::scenery::WaterRow;
+    let target = gpu.capture_target([512, 224]);
+    let mut view = gpu::SCREEN;
+    view[..4].copy_from_slice(&glam::Mat4::IDENTITY.to_cols_array_2d());
+    view[5][1] = 1.;
+    let mut mesh = Mesh::default();
+    // These strips cross two different regions of the reduced image.
+    // No line reference or initial sprite sample hits the single wet
+    // column at x=101. The wider band has both dry and wet texels.
+    for (left, right) in [(101., 102.), (140., 300.)] {
+        for (lower, upper, rgb) in [(0., 1., [220, 45, 90]), (-1., 0., [10, 92, 205])] {
+            let mut band = quad(0.7, upper, rgb);
+            for v in &mut band.vertices {
+                let x = if v.position[0] < 0. { left } else { right };
+                v.position[0] = x / 256. - 1.;
+                v.position[1] = v.position[1].max(lower);
+            }
+            mesh.scenery_batch(0, &band, 0x44, Vec3::ZERO, true);
+        }
+    }
+    let rows = vec![
+        WaterRow {
+            uv: [[0., 168.], [512., 168.]]
+        };
+        112
+    ];
+    let surface = gpu::Surface {
+        batches: 0..4,
+        lines: mesh.water_rows(&rows, gpu::Water::STAGE),
+    };
+    mesh.upload(gpu);
+    gpu.layers(
+        gpu::Frame {
+            lists: None,
+            water: Some(gpu::Water {
+                mesh: &mesh,
+                rows: &mesh,
+                surfaces: &[surface],
+                size: gpu::Water::STAGE,
+            }),
+            materials: None,
+            effect: Default::default(),
+            view: &view,
+            target: &target,
+            rect: [0., 0., 512., 224.],
+            clear: true,
+        },
+        None,
+        |_, _| {},
+        |_, _, _, _| {},
+        |_, _| {},
+    );
+    let pixels = crate::capture::read_pixels(&gpu.device, &gpu.queue, &target)?;
+    let at = |x: usize| &pixels[(56 * 512 + x) * 4..][..4];
+    assert_eq!(at(101), [220, 45, 90, 255]);
+    // x=143 partially samples the first valid reduced texel. It passes
+    // DATE but does not pass the final GEQUAL 128 source alpha test.
+    assert_eq!(at(143), [220, 45, 90, 255]);
+    assert_eq!(at(160), [10, 92, 205, 255]);
     Ok(())
 }
 

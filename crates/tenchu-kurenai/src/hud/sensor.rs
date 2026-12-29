@@ -86,13 +86,28 @@ impl Sensor {
                 self.start(scale);
             }
         }
+        self.numbers(m);
+    }
+
+    pub(super) fn pause(&mut self, m: &Mission) {
+        for fire in &mut self.fires {
+            fire.status = self.status;
+        }
+        self.numbers(m);
+    }
+
+    fn numbers(&mut self, m: &Mission) {
         self.life = m.player_life.current as i32;
+        // CockpitNumDisp still fades during a player-only pause.
+        if m.game.paused {
+            return;
+        }
         self.life_alpha = if m.player_life.current > 0. {
             128
         } else {
             self.life_alpha.saturating_sub(8)
         };
-        self.proximity_alpha = if status & 2 != 0 {
+        self.proximity_alpha = if self.status & 2 != 0 {
             128
         } else {
             self.proximity_alpha.saturating_sub(16)

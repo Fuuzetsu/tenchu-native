@@ -298,8 +298,12 @@ fn kurenai_disc_tutorial_ayame_repeat_and_cancel() {
     step(&mut world, START);
     wait(&mut world);
     assert!(world.show_hud);
+    world.player.input.lock_on = true;
+    world.player.actor.action_flags2 |= 0x1000000000;
     step(&mut world, START);
     wait(&mut world);
+    assert!(!world.player.input.lock_on);
+    assert_eq!(world.player.actor.action_flags2 & 0x1000000000, 0);
     step(&mut world, CROSS);
     step(&mut world, 0);
     let tutorial = world.tutorial.as_ref().unwrap();

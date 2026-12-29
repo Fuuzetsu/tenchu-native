@@ -55,6 +55,12 @@ impl PlayerLife {
         }
     }
 
+    pub(super) fn pause(&mut self, health: &Health) {
+        self.current = health.current;
+        self.maximum = health.maximum;
+        self.color = health_color(health.status & 0x30 == 0x20, self.color[3]);
+    }
+
     pub(super) fn tick(&mut self, health: &Health) {
         let Health {
             current,

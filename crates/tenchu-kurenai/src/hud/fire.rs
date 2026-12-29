@@ -22,7 +22,7 @@ pub(super) struct Fire {
     particles: [Particle; 40],
     fading: bool,
     remaining: u8,
-    status: i16,
+    pub(super) status: i16,
 }
 
 impl Fire {

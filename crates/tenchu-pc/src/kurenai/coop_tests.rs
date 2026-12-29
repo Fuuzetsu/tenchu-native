@@ -226,6 +226,86 @@ fn place_partner(w: &mut World, position: Vec3, yaw: f32) {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_inventory_pause() {
+    use tenchu_assets::kurenai::items::Stack;
+    use tenchu_kurenai::input::{L2, LEFT, RIGHT, UP};
+    let mut w = load(0, false);
+    for _ in 0..12 {
+        step(&mut w, &Port::default());
+    }
+    w.mission.game.flags = 0;
+    let mut pack = [Stack::default(); 6];
+    for (slot, id) in pack.iter_mut().zip([10000, 10001, 10002]) {
+        *slot = Stack { item: id, count: 3 };
+    }
+    w.player.actor.inventory.preset(&pack);
+    w.partner
+        .as_mut()
+        .unwrap()
+        .player
+        .actor
+        .inventory
+        .preset(&pack);
+    let field = |w: &mut World, buttons: [u16; 2]| {
+        let ports = buttons.map(|buttons| {
+            let mut port = Port::default();
+            port.update(Pad {
+                buttons,
+                ..Default::default()
+            });
+            port
+        });
+        w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)
+            .unwrap();
+        (
+            w.player.actor.inventory.selected,
+            w.partner.as_ref().unwrap().player.actor.inventory.selected,
+        )
+    };
+    // Digital repeat is current. L2 comes from each actor's previous update.
+    assert_eq!(field(&mut w, [RIGHT, L2]), (2, 0));
+    assert_eq!(field(&mut w, [0, 0]), (2, 1));
+    assert_eq!(field(&mut w, [LEFT, LEFT]), (0, 2));
+
+    let p = w.partner.as_mut().unwrap();
+    p.player.actor.inventory.full_message_time = 5;
+    p.selection.mark_acquired(10002);
+    p.player_life.current = 0.;
+    p.player.reticle = Some(true);
+    w.mission.game.paused = true;
+    assert_eq!(field(&mut w, [RIGHT, UP]), (0, 2));
+    let p = w.partner.as_ref().unwrap();
+    let first = p.hud_quads();
+    assert!(first.iter().any(|q| q.page == 3 && q.xy[0] == [452., 172.]));
+    assert!(first.iter().any(|q| q.page == 2 && q.xy[0] == [256., 166.]));
+    assert!(!first.iter().any(|q| q.page == 4 || q.xy[0] == [75., 193.]));
+    let zero_alpha = |p: &tenchu_kurenai::coop::Partner| {
+        p.hud_quads()
+            .into_iter()
+            .find(|q| q.xy[0] == [138., 200.])
+            .unwrap()
+            .color[0][3]
+    };
+    assert_eq!(zero_alpha(p), 128);
+    assert_eq!(field(&mut w, [RIGHT, UP]), (0, 2));
+    assert_eq!(w.partner.as_ref().unwrap().hud_quads(), first);
+    w.mission.game.paused = false;
+    w.mission.game.player_pauses = 1;
+    assert_eq!(field(&mut w, [RIGHT, UP]), (0, 2));
+    let p = w.partner.as_ref().unwrap();
+    assert_eq!(zero_alpha(p), 120);
+    assert_eq!(p.selection.acquired[0].delay, 2);
+    assert_eq!(p.player.actor.inventory.full_message_time, 5);
+
+    w.mission.game.player_pauses = 0;
+    assert_eq!(field(&mut w, [RIGHT, UP]), (2, 0));
+    let p = w.partner.as_ref().unwrap();
+    assert_eq!(p.selection.acquired[0].delay, 1);
+    assert_eq!(p.player.actor.inventory.full_message_time, 4);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_remote_sensor() {
     let mut w = load(0, false);
     let port = Port::default();

@@ -305,23 +305,32 @@ impl World {
                         .tick_early(&mut m.game, second_port, second_control.pad.mapping);
                 }
             }
-            if m.game.player_pauses == 0 && !m.game.event_active {
-                display
-                    .hud
-                    .tick_items(m, player, &data.items, *show_hud, port.repeat)?;
-                display.hud.tick_lock(m, roster, camera);
-                if let Some(tutorial) = tutorial {
-                    tutorial.sensor(m);
-                }
-                display.hud.tick(m, *show_hud, timer);
-                if let Some(p) = partner.as_deref_mut() {
-                    p.tick_hud(m, roster, *show_hud, second_port, timer)?;
-                }
-                if *phase != Phase::Player
-                    && let Some(sky) = &display.environment.sky
-                {
-                    display.sky.tick(sky);
-                }
+        }
+        if m.game.event_active {
+            display.hud.suspend();
+            if let Some(p) = partner.as_deref_mut() {
+                p.hud.suspend();
+            }
+        } else if !paused || *phase != Phase::Player {
+            display
+                .hud
+                .tick_items(m, player, &data.items, *show_hud, port.repeat)?;
+            display.hud.tick_lock(m, roster, camera);
+            if let Some(tutorial) = tutorial {
+                tutorial.sensor(m);
+            }
+            display.hud.tick(m, *show_hud, timer);
+            if let Some(p) = partner.as_deref_mut() {
+                p.tick_hud(m, roster, *show_hud, second_port, timer)?;
+            }
+        }
+        if !paused {
+            if !m.game.event_active
+                && m.game.player_pauses == 0
+                && *phase != Phase::Player
+                && let Some(sky) = &display.environment.sky
+            {
+                display.sky.tick(sky);
             }
             if *phase == Phase::Player {
                 // player_init step 6 follows the new priority 10–13 tasks.
@@ -348,9 +357,9 @@ impl World {
                     if read && m.game.cutscene_status & 1 != 0 {
                         display.lights.clear();
                         m.particles.stage.clear_lights();
-                        display.hud.reset_enemies();
+                        display.hud.reset_enemies(m);
                         if let Some(p) = partner.as_deref_mut() {
-                            p.hud.reset_enemies();
+                            p.hud.reset_enemies(m);
                         }
                     }
                 }
@@ -451,9 +460,9 @@ impl World {
             for map in display.maps.iter_mut().flatten() {
                 map.close();
             }
-            display.hud.reset_enemies();
+            display.hud.reset_enemies(m);
             if let Some(p) = partner.as_deref_mut() {
-                p.hud.reset_enemies();
+                p.hud.reset_enemies(m);
             }
         }
         if matches!(phase, Phase::Objects | Phase::Running) {

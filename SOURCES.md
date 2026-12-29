@@ -1,5 +1,25 @@
 # Source provenance
 
+## Kurenai pause callbacks and item controls (2026-12-30)
+
+Reference tenchu-kurenai-decomp 8ba3a03 src/task/{dispatch,lifecycle}.c,
+src/hud/{cockpit,sensor_task,sensor_numbers,sensor_fire_draw,
+player_life_task,lockon_draw,enemy_life_task}.c, src/items/{select_task,
+select_control,cursor_task,list_draw,pickup_draw}.c and src/character/
+{player_pause,item_reticle,input_checks,player_main,player_crawl}.c.
+Pause callbacks can read changed life and inventory even when their
+timers and input handlers are suspended. The sensor number fade checks
+SYS_PAUSED separately from the player pause count. Event groups suppress
+the ordinary HUD. The priority 11 cursor follows the newer gauges and
+the aiming mark belongs to the player callback.
+
+src/tutorial/control.c, src/boss_practice/control.c and
+src/survival/{stage_control,boss_control}.c clear the lock toggle when
+returning to a lesson or round. Reset both the action bit and the pad
+latch that feeds the next actor update. JP fixtures exercise co-op
+direction repeat versus L2, suspended pickups, the full inventory
+message, the life number and lock release across mode transitions.
+
 ## Kurenai texture sampling (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/dma/packets.c sets

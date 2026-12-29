@@ -133,7 +133,10 @@ impl Hud {
         self.life = life::PlayerLife::new(maximum);
     }
 
-    pub fn reset_enemies(&mut self) {
+    pub(crate) fn reset_enemies(&mut self, m: &mut Mission) {
+        // ResetEnemyLifeGame clears the fresh requests as well as the past list.
+        m.hit_events
+            .retain(|e| !matches!(e, HitEvent::LifeGauge { .. }));
         self.enemies = Default::default();
     }
 
@@ -147,6 +150,10 @@ impl Hud {
         show: bool,
         repeat: u16,
     ) -> Result<()> {
+        if m.game.paused || m.game.player_pauses != 0 {
+            // player_pause submits the actor and shadow without any aiming mark.
+            player.reticle = None;
+        }
         self.items.tick(m, player, items, visible(m, show), repeat)
     }
 
@@ -157,9 +164,18 @@ impl Hud {
         });
     }
 
+    pub(crate) fn suspend(&mut self) {
+        self.visible = false;
+        self.items.suspend();
+    }
+
     pub fn tick(&mut self, m: &mut Mission, show: bool, timer: &mut impl FnMut() -> u16) {
         self.visible = visible(m, show);
-        if m.game.paused {
+        if m.game.paused || m.game.player_pauses != 0 {
+            if self.visible {
+                self.life.pause(&m.player_life);
+                self.sensor.pause(m);
+            }
             return;
         }
         self.frames = self.frames.saturating_add(1);
@@ -188,15 +204,8 @@ impl Hud {
         layout: Layout,
     ) -> Vec<Quad> {
         let mut output = Vec::new();
-        self.items.draw(&self.data, player, &mut output);
-        for q in &mut output {
-            // The aiming mark shares the inventory task but follows the lens.
-            if q.page == 4 {
-                layout.place(std::slice::from_mut(q), [256., 112.], 0.);
-            } else {
-                layout.place(std::slice::from_mut(q), [512., 224.], layout.margin);
-            }
-        }
+        self.items.draw(&self.data, &mut output);
+        layout.place(&mut output, [512., 224.], layout.margin);
         if !self.visible {
             return output;
         }
@@ -223,8 +232,25 @@ impl Hud {
         fit.place(&mut output[bars..], [0., 0.], -layout.margin);
         let life = output.len();
         self.life.draw(&mut output);
-        self.sensor.draw(&self.data, &mut output);
         layout.place(&mut output[life..], [0., 224.], -layout.margin);
+        // Priority 11 visits the newer lock and life tasks before the cursor.
+        let cursor = output.len();
+        self.items.draw_cursor(&mut output);
+        layout.place(&mut output[cursor..], [512., 224.], layout.margin);
+        let sensor = output.len();
+        self.sensor.draw(&self.data, &mut output);
+        layout.place(&mut output[sensor..], [0., 224.], -layout.margin);
+        if let Some(hit) = player.reticle {
+            let value = if hit { 208 } else { 80 };
+            let mut q = sprite(
+                4,
+                [240., 104., 272., 120.],
+                [225., 33., 255., 63.],
+                [value, value, value, 198],
+            );
+            layout.place(std::slice::from_mut(&mut q), [256., 112.], 0.);
+            output.push(q);
+        }
         let scrolls = output.len();
         output.extend_from_slice(&self.scrolls.quads);
         layout.place(&mut output[scrolls..], [512., 0.], layout.margin);

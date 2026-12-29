@@ -1632,6 +1632,7 @@ fn kurenai_disc_live_round_restarts_keep_world_and_rebuild_slots() {
             if paused {
                 world.player.actor.life = 30.;
                 world.player.actor.action_flags2 |= 0x1000000000;
+                world.player.input.lock_on = true;
                 world.round.as_mut().unwrap().score = 999;
                 world.mission.game.mode_timer.start(65);
                 world
@@ -1702,6 +1703,7 @@ fn kurenai_disc_live_round_restarts_keep_world_and_rebuild_slots() {
                 if paused && i == 0 {
                     assert!(world.mission.lock_gauge.disabled);
                     assert_eq!(world.player.actor.action_flags2 & 0x1000000000, 0);
+                    assert!(!world.player.input.lock_on);
                 }
                 deleted |= world.mission.items.delete_timer == 9;
                 camera |= world.camera.scripted();
@@ -1722,6 +1724,7 @@ fn kurenai_disc_live_round_restarts_keep_world_and_rebuild_slots() {
             assert_eq!(world.roster.active_count(), initial);
             assert_eq!(world.roster.layout.placements.as_ptr(), layout);
             assert!(!world.mission.lock_gauge.disabled);
+            assert_eq!(world.player.actor.action_flags2 & 0x1000000000, 0);
             assert_eq!(world.player.actor.life, world.player.actor.maximum_life);
             assert_eq!(world.mission.game.mode_timer.tenths, start);
             assert_eq!(world.mission.game.mode_timer.frames, 1);

@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fixed Kurenai’s HUD while paused and cleared stuck lock-on input
+  when retrying training and extra rounds.
 - Kurenai’s **F1 → Graphics** adds texture filtering up to 16×
   anisotropy and four close-up modes for scenery and characters.
   Auto-optimise can lower anisotropy when the GPU limits performance.

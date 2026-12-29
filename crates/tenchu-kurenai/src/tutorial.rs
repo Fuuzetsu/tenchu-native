@@ -239,8 +239,8 @@ impl Tutorial {
             tick.hud.scrolls.kill();
             tick.m.items.delete_timer = 10;
             tick.m.selection.acquired.clear();
-            tick.hud.reset_enemies();
-            tick.player.actor.action_flags2 &= !0x1000000000;
+            tick.hud.reset_enemies(tick.m);
+            tick.player.release_lock_button();
             self.sensor_status = 1;
             if self.status & SELECTOR != 0 && self.progress.tutorial_reward() {
                 self.status |= REWARD;
@@ -415,7 +415,7 @@ impl Tutorial {
             0 => {
                 self.status |= LOADING | SETUP;
                 p.actor.abilities = 0;
-                tick.hud.reset_enemies();
+                tick.hud.reset_enemies(m);
                 self.sensor_status = 1;
                 self.show_hud = true;
                 self.page = self.texture;

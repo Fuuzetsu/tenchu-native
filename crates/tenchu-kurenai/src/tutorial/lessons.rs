@@ -191,7 +191,7 @@ impl Tutorial {
             if !m.game.fade.finished() {
                 return Ok(());
             }
-            tick.hud.reset_enemies();
+            tick.hud.reset_enemies(m);
             m.particles.kill_practice_blood();
             self.lesson_state = 2;
         }

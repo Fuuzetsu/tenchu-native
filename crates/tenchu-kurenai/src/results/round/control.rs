@@ -65,7 +65,7 @@ impl World {
 
 fn release_lock(m: &mut Mission, p: &mut Player) {
     m.lock_gauge.disabled = true;
-    p.actor.action_flags2 &= !0x1000000000;
+    p.release_lock_button();
     m.map_control(true);
 }
 

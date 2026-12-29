@@ -108,7 +108,7 @@ impl ItemsDisplay {
     ) -> Result<()> {
         let c = &mut player.actor;
         let carry = &mut c.inventory;
-        let paused = m.game.paused;
+        let paused = m.game.paused || m.game.player_pauses != 0;
         if !paused {
             if carry.full_message_time != 0 {
                 carry.full_message_time = carry.full_message_time.wrapping_sub(1);
@@ -271,22 +271,18 @@ impl ItemsDisplay {
         Ok(())
     }
 
-    pub(super) fn draw(&self, data: &HudData, player: &Player, output: &mut Vec<Quad>) {
+    pub(super) fn suspend(&mut self) {
+        self.visible = false;
+        self.full = false;
+    }
+
+    pub(super) fn draw(&self, data: &HudData, output: &mut Vec<Quad>) {
         if self.full {
             output.push(sprite(
                 2,
                 [256., 166., 512., 182.],
                 [0., 160., 256., 192.],
                 [128; 4],
-            ));
-        }
-        if let Some(hit) = player.reticle {
-            let value = if hit { 208 } else { 80 };
-            output.push(sprite(
-                4,
-                [240., 104., 272., 120.],
-                [225., 33., 255., 63.],
-                [value, value, value, 198],
             ));
         }
         if !self.visible {
@@ -322,6 +318,9 @@ impl ItemsDisplay {
                 output.push(sprite(3, [l, 172., r, 188.], uv, [128; 4]));
             }
         }
+    }
+
+    pub(super) fn draw_cursor(&self, output: &mut Vec<Quad>) {
         if self.selected && self.cursor.initialized {
             output.push(self.cursor.draw());
         }

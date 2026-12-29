@@ -51,6 +51,11 @@ fn acquire<'a>(actor: &Character, targets: &'a [Opponent]) -> Option<&'a Opponen
 }
 
 impl Player {
+    pub(crate) fn release_lock_button(&mut self) {
+        self.actor.action_flags2 &= !0x1000000000;
+        self.input.lock_on = false;
+    }
+
     pub(super) fn lock_on(&mut self, m: &mut Mission) {
         let held = self.input.buttons.held & R2 != 0;
         let target = if let Some(t) = self.lock_target {

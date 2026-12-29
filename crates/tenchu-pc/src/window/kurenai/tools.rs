@@ -847,6 +847,7 @@ impl Session {
             post: g.post,
             weather: g.weather.clone(),
             blood: g.blood,
+            effects: g.effects.clone(),
             textures: g.textures,
             samples: g.samples,
             upscale: g.upscale,

@@ -211,6 +211,48 @@ impl Contact {
         }
     }
 
+    /// Rebuild a burst from a 60 Hz source task. A seek or second view
+    /// can sample it without keeping a second clock or a particle history.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn sample_sparks(
+        &mut self,
+        position: Vec3,
+        fields: u32,
+        density: u16,
+        blocked: impl Fn(Vec3, Vec3) -> bool,
+    ) {
+        let first = self.particles.len();
+        let flashes = self.flashes.len();
+        self.seed = position
+            .to_array()
+            .into_iter()
+            .fold(0_u32, |hash, v| hash.rotate_left(9) ^ v.to_bits());
+        self.spark(position, Vec3::NEG_Y, density, [1., 0.64, 0.2]);
+        let age = fields as f32 / 60.;
+        for flash in &mut self.flashes[flashes..] {
+            flash.age = age;
+        }
+        for p in &mut self.particles[first..] {
+            p.age = age;
+            if age >= p.life {
+                continue;
+            }
+            for tick in 0..fields.div_ceil(2) {
+                p.velocity.y += 7.;
+                let fraction = if 2 * tick + 1 == fields { 0.5 } else { 1. };
+                let next = p.position + p.velocity * fraction;
+                if blocked(p.position, next) {
+                    p.age = p.life;
+                    break;
+                }
+                p.previous = p.position;
+                p.position = next;
+            }
+        }
+        self.particles.retain(|p| p.age < p.life);
+        self.flashes.retain(|flash| flash.age < 0.35);
+    }
+
     pub fn splash(&mut self, position: Vec3, strength: f32) {
         self.droplets(position, strength);
         self.ripple(position, strength);

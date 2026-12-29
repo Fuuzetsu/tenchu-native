@@ -149,6 +149,21 @@ pub fn draw_with_precipitation(
     );
 }
 
+/// CreateHitEffect 61/62 starts both 18 (flash) and 19 (trails).
+/// Sample the longer task once per contact, in fields since its first draw.
+pub fn weapon_impacts(world: &World) -> impl Iterator<Item = (Vec3, u32)> + '_ {
+    world.mission.particles.tasks.iter().filter_map(|task| {
+        let super::Task::Animation(a) = task else {
+            return None;
+        };
+        if a.kind != 19 || a.frame.samples.is_empty() {
+            return None;
+        }
+        let elapsed = world.data.effects[19].duration[1] - a.frames - 1;
+        Some((a.frame.origin, u32::try_from(elapsed).ok()?))
+    })
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Layer {
     Other,

@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai weapon impact rendering (2026-12-30)
+
+Reference the supplied Japanese decomp at 8ba3a03, in
+`src/character/{death_dispatch,damage_hit,enemy_clash_player}.c` and
+`src/particle/create_hit.c`. Hit types 61 and 62 both start tasks 18
+and 19. Sample the latter's pre-movement origin and remaining time
+against the disc recipe. The optional PC layer reuses Tenchu Native's
+contact bursts and flash geometry, with Kurenai terrain and group
+traces. It does not alter original task state, hit tests or RNG.
+The shared presets and WeaponSparks demo already select these controls.
+
 The episode 5 pit fixture also reaches recovery with each hero while
 `src/character/{abyss_check,enemy_abyss}.c` removes the falling
 guard from contact checks. At the same edge an Ayame throw follows

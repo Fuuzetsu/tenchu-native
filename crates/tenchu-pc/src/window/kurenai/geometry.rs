@@ -489,6 +489,14 @@ impl Mesh {
     }
 
     pub fn weather(&mut self, vertices: &[crate::render_mesh::Vertex]) {
+        self.soft_particles(vertices, Mode::Weather);
+    }
+
+    pub fn sparks(&mut self, vertices: &[crate::render_mesh::Vertex]) {
+        self.soft_particles(vertices, Mode::Sparks);
+    }
+
+    fn soft_particles(&mut self, vertices: &[crate::render_mesh::Vertex], mode: Mode) {
         let start = self.indices.len() as u32;
         let first = self.vertices.len() as u32;
         self.vertices.extend(vertices.iter().map(|v| {
@@ -502,7 +510,7 @@ impl Mesh {
             }
         }));
         self.indices.extend(first..self.vertices.len() as u32);
-        self.screen_batch(0, Mode::Weather, start, false);
+        self.screen_batch(0, mode, start, false);
     }
 
     pub fn wires(&mut self, vertices: &[super::WireVertex]) {

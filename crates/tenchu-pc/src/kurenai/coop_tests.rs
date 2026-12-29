@@ -1391,12 +1391,20 @@ fn kurenai_disc_coop_overhead_bolts() {
 }
 
 fn paired_combat(clash: bool, initiators: [bool; 2]) -> (World, usize, [Port; 2]) {
+    paired_combat_at(clash, initiators, 200.)
+}
+
+pub(crate) fn paired_combat_at(
+    clash: bool,
+    initiators: [bool; 2],
+    offset: f32,
+) -> (World, usize, [Port; 2]) {
     let mut w = load(0, false);
     for _ in 0..12 {
         step(&mut w, &Port::default());
     }
     let (place, _, _) = active_guard(&w);
-    let pos = w.player.actor.position + Vec3::X * 200.;
+    let pos = w.player.actor.position + Vec3::X * offset;
     pair_at(w, place, pos, clash, initiators)
 }
 

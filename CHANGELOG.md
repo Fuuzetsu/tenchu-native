@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai adds **Modern sparks** and **Spark amount** under **F1 →
+  Contact effects** for blocks, deflections and weapon clashes in either
+  view. Original and F8 preserve the disc effects.
+
 - In Kurenai, arrows stop at the point where they shatter a prop.
   Fire arrows explode there even if the prop has already disappeared.
 

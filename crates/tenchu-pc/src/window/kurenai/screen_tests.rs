@@ -435,6 +435,13 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
     };
     let mut settings = Settings::default();
     let runtime = Runtime::Kurenai;
+    let contact = Page::ContactEffects;
+    assert!(runtime.pages().contains(&contact));
+    let rows = rows_for(runtime, contact, &settings, &Default::default(), false);
+    for item in [Item::ContactSparks, Item::SparkDensity] {
+        assert!(rows.iter().any(|row| row.item == item));
+        assert_ne!(runtime.help(item, "fallback"), "fallback");
+    }
     let page = Page::PersistentEffects;
     assert!(runtime.pages().contains(&page));
     let rows = rows_for(runtime, page, &settings, &Default::default(), false);
@@ -452,11 +459,14 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
     assert!(rows.iter().all(|row| row.item != Item::BloodRetain));
     for preset in [MODERN_HIGH, MODERN_ULTRA] {
         settings.graphics.set_preset(preset);
+        let effects = &settings.rendering().graphics.effects;
+        assert!(effects.sparks && effects.spark_density > 0);
         let b = settings.rendering().graphics.blood;
         assert_eq!([b.hit, b.ground, b.death], [BloodStyle::Modern; 3]);
         assert!(Item::BloodHit.change_setting(&mut settings, 1));
         assert_eq!(settings.graphics.blood.hit, BloodStyle::Off);
         settings.retro = true;
+        assert!(!settings.rendering().graphics.effects.sparks);
         assert_eq!(settings.rendering().graphics.blood, Blood::default());
         settings.retro = false;
         assert_eq!(settings.rendering().graphics.blood.hit, BloodStyle::Off);
@@ -547,5 +557,76 @@ fn kurenai_disc_blood_layers() -> Result<()> {
     g.options.blood = Default::default();
     assert!(original == draw(&mut g, &assets, &w, &target, "")?);
     assert!(state == snapshot()?);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and graphics adapter"]
+fn kurenai_disc_impact_sparks() -> Result<()> {
+    use crate::{kurenai::coop_tests::paired_combat_at, rewind::Recorder};
+    use glam::Vec3;
+    use tenchu_kurenai::{particles::render::weapon_impacts, player::View};
+
+    // Across the room from the table so both views can see the weapon.
+    let (mut w, _, ports) = paired_combat_at(true, [false, true], -80.);
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut g = pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .unwrap();
+        Graphics::new(&adapter, wgpu::TextureFormat::Bgra8Unorm).await
+    })?;
+    let [a, b] = &ports;
+    for _ in 0..80 {
+        w.tick_coop([a, b], [Control::default(); 2], &mut || 0)?;
+        if weapon_impacts(&w).any(|(_, age)| age == 3) {
+            break;
+        }
+    }
+    let (origin, fields) = weapon_impacts(&w).next().unwrap();
+    assert_eq!(fields, 3);
+    assert_eq!(w.partner.as_ref().unwrap().player.actor.action, 0x4a);
+    g.options.cinematic = [-1., 1.].map(|side| {
+        Some((
+            View {
+                eye: origin + Vec3::new(side * 138., -65., -18.),
+                target: origin,
+                ..Default::default()
+            },
+            450.,
+        ))
+    });
+    g.options.hud = false;
+    let state = || -> Result<Vec<u8>> {
+        let mut recorder = Recorder::default();
+        w.capture(&mut recorder)?;
+        recorder.finish()?.bytes()
+    };
+    let before = state()?;
+    let target = g.gpu.capture_target([1024, 384]);
+    let original = draw(&mut g, &assets, &w, &target, "sparks-original")?;
+    g.options.effects.sparks = true;
+    let modern = draw(&mut g, &assets, &w, &target, "sparks-modern")?;
+    let mut changed = [0; 2];
+    for (i, (p, q)) in original
+        .chunks_exact(4)
+        .zip(modern.chunks_exact(4))
+        .enumerate()
+    {
+        changed[(i % 1024) / 512] += usize::from(p[..3] != q[..3]);
+    }
+    assert!(
+        changed.into_iter().all(|n| n > 100 && n < 512 * 384 / 2),
+        "{changed:?}"
+    );
+    g.options.effects.spark_density = 300;
+    assert!(modern != draw(&mut g, &assets, &w, &target, "sparks-max")?);
+    g.options.effects.spark_density = 0;
+    assert!(original == draw(&mut g, &assets, &w, &target, "")?);
+    g.options.effects.spark_density = 100;
+    assert!(modern == draw(&mut g, &assets, &w, &target, "")?);
+    assert!(before == state()?);
     Ok(())
 }

@@ -5,6 +5,15 @@ use crate::{
 };
 use bytemuck::Zeroable;
 use glam::{Mat3, Mat4, Vec3};
+fn axes(camera: Mat4) -> (Vec3, Mat3) {
+    let inverse = camera.inverse();
+    let near = inverse.project_point3(Vec3::ZERO);
+    let forward = (inverse.project_point3(Vec3::Z) - near).normalize_or_zero();
+    let right = forward.cross(Vec3::NEG_Y).normalize_or_zero();
+    let up = right.cross(forward);
+    (near, Mat3::from_cols(right, up, forward))
+}
+
 impl Contact {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn impact_geometry(
@@ -13,19 +22,26 @@ impl Contact {
         alpha: f32,
         settings: &crate::settings::Effects,
     ) -> Geometry {
+        self.impact_in_view(axes(camera), alpha, settings)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn impact_in_view(
+        &self,
+        (near, basis): (Vec3, Mat3),
+        alpha: f32,
+        settings: &crate::settings::Effects,
+    ) -> Geometry {
+        let forward = basis.z_axis;
         let mut vertices = Vec::new();
-        let inverse = camera.inverse();
-        let near = inverse.project_point3(Vec3::ZERO);
-        let forward = (inverse.project_point3(Vec3::Z) - near).normalize_or_zero();
-        let right = forward.cross(Vec3::NEG_Y).normalize_or_zero();
-        let up = right.cross(forward);
+
         if settings.sparks && settings.spark_density > 0 {
             for (index, flash) in self.flashes.iter().enumerate() {
                 if forward.dot(flash.position - near) <= 0.0 {
                     continue;
                 }
                 crate::render_effects::impact_flash(
-                    Mat3::from_cols(right, up, forward),
+                    basis,
                     flash.position,
                     flash.age * 30.0 + alpha.clamp(0.0, 1.0),
                     index as u32 * 71,
@@ -53,6 +69,17 @@ impl Contact {
         alpha: f32,
         settings: &crate::settings::Effects,
     ) -> Geometry {
+        self.geometry_in_view(camera, axes(camera), alpha, settings)
+    }
+
+    pub(crate) fn geometry_in_view(
+        &self,
+        camera: Mat4,
+        (near, basis): (Vec3, Mat3),
+        alpha: f32,
+        settings: &crate::settings::Effects,
+    ) -> Geometry {
+        let (right, up, forward) = (basis.x_axis, basis.y_axis, basis.z_axis);
         let mut vertices = Vec::new();
         for mark in self
             .wet
@@ -64,11 +91,7 @@ impl Contact {
                 ..*v
             }));
         }
-        let inverse = camera.inverse();
-        let near = inverse.project_point3(Vec3::ZERO);
-        let forward = (inverse.project_point3(Vec3::Z) - near).normalize_or_zero();
-        let right = forward.cross(Vec3::NEG_Y).normalize_or_zero();
-        let up = right.cross(forward);
+
         let frustum = crate::renderer::Frustum::new(camera);
         let mut particles: Vec<_> = self
             .particles

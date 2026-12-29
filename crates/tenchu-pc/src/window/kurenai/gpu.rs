@@ -33,6 +33,7 @@ pub(super) enum Mode {
     WaterMask,
     CamouflageMask,
     Weather,
+    Sparks,
     Effect,
     EffectAdd,
     EffectSubtract,
@@ -110,6 +111,7 @@ impl Mode {
             | Self::FarFocus => {
                 return None;
             }
+            Self::Sparks => (F::SrcAlpha, F::One, Op::Add),
             Self::Masked => (F::DstAlpha, F::OneMinusDstAlpha, Op::Add),
             Self::EffectExtrapolate | Self::LineExtrapolate => (F::One, F::SrcAlpha, Op::Subtract),
             Self::EffectExcess
@@ -544,6 +546,7 @@ impl Gpu {
             Mode::WaterMask,
             Mode::CamouflageMask,
             Mode::Weather,
+            Mode::Sparks,
             Mode::Effect,
             Mode::EffectAdd,
             Mode::EffectSubtract,
@@ -676,7 +679,7 @@ impl Gpu {
                 Mode::Fog if sampled.is_some() => "fog_ms",
                 Mode::Fog => "fog",
                 Mode::Present => "opaque_output",
-                Mode::Weather => "weather",
+                Mode::Weather | Mode::Sparks => "weather",
                 Mode::ScreenEffect => "screen_effect",
                 Mode::Copy => "copy_frame",
                 Mode::Reduce => "reduce_frame",
@@ -772,7 +775,10 @@ impl Gpu {
                     depth_write_enabled: matches!(mode, Mode::ResultMask | Mode::Curtain)
                         || !overlay
                             && !projected
-                            && !matches!(mode, Mode::Fringe | Mode::WaterMask | Mode::Weather)
+                            && !matches!(
+                                mode,
+                                Mode::Fringe | Mode::WaterMask | Mode::Weather | Mode::Sparks
+                            )
                             && !framebuffer
                             && !rgb,
                     depth_compare: if mode == Mode::ResultText {

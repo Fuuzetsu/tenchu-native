@@ -809,7 +809,7 @@ mod enemy_tests;
 
 #[cfg(test)]
 #[path = "kurenai/coop_tests.rs"]
-mod coop_tests;
+pub(crate) mod coop_tests;
 
 #[cfg(test)]
 #[path = "kurenai/stealth_tests.rs"]

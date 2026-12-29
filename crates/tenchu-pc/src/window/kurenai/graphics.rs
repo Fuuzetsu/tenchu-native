@@ -20,6 +20,8 @@ mod filter_tests;
 mod geometry;
 #[path = "gpu.rs"]
 mod gpu;
+#[path = "impacts.rs"]
+mod impacts;
 #[cfg(test)]
 #[path = "lettering_tests.rs"]
 mod lettering_tests;
@@ -74,6 +76,7 @@ pub(super) struct Options {
     pub post: crate::settings::Post,
     pub weather: crate::settings::Weather,
     pub blood: crate::settings::Blood,
+    pub effects: crate::settings::Effects,
     pub textures: bool,
     pub samples: u32,
     pub filtering: u16,
@@ -106,6 +109,7 @@ impl Default for Options {
             post: Default::default(),
             weather: Default::default(),
             blood: Default::default(),
+            effects: Default::default(),
             textures: true,
             samples: 1,
             filtering: 0,
@@ -789,6 +793,7 @@ impl Graphics {
                 index,
                 (!replace, &self.options.blood),
             );
+            impacts::draw(&mut self.frame, world, view, aspect, &self.options.effects);
             if replace {
                 stage
                     .weather

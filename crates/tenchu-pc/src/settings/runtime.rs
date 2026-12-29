@@ -45,6 +45,7 @@ impl Runtime {
                 Page::EnemyBehavior,
                 Page::Bleeding,
                 Page::PersistentEffects,
+                Page::ContactEffects,
                 Page::Vibration,
             ]
         } else {
@@ -55,6 +56,12 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Kurenai {
             return match item {
+                Item::ContactSparks => {
+                    "Add a flash and moving sparks at weapon blocks, deflections and clashes. The original strike effects still play."
+                }
+                Item::SparkDensity => {
+                    "Adjust the number of extra sparks per impact from 0 to 300%. Zero leaves only the original PS2 effects."
+                }
                 Item::BloodPreset => {
                     "Apply the shared Original, Modern or Exaggerated blood preset. Kurenai uses hit spray, floor marks, death pools, amount and pool size. The original content option and combat rules still apply."
                 }
@@ -1016,6 +1023,7 @@ impl Runtime {
         #[cfg(not(target_arch = "wasm32"))]
         if self == Self::Kurenai {
             return match item {
+                ContactSparks | SparkDensity => None,
                 BloodPreset | BloodHit | BloodGround | BloodDeath | BloodAmount
                 | BloodDeathSize => None,
                 Weather | WeatherAmount | WeatherWind | WeatherHeading | WeatherQuality

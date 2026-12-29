@@ -155,6 +155,17 @@ impl Audio {
         world: &mut World,
         timer: &mut dyn FnMut() -> u16,
     ) -> Result<()> {
+        let pause = super::PauseState::sample(world);
+        self.world_tasks(assets, world, pause, timer)
+    }
+
+    pub fn world_tasks(
+        &mut self,
+        assets: &Assets<impl ReadAt>,
+        world: &mut World,
+        pause: super::PauseState,
+        timer: &mut dyn FnMut() -> u16,
+    ) -> Result<()> {
         let episode = world.stage.episode;
         self.music.episode = (episode < 18).then_some(episode);
         let (eye, view) = world.sound_view.take().unwrap_or_else(|| {
@@ -180,7 +191,6 @@ impl Audio {
             self.end_world();
             return Ok(());
         }
-        let paused = mission.game.paused;
         let items = &mission.items;
         let position = |id: usize| {
             if id == player.actor.id {
@@ -259,7 +269,7 @@ impl Audio {
             return Ok(());
         }
         self.spatial.items(&position);
-        if !paused {
+        if !pause.paused {
             let listener = Listener {
                 position: player.actor.position + Vec3::Y * player.actor.height,
                 view,

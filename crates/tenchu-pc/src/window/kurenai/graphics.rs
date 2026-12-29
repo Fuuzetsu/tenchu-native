@@ -829,6 +829,7 @@ pub(crate) fn render(
             ..Default::default()
         };
         let mut timer = || 7;
+        let pause = tenchu_kurenai::audio::PauseState::sample(&world);
         world.mission.game.music_busy = audio.music_busy();
         if coop {
             world.tick_coop(
@@ -839,9 +840,8 @@ pub(crate) fn render(
         } else {
             world.tick(&Default::default(), control, &mut timer)?;
         }
-        audio.world(&assets, &mut world, &mut timer)?;
-        let game = &world.mission.game;
-        audio.tick_with_flags(&assets, game.paused, game.flags)?;
+        audio.world_tasks(&assets, &mut world, pause, &mut timer)?;
+        audio.tick_after_tasks(&assets, pause, world.mission.game.paused)?;
     }
     let mut graphics = pollster::block_on(async {
         let adapter = wgpu::Instance::default()

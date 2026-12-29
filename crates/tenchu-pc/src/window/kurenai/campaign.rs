@@ -541,8 +541,8 @@ impl Campaign {
             )),
             Action::Cutscene(unlock) => {
                 let p = Playhouse::load(&self.assets, &self.save, unlock, held, self.random)?;
-                self.audio.music(Music::Stop);
-                self.audio.begin_world(&self.assets, &p.world)?;
+                // extraCutScene stopped the stream on acceptance. CUTMAN
+                // replaces only the cut bank, leaving the gallery player bank.
                 self.playhouse = Some(Box::new(p));
             }
         }
@@ -707,7 +707,6 @@ impl Campaign {
             if done {
                 self.random = p.world.mission.random;
                 self.audio.end_world();
-                self.audio.music(Music::Stop);
                 self.playhouse = None;
             }
             return self.audio.tick_with_flags(&self.assets, false, flags);
@@ -734,7 +733,7 @@ impl Campaign {
             }
         }
         let mut paused = false;
-        let mut flags = 0;
+        let mut pause = audio::PauseState::default();
         match &mut self.process {
             Process::Loading(job) => {
                 if let Some((loadout, world)) = job.poll()? {
@@ -791,6 +790,7 @@ impl Campaign {
                     pad: self.save.settings.controls(),
                     ..Default::default()
                 };
+                pause = audio::PauseState::sample(&run.world);
                 run.world.mission.game.music_busy = self.audio.music_busy();
                 if run.world.partner.is_some() {
                     run.world.tick_coop([port, second], [control; 2], timer)?;
@@ -802,10 +802,10 @@ impl Campaign {
                 } else if let Some(loading) = &mut run.loading {
                     loading.tick(true);
                 }
-                self.audio.world(&self.assets, &mut run.world, timer)?;
+                self.audio
+                    .world_tasks(&self.assets, &mut run.world, pause, timer)?;
                 let m = &run.world.mission;
                 m.actuate([port, second], self.save.settings.vibration);
-                flags = m.game.flags;
                 paused = m.game.paused;
                 if !matches!(m.game.screen, Screen::Leaving(_))
                     && let Some(round) = run.world.round.as_deref()
@@ -850,7 +850,7 @@ impl Campaign {
             }
         }
         self.load_art()?;
-        self.audio.tick_with_flags(&self.assets, paused, flags)
+        self.audio.tick_after_tasks(&self.assets, pause, paused)
     }
 
     pub fn draw(&self, graphics: &mut Graphics, target: &wgpu::Texture) -> Result<()> {
@@ -1054,11 +1054,22 @@ mod tests {
         assert!(!file.exists());
         let mut pads = [Port::default(), Port::default()];
         c.save.game.characters[1].selected_costume = 2;
+        // extraMain loaded Player(0) once. Entering an Ayame preview must
+        // not perform a gameplay bank switch or post another BGM stop.
+        c.audio
+            .event(&c.assets, audio::Event::Player(0), &mut c.random, &mut || 7)?;
+        let sound_state = |audio: &Audio| -> Result<Vec<u8>> {
+            let mut capture = crate::rewind::Recorder::default();
+            audio.capture(&mut capture)?;
+            capture.finish()?.bytes()
+        };
         for (id, stock, archive) in [(0, -1, 8), (0, 0, 7), (13, 0, 2), (39, 0, 2), (40, 0, 2)] {
             c.save.game.characters[0].stock[34] = stock;
             c.save.game.characters[1].stock[35] = stock;
             let save = c.save.clone();
+            let before = sound_state(&c.audio)?;
             c.action(Action::Cutscene(id), L2)?;
+            assert_eq!(sound_state(&c.audio)?, before);
             let w = &c.playhouse.as_ref().unwrap().world;
             assert_eq!(w.display.player_archive, archive);
             assert!(w.partner.is_none());
@@ -1074,6 +1085,7 @@ mod tests {
                 }
             }
             assert!(!c.playing_movie());
+            assert!(!c.audio.music_busy());
             assert_eq!(c.process.page(), page);
             assert_eq!(c.save, save);
             assert!(!file.exists());

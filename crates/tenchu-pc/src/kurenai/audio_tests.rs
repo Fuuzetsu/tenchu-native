@@ -353,6 +353,80 @@ fn kurenai_disc_audio_world_cutscene() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_room_load_leaves_playback_running_and_holds_new_tracks() {
+    use tenchu_assets::kurenai::player::Hero;
+    use tenchu_kurenai::{
+        audio::{Audio, Music, PauseState, Status},
+        items::Rack,
+        mission::Mission,
+        world::World,
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut world = World::load(
+        &assets,
+        Hero::Rin,
+        0,
+        Mission::new(0, 1),
+        0,
+        &Rack::from_save([-1; 100]),
+    )
+    .unwrap();
+    let mut audio = Audio::load(&assets).unwrap();
+    let mut uninterrupted = Audio::load(&assets).unwrap();
+    let mut start = Audio::load(&assets).unwrap();
+    for mixer in [&mut audio, &mut uninterrupted] {
+        mixer.music(Music::Loop(55));
+        for _ in 0..3 {
+            mixer.tick(&assets, false).unwrap();
+        }
+    }
+    start.music(Music::Loop(55));
+    world.mission.game.requests.clear();
+    for field in 0..12 {
+        let pause = PauseState::sample(&world);
+        // AgeDynLoadingCompCheck runs inside TaskSysMain. The flag changes
+        // during this field, after the pause input check but before BGM.
+        let loading = field < 8;
+        world.mission.game.paused = loading;
+        world.streaming.load_pause = loading;
+        world.mission.hit_events.clear();
+        if matches!(field, 0 | 8) {
+            let sound = world.player.actor.sound_event(1);
+            world.mission.hit_events.push(sound);
+        }
+        // Sound 1 has nonzero pitch variation on this disc. Its RNG
+        // request shows which fields actually dispatch the ProLogic task.
+        let mut draws = 0;
+        start
+            .world_tasks(&assets, &mut world, pause, &mut || {
+                draws += 1;
+                7
+            })
+            .unwrap();
+        assert_eq!(draws, usize::from(matches!(field, 0 | 9)));
+        let samples = audio.tick_after_tasks(&assets, pause, loading).unwrap();
+        assert!(
+            samples == uninterrupted.tick(&assets, false).unwrap(),
+            "field {field}"
+        );
+        assert_eq!(audio.music_status(), Status::Playing);
+        start.tick_after_tasks(&assets, pause, loading).unwrap();
+        if field >= 1 {
+            assert_eq!(
+                start.music_status(),
+                if loading {
+                    Status::Ready
+                } else {
+                    Status::Playing
+                }
+            );
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_spatial_task_pause_and_retired_source() {
     use tenchu_assets::kurenai::player::Hero;
     use tenchu_kurenai::{

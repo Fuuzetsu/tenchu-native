@@ -83,6 +83,25 @@ pub fn config_volume(setting: u8) -> u16 {
     (setting as i8 as u16).wrapping_mul(164).min(0x3fff)
 }
 
+/// main2 samples the pause switch before TaskSysMain. A stage request
+/// can change SYS_PAUSED later in the same field, before GameBGMCtrl.
+#[derive(Clone, Copy, Default)]
+pub struct PauseState {
+    paused: bool,
+    loading: bool,
+    flags: u32,
+}
+
+impl PauseState {
+    pub fn sample(world: &crate::world::World) -> Self {
+        Self {
+            paused: world.mission.game.paused,
+            loading: world.streaming.load_pause,
+            flags: world.mission.game.flags,
+        }
+    }
+}
+
 pub struct Audio {
     effects: effects::Effects,
     ambient: ambient::Ambient,
@@ -231,14 +250,33 @@ impl Audio {
         paused: bool,
         game_flags: u32,
     ) -> Result<[[i16; 2]; FRAMES]> {
+        self.tick_after_tasks(
+            assets,
+            PauseState {
+                paused,
+                loading: false,
+                flags: game_flags,
+            },
+            paused,
+        )
+    }
+
+    pub fn tick_after_tasks(
+        &mut self,
+        assets: &Assets<impl ReadAt>,
+        before: PauseState,
+        paused: bool,
+    ) -> Result<[[i16; 2]; FRAMES]> {
         self.refresh_library();
-        if paused != self.paused {
-            if game_flags & 0x10 == 0 {
-                self.music.pause(paused);
+        // Dynamic room loads directly toggle the task flag and never send
+        // SCP_PauseIn, SCP_PauseOut or the BGM pause and restart commands.
+        if !before.loading && before.paused != self.paused {
+            if before.flags & 0x10 == 0 {
+                self.music.pause(before.paused);
             }
             self.effects
-                .pause(if paused { 25 } else { 26 }, self.effects_max);
-            self.paused = paused;
+                .pause(if before.paused { 25 } else { 26 }, self.effects_max);
+            self.paused = before.paused;
         }
         if let Some(id) = self.pending_cue.take() {
             self.effects.pause(id, self.effects_max);

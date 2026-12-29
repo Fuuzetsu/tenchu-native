@@ -1,5 +1,28 @@
 # Source provenance
 
+## Kurenai room loading, pause audio and preview banks (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/system/frame.c,
+src/stage/dynamic_loading.c, src/task/dispatch.c, src/pause/selection.c,
+src/iop/{voice_commands,stream}.c and src/sound/{background_control,
+game_bgm}.c. The controller pause toggle sends the pause cue and
+conditionally pauses the current track before task dispatch. Room
+loading only sets the task flags. Sample the switch before dispatch
+for the spatial sound task and again after dispatch for the start of
+a newly opened track.
+
+src/menu/{extras_main,extras_cutscene}.c, src/cutscene/{select_control,
+select_display,museum_control,read_sound,read_stage_sound,system_commands}.c
+and src/sound/resource_load.c supply the Gallery switch order. Keep
+the Gallery player bank until CUTMAN loads the scene bank. The selector
+issues the stop at acceptance and starts its loop again after release.
+The playhouse host has no extra stop or gameplay sound initialization.
+
+JP state fixtures exercise both edges of the load switch with a playing
+track, a pending start and deferred pitch draws. Five Gallery entries
+check the bank and command state on entry and release. Optical and sound
+server transfer delays remain outside these checks.
+
 ## Kurenai model light slots (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/system/frame.c,

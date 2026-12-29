@@ -1,15 +1,20 @@
-//! Draw-time character deformation. This pass never advances the model clock.
+//! Character dynamics advance on game ticks. Drawing only reads model state.
+mod attachment;
+mod cloth;
+pub use attachment::Attachments;
+pub use cloth::Fabric;
 mod shapes;
 pub use shapes::Shape;
 
+use crate::random::Random;
 use crate::{
     cutscene::cast::{Placement, Prop},
     motion::{Model, orientation, product, transform},
 };
-use glam::{Mat4, Vec3, Vec4};
+use glam::{Mat4, Vec3};
 use tenchu_assets::kurenai::{
     motion::{BONES, Rig},
-    skin::{Attachment, Character, Geometry, Mesh, Point, Skin},
+    skin::{Character, Geometry, Mesh, Point, Skin},
 };
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -34,6 +39,28 @@ pub struct Material {
     pub primitive: u16,
 }
 
+impl Material {
+    fn new(texture: usize, flags: u32, primitive: u16, legacy: bool, lit: bool) -> Self {
+        Self {
+            texture: Some(texture),
+            alpha_test: if legacy {
+                2
+            } else if flags & 0x10000 != 0 {
+                128
+            } else if flags & 0x20000 != 0 {
+                8
+            } else {
+                192
+            },
+            blend: primitive & 0x40 != 0,
+            cull: legacy,
+            lit,
+            primitive,
+            flags,
+        }
+    }
+}
+
 type Matrices = [Mat4; BONES + 2];
 
 fn matrices(model: &Model, rig: &Rig) -> Matrices {
@@ -41,19 +68,6 @@ fn matrices(model: &Model, rig: &Rig) -> Matrices {
         let j = if i >= BONES { i - 17 } else { i };
         product(model.bone(i), Mat4::from_cols_array(&rig.bind[j]))
     })
-}
-
-fn attachment(model: &Model, rig: &Rig, data: &Attachment) -> Matrices {
-    let mut parent = model.bone(data.parent);
-    parent.x_axis *= model.scale;
-    parent.y_axis *= model.scale;
-    parent.z_axis *= model.scale;
-    let mut basis = Mat4::from_cols_array(&rig.bind[data.parent]);
-    basis.w_axis = Vec4::W;
-    let mut child = Model::new(&data.level.rig);
-    child.matrix = product(parent, basis);
-    child.finish_pose(false);
-    matrices(&child, &data.level.rig)
 }
 
 fn deform(p: &Point, bones: &[Mat4]) -> Vertex {
@@ -85,23 +99,13 @@ fn emit_mesh(
 ) {
     let mut vertices = [Vertex::default(); 72];
     for (index, batch) in mesh.iter().enumerate() {
-        let material = Material {
-            texture: Some(palette + batch.texture),
-            alpha_test: if bones.len() == 1 {
-                2
-            } else if flags & 0x10000 != 0 {
-                128
-            } else if flags & 0x20000 != 0 {
-                8
-            } else {
-                192
-            },
-            blend: batch.primitive & 0x40 != 0,
-            cull: bones.len() == 1,
-            lit: batch.colors.is_none(),
-            primitive: batch.primitive,
+        let material = Material::new(
+            palette + batch.texture,
             flags,
-        };
+            batch.primitive,
+            bones.len() == 1,
+            batch.colors.is_none(),
+        );
         if let Some((target, amount)) = blend {
             let mix = |a: [f32; 3], b: [f32; 3]| {
                 (Vec3::from(a) * (1. - amount) + Vec3::from(b) * amount).to_array()
@@ -203,13 +207,22 @@ pub fn visible(skin: &Skin, model: &Model, eye: Vec3, in_cutscene: bool) -> bool
 
 /// Advance a submitted model once on a running simulation tick. Calls to
 /// draw can then be repeated without consuming another animation frame.
-pub fn advance_shapes(skin: &Skin, model: &mut Model, eye: Vec3, focal_length: f32) {
+pub fn advance(
+    skin: &Skin,
+    model: &mut Model,
+    eye: Vec3,
+    focal_length: f32,
+    wind: Vec3,
+    random: &mut Random,
+    timer: &mut impl FnMut() -> u16,
+) {
     let Geometry::Character(character) = &skin.geometry else {
         return;
     };
-    if model.flags & 0x40000000 == 0 || model.render_flags & 0x3000 != 0 {
+    if model.render_flags & 0x3000 != 0 {
         return;
     }
+    let active = model.flags & 0x40000000 != 0;
     model.flags &= !0x40000000;
     if let Some(lod) = lod(character, model, eye, focal_length) {
         let passes = if model.render_flags & 0x18000 != 0 {
@@ -218,8 +231,12 @@ pub fn advance_shapes(skin: &Skin, model: &mut Model, eye: Vec3, focal_length: f
             1
         };
         for _ in 0..passes {
-            shapes::update(character, model, lod);
+            if active {
+                shapes::update(character, model, lod);
+            }
+            attachment::update(character, model, active, wind, random, timer);
         }
+        cloth::update(character, model, active, wind);
     }
 }
 
@@ -290,10 +307,17 @@ pub fn draw(
     if model.parts & 0x1000 != 0
         && let Some(base) = character.level(0)
     {
-        for data in character.attachments.iter().flatten() {
-            submit(&data.level.mesh, &attachment(model, &base.rig, data), None);
+        for (i, data) in character.attachments.iter().enumerate() {
+            if let Some(data) = data {
+                submit(
+                    &data.level.mesh,
+                    &model.attachments.matrices(model, &base.rig, i, data),
+                    None,
+                );
+            }
         }
     }
+    cloth::draw(character, model, palette, &mut emit);
 }
 
 /// Cutscene items can follow a character or stand at a fixed world position.
@@ -327,7 +351,7 @@ mod tests {
             weights: [2048, 1024],
         };
         let mut second = Mat4::from_rotation_z(std::f32::consts::PI);
-        second.w_axis = Vec4::new(8., 0., 0., 1.);
+        second.w_axis = glam::Vec4::new(8., 0., 0., 1.);
         let v = deform(&p, &[Mat4::IDENTITY, second]);
         assert_eq!(v.position.x, 4.);
         assert_eq!(v.w, 0.75);

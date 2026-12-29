@@ -1,4 +1,7 @@
-use super::{Assets, Geometry, Mesh, ShapeCommand, Skin, at, initial_parts, packets, textures};
+use super::{
+    Assets, Cloth, Geometry, Mesh, Parameters, ShapeCommand, Skin, at, initial_parts, packets,
+    textures,
+};
 use crate::{
     ReadAt, Result,
     kurenai::motion::{BONES, Rig},
@@ -10,6 +13,7 @@ pub struct Character {
     pub detail: [Option<Mesh>; 2],
     pub optional: [Option<Mesh>; 8],
     pub attachments: [Option<Attachment>; 4],
+    pub cloth: Option<Cloth>,
     pub shapes: [[[Option<Mesh>; 9]; 4]; 2],
     pub scripts: [Vec<Vec<ShapeCommand>>; 2],
 }
@@ -21,6 +25,7 @@ pub struct Level {
 
 pub struct Attachment {
     pub parent: usize,
+    pub parameters: Parameters,
     pub level: Level,
 }
 
@@ -114,6 +119,7 @@ impl<S: ReadAt> Assets<S> {
                 }
                 *item = Some(Attachment {
                     parent,
+                    parameters: self.attachment_parameters(slot, i)?,
                     level: level(row)?,
                 });
             }
@@ -123,6 +129,7 @@ impl<S: ReadAt> Assets<S> {
             detail,
             optional,
             attachments,
+            cloth: entry(9)?.map(|row| Cloth::parse(row, slots)).transpose()?,
             shapes: Default::default(),
             scripts: [self.shape_scripts(0x2b9660)?, self.shape_scripts(0x2b96a0)?],
         });

@@ -1,6 +1,7 @@
 //! Gameplay skeleton and KMTv playback. A motion frame is one game tick at speed 1.
 //! A packed key row spans two frames.
 use crate::math::wrap;
+pub(crate) use bind::inverse;
 use bones::{Bone, WORK, unpack};
 pub(crate) use bones::{orientation, product, transform};
 use glam::{Mat4, Vec2, Vec3};
@@ -8,7 +9,7 @@ use tenchu_assets::kurenai::motion::{BONES, Clip, Frame, Rig};
 use tenchu_assets::kurenai::sequence::Command;
 
 mod bind;
-mod bones;
+pub(crate) mod bones;
 
 const SLOW: [f32; 8] = [1.0, 0.4, 0.3, 0.2, 0.1, 0.03125, 0.015625, 0.0078125];
 const BIND: u32 = 0x80000000;
@@ -27,6 +28,8 @@ pub struct Model {
     pub scale: f32,
     pub parts: u32,
     pub shapes: [crate::skin::Shape; 4],
+    pub attachments: crate::skin::Attachments,
+    pub cloth: crate::skin::Fabric,
     pub palette: i8,
     pub lod: u8,
     pub flags: u32,
@@ -58,6 +61,8 @@ impl Model {
             scale: 1.0,
             parts: rig.parts,
             shapes: Default::default(),
+            attachments: Default::default(),
+            cloth: Default::default(),
             palette: 0,
             lod: 1,
             flags: 0x80000000,
@@ -80,6 +85,8 @@ impl Model {
         self.render_flags = 6;
         self.parts = rig.parts;
         self.shapes = Default::default();
+        self.attachments = Default::default();
+        self.cloth = Default::default();
         for (i, bone) in self.bones.iter_mut().enumerate() {
             let source = if i >= BONES { i - 17 } else { i };
             bone.parent = if i == 28 {
@@ -218,6 +225,10 @@ impl Model {
     }
 
     pub(crate) fn scene_motion(&mut self, clip: &Clip, position: Vec3, hold: bool) {
+        if self.parts & 0x1000 != 0 {
+            self.attachments.initialize();
+        }
+        self.cloth.initialize();
         self.flags = u32::from(hold);
         self.translation = position;
         self.angles = Vec3::ZERO;

@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai secondary skeletons and cloth (2026-12-29)
+
+Source tenchu-kurenai-decomp 8ba3a03 src/model/{skin_bind,skin_draw,
+attachment_type,attachment_parameters,attachment_lifecycle,
+attachment_initialize,attachment_matrices,attachment_physics,
+attachment_packet}.c, src/motion/{initialize,update_requests,
+select_offset}.c, src/math/{axis_rotation,interpolation,vu_vector}.c
+and src/cloth/{data,initialize,step,reset,packet,display}.c. Read the
+attachment coefficients from the executable and the KCLo strips from
+TgMD. Reuse motion hierarchy resolution, including the root translation
+quirk. Host ticks supply the wind and Timer 0 samples. Repeated drawing
+does not consume RNG. Camera clipping and submission order are decided
+by the caller.
+
 ## Kurenai expression and hand animation (2026-12-29)
 
 Port tenchu-kurenai-decomp 8ba3a03 src/shape/{resources,control,

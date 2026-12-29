@@ -2,10 +2,10 @@ use glam::{Mat4, Vec3, Vec4};
 use std::f32::consts::PI;
 use tenchu_assets::kurenai::motion::{BONES, Frame, Rig};
 
-pub(super) const WORK: usize = BONES + 2;
+pub(crate) const WORK: usize = BONES + 2;
 
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Bone {
+pub(crate) struct Bone {
     pub parent: Option<usize>,
     pub start: Vec3,
     pub end: Vec3,
@@ -73,7 +73,7 @@ impl Bone {
     }
 }
 
-pub(super) fn initialize(rig: &Rig) -> [Bone; WORK] {
+pub(crate) fn initialize(rig: &Rig) -> [Bone; WORK] {
     std::array::from_fn(|i| {
         let j = if i >= BONES { i - 17 } else { i };
         let p = Vec3::from(rig.translations[j]);
@@ -169,7 +169,7 @@ pub(crate) fn orientation(angles: Vec3, origin: Vec3) -> Mat4 {
     matrix
 }
 
-pub(super) fn update(bones: &mut [Bone; WORK], matrix: Mat4, scale: f32, parts: u32) -> [Vec3; 2] {
+pub(crate) fn update(bones: &mut [Bone; WORK], matrix: Mat4, scale: f32, parts: u32) -> [Vec3; 2] {
     let mut root = matrix;
     root.x_axis *= scale;
     root.y_axis *= scale;

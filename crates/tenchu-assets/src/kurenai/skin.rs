@@ -3,6 +3,7 @@ use super::Assets;
 use crate::{Result, pixels::Image, slice};
 
 mod character;
+mod dynamics;
 mod legacy;
 mod packets;
 pub mod placements;
@@ -10,6 +11,7 @@ mod shapes;
 mod textures;
 
 pub use character::{Attachment, Character, Level};
+pub use dynamics::{Cloth, Parameters, Strip};
 pub use shapes::ShapeCommand;
 
 pub struct Skin {

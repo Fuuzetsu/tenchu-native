@@ -1,0 +1,195 @@
+use super::{Material, Model, Vertex};
+use crate::{
+    math::normalized,
+    motion::{product, transform},
+};
+use glam::{Mat4, Vec3};
+use tenchu_assets::kurenai::{
+    motion::Rig,
+    skin::{Character, Cloth, Strip},
+};
+
+const STEP: f32 = 1. / 7.;
+
+#[derive(Debug, Default)]
+pub struct Fabric {
+    panels: Vec<[Line; 2]>,
+    reset: bool,
+}
+
+#[derive(Debug)]
+struct Line {
+    positions: [Vec3; 8],
+    velocities: [Vec3; 8],
+    length: f32,
+}
+
+fn matrix(model: &Model, rig: &Rig, strip: &Strip) -> Mat4 {
+    product(
+        model.bone(strip.bone),
+        Mat4::from_cols_array(&rig.bind[strip.bone]),
+    )
+}
+
+fn point(matrix: Mat4, p: [f32; 3]) -> Vec3 {
+    transform(matrix, Vec3::from(p).extend(1.)).truncate()
+}
+
+fn interpolate(start: Vec3, end: Vec3) -> [Vec3; 8] {
+    let mut weight = 0f32;
+    std::array::from_fn(|_| {
+        let value = if weight >= 1. {
+            end
+        } else {
+            start * (1. - weight) + end * weight
+        };
+        weight += STEP;
+        value
+    })
+}
+
+impl Line {
+    fn new(strip: &Strip, matrix: Mat4) -> Self {
+        let start = point(matrix, strip.start);
+        let end = point(matrix, strip.end);
+        Self {
+            positions: interpolate(start, end),
+            velocities: [Vec3::ZERO; 8],
+            length: STEP * start.distance(end),
+        }
+    }
+
+    fn step(&mut self, strip: &Strip, matrix: Mat4, wind: Vec3, floor: Option<f32>) {
+        let offset = (Vec3::from(strip.end) - Vec3::from(strip.start)) * STEP;
+        let step = transform(matrix, offset.extend(1.)).truncate() - matrix.w_axis.truncate();
+        let old = self.positions;
+        self.positions[0] = point(matrix, strip.start);
+        self.velocities[0] = self.positions[0] - old[0];
+        self.length = STEP * self.positions[0].distance(point(matrix, strip.end));
+        let mut weight = 0.25;
+        for (i, &previous) in old.iter().enumerate().skip(1) {
+            let mut p = previous;
+            if let Some(limit) = floor
+                && p.y >= limit
+            {
+                p.y = limit;
+            } else {
+                p += self.velocities[i] * (1.25 - weight);
+                let tension = 1. - strip.tension;
+                p += step * ((1. - weight) * (tension * tension));
+                p += wind * (0.5 + weight * strip.wind);
+                p.y += 4. * strip.gravity;
+            }
+            let origin = self.positions[i - 1];
+            self.positions[i] = origin + normalized(p - origin) * self.length;
+            self.velocities[i] = self.positions[i] - previous;
+            weight += 0.25;
+        }
+    }
+}
+
+impl Fabric {
+    pub(crate) fn initialize(&mut self) {
+        self.reset = true;
+    }
+
+    fn new(cloth: &Cloth, model: &Model, rig: &Rig) -> Self {
+        let panels = cloth
+            .panels
+            .iter()
+            .map(|pair| pair.each_ref().map(|s| Line::new(s, matrix(model, rig, s))))
+            .collect();
+        Self {
+            panels,
+            reset: false,
+        }
+    }
+}
+
+pub(super) fn update(character: &Character, model: &mut Model, active: bool, wind: Vec3) {
+    let (Some(cloth), Some(level)) = (&character.cloth, character.level(0)) else {
+        return;
+    };
+    let mut fabric = std::mem::take(&mut model.cloth);
+    let reset = fabric.reset;
+    if fabric.panels.len() != cloth.panels.len() {
+        fabric = Fabric::new(cloth, model, &level.rig);
+    }
+    let floor = (model.render_flags & 0x80000 != 0).then_some(model.translation.y - 0.2);
+    for (lines, pair) in fabric.panels.iter_mut().zip(&cloth.panels) {
+        for (line, strip) in lines.iter_mut().zip(pair) {
+            let matrix = matrix(model, &level.rig, strip);
+            if reset {
+                let start = point(matrix, strip.start);
+                let end = start + Vec3::Y * (line.length / STEP);
+                line.positions = interpolate(start, end);
+                line.velocities.fill(Vec3::ZERO);
+            }
+            if active {
+                line.step(strip, matrix, wind, floor);
+            }
+        }
+    }
+    fabric.reset = false;
+    model.cloth = fabric;
+}
+
+fn normal(a: Vec3, b: Vec3, c: Vec3) -> Vec3 {
+    normalized((b - a).cross(c - a))
+}
+
+pub(super) fn draw(
+    character: &Character,
+    model: &Model,
+    palette: usize,
+    emit: &mut impl FnMut(Material, [Vertex; 3]),
+) {
+    let (Some(cloth), Some(level)) = (&character.cloth, character.level(0)) else {
+        return;
+    };
+    let initial;
+    let fabric = if model.cloth.panels.len() == cloth.panels.len() {
+        &model.cloth
+    } else {
+        initial = Fabric::new(cloth, model, &level.rig);
+        &initial
+    };
+    let material = Material::new(
+        palette + cloth.texture,
+        model.render_flags,
+        0x25c,
+        false,
+        true,
+    );
+    for (lines, pair) in fabric.panels.iter().zip(&cloth.panels).rev() {
+        let l = &lines[0].positions;
+        let r = &lines[1].positions;
+        let mut vertices = [Vertex::default(); 16];
+        for i in 0..8 {
+            let normals = if i == 7 {
+                [normal(r[i], l[i], l[i - 1]), normal(r[i - 1], r[i], l[i])]
+            } else {
+                [normal(l[i + 1], l[i], r[i]), normal(l[i], r[i], r[i + 1])]
+            };
+            for side in 0..2 {
+                vertices[i * 2 + side] = Vertex {
+                    position: lines[side].positions[i],
+                    normal: normals[side],
+                    color: [1.; 4],
+                    uv: pair[side].uv[i].map(|v| f32::from(v) / 4096.),
+                    w: 1.,
+                };
+            }
+        }
+        for i in 2..16 {
+            emit(
+                material,
+                [
+                    vertices[i - 2 + (i & 1)],
+                    vertices[i - 1 - (i & 1)],
+                    vertices[i],
+                ],
+            );
+        }
+    }
+}

@@ -260,14 +260,30 @@ fn kurenai_disc_shape_clock_and_mixing() {
     };
     let advance = |actor: &mut Model| {
         actor.flags |= 0x40000000;
-        tenchu_kurenai::skin::advance_shapes(&skin, actor, Vec3::ZERO, 450.);
+        tenchu_kurenai::skin::advance(
+            &skin,
+            actor,
+            Vec3::ZERO,
+            450.,
+            Vec3::ZERO,
+            &mut Default::default(),
+            &mut || 0,
+        );
     };
     let initial = positions(&actor);
     actor.shapes[0].animate(0, true);
     advance(&mut actor);
     let half = positions(&actor);
     assert_eq!(actor.shapes[0].blend, 0.5);
-    tenchu_kurenai::skin::advance_shapes(&skin, &mut actor, Vec3::ZERO, 450.);
+    tenchu_kurenai::skin::advance(
+        &skin,
+        &mut actor,
+        Vec3::ZERO,
+        450.,
+        Vec3::ZERO,
+        &mut Default::default(),
+        &mut || 0,
+    );
     assert_eq!(positions(&actor), half);
     advance(&mut actor);
     let target = positions(&actor);
@@ -282,4 +298,83 @@ fn kurenai_disc_shape_clock_and_mixing() {
     assert_eq!(positions(&actor), initial);
     advance(&mut actor);
     assert_eq!(positions(&actor), target);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_attachment_and_cloth() {
+    use tenchu_kurenai::{random::Random, skin::advance};
+    let assets = assets();
+    let mut panels = 0;
+    let mut draws = 0;
+    let mut random = Random::default();
+    for i in 0..65 {
+        let skin = assets.skin(i).unwrap().unwrap();
+        let Geometry::Character(c) = &skin.geometry else {
+            panic!()
+        };
+        let attachments = c.attachments.iter().flatten().count();
+        if attachments == 0 {
+            continue;
+        }
+        if let Some(cloth) = &c.cloth {
+            panels += cloth.panels.len();
+        }
+        let mut model = Model::new(&c.level(0).unwrap().rig);
+        model.finish_pose(true);
+        let mut consume = 0;
+        let sample = |m: &Model| {
+            let mut positions = Vec::new();
+            draw(&skin, m, Vec3::ZERO, 450., |material, t| {
+                check(&skin, material, t);
+                positions.extend(t.map(|v| v.position));
+            });
+            positions
+        };
+        let initial = sample(&model);
+        let wind = Vec3::new(0.25, 0., -0.5);
+        for frame in 0..5 {
+            if frame == 2 {
+                model.set_position(Vec3::X * 20.);
+                model.finish_pose(true);
+            }
+            model.flags |= 0x40000000;
+            advance(
+                &skin,
+                &mut model,
+                Vec3::ZERO,
+                450.,
+                wind,
+                &mut random,
+                &mut || {
+                    consume += 1;
+                    0x1234
+                },
+            );
+            assert_eq!(consume, frame * attachments);
+            let positions = sample(&model);
+            assert_eq!(positions.len(), initial.len());
+            if frame == 2 {
+                let mut moved = false;
+                for (initial, current) in initial.iter().zip(&positions) {
+                    moved |= (initial.x + 20. - current.x).abs() > 0.01;
+                }
+                if i == 0 {
+                    assert!(moved);
+                }
+            }
+            advance(
+                &skin,
+                &mut model,
+                Vec3::ZERO,
+                450.,
+                wind,
+                &mut random,
+                &mut || unreachable!(),
+            );
+            assert_eq!(positions, sample(&model));
+        }
+        draws += consume;
+    }
+    assert_eq!((draws, panels), (116, 28));
 }

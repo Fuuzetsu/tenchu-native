@@ -755,7 +755,7 @@ impl Player {
         if control.port == 0 {
             mission.primary_pressed = port.analog.pressed;
             mission.items.eye = control.view.eye;
-            mission.items.aim = control.view.target - control.view.eye;
+            mission.items.camera_target = control.view.target;
         }
         self.actor.control_type = control.port;
         self.model.lod = 1;

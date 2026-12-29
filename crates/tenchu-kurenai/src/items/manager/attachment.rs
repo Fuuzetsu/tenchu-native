@@ -146,6 +146,7 @@ impl Item {
         }
         let c = &ctx.owner.actor;
         self.speed = if c.status & 0x40 != 0 { 36. } else { 24. };
+        self.aim_point = ctx.launch_target();
         self.direction = if let Some(target) = self.aim_point {
             normalized(target - self.body.position)
         } else {

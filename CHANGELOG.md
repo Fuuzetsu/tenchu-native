@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai checks the camera at launch for aimed projectiles, including
+  shots fired while crawling. Each co-op camera is tracked separately.
+  Development savestates and rewind clips now require `kurenai-jp-19`.
+  Regular campaign saves remain compatible.
+
 - In Kurenai co-op the second boss now sidesteps an incoming bowgun
   volley based on the hero it threatens, even if the bosses switch targets.
 
@@ -69,8 +74,7 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 - Kurenai co-op keeps water and animated textures moving in both
   rooms when the heroes separate. Interrupting a revolving wall with
-  a scene or an F1 move releases its rider. Development states and
-  rewind clips now require `kurenai-jp-18`. Campaign saves still load.
+  a scene or an F1 move releases its rider.
 
 - In Kurenai co-op, animals and stage hazards react to either hero.
   Two players can no longer claim the same guard during a grab or

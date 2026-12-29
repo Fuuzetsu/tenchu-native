@@ -3,6 +3,8 @@ use super::Assets;
 mod cloth;
 #[path = "checkpoint_tests/disguise.rs"]
 mod disguise;
+#[path = "checkpoint_tests/item_launch.rs"]
+mod item_launch;
 #[path = "checkpoint_tests/music.rs"]
 mod music;
 #[path = "checkpoint_tests/weapons.rs"]

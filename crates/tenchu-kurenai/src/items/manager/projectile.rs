@@ -9,6 +9,24 @@ use crate::{
 };
 use std::f32::consts::{FRAC_PI_4, FRAC_PI_6, PI, TAU};
 
+impl Update<'_> {
+    // Mode 3 copies the eye during NinguInit, then reads the camera again
+    // when the movement procedure starts on the following field.
+    pub(super) fn launch_target(&self) -> Option<Vec3> {
+        if self.owner.actor.control_type != 0
+            || !matches!(self.owner.camera_action, 0x22 | 0x25 | 0x26)
+        {
+            return None;
+        }
+        let view = View {
+            eye: self.eye,
+            target: self.camera_target,
+            ..Default::default()
+        };
+        Some(sight_target(self.stage, view, 1000.))
+    }
+}
+
 pub(crate) fn sight_target(stage: &Stage, view: View, distance: f32) -> Vec3 {
     sight_hit(stage, view, distance).0
 }
@@ -149,6 +167,7 @@ impl Item {
         };
         o.attack_filter |= 2;
         let p = self.body.position;
+        self.aim_point = ctx.launch_target();
         let (target, dir) = if let Some(target) = self.aim_point {
             (target, normalized(target - p))
         } else {

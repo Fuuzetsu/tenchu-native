@@ -49,7 +49,7 @@ impl Item {
             let point = ctx.combat.poses[&target].bones[bone].w_axis.truncate();
             Self::arrow_arc(ctx, dir, (point - self.body.position).length())
         } else if ctx.owner.camera_action == 0x25 {
-            let direction = normalized(ctx.aim) * 1000.;
+            let direction = normalized(ctx.camera_target - ctx.eye) * 1000.;
             Self::arrow_arc(ctx, normalized(direction), direction.length())
         } else {
             let (s, c) = sin_cos(yaw);

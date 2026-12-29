@@ -43,7 +43,7 @@ pub struct Partner {
     pub selection: Selection,
     pub visible: bool,
     pub(crate) eye: Vec3,
-    pub(crate) aim: Vec3,
+    pub(crate) camera_target: Vec3,
     camera_flags: u32,
     primary_pressed: u16,
     stealth_effects: u32,
@@ -64,7 +64,7 @@ pub(crate) struct PartnerSnapshot {
     pub(crate) selection: Selection,
     visible: bool,
     eye: Vec3,
-    aim: Vec3,
+    camera_target: Vec3,
     camera_flags: u32,
     primary_pressed: u16,
     stealth_effects: u32,
@@ -89,7 +89,7 @@ impl Partner {
         self.selection = state.selection;
         self.visible = state.visible;
         self.eye = state.eye;
-        self.aim = state.aim;
+        self.camera_target = state.camera_target;
         self.camera_flags = state.camera_flags;
         self.primary_pressed = state.primary_pressed;
         self.stealth_effects = state.stealth_effects;
@@ -240,7 +240,7 @@ impl World {
             stealth_effects: 0,
             shuriken_facing_y: 0.,
             eye: Vec3::ZERO,
-            aim: Vec3::ZERO,
+            camera_target: Vec3::ZERO,
         });
         partner.selected(&mut self.mission, |p, m| {
             m.equip_loadout(&p.data.items, &mut p.player.actor, costume)
@@ -316,7 +316,7 @@ impl Partner {
         swap(&mut self.camera_flags, &mut m.camera_flags);
         swap(&mut self.primary_pressed, &mut m.primary_pressed);
         swap(&mut self.eye, &mut m.items.eye);
-        swap(&mut self.aim, &mut m.items.aim);
+        swap(&mut self.camera_target, &mut m.items.camera_target);
         swap(&mut self.shuriken_facing_y, &mut m.shuriken_facing_y);
     }
 

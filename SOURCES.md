@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai camera sampling for projectile launches (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{item_use_aimed_throw,item_use_blowgun,item_use_fire_arrow}.c`
+and `src/item/{initialize,target_move,target_limit,direction,shuriken_flight,
+blowgun_flight,arrow_flight,cannon,bamboo_gun,decoy_bell,haze_guruma_move}.c`.
+Mode 3 copies the eye when NinguInit completes. Shuriken, darts, cannon
+shots and adhesive throws query the owner's active sight mode as the
+movement callback starts. For a crawl shot this is one field after
+initialization. Both player records retain their exact camera targets so
+the grid walk can start from the focus point, including after a restore.
+
 ## Kurenai co-op bowgun warnings (2026-12-30)
 
 In tenchu-kurenai-decomp 8ba3a03 src/item/bowgun.c sends message 6 at

@@ -1,4 +1,4 @@
-use super::{Control, Mission, Player, Resources, Stage};
+use super::{Control, Mission, Player, Resources};
 use crate::{
     input::{R1, SQUARE, TRIANGLE},
     math::between,
@@ -12,20 +12,14 @@ impl Player {
         self.aim_turn(between(delta.x, delta.z, 0.));
     }
 
-    fn sight_item_start(&mut self, data: &Resources, m: &mut Mission, code: i16) -> Result<usize> {
+    fn sight_item_start(&mut self, data: &Resources, m: &mut Mission, code: i16) -> Result<()> {
         let id = m.items.held(&self.actor, &data.items, code, 7)?;
         m.items.item_mut(id).unwrap().mode = self.item.side;
         self.item.held = Some(id);
-        Ok(id)
+        Ok(())
     }
 
-    fn crawl_sight(
-        &mut self,
-        data: &Resources,
-        stage: &Stage,
-        view: View,
-        m: &mut Mission,
-    ) -> Result<()> {
+    fn crawl_sight(&mut self, data: &Resources, view: View, m: &mut Mission) -> Result<()> {
         let blowgun = self.item.code == 0x2716;
         let fire = self.item.code == 0x274d;
         let held = self.input.buttons.held & TRIANGLE != 0;
@@ -71,10 +65,7 @@ impl Player {
                     } else {
                         self.item.code
                     };
-                    let id = self.sight_item_start(data, m, code)?;
-                    let item = m.items.item_mut(id).unwrap();
-                    item.body.position = view.eye;
-                    item.aim_point = Some(crate::items::sight_target(stage, view, 1000.));
+                    self.sight_item_start(data, m, code)?;
                     self.wall.camera = self.model.angles.y;
                     self.sight_turn(view);
                     self.item.frames = 0;
@@ -104,7 +95,6 @@ impl Player {
     pub(super) fn sight_item(
         &mut self,
         data: &Resources,
-        stage: &Stage,
         control: Control,
         m: &mut Mission,
     ) -> Result<()> {
@@ -129,7 +119,7 @@ impl Player {
         if matches!(self.item.code, 0x2713 | 0x2716 | 0x272f | 0x274d)
             && self.actor.action_flags & 0x40000 != 0
         {
-            return self.crawl_sight(data, stage, control.view, m);
+            return self.crawl_sight(data, control.view, m);
         }
         let held = self.input.buttons.held & TRIANGLE != 0;
         match step {
@@ -227,14 +217,6 @@ impl Player {
                             .push(self.actor.sound_event(if tube { 0x32 } else { 0x35 }));
                     }
                     item.release(&self.model);
-                    if !bow
-                        && !fire
-                        && self.actor.control_type == 0
-                        && matches!(self.camera_action, 0x22 | 0x25 | 0x26)
-                    {
-                        item.aim_point =
-                            Some(crate::items::sight_target(stage, control.view, 1000.));
-                    }
                     self.actor.step = 5;
                 }
                 if self.motion_end() {

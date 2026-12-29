@@ -15,12 +15,13 @@ impl Item {
             o.strike.flags = 0x4020012;
             self.body.position = ctx.owner.model.bone_position(self.attached_bone);
             self.direction = if owner.control_type == 0 && ctx.owner.camera_action == 0x25 {
-                normalized(ctx.aim)
+                normalized(ctx.camera_target - ctx.eye)
             } else {
                 let (s, c) = sin_cos(ctx.owner.model.rotation.y);
                 Vec3::new(-s, 0., -c)
             };
         } else {
+            self.aim_point = ctx.launch_target();
             let direction = if let Some(target) = self.aim_point {
                 normalized(target - self.body.position)
             } else if let Some((_, direction)) = self.enemy_direction(ctx) {

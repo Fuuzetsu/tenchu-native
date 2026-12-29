@@ -10,7 +10,7 @@ use tenchu_assets::Result;
 
 fn projected_aim(m: &Mission, body: Vec3) -> Vec3 {
     let eye = m.items.eye;
-    normalized(m.items.aim) * (body - eye).length() + eye
+    normalized(m.items.camera_target - eye) * (body - eye).length() + eye
 }
 
 impl crate::character::Character {

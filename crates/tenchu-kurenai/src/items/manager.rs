@@ -64,7 +64,7 @@ pub struct Manager {
     pub(crate) mask_active: bool,
     pub items: Vec<Item>,
     pub eye: Vec3,
-    pub(crate) aim: Vec3,
+    pub(crate) camera_target: Vec3,
     arrow_count: u8,
     clear_arrow: bool,
     rice: lures::Rice,
@@ -91,7 +91,7 @@ impl Default for Manager {
             hive_active: false,
             mask_active: false,
             eye: Vec3::ZERO,
-            aim: Vec3::ZERO,
+            camera_target: Vec3::ZERO,
             arrow_count: 0,
             clear_arrow: false,
             rice: Default::default(),
@@ -316,7 +316,7 @@ struct Update<'a> {
     primary: (Vec3, f32),
     bs04_alive: bool,
     eye: Vec3,
-    aim: Vec3,
+    camera_target: Vec3,
     clear_arrow: &'a mut bool,
     cutscene: bool,
     model_loading: bool,
@@ -811,16 +811,28 @@ impl Mission {
                     .as_deref()
                     .is_some_and(crate::enemy::Roster::bs04_alive);
             let id = manager.items[i].owner;
-            let (owner, selection, eye, aim, data) = if let Some(p) = partner
+            let (owner, selection, eye, camera_target, data) = if let Some(p) = partner
                 .as_deref_mut()
                 .filter(|p| id == Some(p.player.actor.id))
             {
-                (&mut p.player, &mut p.selection, p.eye, p.aim, &p.data)
+                (
+                    &mut p.player,
+                    &mut p.selection,
+                    p.eye,
+                    p.camera_target,
+                    &p.data,
+                )
             } else {
                 let owner = id
                     .and_then(|id| roster.as_deref_mut()?.by_id_mut(id))
                     .map_or(&mut *player, |e| &mut e.unit);
-                (owner, &mut self.selection, manager.eye, manager.aim, data)
+                (
+                    owner,
+                    &mut self.selection,
+                    manager.eye,
+                    manager.camera_target,
+                    data,
+                )
             };
             let state = manager.items[i].state;
             if matches!(state, State::Spread | State::Caltrops) {
@@ -864,7 +876,11 @@ impl Mission {
                         spear::CODE => State::Spear(Default::default()),
                         0x2735 => State::Dummy,
                         0x2779 => State::Snorkel,
-                        _ if matches!(item.mode, 3 | 11 | 15) => State::Release,
+                        _ if item.mode == 3 => {
+                            item.body.position = eye;
+                            State::Release
+                        }
+                        _ if matches!(item.mode, 11 | 15) => State::Release,
                         _ => State::Held,
                     };
                     item.alpha = 128.0;
@@ -938,7 +954,7 @@ impl Mission {
                     stage,
                     total_count: self.total_count,
                     eye,
-                    aim,
+                    camera_target,
                     clear_arrow: &mut manager.clear_arrow,
                     cutscene: self.game.cutscene_status & 1 != 0,
                     fireworks_frames: &mut manager.fireworks_frames,

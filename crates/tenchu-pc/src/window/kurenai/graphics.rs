@@ -35,6 +35,7 @@ pub(super) struct Options {
     pub exposure: f32,
     pub textures: bool,
     pub shading: bool,
+    pub shadows: bool,
     pub camera: Option<tenchu_kurenai::player::View>,
     pub focal: f32,
 }
@@ -48,6 +49,7 @@ impl Default for Options {
             exposure: 1.,
             textures: true,
             shading: true,
+            shadows: true,
             camera: None,
             focal: 0.,
         }
@@ -413,10 +415,12 @@ impl Graphics {
                 assets,
                 world,
                 &mut self.frame,
-                view,
-                player.into(),
+                (view, player.into()),
+                self.options.shadows,
             )?;
-            stage.actors.shadows.upload(&self.gpu);
+            if self.options.shadows {
+                stage.actors.shadows.upload(&self.gpu);
+            }
         }
         let effects = self.frame.batches.len();
         if !game.hidden {
@@ -484,7 +488,7 @@ impl Graphics {
                 rect: viewport(target, index, count),
                 clear: index == 0,
             },
-            (!game.hidden).then_some(&stage.actors.shadows),
+            (!game.hidden && self.options.shadows).then_some(&stage.actors.shadows),
             |gpu, pass| {
                 let mut visible = visible.peekable();
                 if !game.hidden {
@@ -609,14 +613,15 @@ mod tests {
         });
         graphics.options.focal = 450.;
         let target = graphics.gpu.capture_target([320, 240]);
-        let mut draw = |world: &World| {
+        let mut draw = |world: &World, enabled| {
+            graphics.options.shadows = enabled;
             graphics.draw(&assets, world, &target).unwrap();
             crate::capture::read_pixels(&graphics.gpu.device, &graphics.gpu.queue, &target).unwrap()
         };
         world.player.model.render_flags &= !0x80;
-        let shadow = draw(&world);
+        let shadow = draw(&world, true);
         world.player.model.render_flags |= 0x80;
-        let plain = draw(&world);
+        let plain = draw(&world, true);
         // The accumulated shadow uses TEXA=48, blending black at 48/128.
         let count = plain
             .chunks_exact(4)
@@ -627,7 +632,8 @@ mod tests {
             .count();
         assert!(count > 300, "{count} shaded pixels at {pos:?}");
         world.player.model.render_flags &= !0x80;
-        assert_eq!(draw(&world), shadow);
+        assert_eq!(draw(&world, false), plain);
+        assert_eq!(draw(&world, true), shadow);
     }
 
     #[test]

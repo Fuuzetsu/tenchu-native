@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now projects character shadows onto the scene. F1 → Graphics
+  can turn them off. F8 restores the original shadows.
+
 - Kurenai's gallery now replays unlocked in-engine scenes with their
   original camera, cast and stage. Hold L2 to preview armor once acquired.
   Rin's alternate outfits now use the correct models in co-op.

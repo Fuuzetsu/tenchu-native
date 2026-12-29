@@ -33,7 +33,7 @@ pub(super) struct Actors {
 }
 
 struct Drawing<'a, S> {
-    shadows: skin::shadow::Requests,
+    shadows: Option<skin::shadow::Requests>,
     actors: &'a mut Actors,
     gpu: &'a mut Gpu,
     assets: &'a Assets<S>,
@@ -126,13 +126,15 @@ impl<S: ReadAt> Drawing<'_, S> {
         if !skin::visible(skin, model, self.view.eye, track.is_some()) {
             return Ok(());
         }
-        self.shadows.draw(
-            skin,
-            model,
-            self.view,
-            self.world.mission.game.cutscene_status & 1 != 0,
-            |operation, triangle| self.actors.shadows.shadow(operation, triangle),
-        );
+        if let Some(shadows) = &mut self.shadows {
+            shadows.draw(
+                skin,
+                model,
+                self.view,
+                self.world.mission.game.cutscene_status & 1 != 0,
+                |operation, triangle| self.actors.shadows.shadow(operation, triangle),
+            );
+        }
         let base = *self
             .actors
             .characters
@@ -175,14 +177,14 @@ impl Actors {
         assets: &Assets<impl ReadAt>,
         world: &World,
         mesh: &mut Mesh,
-        view: Projection,
-        viewer: Vec3,
+        (view, viewer): (Projection, Vec3),
+        shadows: bool,
     ) -> Result<()> {
         let environment = &world.display.environment;
         let lights = &world.display.lights;
         self.shadows.clear();
         let mut drawing = Drawing {
-            shadows: skin::shadow::Requests::default(),
+            shadows: shadows.then(skin::shadow::Requests::default),
             actors: self,
             gpu,
             assets,

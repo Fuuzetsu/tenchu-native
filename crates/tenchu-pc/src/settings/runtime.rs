@@ -41,7 +41,7 @@ impl Runtime {
                     "Hide the letterbox bars on in-engine Kurenai story scenes."
                 }
                 Item::Preset => {
-                    "Select a shared visual preset. Kurenai applies fog, textures, exposure, shading and cinematic bars."
+                    "Select a shared visual preset. Kurenai applies fog, textures, exposure, shading, character shadows and cinematic bars."
                 }
                 _ => fallback,
             };
@@ -677,7 +677,8 @@ impl Runtime {
                 | Vibration | VibrationIntensity | Pause | Step | Speed | CutsceneSpeed
                 | Screenshot | PhotoMode | FreeCamera | FlightSpeed | Fov | FocusPlayer
                 | FocusActor | Actor | Overhead | SaveCamera | RestoreCamera | Preset | Retro
-                | HideCinematicBars | Fog | FogDistance | Textures | Exposure | Shading => None,
+                | HideCinematicBars | Fog | FogDistance | Textures | Exposure | Shading
+                | Shadows => None,
                 _ => Some("This setting is unavailable in Kurenai."),
             };
         }

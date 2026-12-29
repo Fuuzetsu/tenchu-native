@@ -3229,6 +3229,14 @@ pub fn rows_for(
             "16:9 shows more of the world on each side. Keeps the HUD in proportion. Title screens, movies and F8 retro view stay at 4:3.",
         ));
     }
+    if runtime == super::runtime::Runtime::Kurenai && page == Page::Graphics {
+        entries.push((
+            Item::Shadows,
+            "Character shadows",
+            on(s.graphics.lighting.shadows),
+            "Project the original Kurenai character shadows onto the scene.",
+        ));
+    }
     if xbox && page == Page::Simulation {
         entries.push((
             Item::RfdUnlockMultiplayer,

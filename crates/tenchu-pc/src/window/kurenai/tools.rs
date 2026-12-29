@@ -540,6 +540,7 @@ impl Session {
             exposure: f32::from(g.exposure) / 100.,
             textures: g.textures,
             shading: g.shading,
+            shadows: g.lighting.shadows,
             camera: camera.map(|c| View {
                 eye: c.position,
                 target: c.position + c.forward() * 100.,

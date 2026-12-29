@@ -653,6 +653,26 @@ fn kurenai_disc_counter_and_deflection() {
             !m.hit_events
                 .contains(&HitEvent::Item(11, ItemResponse::Destroy))
         );
+        // Both boss deflections transfer ownership without a normal damage response.
+        for (strike, extra) in [(3, 0), (4, 0x4000000000000)] {
+            c.action_flags = 0x400000000000 | extra;
+            m.hit_events.clear();
+            m.combat.targets[0].strike.id = strike;
+            m.combat.targets[0].owner = Some(0x101);
+            assert!(!m.damage_hit(
+                c,
+                &mut player.model,
+                stage,
+                0,
+                &data.rates,
+                &mut || panic!()
+            ));
+            assert_eq!(m.combat.targets[0].owner, Some(c.id));
+            assert!(
+                m.hit_events
+                    .contains(&HitEvent::Item(11, ItemResponse::Deflect(c.id)))
+            );
+        }
     });
 }
 

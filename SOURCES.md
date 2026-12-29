@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai reflected projectile ownership (2026-12-30)
+
+The Japanese 8ba3a030 `src/item/behavior_support.c` functions
+`ChangeNinguHanekaesi` and `ChangeNinguTatakiotosi` update the owner
+pointer before changing the item's callback. In `src/character/damage_hit.c`
+guard 8 performs this write before calling `CmnJob_SetDamageWork`.
+Consequently `damage_work.c` sees the defender as the owner, suppressing
+the enemy gauge request for a reflected shot. Guards 11 and 14 use the
+knockdown callback and return immediately after the guard effect.
+The two SLPS-25384 reflection fixtures press Circle one tick before a
+dart or bullet lands, then inspect the damage source, life, owner and
+gauge events before the item task next runs.
+
 ## Kurenai item launch headings and enemy aim (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03 `src/motion/game.c`,

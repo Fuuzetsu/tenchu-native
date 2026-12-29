@@ -1514,6 +1514,64 @@ fn kurenai_disc_hits_after_shooter_leaves() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_reflected_shots() {
+    use tenchu_kurenai::{
+        input::{CIRCLE, Pad, Port},
+        mission::{HitEvent, ItemResponse},
+        player::Control,
+    };
+
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut stage = assets.stage(0).unwrap();
+    stage.start.yaw = std::f32::consts::PI;
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
+    for (selector, action, hit) in [(37, 0x34, 75), (4, 0x35, 81)] {
+        let (mut p, mut m, mut roster) =
+            attacking_guard(&assets, &stage, &mut data, selector, action, 500.);
+        p.actor.abilities |= 0x2000;
+        let mut port = Port::default();
+        for t in 0..=hit {
+            m.hit_events.clear();
+            m.combat.contacts(0);
+            port.update(Pad {
+                buttons: if t >= hit - 1 { CIRCLE } else { 0 },
+                ..Default::default()
+            });
+            p.tick(&data, &stage, &port, Control::default(), &mut m, &mut || 0)
+                .unwrap();
+            if t == hit {
+                break;
+            }
+            roster.apply_responses(&data, &mut m, 0).unwrap();
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            m.tick_items_with_roster(&stage, &data, &mut p, Some(&mut roster), &mut || 0)
+                .unwrap();
+        }
+
+        // Inspect the contact before the item's next task can refresh it.
+        let c = &p.actor;
+        let shot = c.damage.source.unwrap();
+        assert_eq!((c.action, c.motion, c.life), (0x3c, 151, 100.));
+        assert_eq!((c.damage.target, c.damage.owner), (Some(c.id), Some(c.id)));
+        assert_eq!(m.items.item(shot).unwrap().owner, Some(c.id));
+        assert_eq!(m.combat.object(Some(shot)).unwrap().owner, Some(c.id));
+        assert!(
+            m.hit_events
+                .contains(&HitEvent::Item(shot, ItemResponse::Reflect(c.id)))
+        );
+        assert!(
+            !m.hit_events
+                .iter()
+                .any(|e| matches!(e, HitEvent::LifeGauge { actor: 0x101, .. }))
+        );
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_guard_shots() {
     use tenchu_kurenai::{input::Port, player::Control};
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();

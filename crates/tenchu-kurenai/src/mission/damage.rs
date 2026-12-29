@@ -252,6 +252,11 @@ impl Mission {
     }
 
     fn item_response(&mut self, id: usize, response: ItemResponse) {
+        if let ItemResponse::Reflect(owner) | ItemResponse::Deflect(owner) = response
+            && let Some(contact) = self.combat.object_mut(Some(id))
+        {
+            contact.owner = Some(owner);
+        }
         if let Some(item) = self.items.item_mut(id) {
             match response {
                 ItemResponse::Omen(target) | ItemResponse::Koma(target) => {
@@ -564,12 +569,12 @@ impl Mission {
         rates: &EnemyRates,
         timer: &mut impl FnMut() -> u16,
     ) -> bool {
-        let Some(source) = c.incoming(self).copied() else {
+        let Some(mut source) = c.incoming(self).copied() else {
             return false;
         };
         let guard = c.guard_response(&source, held, self, rates, timer);
         if guard != 0 {
-            return self.block(c, &source, model, guard);
+            return self.block(c, &mut source, model, guard);
         }
         let response = self.classify(c, &source, model, stage, timer);
         if !matches!(response, -1 | 21) {

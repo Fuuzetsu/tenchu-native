@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai, reflecting an incoming shot now credits the defender
+  immediately. A successful deflection no longer opens the shooter’s
+  life gauge as if the player had taken damage.
+
 - Kurenai now resolves dart and gunshot hits after the shooter leaves
   the room. Thrown items follow the animated release angle, and enemies
   aim shuriken and cannon shots at the target’s height.

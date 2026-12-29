@@ -4,7 +4,7 @@ impl Mission {
     pub(super) fn block(
         &mut self,
         c: &mut Character,
-        source: &Opponent,
+        source: &mut Opponent,
         model: &mut Model,
         guard: u8,
     ) -> bool {
@@ -51,6 +51,8 @@ impl Mission {
             8 => {
                 self.effect(c, model, 0x48, 9, 0.0);
                 self.item_response(source.id, ItemResponse::Reflect(c.id));
+                // SetDamageWork reads the reflected item's new owner in this same call.
+                source.owner = Some(c.id);
                 0x3c
             }
             9 => {

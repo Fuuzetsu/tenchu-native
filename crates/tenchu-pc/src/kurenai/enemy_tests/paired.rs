@@ -90,3 +90,139 @@ fn kurenai_disc_grab_selection() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_player_throws() {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut stage = assets.stage(0).unwrap();
+    stage.start.yaw = 0.;
+    for hero in [Hero::Ayame, Hero::Rin] {
+        let mut data = Resources::load(&assets, hero).unwrap();
+        for escape in [false, true] {
+            let (mut p, mut m, mut roster) = setup(&assets, &stage, &mut data, 1);
+            m.enemy_control = 1;
+            data.rates.level[1].offset_reversal = 0.;
+            data.rates.level[1].offset_escape = 1.;
+            data.rates.episode[0].offset_escape = if escape { 100. } else { -100. };
+            start(&data, &stage, &mut p, &mut m, &mut roster, 0);
+            let mut hits = Vec::new();
+            let mut last = 35.;
+            let mut finish = None;
+            for tick in 0..500 {
+                if tick != 0 {
+                    m.combat.contacts(0);
+                    m.hit_events.clear();
+                    p.tick(
+                        &data,
+                        &stage,
+                        &Port::default(),
+                        Default::default(),
+                        &mut m,
+                        &mut || 0,
+                    )
+                    .unwrap();
+                    roster.apply_responses(&data, &mut m, 0).unwrap();
+                }
+                roster
+                    .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                    .unwrap();
+                let c = &roster.get(1).unwrap().unit.actor;
+                if c.life != last {
+                    hits.push((tick, c.life));
+                    last = c.life;
+                }
+                if tick == 1 && !escape {
+                    assert_eq!(p.actor.offset_partner, Some(c.id));
+                }
+                if tick == 3 && escape {
+                    assert_eq!((p.actor.motion, c.motion), (193, 192));
+                }
+                if p.actor.action == 1 && c.action == 1 {
+                    finish = Some(tick);
+                    break;
+                }
+            }
+            assert_eq!(p.actor.offset_partner, None);
+            if escape {
+                assert_eq!(finish, Some(58));
+                assert!(hits.is_empty());
+            } else if hero == Hero::Rin {
+                assert_eq!(hits, [(51, 28.), (54, 21.)]);
+                assert_eq!(finish, Some(271));
+            } else {
+                assert_eq!(hits, [(64, 28.)]);
+                assert_eq!(finish, Some(225));
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_grab_combo() {
+    use tenchu_kurenai::input::SQUARE;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut stage = assets.stage(0).unwrap();
+    stage.start.yaw = 0.;
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
+    let (mut p, mut m, mut roster) = setup(&assets, &stage, &mut data, 1);
+    m.enemy_control = 1;
+    data.rates.level[1].offset_reversal = 0.;
+    data.rates.level[1].offset_escape = 0.;
+    p.actor.abilities |= 12;
+    start(&data, &stage, &mut p, &mut m, &mut roster, 0);
+    let mut cut = None;
+    let mut port = Port::default();
+    for tick in 0..=366 {
+        if tick != 0 {
+            m.combat.contacts(0);
+            m.hit_events.clear();
+            let left = match tick {
+                67 => [0, 127],
+                68 | 176 => [127, 0],
+                69 => [255, 127],
+                70 | 178 => [127, 255],
+                _ => [127, 127],
+            };
+            let buttons = if tick == 71 || tick == 179 {
+                CIRCLE
+            } else if tick == 288 {
+                SQUARE
+            } else {
+                0
+            };
+            port.update(Pad {
+                buttons,
+                left,
+                ..Default::default()
+            });
+            p.tick(&data, &stage, &port, Default::default(), &mut m, &mut || 0)
+                .unwrap();
+            roster.apply_responses(&data, &mut m, 0).unwrap();
+        }
+        roster
+            .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+            .unwrap();
+        let c = &roster.get(1).unwrap().unit.actor;
+        if m.hit_events
+            .contains(&tenchu_kurenai::mission::HitEvent::StealthCut(0, 0))
+        {
+            assert!(cut.replace(tick).is_none());
+        }
+        match tick {
+            71 => assert_eq!(p.matched_commands, 0x1000000),
+            91 => assert_eq!((p.actor.motion, c.motion), (188, 189)),
+            164 => assert_eq!(c.life, 24.5),
+            179 => assert_eq!(p.matched_commands, 0x4000000),
+            181 => assert_eq!((p.actor.motion, c.motion), (190, 191)),
+            288 => assert_ne!(p.actor.action_flags2 & 0x200000000, 0),
+            292 => assert_eq!((c.life, p.actor.action_flags2 & 0x200000000), (0., 0)),
+            366 => assert_eq!((p.actor.action, c.action), (1, 0x21)),
+            _ => (),
+        }
+    }
+    assert_eq!(cut, Some(292));
+}

@@ -30,6 +30,9 @@ pub enum ItemResponse {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ActorResponse {
     GrabLock(bool),
+    PairedMotion(u8),
+    ClearThrow,
+    AttackFlags(u32),
     Grapple {
         source: usize,
         target: usize,
@@ -84,6 +87,7 @@ pub enum HitEvent {
         actor: usize,
         multiple: bool,
     },
+    StealthCut(u8, u8),
     StealthTrim,
     StealthBlur(u8),
     StealthFlash,
@@ -242,6 +246,35 @@ impl Mission {
         });
     }
 
+    pub(crate) fn change_damage(
+        &mut self,
+        c: &mut Character,
+        id: usize,
+        flags: u32,
+    ) -> tenchu_assets::Result<()> {
+        let source = self
+            .combat
+            .partner_mut(id)
+            .ok_or("Missing Kurenai damage source")?;
+        source.strike.flags = flags;
+        let source = *source;
+        self.actor_response(id, ActorResponse::AttackFlags(flags));
+        c.previous_life = c.life;
+        self.damage_work(c, &source, false);
+        c.rotation.x = 0.;
+        c.damage.successive = 0;
+        c.think(6);
+        c.change_action(match flags & 0xfc0 {
+            0x100 => 0x2e,
+            0xc0 => 0x2f,
+            0x40 => 0x2c,
+            0x80 => 0x2d,
+            0x140 => 0x2a,
+            _ => 0x24,
+        });
+        Ok(())
+    }
+
     fn damage_work(&mut self, c: &mut Character, source: &Opponent, reverse: bool) {
         let pos = if source.category == 0x271f {
             source.effect_position
@@ -290,6 +323,9 @@ impl Mission {
     ) {
         use ActorResponse::*;
         match response {
+            AttackFlags(flags) => c.strike.flags = flags,
+            ClearThrow => c.action_flags2 &= !0x200000000,
+            PairedMotion(motion) => c.paired_motion = motion,
             GrabLock(fixed) => {
                 if fixed {
                     c.flags |= 0x800000;

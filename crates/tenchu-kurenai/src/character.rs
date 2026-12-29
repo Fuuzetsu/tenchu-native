@@ -15,6 +15,12 @@ mod ledge;
 pub use ledge::Ledge;
 mod walls;
 
+#[derive(Debug, Copy, Clone)]
+pub enum GrabRecovery {
+    FinishMotion,
+    StandUp,
+}
+
 #[derive(Debug, Default)]
 pub struct Character {
     pub id: usize,
@@ -60,6 +66,9 @@ pub struct Character {
     pub offset_partner: Option<usize>,
     pub offset_action: i32,
     pub offset_release: i8,
+    pub grab_recovery: Option<GrabRecovery>,
+    pub paired_motion: u8,
+    pub paired_combo: bool,
     pub behavior_state: u16,
     pub behavior_step: i16,
     pub item_evasion_cooldown: i32,
@@ -168,6 +177,7 @@ impl Character {
         self.swim = Default::default();
         self.action = action;
         self.alternate_grab = false;
+        self.grab_recovery = None;
         self.step = 0;
         self.time = 0;
     }

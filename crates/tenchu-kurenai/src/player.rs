@@ -759,6 +759,19 @@ impl Player {
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         match self.actor.action {
+            _ if self.actor.grab_recovery.is_some() => {
+                self.grab_recover(data, stage, mission, timer)?
+            }
+            0x42 if matches!(self.actor.definition, 0 | 1 | 8 | 11 | 13 | 14) => {
+                self.hero_grab(data, mission)?
+            }
+            0x43 if matches!(
+                self.actor.damage.target_motions,
+                Some(0 | 1 | 8 | 11 | 13 | 14)
+            ) =>
+            {
+                self.hero_receiver(data, stage, mission, timer)?
+            }
             0x1d..=0x1f | 0x31 | 0x3c | 0x48 | 0x49 => self.guard_hit(data, mission)?,
             0x20 | 0x21 => self.death(data, mission, control.cutscene_status, timer)?,
             0x22 | 0x23 | 0x2a | 0x6c => {

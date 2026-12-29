@@ -13,6 +13,7 @@ mod cord;
 pub use cord::Cord;
 mod crash;
 mod death;
+mod grapple;
 mod launch;
 mod poison;
 mod recovery;

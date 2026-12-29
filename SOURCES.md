@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai hero grabs and escape (2026-12-29)
+
+Reference tenchu-kurenai-decomp 8ba3a03, src/character/pl00_offset_{attack,victim}.c,
+pl01_offset_{attack,victim}.c, pl00_pair_range.c, offset_escape.c,
+enemy_offset_{start,release}.c, enemy_damage_guard.c, damage_transition.c,
+enemy_item_check.c and action_tables.c. Included the two recovery callbacks,
+the angle comparison with an unreachable upper bound, Rin's extra phase
+increment and Ayame's two command gates. The sequence and action can both
+deal damage during one grab.
+
 ## Kurenai grab selection and paired sequence events (2026-12-29)
 
 Reference tenchu-kurenai-decomp 8ba3a03, src/character/input_checks.c,

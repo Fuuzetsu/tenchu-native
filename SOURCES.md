@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai particle lights (2026-12-29)
+
+tenchu-kurenai-decomp 8ba3a03 src/system/frame.c and src/lighting/{setup,
+nearest_model}.c reset the transient lights before task execution and
+include up to 18 effect lights after the static candidates, preserving the
+extra accepted request beyond 17. src/particle/{animation_end,task_update,
+animation_special}.c sets light colors and radii during initialization,
+before the play delay, or after the first active particle moves. Keep the
+per-tick order for both camera views and omit these lights during pause.
+
 ## Kurenai shadow buffer (2026-12-29)
 
 tenchu-kurenai-decomp 8ba3a03 src/model/{list_display,shadow_display}.c

@@ -181,7 +181,12 @@ impl Actors {
         shadows: bool,
     ) -> Result<()> {
         let environment = &world.display.environment;
-        let lights = &world.display.lights;
+        let mut lights = std::borrow::Cow::Borrowed(world.display.lights.as_slice());
+        let extra = &world.mission.particles.lights;
+        if !extra.is_empty() && !world.mission.game.paused {
+            lights.to_mut().extend_from_slice(extra);
+        }
+        let lights = lights.as_ref();
         self.shadows.clear();
         let mut drawing = Drawing {
             shadows: shadows.then(skin::shadow::Requests::default),

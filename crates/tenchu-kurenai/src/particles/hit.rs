@@ -75,6 +75,7 @@ impl Effects {
 impl Animation {
     pub(super) fn prepare_hit(&mut self, ctx: &mut Step, index: usize, particle: &mut Particle) {
         match self.kind {
+            54 | 282 if index == 0 => ctx.light(self.position, [2.4, 2.4, 2.], 50.),
             56 | 185 => ctx.fade.start(
                 ctx.recipes[self.kind as usize].duration[1],
                 0x20000001,

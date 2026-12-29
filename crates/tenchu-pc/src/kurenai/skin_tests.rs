@@ -892,6 +892,7 @@ fn kurenai_disc_item_particles() {
     w.player.actor.inventory.add(0x2713, 1);
     let mut launch = None;
     let mut impact = None;
+    let mut lights = Vec::new();
     let mut trail = 0;
     for tick in 0..110 {
         port.update(Pad {
@@ -952,7 +953,14 @@ fn kurenai_disc_item_particles() {
                 .collect::<Vec<_>>();
             assert!(layers.ends_with(&[45, 46, 47, 48]));
         }
+        for light in &w.mission.particles.lights {
+            assert_eq!(light.color, [2.4, 2.4, 2.]);
+            assert_eq!(light.radius, 100.);
+            assert!(light.enabled);
+            lights.push(tick - impact.unwrap());
+        }
     }
+    assert_eq!(lights, [2, 3, 4, 5]);
     assert!(launch.is_some() && impact.is_some());
     assert!(w.mission.particles.tasks.is_empty());
 }

@@ -22,10 +22,11 @@ pub use animation::Particle;
 pub use arrow::{ArrowExplosion, Flare, Layer};
 use glam::{Mat4, Vec3};
 use std::f32::consts::FRAC_PI_4;
-use tenchu_assets::kurenai::effects::Recipe;
+use tenchu_assets::kurenai::{effects::Recipe, scenery::Light};
 
 #[derive(Debug, Default)]
 pub struct Effects {
+    pub lights: Vec<Light>,
     pub no_blood: bool,
     blood: blood::Blood,
     pub tasks: Vec<Task>,
@@ -83,6 +84,7 @@ enum Phase {
 }
 
 struct Step<'a> {
+    lights: Vec<Light>,
     fade: &'a mut crate::game::Fade,
     stage: &'a Stage,
     blood_pool: u8,
@@ -98,6 +100,34 @@ struct Step<'a> {
 }
 
 impl Step<'_> {
+    fn light(&mut self, position: Vec3, color: [f32; 3], radius: f32) {
+        // lightEffectLightSet also accepts count 17. The EE writes one
+        // slot past glbLight, which we retain in the candidate sequence.
+        if self.lights.len() <= 17 {
+            self.lights.push(Light {
+                position: position.into(),
+                color,
+                radius,
+                enabled: true,
+                mode: 0,
+                flags: 0,
+            });
+        }
+    }
+
+    fn animate_light(&mut self, kind: u16, p: &Particle, recipe: &Recipe) {
+        let [r, g, b, _] = p.color.map(f32::from);
+        let (color, radius) = match kind {
+            185 => ([r, g, b], recipe.target_size.maximum[0]),
+            95 | 157 => ([4., 2.4, 1.5], 100.),
+            100 => ([4., 2., 1.], 60.),
+            170 => ([r, g, b], 2500.),
+            21 | 32 | 257 | 261 | 64 => ([r, g, b].map(|c| c / 256.), 100.),
+            _ => return,
+        };
+        self.light(p.position, color, radius);
+    }
+
     fn integer(&mut self, n: i32) -> i32 {
         self.random.integer(n, (self.timer)())
     }
@@ -301,6 +331,15 @@ impl Animation {
                     self.phase = Phase::Reset;
                     return None;
                 }
+                match self.kind {
+                    18 => ctx.light(self.position, [1.; 3], 100.),
+                    45 => ctx.light(self.position, [2.4, 2.4, 2.], 100.),
+                    59 => {
+                        let [r, g, b, a] = self.particles[0].color.map(f32::from);
+                        ctx.light(self.position, [r, g, b].map(|c| c / 255. * a / 255.), 100.);
+                    }
+                    _ => (),
+                }
                 self.delay = self.delay.saturating_sub(1);
                 if self.delay != 0 {
                     return None;
@@ -403,6 +442,7 @@ impl Animation {
                 continue;
             }
             let active = matches!(self.kind, 95 | 100 | 101 | 103)
+                || self.kind == 170 && index == 0
                 || p.delay == 0
                     && if !matches!(recipe.primitive, 2 | 3 | 5 | 6 | 29 | 30) {
                         ctx.projection.particle_range(p.position)
@@ -416,6 +456,7 @@ impl Animation {
             if active {
                 p.play(self.kind, recipe, ctx.wind);
                 if index == 0 {
+                    ctx.animate_light(self.kind, p, recipe);
                     self.move_hit(ctx);
                     self.drift();
                     if matches!(self.kind, 12 | 228 | 242)
@@ -552,7 +593,9 @@ impl Mission {
         timer: &mut impl FnMut() -> u16,
     ) {
         let effects = &mut self.particles;
+        effects.lights.clear();
         let mut ctx = Step {
+            lights: std::mem::take(&mut effects.lights),
             fade: &mut self.game.fade,
             stage,
             blood_pool: effects.blood.pool,
@@ -598,5 +641,6 @@ impl Mission {
                 a.hit_update(ctx.combat);
             }
         }
+        effects.lights = ctx.lights;
     }
 }

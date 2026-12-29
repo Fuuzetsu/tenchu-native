@@ -1586,6 +1586,13 @@ acos, atan2 and float arithmetic may differ from EE and VU results.
 Parented props, undriven bind poses, cross-rig sole correction and the
 rendering of skin packets require additional work.
 
+## Kurenai character parts (2026-12-29)
+
+TgMD presence bits and their initial values use tenchu-kurenai-decomp
+8ba3a03 include/model_file.h and src/model/{file_mapping,skin_bind}.c.
+The count for each shape channel precedes the missing-detail fallback.
+Both initial binding and model changes restore that slot's parts mask.
+
 ## Kurenai character banks (2026-12-29)
 
 The supplied tenchu-kurenai-decomp `7ad678e` provides `charctbl`

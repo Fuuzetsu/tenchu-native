@@ -13,6 +13,7 @@ pub type Frame = [Key; BONES];
 
 #[derive(Debug)]
 pub struct Rig {
+    pub parts: u32,
     pub parents: [Option<usize>; BONES],
     pub translations: [[f32; 3]; BONES],
     pub bind: [[f32; 16]; BONES],
@@ -58,13 +59,16 @@ impl<S: ReadAt> Assets<S> {
             b"TgMD" => (),
             _ => return Err(format!("Invalid Kurenai character file {slot}")),
         }
+        let parts = super::skin::initial_parts(&data)?;
         for (i, rig) in rigs.iter_mut().enumerate() {
             let at = u32_le(&data, 4 + 4 * i)?;
             if at != u32::MAX {
                 let model = data
                     .get(at as usize..)
                     .ok_or("Kurenai model outside file")?;
-                *rig = Some(Rig::parse(model)?);
+                let mut parsed = Rig::parse(model)?;
+                parsed.parts = parts;
+                *rig = Some(parsed);
             }
         }
         Ok(rigs)
@@ -105,6 +109,7 @@ impl Rig {
         let offsets = slice(data, u32_le(data, 16)? as usize, BONES * 12)?;
         let matrices = slice(data, u32_le(data, 20)? as usize, BONES * 64)?;
         let mut rig = Self {
+            parts: 0,
             parents: [None; BONES],
             translations: [[0.0; 3]; BONES],
             bind: [[0.0; 16]; BONES],

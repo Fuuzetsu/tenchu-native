@@ -150,6 +150,7 @@ fn climbing_checks_forward_clearance_beyond_the_body() {
     actor.stage_position = Vec3::ZERO;
     actor.rotation.y = std::f32::consts::PI;
     let model = crate::motion::Model::new(&Rig {
+        parts: 0,
         parents: [None; BONES],
         translations: [[0.0; 3]; BONES],
         bind: [[0.0; 16]; BONES],

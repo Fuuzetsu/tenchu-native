@@ -55,7 +55,7 @@ impl Model {
             position: Vec3::ZERO,
             rotation: Vec3::ZERO,
             scale: 1.0,
-            parts: 0,
+            parts: rig.parts,
             palette: 0,
             lod: 1,
             flags: 0x80000000,
@@ -76,7 +76,7 @@ impl Model {
         self.index = 0;
         self.bind_ready = false;
         self.render_flags = 6;
-        self.parts = 0;
+        self.parts = rig.parts;
         for (i, bone) in self.bones.iter_mut().enumerate() {
             let source = if i >= BONES { i - 17 } else { i };
             bone.parent = if i == 28 {

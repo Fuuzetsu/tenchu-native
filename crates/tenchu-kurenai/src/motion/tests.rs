@@ -3,6 +3,7 @@ use glam::Vec4;
 
 fn rig() -> Rig {
     let mut rig = Rig {
+        parts: 0,
         parents: [Some(0); BONES],
         translations: [[0.0; 3]; BONES],
         bind: [[0.0; 16]; BONES],

@@ -22,16 +22,23 @@ impl Session {
                     .find_map(|(_, path)| path.exists().then_some(path))
             }),
         );
-        self.panel
-            .combat_sounds
-            .connect_kurenai(UserFile::KurenaiSounds.path()?, music);
+        let editor = &mut self.panel.combat_sounds;
+        editor.library.set_kurenai(path.to_owned());
+        editor.connect_kurenai(UserFile::KurenaiSounds.path()?, music);
+        if let Some(pcm) = &self.audio {
+            pcm.output().send(crate::audio::output::Command::Library(
+                crate::audio::library::runtime(),
+            ));
+        }
         self.refresh_audio();
         Ok(())
     }
 
     pub(super) fn refresh_audio(&mut self) {
+        let editor = &mut self.panel.combat_sounds;
+        let (clips, fallback) = editor.kurenai_clips();
         self.campaign
-            .set_custom_audio(self.panel.combat_sounds.kurenai_clips());
+            .set_custom_audio(clips, fallback, editor.library.kurenai_runtime());
     }
 
     pub(super) fn audio_action(&mut self, event: Event) {

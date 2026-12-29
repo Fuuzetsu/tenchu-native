@@ -30,26 +30,42 @@ pub(crate) struct Editor {
 impl Editor {
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn connect_kurenai(&mut self, path: std::path::PathBuf, music: mission::Music) {
+        self.legacy = true;
         self.mission = Some(music);
         self.kurenai_store = Some(path);
         self.load_shortcuts();
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn kurenai_clips(&mut self) -> tenchu_kurenai::audio::CustomAudio {
+    pub(crate) fn kurenai_clips(
+        &mut self,
+    ) -> (tenchu_kurenai::audio::CustomAudio, Option<Arc<Clip>>) {
         let fallback = self.mission.as_mut().and_then(|music| {
             music.poll();
             music.clip().cloned()
         });
         let [block, clash] = self.sounds.clips();
         let [boss, finale] = self.sounds.battle_music();
-        tenchu_kurenai::audio::CustomAudio {
+        let clips = tenchu_kurenai::audio::CustomAudio {
             block,
             clash,
-            mission: self.sounds.native_music().or_else(|| fallback.clone()),
-            boss: boss.or_else(|| fallback.clone()),
-            finale: finale.or(fallback),
-        }
+            mission: self.sounds.native_music(),
+            boss,
+            finale,
+        };
+        (clips, fallback)
+    }
+
+    fn set_shortcuts(&mut self, sounds: Replacements) {
+        use tenchu_audio::library::kurenai;
+        self.library.kurenai_shortcuts([
+            (kurenai::BLOCK, &sounds.block),
+            (kurenai::CLASH, &sounds.clash),
+            (kurenai::MISSION, &sounds.native_music),
+            (kurenai::BOSS, &sounds.native_boss),
+            (kurenai::FINAL, &sounds.native_final),
+        ]);
+        self.sounds = sounds;
     }
 
     fn shortcuts(&self) -> (Replacements, Option<String>) {
@@ -60,13 +76,14 @@ impl Editor {
 
     fn load_shortcuts(&mut self) {
         let (sounds, notice) = self.shortcuts();
-        self.sounds = sounds;
+        self.set_shortcuts(sounds);
         self.notice = notice.unwrap_or_default();
     }
 
     pub fn open(&mut self, rfd: bool) {
         self.open = true;
         if self.kurenai_store.is_some() {
+            self.legacy = true;
             self.load_shortcuts();
             return;
         }
@@ -92,18 +109,23 @@ impl Editor {
                         ui.collapsing(if kurenai { "Default mission music" } else { "Mission music" }, |ui| music.show(ui, &mut edits));
                         ui.separator();
                     }
-                    if kurenai {
-                        ui.label("Music shortcuts override the default mission track until the original cue stops or restarts. Leave both empty for disc music. Menus, tutorials and one-shot cues keep their own music.");
-                    } else {
-                        ui.horizontal_wrapped(|ui| {
-                            ui.selectable_value(&mut self.legacy, false, "Recent sounds / packs");
-                            ui.selectable_value(&mut self.legacy, true, if rfd{"RFD combat / music"}else{"Combat / music shortcuts"});
-                            if ui.button("Done").clicked() { self.open = false; edits.push(Event::Stop); }
-                        });
-                        if !self.legacy || rfd {
-                            edits.extend(self.library.show(ui,self.legacy).into_iter().map(Event::Library));
-                            return;
+                    ui.horizontal_wrapped(|ui| {
+                        if ui.selectable_value(&mut self.legacy, false, "Recent sounds / packs").changed() && kurenai {
+                            self.library.open();
+                            edits.push(Event::Stop);
                         }
+                        if ui.selectable_value(&mut self.legacy, true, if rfd{"RFD combat / music"}else{"Combat / music shortcuts"}).changed() && kurenai {
+                            edits.push(Event::Stop);
+                        }
+                        if ui.button("Done").clicked() { self.open = false; edits.push(Event::Stop); }
+                    });
+                    if !self.legacy || rfd {
+                        edits.extend(self.library.show(ui,self.legacy).into_iter().map(Event::Library));
+                        return;
+                    }
+                    if kurenai {
+                        ui.label("Music shortcuts override the default mission track. Leave both empty for disc music. Shortcuts skip menus, tutorials and one-shot cues.");
+                    } else {
                         ui.label("Use your own sounds for player and enemy blocks and weapon clashes in both games. Other attacks and bow sounds keep their disc audio.");
                     }
                     for (sound, label) in [
@@ -226,7 +248,7 @@ impl Editor {
                 output.send(Command::BattleTracks(sounds.battle_music()));
             }
         }
-        self.sounds = sounds;
+        self.set_shortcuts(sounds);
         Ok(())
     }
 

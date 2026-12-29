@@ -5,7 +5,6 @@ use tenchu_assets::{audio::stream::Clip, darkness::sounds};
 pub enum Event {
     Load,
     Preview,
-    Music(Arc<Clip>),
     Stop,
     Import,
 }
@@ -122,12 +121,6 @@ impl Editor {
     pub(super) fn darkness_action(&mut self, event: Event, output: Option<&Output>) -> Result<()> {
         match event {
             Event::Stop => self.action(super::Event::Stop, output),
-            Event::Music(clip) => {
-                if let Some(output) = output {
-                    output.send(Command::OriginalPreview(Original::Stream(clip)));
-                }
-                Ok(())
-            }
             Event::Load => {
                 let (_, path) = self
                     .darkness

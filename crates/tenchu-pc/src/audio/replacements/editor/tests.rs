@@ -338,10 +338,9 @@ fn kurenai_shortcuts_are_isolated_and_restore_their_music_fallback() -> Result<(
     let (output, receiver) = Output::recording();
     let mut editor = open();
     editor.mission.as_mut().unwrap().import(&file, None)?;
-    let initial = editor.kurenai_clips();
-    let backing = initial.mission.unwrap();
-    assert!(Arc::ptr_eq(&backing, initial.boss.as_ref().unwrap()));
-    assert!(Arc::ptr_eq(&backing, initial.finale.as_ref().unwrap()));
+    let (initial, fallback) = editor.kurenai_clips();
+    let backing = fallback.unwrap();
+    assert!(initial.mission.is_none() && initial.boss.is_none() && initial.finale.is_none());
     for slot in [Slot::Block, Slot::Clash, Slot::NativeBoss] {
         editor.import_bytes(slot, "Custom.wav".into(), wav(), Some(&output))?;
         assert!(matches!(
@@ -353,7 +352,7 @@ fn kurenai_shortcuts_are_isolated_and_restore_their_music_fallback() -> Result<(
     }
     assert!(!Arc::ptr_eq(
         &backing,
-        editor.kurenai_clips().boss.as_ref().unwrap()
+        editor.kurenai_clips().0.boss.as_ref().unwrap()
     ));
     let before = std::fs::read(&sounds).unwrap();
     assert!(
@@ -364,11 +363,11 @@ fn kurenai_shortcuts_are_isolated_and_restore_their_music_fallback() -> Result<(
     assert_eq!(std::fs::read(&sounds).unwrap(), before);
     assert!(receiver.try_recv().is_err());
     let mut editor = open();
-    let active = editor.kurenai_clips();
+    let (active, fallback) = editor.kurenai_clips();
     assert!(active.block.is_some() && active.clash.is_some());
     assert!(!Arc::ptr_eq(
         active.boss.as_ref().unwrap(),
-        active.mission.as_ref().unwrap()
+        fallback.as_ref().unwrap()
     ));
     editor.apply(Event::Preview(Slot::Block), Some(&output));
     assert!(matches!(
@@ -389,12 +388,9 @@ fn kurenai_shortcuts_are_isolated_and_restore_their_music_fallback() -> Result<(
     }
     editor.apply(Event::Remove(Slot::NativeBoss), None);
     editor.apply(Event::Remove(Slot::Clash), None);
-    let restored = open().kurenai_clips();
-    assert!(restored.clash.is_none());
-    assert!(Arc::ptr_eq(
-        restored.boss.as_ref().unwrap(),
-        restored.mission.as_ref().unwrap()
-    ));
+    let (restored, fallback) = open().kurenai_clips();
+    assert!(restored.clash.is_none() && restored.boss.is_none());
+    assert_eq!(fallback.unwrap().frames, backing.frames);
     std::fs::remove_dir_all(root).unwrap();
     Ok(())
 }

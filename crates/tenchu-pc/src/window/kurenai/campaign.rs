@@ -170,8 +170,17 @@ impl Campaign {
         Ok(game)
     }
 
-    pub(super) fn set_custom_audio(&mut self, clips: audio::CustomAudio) {
+    pub(super) fn set_custom_audio(
+        &mut self,
+        clips: audio::CustomAudio,
+        fallback: Option<std::sync::Arc<tenchu_assets::audio::stream::Clip>>,
+        library: Option<tenchu_audio::library::Shared>,
+    ) {
+        if let Some(shared) = library {
+            self.audio.set_sound_library(shared);
+        }
         self.audio.set_custom_audio(clips);
+        self.audio.set_music_fallback(fallback);
     }
 
     fn configure_audio(&mut self) {

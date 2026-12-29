@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai recent sounds and personal packs (2026-12-30)
+
+The F1 Kurenai editor uses tenchu-pc's shared local library, ZIP
+manifest, user file importer and audio preview output. Original effects
+come from the retained ADPCM sample. Music previews use an asynchronous
+read of the selected cue from the connected disc, without adding the
+recording to preferences or the export. The Kurenai export uses only
+personal replacement entries and imported block, clash, mission, boss
+and final shortcuts. It excludes other games, installed packs, linked
+directories, original samples and connected-disc music selections.
+
 ## Kurenai boss hand and paralysis effects (2026-12-30)
 
 tenchu-kurenai-decomp 8ba3a03 src/character/{enemy_body_effect,

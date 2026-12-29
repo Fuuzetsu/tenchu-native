@@ -19,6 +19,7 @@ impl Player {
     pub(super) fn sequence(
         &mut self,
         data: &Resources,
+        stage: &crate::Stage,
         mission: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
@@ -102,6 +103,10 @@ impl Player {
                     if let Some(sound) = sound {
                         self.sounds.push(sound);
                     }
+                    self.events.push(command.event);
+                }
+                Event::Sound(id) => {
+                    self.sounds.push(mission.ground_sound(c, stage, id)?);
                     self.events.push(command.event);
                 }
                 Event::Nop => (),

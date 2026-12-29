@@ -18,7 +18,13 @@ pub struct Stack {
 
 pub type Loadout = [Stack; 6];
 
+#[derive(Clone, Copy, Debug, Default)]
+pub struct WorldItem {
+    pub body_offset: f32,
+    pub model: i32,
+}
 pub struct Items {
+    pub world: [WorldItem; 114],
     pub definitions: [Item; 111],
     pub boss_practice: Loadout,
     pub survival_start: Loadout,
@@ -68,7 +74,16 @@ impl<S: ReadAt> Assets<S> {
         for (index, out) in survival.iter_mut().enumerate() {
             *out = self.loadout(self.pointer(0x37ee20 + 4 * index)?)?;
         }
+        let mut world = [WorldItem::default(); 114];
+        let rows = self.table(0x357540, world.len() * 12)?;
+        for (item, row) in world.iter_mut().zip(rows.chunks_exact(12)) {
+            *item = WorldItem {
+                body_offset: crate::darkness::float(row, 4)?,
+                model: crate::u32_le(row, 8)? as i32,
+            };
+        }
         Ok(Items {
+            world,
             definitions,
             boss_practice: self.loadout(0x4626a0)?,
             survival_start: self.loadout(0x3506a0)?,

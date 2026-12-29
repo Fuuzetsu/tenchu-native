@@ -85,6 +85,7 @@ pub struct Character {
     pub ceiling_height: f32,
     pub background_hit: Hits,
     pub ground_type: u8,
+    pub footstep_count: i8,
 }
 
 impl Character {

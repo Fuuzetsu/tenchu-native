@@ -109,15 +109,16 @@ impl Character {
                 _ => (),
             }
         }
-        let episode = match mission.episode {
-            99.. => mission.episode - 80,
-            20 => 18,
-            n => n,
+        let Some(episode) = u8::try_from(mission.episode)
+            .ok()
+            .and_then(|id| tenchu_assets::kurenai::episode_index(id).ok())
+        else {
+            return false;
         };
         let Some(level) = rates.level.get(mission.difficulty as usize) else {
             return false;
         };
-        let Some(rate) = rates.episode.get(episode as usize) else {
+        let Some(rate) = rates.episode.get(episode) else {
             return false;
         };
         chance += level.guard * (self.guard.rate + rate.guard);

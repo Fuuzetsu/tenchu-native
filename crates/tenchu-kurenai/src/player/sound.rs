@@ -42,3 +42,47 @@ impl Player {
         }
     }
 }
+
+impl Character {
+    pub fn noise(&self, stage: &crate::Stage) -> u8 {
+        let attribute = stage.attributes[self.ground_type as usize];
+        if self.control_type != 0
+            || self.action_flags & 0x242 != 0
+            || !matches!(attribute, 10 | 13..=16)
+            || matches!(
+                self.motion,
+                0x47 | 0x48 | 0x4a | 0x4c | 0x4e | 0xc9..=0xcb | 0xcd
+            )
+        {
+            return 0;
+        }
+        if self.status & 0x20 != 0 { 1 } else { 3 }
+    }
+}
+
+impl Mission {
+    pub(super) fn ground_sound(
+        &mut self,
+        c: &mut Character,
+        stage: &crate::Stage,
+        sound: i32,
+    ) -> tenchu_assets::Result<u16> {
+        if matches!(sound, 2..=5) && c.behavior_state == 1 {
+            c.footstep_count = c.footstep_count.wrapping_add(1);
+        }
+        if !matches!(sound, 0..=3 | 10) && c.noise(stage) & 2 != 0 {
+            self.hit_events.push(crate::mission::HitEvent::Noise {
+                position: c.stage_position,
+                range_squared: 6250000.0,
+                kind: 2,
+                difficulty: 7,
+            });
+        }
+        let id = *stage
+            .foot_sounds
+            .get(c.ground_type as usize)
+            .and_then(|row| row.get(sound as usize))
+            .ok_or("Invalid Kurenai ground sound")?;
+        Ok(if id & 0x2000 != 0 { id & 0xff } else { id })
+    }
+}

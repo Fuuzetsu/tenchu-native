@@ -64,16 +64,20 @@ impl<S: ReadAt> Assets<S> {
     }
 
     pub fn start(&self, episode: u8) -> Result<Start> {
-        let index = match episode {
-            20 => 18,
-            99..=120 => episode - 80,
-            0..=40 => episode,
-            _ => return Err(format!("No Kurenai start for episode {episode}")),
-        };
-        let data = self.table(0x347190 + usize::from(index) * 16, 16)?;
+        let index = episode_index(episode)?;
+        let data = self.table(0x347190 + index * 16, 16)?;
         Ok(Start {
             position: [float(data, 0)?, float(data, 4)?, float(data, 8)?],
             yaw: float(data, 12)?,
         })
+    }
+}
+
+pub fn episode_index(episode: u8) -> Result<usize> {
+    match episode {
+        20 => Ok(18),
+        99..=120 => Ok(usize::from(episode - 80)),
+        0..=40 => Ok(usize::from(episode)),
+        _ => Err(format!("No Kurenai index for episode {episode}")),
     }
 }

@@ -12,6 +12,9 @@ pub struct Stage {
     pub background: String,
     pub initial: Vec<BackgroundBlock>,
     pub ground: Vec<GroundBank>,
+    /// Only eight official entries, but Item_GetGroundPosition passes an unmasked byte.
+    pub attributes: [u8; 256],
+    pub foot_sounds: [[u16; 13]; 8],
     pub events: Vec<Area>,
     pub crawl: Vec<super::CrawlRegion>,
     pub groups: Vec<Group>,
@@ -137,7 +140,19 @@ impl<S: ReadAt> Assets<S> {
                 .read(u64::from(offset), bytes as usize)?;
             ground.push(GroundBank::parse(&data)?);
         }
+        let offset = 4 * super::episode_index(episode)?;
+        let attributes = self
+            .table(self.pointer(0x34bf50 + offset)?, 256)?
+            .try_into()
+            .unwrap();
+        let mut foot_sounds = [[0; 13]; 8];
+        let sounds = self.table(self.pointer(0x34bea0 + offset)?, 208)?;
+        for (i, sound) in foot_sounds.iter_mut().flatten().enumerate() {
+            *sound = u16_le(sounds, i * 2)?;
+        }
         Ok(Stage {
+            attributes,
+            foot_sounds,
             episode,
             start: self.start(episode)?,
             background,

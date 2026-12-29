@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai item sweeps and surface sounds (2026-12-29)
+
+Based on the user's `tenchu-kurenai-decomp` at `8ba3a03`,
+`src/item/{cave,collision,terrain,direction,physics,definitions}.c`,
+`include/item_physics.h` and `src/character/{player_initialize,
+player_initialize_data,ground_attribute,enemy_sound,sequence_events}.c`.
+Use the 114 world item records, stage attribute and foot sound tables
+from the original disc. Ground calls for thrown items index attributes
+with the full byte, so the table view includes the next bytes of the
+verified image. Kept the X then Z sweep order, the side contact ground
+bit on Z, the ceiling response and early exit on leaving the grid.
+Material noises and sound IDs are queued for later AI and audio work.
+The disc test supplies a vertical trajectory at the episode 0 start,
+separate from any player throw action.
+
 ## Kurenai death, drops and victory checks (2026-12-29)
 
 Reference: supplied `tenchu-kurenai-decomp` at `8ba3a03`,

@@ -55,3 +55,31 @@ fn kurenai_disc_inventory() {
     inv.cancel(&items, 10001).unwrap();
     assert_eq!((inv.selected, inv.count(10001)), (1, 1));
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_thrown_item() {
+    use glam::Vec3;
+    use tenchu_kurenai::items::physics::{Body, GROUND};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let items = assets.items().unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut body = Body {
+        position: Vec3::from(stage.start.position) - Vec3::Y * 100.0,
+        velocity: Vec3::Y * 1.6,
+        radius: 5.0,
+        offset: items.world[3].body_offset,
+        ..Default::default()
+    };
+    let mut speed = 0.0;
+    for tick in 0..100 {
+        let hit = body.advance(&stage, &mut speed, 0.5, 0.06);
+        if hit != 0 {
+            assert_eq!((tick, body.position.y), (17, -1513.0));
+            assert_eq!(hit, GROUND);
+            return;
+        }
+    }
+    panic!("No shuriken landing at the episode zero spawn");
+}

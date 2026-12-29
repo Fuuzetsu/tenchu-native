@@ -5,6 +5,7 @@ use tenchu_assets::{
     kurenai::items::{BASE, Items, Loadout, Stack},
 };
 
+pub mod physics;
 mod rack;
 pub use rack::Rack;
 

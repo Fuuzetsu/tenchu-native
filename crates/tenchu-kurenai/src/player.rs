@@ -482,7 +482,7 @@ impl Player {
             action => return Err(format!("Unimplemented Kurenai player action {action:#x}")),
         }
         if !crawling {
-            self.sequence(data, mission, timer)?;
+            self.sequence(data, stage, mission, timer)?;
         }
         let motion = self.actor.motion;
         if self.model.tick(data.clip(motion)?, false) {

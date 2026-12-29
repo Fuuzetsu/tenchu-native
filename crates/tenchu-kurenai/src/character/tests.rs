@@ -11,6 +11,8 @@ fn standing(heights: [f32; 4]) -> (Character, Stage) {
         },
         background: String::new(),
         ground: vec![grid(heights)],
+        attributes: [0; 256],
+        foot_sounds: [[0; 13]; 8],
         groups: Vec::new(),
         events: Vec::new(),
         crawl: Vec::new(),
@@ -183,4 +185,54 @@ fn sight_samples_the_highest_corner_at_whole_grid_steps() {
         !0x10,
         0x10
     ));
+}
+
+#[test]
+fn item_sweep_uses_unmasked_attribute_and_leaves_map_before_position_update() {
+    use crate::items::physics::{Body, DEEP_WATER, GROUND};
+    let (_, mut stage) = standing([0.0; 4]);
+    stage.attributes[8] = 15;
+    let mut item = Body {
+        position: Vec3::new(110.0, -6.0, -210.0),
+        radius: 3.0,
+        offset: 5.0,
+        velocity: Vec3::Y * 2.0,
+        flags: 0x40000,
+        ..Default::default()
+    };
+    assert_eq!(item.sweep(&stage), GROUND | DEEP_WATER);
+    assert_eq!((item.flags, item.position.y), (0, -5.0));
+    item.velocity = Vec3::X * 14.0;
+    assert_eq!(item.sweep(&stage), 0);
+    assert_eq!(item.flags, 0x10);
+    assert_eq!(item.position.x, 110.0);
+}
+
+#[test]
+fn z_sweep_inside_an_x_face_reports_ground() {
+    use crate::items::physics::{Body, GROUND};
+    let (_, stage) = standing([0.0, 100.0, 0.0, 100.0]);
+    let mut item = Body {
+        position: Vec3::new(110.0, 60.0, -210.0),
+        velocity: Vec3::Z * 2.0,
+        ..Default::default()
+    };
+    assert_eq!(item.sweep(&stage), GROUND);
+    assert_eq!(item.position.z, -210.0);
+    assert_eq!(item.normal, (Vec3::X - Vec3::Z).normalize());
+}
+
+#[test]
+fn material_noise_excludes_stealth_disguises_and_jump_motions() {
+    let (mut c, mut stage) = standing([0.0; 4]);
+    stage.attributes[2] = 15;
+    c.ground_type = 2;
+    assert_eq!(c.noise(&stage), 3);
+    c.status = 0x20;
+    assert_eq!(c.noise(&stage), 1);
+    c.motion = 0x47;
+    assert_eq!(c.noise(&stage), 0);
+    c.motion = 0;
+    c.action_flags = 2;
+    assert_eq!(c.noise(&stage), 0);
 }

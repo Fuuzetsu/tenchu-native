@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai BS04 jump and explosive kunai (2026-12-29)
+
+The dedicated jump row is the SLPS-25384 Bs04_AttackJparam at
+0036d8a0. Used tenchu-kurenai-decomp 8ba3a03 src/character/{bs04_jump,
+player_jump_attack}.c, src/item/{spread_projectiles,spread_manager,
+held,explosive_kunai,explosive_kunai_flight,definitions,bomb_water}.c
+and include/projectile_flight.h. The five blades retain the same
+attack ID through impact. Impact with geometry defers the blast
+through the stay callback. A damage response starts burning directly.
+
 ## Kurenai rival chains and rolling throws (2026-12-29)
 
 Adapted tenchu-kurenai-decomp 8ba3a03 src/character/{action_tables,

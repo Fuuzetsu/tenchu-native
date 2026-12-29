@@ -421,3 +421,72 @@ fn kurenai_disc_rival_attacks() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_explosive_kunai() {
+    use tenchu_kurenai::mission::HitEvent;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 6, 0x35, 350.);
+    p.tick(
+        &data,
+        &stage,
+        &Default::default(),
+        Default::default(),
+        &mut m,
+        &mut || 0,
+    )
+    .unwrap();
+    roster.get_mut(1).unwrap().unit.actor.target = Some(p.actor.id);
+    let mut blasts = vec![];
+    let mut changes = vec![];
+    for tick in 1..=130 {
+        m.hit_events.clear();
+        roster
+            .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+            .unwrap();
+        m.tick_items_with_roster(&stage, &data, &mut p, Some(&mut roster), &mut || 0)
+            .unwrap();
+        let a = &roster.get(1).unwrap().unit.actor;
+        let items: Vec<_> = m
+            .combat
+            .targets
+            .iter()
+            .filter(|o| o.category == 0x276a)
+            .collect();
+        for event in &m.hit_events {
+            if matches!(event, HitEvent::Effect { kind: 0x73, .. }) {
+                blasts.push(tick);
+            }
+        }
+        if changes.last().is_none_or(|&(_, motion)| motion != a.motion) {
+            changes.push((tick, a.motion));
+        }
+        match tick {
+            27 => assert_eq!(m.items.items.len(), 6),
+            33 => assert!(items.is_empty()),
+            34 => {
+                assert_eq!(items.len(), 5);
+                assert!(items.iter().all(|o| o.strike.id == items[0].strike.id
+                    && o.strike.flags == 0x4026051
+                    && o.velocity.y > 15.));
+                assert!(
+                    items
+                        .windows(2)
+                        .all(|pair| pair[0].velocity.x < pair[1].velocity.x)
+                );
+            }
+            79 => assert_eq!(items.len(), 4),
+            82 => assert!(m.items.items.is_empty()),
+            _ => (),
+        }
+        if a.action == 1 {
+            break;
+        }
+    }
+    assert_eq!(changes, [(1, 74), (23, 82), (70, 73), (91, 0)]);
+    assert_eq!(blasts, [55, 57, 57, 57, 57]);
+}

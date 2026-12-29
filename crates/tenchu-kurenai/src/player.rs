@@ -63,6 +63,7 @@ pub struct Resources {
     pub tables: InputTables,
     pub jumps: [Jump; 13],
     pub enemy_jumps: [Jump; 13],
+    pub bs04_jump: Jump,
     ambush_sole: u16,
     pub dog_release: Vec<[i16; 4]>,
     pub guard_weights: Vec<Option<tenchu_assets::kurenai::character::AttackWeights>>,
@@ -104,6 +105,7 @@ impl Resources {
             effects: assets.effects()?,
             jumps: assets.jumps()?,
             enemy_jumps: assets.enemy_jumps()?,
+            bs04_jump: assets.bs04_jump()?,
             dog_release: assets.dog_release()?,
             guard_weights: (0..53)
                 .map(|i| assets.guard_weights(i))

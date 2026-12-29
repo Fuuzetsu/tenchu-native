@@ -55,12 +55,17 @@ impl Item {
                 self.step = 0;
             }
             ItemResponse::Destroy => self.body.flags |= 8,
+            ItemResponse::Burn => {
+                self.state = State::Explosion;
+                self.step = 0;
+            }
             ItemResponse::Reflect(owner) | ItemResponse::Deflect(owner)
                 if matches!(
                     self.code,
                     0x2713
                         | 0x2768
                         | 0x2769
+                        | 0x276a
                         | 0x2770
                         | 0x2717
                         | 0x271b

@@ -247,7 +247,8 @@ impl Enemy {
             0x34 if matches!(a.actor.definition,3..=6|8|10..=15|19|22..=31|34|55..=57) => {
                 a.fixed_attack(data, 0x5e, 0, 10)?
             }
-            0x32 if a.actor.definition != 6 => a.jump_attack(data)?,
+            0x32 if a.actor.definition == 6 => a.bs04_jump_attack(data, m)?,
+            0x32 => a.jump_attack(data)?,
             0x35 if a.actor.definition == 6 => a.jump(data, stage, m, timer)?,
             0x37 if matches!(a.actor.definition, 8 | 22..=27) => a.jump(data, stage, m, timer)?,
             0x39 if matches!(a.actor.definition, 11 | 13 | 14) => a.jump(data, stage, m, timer)?,

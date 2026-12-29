@@ -12,7 +12,7 @@ use tenchu_assets::kurenai::items::Items;
 
 #[derive(Default, Debug)]
 pub(super) struct Blade {
-    shared_id: u16,
+    pub(super) shared_id: u16,
     turn_step: f32,
     turn: f32,
     acceleration: f32,
@@ -50,6 +50,7 @@ impl Manager {
             return true;
         }
         let (limit, spread, frames, bone) = match parent.code {
+            0x276a => (5, 0.87266463, 26., 7),
             0x2780 => (3, FRAC_PI_6, 20., 5),
             _ => (8, FRAC_PI_3, 26., 7),
         };

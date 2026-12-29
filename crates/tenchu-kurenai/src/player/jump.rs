@@ -468,13 +468,65 @@ impl Player {
         Ok(())
     }
 
+    fn begin_jump_attack(&mut self, data: &Resources) -> Result<()> {
+        self.actor.action_flags |= 0x10;
+        self.model.hold(true);
+        self.actor.action_flags2 = (self.actor.action_flags2 | 0x110) & !0x80;
+        self.change_motion(data, 0x52, 0)
+    }
+
+    pub(super) fn bs04_jump_attack(
+        &mut self,
+        data: &Resources,
+        m: &mut crate::mission::Mission,
+    ) -> Result<()> {
+        let params = data.bs04_jump;
+        match self.actor.step {
+            0 => {
+                self.actor.flags |= 0x30000;
+                self.begin_jump_attack(data)?;
+                self.air.jump = Some(params);
+                self.air.speed = params.initial_speed;
+                self.actor.command_speed = params.horizontal_speed;
+                self.item.held = Some(m.spread_item(&self.actor, &data.items, 0x276a)?);
+                self.actor.step = 1;
+            }
+            1 | 2 => {
+                if self.actor.step == 1
+                    && self.model.frame > 0.3 * f32::from(data.resolve(self.selected_motion)?.end)
+                {
+                    let spread = self
+                        .item
+                        .held
+                        .take()
+                        .and_then(|id| m.items.item_mut(id))
+                        .ok_or("Lost Kurenai explosive kunai spread")?;
+                    spread.body.flags |= 0x4000;
+                    self.actor.step = 2;
+                }
+                if self.jump_end() {
+                    self.change_motion(data, 0x49, 0)?;
+                    self.model.hold(true);
+                    self.actor.step = 3;
+                    return Ok(());
+                }
+            }
+            3 => {
+                if self.motion_end() {
+                    self.neutral_motion(data, 4, 4)?;
+                }
+                return Ok(());
+            }
+            _ => (),
+        }
+        self.orbit(params);
+        Ok(())
+    }
+
     pub(super) fn jump_attack(&mut self, data: &Resources) -> Result<()> {
         match self.actor.step {
             0 => {
-                self.actor.action_flags |= 0x10;
-                self.model.hold(true);
-                self.actor.action_flags2 = (self.actor.action_flags2 | 0x110) & !0x80;
-                self.change_motion(data, 0x52, 0)?;
+                self.begin_jump_attack(data)?;
                 self.actor.step = 1;
             }
             1 => {

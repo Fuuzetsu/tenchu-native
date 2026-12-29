@@ -13,6 +13,7 @@ mod caltrops;
 mod fireworks;
 mod flight;
 mod guns;
+mod kunai;
 mod lures;
 mod mask;
 mod mines;
@@ -334,7 +335,7 @@ impl Item {
     fn free_slot(&self) -> FreeSlot {
         let work = if let Some(rope) = &self.rope {
             rope.target
-        } else if self.code == 0x2747 {
+        } else if matches!(self.code, 0x2747 | 0x276a) {
             self.direction
         } else if self.code == 0x2742 && self.parent.is_some() {
             self.blade.start
@@ -409,7 +410,7 @@ impl Item {
         }
     }
 
-    fn update(&mut self, ctx: &mut Update) {
+    fn update(&mut self, ctx: &mut Update) -> Result<()> {
         let owner = &ctx.owner.actor;
         let stage = ctx.stage;
         match self.state {
@@ -437,6 +438,16 @@ impl Item {
                 self.body.flags |= 0x200008;
             }
             State::Reflected | State::Release if self.code == 0x2742 => self.spread_blade(ctx),
+            State::Release | State::Reflected | State::Knocked if self.code == 0x276a => {
+                self.explosive_kunai(ctx)?
+            }
+            State::Stay | State::Bound | State::DropStay | State::DropBound
+                if self.code == 0x276a =>
+            {
+                self.state = State::Explosion;
+                self.step = 0;
+            }
+            State::Explosion if self.code == 0x276a => self.kunai_blast(ctx),
             State::Release if self.code == 0x2780 => self.paralysis_kunai(ctx),
             State::Stay if self.code == 0x2742 => self.blade_stay(ctx),
             State::Bound | State::Stay if matches!(self.code, 0x2717 | 0x276b | 0x2770) => {
@@ -602,6 +613,7 @@ impl Item {
             o.item_flags = self.body.flags;
             o.effect_position = self.effect_position;
         }
+        Ok(())
     }
 
     fn dummy_delete(&mut self, combat: &mut Combat, phase: &mut u8) {
@@ -811,7 +823,7 @@ impl Mission {
                     random: &mut self.random,
                     timer,
                 };
-                item.update(&mut ctx);
+                item.update(&mut ctx)?;
                 let change = ctx.incense_change;
                 if item.draw == Draw::Bone {
                     if item.frames > 0 {

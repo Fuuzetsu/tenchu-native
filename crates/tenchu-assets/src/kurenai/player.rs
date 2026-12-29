@@ -127,8 +127,12 @@ impl<S: ReadAt> Assets<S> {
         self.jump_table(0x3499c0)
     }
 
-    fn jump_table(&self, address: usize) -> Result<[Jump; 13]> {
-        let mut jumps = [Jump::default(); 13];
+    pub fn bs04_jump(&self) -> Result<Jump> {
+        Ok(self.jump_table::<1>(0x36d8a0)?[0])
+    }
+
+    fn jump_table<const N: usize>(&self, address: usize) -> Result<[Jump; N]> {
+        let mut jumps = [Jump::default(); N];
         let rows = self.table(address, jumps.len() * 24)?;
         for (jump, row) in jumps.iter_mut().zip(rows.chunks_exact(24)) {
             *jump = Jump {

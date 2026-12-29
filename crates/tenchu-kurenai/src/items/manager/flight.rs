@@ -62,6 +62,11 @@ impl Item {
                 self.step = 12;
                 return;
             }
+            if self.code == 0x276a {
+                self.step = 2;
+                self.visible = true;
+                return;
+            }
             if matches!(self.code, 0x2742 | 0x2780) {
                 if self.code == 0x2780 {
                     self.angles.x = PI;

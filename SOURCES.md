@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai airborne strike pair (2026-12-30)
+
+The supplied tenchu-kurenai-decomp 8ba3a03 src/character/
+{pl00_aerial_attack,pl00_aerial_pair,motion_control,damage_hit,
+enemy_offset_release,offset_partner}.c connects Rin’s jumping finisher
+to the paired 0x44 and 0x45 callbacks. Keep both non-anchored motion
+selections while airborne, opposite speeds and per-actor landing tests.
+The receiver borrows the attacker’s table until returning to its own
+knockdown. A Japanese disc contact fixture exercises the air-only hit
+in bank 70 clip 84, release mode 7, sequence damage on the receiver,
+camera 31 on the attacker and both stand-up and lethal recovery.
+
 ## Kurenai optional free movement threshold (2026-12-30)
 
 The supplied tenchu-kurenai-decomp 8ba3a03 src/pad/update.c

@@ -414,12 +414,22 @@ impl Player {
     }
 
     fn target_motion(&mut self, data: &Resources, motion: i32, blend: i16) -> Result<()> {
+        self.select_target_motion(data, motion, blend, self.actor.action_flags & 4 != 0)
+    }
+
+    fn select_target_motion(
+        &mut self,
+        data: &Resources,
+        motion: i32,
+        blend: i16,
+        anchor: bool,
+    ) -> Result<()> {
         let id = self
             .actor
             .damage
             .target_motions
             .ok_or("Missing Kurenai partner")?;
-        if id == 23 && motion == 189 && self.actor.action_flags & 4 != 0 {
+        if id == 23 && motion == 189 && anchor {
             // Invalid selection retains the previous clip pointer and clock.
             let rig = &data.rigs[&self.actor.model_resource];
             self.actor.position.y += self.model.select_bind_anchored(
@@ -447,7 +457,7 @@ impl Player {
             .copied()
             .flatten()
             .ok_or_else(|| format!("Missing Kurenai partner {id} motion {motion}"))?;
-        self.select_entry(data, motion, blend, self.actor.action_flags & 4 != 0, entry)?;
+        self.select_entry(data, motion, blend, anchor, entry)?;
         self.actor.action_flags2 |= 0x20000000;
         Ok(())
     }

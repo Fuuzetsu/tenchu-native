@@ -6,6 +6,7 @@ use crate::{
     mission::GameMode,
     player::jump::FallEnd,
 };
+mod aerial;
 mod ambush;
 mod attacker;
 mod bite;

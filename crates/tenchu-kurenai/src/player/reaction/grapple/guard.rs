@@ -81,6 +81,9 @@ impl Player {
             if target.definition == 9 {
                 return self.boss_strike(data, m, id, 9);
             }
+            if c.definition == 0 {
+                return self.aerial_grab(data, m, id);
+            }
             if matches!(c.definition, 2 | 3 | 6 | 10) {
                 return self.boss_strike(data, m, id, c.definition);
             }
@@ -279,6 +282,7 @@ impl Player {
             .target_motions
             .ok_or("Missing Kurenai throw motion table")?;
         match (action, definition) {
+            (0x45, 0) => return self.aerial_victim(data, stage, m, id, timer),
             (0x43, 32 | 33 | 49) => return self.dog_victim(data, m, id, timer),
             (0x43, 12 | 34) | (0x45, 12) => return self.bear_victim(data, m, id, timer),
             _ => (),

@@ -890,6 +890,90 @@ fn kurenai_disc_clashes() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_rin_aerial_pair() {
+    use tenchu_kurenai::mission::HitEvent;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut stage = assets.stage(0).unwrap();
+    stage.start.yaw = 0.;
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    // The hit on motion 91 only accepts a victim already in the air.
+    for (action, hp, interrupt, end) in [
+        (1, 100., false, 108),
+        (0x13, 100., false, 341),
+        (0x13, 5., false, 225),
+        (0x13, 100., true, 216),
+    ] {
+        let (mut p, mut m, mut roster) =
+            attacking_guard(&assets, &stage, &mut data, 15, action, -120.);
+        m.enemy_control = 1;
+        m.tech_camera_enabled = true;
+        let guard = &mut roster.get_mut(1).unwrap().unit.actor;
+        guard.guard.enabled = false;
+        guard.life = hp;
+        guard.maximum_life = 100.;
+        guard.update_contact(&mut m.combat, false);
+        p.actor.change_action(0x3d);
+        for tick in 0..=end {
+            if interrupt && tick == 26 {
+                let c = &mut roster.get_mut(1).unwrap().unit.actor;
+                c.change_action(1);
+                c.update_contact(&mut m.combat, false);
+            }
+            m.combat.contacts(0);
+            m.hit_events.clear();
+            p.tick(
+                &data,
+                &stage,
+                &Port::default(),
+                Default::default(),
+                &mut m,
+                &mut || 0,
+            )
+            .unwrap();
+            roster.apply_responses(&data, &mut m, 0).unwrap();
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            let enemy = &roster.get(1).unwrap().unit;
+            let c = &enemy.actor;
+            let pair = (p.actor.action, c.action);
+            assert_eq!(
+                m.hit_events.iter().any(|event| matches!(
+                    event,
+                    HitEvent::TechCamera { mode: 31, target: Some(id), .. } if *id == c.id
+                )),
+                tick == 88 && action == 0x13 && !interrupt
+            );
+            if action == 1 {
+                assert_eq!(c.life, hp);
+                assert_ne!(p.actor.action, 0x44);
+            } else if tick == 18 {
+                assert_eq!(pair, (0x44, 0x45));
+                assert_eq!((p.actor.motion, c.motion), (91, 142));
+            } else if tick == 19 || tick == 88 && !interrupt {
+                let (a, b) = (p.selected_motion, enemy.selected_motion);
+                assert_eq!((a.resource, b.resource), (70, 70));
+                assert_eq!((a.id, b.id), if tick == 19 { (86, 6) } else { (87, 5) });
+            } else if interrupt && tick == 26 {
+                assert_eq!(pair, (0x2c, 0x19));
+            } else if !interrupt && tick == 87 {
+                assert_eq!((p.actor.motion, c.motion), (141, 144));
+                assert_eq!(c.life, (hp - 14.).max(0.));
+            } else if tick == 224 {
+                assert_eq!(c.motion, 183);
+            } else if tick == 286 {
+                assert_eq!(c.motion, 64);
+            }
+            if tick == end {
+                assert_eq!(pair, (1, if hp == 5. { 0x21 } else { 1 }));
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_last_arcana_victims() {
     use tenchu_kurenai::input::SQUARE;
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();

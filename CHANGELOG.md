@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Rin’s jumping finisher carries its opponent into the paired attack.
+  Both fighters now land and recover separately.
+
 - Kurenai adds a walking threshold under **F1 → Movement**.
   Hold Walk to slow down without changing combat inputs.
 

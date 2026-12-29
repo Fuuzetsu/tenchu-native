@@ -675,6 +675,12 @@ impl Player {
 }
 
 impl Player {
+    pub(super) fn aerial_orbit(&mut self) {
+        self.airborne_movement(self.air.acceleration, true);
+        self.add_movement(self.model.rotation.y, self.actor.command_speed);
+        self.actor.command_speed *= self.actor.command_damping;
+    }
+
     pub(super) fn aerial_attack(&mut self, data: &Resources) -> Result<()> {
         let step = self.actor.step;
         match step {
@@ -700,11 +706,7 @@ impl Player {
                 self.change_motion(data, 145, 0)?;
                 self.actor.step = 3;
             }
-            2 => {
-                self.airborne_movement(self.air.acceleration, true);
-                self.add_movement(self.model.rotation.y, self.actor.command_speed);
-                self.actor.command_speed *= self.actor.command_damping;
-            }
+            2 => self.aerial_orbit(),
             3 if self.motion_end() => self.neutral_motion(data, 0, 0)?,
             _ => (),
         }

@@ -66,7 +66,8 @@ impl Enemy {
         if !c.companion() && c.life >= 1.0 && !self.state.sleep && m.master.distance > distance {
             m.master.distance = distance;
         }
-        let visible = stage.object_visible(player.position.into(), c.stage_position.into());
+        let visible = m.practice.keep_active
+            || stage.object_visible(player.position.into(), c.stage_position.into());
         if !self.active(data, m, visible) {
             return false;
         }
@@ -83,6 +84,9 @@ impl Enemy {
     }
 
     pub fn noise(&self, m: &Mission) -> Option<super::Noise> {
+        if !self.unit.actor.companion() && m.ignore_player() {
+            return None;
+        }
         m.master
             .noise_at(self.unit.actor.stage_position, self.state.noise_group)
     }

@@ -1,0 +1,100 @@
+//! Optional local practice controls. The host reapplies these switches to
+//! local sessions. Inventory edits and temporary equipment belong to the
+//! character and therefore survive a checkpoint.
+use crate::{mission::Mission, world::World};
+use tenchu_assets::{Result, kurenai::player::Hero};
+
+/// Supply IDs in Kurenai item-menu order by numeric ID. The hook, weapons,
+/// armour, keys, progression items and special equipment are never edited.
+pub const SUPPLIES: [u8; 31] = [
+    1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 16, 17, 18, 19, 20, 31, 32, 33, 36, 38, 39, 40, 50, 52, 53,
+    54, 56, 57, 59, 61,
+];
+pub type Counts = [Option<u8>; SUPPLIES.len()];
+
+pub fn allows(hero: Hero, id: u8) -> bool {
+    match id {
+        12 | 15 | 16 | 54 | 56 | 57 => hero == Hero::Ayame,
+        17..=19 | 59 | 61 => hero == Hero::Rin,
+        _ => id == 0 || SUPPLIES.contains(&id),
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Options {
+    pub god_mode: bool,
+    pub stealth: bool,
+    pub keep_active: bool,
+    pub sight_percent: u16,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            god_mode: false,
+            stealth: false,
+            keep_active: false,
+            sight_percent: 100,
+        }
+    }
+}
+
+impl Mission {
+    pub(crate) fn ignore_player(&self) -> bool {
+        self.practice.stealth && !self.in_cutscene && self.game.cutscene_status & 4 == 0
+    }
+}
+
+impl World {
+    pub fn refill_health(&mut self, slot: usize) -> Result<()> {
+        let (actor, life) = match (slot, self.partner.as_deref_mut()) {
+            (0, _) => (&mut self.player.actor, &mut self.mission.player_life),
+            (1, Some(p)) => (&mut p.player.actor, &mut p.player_life),
+            _ => return Err("Select a local Kurenai player.".into()),
+        };
+        if actor.life < 1. || actor.action_flags2 & 0x800000 != 0 {
+            return Err("Refill health before the player is defeated.".into());
+        }
+        actor.previous_life = actor.life;
+        actor.life = actor.maximum_life;
+        life.previous = actor.previous_life;
+        life.current = actor.life;
+        life.maximum = actor.maximum_life;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::character::Character;
+
+    #[test]
+    fn invulnerability_leaves_hit_state_and_timer_sample_intact() {
+        let mut m = Mission::new(1, 1);
+        m.practice.god_mode = true;
+        let mut c = Character {
+            life: 12.,
+            maximum_life: 100.,
+            disguise_time: 5,
+            control_type: 0,
+            ..Default::default()
+        };
+        let mut reads = 0;
+        assert!(!m.lose_life(&mut c, 300., None, 0, &mut || {
+            reads += 1;
+            2
+        }));
+        assert_eq!(
+            (c.life, c.previous_life, m.player_life.current),
+            (12., 12., 12.)
+        );
+        assert_eq!((c.disguise_time, reads), (0, 1));
+        c.control_type = 2;
+        assert!(!m.lose_life(&mut c, 1., None, 0, &mut || 2));
+        assert!(c.life < 12.);
+        c.control_type = 0;
+        m.practice.god_mode = false;
+        assert!(m.lose_life(&mut c, 300., None, 0, &mut || 2));
+    }
+}

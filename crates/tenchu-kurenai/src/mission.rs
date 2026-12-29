@@ -41,6 +41,8 @@ pub enum GameMode {
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Mission {
+    #[serde(skip)]
+    pub practice: crate::practice::Options,
     pub game: crate::game::GameControl,
     pub total_count: u32,
     pub episode: i16,
@@ -113,6 +115,7 @@ impl Mission {
             stage_ticks: 0,
             costumes: [0; 2],
             mode: GameMode::Story,
+            practice: Default::default(),
             items: crate::items::Manager::default(),
             particles: Default::default(),
             selection: crate::items::Selection::default(),

@@ -27,6 +27,7 @@ pub mod objects;
 pub mod particles;
 pub mod pause;
 pub mod player;
+pub mod practice;
 pub mod projection;
 pub mod random;
 pub mod results;

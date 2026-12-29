@@ -286,11 +286,14 @@ impl Mission {
             .is_some_and(|id| self.combat.players.iter().flatten().any(|p| p.id == id));
         if c.flags & 2 == 0 {
             c.previous_life = c.life;
-            c.life -= cause.damage * (0.7 + 0.3 * self.random.fraction(timer()));
-            if player {
-                self.score.player_damage();
-            } else if owned {
-                self.score.enemy_hits = self.score.enemy_hits.wrapping_add(1);
+            let loss = cause.damage * (0.7 + 0.3 * self.random.fraction(timer()));
+            if !player || !self.practice.god_mode {
+                c.life -= loss;
+                if player {
+                    self.score.player_damage();
+                } else if owned {
+                    self.score.enemy_hits = self.score.enemy_hits.wrapping_add(1);
+                }
             }
         } else {
             c.flags &= !2;

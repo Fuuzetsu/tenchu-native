@@ -42,11 +42,13 @@ pub(super) const ITEMS: [&str; 62] = {
 };
 
 pub(crate) fn allows(hero: i16, item: usize) -> bool {
-    match item {
-        12 | 15 | 16 | 54 | 56 | 57 => hero == 0,
-        17..=19 | 59 | 61 => hero == 1,
-        _ => true,
-    }
+    use tenchu_assets::kurenai::player::Hero;
+    let hero = match hero {
+        0 => Hero::Ayame,
+        1 => Hero::Rin,
+        _ => return false,
+    };
+    u8::try_from(item).is_ok_and(|id| tenchu_kurenai::practice::allows(hero, id))
 }
 
 pub(crate) fn costume(id: u8) -> String {

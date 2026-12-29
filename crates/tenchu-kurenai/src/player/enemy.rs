@@ -194,7 +194,7 @@ impl Enemy {
         a.move_direction = a.actor.rotation.y;
         self.select_target(roster, data, stage, m, player);
         self.state.buttons = 0;
-        if self.can_move(true, 3500.) && m.enemy_control & 1 == 0 {
+        if (m.practice.keep_active || self.can_move(true, 3500.)) && m.enemy_control & 1 == 0 {
             self.think(roster, data, stage, player, m, timer)?;
         }
         let a = &mut self.unit;
@@ -298,7 +298,7 @@ impl Enemy {
             self.unit.actor.enemy_bodies(&mut m.combat);
         }
         self.look_at_target(roster, m, player);
-        let movement = self.can_move(true, 3500.0);
+        let movement = m.practice.keep_active || self.can_move(true, 3500.0);
         let a = &mut self.unit;
         if a.actor.action_flags2 & 0x800 != 0 {
             a.model.set_direction(a.actor.rotation);

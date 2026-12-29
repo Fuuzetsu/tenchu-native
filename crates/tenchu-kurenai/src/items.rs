@@ -9,6 +9,7 @@ mod manager;
 pub use manager::{Anchor, Bee, Item, ItemModel, Manager, Rope, Swarm};
 pub(crate) use manager::{sight_hit, sight_target};
 pub mod physics;
+mod practice;
 mod rack;
 pub use rack::Rack;
 
@@ -21,6 +22,7 @@ pub struct Slot {
 
 #[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Inventory {
+    practice: Option<Box<practice::PracticeBag>>,
     count: usize,
     pub selected: i8,
     pub cursor: i8,
@@ -110,6 +112,7 @@ impl Inventory {
     }
 
     fn initialize(&mut self, loadout: &Loadout, skip_armor: bool) {
+        self.practice = None;
         let mut armor = false;
         let mut slot = 0;
         self.count = 0;
@@ -146,6 +149,9 @@ impl Inventory {
     }
 
     pub fn has_room(&self, item: i16) -> bool {
+        if self.held(item) {
+            return false;
+        }
         let weapon = matches!(item, 10086 | 10087);
         if weapon && self.equipped == item {
             return false;
@@ -158,13 +164,19 @@ impl Inventory {
     }
 
     pub fn add(&mut self, item: i16, count: u8) -> bool {
+        if self.held(item) {
+            return false;
+        }
+        let collected;
         let count = if item == 10085 { 3 } else { count };
         if let Some(index) = self.index(item) {
             let slot = &mut self.slots[index];
             if slot.count >= 25 {
                 return false;
             }
+            let before = slot.count;
             slot.count = slot.count.wrapping_add(count).min(25);
+            collected = slot.count.saturating_sub(before);
         } else {
             if self.count >= self.slots.len() {
                 return false;
@@ -175,11 +187,18 @@ impl Inventory {
                 radius: 16,
             };
             self.count += 1;
+            collected = count;
+        }
+        if let Some(bag) = &mut self.practice {
+            bag.collect(item, collected);
         }
         true
     }
 
     fn decrement(&mut self, index: usize) -> bool {
+        if self.held(self.slots[index].item) {
+            return false;
+        }
         let slot = &mut self.slots[index];
         slot.count = slot.count.wrapping_sub(1);
         if slot.count != 0 {
@@ -209,6 +228,9 @@ impl Inventory {
     }
 
     pub fn cancel(&mut self, items: &Items, item: i16) -> Result<()> {
+        if self.held(item) {
+            return Ok(());
+        }
         if let Some(i) = self.index(item) {
             if !reusable(items, item)? {
                 self.slots[i].count = self.slots[i].count.wrapping_add(1);

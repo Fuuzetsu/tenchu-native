@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai practice options (2026-12-30)
+
+These optional rules build on Tenchu Native's Experiment controls. Kurenai
+applies them to its existing native damage, guard sight and activation,
+inventory and results code. The item list uses Japanese SLPS-25384 menu
+and inventory tables, as for F7. Compared tenchu-kurenai-decomp
+8ba3a03 src/character/{enemy_initialize,item_use_dispatch}.c,
+src/menu/item_select_carry.c and src/item/map_remap.c. Keeping edited
+stacks separate from the campaign rack is specific to the native port.
+
 ## Kurenai stealth cloth (2026-12-30)
 
 Rin's wall ability follows `src/character/{player_attachment,status_time,

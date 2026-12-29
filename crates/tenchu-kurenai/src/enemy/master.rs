@@ -228,6 +228,7 @@ impl Roster {
         player: &Character,
     ) -> Result<()> {
         let timing = m.timing(data)?;
+        let hidden_for_practice = m.ignore_player();
         let master = &mut m.master;
         master.distance = 2000.0;
         master.status = 2;
@@ -272,7 +273,7 @@ impl Roster {
                 if master.grace > 0 {
                     master.grace -= 1;
                 }
-                let hidden = matches!(player.invisibility(), 1 | 2);
+                let hidden = hidden_for_practice || matches!(player.invisibility(), 1 | 2);
                 let whistle = m.items.whistle & 0x8000 != 0;
                 if !cut && (hidden || whistle) {
                     if !hidden {

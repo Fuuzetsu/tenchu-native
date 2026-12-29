@@ -103,6 +103,7 @@ impl Enemy {
         c.target_distance = distance;
         c.flags &= !0x8000000;
         if t.alive_check() != 1
+            || !c.companion() && m.ignore_player()
             || (m.game.cutscene_status & 4 == 0
                 && match t.invisibility() {
                     0 => false,
@@ -112,6 +113,9 @@ impl Enemy {
         {
             c.flags |= 0x8000000;
             return false;
+        }
+        if m.practice.sight_percent != 100 && !c.companion() {
+            range *= f32::from(m.practice.sight_percent) / 100.;
         }
         if distance >= range * scale {
             return false;
@@ -199,7 +203,9 @@ impl Enemy {
         player: &Actor,
     ) {
         let c = &mut self.unit.actor;
-        if !c.companion() && c.action_flags & 0x4000000c020 != 0 {
+        if !c.companion()
+            && (c.action_flags & 0x4000000c020 != 0 || (m.ignore_player() && !c.chase_exempt))
+        {
             c.flags &= !0x80000000;
             return;
         }

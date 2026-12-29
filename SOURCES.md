@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai recovery from boss throws (2026-12-30)
+
+Compared ordinary and strike receivers in the supplied 8ba3a030
+`src/character/boss_offset_receiver.c`. BS00 and BS04 check the
+attacker's action during the throw. Subsequent local fall and
+`enemyDownStandUp` steps, including BS05 recovery, can run after
+the boss has left the stage. SLPS-25384 tests remove the attacker
+when it resumes AI in episodes 3 and 14 and follow the victim to
+neutral with motions 182, 63, 184 and 62.
+
 ## Kurenai gunfire in F1 (2026-12-30)
 
 Reference Japanese decomp 8ba3a03, `src/item/bamboo_gun.c`,

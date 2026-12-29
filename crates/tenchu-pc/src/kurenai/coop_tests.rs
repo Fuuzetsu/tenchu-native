@@ -1763,7 +1763,6 @@ fn kurenai_disc_coop_clash_interruption() {
 }
 
 fn boss_hold(victim: usize) -> (World, usize, usize) {
-    use tenchu_kurenai::mission::ActorResponse;
     let mut w = load(14, false);
     for _ in 0..12 {
         step(&mut w, &Port::default());
@@ -1775,6 +1774,13 @@ fn boss_hold(victim: usize) -> (World, usize, usize) {
     let ally = w
         .spawn_actor(1, pos + Vec3::X * 500., 180, &mut || 7)
         .unwrap();
+    start_boss_pair(&mut w, owner, victim, 0x46);
+    (w, owner, ally)
+}
+
+fn start_boss_pair(w: &mut World, owner: usize, victim: usize, action: i32) {
+    use tenchu_kurenai::mission::ActorResponse;
+
     let slot = owner - 0x100;
     let m = &mut w.mission;
     m.enemy_control = 1;
@@ -1801,13 +1807,64 @@ fn boss_hold(victim: usize) -> (World, usize, usize) {
         &mut player.model,
         pair(boss.actor.definition),
     );
-    boss.actor.alternate_grab = true;
-    player.actor.alternate_grab = true;
+    match action {
+        0x42 => (),
+        0x44 => {
+            boss.actor.change_action(0x44);
+            player.actor.change_action(0x45);
+        }
+        0x46 => {
+            boss.actor.alternate_grab = true;
+            player.actor.alternate_grab = true;
+        }
+        _ => unreachable!(),
+    }
     boss.actor.update_contact(&mut m.combat, false);
     m.combat.players.swap(0, victim);
     player.actor.update_contact(&mut m.combat, true);
     m.combat.players.swap(0, victim);
-    (w, owner, ally)
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_boss_throw_recovery() {
+    use tenchu_kurenai::world::ActorEdit;
+
+    // The boss can return to AI while the recipient still has to stand up.
+    for (episode, place, victim, attack, stand) in [
+        (3, 0, 0, 0x42, 182),
+        (3, 0, 1, 0x44, 63),
+        (14, 0, 0, 0x44, 184),
+        (14, 1, 1, 0x42, 62),
+    ] {
+        let mut w = load(episode, false);
+        for _ in 0..12 {
+            step(&mut w, &Port::default());
+        }
+        let pos = w.player.actor.position - Vec3::Z * 60.;
+        let owner = w.spawn_actor(place, pos, 180, &mut || 7).unwrap();
+        let slot = owner - 0x100;
+        start_boss_pair(&mut w, owner, victim, attack);
+        w.mission.game.flags = 0;
+        let mut removed = false;
+        for _ in 0..540 {
+            w.tick_coop([&Port::default(); 2], [Control::default(); 2], &mut || 0)
+                .unwrap();
+            let heroes = [&w.player.actor, &w.partner.as_ref().unwrap().player.actor];
+            let actor = heroes[victim];
+            if !removed && w.roster.get(slot).unwrap().unit.actor.action == 5 {
+                assert_eq!((actor.action, actor.motion), (attack + 1, stand));
+                assert_eq!(actor.offset_partner, None);
+                w.edit_actor(owner, ActorEdit::Remove).unwrap();
+                removed = true;
+            } else if removed && actor.action == 1 {
+                break;
+            }
+        }
+        assert!(removed && w.roster.get(slot).is_none());
+        let heroes = [&w.player.actor, &w.partner.as_ref().unwrap().player.actor];
+        assert_eq!(heroes[victim].action, 1);
+    }
 }
 
 #[test]

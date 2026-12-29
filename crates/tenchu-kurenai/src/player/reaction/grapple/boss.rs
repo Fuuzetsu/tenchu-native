@@ -166,14 +166,16 @@ impl Player {
                 return Ok(());
             }
         }
-        let action = m
-            .combat
-            .partner(id)
-            .ok_or("Missing Kurenai boss throw partner")?
-            .action;
+        // The fall and stand-up steps can outlast the attacker's task.
+        let attacker_action = || {
+            m.combat
+                .partner(id)
+                .map(|partner| partner.action)
+                .ok_or("Missing Kurenai boss throw partner")
+        };
         match (kind, self.actor.step) {
             ((0x43 | 0x47, 2), 2) => {
-                if action != expected || self.actor.offset_partner.is_none() {
+                if attacker_action()? != expected || self.actor.offset_partner.is_none() {
                     if self.actor.life >= 1. {
                         self.neutral_motion(data, 16, 16)?;
                     }
@@ -215,7 +217,7 @@ impl Player {
             ((0x43, 6), 2) => {
                 if self.motion_end() {
                     self.throw_hit(m, id, 0x2047)?;
-                } else if action != 0x42 {
+                } else if attacker_action()? != 0x42 {
                     if self.actor.life < 1. {
                         self.actor.change_action(0x20);
                     } else {
@@ -225,7 +227,7 @@ impl Player {
             }
             ((0x45, 6), 2) => {
                 if self.model.frame < f32::from(data.resolve(self.selected_motion)?.end) * 0.86
-                    && action != 0x44
+                    && attacker_action()? != 0x44
                 {
                     self.throw_hit(m, id, 0x2040)?;
                 } else if self.fall_after_motion() {

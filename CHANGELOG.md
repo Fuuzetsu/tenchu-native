@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Either player can finish standing up after a Kurenai boss throw
+  even if the attacker disappears before recovery ends.
+
 - **Modern gunfire** under **F1 → Contact effects** adds directional
   flashes, smoke and character lighting to Kurenai's bamboo gun and cannon.
 

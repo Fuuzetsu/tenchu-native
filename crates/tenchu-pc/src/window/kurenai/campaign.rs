@@ -559,15 +559,20 @@ impl Campaign {
     }
 
     fn pause_action(&mut self, action: pause::Action) -> Result<()> {
-        match action {
-            pause::Action::Restart => self.retry(),
-            pause::Action::RestartRound => self.restart_round(true),
-            pause::Action::ItemSelect => self.leave(Exit::ItemSelect),
-            pause::Action::Title | pause::Action::TutorialSelect => self.main_menu(),
+        let exit = match action {
+            pause::Action::Restart => Exit::Restart,
+            pause::Action::ItemSelect => Exit::ItemSelect,
+            pause::Action::RestartRound => return self.restart_round(true),
+            pause::Action::Title | pause::Action::TutorialSelect => return self.main_menu(),
             pause::Action::BossSelect | pause::Action::SurvivalSelect => {
-                self.choose_round(RoundChoice::Selector)
+                return self.choose_round(RoundChoice::Selector);
             }
-        }
+        };
+        let Process::Game(run) = &mut self.process else {
+            unreachable!()
+        };
+        run.world.mission.game.screen = Screen::Leaving(exit);
+        Ok(())
     }
 
     fn leave(&mut self, exit: Exit) -> Result<()> {
@@ -578,6 +583,7 @@ impl Campaign {
         self.audio.end_world();
         self.audio.music(Music::Stop);
         self.process = match exit {
+            Exit::Restart => return self.retry(),
             Exit::Results => {
                 let costume = run.loadout.costume(run.request.mode, &self.save);
                 let results = Results::new(
@@ -665,6 +671,26 @@ impl Campaign {
             return self.audio.tick_with_flags(&self.assets, false, flags);
         }
         let connected = !std::mem::take(&mut self.disconnected);
+        if let Process::Game(run) = &mut self.process {
+            if let Some(exit) = run.world.mission.game.completed_exit() {
+                self.leave(exit)?;
+                self.load_art()?;
+                return self.audio.tick_with_flags(&self.assets, false, 0);
+            }
+            let action = run.pause.tick(&mut run.world, port, connected);
+            if let Some(id) = run.pause.sound {
+                self.audio.pause_sound(id);
+            }
+            if let Some(action) = action {
+                self.pause_action(action)?;
+                if !matches!(self.process, Process::Game(_))
+                    || action == pause::Action::RestartRound
+                {
+                    self.load_art()?;
+                    return self.audio.tick_with_flags(&self.assets, false, 0);
+                }
+            }
+        }
         let mut paused = false;
         let mut flags = 0;
         match &mut self.process {
@@ -714,15 +740,6 @@ impl Campaign {
                 }
             }
             Process::Game(run) => {
-                let action = run.pause.tick(&mut run.world, port, connected);
-                if let Some(id) = run.pause.sound {
-                    self.audio.pause_sound(id);
-                }
-                if let Some(action) = action {
-                    self.pause_action(action)?;
-                    self.load_art()?;
-                    return self.audio.tick_with_flags(&self.assets, false, 0);
-                }
                 let control = Control {
                     pad: self.save.settings.controls(),
                     ..Default::default()
@@ -774,8 +791,6 @@ impl Campaign {
                     if let Some(choice) = choice {
                         self.choose_round(choice)?;
                     }
-                } else if let Screen::Leaving(exit) = m.game.screen {
-                    self.leave(exit)?;
                 }
             }
             Process::Results(score, _) => {

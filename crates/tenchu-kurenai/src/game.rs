@@ -10,6 +10,7 @@ use tenchu_assets::{Result, kurenai::Start};
 mod clash;
 pub use clash::ClashFlash;
 mod episode;
+mod exit;
 mod fade;
 mod progression;
 pub use episode::{Elimination, ModeTimer};
@@ -20,6 +21,7 @@ pub enum Exit {
     ItemSelect,
     GameOver,
     Results,
+    Restart,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

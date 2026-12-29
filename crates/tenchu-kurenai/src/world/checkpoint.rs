@@ -55,7 +55,8 @@ impl WorldSnapshot {
             && self.mission.difficulty == self.key.difficulty
             && self.mission.mode == self.key.mode
             && self.mission.costumes == self.key.costumes
-            && (self.phase == Phase::Running) == self.placements.is_none()
+            // Older running checkpoints dropped the rack after placing items.
+            && (self.phase == Phase::Running || self.placements.is_some())
             && self.disabled.len() == groups.len()
             && self.doors.len()
                 == groups
@@ -131,7 +132,7 @@ impl World {
         out.value(&self.tutorial)?;
         out.value(&self.round)?;
         out.value(&self.phase)?;
-        out.value(&self.placements)
+        out.value(&self.rack)
     }
 
     pub fn restore(&mut self, mut state: WorldSnapshot) -> Result<()> {
@@ -181,7 +182,7 @@ impl World {
         self.show_hud = state.show_hud;
         self.score_display = state.score_display;
         self.phase = state.phase;
-        self.placements = state.placements;
+        self.rack = state.placements;
         Ok(())
     }
 }

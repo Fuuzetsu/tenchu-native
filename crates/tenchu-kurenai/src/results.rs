@@ -105,13 +105,23 @@ impl Results {
             )?,
             None => 100,
         };
-        mission.score.exit(mission.stage_ticks as i32);
+        if !mission.game.players_removed() {
+            mission.score.exit(mission.stage_ticks as i32);
+        }
         let mut rack = loadout.rack;
         if matches!(mission.mode, GameMode::Story | GameMode::AllMissions) {
-            rack.store_remaining(
-                &mut world.player.actor.inventory,
-                &mut mission.selection.acquired,
-            )?;
+            if mission.game.players_removed()
+                && let Some(returned) = &world.rack
+            {
+                rack.clone_from(returned);
+            } else {
+                // Direct results entry and running checkpoints from before
+                // the rack was retained through gameDirectGame step 201.
+                rack.store_remaining(
+                    &mut world.player.actor.inventory,
+                    &mut mission.selection.acquired,
+                )?;
+            }
         }
         save.game.collect(mission);
         let score = mission.score.result();

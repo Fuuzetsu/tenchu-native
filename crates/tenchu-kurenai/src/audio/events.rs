@@ -121,6 +121,10 @@ impl Audio {
         world: &mut World,
         timer: &mut dyn FnMut() -> u16,
     ) -> Result<()> {
+        if world.mission.game.players_removed() {
+            self.end_world();
+            return Ok(());
+        }
         let episode = world.stage.episode;
         self.music.episode = (episode < 18).then_some(episode);
         let projection = world.projection();

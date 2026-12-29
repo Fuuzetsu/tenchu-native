@@ -55,7 +55,7 @@ pub struct World {
     phase: Phase,
     pattern: u8,
     item_map: std::sync::Arc<ItemMap>,
-    placements: Option<Rack>,
+    pub(crate) rack: Option<Rack>,
 }
 
 impl World {
@@ -125,7 +125,7 @@ impl World {
             phase: Phase::Player,
             pattern,
             item_map,
-            placements: Some(rack.clone()),
+            rack: Some(rack.clone()),
         };
         world.mission.particles.stage = crate::particles::StageEffects::new(
             episode,
@@ -212,7 +212,7 @@ impl World {
             phase,
             pattern: _,
             item_map,
-            placements,
+            rack,
             show_hud,
             score_display: _,
             round,
@@ -234,8 +234,15 @@ impl World {
             m.particles
                 .stage
                 .initialize(&display.environment, &data.effects, &mut m.random, timer);
-            if *phase == Phase::Running && !m.game.timer_stopped {
-                m.stage_ticks = m.stage_ticks.wrapping_add(1);
+            if *phase == Phase::Running {
+                if !m.game.timer_stopped {
+                    m.stage_ticks = m.stage_ticks.wrapping_add(1);
+                }
+                m.tick_exit(player, partner.as_deref_mut(), camera, rack.as_mut())?;
+                if m.game.players_removed() {
+                    self.finish_display(timer);
+                    return Ok(());
+                }
             }
             // EnemyHitTask is created by gameDirectGame after its own priority has passed.
             m.quake.eye = Some(camera.view().eye);
@@ -278,8 +285,8 @@ impl World {
                 Phase::Objects => {
                     m.stage_ticks = 0;
                     m.game.timer_stopped = false;
-                    let rack = placements.take().unwrap();
-                    m.items.start_placements(item_map.clone(), &rack)?;
+                    m.items
+                        .start_placements(item_map.clone(), rack.as_ref().unwrap())?;
                 }
                 Phase::Running => (),
             }
@@ -684,7 +691,7 @@ impl World {
         } = self;
         let partner = partner.as_deref_mut();
         let paused = m.game.paused;
-        m.tick_clash_flash(paused || m.game.player_pauses != 0, false);
+        m.tick_clash_flash(paused || m.game.player_pauses != 0, m.game.shutdown());
         if let Some(story) = story {
             let screen = &mut story.director.playback.screen;
             if std::mem::take(&mut screen.stage_fog) {

@@ -45,6 +45,11 @@ impl Camera {
         self.script.is_some()
     }
 
+    // EvCam sets cameraKind to 1. TechCam uses 0 and binds its two actors.
+    pub(crate) fn event_camera(&self) -> bool {
+        self.script.as_ref().is_some_and(|s| s.actors.is_none())
+    }
+
     pub(super) fn update_script(
         &mut self,
         (player, roster): (&Player, &Roster),

@@ -459,3 +459,117 @@ fn kurenai_disc_cutscene_wait() {
     assert_eq!(task.phase, Phase::Initialize);
     assert_eq!(task.music, Some(28));
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_exit_freezes_score_then_waits_for_stage_event_and_camera() {
+    use tenchu_kurenai::mission::HitEvent;
+
+    let mut w = running(0);
+    let tick = |w: &mut World| {
+        w.tick(&Default::default(), Default::default(), &mut || 7)
+            .unwrap();
+    };
+    assert!(w.player.actor.inventory.add(10008, 1));
+    w.mission.stage_ticks = 958;
+    w.mission.score.start_detection(0, 0);
+    w.mission.game.end = Some(Exit::Results);
+    tick(&mut w);
+    assert_eq!(w.mission.game.screen, Screen::Leaving(Exit::Results));
+    assert_eq!((w.mission.stage_ticks, w.mission.score.elapsed), (959, 0));
+    w.player.actor.poison_duration = 160;
+    w.player.actor.poison_flags = 3;
+    tick(&mut w);
+    let m = &w.mission;
+    assert_eq!(m.game.fade.remaining, 59);
+    assert_eq!(m.game.flags & 9, 9);
+    assert_eq!(
+        (m.score.elapsed, m.score.detected, m.score.penalty_seconds),
+        (960, 960, 1)
+    );
+    assert_eq!(
+        (w.player.actor.poison_duration, w.player.actor.poison_flags),
+        (0, 0)
+    );
+
+    w.mission.game.player_pauses = 2;
+    for _ in 0..60 {
+        tick(&mut w);
+        assert_eq!(w.mission.game.player_pauses, 0);
+        assert_eq!(w.mission.game.step, 200);
+    }
+    assert!(w.mission.game.fade.finished());
+    assert_eq!(w.mission.game.fade.alpha, 128.);
+    // STG00 event 1 queues a read of the already resident block in bank 2.
+    let start = w.player.actor.position;
+    w.player.actor.position = glam::Vec3::new(3150., -500., -11050.);
+    w.streaming
+        .tick(&w.stage, &w.data, &mut w.player, &mut w.mission, false)
+        .unwrap();
+    w.player.actor.position = start;
+    w.streaming
+        .tick(&w.stage, &w.data, &mut w.player, &mut w.mission, false)
+        .unwrap();
+    assert_eq!(w.mission.game.stage_read_status, 2);
+    tick(&mut w);
+    assert_eq!(w.mission.game.step, 200);
+    assert_eq!(w.mission.game.stage_read_status, 1);
+    w.mission.game.event_active = true;
+    tick(&mut w);
+    assert_eq!(w.mission.game.step, 200);
+    w.mission.game.event_active = false;
+
+    w.mission.hit_events.push(HitEvent::EventCamera {
+        owner: None,
+        scene: 1,
+        event_group: false,
+        auto_finish: false,
+    });
+    camera_step(&mut w);
+    tick(&mut w);
+    assert_eq!(w.mission.game.step, 200);
+    // Switching the same camera task to TechCam changes cameraKind to 0.
+    w.mission.hit_events.push(HitEvent::TechCamera {
+        actor: w.player.actor.id,
+        target: Some(0x101),
+        action: w.player.actor.action,
+        mode: 0,
+    });
+    camera_step(&mut w);
+    assert!(w.camera.scripted());
+    tick(&mut w);
+    assert_eq!(w.mission.game.step, 201);
+    assert_eq!(w.mission.game.flags & 9, 0);
+    assert_eq!(w.player.actor.inventory.count(10008), 1);
+    tick(&mut w);
+    assert_eq!(w.player.actor.inventory.count(10008), 0);
+    let frame = w.player.model.frame;
+    tick(&mut w);
+    assert_eq!(w.mission.game.completed_exit(), None);
+    tick(&mut w);
+    assert_eq!(w.player.model.frame, frame);
+    assert_eq!(w.mission.stage_ticks, 960);
+    assert_eq!(w.mission.game.completed_exit(), Some(Exit::Results));
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_exit_keeps_pending_fade_on_skip_and_discards_no_items() {
+    let mut w = running(0);
+    assert!(w.player.actor.inventory.add(10008, 1));
+    let g = &mut w.mission.game;
+    g.screen = Screen::Leaving(Exit::ItemSelect);
+    g.step = 107;
+    g.skip_exit_fade = true;
+    g.timer_stopped = true;
+    g.fade.start(2, 0x40000000, 0);
+    for step in [200, 200, 200, 201, 202, 203, 204] {
+        w.tick(&Default::default(), Default::default(), &mut || 7)
+            .unwrap();
+        assert_eq!(w.mission.game.step, step);
+        assert!(!w.mission.game.skip_exit_fade);
+        assert_eq!(w.mission.stage_ticks, 1);
+        assert_eq!(w.player.actor.inventory.count(10008), 1);
+    }
+    assert_eq!(w.mission.game.completed_exit(), Some(Exit::ItemSelect));
+}

@@ -1,5 +1,24 @@
 # Source provenance
 
+## Kurenai game exit timing (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/game/{create,direct,control,system}.c,
+src/system/{frame,hsync}.c and src/process/{initialize,game}.c establish
+the priorities of the exit request, the directgame steps and the next
+process. src/score/timing.c closes the running disclosure interval at
+the start of the exit. src/game/continue.c and src/cutscene/final_setup.c
+suppress the second fade, while src/pause/actions.c requests a regular
+exit for item select and restart. src/character/pause.c resets game-task
+holds. src/camera/{event_create,tech_create}.c distinguish the camera
+kinds used by the stage, event, fade and camera wait in step 200.
+
+The port keeps the loaded world until process handoff. After step 201
+only the display tail runs, retaining the four model highlight samples
+from src/model/list_display.c. The contribution from an in-progress
+Story inventory is returned exactly once. Local co-op shares the stage
+timer and rack and checks both active cameras. The score boundary and
+network restore tests use direct state fixtures on SLPS-25384.
+
 ## Kurenai boss area attacks in co-op (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03

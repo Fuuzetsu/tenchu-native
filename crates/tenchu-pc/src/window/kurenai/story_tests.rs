@@ -380,10 +380,19 @@ fn kurenai_disc_story_pause_returns_keep_live_unlocks_only() -> Result<()> {
     carried.take(&c.tables.item_menu, 10008).unwrap();
     c.start(request, carried)?;
     let w = c.world_mut().unwrap();
+    // No scene task in this isolated pause callback.
+    w.story = None;
+    for _ in 0..4 {
+        w.tick(&Port::default(), Control::default(), &mut || 7)?;
+    }
     w.mission.cutscene_unlock[0] = 0;
     w.mission.boss_status[0] = 0;
     w.mission.score.scrolls[4] = 20;
     c.pause_action(pause::Action::Restart)?;
+    for _ in 0..66 {
+        c.tick(&mut [Port::default(), Port::default()], &mut || 7)?;
+    }
+    assert!(matches!(c.process, Process::Loading(_)));
     wait_for_world(&mut c)?;
     let w = c.world_mut().unwrap();
     assert_eq!(w.mission.boss_status[0], 0);

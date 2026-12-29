@@ -135,3 +135,62 @@ fn kurenai_disc_network_sessions_agree_and_restore_offline_campaigns() -> Result
     assert!(!games[1].paused && !games[1].controls.keyboard_first());
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_network_exit_rewinds_during_fade_and_reloads_after_rack_return() -> Result<()> {
+    use tenchu_kurenai::game::Exit;
+    let s = session(0, Players::Solo)?;
+    let mut peers = [
+        s.campaign.for_network(Request::default())?,
+        s.campaign.for_network(Request::default())?,
+    ];
+    let mut inputs = [Pads::default(), Pads::default()];
+    for (campaign, pads) in peers.iter_mut().zip(&mut inputs) {
+        for _ in 0..4 {
+            campaign.tick(&mut pads.ports, &mut || 7)?;
+        }
+        let w = campaign.world_mut().unwrap();
+        assert!(w.player.actor.inventory.add(10008, 1));
+        w.mission.game.end = Some(Exit::Results);
+        campaign.tick(&mut pads.ports, &mut || 7)?;
+        let w = campaign.world_mut().unwrap();
+        let p = w.partner.as_mut().unwrap();
+        p.player.actor.poison_duration = 180;
+        p.player.actor.poison_flags = 3;
+        p.player_life.status |= 0x20;
+    }
+    for field in 1..=66 {
+        for (campaign, pads) in peers.iter_mut().zip(&mut inputs) {
+            campaign.tick(&mut pads.ports, &mut || 7)?;
+        }
+        if field == 66 {
+            assert!(peers.iter().all(|p| p.world().is_none()));
+            break;
+        }
+        if matches!(field, 1 | 30 | 62 | 63 | 65) {
+            let w = peers[0].world().unwrap();
+            let p = w.partner.as_ref().unwrap();
+            assert_eq!(
+                (p.player.actor.poison_duration, p.player_life.status & 0x20),
+                (0, 0)
+            );
+            assert_eq!(w.player.actor.inventory.count(10008), u8::from(field < 63));
+            assert_eq!(
+                checksum(&peers[0], &inputs[0])?,
+                checksum(&peers[1], &inputs[1])?
+            );
+        }
+        if field == 30 || field == 63 {
+            let point =
+                peers[1].checkpoint(&inputs[1], &Settings::default(), &mut Recorder::default())?;
+            peers[1].tick(&mut inputs[1].ports, &mut || 7)?;
+            peers[1].restore(point.decode()?, false, field == 30)?;
+            assert_eq!(
+                checksum(&peers[0], &inputs[0])?,
+                checksum(&peers[1], &inputs[1])?
+            );
+        }
+    }
+    Ok(())
+}

@@ -142,6 +142,7 @@ impl Display {
         // does not sample this tick. Keep it visible to repeated draw queries.
         model.skipped_request = model.render_flags & 0x1000 != 0;
         model.render_flags &= !0x1000;
+        model.camera_distance_squared = projection.eye.distance_squared(model.position);
         let scene = mission.game.cutscene_status & 1 != 0;
         if skin::visible(skin, model, projection.eye, scene) {
             let position = actor.map_or(model.translation, |c| c.stage_position);

@@ -8,6 +8,7 @@ mod burning;
 mod emit;
 mod explosion;
 mod fireworks;
+mod foot;
 mod hit;
 pub mod render;
 pub(crate) mod screen;
@@ -321,6 +322,11 @@ impl Animation {
                 self.phase = Phase::Set;
             }
             Phase::Set => {
+                if matches!(self.kind, 165 | 291)
+                    && let Some(pose) = self.owner.and_then(|id| ctx.combat.poses.get(&id))
+                {
+                    self.rotation = orientation(pose.angles, Vec3::ZERO);
+                }
                 if self.bone_index >= 0 && self.kind != 270 {
                     self.bone_origin(ctx.combat);
                 }
@@ -393,7 +399,7 @@ impl Animation {
                 }
                 if matches!(
                     self.kind,
-                    6 | 7 | 8 | 20 | 23 | 105 | 236 | 284 | 285 | 287 | 294
+                    6 | 7 | 8 | 20 | 23 | 105..=107 | 236 | 284 | 285 | 287 | 294
                 ) {
                     self.bone_origin(ctx.combat);
                 }
@@ -505,6 +511,7 @@ impl Animation {
                 }
                 let p = &mut self.particles[index];
                 match self.kind {
+                    207 | 225 => p.wander(ctx),
                     7 | 8 => {
                         p.position =
                             self.position + crate::math::normalized(p.position - self.position)
@@ -554,7 +561,7 @@ impl Animation {
                         p.size.y *= fraction;
                     }
                     2 | 13 | 14 | 294 => p.velocity *= 0.965,
-                    180 | 239 | 240 | 286 | 290 | 340 => p.velocity *= 0.9,
+                    180 | 208 | 239 | 240 | 286 | 290 | 340 => p.velocity *= 0.9,
                     82
                     | 84
                     | 95
@@ -566,10 +573,13 @@ impl Animation {
                     | 190
                     | 193
                     | 205
+                    | 207
+                    | 224
+                    | 225
                     | 227
                     | 232
                     | 236 => p.velocity *= 0.95,
-                    96 | 97 | 163 | 295 | 296 => p.velocity *= 0.98,
+                    96 | 97 | 163 | 175 | 178 | 274..=278 | 291 | 295 | 296 => p.velocity *= 0.98,
                     _ => (),
                 }
                 if matches!(
@@ -577,6 +587,12 @@ impl Animation {
                     6 | 20
                         | 23
                         | 105
+                        | 106
+                        | 107
+                        | 207
+                        | 208
+                        | 224
+                        | 225
                         | 294
                         | 82
                         | 93

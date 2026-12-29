@@ -1,5 +1,30 @@
 # Source provenance
 
+## Kurenai foot contacts and water splashes (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/character/{sequence_events,sequence_foot,
+ground_attribute}.c dispatch motion command 12 against the previous model
+distance from src/model/skin_{request,draw}.c. src/particle/{ground_effect,
+create_hit,create_hit_task,create_bone_task}.c select regional dust, fixed
+water planes, splash and owner-relative bone effects. The random-picture
+exclusions and drifting surface normals come from task_initialize.c and
+animation_{position,end,special}.c. The focused disc test reuses Rin's
+movement clip with controlled ground attributes and camera distances.
+
+## Kurenai Ranbu and stealth particles (2026-12-30)
+
+The SLPS-25384 reader obtains layer IDs, timers, atlas variants, enemy groups
+and X-ray base records from the original executable. Ported
+`src/character/{ranbu,ranbu_setup,ranbu_motion,ranbu_draw,xray,stealth_cut,
+player_stealth_bonus,sequence_events}.c` and the throw callback for
+Ayame’s throw-receiver cut. Rendering uses the source NTSC scale from
+`src/camera/setup.c`, angle normalization and polar rotation.
+Indicator, flash and Ranbu particles follow `src/particle/{create_environment,
+create_cutscene_simple,task_create,task_initialize,task_update,task_render,
+animation_delay,animation_end,animation_special,draw_billboard_rotated}.c`
+with the shared 2D projection and particle sampler. Tests cover source
+double-kill sequences, the 30-tick portrait, UV swaps and cue timing.
+
 ## Kurenai F1 inspection overlays (2026-12-30)
 
 Reused Tenchu Native’s debug::inspection scene and debug::overlay line

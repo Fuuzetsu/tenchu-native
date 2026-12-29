@@ -64,7 +64,7 @@ impl Player {
                 self.actor.step = 1;
             }
             1 => {
-                self.stealth_bonus(m, first, Some(second), technique);
+                self.stealth_bonus(data, m, first, Some(second), technique);
                 if self.motion_end() {
                     self.change_motion(data, self.move_mode.into(), 0)?;
                     self.face_victim(m, second)?;
@@ -92,7 +92,7 @@ impl Player {
                 }
             }
             2 => {
-                self.stealth_bonus(m, second, Some(first), technique);
+                self.stealth_bonus(data, m, second, Some(first), technique);
                 if self.motion_end() {
                     self.actor.action_flags &= if jump { !0x204 } else { !0x200 };
                     self.actor.action_flags2 |= 0x200000;

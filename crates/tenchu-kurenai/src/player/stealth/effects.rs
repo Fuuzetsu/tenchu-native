@@ -1,6 +1,9 @@
 //! Group 3 tasks advance while actor callbacks are suspended.
 mod cut;
+mod layer;
 mod name;
+mod ranbu;
+mod sparks;
 use super::Stealth;
 use crate::{
     audio::Event as Sound,
@@ -9,7 +12,7 @@ use crate::{
     game::{GameControl, Screen},
     input::{CIRCLE, Mapping, Port},
     mission::{GameMode, Mission},
-    player::Player,
+    player::{Player, Resources},
 };
 use cut::Cut;
 use name::Name;
@@ -24,6 +27,8 @@ pub(super) struct Presentation {
     negative: bool,
     columns: Vec<i16>,
     cuts: Vec<Cut>,
+    effects: Vec<u16>,
+    sparks: sparks::Sparks,
     hidden: bool,
     pub(super) trim: bool,
     pub(super) flash: bool,
@@ -97,6 +102,23 @@ impl Mission {
         self.game.freeze(self.pause_allowed());
         self.stealth.presentation.hidden = true;
         self.stealth.presentation.cuts.insert(0, cut);
+    }
+
+    pub(crate) fn cut_player(&mut self, data: &Resources) {
+        if !self.particles.no_blood {
+            self.ranbu(data, 0, 24);
+        }
+    }
+
+    pub(crate) fn ranbu(&mut self, data: &Resources, enemy: u16, sequence: u8) {
+        let task = ranbu::Ranbu::new(
+            &data.stealth,
+            self.episode,
+            enemy,
+            sequence,
+            self.particles.no_blood,
+        );
+        self.start_cut(Cut::Ranbu(Box::new(task)));
     }
 
     pub(crate) fn cut_enemy(&mut self, side: i16, frames: i16, timer: &mut impl FnMut() -> u16) {
@@ -199,9 +221,10 @@ impl Stealth {
     /// Priority 23002, after actor callbacks and particle updates.
     pub fn tick_cuts(&mut self, game: &mut GameControl, port: &Port, mapping: Mapping) {
         let held = mapping.apply(port.digital.held) & CIRCLE != 0;
+        let released = mapping.apply(port.released) & CIRCLE != 0;
         let p = &mut self.presentation;
         p.cuts.retain_mut(|cut| {
-            if !cut.tick(game, held) {
+            if !cut.tick(game, held, released, &mut p.effects) {
                 game.release();
                 p.hidden = false;
                 return false;
@@ -235,10 +258,14 @@ impl Stealth {
         }
     }
 
-    pub(crate) fn draw_cuts(&self, episode: i16, index: usize, out: &mut Vec<Quad>) {
+    pub(crate) fn draw_cuts(&self, episode: i16, index: usize, visible: bool, out: &mut Vec<Quad>) {
+        self.presentation
+            .sparks
+            .before(index, visible && !self.hide_hud(), out);
         for cut in &self.presentation.cuts {
             cut.draw(episode, index, out);
         }
+        self.presentation.sparks.after(index, out);
     }
 }
 

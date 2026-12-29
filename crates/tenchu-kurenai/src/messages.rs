@@ -113,7 +113,12 @@ pub fn prompts_for(world: &World, data: &Messages, index: usize) -> Vec<Quad> {
         game_messages(world, data, &mut out);
     }
     if let Some(s) = stealth {
-        s.draw_cuts(m.episode, index, &mut out);
+        s.draw_cuts(
+            m.episode,
+            index,
+            world.show_hud && g.cutscene_status & 1 == 0,
+            &mut out,
+        );
     }
     out
 }

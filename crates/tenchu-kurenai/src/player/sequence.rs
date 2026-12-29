@@ -51,6 +51,10 @@ impl Player {
                 }
                 Event::ShowParts(mask) => self.model.parts |= mask,
                 Event::HideParts(mask) => self.model.parts &= !mask,
+                Event::Foot { kind, bone } => {
+                    mission.foot_effect(stage, c, &self.model, kind, bone);
+                    self.events.push(command.event);
+                }
                 Event::Move {
                     direction,
                     speed,
@@ -82,6 +86,10 @@ impl Player {
                 }
                 Event::PauseTrim(frames) | Event::StealthPause(frames) => {
                     mission.stealth_pause(frames, matches!(command.event, Event::PauseTrim(_)));
+                    self.events.push(command.event);
+                }
+                Event::CutPlayer(..) => {
+                    mission.cut_player(data);
                     self.events.push(command.event);
                 }
                 Event::CutEnemy(side, frames) => {

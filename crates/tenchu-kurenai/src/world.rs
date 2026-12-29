@@ -527,6 +527,14 @@ impl World {
                 for actor in roster.actors_mut().chain(std::iter::once(&mut *player)) {
                     actor.update_cord();
                 }
+                if *phase == Phase::Running {
+                    m.tick_stealth_hud(player, data, stage, *show_hud, timer);
+                    if let Some(p) = partner.as_deref_mut().filter(|p| p.visible) {
+                        p.selected(m, |p, m| {
+                            m.tick_stealth_hud(&p.player, &p.data, stage, *show_hud, timer)
+                        });
+                    }
+                }
                 m.tick_area_hits(&player.actor, false);
             }
             if !m.game.event_active {
@@ -553,23 +561,23 @@ impl World {
                         .tick(m, &p.data.effects, p.player.actor.kaiden_points, timer);
                 }
                 m.tick_particles(stage, data, projection, timer);
-                if *phase == Phase::Running {
-                    m.tick_stealth_indicator(player, data, stage, *show_hud);
-                }
                 if let Some(p) = partner.as_deref_mut().filter(|p| p.visible) {
                     p.player.update_cord();
-                    if *phase == Phase::Running {
-                        p.selected(m, |p, m| {
-                            m.tick_stealth_indicator(&p.player, &p.data, stage, *show_hud)
-                        });
-                    }
                 }
             }
             if !m.game.event_active {
+                m.stealth.tick_behind(data, &mut m.random, timer);
+                if let Some(p) = partner.as_deref_mut() {
+                    p.stealth.tick_behind(&p.data, &mut m.random, timer);
+                }
                 m.stealth.tick_cuts(&mut m.game, port, control.pad.mapping);
                 if let Some(p) = partner.as_deref_mut() {
                     p.stealth
                         .tick_cuts(&mut m.game, second_port, second_control.pad.mapping);
+                }
+                m.stealth.tick_front(data, &mut m.random, timer);
+                if let Some(p) = partner.as_deref_mut() {
+                    p.stealth.tick_front(&p.data, &mut m.random, timer);
                 }
             }
             *phase = match phase {

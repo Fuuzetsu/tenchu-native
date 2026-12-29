@@ -12,7 +12,7 @@ fn tick(m: &mut Mission, held: u16) {
 fn draw(m: &Mission) -> Vec<Quad> {
     let mut out = Vec::new();
     m.stealth.draw_stealth(m.episode, 0, false, &mut out);
-    m.stealth.draw_cuts(m.episode, 0, &mut out);
+    m.stealth.draw_cuts(m.episode, 0, true, &mut out);
     out
 }
 

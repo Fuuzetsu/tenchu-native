@@ -152,7 +152,7 @@ impl Player {
             }
         }
         if self.stealth_bonus_disabled {
-            m.hit_events.push(HitEvent::SimpleEffect(52));
+            m.stealth_spark(52);
         }
         m.game.shift_locks = m.game.shift_locks.wrapping_add(1);
         m.game.timer_stopped = true;

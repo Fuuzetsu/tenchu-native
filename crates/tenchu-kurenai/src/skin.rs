@@ -158,14 +158,18 @@ fn emit_mesh(
     }
 }
 
+fn draw_distance(model: &Model, eye: Vec3, focal_length: f32) -> f32 {
+    if model.flags & 0x80000000 != 0 {
+        eye.distance_squared(model.translation)
+    } else {
+        eye.distance_squared(model.position) / (focal_length / 450.)
+    }
+}
+
 fn lod(character: &Character, model: &Model, eye: Vec3, focal_length: f32) -> Option<usize> {
     let mut lod = model.lod;
     if lod != 0 && lod & 0x80 == 0 {
-        let distance = if model.flags & 0x80000000 != 0 {
-            eye.distance_squared(model.translation)
-        } else {
-            eye.distance_squared(model.position) / (focal_length / 450.)
-        };
+        let distance = draw_distance(model, eye, focal_length);
         lod = match (distance - 40000.) as i32 {
             ..250000 => 1,
             250000..1000000 => 2,
@@ -226,6 +230,7 @@ pub fn advance(
     if model.render_flags & 0x3000 != 0 {
         return;
     }
+    model.camera_distance_squared = draw_distance(model, eye, focal_length);
     let active = model.flags & 0x40000000 != 0;
     model.flags &= !0x40000000;
     if let Some(lod) = lod(character, model, eye, focal_length) {

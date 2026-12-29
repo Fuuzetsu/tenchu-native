@@ -89,7 +89,10 @@ impl Player {
         if self.motion_event & 0x40 != 0 {
             let mut damage = 15.;
             if let Some(other) = m.combat.partner_mut(id) {
-                if other.action_flags2 & 0x200000000 != 0 {
+                let cut = other.action_flags2 & 0x200000000 != 0;
+                other.action_flags2 &= !0x200000000;
+                if cut {
+                    m.cut_player(data);
                     m.hit_events.push(HitEvent::StealthCut(0, 0));
                     let position = self.model.bone_position(10);
                     m.particles.kill_blood(self.actor.id, &self.model);
@@ -106,7 +109,6 @@ impl Player {
                     self.sounds.push(46);
                     damage = 100.;
                 }
-                other.action_flags2 &= !0x200000000;
                 m.actor_response(id, ActorResponse::ClearThrow);
             }
             self.actor.hold_damage(m, damage, timer);

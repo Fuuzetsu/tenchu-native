@@ -1268,8 +1268,10 @@ fn kurenai_disc_bomb_layers() {
     w.mission.game.cutscene_mode = 0;
     w.mission.game.hidden = false;
     let mut port = Port::default();
+    // The fuse rolls one chance in ten of a dud. Select the explosive
+    // branch with the HUD and stage tasks sharing the timer stream.
     for _ in 0..8 {
-        w.tick(&port, Control::default(), &mut || 32768).unwrap();
+        w.tick(&port, Control::default(), &mut || 32767).unwrap();
     }
     w.mission.game.flags = 0;
     w.player.actor.inventory.add(0x2715, 1);
@@ -1279,7 +1281,7 @@ fn kurenai_disc_bomb_layers() {
             buttons: if frame == 0 { TRIANGLE } else { 0 },
             ..Default::default()
         });
-        w.tick(&port, Control::default(), &mut || 32768).unwrap();
+        w.tick(&port, Control::default(), &mut || 32767).unwrap();
         if let Some(pos) = w.mission.hit_events.iter().find_map(|event| match event {
             HitEvent::Effect {
                 kind: 113,
@@ -1612,7 +1614,8 @@ fn kurenai_disc_firework_trails() {
         }
     }
     assert_eq!(layers, [3, 600]);
-    assert_eq!(updates, 4 + 8 + 12 + 16 + 15 + 400);
+    // Two later foot contacts at 356 and 381 each start 208 and 278.
+    assert_eq!(updates, 4 + 8 + 12 + 16 + 15 + 400 + 2 * (3 + 10) * 19);
     assert!(
         !w.mission
             .particles
@@ -1903,3 +1906,6 @@ fn kurenai_disc_broken_egg() {
 
 #[path = "skin_tests/drops.rs"]
 mod drops;
+
+#[path = "skin_tests/foot.rs"]
+mod foot;

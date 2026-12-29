@@ -103,15 +103,14 @@ fn kurenai_disc_world_startup() {
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_world_combat() {
     for (enabled, no_blood, expected_draws, life) in [
-        (true, true, 10972, 65.038704),
-        (false, true, 10788, 62.98719),
-        (true, false, 13936, 56.588882),
-        (false, false, 13922, 56.588882),
+        (true, true, 21111, 72.67087),
+        (false, true, 20656, 79.346924),
+        (true, false, 21777, 72.2012),
+        (false, false, 21094, 79.346924),
     ] {
         let mut w = load(12);
         w.mission.tech_camera_enabled = enabled;
         w.mission.particles.no_blood = no_blood;
-        let scripted = if no_blood { 220..432 } else { 496..541 };
         let mut alert = None;
         let mut damage = None;
         let mut draws = 0;
@@ -121,10 +120,11 @@ fn kurenai_disc_world_combat() {
                 4
             })
             .unwrap();
-            // Blood on the first hit changes the next attack choices
-            // through the shared damage, camera and light RNG.
-            assert_eq!(w.camera.scripted(), enabled && scripted.contains(&tick));
-            if tick == 432 && enabled && no_blood {
+            // The repeating indicator, foot contacts and hit spray all
+            // sample the same RNG as camera selection and damage.
+            let scripted = (89..301).contains(&tick) || tick >= 487;
+            assert_eq!(w.camera.scripted(), enabled && scripted, "tick {tick}");
+            if tick == 301 && enabled {
                 assert_eq!(
                     (w.mission.game.fade.mode, w.mission.game.fade.remaining),
                     (0x20000000, 14)

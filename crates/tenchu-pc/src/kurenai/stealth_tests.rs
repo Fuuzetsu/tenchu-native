@@ -466,6 +466,19 @@ fn kurenai_disc_stealth_double() {
                     for event in &m.hit_events {
                         if let HitEvent::Ranbu(definition, mode) = event {
                             effects.push((*definition, *mode));
+                            let count = m.game.player_pauses;
+                            assert!(count > 0);
+                            for _ in 0..30 {
+                                m.stealth.tick_cuts(
+                                    &mut m.game,
+                                    &Port::default(),
+                                    Default::default(),
+                                );
+                                assert_eq!(m.game.player_pauses, count);
+                            }
+                            m.stealth
+                                .tick_cuts(&mut m.game, &Port::default(), Default::default());
+                            assert_eq!(m.game.player_pauses, count - 1);
                         }
                     }
                     let a = &roster.get(1).unwrap().unit.actor;

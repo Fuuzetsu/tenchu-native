@@ -92,7 +92,7 @@ impl Player {
                 self.actor.step = 2;
             }
             2 => {
-                self.stealth_bonus(m, id, None, technique);
+                self.stealth_bonus(data, m, id, None, technique);
                 if self.motion_end() {
                     self.actor.action_flags &= !0x204;
                     self.actor.step = 3;
@@ -118,6 +118,7 @@ impl Player {
 
     pub(super) fn stealth_bonus(
         &mut self,
+        data: &Resources,
         m: &mut Mission,
         id: usize,
         second: Option<usize>,
@@ -134,7 +135,7 @@ impl Player {
             }
             1 | 2 => {
                 if c.drop_step == 1 && active {
-                    m.hit_events.push(HitEvent::SimpleEffect(0x33));
+                    m.stealth_spark(51);
                     self.stealth_effect_shown = true;
                     c.drop_step = 2;
                 }
@@ -151,7 +152,7 @@ impl Player {
                 }
             }
             5 if active && !self.stealth_effect_shown => {
-                m.hit_events.push(HitEvent::SimpleEffect(0x33));
+                m.stealth_spark(51);
                 self.stealth_effect_shown = true;
                 c.drop_step = 6;
             }
@@ -173,10 +174,10 @@ impl Player {
                             _ => 12 + (technique - 25) * 2,
                         };
                         if let Some(victim) = m.combat.object(Some(id)) {
-                            m.hit_events.push(HitEvent::Ranbu(
-                                victim.definition,
-                                group + u8::from(c.step == 2),
-                            ));
+                            let sequence = group + u8::from(c.step == 2);
+                            let enemy = victim.definition;
+                            m.ranbu(data, enemy, sequence);
+                            m.hit_events.push(HitEvent::Ranbu(enemy, sequence));
                         }
                     }
                     _ => (),

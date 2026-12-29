@@ -61,34 +61,6 @@ impl Effects {
     }
 }
 
-fn surface(episode: u8, p: Vec3) -> f32 {
-    let Vec3 { x, y, z } = p;
-    match episode {
-        3 | 4 if x > 10000. => -943.,
-        3 | 4 if x < 6000. => -600.,
-        3 | 4 => -840.,
-        5 | 6 => -1003.,
-        7 | 8 if x > 8000. && z > -8000. && z < -7000. => -955.,
-        7 | 8 if z > -6000. => -1140.,
-        7 | 8 => -980.,
-        9 | 10 => -1030.,
-        11 | 12 => -155.,
-        13 | 14 | 28 | 37 if x > 1000. && x < 1550. && z > -4000. && z < -500. => -2080.,
-        13 | 14 | 28 | 37 => y,
-        15 => -1420.,
-        16 | 17 | 30 | 31 | 39 if z > -2000. => -620.,
-        16 | 17 | 30 | 31 | 39 if z < -6600. => -1310.,
-        16 | 17 | 30 | 31 | 39 => -1010.,
-        32 => -1280.,
-        _ if x > 0. && x < 3000. && z > -9500. && z < -5000. => -1480.,
-        _ if x > 4000. && x < 6500. && z > -5000. && z < -3000. => -1720.,
-        _ if x > 6500. && x < 8000. && z > -8000. && z < -6000. => -1520.,
-        _ if x > 8500. && x < 10500. => -965.,
-        _ if x > 11000. && x < 14000. && z > -4000. && z < 0. => -1580.,
-        _ => y,
-    }
-}
-
 impl Burning {
     pub(super) fn tick(&mut self, ctx: &mut Step) {
         if self.remaining == 0 {
@@ -139,7 +111,7 @@ impl Burning {
             }
         }
         self.remaining -= 1;
-        if self.remaining >= 12 && surface(ctx.stage.episode, root) < root.y {
+        if self.remaining >= 12 && super::foot::water_surface(ctx.stage.episode, root) < root.y {
             self.remaining = 12;
         }
         if self.remaining < 12 {

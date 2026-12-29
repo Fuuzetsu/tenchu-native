@@ -11,6 +11,7 @@ pub(super) enum Cut {
         y: i16,
         tile: i16,
     },
+    Ranbu(Box<super::ranbu::Ranbu>),
     Slash(i16),
     Vertical(i16),
 }
@@ -32,8 +33,15 @@ impl Cut {
         Some(Self::Enemy { frames, x, y, tile })
     }
 
-    pub(super) fn tick(&mut self, game: &mut GameControl, held: bool) -> bool {
+    pub(super) fn tick(
+        &mut self,
+        game: &mut GameControl,
+        held: bool,
+        released: bool,
+        effects: &mut Vec<u16>,
+    ) -> bool {
         let (frames, cue) = match self {
+            Self::Ranbu(r) => return r.tick(game, released, effects),
             Self::Enemy { .. } if held => return false,
             Self::Enemy { frames, .. } => (frames, None),
             Self::Slash(f) => (f, Some((19, 0x1f))),
@@ -54,6 +62,7 @@ impl Cut {
     pub(super) fn draw(&self, episode: i16, index: usize, out: &mut Vec<Quad>) {
         plate(out, [0, 0, 0, 255], Blend::Alpha);
         match *self {
+            Self::Ranbu(ref r) => r.draw(index, out),
             Self::Enemy { x, y, tile, .. } => {
                 let size = if tile == 0 { 64 } else { 128 };
                 out.push(sprite(

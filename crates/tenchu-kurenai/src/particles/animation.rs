@@ -8,6 +8,7 @@ pub struct Particle {
     pub position: Vec3,
     pub(super) previous: Vec3,
     pub(super) axis: Vec3,
+    pub(super) goal: glam::Vec4,
     pub velocity: Vec3,
     pub acceleration: Vec3,
     pub size: Vec3,
@@ -48,6 +49,8 @@ pub(super) fn random_phase(kind: u16) -> bool {
             | 20
             | 23
             | 105
+            | 106
+            | 107
             | 294
             | 82
             | 95
@@ -86,7 +89,7 @@ impl Particle {
         }
         self.position = transform(rotation, position.extend(1.)).truncate() + origin;
         self.velocity = transform(rotation, velocity.extend(1.)).truncate();
-        self.acceleration = if matches!(kind, 93 | 94 | 96..=99 | 227 |229..=231 | 236 | 290 | 294)
+        self.acceleration = if matches!(kind, 93 | 94 | 96..=99 | 165| 227 |229..=231 | 236 | 290 |291| 294)
         {
             acceleration
         } else {
@@ -163,7 +166,10 @@ impl Particle {
             self.life = duration;
             self.uv = r.texture.uv;
             self.picture_frame = 0;
-            self.picture = if kind == 16 {
+            if matches!(kind, 207 | 225) {
+                self.goal = glam::Vec4::W;
+            }
+            self.picture = if matches!(kind, 16 | 38..=40 | 279 | 280) {
                 0
             } else {
                 rng.integer(r.texture.pictures, timer())

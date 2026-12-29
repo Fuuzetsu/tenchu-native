@@ -33,6 +33,7 @@ pub mod sequence;
 pub mod skin;
 pub use pitfall::Pitfall;
 mod stage;
+pub mod stealth;
 pub mod streaming;
 pub mod tutorial;
 pub mod ui;

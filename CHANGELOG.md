@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai displays Ranbu portraits and action effects. Foot contact
+  now produces dust and splashes according to terrain and water depth.
+
 - F1 → Overlays in Kurenai can show hitboxes, collision surfaces, event
   regions, patrol paths and actor labels in either camera. X-ray reveals
   lines behind walls and collision-only mode hides the scene.

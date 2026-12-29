@@ -179,6 +179,92 @@ fn kurenai_disc_coop_controls_and_contacts() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_weapons_across_scene() {
+    use tenchu_kurenai::{
+        input::{RIGHT, START, TRIANGLE},
+        mission::GameMode,
+        world::ActorEdit,
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    for hero in [Hero::Ayame, Hero::Rin] {
+        let mut m = Mission::new(0, 1);
+        m.mode = GameMode::AllMissions;
+        let mut w = World::load(&assets, hero, 0, m, 2, &Rack::from_save([-1; 100])).unwrap();
+        w.enable_coop(&assets, 2).unwrap();
+        let (codes, kinds) = match hero {
+            Hero::Ayame => ([0x2761, 0x2767], [4, 25]),
+            Hero::Rin => ([0x2766, 0x2761], [19, 4]),
+        };
+        let mut port = Port::default();
+        for tick in 0..=206 {
+            if tick == 15 {
+                let partner = &mut w.partner.as_mut().unwrap().player;
+                for (p, code) in [&mut w.player, partner].into_iter().zip(codes) {
+                    assert!(p.actor.inventory.add(code, 1));
+                    assert!(p.actor.inventory.add(0x2765, 1));
+                }
+            }
+            if tick == 112 {
+                // Interrupt just the lead's bow at the boss scene trigger.
+                w.edit_actor(0, ActorEdit::Move(Vec3::new(8200., -1401., -6750.)))
+                    .unwrap();
+            }
+            port.update(Pad {
+                buttons: match tick {
+                    15 | 91..=118 => TRIANGLE,
+                    83 => RIGHT,
+                    120.. => START,
+                    _ => 0,
+                },
+                ..Default::default()
+            });
+            w.tick_coop([&port, &port], [Control::default(); 2], &mut || 7)
+                .unwrap();
+            let partner = w.partner.as_ref().unwrap();
+            let players = [&w.player, &partner.player];
+            let mounted = players.map(|p| p.weapons.primary.kind);
+            match tick {
+                15 => assert_eq!(mounted, kinds),
+                91 => {
+                    for p in players {
+                        let bow = &p.weapons.primary;
+                        let arrows = p.weapons.secondary.as_ref().unwrap();
+                        assert_eq!(
+                            (bow.kind, bow.bone, arrows.kind, arrows.bone),
+                            (20, 4, 28, 9)
+                        );
+                        assert!(bow.visible && arrows.visible);
+                    }
+                }
+                112 => {
+                    assert_eq!(mounted, [kinds[0], 20]);
+                    assert_ne!(w.mission.game.cutscene_status & 0x200, 0);
+                }
+                205 => assert!(!partner.visible),
+                206 => {
+                    assert!(partner.visible);
+                    assert_eq!(w.mission.game.episode_step, 3);
+                    assert_eq!(players.map(|p| p.actor.inventory.equipped), codes);
+                    assert_eq!(mounted, kinds);
+                    for p in players {
+                        let mount = &p.weapons.primary;
+                        assert!(mount.visible);
+                        assert_eq!(mount.matrix.w_axis.truncate(), p.model.bone_position(5));
+                        assert_eq!(
+                            p.weapons.secondary.as_ref().map(|m| m.kind),
+                            (mount.kind == 4).then_some(4)
+                        );
+                    }
+                }
+                _ => (),
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_scene_and_pause() {
     let mut w = load(0, false);
     for _ in 0..4 {

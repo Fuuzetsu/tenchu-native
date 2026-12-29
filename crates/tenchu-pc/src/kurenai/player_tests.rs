@@ -739,6 +739,20 @@ fn kurenai_disc_concealment() {
             player
                 .tick(data, stage, &port, control, &mut mission, &mut || 0)
                 .unwrap();
+            mission.tick_area_hits(&player.actor, false);
+            let field = mission.combat.targets.iter().find(|o| o.category == 0x2789);
+            assert_eq!(field.is_some(), (63..373).contains(&tick));
+            if let Some(field) = field {
+                assert_eq!(field.owner, Some(player.actor.id));
+                assert!(matches!(
+                    field.strike.hits[0],
+                    tenchu_kurenai::combat::Hit::Cylinder {
+                        radius: 50.,
+                        height: -180.,
+                        ..
+                    }
+                ));
+            }
             let hidden = (63..374).contains(&tick);
             assert_eq!(player.actor.status & 0x10 != 0, hidden);
             assert_eq!(player.model.render_flags & 0x20000 != 0, hidden);

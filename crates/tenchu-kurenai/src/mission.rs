@@ -1,6 +1,7 @@
 //! State shared by the mission's character and collision tasks.
 use crate::{combat::Combat, random::Random, score::Score};
 
+mod area;
 mod damage;
 pub(crate) use damage::{blocked, grab_blocked, visible};
 mod death;
@@ -56,6 +57,7 @@ pub struct Mission {
     pub tech_camera_reserved: bool,
     pub enemy_control: u32,
     pub primary_pressed: u16,
+    areas: area::Areas,
     pub combat: Combat,
     pub hit_events: Vec<HitEvent>,
     pub semimaru_frames: i16,
@@ -112,6 +114,7 @@ impl Mission {
             tech_camera_reserved: false,
             enemy_control: 0,
             primary_pressed: 0,
+            areas: Default::default(),
             combat: Combat::default(),
             hit_events: Vec::new(),
             semimaru_frames: 0,

@@ -21,6 +21,7 @@ use tenchu_assets::kurenai::effects::Recipe;
 pub struct Effects {
     pub tasks: Vec<Task>,
     pub wind: Vec3,
+    pub paralysis: u8,
     next_id: usize,
 }
 

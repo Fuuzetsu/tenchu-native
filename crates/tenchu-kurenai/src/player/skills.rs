@@ -136,7 +136,11 @@ impl Player {
         Ok(())
     }
 
-    pub(super) fn conceal(&mut self, data: &Resources) -> Result<()> {
+    pub(super) fn conceal(
+        &mut self,
+        data: &Resources,
+        m: &mut crate::mission::Mission,
+    ) -> Result<()> {
         let step = self.actor.step;
         match step {
             0 => {
@@ -171,6 +175,7 @@ impl Player {
                         self.actor.status |= 0x10;
                         self.actor.status_time =
                             (data.resolve(self.selected_motion)?.end as i16).wrapping_add(240);
+                        m.leaf_hit(&self.actor, position);
                         self.effects.push(Effect::Konoha {
                             position,
                             frames: self.actor.status_time,

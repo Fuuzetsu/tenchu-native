@@ -16,6 +16,18 @@ impl Enemy {
         let id = a.actor.definition;
         let action = a.actor.action;
         match (action, id) {
+            (0x35, 5) => {
+                if a.actor.step == 1 && a.motion_event & 1 != 0 {
+                    m.paralysis_hit(stage, a.actor.id, player.actor.stage_position);
+                    a.effects.push(crate::player::Effect::Hit {
+                        id: 162,
+                        position: Some(a.actor.stage_position),
+                        direction: Some(glam::Vec3::NEG_Y),
+                    });
+                    a.motion_event &= !1;
+                }
+                a.fixed_attack(data, 0x69, 0, 11)
+            }
             (0x36, 5 | 6 | 10) => a.wait_for_counter(data),
             (0x33, 9) => self.charge(roster, data, player, m),
             (0x35, 9) => a.intimidate(data, m),

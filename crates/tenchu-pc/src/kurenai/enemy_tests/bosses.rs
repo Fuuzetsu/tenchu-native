@@ -60,3 +60,84 @@ fn kurenai_disc_boss_attacks() {
         assert_eq!(trace, expected, "boss {id} action {action:#x}");
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_area_attacks() {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    use tenchu_kurenai::{
+        combat::Hit,
+        input::{Pad, Port},
+    };
+    for (id, action, axis) in [
+        (5, 0x35, 127),
+        (5, 0x35, 254),
+        (5, 0x35, 0),
+        (12, 0x37, 127),
+    ] {
+        let escapes = axis == 0;
+        let (mut p, mut m, mut roster) =
+            attacking_guard(&assets, &stage, &mut data, id, action, 250.);
+        m.enemy_control = 1;
+        let mut port = Port::default();
+        let mut origin = None;
+        for tick in 0..=270 {
+            m.combat.contacts(0);
+            m.hit_events.clear();
+            let mut pad = Pad::default();
+            if (31..64).contains(&tick) {
+                pad.left = [axis, 127];
+            }
+            port.update(pad);
+            p.tick(&data, &stage, &port, Default::default(), &mut m, &mut || 0)
+                .unwrap();
+            roster.apply_responses(&data, &mut m, 0).unwrap();
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            m.tick_area_hits(&p.actor, false);
+            let hit = m.combat.targets.iter().find(|o| o.category == 0x278b);
+            if tick == 59 && id == 5 {
+                let distance = p.actor.position.distance(hit.unwrap().position);
+                assert_eq!(distance > 65. + p.actor.radius, escapes);
+            }
+            let active = if id == 12 {
+                69..74
+            } else if escapes {
+                30..120
+            } else {
+                30..60
+            };
+            assert_eq!(
+                hit.is_some(),
+                active.contains(&tick),
+                "boss {id} tick {tick} axis {axis}"
+            );
+            if let Some(hit) = hit {
+                assert_eq!(hit.position, *origin.get_or_insert(hit.position));
+                assert_eq!(hit.strike.hits[0] != Hit::None, tick >= 59);
+                assert_eq!(hit.owner, Some(roster.get(1).unwrap().unit.actor.id));
+            }
+            if id == 12 {
+                assert_eq!(p.actor.action == 0x31, (70..189).contains(&tick));
+            } else if escapes {
+                assert_ne!(p.actor.action, 0x27);
+                assert_eq!(m.particles.paralysis, if tick >= 120 { 2 } else { 0 });
+            } else {
+                assert_eq!(p.actor.action == 0x27, (60..269).contains(&tick));
+                assert_eq!(
+                    m.particles.paralysis,
+                    match tick {
+                        0..=59 => 0,
+                        60..=268 => 1,
+                        _ => 2,
+                    }
+                );
+            }
+            assert_eq!(p.actor.life, 100.);
+        }
+    }
+}

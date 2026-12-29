@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai area strikes (2026-12-29)
+
+From tenchu-kurenai-decomp 8ba3a03 src/character/{effect_hit_quake,
+effect_hit_konoha,effect_hit_paralysis,effect_hit_paralysis_create,
+pl00_concealment,sequence_events,bs03_paralysis,attachment_ground}.c,
+src/collision/{object,object_initialize,hit_lists}.c and src/particle/
+{create_hit,control_flags}.c. The quake walk uses the primary player
+and ordered character entries. The EE function also casts non-character
+objects to characters and may sample memory past the object. The port
+does not invent stage positions or action flags for those entries.
+The paralysis effect exposes the control flag separately from rendering.
+
 ## Kurenai boss attacks and counters (2026-12-29)
 
 Adapted the action routing and attack steps from tenchu-kurenai-decomp

@@ -709,7 +709,7 @@ impl Player {
             0x46 if self.actor.definition == 0 => self.cord_attack(data, mission)?,
             0x32 => self.jump_attack(data)?,
             0x33..=0x37 => self.melee(data, control, combat)?,
-            0x38 => self.conceal(data)?,
+            0x38 => self.conceal(data, mission)?,
             0x39 => self.hide_run(data, stage, mission, timer)?,
             0x3b => self.search_or_whistle(data)?,
             0x3d if data.definition.hero == Hero::Ayame => self.aerial_attack(data)?,

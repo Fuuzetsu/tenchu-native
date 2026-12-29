@@ -33,6 +33,9 @@ pub struct PlayerDefinition {
     pub weapon: u16,
     pub category: i16,
     pub collision_class: i8,
+    pub cling_duration: i16,
+    pub guard_duration: i16,
+    pub guard_rate: f32,
     pub radius: f32,
     pub bottom: f32,
     pub life: f32,
@@ -109,6 +112,9 @@ impl<S: ReadAt> Assets<S> {
             weapon: u16_le(data, 6)?,
             category: crate::i16_le(data, 4)?,
             collision_class: data[9] as i8,
+            cling_duration: crate::i16_le(data, 10)?,
+            guard_duration: crate::i16_le(data, 12)?,
+            guard_rate: float(data, 96)?,
             radius: float(data, 36)?,
             bottom: float(data, 40)?,
             life: float(data, 44)?,
@@ -182,4 +188,40 @@ pub struct ComboMotion {
     pub cancel: i32,
     pub end: i32,
     pub blend: i16,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ReactionRates {
+    pub guard: f32,
+    pub offset_escape: f32,
+    pub offset_reversal: f32,
+}
+
+pub struct EnemyRates {
+    pub episode: [ReactionRates; 40],
+    pub level: [ReactionRates; 3],
+}
+
+impl<S: ReadAt> Assets<S> {
+    fn rates<const N: usize>(&self, address: usize) -> Result<[ReactionRates; N]> {
+        let mut out = [ReactionRates::default(); N];
+        for (rate, row) in out
+            .iter_mut()
+            .zip(self.table(address, N * 12)?.chunks_exact(12))
+        {
+            *rate = ReactionRates {
+                guard: float(row, 0)?,
+                offset_escape: float(row, 4)?,
+                offset_reversal: float(row, 8)?,
+            };
+        }
+        Ok(out)
+    }
+
+    pub fn enemy_rates(&self) -> Result<EnemyRates> {
+        Ok(EnemyRates {
+            episode: self.rates(0x34c890)?,
+            level: self.rates(0x34ca70)?,
+        })
+    }
 }

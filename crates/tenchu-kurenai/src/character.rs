@@ -7,6 +7,8 @@ mod attachment;
 mod bodies;
 pub use attachment::Attachment;
 mod floor;
+mod guard;
+pub use guard::Guard;
 mod hanging;
 mod landing;
 mod ledge;
@@ -37,6 +39,7 @@ pub struct Character {
     pub disguise_time: i16,
     pub behavior_state: u16,
     pub kaiden_points: i16,
+    pub guard: Guard,
     pub damage: crate::mission::Damage,
     pub strike: crate::combat::Strike,
     pub category: i16,
@@ -73,6 +76,13 @@ impl Character {
             stage_position: position,
             previous_stage_position: position,
             rotation: Vec3::Y * start.yaw,
+            guard: Guard {
+                enabled: definition.actions[29],
+                duration: definition.guard_duration,
+                cling_duration: definition.cling_duration,
+                rate: definition.guard_rate,
+                ..Default::default()
+            },
             life: definition.life,
             previous_life: definition.life,
             model_resource: definition.model,

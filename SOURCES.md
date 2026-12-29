@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai guard decisions (2026-12-29)
+
+Reference: supplied `tenchu-kurenai-decomp` at `8ba3a03`,
+`include/game_character.h`, `include/character_enemy_rates.h` and
+`src/character/{player_main,player_crawl,guard_window,status,status_time,guard,damage_categories,enemy_think_guard,player_episode,enemy_rate_data}.c`.
+Player guard and cling limits and the 40 episode and three difficulty
+reaction triples come from the verified Japanese executable at load.
+Scalar logic covers durability, receive window, front arc, special checks,
+survival override, boosts, and conditional Timer 0 draws. Motion 0x75
+breaks out of the special switch without enabling a guard. The decision
+alone does not dispatch a contact, reflect an item or play a reaction.
+
 ## Kurenai life, kill attribution and mission score (2026-12-29)
 
 Based on tenchu-kurenai-decomp `8ba3a03` from the user's workspace

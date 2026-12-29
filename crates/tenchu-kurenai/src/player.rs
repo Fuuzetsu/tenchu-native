@@ -18,7 +18,7 @@ use tenchu_assets::{
         Start,
         input::InputTables,
         motion::{Bank, Clip, Rig},
-        player::{Hero, Jump, PlayerDefinition, Weapon},
+        player::{EnemyRates, Hero, Jump, PlayerDefinition, Weapon},
         sequence::Event,
     },
 };
@@ -40,6 +40,7 @@ pub struct Resources {
     pub tables: InputTables,
     pub jumps: [Jump; 13],
     pub weapons: [Weapon; 38],
+    pub rates: EnemyRates,
     rigs: BTreeMap<u16, Rig>,
     banks: BTreeMap<u16, Bank>,
 }
@@ -79,6 +80,7 @@ impl Resources {
             definition,
             jumps: assets.jumps()?,
             weapons: assets.weapons()?,
+            rates: assets.enemy_rates()?,
             tables,
             rigs,
             banks,
@@ -422,10 +424,15 @@ impl Player {
         self.sounds.clear();
         let crawling = self.crawl.task;
         self.read_input(port, control);
+        self.actor.recover();
         if self.actor.action_flags & 0x4080000004 == 0 && self.climb_stamina < 6000 {
             self.climb_stamina = 6000;
         }
+        if !crawling {
+            self.actor.guard.input(self.input.buttons);
+        }
         self.update_concealment();
+        self.actor.update_protection();
         if self.actor.action != 0x51 {
             self.weapons.flags &= !0x10;
         }

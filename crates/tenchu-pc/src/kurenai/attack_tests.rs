@@ -338,3 +338,95 @@ fn kurenai_disc_first_contact() {
         assert!(combat.players[0].is_none() && combat.targets.is_empty());
     });
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_guard_window() {
+    use tenchu_kurenai::mission::Mission;
+    fixture(|stage, data, mut player, control| {
+        let mut combat = Combat::default();
+        let mut port = Port::default();
+        for tick in 0..405 {
+            port.update(Pad {
+                buttons: if matches!(tick, 400 | 402) { CIRCLE } else { 0 },
+                ..Pad::default()
+            });
+            player
+                .tick(data, stage, &port, control, &mut combat)
+                .unwrap();
+        }
+        let c = &mut player.actor;
+        assert_eq!((c.guard.remaining, c.guard.cling), (405, 400));
+        assert_eq!((c.guard.window, c.guard.cooldown), (2, 24));
+        let mut attack = Opponent {
+            position: c.stage_position - Vec3::Z * 20.0,
+            category: 1000,
+            ..Default::default()
+        };
+        attack.strike.impact_time = 200;
+        c.rotation.y = 0.0;
+        c.abilities = 0x2800;
+        let mut m = Mission::new(0, 1);
+        let mut block = |attacker: &Opponent| {
+            c.guard_response(attacker, CIRCLE, &mut m, &data.rates, &mut || panic!())
+        };
+        assert_eq!(block(&attack), 3);
+        attack.position.z += 40.0;
+        assert_eq!(block(&attack), 0);
+        attack.position.z -= 40.0;
+        attack.category = 0x2713;
+        attack.strike.flags = 0x4020000;
+        assert_eq!(block(&attack), 8);
+        attack.strike.flags = 0;
+        assert_eq!(block(&attack), 1);
+        assert_eq!(block(&attack), 2);
+        assert_eq!(c.guard.remaining, 800);
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_guard_chance() {
+    use tenchu_kurenai::mission::Mission;
+    fixture(|_, data, mut player, _| {
+        let c = &mut player.actor;
+        c.control_type = 2;
+        c.category = 1000;
+        c.guard.rate = 20.0;
+        c.guard.remaining = 100;
+        c.rotation.y = 0.0;
+        let attack = Opponent {
+            position: c.stage_position - Vec3::Z * 50.0,
+            category: 2,
+            ..Default::default()
+        };
+        let mut m = Mission::new(15, 2);
+        c.action = 0x1d;
+        c.motion = 0x75;
+        assert_eq!(
+            c.guard_response(&attack, 0, &mut m, &data.rates, &mut || panic!()),
+            0
+        );
+        c.motion = 0x49;
+        for (episode, level, expected) in [(15, 2, 1), (15, 1, 0), (20, 2, 0), (99, 2, 0)] {
+            m = Mission::new(episode, level);
+            assert_eq!(
+                c.guard_response(&attack, 0, &mut m, &data.rates, &mut || 32768),
+                expected
+            );
+        }
+        c.guard.boost = 29;
+        m.difficulty = 0;
+        assert_eq!(
+            c.guard_response(&attack, 0, &mut m, &data.rates, &mut || panic!()),
+            1
+        );
+        assert_eq!(c.guard.boost, 60);
+        c.flags |= 0x20;
+        m.survival = true;
+        assert_eq!(
+            c.guard_response(&attack, 0, &mut m, &data.rates, &mut || panic!()),
+            0
+        );
+    });
+}

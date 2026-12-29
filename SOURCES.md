@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai guard attacks, kicks and dog actions (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/action_tables.c`,
+`enemy_{combo,special_attacks,step,step_wrappers,look_target}.c`,
+`offset_{enemy_check,selection}.c`, `player_{attack,hit_cancel,turn_attack,rolling,rolling_select}.c`,
+`em11_dog.c`, `em14_kicks.c` and `include/game_character.h`. Match
+step wrappers by executable callback. Factor the shared fixed-fall
+attack, keep distinct hit-branch and hit-cancel state, unconditional
+side-step draws, the roll into action 0x36, the extra movement on the
+kick braking tick and the dog leap's quadratic vertical displacement.
+
 ## Kurenai enemy combo decisions and motion branches (2026-12-29)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/` files

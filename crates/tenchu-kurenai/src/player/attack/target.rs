@@ -96,27 +96,27 @@ impl Player {
         }
     }
 
-    pub(super) fn hit_cancel(&mut self, combat: &Combat) -> bool {
-        if self.attack.hit_step == 0 {
-            self.attack.hit_target = None;
-            self.attack.hit_step = 1;
+    pub(in crate::player) fn hit_cancel(&mut self, combat: &Combat) -> bool {
+        if self.attack.cancel_step == 0 {
+            self.attack.cancel_target = None;
+            self.attack.cancel_step = 1;
         }
-        if self.attack.hit_step == 1 {
+        if self.attack.cancel_step == 1 {
             if let Some(t) = combat
-                .target(self.actor.strike.hit_object)
+                .object(self.actor.strike.hit_object)
                 .filter(|t| t.human())
             {
-                self.attack.hit_target = Some(t.id);
-                self.attack.hit_step = 2;
+                self.attack.cancel_target = Some(t.id);
+                self.attack.cancel_step = 2;
             }
-        } else if self.attack.hit_step == 2
+        } else if self.attack.cancel_step == 2
             && combat
-                .target(self.attack.hit_target)
+                .object(self.attack.cancel_target)
                 .is_some_and(|t| t.action_flags & 0x400 != 0)
         {
-            self.attack.hit_step = 3;
+            self.attack.cancel_step = 3;
         }
-        self.attack.hit_step == 3
+        self.attack.cancel_step == 3
     }
 }
 

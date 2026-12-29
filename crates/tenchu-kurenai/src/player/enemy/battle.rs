@@ -38,7 +38,7 @@ impl Enemy {
                 return true;
             }
         }
-        if self.grab(data, stage, player, m) {
+        if buttons & 0x20 != 0 && self.attempt_grab(data, stage, player, m) {
             return true;
         }
         if let Some(action) = jump(buttons) {
@@ -299,7 +299,9 @@ impl Enemy {
         } else if action == 2 {
             a.add_movement(a.action_facing, a.move_speed);
         }
-        if (action != 4 && self.grab(data, stage, player, m))
+        if (action != 4
+            && self.state.buttons & 0x20 != 0
+            && self.attempt_grab(data, stage, player, m))
             || self.battle_keys(data, stage, player, m)
         {
             return Ok(());

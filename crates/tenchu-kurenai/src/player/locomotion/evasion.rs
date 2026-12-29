@@ -247,7 +247,11 @@ impl Player {
         control: Control,
     ) -> Result<()> {
         if self.actor.step == 0 {
-            let index = (self.actor.action - 0xf) as usize;
+            let index = if self.actor.action == 0x38 {
+                0
+            } else {
+                (self.actor.action - 0xf) as usize
+            };
             self.action_facing = [0.0, -PI, -FRAC_PI_2, FRAC_PI_2][index];
             if self.actor.action_flags & 8 != 0 {
                 self.set_yaw(wrap(PI + control.view.yaw));
@@ -271,6 +275,11 @@ impl Player {
                 FallEnd::Ground => {
                     self.end_fixed_fall();
                     self.actor.action_flags2 |= 0x10;
+                    if self.actor.control_type != 0 {
+                        self.actor.action_flags &= !2;
+                        self.actor.change_action(0x36);
+                        return Ok(());
+                    }
                     if self.input.buttons.held & R1 != 0
                         && self.actor.action != 0x10
                         && self.try_attach(stage, control, true)

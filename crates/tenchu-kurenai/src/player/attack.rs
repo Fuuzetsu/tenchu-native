@@ -19,6 +19,8 @@ pub struct Attack {
     pub angle: f32,
     hit_step: i8,
     hit_target: Option<usize>,
+    cancel_step: i8,
+    cancel_target: Option<usize>,
     hit_phase: usize,
     hits: [Option<usize>; 3],
     pub damage_target: Option<usize>,
@@ -62,15 +64,7 @@ impl Player {
                 }
                 _ => unreachable!(),
             };
-            self.actor.think(9);
-            self.actor.flags |= 0x30000;
-            self.actor.action_flags |= 0x10;
-            self.actor.action_flags2 |= 8;
-            self.change_motion(data, motion, blend)?;
-            self.start_fixed_fall(10.0, 0.2);
-            self.attack.hit_step = 0;
-            self.actor.step = 1;
-            return Ok(());
+            return self.start_attack(data, motion, blend);
         }
 
         let grounded = c.action_flags & 4 == 0;
@@ -104,22 +98,50 @@ impl Player {
             }
             _ => (),
         }
+        let transition = match action {
+            0x35 => 9,
+            0x36 => 11,
+            _ => 10,
+        };
+        self.finish_attack(data, transition)
+    }
+
+    pub(in crate::player) fn fixed_attack(
+        &mut self,
+        data: &Resources,
+        motion: i32,
+        blend: i16,
+        transition: usize,
+    ) -> Result<()> {
+        if self.actor.step == 0 {
+            self.start_attack(data, motion, blend)
+        } else {
+            self.finish_attack(data, transition)
+        }
+    }
+
+    fn start_attack(&mut self, data: &Resources, motion: i32, blend: i16) -> Result<()> {
+        self.actor.think(9);
+        self.actor.flags |= 0x30000;
+        self.actor.action_flags |= 0x10;
+        self.actor.action_flags2 |= 8;
+        self.change_motion(data, motion, blend)?;
+        self.start_fixed_fall(10.0, 0.2);
+        self.attack.cancel_step = 0;
+        self.actor.step = 1;
+        Ok(())
+    }
+
+    fn finish_attack(&mut self, data: &Resources, transition: usize) -> Result<()> {
         match self.fixed_fall() {
             FallEnd::Ground => {
                 self.end_fixed_fall();
                 self.actor.action_flags &= !0x10;
-                if self.actor.action_flags & 2 != 0 && control.port == 0 {
+                if self.actor.action_flags & 2 != 0 && self.actor.control_type == 0 {
                     self.actor.change_action(8);
                     self.change_motion(data, 106, 0)?;
                 } else {
-                    self.return_neutral(
-                        data,
-                        match action {
-                            0x35 => 9,
-                            0x36 => 11,
-                            _ => 10,
-                        },
-                    )?;
+                    self.return_neutral(data, transition)?;
                 }
             }
             FallEnd::Air => self.actor.change_action(0x19),
@@ -132,7 +154,7 @@ impl Player {
         let attack = &mut self.attack;
         if self.model.index < 33 {
             if self.input.buttons.buffered & TRIANGLE != 0 {
-                attack.hit_step = 1;
+                attack.cancel_step = 1;
             }
             if let Some(hit) = combat
                 .target(self.actor.strike.hit_object)
@@ -151,7 +173,7 @@ impl Player {
                     }
                 }
             }
-        } else if attack.hit_step != 0 {
+        } else if attack.cancel_step != 0 {
             for slot in attack.hits.iter_mut().rev() {
                 if let Some(target) = combat.target(*slot).filter(|t| t.action_flags & 0x800 != 0) {
                     let v = target.stage_position - self.actor.stage_position;

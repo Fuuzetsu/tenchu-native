@@ -1061,6 +1061,37 @@ fn kurenai_disc_guard_tactics() {
     }
 }
 
+fn attacking_guard(
+    assets: &Assets<impl ReadAt>,
+    stage: &tenchu_kurenai::Stage,
+    data: &mut Resources,
+    id: u8,
+    action: i32,
+) -> (Player, Mission, Roster) {
+    let mut p = Player::new(data, stage.start).unwrap();
+    let mut m = Mission::new(0, 1);
+    m.register_player(&mut p.actor);
+    let mut layout = assets.enemy_layout(0, 0).unwrap();
+    layout.initial = 2;
+    let row = &mut layout.placements[1];
+    row.position = (p.actor.position + glam::Vec3::Z * 250.).extend(1.).into();
+    row.selector = id;
+    row.guard_mode = if id < 15 { id - 1 } else { id + 2 };
+    row.yaw_degrees = 0;
+    data.load_enemies(assets, &layout).unwrap();
+    let mut roster = Roster::make(layout, &mut m, &mut || 0).unwrap();
+    for _ in 0..2 {
+        roster
+            .initialize(data, stage, &mut m, |_| true, &mut || 0)
+            .unwrap();
+    }
+    let e = roster.get_mut(1).unwrap();
+    e.unit.actor.flags |= 0x80008000;
+    e.unit.actor.behavior_state = 17;
+    e.unit.actor.change_action(action);
+    (p, m, roster)
+}
+
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_guard_combos() {
@@ -1086,27 +1117,7 @@ fn kurenai_disc_guard_combos() {
         (35, 0x33),
         (35, 0x34),
     ] {
-        let mut p = Player::new(&data, stage.start).unwrap();
-        let mut m = Mission::new(0, 1);
-        m.register_player(&mut p.actor);
-        let mut layout = assets.enemy_layout(0, 0).unwrap();
-        layout.initial = 2;
-        let row = &mut layout.placements[1];
-        row.position = (p.actor.position + glam::Vec3::Z * 250.).extend(1.).into();
-        row.selector = id;
-        row.guard_mode = id + 2;
-        row.yaw_degrees = 0;
-        data.load_enemies(&assets, &layout).unwrap();
-        let mut roster = Roster::make(layout, &mut m, &mut || 0).unwrap();
-        for _ in 0..2 {
-            roster
-                .initialize(&data, &stage, &mut m, |_| true, &mut || 0)
-                .unwrap();
-        }
-        let e = roster.get_mut(1).unwrap();
-        e.unit.actor.flags |= 0x80008000;
-        e.unit.actor.behavior_state = 17;
-        e.unit.actor.change_action(action);
+        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, id, action);
         let mut sequence = vec![];
         let mut previous = 0;
         for tick in 1..=400 {
@@ -1152,6 +1163,62 @@ fn kurenai_disc_guard_combos() {
         );
         if id == 24 {
             assert_eq!(sequence, [(1, 84), (30, 85), (68, 89), (161, 0)]);
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_enemy_strikes() {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    for (id, action) in [
+        (15, 0x36),
+        (18, 0x39),
+        (20, 0x35),
+        (23, 0x38),
+        (24, 0x36),
+        (27, 0x35),
+        (28, 0x35),
+        (31, 0x37),
+        (32, 0x33),
+        (33, 0x33),
+        (34, 0x33),
+        (35, 0x35),
+        (35, 0x37),
+    ] {
+        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, id, action);
+        let mut sequence = vec![];
+        let mut previous = -1;
+        for tick in 1..=400 {
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            let c = &roster.get(1).unwrap().unit.actor;
+            if c.motion != previous {
+                sequence.push((tick, c.motion));
+                previous = c.motion;
+            }
+            if matches!(c.action, 1 | 5 | 0x42 | 0x19) {
+                break;
+            }
+        }
+        let c = &roster.get(1).unwrap().unit.actor;
+        assert_eq!((c.action, c.step), (1, 0), "guard {id} {action:#x}");
+        match (id, action) {
+            (15 | 28, _) => assert!(
+                sequence
+                    .iter()
+                    .map(|&(_, motion)| motion)
+                    .eq([0x66, 0x5e, 0])
+            ),
+            (23, _) => assert_eq!(sequence, [(1, 111), (50, 105), (141, 0)]),
+            (32 | 33, _) => assert_eq!(sequence, [(1, 84), (12, 85), (47, 86), (84, 0)]),
+            (35, 0x35) => assert_eq!(sequence, [(1, 89), (8, 90), (68, 91), (116, 0)]),
+            (35, _) => assert_eq!(sequence, [(1, 86), (10, 88), (97, 0)]),
+            _ => assert_eq!(sequence.len(), 2, "guard {id} {sequence:?}"),
         }
     }
 }

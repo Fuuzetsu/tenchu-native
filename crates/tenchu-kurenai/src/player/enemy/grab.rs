@@ -30,7 +30,7 @@ impl Actor {
 }
 
 impl Enemy {
-    pub(super) fn grab(
+    pub(super) fn attempt_grab(
         &mut self,
         data: &Resources,
         stage: &Stage,
@@ -39,7 +39,7 @@ impl Enemy {
     ) -> bool {
         let c = &mut self.unit.actor;
         let def = data.character(c);
-        if self.state.buttons & 0x20 == 0 || !def.actions[0x42] {
+        if !def.actions[0x42] {
             return false;
         }
         let target = &mut player.actor;

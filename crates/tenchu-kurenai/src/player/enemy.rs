@@ -1,6 +1,7 @@
 mod battle;
 mod grab;
 mod idle;
+mod strikes;
 use super::{Actor, Control, Resources};
 use crate::{
     Stage,
@@ -161,12 +162,14 @@ impl Enemy {
                 a.combo(data, control, &m.combat)?
             }
             0x34 if matches!(a.actor.definition,3..=6|8|10..=15|19|22..=31|34|55..=57) => {
-                a.melee(data, control, &m.combat)?
+                a.fixed_attack(data, 0x5e, 0, 10)?
             }
             0x32 if a.actor.definition != 6 => a.jump_attack(data)?,
             0x35 if a.actor.definition == 6 => a.jump(data, m, timer)?,
             0x37 if matches!(a.actor.definition, 8 | 22..=27) => a.jump(data, m, timer)?,
             0x39 if matches!(a.actor.definition, 11 | 13 | 14) => a.jump(data, m, timer)?,
+            0x38 if matches!(a.actor.definition, 23 | 26) => a.roll(data, stage, control)?,
+            0x33..=0x41 => self.strike_action(roster, data, stage, player, m, timer)?,
             0x61 => a.use_item(data, stage, control, m, timer)?,
             0x59 => a.win_pose(data, m, timer)?,
             0x62 => a.pickup(data, m)?,

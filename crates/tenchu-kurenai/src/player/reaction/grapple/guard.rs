@@ -13,9 +13,9 @@ impl Player {
             .get(&id)
             .ok_or("Missing Kurenai throw target pose")?;
         if reverse {
-            self.set_yaw(wrap(pose.rotation.y + std::f32::consts::PI));
+            self.set_yaw(wrap(pose.object_yaw + std::f32::consts::PI));
         } else {
-            self.actor.rotation.y = wrap(pose.rotation.y);
+            self.actor.rotation.y = wrap(pose.object_yaw);
             self.model.set_direction(self.actor.rotation);
         }
         self.actor.position = pose.translation;

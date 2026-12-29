@@ -2245,6 +2245,8 @@ mod motions;
 mod paired;
 #[path = "enemy_tests/particles.rs"]
 mod particles;
+#[path = "enemy_tests/turn_pairs.rs"]
+mod turn_pairs;
 #[path = "enemy_tests/world.rs"]
 mod world;
 

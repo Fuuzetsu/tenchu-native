@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai paired and body contact headings (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03 `src/motion/game.c`,
+`src/character/{collision,enemy_main,enemy_offset_start,boss_offset_start,
+em05_stealth,em11_bite,em13_bite,bs01_strikes,bs04_hold,pl00_aerial_pair,
+enemy_clash_player,player_carry_carrier,pl00_offset_attack,pl01_offset_attack,
+player_stealth_single,weapon_clash}.c`. A pose now retains the post-animation
+object heading separately from stage rotation. Throws, aerial victims, the
+clash handoff, carrying and the enemy collision angle use the corresponding
+source fields. The isolated paired callback test samples a real Japanese
+squat turn at a field where those two headings differ.
+
 ## Kurenai co-op paralysis orbit (2026-12-30)
 
 The supplied `src/particle/{create_hit,animation_special,control_flags}.c`

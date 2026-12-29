@@ -176,6 +176,7 @@ impl Spy {
             }
             pose.world_bounds = self.model.world_bounds;
             pose.rotation = self.model.angles;
+            pose.object_yaw = self.object.yaw;
             pose.angles = self.model.angles;
             pose.translation = self.model.translation;
             pose.bones = std::array::from_fn(|i| self.model.bone(i));

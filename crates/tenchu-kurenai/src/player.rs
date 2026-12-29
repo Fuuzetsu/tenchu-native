@@ -1017,6 +1017,7 @@ impl Player {
                 body_bottom: data.character(&self.actor).bottom,
                 world_bounds: self.model.world_bounds,
                 rotation: self.actor.rotation,
+                object_yaw: self.model.rotation.y,
                 angles: self.model.angles,
                 grab_delay: self.offset_prohibition,
                 translation: self.model.translation,

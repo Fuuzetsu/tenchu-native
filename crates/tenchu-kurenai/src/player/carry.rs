@@ -78,7 +78,7 @@ impl Player {
                 .ok_or("Missing Kurenai corpse pose")?;
             self.actor.position = pose.translation;
             self.model.set_position(self.actor.position);
-            self.set_yaw(wrap(pose.rotation.y));
+            self.set_yaw(wrap(pose.object_yaw));
             self.change_motion(data, 0xd3, 2)?;
             self.model.hold(true);
             self.actor.begin_pair(m, id);

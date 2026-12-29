@@ -303,7 +303,9 @@ impl Enemy {
         a.set_world_position(data);
         a.actor.flags &= 0xfcffefef;
         if self.can_move(false, 1000.0) {
-            self.unit.actor.enemy_bodies(&mut m.combat);
+            self.unit
+                .actor
+                .enemy_bodies(&mut m.combat, self.unit.model.rotation.y);
         }
         self.look_at_target(roster, m, player);
         let movement = m.practice.keep_active || self.can_move(true, 3500.0);

@@ -132,7 +132,12 @@ impl Player {
             self.actor.action_flags2 |= 8;
             if target.step != 0 {
                 self.camera_action = 0;
-                self.set_yaw(wrap(target.yaw + PI));
+                let yaw = m
+                    .combat
+                    .poses
+                    .get(&id)
+                    .map_or(target.yaw, |pose| pose.object_yaw);
+                self.set_yaw(wrap(yaw + PI));
                 self.change_motion(data, 37, 0)?;
                 self.actor.begin_pair(m, id);
                 self.model.hold(false);

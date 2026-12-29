@@ -88,7 +88,7 @@ impl Player {
                 self.actor.action_flags2 = (self.actor.action_flags2 | 0x800018) & !0x100;
                 self.actor.flags |= 0x40;
                 self.model.hold(true);
-                self.action_facing = wrap(pose.rotation.y + PI);
+                self.action_facing = wrap(pose.object_yaw + PI);
                 self.set_yaw(self.action_facing);
                 self.select_target_motion(data, 142, 0, false)?;
                 self.start_aerial_pair(-4.);

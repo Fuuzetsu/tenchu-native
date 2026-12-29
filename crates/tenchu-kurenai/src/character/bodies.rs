@@ -179,7 +179,7 @@ impl Character {
         }
     }
 
-    pub fn enemy_bodies(&mut self, combat: &mut Combat) {
+    pub fn enemy_bodies(&mut self, combat: &mut Combat, object_yaw: f32) {
         self.flags &= !0x3000000;
         if self.flags & 0x40 != 0 {
             return;
@@ -188,7 +188,9 @@ impl Character {
         if let Some(other) = self.enemy_contact(combat, position, Some(self.id)) {
             self.collide(other, position, false);
             self.flags |= 0x2000000;
-            let angle = (other.yaw - self.rotation.y).abs();
+            let (id, yaw) = (other.id, other.yaw);
+            let other_yaw = combat.poses.get(&id).map_or(yaw, |pose| pose.object_yaw);
+            let angle = (other_yaw - object_yaw).abs();
             if (2.7925267..=3.4906585).contains(&angle) {
                 self.flags |= 0x4000000;
             } else {
@@ -241,6 +243,35 @@ mod tests {
         c.movement = Vec3::ONE;
         c.collide(&other, Vec3::ONE, true);
         assert_eq!(c.movement, Vec3::new(0.3, 1.0, 0.3));
+    }
+
+    #[test]
+    fn facing_contacts_use_both_animated_headings_before_direction_requests() {
+        use std::f32::consts::FRAC_PI_2;
+        let mut combat = Combat::default();
+        let mut actor = Character {
+            id: 1,
+            radius: 25.,
+            height: -80.,
+            ..Default::default()
+        };
+        let mut other = Character {
+            id: 2,
+            category: 1000,
+            action_flags2: 0x1000,
+            position: Vec3::Z * 50.,
+            stage_position: Vec3::Z * 50.,
+            radius: 25.,
+            height: -80.,
+            ..Default::default()
+        };
+        other.enter_hit_list(&mut combat, false);
+        combat.poses.entry(other.id).or_default().object_yaw = FRAC_PI_2;
+        // Equal stage headings. The root rotations turn them face to face.
+        actor.enemy_bodies(&mut combat, -FRAC_PI_2);
+        assert_eq!(actor.flags & 0x6000000, 0x6000000);
+        actor.enemy_bodies(&mut combat, FRAC_PI_2);
+        assert_eq!(actor.flags & 0x6000000, 0x2000000);
     }
 
     #[test]

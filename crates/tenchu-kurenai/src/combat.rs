@@ -20,7 +20,9 @@ pub struct Pose {
     pub height: f32,
     pub body_bottom: f32,
     pub world_bounds: [Vec3; 2],
+    /// Stage rotation and the post-motion object heading can differ during a turn.
     pub rotation: Vec3,
+    pub object_yaw: f32,
     pub angles: Vec3,
     pub grab_delay: i16,
     pub translation: Vec3,

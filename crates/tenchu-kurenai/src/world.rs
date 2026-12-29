@@ -584,7 +584,11 @@ impl World {
                         });
                     }
                 }
-                m.tick_area_hits(&player.actor, false);
+                m.tick_team_areas(
+                    &player.actor,
+                    partner.as_deref().map(|p| &p.player.actor),
+                    false,
+                );
                 // Priority 20000, group 17. Undo temporary masks after the
                 // actor's action changes, including changes by another task.
                 for actor in roster.actors_mut().chain(std::iter::once(&mut *player)) {

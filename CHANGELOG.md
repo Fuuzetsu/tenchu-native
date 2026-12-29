@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai boss earthquakes now reach both co-op players. Paralysis
+  follows the hero caught by the attack until that hero breaks free.
+
 - Either Kurenai co-op player can now trigger Continue or Game Over.
   Continuing on Easy brings both players back together.
 

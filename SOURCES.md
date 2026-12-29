@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai boss area attacks in co-op (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03
+src/character/{effect_hit_quake,effect_hit_paralysis,effect_hit_paralysis_create}.c.
+EarthQuake_HitSet visits the player slot before the enemy list. Co-op
+extends that check to both registered heroes with the same action mask,
+height and distance tests. KanasibariHit_Run saves its first successful
+player contact through the hold and release, even when attackHitObject
+changes or the attack has already left the collision list. Two additional
+co-op hold states retain the second victim without changing solo states.
+
 ## Kurenai co-op defeat and continuation (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/game/{control,continue}.c and

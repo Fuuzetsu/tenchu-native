@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai optical camouflage (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/model/{skin_draw,skin_pass_packets,
+optical_camouflage}.c set the alpha-only skin pass, depth test, the
+cropped 256 by 256 accumulation image, and the destination-alpha test
+that limits its projection to the model. src/graphics/{sprite_strips,
+framebuffer_write,framebuffer_texture,accumulation_texture}.c give the
+integer screen and texture increments, channel gains and offsets.
+The native renderer reuses the shadow count target for the alpha mask
+before shadows. Separate weapon requests retain their own materials.
+
 ## Kurenai framebuffer particles (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/particle/{create_hit,

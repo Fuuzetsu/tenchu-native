@@ -565,6 +565,7 @@ impl Graphics {
             Vec::new()
         };
         let wires = self.frame.screen_boundary();
+        let feedback = draw_scene && (!captures.is_empty() || !stage.actors.camouflage.is_empty());
         self.frame.wires(&self.wires[index]);
         if !game.hidden && self.options.hud && camera.is_none() {
             if world.show_hud {
@@ -705,10 +706,12 @@ impl Graphics {
         };
         self.gpu.layers(
             gpu::Frame {
-                feedback: (!captures.is_empty()).then_some(gpu::Feedback {
+                feedback: feedback.then_some(gpu::Feedback {
                     mesh: &self.frame,
                     captures: &captures,
-                    batches: effects..wires,
+                    actors: background..effects,
+                    camouflage: &stage.actors.camouflage,
+                    particles: effects..wires,
                 }),
                 water: (!surfaces.is_empty()).then_some(gpu::Water {
                     mesh: scenery,
@@ -737,14 +740,16 @@ impl Graphics {
                     while let Some(i) = visible.next_if(|&i| !stage.scene.chunks[i].late()) {
                         gpu.batch(pass, scenery, chunks[i].clone());
                     }
-                    self.frame.bind(pass);
-                    gpu.batch(pass, &self.frame, background..effects);
+                    if !feedback {
+                        self.frame.bind(pass);
+                        gpu.batch(pass, &self.frame, background..effects);
+                    }
                 }
                 visible
             },
             |gpu, pass, visible, part| {
                 if draw_scene {
-                    if part == 0 && captures.is_empty() {
+                    if part == 0 && !feedback {
                         self.frame.bind(pass);
                         gpu.batch(pass, &self.frame, effects..wires);
                     }
@@ -1095,6 +1100,19 @@ mod tests {
         world.player.model.render_flags &= !0x80;
         assert_eq!(draw(&world, false), plain);
         assert_eq!(draw(&world, true), shadow);
+        let seed = world.mission.random;
+        world.player.model.render_flags |= 0x20000;
+        let concealed = draw(&world, true);
+        let changed = concealed
+            .chunks_exact(4)
+            .zip(shadow.chunks_exact(4))
+            .filter(|(a, b)| a[..3] != b[..3])
+            .count();
+        assert!(changed > 1200, "{changed} concealed pixels at {pos:?}");
+        assert_eq!(draw(&world, true), concealed);
+        world.player.model.render_flags &= !0x20000;
+        assert_eq!(draw(&world, true), shadow);
+        assert_eq!(world.mission.random, seed);
     }
 
     #[test]

@@ -61,7 +61,9 @@ fn kurenai_feedback_samples_prior_effects_in_each_camera() -> Result<()> {
                     feedback: Some(gpu::Feedback {
                         mesh: &mesh,
                         captures: &captures,
-                        batches: first..mesh.batches.len(),
+                        actors: 0..0,
+                        camouflage: &[],
+                        particles: first..mesh.batches.len(),
                     }),
                     water: None,
                     materials: None,
@@ -106,5 +108,106 @@ fn kurenai_feedback_samples_prior_effects_in_each_camera() -> Result<()> {
             }
         }
     }
+    Ok(())
+}
+
+fn pane(mesh: &mut Mesh, [x, end]: [f32; 2], y: f32, z: f32, color: [u8; 4]) {
+    use tenchu_assets::kurenai::scenery::ModelLighting;
+    use tenchu_kurenai::skin;
+    let light = ModelLighting {
+        ambient: [1.; 3],
+        directions: [[0.; 3]; 3],
+        colors: [[0.; 3]; 3],
+        strength: 0.,
+    };
+    let mat = skin::Material {
+        texture: None,
+        alpha_test: 8,
+        blend: false,
+        cull: false,
+        lit: false,
+        flags: 0x20000,
+        primitive: 3,
+    };
+    let vertices = [[x, y], [end, y], [x, 224.], [end, 224.]].map(|[x, y]| skin::Vertex {
+        position: glam::Vec3::new(x, y, z),
+        color: color.map(|c| f32::from(c) / 255.),
+        w: 1.,
+        ..Default::default()
+    });
+    for strip in [[0, 1, 2], [2, 1, 3]] {
+        mesh.triangle(0, &light, mat, strip.map(|i| vertices[i]));
+    }
+}
+
+#[test]
+#[ignore = "requires a graphics adapter"]
+fn kurenai_feedback_camouflage_keeps_skin_depth_and_destination_alpha() -> Result<()> {
+    let mut gpu = pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .unwrap();
+        Gpu::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+    })?;
+    let target = gpu.capture_target([768, 336]);
+    let mut view = gpu::SCREEN;
+    view[..4].copy_from_slice(&[
+        [1. / 256., 0., 0., 0.],
+        [0., -1. / 112., 0., 0.],
+        [0., 0., 1., 0.],
+        [-1., 1., 0., 1.],
+    ]);
+    view[5][1] = 1.;
+    let mut mesh = Mesh::default();
+    mesh.rect([0., 0., 512., 224.], [1., 0., 0., 1.]);
+    mesh.rect([96., 0., 160., 224.], [0., 1., 0., 1.]);
+    pane(&mut mesh, [420., 480.], 0., 0.9, [255; 4]);
+    let start = mesh.screen_boundary();
+    for (x, alpha) in [(24., 255), (170., 254), (240., 8), (320., 6), (420., 255)] {
+        pane(&mut mesh, [x, x + 60.], 0., 0.7, [128, 128, 128, alpha]);
+    }
+    let end = mesh.screen_boundary();
+    pane(&mut mesh, [0., 512.], 112., 0.4, [0, 0, 255, 255]);
+    mesh.upload(&gpu);
+    let range = start..end;
+    gpu.layers(
+        gpu::Frame {
+            feedback: Some(gpu::Feedback {
+                mesh: &mesh,
+                actors: 0..mesh.batches.len(),
+                camouflage: std::slice::from_ref(&range),
+                particles: 0..0,
+                captures: &[],
+            }),
+            water: None,
+            materials: None,
+            effect: Default::default(),
+            view: &view,
+            target: &target,
+            rect: [0., 0., 768., 336.],
+            clear: true,
+        },
+        None,
+        |_, _| {},
+        |_, _, _, _| {},
+        |_, _| {},
+    );
+    let pixels = crate::capture::read_pixels(&gpu.device, &gpu.queue, &target)?;
+    let at = |x: usize, y: usize| {
+        let i = 4 * (x * 3 / 2 + y * 768);
+        &pixels[i..i + 3]
+    };
+    // The first pane sees the green strip through the shifted image.
+    // A closer white pane occludes the final one. The blue object
+    // behind them only wins where GEQUAL 4 rejected the model's Z.
+    for y in [84, 252] {
+        assert_eq!(at(48, y), [0, 195, 0]);
+        assert_eq!(at(200, y), [255, 0, 0]);
+        assert_eq!(at(270, y), [255, 0, 0]);
+        assert_eq!(at(450, y), [255; 3]);
+    }
+    assert_eq!(at(350, 84), [255, 0, 0]);
+    assert_eq!(at(350, 252), [0, 0, 255]);
     Ok(())
 }

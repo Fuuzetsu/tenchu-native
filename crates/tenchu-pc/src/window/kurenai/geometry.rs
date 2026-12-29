@@ -283,7 +283,8 @@ impl Mesh {
             }
         }));
         self.indices.extend([offset, offset + 1, offset + 2]);
-        if let Some(last) = self.batches.last_mut()
+        if self.batches.len() > self.merge_from
+            && let Some(last) = self.batches.last_mut()
             && (last.image, last.mode, last.fringe) == (image, mode, fringe)
         {
             last.indices.end += 3;

@@ -20,6 +20,7 @@ pub(super) enum Mode {
     RgbAlpha,
     RgbAdd,
     WaterMask,
+    CamouflageMask,
     Effect,
     EffectAdd,
     EffectSubtract,
@@ -40,6 +41,7 @@ pub(super) enum Mode {
     Ripples,
     Shadow,
     WaterComposite,
+    Camouflage,
     ScreenEffect,
     Copy,
     Reduce,
@@ -57,6 +59,8 @@ impl Mode {
             Self::Opaque
             | Self::RgbOpaque
             | Self::WaterMask
+            | Self::CamouflageMask
+            | Self::Camouflage
             | Self::Ripples
             | Self::WaterComposite
             | Self::TextureCopy
@@ -133,6 +137,7 @@ pub(super) struct Surface {
 pub(super) enum Capture {
     Framebuffer,
     Distortion,
+    Camouflage,
 }
 
 impl Capture {
@@ -140,13 +145,16 @@ impl Capture {
         match self {
             Self::Framebuffer => [512, 224],
             Self::Distortion => [256, 224],
+            Self::Camouflage => [256, 256],
         }
     }
 }
 
 pub(super) struct Feedback<'a> {
     pub mesh: &'a Mesh,
-    pub batches: Range<usize>,
+    pub actors: Range<usize>,
+    pub camouflage: &'a [Range<usize>],
+    pub particles: Range<usize>,
     pub captures: &'a [(usize, Capture)],
 }
 
@@ -216,7 +224,7 @@ struct Targets {
     mask: w::BindGroup,
     screen: Option<ImageTarget>,
     water: Option<ImageTarget>,
-    captures: [Option<ImageTarget>; 2],
+    captures: [Option<ImageTarget>; 3],
     scratch: Option<ImageTarget>,
     reduced: [Option<ImageTarget>; 3],
 }
@@ -356,6 +364,7 @@ impl Gpu {
             Mode::RgbAlpha,
             Mode::RgbAdd,
             Mode::WaterMask,
+            Mode::CamouflageMask,
             Mode::Effect,
             Mode::EffectAdd,
             Mode::EffectSubtract,
@@ -376,6 +385,7 @@ impl Gpu {
             Mode::Ripples,
             Mode::Shadow,
             Mode::WaterComposite,
+            Mode::Camouflage,
             Mode::ScreenEffect,
             Mode::Copy,
             Mode::Reduce,
@@ -398,7 +408,7 @@ impl Gpu {
             let depth = !texture && !matches!(mode, Mode::Reduce | Mode::Ripples | Mode::Capture);
             let feedback_texture = matches!(
                 mode,
-                Mode::ScreenEffect | Mode::WaterComposite | Mode::Ripples
+                Mode::ScreenEffect | Mode::WaterComposite | Mode::Ripples | Mode::Camouflage
             );
             let full = mode as usize >= Mode::Shadow as usize;
             let vertex = if matches!(mode, Mode::FarDefocus | Mode::NearDefocus) {
@@ -424,6 +434,8 @@ impl Gpu {
                 Mode::TextureCopy => "material_copy",
                 Mode::TextureAdd => "material_add",
                 Mode::WaterMask => "water_mask",
+                Mode::CamouflageMask => "camouflage_mask",
+                Mode::Camouflage => "camouflage",
                 Mode::Ripples => "ripples",
                 Mode::WaterComposite => "water_composite",
                 Mode::Shadow => "shadow",
@@ -466,7 +478,8 @@ impl Gpu {
                     module: &shader,
                     entry_point: Some(fragment),
                     targets: &[Some(w::ColorTargetState {
-                        format: if volume || mode == Mode::WaterMask {
+                        format: if volume || matches!(mode, Mode::WaterMask | Mode::CamouflageMask)
+                        {
                             w::TextureFormat::R8Unorm
                         } else if texture {
                             w::TextureFormat::Rgba8Unorm
@@ -806,6 +819,18 @@ impl Gpu {
         pass
     }
 
+    fn copy_capture(&self, encoder: &mut w::CommandEncoder, capture: Capture) -> &ImageTarget {
+        let targets = self.targets.as_ref().unwrap();
+        let screen = targets.screen.as_ref().unwrap();
+        let image = targets.captures[capture as usize].as_ref().unwrap();
+        let mut copy = self.color_pass(encoder, image);
+        copy.set_pipeline(&self.pipelines[Mode::Capture as usize]);
+        copy.set_bind_group(1, &screen.image, &[]);
+        let i = capture as u32;
+        copy.draw(0..3, i..i + 1);
+        image
+    }
+
     // Pause the scene pass at the first visible primitive of each
     // framebuffer task. All cells of its distortion grid share one image.
     fn frame_capture<'a>(
@@ -816,16 +841,8 @@ impl Gpu {
         batch: usize,
         capture: Capture,
     ) -> w::RenderPass<'a> {
-        let targets = self.targets.as_ref().unwrap();
-        let screen = targets.screen.as_ref().unwrap();
-        let image = targets.captures[capture as usize].as_ref().unwrap();
-        let mut copy = self.color_pass(encoder, image);
-        copy.set_pipeline(&self.pipelines[Mode::Capture as usize]);
-        copy.set_bind_group(1, &screen.image, &[]);
-        let i = capture as u32;
-        copy.draw(0..3, i..i + 1);
-        drop(copy);
-
+        let screen = self.targets.as_ref().unwrap().screen.as_ref().unwrap();
+        let image = self.copy_capture(encoder, capture);
         let mut pass = self.pass(
             encoder,
             frame,
@@ -846,6 +863,74 @@ impl Gpu {
         pass
     }
 
+    // The shadow-count plane is free before and after shadow rendering.
+    // Keep the GS destination alpha separately for both masked passes.
+    fn frame_mask(
+        &self,
+        encoder: &mut w::CommandEncoder,
+        frame: &Frame,
+        mesh: &Mesh,
+        range: Range<usize>,
+        mode: Mode,
+    ) {
+        let targets = self.targets.as_ref().unwrap();
+        let depth = w::Operations {
+            load: w::LoadOp::Load,
+            store: w::StoreOp::Store,
+        };
+        let mut mask = self.pass(
+            encoder,
+            frame,
+            &targets.accumulation,
+            w::LoadOp::Clear(w::Color::TRANSPARENT),
+            depth,
+        );
+        mesh.bind(&mut mask);
+        mask.set_pipeline(&self.pipelines[mode as usize]);
+        for batch in &mesh.batches[range] {
+            mask.set_bind_group(
+                0,
+                if batch.clamp {
+                    &self.clamped
+                } else {
+                    &self.global
+                },
+                &[],
+            );
+            mask.set_bind_group(1, &self.textures[batch.image], &[]);
+            mask.draw_indexed(batch.indices.clone(), 0, 0..1);
+        }
+    }
+
+    fn camouflage<'a>(
+        &self,
+        encoder: &'a mut w::CommandEncoder,
+        frame: &Frame,
+        mesh: &Mesh,
+        range: Range<usize>,
+    ) -> w::RenderPass<'a> {
+        let targets = self.targets.as_ref().unwrap();
+        let screen = targets.screen.as_ref().unwrap();
+        self.frame_mask(encoder, frame, mesh, range, Mode::CamouflageMask);
+        let image = self.copy_capture(encoder, Capture::Camouflage);
+        let mut pass = self.pass(
+            encoder,
+            frame,
+            &screen.view,
+            w::LoadOp::Load,
+            w::Operations {
+                load: w::LoadOp::Load,
+                store: w::StoreOp::Store,
+            },
+        );
+        pass.set_pipeline(&self.pipelines[Mode::Camouflage as usize]);
+        pass.set_bind_group(1, &image.image, &[]);
+        pass.set_bind_group(2, &targets.mask, &[]);
+        pass.draw(0..3, 0..1);
+        mesh.bind(&mut pass);
+        pass
+    }
+
     fn frame_water<'a>(
         &self,
         encoder: &'a mut w::CommandEncoder,
@@ -860,33 +945,13 @@ impl Gpu {
             load: w::LoadOp::Load,
             store: w::StoreOp::Store,
         };
-
-        // AlphaIsZero and FBA_1 mark fragments that survived the model's
-        // GS TEST. Use the shadow-count plane after shadow compositing to
-        // retain that bit without changing the destination alpha channel.
-        let mut mask = self.pass(
+        self.frame_mask(
             encoder,
             frame,
-            &targets.accumulation,
-            w::LoadOp::Clear(w::Color::TRANSPARENT),
-            depth,
+            water.mesh,
+            surface.batches.clone(),
+            Mode::WaterMask,
         );
-        water.mesh.bind(&mut mask);
-        mask.set_pipeline(&self.pipelines[Mode::WaterMask as usize]);
-        for batch in &water.mesh.batches[surface.batches.clone()] {
-            mask.set_bind_group(
-                0,
-                if batch.clamp {
-                    &self.clamped
-                } else {
-                    &self.global
-                },
-                &[],
-            );
-            mask.set_bind_group(1, &self.textures[batch.image], &[]);
-            mask.draw_indexed(batch.indices.clone(), 0, 0..1);
-        }
-        drop(mask);
         let mut model = self.pass(encoder, frame, &screen.view, w::LoadOp::Load, depth);
         water.mesh.bind(&mut model);
         self.batch(&mut model, water.mesh, surface.batches.clone());
@@ -1026,7 +1091,13 @@ impl Gpu {
             }
         }
         if let Some(feedback) = &frame.feedback {
-            for &(_, source) in feedback.captures {
+            let optical = (!feedback.camouflage.is_empty()).then_some(Capture::Camouflage);
+            for source in feedback
+                .captures
+                .iter()
+                .map(|&(_, source)| source)
+                .chain(optical)
+            {
                 if self.targets.as_ref().unwrap().captures[source as usize].is_none() {
                     let [width, height] = source.size();
                     let image = self.screen_target(w::Extent3d {
@@ -1118,6 +1189,18 @@ impl Gpu {
             },
         );
         let mut remaining = scene(self, &mut pass);
+        if let Some(feedback) = &frame.feedback {
+            let mesh = feedback.mesh;
+            mesh.bind(&mut pass);
+            let mut next = feedback.actors.start;
+            for actor in feedback.camouflage {
+                self.batch(&mut pass, mesh, next..actor.start);
+                drop(pass);
+                pass = self.camouflage(&mut encoder, &frame, mesh, actor.clone());
+                next = actor.end;
+            }
+            self.batch(&mut pass, mesh, next..feedback.actors.end);
+        }
         if let Some(mesh) = volumes {
             drop(pass);
             let mut accumulation = self.pass(
@@ -1154,14 +1237,14 @@ impl Gpu {
         if let Some(feedback) = &frame.feedback {
             let mesh = feedback.mesh;
             mesh.bind(&mut pass);
-            let mut next = feedback.batches.start;
+            let mut next = feedback.particles.start;
             for &(batch, source) in feedback.captures {
                 self.batch(&mut pass, mesh, next..batch);
                 drop(pass);
                 pass = self.frame_capture(&mut encoder, &frame, mesh, batch, source);
                 next = batch + 1;
             }
-            self.batch(&mut pass, mesh, next..feedback.batches.end);
+            self.batch(&mut pass, mesh, next..feedback.particles.end);
         }
         // Submit each wet model at its own position in the display list,
         // with the geometry on either side kept in its original order.

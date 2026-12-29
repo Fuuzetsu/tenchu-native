@@ -96,6 +96,26 @@ fn material_pixel(uv: vec2f) -> vec4f {
     return vec4f(f32(u32(round(alpha * 128.)) | 128u) / 255.);
 }
 
+@fragment fn camouflage_mask(in: Output) -> @location(0) vec4f {
+    // AlphaIsZero preserves destination RGB. GEQUAL 4 writes Z and
+    // alpha, but only a set destination high bit passes the later DATE.
+    let alpha = textureSample(image, image_sampler, in.uv).a * in.color.a;
+    if alpha < in.cutoff { discard; }
+    return vec4f(select(0., 1., alpha >= 254.5/255.));
+}
+
+@fragment fn camouflage(in: Output) -> @location(0) vec4f {
+    if textureLoad(previous, vec2i(in.clip.xy), 0).r == 0. { discard; }
+    // __set_tspriten takes the offsets in sixteenths of a pixel and
+    // truncates both strip steps before repeating them ten times.
+    let logical = (in.uv - 0.5) / vec2(view.display.x, 1.) + 0.5;
+    let delta = logical * vec2(512., 224.) - vec2(5., 2.5);
+    if any(delta < vec2(0.)) || any(delta >= vec2(510., 222.)) { discard; }
+    let uv = (0.5 + delta * vec2(25./51., 223./222.)) / 256.;
+    let rgb = textureSampleLevel(image, image_sampler, uv, 0.).rgb;
+    return vec4f(floor(rgb * (255. * 112./128.)) / 255., 112./128.);
+}
+
 fn water_sample(uv: vec2f) -> vec4f {
     let size = view.viewport.zw;
     let pixel = view.viewport.xy + clamp(uv * size, vec2(0.5), size - 0.5);
@@ -139,6 +159,11 @@ fn full_vertex(index: u32, depth: f32) -> Output {
 
 @vertex fn capture_plane(@builtin(vertex_index) index:u32, @builtin(instance_index) i:u32) -> Output {
     var plane = full_vertex(index, 0.);
+    if i == 2u {
+        // The camouflage sprite goes from (-64,-16) to (320,240)
+        // against the 256x256 accumulation-buffer scissor.
+        plane.uv = (plane.uv * 256. + vec2(64., 16.)) / vec2(384., 256.);
+    }
     plane.uv.x = (plane.uv.x - 0.5) * view.display.x + 0.5;
     plane.cutoff = f32(i);
     return plane;
@@ -153,7 +178,7 @@ fn full_vertex(index: u32, depth: f32) -> Output {
     let last = ceil(start + size - 0.5) - 0.5;
     let at = clamp(start + in.uv * size, first, last);
     let rgb = textureSampleLevel(image, image_sampler, at / vec2f(textureDimensions(image)), 0.).rgb;
-    // ALPHA=0x88 multiplies the distortion copy by source alpha.
+    // ALPHA=0x88 multiplies accumulation copies by source alpha.
     let alpha = 112. / 128.;
     let reduced = floor(rgb * (255. * alpha)) / 255.;
     return vec4f(select(rgb, reduced, in.cutoff > 0.5), alpha);

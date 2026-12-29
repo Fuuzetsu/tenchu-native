@@ -28,6 +28,7 @@ struct Part {
 #[derive(Default)]
 pub(super) struct Actors {
     pub shadows: Mesh,
+    pub camouflage: Vec<std::ops::Range<usize>>,
     objects: HashMap<Key, Option<Part>>,
     characters: HashMap<u16, usize>,
 }
@@ -151,6 +152,7 @@ impl<S: ReadAt> Drawing<'_, S> {
             .or_insert_with(|| self.gpu.upload(&skin.textures));
         let mut actor_light = light;
         actor_light.ambient = model.ambient_color;
+        let start = (model.render_flags & 0x20000 != 0).then(|| self.mesh.screen_boundary());
         skin::draw(
             skin,
             model,
@@ -160,6 +162,12 @@ impl<S: ReadAt> Drawing<'_, S> {
                 self.mesh.triangle(base, &actor_light, mat, tri);
             },
         );
+        if let Some(start) = start {
+            let end = self.mesh.screen_boundary();
+            if start != end {
+                self.actors.camouflage.push(start..end);
+            }
+        }
         if let Some(weapons) = weapons {
             for mount in std::iter::once(&weapons.primary).chain(&weapons.secondary) {
                 if mount.visible {
@@ -204,6 +212,7 @@ impl Actors {
         }
         let lights = lights.as_ref();
         self.shadows.clear();
+        self.camouflage.clear();
         let mut drawing = Drawing {
             shadows: shadows.then(skin::shadow::Requests::default),
             actors: self,

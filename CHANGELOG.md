@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai's optical camouflage now shows the scenery behind the
+  character while keeping nearby walls and weapons visible.
+
 - Kurenai now draws impact distortion and screen effects separately in
   each camera. Story and optional modes wait for the outgoing mission
   to finish its fade and stage load before switching screens.

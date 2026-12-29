@@ -124,7 +124,10 @@ impl Item {
         }
         if let Some(pose) = ctx.combat.poses.get(&t.id) {
             self.body.position = crate::motion::transform(
-                pose.bones[self.attached_bone],
+                crate::motion::Model::mount_axes(
+                    pose.bones[self.attached_bone],
+                    self.attached_bone,
+                ),
                 glam::Vec4::new(0., -17., 0., 1.),
             )
             .truncate();

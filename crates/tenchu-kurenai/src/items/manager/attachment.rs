@@ -78,7 +78,10 @@ impl Item {
         } else if display == Some(true) {
             self.body.flags &= !0x8000;
             self.body.position = crate::motion::transform(
-                pose.bones[self.attached_bone],
+                crate::motion::Model::mount_axes(
+                    pose.bones[self.attached_bone],
+                    self.attached_bone,
+                ),
                 self.local_position.extend(1.),
             )
             .truncate();

@@ -535,7 +535,7 @@ fn kurenai_disc_sticky() {
                         assert_eq!(item.hit_target, Some(88));
                         assert_eq!(
                             item.body.position,
-                            m.combat.poses[&88].bones[12].w_axis.truncate() + Vec3::Z * 14.
+                            m.combat.poses[&88].bones[12].w_axis.truncate() - Vec3::X * 14.
                         );
                     }
                 }

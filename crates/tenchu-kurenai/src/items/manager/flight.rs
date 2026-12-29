@@ -14,7 +14,7 @@ pub(super) fn direction(yaw: f32) -> Vec3 {
 impl Item {
     fn detach(&mut self, model: &Model, next: State) {
         self.body.position = transform(
-            model.bone(self.attached_bone),
+            model.mount_matrix(self.attached_bone),
             self.body.position.extend(1.),
         )
         .truncate();

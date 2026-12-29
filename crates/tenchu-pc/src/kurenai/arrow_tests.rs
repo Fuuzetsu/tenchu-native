@@ -198,7 +198,9 @@ fn kurenai_disc_arrow_attachment() {
                     glam::Mat4::from_translation(target);
             }
             if tick == 68 {
-                assert_eq!(m.items.items[0].body.position, target - Vec3::Y * 14.);
+                // The impact frame kept the negative local offset. On the
+                // following frame motRotMatrix reverses bone 11's local Y.
+                assert_eq!(m.items.items[0].body.position, target + Vec3::Y * 14.);
                 m.combat.object_mut(Some(88)).unwrap().action_flags2 |= 0x1000000;
             }
         }

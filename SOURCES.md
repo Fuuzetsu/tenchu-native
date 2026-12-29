@@ -1,5 +1,11 @@
 # Source provenance
 
+Item detachment and stuck-projectile position updates use mode zero of
+src/motion/bone_queries.c as in src/item/{detach_position,arrow_attachment,
+haze_guruma_attachment,koma_attachment}.c. SLPS-25384 stores motRotMatrix
+at 0x2b1770. Bones outside 0, 1 and 4 through 7 apply this extra rotation
+before multiplying by the item's offset.
+
 ## Kurenai movie streams (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/movie/{catalog,playback,lifecycle,

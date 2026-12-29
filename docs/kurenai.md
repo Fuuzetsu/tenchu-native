@@ -128,8 +128,9 @@ first bag. Press Start again to launch. Retry restores both selections.
 After a win, each hero keeps their unused supplies and pickups. The lead
 receives the mission rewards.
 
-Story scenes use
-one shared view. Either player can open sliding doors and turn revolving
+Story scenes use one shared view. If player two is carrying a body
+when a scene triggers, they put it down before the fade. Either player
+can open sliding doors and turn revolving
 walls. Only the player on a revolving wall gets its camera cuts. In episodes
 7 and 8, the alternate route opens if either player holds the required
 item at the end. Other inventory stays separate. Either player can find

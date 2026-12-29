@@ -424,7 +424,7 @@ fn kurenai_disc_cutscene_wait() {
     let m = &mut w.mission;
     let mut task = Director::new(assets.cutscenes(0).unwrap(), m).unwrap();
     let mut step = |t: &mut Director, m: &mut Mission| {
-        t.tick_start(m, &mut w.roster, &w.stage, &w.player, false)
+        t.tick_start(m, &mut w.roster, &w.stage, &w.player, None, false)
             .unwrap()
     };
     assert_eq!(task.phase, Phase::Waiting);

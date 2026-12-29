@@ -61,7 +61,7 @@ impl Story {
     pub(crate) fn tick(
         &mut self,
         m: &mut Mission,
-        actors: (&Player, &mut Roster),
+        (player, partner, roster): (&Player, Option<&Player>, &mut Roster),
         stage: &Stage,
         port: &Port,
         hero: Hero,
@@ -78,7 +78,7 @@ impl Story {
             | Phase::ReadCutBank(_)
             | Phase::ReadTitle
             | Phase::PrepareMusic
-            | Phase::WaitMusic => d.tick_start(m, actors.1, stage, actors.0, setup),
+            | Phase::WaitMusic => d.tick_start(m, roster, stage, player, partner, setup),
             _ => d.tick_playback(m, hero, port),
         }
     }

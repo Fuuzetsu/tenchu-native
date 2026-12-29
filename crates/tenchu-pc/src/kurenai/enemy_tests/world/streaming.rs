@@ -72,7 +72,7 @@ fn kurenai_disc_cutscene_fade_finishes_during_dynamic_prefetch() {
         assert_eq!(w.streaming.event, 1);
         for field in 0..6 {
             s.director
-                .tick_start(m, &mut w.roster, &w.stage, &w.player, false)
+                .tick_start(m, &mut w.roster, &w.stage, &w.player, None, false)
                 .unwrap();
             w.streaming
                 .tick(&w.stage, &w.data, &mut w.player, m, s.reading())

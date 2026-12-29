@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai co-op entry into story scenes (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03,
+`src/cutscene/player_status.c`, `src/character/player_carry_corpse.c`.
+In local and network co-op the original pending cutscene path (0x200)
+waits for either player's blocking action. Only the lead selects the
+scene. Include the partner's initial carry action before the offset
+link becomes available. The drop animation and corpse registration
+finish while the two actors are still in the same area.
+
 ## Kurenai ambient measurements at story and room resume (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/sound/{events_lifecycle,

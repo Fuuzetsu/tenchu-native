@@ -784,14 +784,9 @@ fn active_guard(w: &World) -> (usize, u16, f32) {
         .unwrap()
 }
 
-#[test]
-#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
-fn kurenai_disc_coop_carry() {
-    use tenchu_kurenai::{
-        input::{CIRCLE, R1},
-        world::ActorEdit,
-    };
-    let mut w = load(0, false);
+fn fallen_guard(story: bool) -> (World, usize) {
+    use tenchu_kurenai::world::ActorEdit;
+    let mut w = load(0, story);
     for _ in 0..12 {
         step(&mut w, &Port::default());
     }
@@ -807,21 +802,98 @@ fn kurenai_disc_coop_carry() {
         }
     }
 
+    assert_eq!(w.mission.combat.corpses.ids().collect::<Vec<_>>(), [id]);
+    (w, slot)
+}
+
+fn position_for_carry(w: &mut World, slot: usize, owner: usize) {
+    let body = &mut w.roster.get_mut(slot).unwrap().unit.actor;
+    body.target = Some(1 - owner);
+    for (p, z) in [
+        (&mut w.player, 16.),
+        (&mut w.partner.as_mut().unwrap().player, -30.),
+    ] {
+        p.actor.position = body.position + Vec3::Z * z;
+        p.actor.stage_position = p.actor.position;
+        p.model.set_position(p.actor.position);
+        p.actor.change_action(8);
+        p.actor.update_contact(&mut w.mission.combat, true);
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_carry_into_story() {
+    use tenchu_kurenai::{
+        cutscene::Phase as Scene,
+        input::{CIRCLE, R1, START},
+        world::ActorEdit,
+    };
+    let (mut w, slot) = fallen_guard(true);
+    position_for_carry(&mut w, slot, 1);
+    let mut lead = Port::default();
+    let mut partner = Port::default();
+    let mut dropped = false;
+    for t in 0..240 {
+        if t == 66 {
+            assert_eq!(
+                w.roster.get(slot).unwrap().unit.actor.offset_partner,
+                Some(1)
+            );
+            w.edit_actor(0, ActorEdit::Move(Vec3::new(8200., -1401., -6750.)))
+                .unwrap();
+        }
+        lead.update(Pad {
+            buttons: if t >= 66 { START } else { 0 },
+            ..Default::default()
+        });
+        partner.update(Pad {
+            buttons: if t < 120 { R1 | CIRCLE } else { 0 },
+            ..Default::default()
+        });
+        w.tick_coop([&lead, &partner], [Control::default(); 2], &mut || 7)
+            .unwrap();
+        let p = w.partner.as_ref().unwrap();
+        let g = &w.mission.game;
+        let d = &w.story.as_ref().unwrap().director;
+        if t == 66 {
+            assert_eq!(d.phase, Scene::Waiting);
+            assert_ne!(g.cutscene_status & 0x200, 0);
+            assert_eq!(p.player.actor.motion, 0xd5);
+        }
+        if d.phase == Scene::Fade && !dropped {
+            assert!(p.visible);
+            assert_eq!(p.player.actor.offset_partner, None);
+            let body = &w.roster.get(slot).unwrap().unit.actor;
+            assert_eq!((body.step, body.offset_partner), (6, None));
+            assert!(w.mission.combat.corpses.ids().any(|id| id == body.id));
+            dropped = true;
+        }
+        if g.episode_step == 3 && d.phase == Scene::Waiting {
+            assert!(dropped && p.visible);
+            assert_eq!(g.cutscene_status & 0x200, 0);
+            assert!(p.player.actor.position.distance(w.player.actor.position) < 150.);
+            return;
+        }
+    }
+    panic!("The boss fight never started");
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_carry() {
+    use tenchu_kurenai::{
+        input::{CIRCLE, R1},
+        world::ActorEdit,
+    };
+    let (mut w, slot) = fallen_guard(false);
+    let id = w.roster.get(slot).unwrap().unit.actor.id;
+    let pos = w.roster.get(slot).unwrap().unit.actor.position;
+
     // Player 2 lifts it first despite the previous target. After the
     // drop both players request the same body on the same field.
     for owner in [1, 0] {
-        let body = &mut w.roster.get_mut(slot).unwrap().unit.actor;
-        body.target = Some(1 - owner);
-        for (p, z) in [
-            (&mut w.player, 16.),
-            (&mut w.partner.as_mut().unwrap().player, -30.),
-        ] {
-            p.actor.position = body.position + Vec3::Z * z;
-            p.actor.stage_position = p.actor.position;
-            p.model.set_position(p.actor.position);
-            p.actor.change_action(8);
-            p.actor.update_contact(&mut w.mission.combat, true);
-        }
+        position_for_carry(&mut w, slot, owner);
         let mut controls = [Port::default(), Port::default()];
         for t in 0..196 {
             for (i, port) in controls.iter_mut().enumerate() {

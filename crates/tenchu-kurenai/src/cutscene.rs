@@ -105,6 +105,7 @@ impl Director {
         roster: &mut Roster,
         stage: &Stage,
         player: &Player,
+        partner: Option<&Player>,
     ) -> Result<()> {
         if self.wait_flags & 1 == 0 {
             if self.next_flags & 2 != 0 {
@@ -127,6 +128,9 @@ impl Director {
         }
         if (4..=8).contains(&status)
             || player.actor.warp_blocked()
+            // Defer the same selected scene while the other hero finishes a
+            // pair. Carry can enter before the offset link exists.
+            || partner.is_some_and(|p| p.actor.action == 0x40 || !m.game.can_shift(&p.actor))
             || m.in_cutscene
             || m.game.continuing
         {
@@ -211,11 +215,12 @@ impl Director {
         roster: &mut Roster,
         stage: &Stage,
         player: &Player,
+        partner: Option<&Player>,
         setup: bool,
     ) -> Result<()> {
         match self.phase {
             Phase::Setup if !setup => self.phase = Phase::Waiting,
-            Phase::Waiting => self.check_start(m, roster, stage, player)?,
+            Phase::Waiting => self.check_start(m, roster, stage, player, partner)?,
             Phase::Fade if m.game.fade.finished() => {
                 m.game.hidden = true;
                 m.game.requests.push(Request::FadeMusic);

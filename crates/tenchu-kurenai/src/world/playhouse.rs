@@ -193,7 +193,7 @@ impl Playhouse {
         }
         story.tick(
             m,
-            (&w.player, &mut w.roster),
+            (&w.player, None, &mut w.roster),
             &w.stage,
             port,
             w.data.definition.hero,

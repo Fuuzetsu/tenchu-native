@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai co-op now waits for player two to release a carried body
+  before starting a story scene.
+
 - Ambient sounds in Kurenai now start at the right time when a
   cutscene moves the player, including the openings of episodes 7 and 8.
 

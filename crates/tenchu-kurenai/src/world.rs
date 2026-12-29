@@ -366,7 +366,11 @@ impl World {
                     let read = story.director.phase == crate::cutscene::Phase::ReadSound;
                     story.tick(
                         m,
-                        (player, roster),
+                        (
+                            player,
+                            partner.as_deref().filter(|p| p.visible).map(|p| &p.player),
+                            roster,
+                        ),
                         stage,
                         port,
                         data.definition.hero,

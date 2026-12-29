@@ -127,8 +127,10 @@ impl Spy {
         timer: &mut impl FnMut() -> u16,
     ) {
         let i = self.choice.unwrap_or_else(|| self.create(m, timer));
-        self.visible =
-            stage.object_visible(f.player.actor.position.into(), self.object.position.into());
+        let in_view = |player: &crate::player::Player| {
+            stage.object_visible(player.actor.position.into(), self.object.position.into())
+        };
+        self.visible = in_view(f.player) || f.partner.as_ref().is_some_and(|(p, _)| in_view(p));
         if self.met {
             self.visible &= !f.paused && f.status & 1 == 0 && m.game.judgment == 1;
             if f.paused || f.status & 1 != 0 {
@@ -138,8 +140,15 @@ impl Spy {
             if !self.visible || f.paused {
                 return;
             }
-            if let Some(player) =
-                m.combat.players[0].filter(|p| self.object.body.intersects(p.body))
+            // Both players can make contact. The lead still owns the
+            // scene transition and must be free to join it.
+            if let Some(player) = m
+                .combat
+                .players
+                .iter()
+                .take(1 + usize::from(f.partner.is_some()))
+                .flatten()
+                .find(|p| self.object.body.intersects(p.body))
             {
                 if player.category < 4 && m.game.cutscene_shift(&f.player.actor) == 1 {
                     m.game.stage_events |= [0x20, 0x40, 0x10, 0x80][i];

@@ -67,6 +67,41 @@ fn kurenai_disc_coop_actor_edit() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_beniya_spy() {
+    use tenchu_kurenai::world::ActorEdit;
+    let mut w = load(16, false);
+    for _ in 0..12 {
+        step(&mut w, &Port::default());
+    }
+    let position = w.objects.spy.as_ref().unwrap().model.translation;
+    let flag = match position.x as i32 {
+        940 => 0x20,
+        260 => 0x40,
+        4740 => 0x10,
+        2370 => 0x80,
+        _ => panic!("unexpected spy position {position:?}"),
+    };
+    assert!(
+        !w.stage
+            .object_visible(w.player.actor.position.into(), position.into())
+    );
+    assert!(!w.objects.spy.as_ref().unwrap().visible);
+    w.edit_actor(1, ActorEdit::Move(position)).unwrap();
+    w.mission.game.judgment = 1;
+    w.mission.game.shift_locks = 1;
+    step(&mut w, &Port::default());
+    assert!(w.objects.spy.as_ref().unwrap().visible);
+    assert_eq!(w.mission.game.stage_events & 0xf0, 0);
+    w.mission.game.shift_locks = 0;
+    step(&mut w, &Port::default());
+    assert_eq!(w.mission.game.stage_events & 0xf0, flag);
+    w.mission.game.stage_events &= !0xf0;
+    step(&mut w, &Port::default());
+    assert_eq!(w.mission.game.stage_events & 0xf0, 0);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_startup() {
     for ep in [0, 1, 7, 9, 14, 16] {
         let mut w = load(ep, false);

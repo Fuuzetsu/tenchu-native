@@ -76,7 +76,9 @@ Player one handles the menus and story progression. Story scenes use
 one shared view. Either player can open sliding doors and turn revolving
 walls. Only the player on a revolving wall gets its camera cuts. In episodes
 7 and 8, the alternate route opens if either player holds the required
-item at the end. Other inventory stays separate.
+item at the end. Other inventory stays separate. Either player can find
+the Beniya spy in episode 16. The encounter waits until player one is
+free to enter a story scene.
 
 Training, Survival and Boss Practice are single-player.
 

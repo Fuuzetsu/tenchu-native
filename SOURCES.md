@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai Beniya contact in co-op (2026-12-30)
+
+Kurenai-decomp 8ba3a03 src/stage/{beniya_spy,beniya_spy_setup}.c
+and src/collision/hit_queries.c. Stg07BeniyaSpyDisp checks area visibility,
+body intersection and the lead player’s cutscene state. Co-op extends
+the first two checks to the second visible hero. The first encounter sets
+one placement-specific flag and removes the target from collision. The
+host still handles the scene and its readiness check.
+
 ## Kurenai alternate route pickup (2026-12-30)
 
 tenchu-kurenai-decomp 8ba3a03 src/episode/progression.c checks item

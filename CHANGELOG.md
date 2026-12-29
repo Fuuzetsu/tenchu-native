@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai can now finish Results while carrying the item that opens
+  episode 10. In co-op, either hero can also find the Beniya spy.
+
 - Kurenai F1 teleports now load missing scenery when player one jumps
   past a stage loading trigger. Stage textures also scroll and animate.
 

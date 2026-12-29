@@ -74,6 +74,7 @@ impl Character {
         object.priority = self.priority(player);
         object.action_flags = self.action_flags;
         object.action_flags2 = self.action_flags2;
+        object.abilities = self.abilities;
         object.body = self.body(self.position);
         object.strike = self.strike;
         object.collision_flags = self.collision_flags;

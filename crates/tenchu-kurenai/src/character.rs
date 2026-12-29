@@ -25,6 +25,19 @@ pub struct Character {
     pub radius: f32,
     pub height: f32,
     pub life: f32,
+    pub previous_life: f32,
+    pub control_type: u8,
+    pub model_resource: u16,
+    pub think: u8,
+    pub previous_think: u8,
+    pub status: u16,
+    pub status_time: i16,
+    pub abilities: u32,
+    pub poison_flags: u8,
+    pub disguise_time: i16,
+    pub behavior_state: u16,
+    pub kaiden_points: i16,
+    pub damage: crate::mission::Damage,
     pub strike: crate::combat::Strike,
     pub category: i16,
     pub definition: u16,
@@ -61,6 +74,8 @@ impl Character {
             previous_stage_position: position,
             rotation: Vec3::Y * start.yaw,
             life: definition.life,
+            previous_life: definition.life,
+            model_resource: definition.model,
             category: definition.category,
             definition: definition.hero as u16,
             collision_class: definition.collision_class,
@@ -72,6 +87,11 @@ impl Character {
             flags: 0x8000,
             ..Self::default()
         }
+    }
+
+    pub fn think(&mut self, state: u8) {
+        self.previous_think = self.think;
+        self.think = state;
     }
 
     pub fn change_action(&mut self, action: i32) {

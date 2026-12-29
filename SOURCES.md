@@ -1,5 +1,28 @@
 # Source provenance
 
+## Kurenai life, kill attribution and mission score (2026-12-29)
+
+Based on tenchu-kurenai-decomp `8ba3a03` from the user's workspace
+(unchanged since `7ad678e` for these files),
+`src/character/{attack,attack_ids,damage_hit,damage_categories,
+damage_modifiers,enemy_stealth_category,life,kaiden_reward}.c`,
+`src/score/{counters,result,timing}.c` and
+`include/{game_character,enemy_character,score,player_evaluation}.h`.
+The three-entry attack ID history precedes guard and damage checks.
+Damage and Kaiden reward consume individual Timer 0 samples. There
+are separate counters for result points and player evaluation.
+The sixth scroll increments a halfword over two flags. Live totals
+charge active detection time before that interval reaches the display.
+
+In the high shuriken stealth test, the retail code stores X and Z
+at 0x1e775c and 0x1e776c, then clears W and X. No write to Y was
+found. The simulation exposes the previous stack value as
+`shuriken_facing_y`, initially zero pending a runtime trace. Tests
+cover kill ownership, the two RNG calls for an eligible stealth kill,
+damage suppression, ID reuse, rank arithmetic and timer boundaries.
+Reaction dispatch, live mission timing and result presentation remain
+separate from these calculations.
+
 ## Kurenai hit tests and contact order (2026-12-29)
 
 Adapted from the supplied tenchu-kurenai-decomp at `7ad678e`,

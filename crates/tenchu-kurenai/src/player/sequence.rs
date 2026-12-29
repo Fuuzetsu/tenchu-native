@@ -16,12 +16,7 @@ const DIRECTIONS: [f32; 8] = [
 const GUARD: [u64; 5] = [1 << 47, 1 << 48, 1 << 21, 1 << 46, 1 << 51];
 
 impl Player {
-    pub(super) fn sequence(
-        &mut self,
-        data: &Resources,
-        combat: &mut Combat,
-        player: bool,
-    ) -> Result<()> {
+    pub(super) fn sequence(&mut self, data: &Resources, combat: &mut Combat) -> Result<()> {
         let c = &mut self.actor;
         let clip = data.clip(c.motion)?;
         for command in self.model.commands(clip, &mut c.action_flags2) {
@@ -36,13 +31,7 @@ impl Player {
                     self.motion_event = (self.motion_event | set) & !clear
                 }
                 Event::AttackOn(attack) => {
-                    c.attack_on(
-                        attack,
-                        combat,
-                        self.status,
-                        self.weapons.primary.kind,
-                        player.then_some(self.abilities),
-                    )?;
+                    c.attack_on(attack, combat, self.weapons.primary.kind)?;
                     self.weapons.attach(c);
                     self.events.push(command.event);
                 }
@@ -51,8 +40,7 @@ impl Player {
                     self.events.push(command.event);
                 }
                 Event::Weapon(_) | Event::AfterImage { .. } | Event::HideWeaponOnce => {
-                    self.weapons
-                        .event(command.event, c, &mut self.model, self.status);
+                    self.weapons.event(command.event, c, &mut self.model);
                     self.events.push(command.event);
                 }
                 Event::ShowParts(mask) => self.model.parts |= mask,

@@ -32,7 +32,7 @@ impl Player {
         combat: &Combat,
     ) -> Result<()> {
         if self.actor.step == 0 {
-            self.think(0);
+            self.actor.think(0);
             self.actor.action_flags2 |= 8;
             self.action_facing = self.move_direction;
             if control.lock_target.is_some() {
@@ -249,7 +249,7 @@ impl Player {
                 self.actor.action_flags &= !8;
                 return Ok(());
             }
-            self.think(6);
+            self.actor.think(6);
             self.actor.action_flags |= 2;
             self.actor.action_flags2 |= 8;
             self.change_motion(data, 0x6f + index as i32, 1)?;

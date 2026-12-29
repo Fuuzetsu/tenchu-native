@@ -77,7 +77,7 @@ impl Player {
         control: Control,
     ) -> Result<()> {
         if self.actor.step == 0 {
-            self.think(6);
+            self.actor.think(6);
             self.events.push(Event::AnimateShape {
                 channel: 1,
                 animation: 3,
@@ -314,7 +314,7 @@ impl Player {
         combat: &Combat,
     ) -> Result<()> {
         if self.actor.step == 0 {
-            self.think(0);
+            self.actor.think(0);
             self.blend_frames = 100;
             self.aligned = false;
             self.run_mode(data)?;
@@ -370,7 +370,7 @@ impl Player {
             return self.return_neutral(data, 0);
         }
         if self.actor.step == 0 {
-            self.think(0);
+            self.actor.think(0);
             self.previous_target = None;
             self.move_mode = 2;
             self.actor.step = 1;

@@ -40,9 +40,9 @@ impl Player {
     }
 
     pub(super) fn update_concealment(&mut self) {
-        if self.status & 0x18 != 0 {
-            self.status_time = self.status_time.wrapping_sub(1);
-            if self.status_time < 0 || self.actor.life < 1.0 {
+        if self.actor.status & 0x18 != 0 {
+            self.actor.status_time = self.actor.status_time.wrapping_sub(1);
+            if self.actor.status_time < 0 || self.actor.life < 1.0 {
                 self.model.render_flags &= !0x20000;
                 self.effects.push(Effect::Hit {
                     id: 0x6f,
@@ -50,7 +50,7 @@ impl Player {
                     direction: Some(Vec3::NEG_Y),
                 });
                 self.sounds.push(0x3e);
-                self.status &= !0x18;
+                self.actor.status &= !0x18;
             } else {
                 self.model.render_flags |= 0x20000;
             }
@@ -66,15 +66,16 @@ impl Player {
         }
         let down = self.input.buttons.buffered;
         if down & CIRCLE != 0
-            && ((self.abilities & 2 != 0 && self.status & 0x10 == 0) || self.abilities & 0x20 != 0)
+            && ((self.actor.abilities & 2 != 0 && self.actor.status & 0x10 == 0)
+                || self.actor.abilities & 0x20 != 0)
         {
             self.actor.change_action(0x3b);
-        } else if down & L3 != 0 && self.abilities & 0x40 != 0 {
+        } else if down & L3 != 0 && self.actor.abilities & 0x40 != 0 {
             self.actor.change_action(0x39);
         } else if !moving
             && down & L3 != 0
-            && self.abilities & 0x10000 != 0
-            && self.status & 0x10 == 0
+            && self.actor.abilities & 0x10000 != 0
+            && self.actor.status & 0x10 == 0
         {
             self.actor.change_action(0x38);
         } else {
@@ -170,12 +171,12 @@ impl Player {
                     }
                     if self.motion_event & 2 != 0 {
                         self.model.render_flags |= 0x20000;
-                        self.status |= 0x10;
-                        self.status_time =
+                        self.actor.status |= 0x10;
+                        self.actor.status_time =
                             (data.clip(self.actor.motion)?.end as i16).wrapping_add(240);
                         self.effects.push(Effect::Konoha {
                             position,
-                            frames: self.status_time,
+                            frames: self.actor.status_time,
                         });
                         self.motion_event &= !2;
                     }
@@ -202,7 +203,7 @@ impl Player {
         let turn = wrap(self.move_direction - self.actor.rotation.y);
         match self.actor.step {
             0 => {
-                self.think(0);
+                self.actor.think(0);
                 self.actor.action_flags2 |= 8;
                 self.camera_action = 3;
                 self.change_motion(data, 9, 4)?;

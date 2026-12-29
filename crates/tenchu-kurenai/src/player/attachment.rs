@@ -68,7 +68,7 @@ impl Player {
     }
 
     fn wall_start(&mut self, data: &Resources) -> Result<()> {
-        self.think(6);
+        self.actor.think(6);
         self.actor.action_flags &= !2;
         self.actor.action_flags2 &= !8;
         self.model.hold(false);
@@ -255,8 +255,8 @@ impl Player {
             self.actor.change_action(action);
             return Ok(());
         }
-        if self.abilities & 2 != 0
-            && self.status & 0x10 == 0
+        if self.actor.abilities & 2 != 0
+            && self.actor.status & 0x10 == 0
             && self.input.buttons.buffered & CIRCLE != 0
         {
             self.wall.saved_motion = self.actor.motion;
@@ -428,7 +428,7 @@ impl Player {
         if self.wall.step < 5 {
             if gimmick {
                 self.wall.step = 5;
-            } else if self.abilities & 0x10 != 0 && self.input.buttons.held & CIRCLE != 0 {
+            } else if self.actor.abilities & 0x10 != 0 && self.input.buttons.held & CIRCLE != 0 {
                 self.wall.saved_motion = self.actor.motion;
                 self.wall.saved_step = self.wall.step;
                 self.wall.step = 30;

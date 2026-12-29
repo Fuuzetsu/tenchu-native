@@ -7,9 +7,11 @@ pub mod combat;
 pub mod ground;
 pub mod input;
 pub mod math;
+pub mod mission;
 pub mod motion;
 pub mod player;
 pub mod random;
+pub mod score;
 
 #[cfg(test)]
 mod fixtures;

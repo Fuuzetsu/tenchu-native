@@ -45,6 +45,9 @@ pub struct Opponent {
     pub yaw: f32,
     pub action_flags: u64,
     pub action_flags2: u64,
+    pub abilities: u32,
+    pub velocity: Vec3,
+    pub effect_position: Vec3,
     pub body: Hit,
     pub strike: Strike,
     pub last_hit: Option<usize>,
@@ -66,6 +69,17 @@ impl Combat {
     pub fn target(&self, id: Option<usize>) -> Option<&Opponent> {
         let id = id?;
         self.targets.iter().find(|target| target.id == id)
+    }
+
+    pub fn object(&self, id: Option<usize>) -> Option<&Opponent> {
+        let id = id?;
+        self.players
+            .iter()
+            .flatten()
+            .chain(&self.targets)
+            .chain(&self.breakables)
+            .chain(&self.spikes)
+            .find(|o| o.id == id)
     }
 
     pub fn next_id(&mut self) -> u16 {
@@ -128,14 +142,7 @@ impl Strike {
 }
 
 impl Character {
-    pub fn attack_on(
-        &mut self,
-        attack: Attack,
-        combat: &mut Combat,
-        status: u16,
-        weapon: u16,
-        player_abilities: Option<u32>,
-    ) -> Result<()> {
+    pub fn attack_on(&mut self, attack: Attack, combat: &mut Combat, weapon: u16) -> Result<()> {
         let slot = self
             .strike
             .slots
@@ -144,7 +151,7 @@ impl Character {
         let mut flags = attack.flags;
         let mut factor = 1.0;
         for (mask, boost) in [(2, 2.4), (4, 1.5), (0x40, 1.25), (0x100, 1.25)] {
-            if status & mask != 0 {
+            if self.status & mask != 0 {
                 factor *= boost;
             }
         }
@@ -153,8 +160,8 @@ impl Character {
             factor *= 0.6;
         }
         let mut damage = f32::from(attack.damage);
-        if let Some(abilities) = player_abilities {
-            if abilities & 0x200 != 0 && self.motion == 0x5d {
+        if self.control_type == 0 {
+            if self.abilities & 0x200 != 0 && self.motion == 0x5d {
                 flags = (flags & !0x40) | 0x380;
             }
             if combat.power_up & 1 != 0 {
@@ -200,14 +207,17 @@ mod tests {
             power_up: 1,
             ..Default::default()
         };
-        c.attack_on(swing(0), &mut combat, 4, 4, Some(0x200))
-            .unwrap();
+        c.status = 4;
+        c.abilities = 0x200;
+        c.attack_on(swing(0), &mut combat, 4).unwrap();
         assert_eq!(
             (c.strike.id, c.strike.flags, c.strike.impact_time),
             (49999, 0x49381, 160)
         );
         assert!((c.strike.damage - 900.0).abs() < 0.0001);
-        c.attack_on(swing(1), &mut combat, 0, 2, None).unwrap();
+        c.status = 0;
+        c.control_type = 1;
+        c.attack_on(swing(1), &mut combat, 2).unwrap();
         assert_eq!(
             (c.strike.id, c.strike.flags, c.strike.damage),
             (0, 0x9041, 8.0)

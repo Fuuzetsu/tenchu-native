@@ -140,12 +140,12 @@ impl Weapons {
         self.action = (actor.action_flags2 & 0x1000000 == 0).then_some(actor.action);
     }
 
-    pub fn event(&mut self, event: Event, actor: &Character, model: &mut Model, status: u16) {
+    pub fn event(&mut self, event: Event, actor: &Character, model: &mut Model) {
         match event {
             Event::Weapon(true) => {
                 self.flags |= 1;
                 self.restore &= !2;
-                if status & 0x80 == 0 {
+                if actor.status & 0x80 == 0 {
                     model.parts &= !0x80;
                 }
                 self.attach(actor);
@@ -171,15 +171,15 @@ impl Weapons {
         }
     }
 
-    pub fn finish_action(&mut self, actor: &mut Character, model: &mut Model, status: u16) {
+    pub fn finish_action(&mut self, actor: &mut Character, model: &mut Model) {
         if self.action.is_some_and(|action| action != actor.action) {
             actor.strike.slots = [None; 2];
             self.flags &= !6;
             if self.restore & 1 != 0 {
-                self.event(Event::Weapon(false), actor, model, status);
+                self.event(Event::Weapon(false), actor, model);
             }
             if self.restore & 2 != 0 {
-                self.event(Event::Weapon(true), actor, model, status);
+                self.event(Event::Weapon(true), actor, model);
             }
         }
         self.hit_shapes(&mut actor.strike, model);

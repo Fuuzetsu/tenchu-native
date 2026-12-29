@@ -17,7 +17,7 @@ pub(super) struct Turn {
 
 impl Player {
     fn start_hanging(&mut self, data: &Resources) -> Result<()> {
-        self.think(3);
+        self.actor.think(3);
         self.camera_action = 5;
         self.actor.action_flags2 |= 8;
         self.model.hold(false);

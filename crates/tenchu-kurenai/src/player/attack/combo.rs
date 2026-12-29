@@ -41,7 +41,7 @@ impl Player {
         let key = self.input.buttons.buffered & SQUARE != 0;
         let i = self.attack.combo.current;
         let branch = self.attack_branch(control);
-        let unlocked = self.abilities & 1 != 0;
+        let unlocked = self.actor.abilities & 1 != 0;
         let cancel = if self.attack.combo.lance {
             if i != 0 || !key {
                 return;
@@ -108,7 +108,7 @@ impl Player {
             ..Default::default()
         };
         self.attack.hits = [None; 3];
-        self.think(4);
+        self.actor.think(4);
         let motion = self.combo_motion(data);
         self.change_motion(data, motion.id, 0)?;
         self.actor.action_flags = 0x10;

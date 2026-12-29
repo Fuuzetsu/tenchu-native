@@ -1,4 +1,4 @@
-use super::{Combat, Control, Player, Resources};
+use super::{Combat, Player, Resources};
 use crate::{combat::Opponent, input::SQUARE, math::wrap};
 use tenchu_assets::{Result, kurenai::sequence::Attack};
 
@@ -25,13 +25,7 @@ impl Player {
         fallback
     }
 
-    fn arcana_strike(
-        &mut self,
-        data: &Resources,
-        control: Control,
-        combat: &mut Combat,
-        combo: bool,
-    ) -> Result<()> {
+    fn arcana_strike(&mut self, data: &Resources, combat: &mut Combat, combo: bool) -> Result<()> {
         self.change_motion(data, 142, 0)?;
         let c = &mut self.actor;
         c.flags |= 0x40;
@@ -53,13 +47,7 @@ impl Player {
             damage: 10,
             impact: 10,
         };
-        c.attack_on(
-            attack,
-            combat,
-            self.status,
-            self.weapons.primary.kind,
-            (control.port == 0).then_some(self.abilities),
-        )?;
+        c.attack_on(attack, combat, self.weapons.primary.kind)?;
         self.weapons.attach(c);
         if combo {
             c.action_flags2 |= 0x200;
@@ -70,14 +58,13 @@ impl Player {
     pub(in crate::player) fn arcana(
         &mut self,
         data: &Resources,
-        control: Control,
         combat: &mut Combat,
     ) -> Result<()> {
         const END: [i32; 6] = [25, 24, 23, 22, 21, 0];
         let step = self.actor.step;
         match step {
             0 => {
-                self.think(9);
+                self.actor.think(9);
                 self.actor.action_flags = 0x10;
                 self.actor.action_flags2 |= 8;
                 self.camera_action = 0;
@@ -93,7 +80,7 @@ impl Player {
                     self.offset_prohibition = 2;
                 }
                 if self.motion_end() {
-                    self.arcana_strike(data, control, combat, step == 2)?;
+                    self.arcana_strike(data, combat, step == 2)?;
                 }
             }
             3 => {

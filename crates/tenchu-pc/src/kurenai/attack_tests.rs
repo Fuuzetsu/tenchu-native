@@ -48,7 +48,7 @@ fn kurenai_disc_combos() {
             ]
         } {
             let mut player = Player::new(data, stage.start).unwrap();
-            player.abilities = unlocked_abilities(data.definition.hero, 1 << 8);
+            player.actor.abilities = unlocked_abilities(data.definition.hero, 1 << 8);
             let mut port = Port::default();
             let mut combat = Combat::default();
             let mut transitions = Vec::new();
@@ -262,7 +262,7 @@ fn kurenai_disc_squat_and_turn_strikes() {
             if !crouched {
                 player.actor.change_action(0x35);
             }
-            player.abilities = unlocked_abilities(data.definition.hero, 2);
+            player.actor.abilities = unlocked_abilities(data.definition.hero, 2);
             let mut port = Port::default();
             let mut combat = Combat::default();
             for tick in 0..=96 {

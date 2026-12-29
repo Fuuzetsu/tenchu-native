@@ -146,9 +146,6 @@ pub struct Player {
     pub input: PlayerInput,
     pub history: CommandHistory,
     pub matched_commands: u32,
-    pub status: u16,
-    pub status_time: i16,
-    pub abilities: u32,
     pub weapons: Weapons,
     pub attack: Attack,
     pub move_direction: f32,
@@ -171,8 +168,6 @@ pub struct Player {
     pub move_heading: f32,
     pub previous_stick: f32,
     pub hold_heading: bool,
-    pub think: u8,
-    pub previous_think: u8,
     pub action_facing: f32,
     pub move_speed: f32,
     pub aligned: bool,
@@ -195,7 +190,7 @@ impl Player {
         model.set_position(actor.position);
         model.select(data.clip(0)?, actor.position, actor.rotation, 0);
         let mut weapons = Weapons::new(def.weapon)?;
-        weapons.event(Event::Weapon(def.hero == Hero::Rin), &actor, &mut model, 0);
+        weapons.event(Event::Weapon(def.hero == Hero::Rin), &actor, &mut model);
         weapons.restore = u16::from(def.hero == Hero::Ayame);
         weapons.attach(&actor);
         Ok(Self {
@@ -204,9 +199,6 @@ impl Player {
             input: PlayerInput::default(),
             history: CommandHistory::default(),
             matched_commands: 0,
-            status: 0,
-            status_time: 0,
-            abilities: 0,
             weapons,
             attack: Attack::default(),
             camera_dummy_height: None,
@@ -229,8 +221,6 @@ impl Player {
             move_heading: 0.0,
             previous_stick: 0.0,
             hold_heading: false,
-            think: 0,
-            previous_think: 0,
             action_facing: 0.0,
             move_speed: 0.0,
             aligned: false,
@@ -279,11 +269,6 @@ impl Player {
         end
     }
 
-    fn think(&mut self, state: u8) {
-        self.previous_think = self.think;
-        self.think = state;
-    }
-
     fn set_yaw(&mut self, yaw: f32) {
         self.actor.rotation.y = yaw;
         self.actor.action_flags2 |= 0x800;
@@ -308,7 +293,7 @@ impl Player {
                 disabled: control.game_flags & (1 << control.port) != 0,
                 direct_camera: control.view.direct,
                 limit_actions: control.game_flags & 0x20 != 0,
-                disable_attack: !self.crawl.task && self.status & 0x10 != 0,
+                disable_attack: !self.crawl.task && c.status & 0x10 != 0,
             },
         );
         if self.input.lock_on {
@@ -347,7 +332,7 @@ impl Player {
                 port.angle,
                 self.move_heading,
                 c.rotation.y,
-                self.abilities & 0x80 != 0 && self.weapons.primary.kind == 2,
+                c.abilities & 0x80 != 0 && self.weapons.primary.kind == 2,
             );
         }
         if c.action_flags & 4 != 0 || c.action_flags2 & 8 != 0 || self.input.buttons.held & L1 != 0
@@ -428,6 +413,7 @@ impl Player {
         control: Control,
         combat: &mut Combat,
     ) -> Result<()> {
+        self.actor.control_type = control.port;
         self.actor.read_contact(combat, control.port == 0);
         self.events.clear();
         self.effects.clear();
@@ -472,12 +458,12 @@ impl Player {
             0x39 => self.hide_run(data, control, combat)?,
             0x3b => self.search_or_whistle(data)?,
             0x3d if data.definition.hero == Hero::Ayame => self.aerial_attack(data)?,
-            0x3d => self.arcana(data, control, combat)?,
+            0x3d => self.arcana(data, combat)?,
             0x66 => self.ceiling(data)?,
             action => return Err(format!("Unimplemented Kurenai player action {action:#x}")),
         }
         if !crawling {
-            self.sequence(data, combat, control.port == 0)?;
+            self.sequence(data, combat)?;
         }
         let motion = self.actor.motion;
         if self.model.tick(data.clip(motion)?, false) {
@@ -514,8 +500,7 @@ impl Player {
         if !crawling && self.actor.action_flags2 & 0x100000000000 == 0 {
             self.model.finish_pose(true);
         }
-        self.weapons
-            .finish_action(&mut self.actor, &mut self.model, self.status);
+        self.weapons.finish_action(&mut self.actor, &mut self.model);
         self.actor.update_contact(combat, control.port == 0);
         self.weapons.update(&self.model, &data.weapons);
         if crawling {

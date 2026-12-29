@@ -581,7 +581,7 @@ fn kurenai_disc_wall_release() {
             }
             let mut player = Player::new(data, start).unwrap();
             if key == CIRCLE {
-                player.abilities = unlocked_abilities(data.definition.hero, 1 << 9);
+                player.actor.abilities = unlocked_abilities(data.definition.hero, 1 << 9);
             }
             let mut port = Port::default();
             let mut combat = Combat::default();
@@ -623,7 +623,7 @@ fn kurenai_disc_ceiling() {
             let mut port = Port::default();
             let mut combat = Combat::default();
             control.pending_precaution = precaution;
-            player.abilities = unlocked_abilities(data.definition.hero, ability);
+            player.actor.abilities = unlocked_abilities(data.definition.hero, ability);
             let end = match release {
                 0 => 22,
                 141 => 197,
@@ -688,7 +688,7 @@ fn kurenai_disc_whistle_and_search() {
         let hero = data.definition.hero;
         let mut port = Port::default();
         let mut combat = Combat::default();
-        player.abilities =
+        player.actor.abilities =
             unlocked_abilities(hero, if hero == Hero::Rin { 1 << 10 } else { 1 << 9 });
         for tick in 0..=122 {
             port.update(Pad {
@@ -723,7 +723,7 @@ fn kurenai_disc_concealment() {
         }
         let mut port = Port::default();
         let mut combat = Combat::default();
-        player.abilities = unlocked_abilities(Hero::Ayame, 1 << 12);
+        player.actor.abilities = unlocked_abilities(Hero::Ayame, 1 << 12);
         for tick in 0..=374 {
             let buttons = match tick {
                 9 => R1 | L3,
@@ -739,7 +739,7 @@ fn kurenai_disc_concealment() {
                 .tick(data, stage, &port, control, &mut combat)
                 .unwrap();
             let hidden = (63..374).contains(&tick);
-            assert_eq!(player.status & 0x10 != 0, hidden);
+            assert_eq!(player.actor.status & 0x10 != 0, hidden);
             assert_eq!(player.model.render_flags & 0x20000 != 0, hidden);
             match tick {
                 63 => assert!(matches!(&player.effects[..],[
@@ -750,7 +750,7 @@ fn kurenai_disc_concealment() {
                     (player.actor.action, player.input.buttons.buffered & SQUARE),
                     (1, 0)
                 ),
-                373 => assert_eq!(player.status_time, 0),
+                373 => assert_eq!(player.actor.status_time, 0),
                 374 => {
                     assert_eq!(player.sounds, [62]);
                     assert!(matches!(player.effects[..], [Effect::Hit { id: 111, .. }]));
@@ -772,7 +772,7 @@ fn kurenai_disc_hide_run() {
             let mut player = Player::new(data, stage.start).unwrap();
             let mut port = Port::default();
             let mut combat = Combat::default();
-            player.abilities = unlocked_abilities(Hero::Rin, 1 << 11);
+            player.actor.abilities = unlocked_abilities(Hero::Rin, 1 << 11);
             for tick in 0..=72 {
                 let key = match tick {
                     9 => L3,
@@ -888,11 +888,10 @@ fn kurenai_disc_dual_weapon_weights() {
             if let Event::AttackOn(attack) = event.event
                 && attack.damage == 8
             {
-                c.attack_on(attack, &mut combat, 0, w.primary.kind, Some(0))
-                    .unwrap();
+                c.attack_on(attack, &mut combat, w.primary.kind).unwrap();
             }
         }
-        w.finish_action(c, &mut player.model, 0);
+        w.finish_action(c, &mut player.model);
         let [Hit::Vector { start: a, .. }, Hit::Vector { start: b, .. }] = c.strike.hits else {
             panic!("both hands should have active swings");
         };
@@ -903,7 +902,7 @@ fn kurenai_disc_dual_weapon_weights() {
         assert_ne!(second.start, second.end);
         assert_eq!(b, second.end);
         c.change_action(8);
-        w.finish_action(c, &mut player.model, 0);
+        w.finish_action(c, &mut player.model);
         assert_eq!(c.strike.hits, [Hit::None; 2]);
     });
 }

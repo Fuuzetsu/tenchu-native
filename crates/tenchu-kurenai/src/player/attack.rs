@@ -61,7 +61,7 @@ impl Player {
                 }
                 _ => unreachable!(),
             };
-            self.think(9);
+            self.actor.think(9);
             self.actor.flags |= 0x30000;
             self.actor.action_flags |= 0x10;
             self.actor.action_flags2 |= 8;
@@ -85,7 +85,7 @@ impl Player {
                     return Ok(());
                 }
             }
-            0x35 if grounded && self.abilities & 0x200 != 0 => {
+            0x35 if grounded && self.actor.abilities & 0x200 != 0 => {
                 if self.turn_attack(combat) {
                     return Ok(());
                 }

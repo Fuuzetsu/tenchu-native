@@ -136,7 +136,7 @@ impl Player {
         }
         let normal = self.actor.wall_normal;
         self.action_facing = wrap(wrap(normal.x.atan2(normal.z)));
-        if self.move_mode != 9 && self.abilities & 0x4000 != 0 {
+        if self.move_mode != 9 && self.actor.abilities & 0x4000 != 0 {
             self.actor.change_action(0x3a);
         } else {
             self.actor.change_action(0x18);
@@ -169,7 +169,7 @@ impl Player {
             let params = data.jumps[self.move_mode as usize];
             self.air.jump = Some(params);
             self.camera_action = if self.move_mode == 3 { 6 } else { 4 };
-            self.think(1);
+            self.actor.think(1);
             self.actor.flags |= 0x30000;
             self.actor.action_flags2 = (self.actor.action_flags2 | 8) & !0x1d0;
             if matches!(self.move_mode, 4 | 10..=12) {
@@ -239,7 +239,7 @@ impl Player {
     pub(super) fn fall(&mut self, data: &Resources) -> Result<()> {
         match self.actor.step {
             0 => {
-                self.think(2);
+                self.actor.think(2);
                 self.actor.action_flags2 = (self.actor.action_flags2 & !0x320) | 0x48;
                 self.model.flags |= 0x100;
                 if self.actor.motion != 0x45 {
@@ -415,7 +415,7 @@ impl Player {
     }
 
     fn attach_ceiling(&mut self, stage: &Stage, control: Control) -> bool {
-        if self.abilities & 0x400 == 0
+        if self.actor.abilities & 0x400 == 0
             || self.input.buttons.held & R1 == 0
             || control.pending_precaution == 16
             || self.actor.action_flags & 0x400 != 0
@@ -537,7 +537,7 @@ impl Player {
         let step = self.actor.step;
         match step {
             0 => {
-                self.think(9);
+                self.actor.think(9);
                 self.camera_action = 0;
                 self.change_motion(data, 90, 2)?;
                 self.actor.action_flags = 0;

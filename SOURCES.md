@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai double stealth actions (2026-12-29)
+
+Reference tenchu-kurenai-decomp 8ba3a03, src/character/pl00_stealth.c,
+pl01_stealth.c, player_stealth_multiple.c, player_stealth_bonus.c,
+enemy_stealth_multiple.c and src/motion/translation.c. Ported the second
+victim's wait, turns, frame-zero vertical offset, both reward windows,
+cancellation and the character-specific follow-up motions. Ranbu requests
+carry the victim definition and phase-specific index. The uninitialized
+wait argument in later C phases is only consulted in step zero.
+
 ## Kurenai single stealth actions (2026-12-29)
 
 Reference tenchu-kurenai-decomp 8ba3a03, src/character/action_tables.c,

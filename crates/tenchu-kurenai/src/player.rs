@@ -689,6 +689,7 @@ impl Player {
             0x3d => self.arcana(data, combat)?,
             _ if self.stealth_cancel.is_some() => self.cancel_stealth(data, stage, mission)?,
             0x4b | 0x4d | 0x4f | 0x51 | 0x53 | 0x55 => self.single_stealth(data, mission)?,
+            0x57 | 0x59 => self.double_stealth(data, mission)?,
             0x61 => (),
             0x62 => self.pickup(data, mission)?,
             0x64 => self.pull_rope(data, stage, control.view, mission)?,

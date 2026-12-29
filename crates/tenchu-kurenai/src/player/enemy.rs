@@ -225,6 +225,9 @@ impl Enemy {
             {
                 a.stealth_victim(data, m, player)?
             }
+            0x58 | 0x5a if matches!(a.actor.damage.target_motions, Some(0 | 1)) => {
+                a.double_victim(data, m, player)?
+            }
             0x59 => a.win_pose(data, m, timer)?,
             0x62 => a.pickup(data, m)?,
             0x63 => self.eat(data, m, timer)?,

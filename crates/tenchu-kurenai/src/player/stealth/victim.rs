@@ -3,6 +3,16 @@ use crate::player::jump::FallEnd;
 use tenchu_assets::Result;
 
 impl Player {
+    pub(super) fn prepare_victim(&mut self) {
+        let c = &mut self.actor;
+        c.action_flags = 0x4000;
+        c.flags |= 0x30000;
+        c.behavior_state = 0;
+        c.target_distance = 10000000.;
+        self.model.index = 0;
+        self.model.hold(true);
+    }
+
     pub(super) fn refresh_damage(&mut self, m: &mut Mission) {
         if self.motion_event & 1 != 0 {
             m.hit_events.push(HitEvent::LifeGauge {
@@ -44,13 +54,8 @@ impl Player {
         };
         let jump = motion == 163;
         if self.actor.step == 0 {
-            let c = &mut self.actor;
-            c.action_flags = 0x4000;
-            c.flags |= 0x30040;
-            c.behavior_state = 0;
-            c.target_distance = 10000000.;
-            self.model.index = 0;
-            self.model.hold(true);
+            self.prepare_victim();
+            self.actor.flags |= 0x40;
             if jump || motion == 165 {
                 self.set_yaw(source.model.angles.y);
             }

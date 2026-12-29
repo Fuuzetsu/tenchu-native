@@ -68,6 +68,7 @@ pub enum ActorResponse {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum HitEvent {
     Xray(u8),
+    Ranbu(u16, u8),
     CancelStealth {
         actor: usize,
         multiple: bool,

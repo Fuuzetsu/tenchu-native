@@ -370,3 +370,126 @@ fn kurenai_disc_stealth_single() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_stealth_double() {
+    use tenchu_kurenai::input::{CIRCLE, Pad, Port, SQUARE};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut stage = assets.stage(0).unwrap();
+    // BOH group 234 blocks the rear victim at the default spawn.
+    stage.start.position[0] += 300.;
+    stage.start.position[2] -= 200.;
+    for hero in [Hero::Ayame, Hero::Rin] {
+        for (variant, side) in [Vec3::Z, Vec3::X, -Vec3::X, Vec3::X]
+            .into_iter()
+            .enumerate()
+        {
+            for jump in [false, true] {
+                let (data, mut p, mut m, mut roster) =
+                    fixture(&assets, &stage, hero, &[-Vec3::Z * 140., side * 80.]);
+                let cancel = variant == 3;
+                if jump {
+                    p.actor.action_flags |= 4;
+                    p.actor.stage_position.y -= 120.;
+                    p.actor.position = p.actor.stage_position;
+                    p.model.set_position(p.actor.position);
+                }
+                m.stealth.timer = 6;
+                assert!(p.start_stealth(&data, &stage, &mut m, &mut || 0));
+                let initial = if jump { 174 } else { 166 };
+                assert_eq!(p.actor.action, if jump { 0x59 } else { 0x57 });
+                roster.apply_responses(&data, &mut m, 0).unwrap();
+                for slot in [1, 0] {
+                    roster
+                        .tick_enemy(slot, &data, &stage, &mut p, &mut m, &mut || 0)
+                        .unwrap();
+                }
+                assert_eq!(roster.get(1).unwrap().unit.actor.motion, initial + 1);
+                assert_eq!(roster.get(0).unwrap().unit.actor.step, 0);
+                let mut port = Port::default();
+                let mut effects = Vec::new();
+                let mut finished = false;
+                let mut follow = false;
+                let mut second_airborne = false;
+                for tick in 1..=800 {
+                    m.hit_events.clear();
+                    m.combat.contacts(0);
+                    roster.tick_stealth_event(&data, &p, &mut m, false).unwrap();
+                    let buttons = if cancel && tick == 10 {
+                        CIRCLE
+                    } else if !cancel && p.actor.drop_step == 1 && p.motion_event < 0 {
+                        SQUARE
+                    } else {
+                        0
+                    };
+                    port.update(Pad {
+                        buttons,
+                        ..Default::default()
+                    });
+                    p.tick(&data, &stage, &port, Default::default(), &mut m, &mut || 0)
+                        .unwrap();
+                    roster.apply_responses(&data, &mut m, 0).unwrap();
+                    for slot in [1, 0] {
+                        roster
+                            .tick_enemy(slot, &data, &stage, &mut p, &mut m, &mut || 0)
+                            .unwrap();
+                    }
+                    for event in &m.hit_events {
+                        if let HitEvent::Ranbu(definition, mode) = event {
+                            effects.push((*definition, *mode));
+                        }
+                    }
+                    let a = &roster.get(1).unwrap().unit.actor;
+                    let b = &roster.get(0).unwrap().unit.actor;
+                    if tick == 1 {
+                        assert_eq!(p.actor.motion, initial);
+                        assert_eq!(
+                            b.motion,
+                            initial + 3 + 2 * if cancel { 1 } else { variant as i32 }
+                        );
+                    }
+                    if cancel {
+                        if tick == 10 {
+                            second_airborne = b.action_flags & 4 != 0;
+                        }
+                        if tick == 11 {
+                            assert_eq!((a.action, a.motion), (0x21, 0x43));
+                            assert_eq!(b.action == 0x21, !second_airborne);
+                        }
+                    } else {
+                        follow |= p.actor.motion == initial + 2 + 2 * variant as i32;
+                    }
+                    if m.stealth.event.is_none()
+                        && p.actor.action < 0x4b
+                        && a.action == 0x21
+                        && b.action == 0x21
+                    {
+                        finished = true;
+                        break;
+                    }
+                }
+                assert!(finished);
+                assert_eq!(
+                    (
+                        m.score.stealth_kills,
+                        m.evaluation.stealth_kills,
+                        m.game.shift_locks
+                    ),
+                    (2, 1, 0)
+                );
+                if cancel {
+                    assert!(effects.is_empty());
+                    assert_eq!(m.score.extra_stealth, 0);
+                } else {
+                    assert!(follow);
+                    let base =
+                        12 * u8::from(hero == Hero::Rin) + 6 * u8::from(!jump) + variant as u8 * 2;
+                    assert_eq!(effects, [(15, base), (15, base + 1)]);
+                    assert_eq!(m.score.extra_stealth, 10);
+                }
+            }
+        }
+    }
+}

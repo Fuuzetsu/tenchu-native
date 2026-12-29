@@ -1,5 +1,6 @@
 use super::{Player, Resources};
 mod event;
+mod multiple;
 mod search;
 mod single;
 mod victim;

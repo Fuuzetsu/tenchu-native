@@ -162,6 +162,20 @@ impl Player {
                         .hit_events
                         .push(HitEvent::Xray([2, 1, 5, 3, 7, 6][technique as usize])),
                     14..=19 => self.events.push(Event::Neate(30)),
+                    7..=9 | 11..=13 | 21..=23 | 25..=27 => {
+                        let group = match technique {
+                            7..=9 => 6 + (technique - 7) * 2,
+                            11..=13 => (technique - 11) * 2,
+                            21..=23 => 18 + (technique - 21) * 2,
+                            _ => 12 + (technique - 25) * 2,
+                        };
+                        if let Some(victim) = m.combat.object(Some(id)) {
+                            m.hit_events.push(HitEvent::Ranbu(
+                                victim.definition,
+                                group + u8::from(c.step == 2),
+                            ));
+                        }
+                    }
                     _ => (),
                 }
             }

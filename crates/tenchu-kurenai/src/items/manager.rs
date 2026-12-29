@@ -785,7 +785,7 @@ impl Mission {
         manager.phase = manager.phase.wrapping_add(1);
         manager.hit_phase = manager.phase;
         manager.place(data, &self.selection, &mut self.random, timer);
-        let primary = (player.actor.stage_position, player.actor.rotation.y);
+        let primary = (player.actor.stage_position, player.model.rotation.y);
         let mut break_probe_used = false;
         let mut i = 0;
         while i < manager.items.len() {

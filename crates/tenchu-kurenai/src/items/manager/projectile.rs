@@ -97,20 +97,20 @@ impl Item {
         if c.control_type == 0 {
             return None;
         }
-        self.limited_direction(c, ctx.combat, PI / 3., PI / 90.)
+        self.limited_direction(ctx.owner, ctx.combat, PI / 3., PI / 90.)
     }
 
     pub(super) fn limited_direction(
         &self,
-        c: &super::Character,
+        owner: &super::Player,
         combat: &super::Combat,
         pitch_limit: f32,
         yaw_limit: f32,
     ) -> Option<(usize, Vec3)> {
-        let target = c.target?;
+        let target = owner.actor.target?;
         let pose = combat.poses.get(&target)?;
         let d = self.body.position - pose.bones[20].w_axis.truncate();
-        let facing = c.rotation.y;
+        let facing = owner.model.rotation.y;
         let yaw = wrap(d.x.atan2(d.z) - facing).clamp(-yaw_limit, yaw_limit);
         let horizontal = (d.x * d.x + d.z * d.z).sqrt();
         let pitch = wrap((-d.y).atan2(horizontal)).clamp(-pitch_limit, pitch_limit);
@@ -134,7 +134,7 @@ impl Item {
         if star {
             ctx.combat.next_id();
         } else {
-            self.angles = c.rotation;
+            self.angles = ctx.owner.model.rotation;
         }
         self.enter(ctx.combat);
         let o = ctx.combat.object_mut(Some(self.id)).unwrap();
@@ -152,13 +152,13 @@ impl Item {
         let (target, dir) = if let Some(target) = self.aim_point {
             (target, normalized(target - p))
         } else {
-            let dir = if star {
+            let dir = if let Some((_, dir)) = self.enemy_direction(ctx) {
+                normalized(dir)
+            } else if star {
                 let (s, c) = sin_cos(ctx.owner.model.angles.y);
                 normalized(Vec3::new(-s * 8., 1., -c * 8.))
-            } else if let Some((_, dir)) = self.enemy_direction(ctx) {
-                normalized(dir)
             } else {
-                normalized(super::flight::direction(c.rotation.y))
+                normalized(super::flight::direction(ctx.owner.model.rotation.y))
             };
             (p + dir * 1000., dir)
         };

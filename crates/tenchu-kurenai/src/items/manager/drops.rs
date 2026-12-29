@@ -126,7 +126,7 @@ impl Manager {
 impl Item {
     pub(super) fn initialize_drop(&mut self, owner: &Player, data: &Items) -> Result<State> {
         self.body.position = owner.model.bone_position(self.attached_bone);
-        self.drop_facing = wrap(owner.actor.rotation.y + (self.drop_facing + PI));
+        self.drop_facing = wrap(owner.model.rotation.y + (self.drop_facing + PI));
         self.body.offset = data
             .world
             .get((self.code - BASE) as usize)

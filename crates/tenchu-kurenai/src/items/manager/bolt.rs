@@ -41,7 +41,7 @@ impl Item {
             {
                 dir * if owner.status & 0x40 != 0 { 30. } else { 20. }
             } else {
-                straight(owner.rotation.y, 20.)
+                straight(ctx.owner.model.rotation.y, 20.)
             };
         }
         self.angles = orientation(self.body.velocity);
@@ -57,7 +57,7 @@ impl Item {
         if self.step == 0 {
             if matches!(self.state, State::Reflected | State::Knocked) {
                 if self.code == 0x276d && self.state == State::Reflected {
-                    self.body.velocity = straight(ctx.owner.actor.rotation.y, 8.);
+                    self.body.velocity = straight(ctx.owner.model.rotation.y, 8.);
                 } else {
                     self.body.velocity.x *= -1.;
                     self.body.velocity.z *= -1.;

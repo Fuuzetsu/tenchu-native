@@ -151,7 +151,7 @@ impl Item {
     pub(super) fn interrupt(&mut self, ctx: &mut Update) {
         self.body.flags &= !0x8000;
         self.detach(&ctx.owner.model, State::Drop);
-        self.drop_facing = wrap(ctx.owner.actor.rotation.y + (ctx.fraction() + 1.) * 1.8849558);
+        self.drop_facing = wrap(ctx.owner.model.rotation.y + (ctx.fraction() + 1.) * 1.8849558);
         self.bounce_count = 0;
     }
 
@@ -229,7 +229,7 @@ impl Item {
             self.bounce_speed = -1.;
         }
         let c = &ctx.owner.actor;
-        let yaw = c.rotation.y;
+        let yaw = ctx.owner.model.rotation.y;
         let (speed, vertical, facing) = match self.mode {
             1 | 2 => {
                 let sign = if self.mode == 1 { 1. } else { -1. };
@@ -350,7 +350,7 @@ impl Item {
                     self.basic_launch(ctx);
                 }
                 State::Release if self.bottle() => {
-                    self.direction = direction(wrap(ctx.owner.actor.rotation.y - 2.7925267));
+                    self.direction = direction(wrap(ctx.owner.model.rotation.y - 2.7925267));
                     self.speed = 7.;
                     self.body.velocity.y = 8.;
                     self.gravity = 0.5;
@@ -532,7 +532,7 @@ impl Item {
     }
 
     fn basic_launch(&mut self, ctx: &Update) {
-        let yaw = ctx.owner.actor.rotation.y;
+        let yaw = ctx.owner.model.rotation.y;
         if self.mode != 10 {
             self.direction = self.aim_point.map_or_else(
                 || direction(wrap(yaw + 0.08726646)),

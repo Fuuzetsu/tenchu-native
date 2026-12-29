@@ -31,7 +31,7 @@ impl Item {
     fn mouse_start(&mut self, ctx: &mut Update) {
         self.frames = 900;
         self.body.radius = 20.;
-        self.angles = ctx.owner.actor.rotation;
+        self.angles = ctx.owner.model.rotation;
         self.enter(ctx.combat);
         let o = ctx.combat.object_mut(Some(self.id)).unwrap();
         o.strike.hits = [Hit::None; 2];

@@ -29,7 +29,7 @@ impl Item {
             o.strike.damage = if fire && !drop { 50. } else { 10. };
             o.attack_filter |= 2;
         }
-        let yaw = ctx.owner.actor.rotation.y;
+        let yaw = ctx.owner.model.rotation.y;
         self.body.velocity = if drop {
             let (delta, speed, y) = if fire {
                 (PI / 180. * (45. * ctx.fraction()), -20., 0.)

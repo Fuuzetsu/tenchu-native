@@ -177,7 +177,7 @@ impl Manager {
 
 impl Item {
     pub(super) fn caltrop_start(&mut self, ctx: &mut Update) {
-        let yaw = ctx.owner.actor.rotation.y;
+        let yaw = ctx.owner.model.rotation.y;
         self.body.velocity.y = 0.;
         let mut heading = match self.mode {
             1 | 2 => {

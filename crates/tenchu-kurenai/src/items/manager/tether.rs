@@ -86,7 +86,7 @@ impl Item {
             self.direction = if let Some(target) = self.aim_point {
                 normalized(target - self.body.position)
             } else {
-                let (s, c) = sin_cos(wrap(ctx.owner.actor.rotation.y));
+                let (s, c) = sin_cos(wrap(ctx.owner.model.rotation.y));
                 normalized(Vec3::new(-s, -0.1, -c))
             };
             self.angles = orientation(-self.direction);

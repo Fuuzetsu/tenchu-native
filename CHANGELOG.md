@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now resolves dart and gunshot hits after the shooter leaves
+  the room. Thrown items follow the animated release angle, and enemies
+  aim shuriken and cannon shots at the target’s height.
+
 - Kurenai adds **F1 → Persistent effects** for hit spray, floor marks
   and death pools. Choose the style, color, amount and pool size.
   Modern High and Ultra use the Modern style. F8 shows the originals.

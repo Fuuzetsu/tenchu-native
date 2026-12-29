@@ -75,7 +75,7 @@ impl Manager {
                 continue;
             };
             child.release(&player.model);
-            child.angles = player.actor.rotation;
+            child.angles = player.model.rotation;
             let jitter = random.fraction(timer()) * PI / 90.;
             let count = limit as f32;
             let base = spread - (i as f32 * (spread / (count * 0.5)) + spread / count);
@@ -135,7 +135,7 @@ impl Item {
         if !bolt && ctx.owner.actor.status & 0x40 != 0 {
             self.speed *= 1.5;
         }
-        self.angles.y += ctx.owner.actor.rotation.y;
+        self.angles.y += ctx.owner.model.rotation.y;
         self.blade.heading = self.angles.y;
         self.enter(ctx.combat);
         let o = ctx.combat.object_mut(Some(self.id)).unwrap();

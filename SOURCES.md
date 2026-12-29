@@ -1,5 +1,22 @@
 # Source provenance
 
+## Kurenai item launch headings and enemy aim (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03 `src/motion/game.c`,
+`src/item/{target_limit,direction,shuriken_flight,cannon,machine_gun,
+bowgun,arrow_flight,spread_manager,spread_shuriken_flight,spread_bati,
+spread_bowgun,bamboo_gun,blowgun_flight,enemy_darts,rope_projectile_move,
+bomb_move,beehive_move,dango_move,incense_move,flash_move,firecracker_move,
+smoke_move,medicine,target_move,placement,placement_floor,initialize,
+behavior_support,pickup_control,mechanical_mouse,dog_bone,decoy_bell,
+haze_guruma_move,caltrop,explosive_kunai_flight,kanasibari_kunai}.c`.
+The priority 10000 item callbacks use post-animation object rotation
+where specified, including the upper bolt's point over the first player.
+Enemy shuriken and cannon shots with a target also use bone 20 and the
+two-axis aim limiter. Blind shuriken still use model angles. The hook
+caller in `src/character/item_use_grappling_hook.c` replaces the initial
+`src/item/grappling_hook_launch.c` orientation with its saved camera yaw.
+
 ## Kurenai hits after a shooter leaves the room (2026-12-30)
 
 On 8ba3a030 the Japanese `src/character/attack_ids.c` returns the item's

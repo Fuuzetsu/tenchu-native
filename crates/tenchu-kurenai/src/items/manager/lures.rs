@@ -139,7 +139,7 @@ impl Item {
     }
 
     pub(super) fn bone_launch(&mut self, ctx: &Update) {
-        let yaw = wrap(ctx.owner.actor.rotation.y + 0.05235988);
+        let yaw = wrap(ctx.owner.model.rotation.y + 0.05235988);
         self.angles.y = wrap(yaw + FRAC_PI_2);
         self.direction = direction(yaw);
         self.speed = 6.;
@@ -199,7 +199,7 @@ impl Item {
     pub(super) fn kicked_rice(&mut self, ctx: &mut Update) {
         if self.step == 0 {
             self.speed = 4.;
-            self.angles.y = wrap(ctx.owner.actor.rotation.y + FRAC_PI_2);
+            self.angles.y = wrap(ctx.owner.model.rotation.y + FRAC_PI_2);
             self.direction = direction(self.angles.y);
             self.body.velocity.y = -6.;
             self.step = 1;

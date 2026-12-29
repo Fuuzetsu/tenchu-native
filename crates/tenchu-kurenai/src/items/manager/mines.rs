@@ -34,7 +34,7 @@ impl Item {
     fn place_on_floor(&mut self, ctx: &Update) -> bool {
         let stage = ctx.stage;
         let c = &ctx.owner.actor;
-        let direction = facing(wrap(c.rotation.y));
+        let direction = facing(wrap(ctx.owner.model.rotation.y));
         let distance = c.radius + 20.;
         let origin = c.position - Vec3::Y * 100.;
         let Some(mut p) = placement_ground(stage, origin, direction * (distance + 20.)) else {
@@ -79,7 +79,7 @@ impl Item {
     pub(super) fn planting(&mut self, ctx: &mut Update) {
         if self.step == 0 {
             if self.code == 0x271f {
-                self.angles = ctx.owner.actor.rotation;
+                self.angles = ctx.owner.model.rotation;
             }
             self.body.flags |= 0x8000;
             self.step = 1;

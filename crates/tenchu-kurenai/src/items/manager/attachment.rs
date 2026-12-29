@@ -149,7 +149,7 @@ impl Item {
         self.direction = if let Some(target) = self.aim_point {
             normalized(target - self.body.position)
         } else {
-            super::flight::direction(wrap(c.rotation.y + PI / 60.))
+            super::flight::direction(wrap(ctx.owner.model.rotation.y + PI / 60.))
         };
         self.body.velocity = self.direction * self.speed;
         ctx.events.push(self.sound_event(0x33));

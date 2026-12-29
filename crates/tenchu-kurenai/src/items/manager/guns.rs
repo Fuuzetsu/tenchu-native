@@ -17,18 +17,20 @@ impl Item {
             self.direction = if owner.control_type == 0 && ctx.owner.camera_action == 0x25 {
                 normalized(ctx.aim)
             } else {
-                let (s, c) = sin_cos(owner.rotation.y);
+                let (s, c) = sin_cos(ctx.owner.model.rotation.y);
                 Vec3::new(-s, 0., -c)
             };
         } else {
             let direction = if let Some(target) = self.aim_point {
                 normalized(target - self.body.position)
+            } else if let Some((_, direction)) = self.enemy_direction(ctx) {
+                direction
             } else {
-                super::flight::direction(owner.rotation.y)
+                super::flight::direction(ctx.owner.model.rotation.y)
             };
             self.direction = normalized(direction);
             self.body.velocity = self.direction * if owner.status & 0x40 != 0 { 48. } else { 32. };
-            self.angles = owner.rotation;
+            self.angles = ctx.owner.model.rotation;
             self.arc_phase = 0.;
             self.drift = -0.8;
             self.speed_scale = 1.;
@@ -133,9 +135,9 @@ impl Item {
         use std::f32::consts::{FRAC_PI_4, FRAC_PI_6};
         self.release(&owner.model);
         self.direction = axis.unwrap_or_else(|| {
-            self.limited_direction(&owner.actor, combat, FRAC_PI_4, FRAC_PI_6)
+            self.limited_direction(owner, combat, FRAC_PI_4, FRAC_PI_6)
                 .map_or_else(
-                    || super::flight::direction(owner.actor.rotation.y),
+                    || super::flight::direction(owner.model.rotation.y),
                     |(_, direction)| direction,
                 )
         });

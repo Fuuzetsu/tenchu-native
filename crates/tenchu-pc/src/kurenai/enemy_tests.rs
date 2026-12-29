@@ -2318,6 +2318,8 @@ fn kurenai_disc_tail_routes() {
 
 #[path = "enemy_tests/bosses.rs"]
 mod bosses;
+#[path = "enemy_tests/item_yaw.rs"]
+mod item_yaw;
 #[path = "enemy_tests/motions.rs"]
 mod motions;
 #[path = "enemy_tests/paired.rs"]

@@ -2,6 +2,7 @@
 //! simulation for most of these objects, including collision changes.
 mod background;
 mod breakable;
+mod checkpoint;
 mod door;
 mod moving;
 mod spy;
@@ -30,14 +31,14 @@ use tenchu_assets::{
     },
 };
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct Instance {
     pub model: u32,
     pub matrix: Mat4,
     pub alpha: f32,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Objects {
     /// Current cut number for the Beniya visibility override.
     pub cut: usize,
@@ -81,7 +82,9 @@ impl Frame<'_> {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Prop {
+    #[serde(skip)]
     data: placements::Prop,
     group: Option<usize>,
     angles: Vec3,

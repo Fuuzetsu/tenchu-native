@@ -45,7 +45,7 @@ const CAPACITY: usize = 128;
 
 // GetItemTask leaves the vector at offset 0x570 intact. A tether returning
 // on its first hit reads the saved height before storing a launch point.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct FreeSlot {
     id: usize,
     code: i16,
@@ -53,6 +53,7 @@ struct FreeSlot {
     work: Vec3,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Manager {
     pub swarms: Vec<Swarm>,
     hive_active: bool,
@@ -115,7 +116,7 @@ impl Default for Manager {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum State {
     #[default]
     Initialize,
@@ -152,7 +153,7 @@ enum State {
     Kill,
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Draw {
     #[default]
     None,
@@ -165,7 +166,7 @@ enum Draw {
     Firecracker,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Item {
     pub id: usize,
     pub owner: Option<usize>,

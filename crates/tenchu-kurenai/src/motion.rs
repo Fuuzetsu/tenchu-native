@@ -17,7 +17,7 @@ const HOLD: u32 = 1;
 const FINISHED: u32 = 4;
 const BLENDING: u32 = 0x40;
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct Model {
     bones: [Bone; WORK],
     pub matrix: Mat4,

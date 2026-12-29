@@ -16,7 +16,7 @@ use crate::{
 };
 use tenchu_assets::Result;
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct ItemUse {
     pub code: i16,
     pub(super) bow: bool,

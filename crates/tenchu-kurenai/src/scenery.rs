@@ -7,12 +7,13 @@ pub use animation::{Animation, Animations, WaterRow, frame_water};
 mod sky;
 pub use sky::{SkyState, project_sky};
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Flicker {
+    #[serde(with = "serde_big_array::BigArray")]
     slots: [Flame; 102],
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 struct Flame {
     time: u8,
     intensity: u8,
@@ -62,7 +63,7 @@ impl Flicker {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct FogState {
     pub current: Fog,
     index: u16,

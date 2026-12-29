@@ -44,7 +44,9 @@ const NEXT_LINE: u16 = 0x2000;
 const TRANSITION: u16 = 0x4000;
 const LOADING: u16 = 0x8000;
 
+#[derive(serde::Serialize)]
 pub struct Tutorial {
+    #[serde(skip)]
     tables: Tables,
     progress: Progress,
     save_required: bool,
@@ -70,6 +72,63 @@ pub struct Tutorial {
     effect_timer: u8,
     show_hud: bool,
     quads: Vec<Quad>,
+}
+
+#[derive(serde::Deserialize)]
+pub(crate) struct TutorialSnapshot {
+    progress: Progress,
+    save_required: bool,
+    status: u16,
+    state: u8,
+    pub(crate) lesson: usize,
+    lesson_state: u8,
+    first_menu: bool,
+    offsets: [f32; 4],
+    menu_timer: usize,
+    leaves: Option<leaves::Leaves>,
+    reading: bool,
+    page: usize,
+    texture: usize,
+    line: usize,
+    lines: Vec<display::Line>,
+    pulse_falling: bool,
+    pulse_alpha: i16,
+    sensor_status: i16,
+    marker_bounce: f32,
+    marker_alpha: u8,
+    hit_position: glam::Vec3,
+    effect_timer: u8,
+    show_hud: bool,
+    quads: Vec<Quad>,
+}
+
+impl Tutorial {
+    pub(crate) fn restore(&mut self, state: TutorialSnapshot) {
+        self.progress = state.progress;
+        self.save_required = state.save_required;
+        self.status = state.status;
+        self.state = state.state;
+        self.lesson = state.lesson;
+        self.lesson_state = state.lesson_state;
+        self.first_menu = state.first_menu;
+        self.offsets = state.offsets;
+        self.menu_timer = state.menu_timer;
+        self.leaves = state.leaves;
+        self.reading = state.reading;
+        self.page = state.page;
+        self.texture = state.texture;
+        self.line = state.line;
+        self.lines = state.lines;
+        self.pulse_falling = state.pulse_falling;
+        self.pulse_alpha = state.pulse_alpha;
+        self.sensor_status = state.sensor_status;
+        self.marker_bounce = state.marker_bounce;
+        self.marker_alpha = state.marker_alpha;
+        self.hit_position = state.hit_position;
+        self.effect_timer = state.effect_timer;
+        self.show_hud = state.show_hud;
+        self.quads = state.quads;
+    }
 }
 
 impl Tutorial {

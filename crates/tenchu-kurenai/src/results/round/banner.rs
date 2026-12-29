@@ -2,7 +2,7 @@
 use super::{CIRCLE, HitEvent, Mission, Port, Round, RoundChoice, START};
 use tenchu_assets::kurenai::{menu::Art, ui::Quad};
 
-#[derive(Default, Debug, PartialEq)]
+#[derive(Default, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(super) enum Step {
     #[default]
     Inactive,
@@ -22,7 +22,7 @@ pub(super) enum Step {
     Results,
 }
 
-#[derive(Default, Debug)]
+#[derive(Default, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct Banner {
     step: Step,
     alpha: f32,

@@ -8,7 +8,7 @@ const TIMED: u16 = 8;
 const RETURN: u16 = 16;
 const STARTED: u16 = 32;
 
-#[derive(Debug, Default, Clone, Copy)]
+#[derive(Debug, Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct Shape {
     pub source: i16,
     pub target: i16,

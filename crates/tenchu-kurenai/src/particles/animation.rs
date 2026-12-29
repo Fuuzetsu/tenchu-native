@@ -3,7 +3,7 @@ use crate::{math::wrap, motion::transform, random::Random};
 use glam::{Mat4, Vec3};
 use tenchu_assets::kurenai::effects::{Range, Recipe};
 
-#[derive(Default, Debug, Clone)]
+#[derive(Default, Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Particle {
     pub position: Vec3,
     pub(super) previous: Vec3,

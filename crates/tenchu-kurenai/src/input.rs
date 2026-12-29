@@ -241,7 +241,7 @@ pub struct Restrictions {
     pub disable_attack: bool,
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct PlayerInput {
     pub buttons: Buttons,
     pub axes: [u8; 4],

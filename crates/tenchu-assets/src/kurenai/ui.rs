@@ -4,7 +4,7 @@ use crate::{Result, darkness, pixels::Image, slice, u16_le, u32_le};
 /// Color-only primitives do not select a texture.
 pub const SOLID: usize = usize::MAX;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Blend {
     #[default]
     Opaque,
@@ -29,7 +29,7 @@ impl Blend {
 /// Triangle strip in top-left, top-right, bottom-left, bottom-right order.
 /// Coordinates use the 512 by 224 framebuffer and texture pixels. The
 /// neutral modulation value for each channel is 128.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Quad {
     pub page: usize,
     pub xy: [[f32; 2]; 4],

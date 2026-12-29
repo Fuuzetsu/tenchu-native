@@ -17,17 +17,44 @@ use tenchu_assets::{
     },
 };
 
+#[derive(serde::Serialize)]
 pub struct Display {
     pub hud: Hud,
     pub wind: Wind,
     pub highlight: [u8; 4],
+    #[serde(skip)]
     pub skins: BTreeMap<u16, Skin>,
+    #[serde(skip)]
     pub player_archive: u16,
     pub sky: SkyState,
+    #[serde(skip)]
     pub environment: Environment,
     pub fog: FogState,
     pub lights: Vec<Light>,
     pub(super) flicker: Flicker,
+}
+
+#[derive(serde::Deserialize)]
+pub(crate) struct DisplaySnapshot {
+    hud: crate::hud::HudSnapshot,
+    wind: Wind,
+    highlight: [u8; 4],
+    sky: SkyState,
+    fog: FogState,
+    lights: Vec<Light>,
+    flicker: Flicker,
+}
+
+impl Display {
+    pub(crate) fn restore(&mut self, state: DisplaySnapshot) {
+        self.hud.restore(state.hud);
+        self.wind = state.wind;
+        self.highlight = state.highlight;
+        self.sky = state.sky;
+        self.fog = state.fog;
+        self.lights = state.lights;
+        self.flicker = state.flicker;
+    }
 }
 
 impl Display {

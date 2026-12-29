@@ -4,7 +4,7 @@ use crate::{math::normalized, mission::HitEvent, random::Random};
 use glam::Vec3;
 use std::f32::consts::PI;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 struct Blast {
     position: Vec3,
     strength: f32,
@@ -12,7 +12,7 @@ struct Blast {
     expansion: f32,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Wind {
     episode: u8,
     region: Option<bool>,

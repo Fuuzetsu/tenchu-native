@@ -10,6 +10,7 @@ use crate::{
 use glam::Vec2;
 use tenchu_assets::{ReadAt, Result, kurenai::player::Hero};
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Story {
     pub director: Director,
     pub cast: Cast,

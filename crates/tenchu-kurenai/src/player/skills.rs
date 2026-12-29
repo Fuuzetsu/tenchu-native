@@ -8,7 +8,7 @@ use glam::Vec3;
 use std::f32::consts::PI;
 use tenchu_assets::{Result, kurenai::player::Hero};
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Effect {
     Hit {
         id: u16,

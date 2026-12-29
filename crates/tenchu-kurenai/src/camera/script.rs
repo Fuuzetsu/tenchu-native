@@ -8,7 +8,7 @@ use movement::{Movement, lens};
 use std::ops::Range;
 use tenchu_assets::kurenai::camera::Shot;
 
-#[derive(Default, Debug)]
+#[derive(Default, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct Script {
     pub(super) visible: Pair,
     position: Pair,

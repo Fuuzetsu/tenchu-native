@@ -7,7 +7,7 @@ use crate::{
     player::{Player, Resources},
 };
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Blood {
     pub(super) practice_reset: bool,
     remaining: [i32; 8],

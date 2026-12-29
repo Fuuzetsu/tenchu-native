@@ -21,7 +21,7 @@ pub struct Placements {
     pub breakables: Vec<Breakable>,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 pub struct Door {
     pub start_sound: i32,
     pub end_sound: i32,
@@ -39,14 +39,14 @@ pub struct Door {
     pub panels: [Panel; 2],
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 pub struct Panel {
     pub model: u32,
     pub closed: [f32; 3],
     pub open: [f32; 3],
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 pub struct Wall {
     pub model: u32,
     pub start_sound: i32,
@@ -63,7 +63,7 @@ pub struct Wall {
     pub visibility: u32,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 pub struct Trap {
     pub model: u32,
     pub sound: i32,
@@ -76,13 +76,13 @@ pub struct Trap {
     pub visibility: u32,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 pub struct Prop {
     pub kind: Kind,
     pub placement: Option<Placement>,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 pub struct Placement {
     pub model: u32,
     pub position: [f32; 3],
@@ -90,8 +90,9 @@ pub struct Placement {
     pub visibility: u32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Kind {
+    #[default]
     Lantern,
     Ship,
     Tatami,
@@ -107,7 +108,7 @@ pub enum Kind {
     Disable(u8),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Breakable {
     pub model: u32,
     pub broken_model: Option<u32>,

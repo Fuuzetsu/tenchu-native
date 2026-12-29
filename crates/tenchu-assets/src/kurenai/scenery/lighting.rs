@@ -7,7 +7,7 @@ pub struct Material {
     pub light: Light,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Light {
     pub position: [f32; 3],
     pub color: [f32; 3],

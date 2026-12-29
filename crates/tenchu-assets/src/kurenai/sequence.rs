@@ -13,7 +13,7 @@ pub struct Command {
     pub event: Event,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Attack {
     pub slot: i16,
     pub shape: i16,
@@ -26,7 +26,7 @@ pub struct Attack {
     pub bones: [i16; 2],
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Event {
     Motion {
         set: i8,

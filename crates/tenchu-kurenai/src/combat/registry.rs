@@ -1,5 +1,7 @@
 //! The item and corpse lists use the same full-array shift on removal.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Registry<const N: usize> {
+    #[serde(with = "serde_big_array::BigArray")]
     slots: [Option<usize>; N],
     count: i16,
 }

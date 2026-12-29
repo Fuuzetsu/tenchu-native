@@ -23,11 +23,13 @@ use tenchu_assets::{
     },
 };
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Cast {
     pub player: Track,
     pub members: Vec<Performer>,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Performer {
     pub resource: u16,
     pub archive: u16,
@@ -56,7 +58,7 @@ impl Body<'_> {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Track {
     pub index: usize,
     pub visible: bool,

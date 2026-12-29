@@ -10,7 +10,7 @@ use tenchu_assets::kurenai::sequence::Event;
 const CLASH: u64 = 0x10000000000;
 const ELIGIBLE: u32 = 0x100000;
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Clash {
     pub presses: i16,
     pub outcome: i16,

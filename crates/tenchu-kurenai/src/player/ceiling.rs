@@ -3,7 +3,7 @@ use crate::{input::R1, math::wrap};
 use std::f32::consts::{FRAC_PI_4, PI};
 use tenchu_assets::{Result, kurenai::sequence::Event};
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Warning {
     step: u8,
     remaining: i16,

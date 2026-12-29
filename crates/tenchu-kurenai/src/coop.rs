@@ -26,8 +26,10 @@ use tenchu_assets::{
 
 pub const PARTNER: usize = 1;
 
+#[derive(serde::Serialize)]
 pub struct Partner {
     pub player: Player,
+    #[serde(skip)]
     pub data: Resources,
     pub camera: Camera,
     pub quake: Quake,
@@ -39,11 +41,51 @@ pub struct Partner {
     pub visible: bool,
     pub(crate) eye: Vec3,
     pub(crate) aim: Vec3,
+    #[serde(skip)]
     archive: u16,
     camera_flags: u32,
     primary_pressed: u16,
     stealth_effects: u32,
     shuriken_facing_y: f32,
+}
+
+#[derive(serde::Deserialize)]
+pub(crate) struct PartnerSnapshot {
+    player: Player,
+    camera: Camera,
+    quake: Quake,
+    hud: crate::hud::HudSnapshot,
+    player_life: Health,
+    stealth: Stealth,
+    lock_gauge: LockGauge,
+    selection: Selection,
+    visible: bool,
+    eye: Vec3,
+    aim: Vec3,
+    camera_flags: u32,
+    primary_pressed: u16,
+    stealth_effects: u32,
+    shuriken_facing_y: f32,
+}
+
+impl Partner {
+    pub(crate) fn restore(&mut self, state: PartnerSnapshot) {
+        self.player = state.player;
+        self.camera = state.camera;
+        self.quake = state.quake;
+        self.hud.restore(state.hud);
+        self.player_life = state.player_life;
+        self.stealth = state.stealth;
+        self.lock_gauge = state.lock_gauge;
+        self.selection = state.selection;
+        self.visible = state.visible;
+        self.eye = state.eye;
+        self.aim = state.aim;
+        self.camera_flags = state.camera_flags;
+        self.primary_pressed = state.primary_pressed;
+        self.stealth_effects = state.stealth_effects;
+        self.shuriken_facing_y = state.shuriken_facing_y;
+    }
 }
 
 // Try the two sides of the story start, then behind the lead. A narrow

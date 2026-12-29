@@ -2,7 +2,7 @@ use super::{Blend, Quad};
 use crate::{math::wrap, random::Random};
 use std::f32::consts::PI;
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 struct Particle {
     started: bool,
     active: bool,
@@ -16,7 +16,9 @@ struct Particle {
     frame: i16,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Fire {
+    #[serde(with = "serde_big_array::BigArray")]
     particles: [Particle; 40],
     fading: bool,
     remaining: u8,

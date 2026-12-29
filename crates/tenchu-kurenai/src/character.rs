@@ -15,13 +15,13 @@ mod ledge;
 pub use ledge::Ledge;
 mod walls;
 
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, serde::Serialize, serde::Deserialize)]
 pub enum GrabRecovery {
     FinishMotion,
     StandUp,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Character {
     pub id: usize,
     pub position: Vec3,

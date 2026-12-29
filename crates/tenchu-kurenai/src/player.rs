@@ -214,7 +214,7 @@ impl Resources {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Target {
     pub id: usize,
     pub position: Vec3,
@@ -257,6 +257,7 @@ pub struct Control {
 
 pub use Actor as Player;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Actor {
     pub actor: Character,
     pub model: Model,

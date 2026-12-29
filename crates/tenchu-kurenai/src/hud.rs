@@ -21,7 +21,9 @@ mod inventory;
 mod life;
 mod sensor;
 
+#[derive(serde::Serialize)]
 pub struct Hud {
+    #[serde(skip)]
     pub data: HudData,
     visible: bool,
     frames: u8,
@@ -29,6 +31,27 @@ pub struct Hud {
     enemies: life::Enemies,
     sensor: sensor::Sensor,
     items: inventory::ItemsDisplay,
+}
+
+#[derive(serde::Deserialize)]
+pub(crate) struct HudSnapshot {
+    visible: bool,
+    frames: u8,
+    life: life::PlayerLife,
+    enemies: life::Enemies,
+    sensor: sensor::Sensor,
+    items: inventory::ItemsDisplay,
+}
+
+impl Hud {
+    pub(crate) fn restore(&mut self, state: HudSnapshot) {
+        self.visible = state.visible;
+        self.frames = state.frames;
+        self.life = state.life;
+        self.enemies = state.enemies;
+        self.sensor = state.sensor;
+        self.items = state.items;
+    }
 }
 
 fn visible(m: &Mission, show: bool) -> bool {

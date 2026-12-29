@@ -16,7 +16,7 @@ mod classify;
 pub(crate) use classify::{blocked, grab_blocked, visible};
 mod dispatch;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum ItemResponse {
     Destroy,
     ReturnSpikes,
@@ -27,7 +27,7 @@ pub enum ItemResponse {
     Koma(usize),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum ActorResponse {
     GrabLock(bool),
     Clash(usize),
@@ -86,7 +86,7 @@ pub enum ActorResponse {
     Slow,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum HitEvent {
     ClashFlash(u8),
     Xray(u8),

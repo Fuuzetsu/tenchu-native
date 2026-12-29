@@ -24,7 +24,7 @@ use glam::{Mat4, Vec3};
 use std::f32::consts::FRAC_PI_4;
 use tenchu_assets::kurenai::{effects::Recipe, scenery::Light};
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Effects {
     pub lights: Vec<Light>,
     pub no_blood: bool,
@@ -35,7 +35,7 @@ pub struct Effects {
     next_id: usize,
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub enum Task {
     Animation(Box<Animation>),
     Arrow(ArrowExplosion),
@@ -51,7 +51,7 @@ impl Task {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct Animation {
     argument: u8,
     direction: Vec3,
@@ -74,7 +74,7 @@ pub struct Animation {
     landed: bool,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Phase {
     Init,
     Set,

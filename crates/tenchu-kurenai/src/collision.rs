@@ -3,7 +3,7 @@ use crate::math::normalized;
 use glam::Vec3;
 use tenchu_assets::kurenai::collision::{Face, Group, Sphere};
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Contact {
     pub position: Vec3,
     pub distance: f32,
@@ -23,7 +23,7 @@ impl Contact {
     }
 }
 
-#[derive(Default, Debug)]
+#[derive(Default, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Hits {
     pub groups: usize,
     pub line: Option<Contact>,

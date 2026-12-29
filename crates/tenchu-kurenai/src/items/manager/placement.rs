@@ -5,6 +5,7 @@ use crate::{
     random::Random,
 };
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
+use std::sync::Arc;
 use tenchu_assets::{
     Result,
     kurenai::{
@@ -13,9 +14,11 @@ use tenchu_assets::{
     },
 };
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Loader {
     slot: super::FreeSlot,
-    map: ItemMap,
+    #[serde(skip)]
+    map: Arc<ItemMap>,
     index: usize,
     rack: Rack,
 }
@@ -44,7 +47,8 @@ fn remap(code: i16, hero: Hero, rack: &Rack, selection: &Selection) -> Option<i1
 }
 
 impl Manager {
-    pub fn start_placements(&mut self, map: ItemMap, rack: &Rack) -> Result<()> {
+    pub fn start_placements(&mut self, map: impl Into<Arc<ItemMap>>, rack: &Rack) -> Result<()> {
+        let map = map.into();
         if self.loader.is_some() {
             return Err("Kurenai item placement already running".into());
         }
@@ -62,6 +66,16 @@ impl Manager {
             index: 0,
             rack: rack.clone(),
         });
+        Ok(())
+    }
+
+    pub(crate) fn resume_placements(&mut self, map: &Arc<ItemMap>) -> Result<()> {
+        if let Some(loader) = &mut self.loader {
+            if loader.index > map.records.len() {
+                return Err("Invalid Kurenai item placement cursor".into());
+            }
+            loader.map = Arc::clone(map);
+        }
         Ok(())
     }
 

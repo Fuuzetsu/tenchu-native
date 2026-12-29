@@ -68,7 +68,7 @@ impl Player {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct LockGauge {
     pub disabled: bool,
     pub target: Option<usize>,

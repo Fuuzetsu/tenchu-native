@@ -15,9 +15,10 @@ use tenchu_assets::{
     kurenai::{Start, patrol::Placement, sequence::Event},
 };
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Pending {
     pub actor: Character,
-    state: State,
+    pub(super) state: State,
 }
 
 impl Pending {

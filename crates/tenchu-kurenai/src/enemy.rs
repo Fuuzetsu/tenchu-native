@@ -37,12 +37,13 @@ use initialize::Pending;
 pub use master::{Master, Noise};
 pub use patrol::Patrol;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Enemy {
     pub unit: Actor,
     pub state: State,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct State {
     pub placement: usize,
     pub sleep: bool,
@@ -85,6 +86,7 @@ pub struct State {
     pub reserved_1780: u16,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 enum Task {
     Created { placement: usize, delay: i16 },
     Loading(Box<Pending>),
@@ -92,7 +94,9 @@ enum Task {
     Running(Box<Enemy>),
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Roster {
+    #[serde(skip)]
     pub layout: Layout,
     slots: Vec<Option<Task>>,
     order: Vec<usize>,
@@ -102,6 +106,28 @@ pub struct Roster {
 }
 
 impl Roster {
+    pub(crate) fn compatible(&self, old: &Self) -> bool {
+        if self.slots.len() > 128 || self.order.len() != self.slots.iter().flatten().count() {
+            return false;
+        }
+        let mut visited = [false; 128];
+        for &index in &self.order {
+            let Some(Some(task)) = self.slots.get(index) else {
+                return false;
+            };
+            let placement = match task {
+                Task::Created { placement, .. } => *placement,
+                Task::Loading(p) | Task::Ready(p) => p.state.placement,
+                Task::Running(enemy) => enemy.state.placement,
+            };
+            if visited[index] || placement >= old.layout.placements.len() {
+                return false;
+            }
+            visited[index] = true;
+        }
+        true
+    }
+
     pub fn make(
         layout: Layout,
         mission: &mut Mission,

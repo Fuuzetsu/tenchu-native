@@ -6,6 +6,7 @@ use crate::{
 use std::f32::consts::PI;
 use tenchu_assets::kurenai::items::BASE;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct ItemsDisplay {
     delay: u8,
     repeat_delay: i32,
@@ -36,7 +37,7 @@ impl Default for ItemsDisplay {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Cursor {
     moving: bool,
     x: i32,

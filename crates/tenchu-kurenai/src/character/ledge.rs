@@ -11,7 +11,7 @@ use glam::Vec3;
 use std::f32::consts::{FRAC_PI_2, PI};
 use tenchu_assets::kurenai::collision::Face;
 
-#[derive(Default, Debug)]
+#[derive(Default, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Ledge {
     pub anchor: Vec3,
     pub facing: f32,

@@ -11,13 +11,13 @@ use tenchu_assets::kurenai::{
 
 const STEP: f32 = 1. / 7.;
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Fabric {
     panels: Vec<[Line; 2]>,
     reset: bool,
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 struct Line {
     positions: [Vec3; 8],
     velocities: [Vec3; 8],

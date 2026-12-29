@@ -8,7 +8,7 @@ use crate::{
 use std::f32::consts::FRAC_PI_2;
 use tenchu_assets::kurenai::player::EnemyRates;
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Guard {
     pub enabled: bool,
     pub duration: i16,

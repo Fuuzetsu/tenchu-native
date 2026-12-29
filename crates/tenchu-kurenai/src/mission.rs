@@ -10,7 +10,7 @@ pub use death::Enemies;
 mod life;
 pub use life::Damage;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Evaluation {
     pub stealth_kills: u16,
     pub combat_kills: u16,
@@ -18,7 +18,7 @@ pub struct Evaluation {
     pub stage_clear_ticks: u32,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Health {
     pub current: f32,
     pub previous: f32,
@@ -39,12 +39,14 @@ pub enum GameMode {
     Preview = 6,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Mission {
     pub game: crate::game::GameControl,
     pub total_count: u32,
     pub episode: i16,
     pub difficulty: i16,
     pub boss_status: [i8; 11],
+    #[serde(with = "serde_big_array::BigArray")]
     pub cutscene_unlock: [i8; 64],
     pub stage_ticks: u32,
     pub costumes: [u8; 2],

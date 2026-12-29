@@ -12,14 +12,14 @@ pub mod physics;
 mod rack;
 pub use rack::Rack;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Slot {
     pub item: i16,
     pub count: u8,
     pub radius: u8,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Inventory {
     count: usize,
     pub selected: i8,
@@ -35,14 +35,14 @@ pub struct Inventory {
     pub full_message_hidden: i16,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Acquired {
     pub item: i16,
     pub delay: u8,
     pub blinks: i8,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Selection {
     pub chosen: Loadout,
     pub acquired: Vec<Acquired>,

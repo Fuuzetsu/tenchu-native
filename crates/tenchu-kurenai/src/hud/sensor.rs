@@ -1,5 +1,6 @@
 use super::{Blend, HitEvent, HudData, Mission, Quad, fire::Fire, number, sprite};
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Sensor {
     previous: i16,
     status: i16,

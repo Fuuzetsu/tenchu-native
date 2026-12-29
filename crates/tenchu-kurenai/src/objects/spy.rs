@@ -11,14 +11,18 @@ use tenchu_assets::{
 
 const ID: usize = 0x2200001;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Spy {
     pub model: Model,
     pub visible: bool,
-    placements: [Start; 4],
+    #[serde(skip)]
+    pub(super) placements: [Start; 4],
     choice: Option<usize>,
     object: Opponent,
-    idle: Clip,
-    reaction: Clip,
+    #[serde(skip)]
+    pub(super) idle: Clip,
+    #[serde(skip)]
+    pub(super) reaction: Clip,
     repeats: u8,
     met: bool,
 }

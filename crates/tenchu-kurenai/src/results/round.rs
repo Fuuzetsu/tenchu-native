@@ -21,7 +21,7 @@ mod draw;
 
 const MAX: i32 = 999999;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum RoundStatus {
     Waiting,
     Fighting,
@@ -32,7 +32,7 @@ pub enum RoundStatus {
     Timeout,
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize)]
 pub struct Round {
     pub request: Request,
     pub score: i32,
@@ -41,11 +41,43 @@ pub struct Round {
     pub wave: usize,
     pub boss_index: usize,
     pub status: RoundStatus,
+    #[serde(skip)]
     pub tables: RoundTables,
     banner: banner::Banner,
     bank: u8,
     targets: [Option<usize>; 3],
     spawn_index: usize,
+}
+
+#[derive(serde::Deserialize)]
+pub(crate) struct RoundSnapshot {
+    request: Request,
+    score: i32,
+    combo: i16,
+    kills: u16,
+    wave: usize,
+    boss_index: usize,
+    status: RoundStatus,
+    banner: banner::Banner,
+    bank: u8,
+    targets: [Option<usize>; 3],
+    spawn_index: usize,
+}
+
+impl Round {
+    pub(crate) fn restore(&mut self, state: RoundSnapshot) {
+        self.request = state.request;
+        self.score = state.score;
+        self.combo = state.combo;
+        self.kills = state.kills;
+        self.wave = state.wave;
+        self.boss_index = state.boss_index;
+        self.status = state.status;
+        self.banner = state.banner;
+        self.bank = state.bank;
+        self.targets = state.targets;
+        self.spawn_index = state.spawn_index;
+    }
 }
 
 impl Round {

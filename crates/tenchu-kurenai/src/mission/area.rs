@@ -10,19 +10,20 @@ use crate::{
 };
 use glam::Vec3;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Areas {
     next: usize,
     active: Vec<Area>,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Area {
     id: usize,
     frames: i16,
     kind: Kind,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 enum Kind {
     Quake,
     Leaves,

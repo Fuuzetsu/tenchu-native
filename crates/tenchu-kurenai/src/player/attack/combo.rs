@@ -13,7 +13,7 @@ use tenchu_assets::{
     kurenai::player::{ComboMotion, Hero},
 };
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 enum Cancel {
     #[default]
     None,
@@ -23,7 +23,7 @@ enum Cancel {
     Action(usize),
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Combo {
     current: usize,
     step: u8,

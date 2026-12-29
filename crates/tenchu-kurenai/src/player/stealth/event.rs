@@ -5,7 +5,7 @@ use crate::{
 };
 use tenchu_assets::Result;
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct KillEvent {
     pub victim: usize,
     pub action: i32,

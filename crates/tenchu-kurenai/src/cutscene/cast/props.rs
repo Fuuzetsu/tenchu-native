@@ -9,24 +9,27 @@ use tenchu_assets::{
     kurenai::{Start, cutscene::PropDefinition},
 };
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Prop {
     pub definition: PropDefinition,
     pub placement: Placement,
     pub visible: bool,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub enum Placement {
     Bone(usize),
     Fixed(Start),
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Lantern {
     pub light: Light,
     bone: usize,
     offset: Vec3,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Props {
     pub attached: [Option<Prop>; 2],
     pub fixed: [Option<Prop>; 16],

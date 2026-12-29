@@ -6,7 +6,7 @@ use crate::{
 use glam::{Mat4, Vec2, Vec3};
 use tenchu_assets::kurenai::scenery::{Batch, Sky, Vertex};
 
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub struct SkyState {
     pub scroll: [f32; 2],
     pub angle: u16,

@@ -12,7 +12,7 @@ pub const GROUND: u8 = 2;
 pub const CEILING: u8 = 4;
 pub const DEEP_WATER: u8 = 8;
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Body {
     pub position: Vec3,
     pub velocity: Vec3,

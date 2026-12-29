@@ -11,14 +11,14 @@ use crate::{
 use glam::Vec3;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_3, PI};
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct StealthTarget {
     pub id: usize,
     pub technique: u8,
     pub floor: f32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SecondTarget {
     pub id: usize,
     pub player_motion: i32,

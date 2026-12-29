@@ -34,7 +34,7 @@ pub(super) fn lens(fov: f32) -> f32 {
     208. / tangent(wrap(fov / 2. / 180. * PI))
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub(super) enum Movement {
     #[default]
     Hold,

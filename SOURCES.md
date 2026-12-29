@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai active world and mixer snapshots (2026-12-29)
+
+The native checkpoint format uses tenchu-assets::checkpoint::Capture
+and the existing PC recorder, following tenchu-rfd::checkpoint. Restore
+reuses a World loaded from the same SLPS-25384 stage and layout, including
+static motion banks, cutscene program, model directories and placement
+tables. Store the collision changes to group bit 0x10 and door face bit
+0x1000000, then bind partial item loads, object fragments and active
+sound voices to their original data. The mixer reopens stream offsets
+and voice banks on the user's disc. The ISO fixtures compare six native
+sessions after rewind and resumed ticks and compare mixed PCM. These
+are local state consistency checks. No retail timing trace was used.
+
 ## Kurenai timed round control and in-place retries (2026-12-29)
 
 Ported the priority-150 callbacks in tenchu-kurenai-decomp 8ba3a03

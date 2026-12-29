@@ -156,7 +156,7 @@ impl Mission {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct ModeTimer {
     pub tenths: u32,
     pub elapsed: u32,

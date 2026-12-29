@@ -10,6 +10,7 @@ pub use selection::Selection;
 
 pub const TRACKS: usize = 16;
 
+#[derive(Default)]
 pub struct Program {
     /// Track 0 runs the system, track 1 controls the player, and the rest use these slots.
     pub cast: Vec<Member>,

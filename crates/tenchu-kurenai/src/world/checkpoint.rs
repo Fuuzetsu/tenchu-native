@@ -1,0 +1,171 @@
+//! Save only mutable tasks. A matching World::load provides stage files,
+//! motions, placement tables, costumes and the story's scene program.
+use super::*;
+use crate::{coop::PartnerSnapshot, results::RoundSnapshot, tutorial::TutorialSnapshot};
+use display::DisplaySnapshot;
+use std::mem::swap;
+use tenchu_assets::{checkpoint::Capture, kurenai::collision::Group};
+
+#[derive(serde::Serialize, serde::Deserialize, PartialEq, Eq)]
+struct Identity {
+    episode: u8,
+    mode: GameMode,
+    difficulty: i16,
+    pattern: u8,
+    hero: Hero,
+    costumes: [u8; 2],
+    archive: u16,
+    partner: Option<u16>,
+}
+
+#[derive(serde::Deserialize)]
+pub struct WorldSnapshot {
+    key: Identity,
+    disabled: Vec<bool>,
+    doors: Vec<bool>,
+    display: DisplaySnapshot,
+    objects: crate::objects::Objects,
+    streaming: Streaming,
+    story: Option<Story>,
+    camera: Camera,
+    mission: Box<Mission>,
+    player: Box<Player>,
+    partner: Option<Box<PartnerSnapshot>>,
+    roster: Roster,
+    show_hud: bool,
+    tutorial: Option<Box<TutorialSnapshot>>,
+    round: Option<Box<RoundSnapshot>>,
+    phase: Phase,
+    placements: Option<Rack>,
+}
+
+fn door(group: &Group) -> bool {
+    group.flags & 0x40 != 0 && group.object == 0
+}
+
+impl WorldSnapshot {
+    /// Existing in-memory resources can be reused across time, even
+    /// across task creation and partially installed background loads.
+    pub fn compatible(&self, world: &World) -> bool {
+        let groups = &world.stage.groups;
+        self.key == world.identity()
+            && self.mission.episode == i16::from(self.key.episode)
+            && self.mission.difficulty == self.key.difficulty
+            && self.mission.mode == self.key.mode
+            && self.mission.costumes == self.key.costumes
+            && (self.phase == Phase::Running) == self.placements.is_none()
+            && self.disabled.len() == groups.len()
+            && self.doors.len()
+                == groups
+                    .iter()
+                    .filter(|g| door(g))
+                    .map(|g| g.faces.len())
+                    .sum::<usize>()
+            && self.objects.compatible(&world.objects)
+            && self.streaming.compatible(&world.streaming)
+            && self.roster.compatible(&world.roster)
+            && self.partner.is_some() == world.partner.is_some()
+            && self.round.is_some() == world.round.is_some()
+            && self.tutorial.is_some() == world.tutorial.is_some()
+            && self.tutorial.as_ref().is_none_or(|s| s.lesson < 8)
+            && match (&self.story, &world.story) {
+                (None, None) => true,
+                (Some(s), Some(w)) => {
+                    s.director.scene < w.director.program.scenes.len()
+                        && s.cast.members.iter().map(|a| (a.resource, a.archive)).eq(w
+                            .cast
+                            .members
+                            .iter()
+                            .map(|a| (a.resource, a.archive)))
+                }
+                _ => false,
+            }
+    }
+}
+
+impl World {
+    fn identity(&self) -> Identity {
+        Identity {
+            episode: self.stage.episode,
+            mode: self.mission.mode,
+            difficulty: self.mission.difficulty,
+            pattern: self.pattern,
+            hero: self.data.definition.hero,
+            costumes: self.mission.costumes,
+            archive: self.display.player_archive,
+            partner: self.partner.as_ref().map(|p| p.archive()),
+        }
+    }
+
+    pub fn capture(&self, out: &mut impl Capture<Error = String>) -> Result<()> {
+        let groups = &self.stage.groups;
+        let disabled: Vec<_> = groups.iter().map(|g| g.flags & 0x10 != 0).collect();
+        let doors: Vec<_> = groups
+            .iter()
+            .filter(|g| door(g))
+            .flat_map(|g| g.faces.iter().map(|f| f.flags & 0x1000000 != 0))
+            .collect();
+        out.value(&self.identity())?;
+        out.value(&disabled)?;
+        out.value(&doors)?;
+        out.value(&self.display)?;
+        out.value(&self.objects)?;
+        out.value(&self.streaming)?;
+        out.value(&self.story)?;
+        out.value(&self.camera)?;
+        out.value(&self.mission)?;
+        out.value(&self.player)?;
+        out.value(&self.partner)?;
+        out.value(&self.roster)?;
+        out.value(&self.show_hud)?;
+        out.value(&self.tutorial)?;
+        out.value(&self.round)?;
+        out.value(&self.phase)?;
+        out.value(&self.placements)
+    }
+
+    pub fn restore(&mut self, mut state: WorldSnapshot) -> Result<()> {
+        if !state.compatible(self) {
+            return Err("Incompatible Kurenai world checkpoint".into());
+        }
+        state.mission.items.resume_placements(&self.item_map)?;
+        let mut doors = state.doors.into_iter();
+        for (g, disabled) in self.stage.groups.iter_mut().zip(state.disabled) {
+            g.flags = (g.flags & !0x10) | (u8::from(disabled) << 4);
+            if door(g) {
+                for face in &mut g.faces {
+                    face.flags =
+                        (face.flags & !0x1000000) | (u32::from(doors.next().unwrap()) << 24);
+                }
+            }
+        }
+        swap(&mut state.roster.layout, &mut self.roster.layout);
+        swap(&mut state.streaming.plan, &mut self.streaming.plan);
+        swap(&mut state.streaming.layout, &mut self.streaming.layout);
+        if let (Some(s), Some(w)) = (&mut state.story, &mut self.story) {
+            swap(&mut s.director.program, &mut w.director.program);
+        }
+        if let (Some(active), Some(snapshot)) = (&mut self.partner, state.partner) {
+            active.restore(*snapshot);
+        }
+        if let (Some(active), Some(snapshot)) = (&mut self.tutorial, state.tutorial) {
+            active.restore(*snapshot);
+        }
+        if let (Some(active), Some(snapshot)) = (&mut self.round, state.round) {
+            active.restore(*snapshot);
+        }
+        state.objects.reuse(&mut self.objects);
+        self.objects = state.objects;
+        self.display.restore(state.display);
+        self.story = state.story;
+        self.streaming = state.streaming;
+        self.camera = state.camera;
+        self.player = *state.player;
+        self.mission = *state.mission;
+        self.roster = state.roster;
+        self.show_hud = state.show_hud;
+        self.phase = state.phase;
+        self.placements = state.placements;
+        Ok(())
+    }
+}

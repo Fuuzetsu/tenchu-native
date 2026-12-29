@@ -7,7 +7,7 @@ use crate::{
 use glam::Vec3;
 use tenchu_assets::{Result, kurenai::patrol::Timing};
 
-#[derive(Default, Clone, Copy, Debug)]
+#[derive(Default, Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Noise {
     pub position: Vec3,
     pub range_squared: f32,
@@ -15,7 +15,7 @@ pub struct Noise {
     pub frames: i16,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Master {
     pub talk: super::Talk,
     pub precaution: u8,

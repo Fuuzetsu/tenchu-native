@@ -9,7 +9,7 @@ use tenchu_assets::{
     kurenai::{Start, cutscene::Payload},
 };
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Cue {
     Voice(u16),
     Effect { kind: u16, bone: u8, position: Vec3 },

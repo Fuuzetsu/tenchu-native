@@ -8,7 +8,7 @@ use glam::Vec3;
 use std::f32::consts::PI;
 use tenchu_assets::kurenai::{cutscene::Payload, player::Hero};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Caption {
     pub index: usize,
     pub x: i16,

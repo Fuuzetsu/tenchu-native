@@ -3,7 +3,7 @@ use crate::random::Random;
 use glam::{Vec2, Vec3};
 use std::f32::consts::PI;
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct Quake {
     pub eye: Option<Vec3>,
     pub center: Vec2,
@@ -22,7 +22,7 @@ impl Default for Quake {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 struct Oscillation {
     amplitude: f32,
     divisor: f32,

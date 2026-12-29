@@ -2,7 +2,7 @@ use super::{HitEvent, Mission};
 use crate::{character::Character, combat::Opponent, math::wrap, player::Player};
 use std::f32::consts::PI;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Enemies {
     pub semimaru: Option<usize>,
     pub alive: i16,

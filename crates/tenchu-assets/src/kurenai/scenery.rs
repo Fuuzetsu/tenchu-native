@@ -61,6 +61,17 @@ pub struct Residency {
 }
 
 impl Layout {
+    /// Check each bank against the loaded SMP model directory.
+    pub fn accepts(&self, resident: &Residency) -> bool {
+        resident.models.iter().enumerate().all(|(i, slot)| {
+            slot.is_none_or(|s| {
+                self.models.get(usize::from(s.index)).is_some_and(|m| {
+                    m.file == s.file && usize::from(m.model) == i && m.block == s.block
+                })
+            })
+        })
+    }
+
     pub fn visibility(
         &self,
         stage: &Stage,

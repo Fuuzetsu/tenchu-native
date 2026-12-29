@@ -7,7 +7,7 @@ mod arrow;
 mod items;
 mod spline;
 
-#[derive(Default, Debug)]
+#[derive(Default, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct Frame {
     pub(super) origin: Vec3,
     pub(super) samples: Vec<super::Particle>,

@@ -1,7 +1,7 @@
 use super::{Camera, Frame, Pair, Vec3, normalized, pitch_around, wrap};
 use crate::random::Random;
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Shake {
     amount: f32,
     delay: i8,

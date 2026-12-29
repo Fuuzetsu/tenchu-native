@@ -6,9 +6,11 @@ const ID: usize = 0x2200000;
 
 /// One attack cylinder visits a different active flame on each tick.
 /// Even a zero count uses the previous first entry.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Torches {
     capacity: usize,
-    extra: Vec<[f32; 3]>,
+    #[serde(skip)]
+    pub(super) extra: Vec<[f32; 3]>,
     index: usize,
     count: usize,
     positions: [Vec3; 32],

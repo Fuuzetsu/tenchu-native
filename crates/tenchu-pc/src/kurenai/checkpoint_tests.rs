@@ -1,10 +1,17 @@
 use super::Assets;
 use crate::rewind::{Recorder, Snapshot};
-use tenchu_assets::{Result, kurenai::audio::HALF_FRAMES};
+use tenchu_assets::{
+    Result,
+    kurenai::{audio::HALF_FRAMES, player::Hero},
+};
 use tenchu_kurenai::{
     audio::{Audio, Event, Music},
-    checkpoint::AudioSnapshot,
+    checkpoint::{AudioSnapshot, WorldSnapshot},
+    input::{CIRCLE, DOWN, Port, START},
+    items::Rack,
+    mission::{GameMode, Mission},
     random::Random,
+    world::World,
 };
 
 fn audio_state(audio: &Audio) -> Result<Snapshot> {
@@ -76,5 +83,134 @@ fn kurenai_disc_checkpoint_audio() -> Result<()> {
         );
     }
     assert_eq!(audio_state(&a)?.bytes()?, audio_state(&b)?.bytes()?);
+    Ok(())
+}
+
+fn world_state(world: &World) -> Result<Snapshot> {
+    let mut capture = Recorder::default();
+    world.capture(&mut capture)?;
+    capture.finish()
+}
+
+fn compare(world: &World, state: &Snapshot, episode: i16, tick: usize) -> Result<()> {
+    let source = state.bytes()?;
+    let restored = world_state(world)?.bytes()?;
+    let diff = source.iter().zip(&restored).position(|(a, b)| a != b);
+    assert!(
+        source == restored,
+        "Kurenai episode {episode}, tick {tick}, checkpoint mismatch at {diff:?} ({} / {} bytes)",
+        source.len(),
+        restored.len()
+    );
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_checkpoint_world() -> Result<()> {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut previous: Option<Snapshot> = None;
+    for (episode, mode, coop) in [
+        (0, GameMode::Story, false),
+        (1, GameMode::Story, true),
+        (16, GameMode::Direct, false),
+        (21, GameMode::BossPractice, false),
+        (32, GameMode::Tutorial, false),
+        (33, GameMode::Survival, false),
+    ] {
+        let load = || -> Result<World> {
+            let mut mission = Mission::new(episode, 1);
+            mission.mode = mode;
+            let hero = Hero::for_episode(episode as u8).unwrap_or(Hero::Rin);
+            let mut world = World::load(&assets, hero, 0, mission, 0, &Rack::from_save([-1; 100]))?;
+            if coop {
+                world.enable_coop(&assets, 0)?;
+            }
+            Ok(world)
+        };
+        let mut a = load()?;
+        let mut b = load()?;
+        let initial = world_state(&a)?;
+        if let Some(last) = previous {
+            let other = last.decode::<WorldSnapshot>()?;
+            assert!(!other.compatible(&a));
+            assert!(a.restore(other).is_err());
+            compare(&a, &initial, episode, 0)?;
+        }
+        let step = |w: &mut World, tick: usize| {
+            let mut port = Port::default();
+            if mode == GameMode::Tutorial {
+                match tick {
+                    46 | 47 => port.menu_repeat = DOWN,
+                    48 => port.digital.pressed = CIRCLE,
+                    113 => port.digital.pressed = START,
+                    _ => (),
+                }
+            }
+            w.tick(&port, Default::default(), &mut || 7)
+        };
+        let mut points = Vec::new();
+        for tick in 0..152 {
+            if matches!(tick, 0..=4 | 18 | 40 | 77 | 115)
+                || (mode == GameMode::Tutorial && a.mission.game.stage_read_status != 1)
+            {
+                points.push((tick, world_state(&a)?));
+            }
+            step(&mut a, tick)?;
+        }
+        let target = world_state(&a)?;
+        for (tick, point) in points.into_iter().rev() {
+            let state = point.decode::<WorldSnapshot>()?;
+            assert!(state.compatible(&b), "episode {episode}, tick {tick}");
+            b.restore(state)?;
+            compare(&b, &point, episode, tick)?;
+            for frame in tick..152 {
+                step(&mut b, frame)?;
+            }
+            compare(&b, &target, episode, 152)?;
+        }
+        assert!(target.bytes()?.len() < 256 * 1024);
+        previous = Some(target);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_checkpoint_collision() -> Result<()> {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut mission = Mission::new(7, 1);
+    mission.mode = GameMode::Direct;
+    let mut world = World::load(
+        &assets,
+        Hero::Ayame,
+        0,
+        mission,
+        0,
+        &Rack::from_save([-1; 100]),
+    )?;
+    let closed = world_state(&world)?;
+    let door = world
+        .stage
+        .groups
+        .iter()
+        .position(|g| g.flags & 0x40 != 0 && g.object == 0 && !g.faces.is_empty())
+        .unwrap();
+    let group = &mut world.stage.groups[door];
+    let before = (group.flags, group.faces[0].flags);
+    group.flags ^= 0x10;
+    group.faces[0].flags ^= 0x1000000;
+    let open = world_state(&world)?;
+    assert!(open.bytes()? != closed.bytes()?);
+    for (state, flags) in [
+        (&closed, before),
+        (&open, (before.0 ^ 0x10, before.1 ^ 0x1000000)),
+    ] {
+        world.restore(state.decode()?)?;
+        let group = &world.stage.groups[door];
+        assert_eq!((group.flags, group.faces[0].flags), flags);
+    }
     Ok(())
 }

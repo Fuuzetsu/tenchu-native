@@ -1,7 +1,7 @@
 use super::Result;
 use glam::Vec3;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Screen {
     pub layers: [Layer; 2],
     pub blur: u16,
@@ -14,13 +14,14 @@ pub struct Screen {
     pub curtains: [Option<Curtain>; 2],
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Layer {
     pub active: bool,
     pub mode: u8,
     pub position: Vec3,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Light {
     pub slot: u16,
     pub kind: u16,
@@ -127,6 +128,7 @@ impl Screen {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Curtain {
     /// Left, top, right, bottom in the original 512 by 224 viewport.
     pub edges: [i32; 4],

@@ -60,7 +60,7 @@ impl PlayerDefinition {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Jump {
     pub initial_speed: f32,
     pub gravity: f32,

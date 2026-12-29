@@ -7,6 +7,7 @@ mod panel;
 mod preview;
 mod rewards;
 mod round;
+pub(crate) use round::RoundSnapshot;
 pub use round::{Round, RoundChoice, RoundResult, RoundStatus};
 
 use crate::{

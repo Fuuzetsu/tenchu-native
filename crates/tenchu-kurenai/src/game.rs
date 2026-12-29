@@ -15,14 +15,14 @@ mod progression;
 pub use episode::{Elimination, ModeTimer};
 pub use fade::Fade;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Exit {
     ItemSelect,
     GameOver,
     Results,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Screen {
     #[default]
     Playing,
@@ -31,7 +31,7 @@ pub enum Screen {
     Leaving(Exit),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Request {
     Audio(crate::audio::Event),
     LoopMusic(u8),
@@ -50,7 +50,7 @@ pub enum Request {
     },
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct Checkpoint {
     pub actor: usize,
     pub active: bool,
@@ -70,6 +70,7 @@ impl Default for Checkpoint {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct GameControl {
     pub screen: Screen,
     pub flags: u32,

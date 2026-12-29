@@ -22,7 +22,7 @@ use tenchu_assets::{
     kurenai::camera::{Mode, Presets},
 };
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 struct Pair {
     eye: Vec3,
     target: Vec3,
@@ -104,7 +104,7 @@ impl Frame<'_> {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Camera {
     pub mode: usize,
     previous: usize,

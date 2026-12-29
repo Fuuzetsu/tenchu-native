@@ -3,7 +3,7 @@ use std::f32::consts::PI;
 
 mod flight;
 
-#[derive(Default, Debug)]
+#[derive(Default, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Bee {
     pub id: usize,
     index: usize,
@@ -26,7 +26,7 @@ pub struct Bee {
     side: f32,
 }
 
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Phase {
     #[default]
     Load,
@@ -40,7 +40,7 @@ enum Phase {
     Done,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Swarm {
     pub bees: [Bee; 4],
     pub origin: Vec3,

@@ -2,7 +2,7 @@ use super::{Mission, PI, Player, Resources, Result, wrap};
 use crate::{math::between, player::jump::FallEnd};
 use std::f32::consts::FRAC_PI_2;
 
-#[derive(Default, Clone, Copy, PartialEq)]
+#[derive(Default, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(super) enum Upper {
     #[default]
     Front,

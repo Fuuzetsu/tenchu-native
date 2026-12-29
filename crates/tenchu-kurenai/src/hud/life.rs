@@ -20,6 +20,7 @@ fn health_color(poison: bool, alpha: u8) -> [u8; 4] {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct PlayerLife {
     life: f32,
     current: f32,
@@ -164,7 +165,7 @@ impl PlayerLife {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Bar {
     id: u16,
     current: u16,
@@ -208,7 +209,7 @@ impl Bar {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Enemies {
     requested: Vec<Bar>,
     visible: Vec<Bar>,

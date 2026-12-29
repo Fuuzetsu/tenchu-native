@@ -1,7 +1,7 @@
 use super::Assets;
 use crate::{ReadAt, Result, darkness::float, u32_le};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Fog {
     pub color: [u8; 3],
     pub depth: f32,

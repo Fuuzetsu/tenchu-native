@@ -23,7 +23,7 @@ use tenchu_assets::{
     kurenai::cutscene::{Program, Scene},
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Phase {
     Setup,
     Waiting,
@@ -39,7 +39,9 @@ pub enum Phase {
     Destroy,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Director {
+    #[serde(skip)]
     pub program: Program,
     pub playback: Playback,
     pub scene: usize,

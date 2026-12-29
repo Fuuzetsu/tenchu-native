@@ -11,7 +11,7 @@ use glam::Vec3;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_3, FRAC_PI_4, PI};
 use tenchu_assets::kurenai::collision::Group;
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Attachment {
     pub facing: f32,
     pub contact_facing: f32,

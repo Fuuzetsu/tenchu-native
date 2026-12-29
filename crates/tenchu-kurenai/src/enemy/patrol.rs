@@ -8,7 +8,7 @@ use tenchu_assets::{
     kurenai::patrol::{Command, Placement, Route},
 };
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Patrol {
     pub route: u16,
     pub index: u16,

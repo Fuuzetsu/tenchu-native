@@ -24,7 +24,7 @@ impl Member {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct PropDefinition {
     pub model: u32,
     pub stage: bool,

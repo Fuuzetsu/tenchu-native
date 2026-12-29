@@ -10,7 +10,7 @@ use crate::{
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_3, FRAC_PI_6, PI};
 use tenchu_assets::kurenai::items::Items;
 
-#[derive(Default, Debug)]
+#[derive(Default, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct Blade {
     pub(super) shared_id: u16,
     heading: f32,

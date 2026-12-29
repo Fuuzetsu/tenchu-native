@@ -4,7 +4,7 @@ use tenchu_assets::kurenai::motion::{BONES, Frame, Rig};
 
 pub(crate) const WORK: usize = BONES + 2;
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Bone {
     pub parent: Option<usize>,
     pub start: Vec3,

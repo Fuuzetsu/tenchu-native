@@ -7,19 +7,19 @@ use tenchu_assets::kurenai::{
     ui::{Blend, Quad, SOLID},
 };
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Animations {
     slots: [Animation; 24],
     water: [Vec<WaterRow>; 24],
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Animation {
     pub frame: i16,
     pub phase: f32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct WaterRow {
     /// Left and right source endpoints in 512 by 224 framebuffer pixels.
     pub uv: [[f32; 2]; 2],

@@ -27,8 +27,11 @@ fn collider(id: usize, position: Vec3, radius: f32, height: f32) -> Opponent {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Marker {
-    row: placements::Placement,
+    #[serde(skip)]
+    pub(super) row: placements::Placement,
+    heading: f32,
     index: usize,
     object: Opponent,
     complete: bool,
@@ -40,6 +43,7 @@ impl Marker {
         let object = collider(0x2100000 + index, row.position.into(), 30., -80.);
         m.combat.insert_breakable(object);
         Self {
+            heading: row.heading,
             row,
             index,
             object,
@@ -66,20 +70,17 @@ impl Marker {
             }
         } else if scene && !self.turned {
             self.turned = true;
-            self.row.heading = wrap(PI + self.row.heading);
+            self.heading = wrap(PI + self.heading);
         }
         if !scene {
-            f.draw(
-                self.row.model,
-                self.object.position,
-                Vec3::Y * self.row.heading,
-            );
+            f.draw(self.row.model, self.object.position, Vec3::Y * self.heading);
         }
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Fragment {
-    data: placements::Fragment,
+    source: usize,
     position: Vec3,
     angles: Vec3,
     fall: f32,
@@ -88,8 +89,8 @@ struct Fragment {
 }
 
 impl Fragment {
-    fn tick(&mut self, f: &mut Frame, delay: &mut u8, fade_rate: f32) -> bool {
-        let p = &self.data;
+    fn tick(&mut self, f: &mut Frame, delay: &mut u8, data: &placements::Breakable) -> bool {
+        let p = &data.fragments[self.source];
         if !f.paused {
             let (sin, cos) = sin_cos(p.heading);
             self.position.x += p.speed * sin;
@@ -100,7 +101,7 @@ impl Fragment {
             self.angles.y = wrap(self.angles.y + p.yaw_rate * self.spin);
             // The delay belongs to the task. Every active fragment consumes it.
             if *delay == 0 {
-                self.alpha -= fade_rate;
+                self.alpha -= data.fade_rate;
             } else {
                 *delay -= 1;
             }
@@ -117,8 +118,10 @@ impl Fragment {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Breakable {
-    data: placements::Breakable,
+    #[serde(skip)]
+    pub(super) data: placements::Breakable,
     group: usize,
     object: Opponent,
     visibility: u32,
@@ -131,6 +134,14 @@ pub(super) struct Breakable {
 }
 
 impl Breakable {
+    pub(super) fn compatible(&self, old: &Self) -> bool {
+        self.group == old.group
+            && self
+                .fragments
+                .iter()
+                .all(|f| f.source < old.data.fragments.len())
+    }
+
     pub(super) fn new(data: placements::Breakable, g: &Group, group: usize) -> Self {
         let object = collider(0x2000000 + group, g.origin.into(), data.radius, data.height);
         let event = u32::from(g.index >> 8);
@@ -217,9 +228,9 @@ impl Breakable {
         self.remove(m);
         let def = &self.data;
         let position = self.object.position;
-        for &data in &def.fragments {
+        for (source, data) in def.fragments.iter().enumerate() {
             self.fragments.push(Fragment {
-                data,
+                source,
                 position: position + Vec3::from(data.offset),
                 angles: Vec3::ZERO,
                 fall: 0.,
@@ -256,7 +267,7 @@ impl Breakable {
     ) {
         // Fragments continue after the parent leaves the visibility set.
         self.fragments
-            .retain_mut(|piece| piece.tick(f, &mut self.fade_delay, self.data.fade_rate));
+            .retain_mut(|piece| piece.tick(f, &mut self.fade_delay, &self.data));
         if self.visibility & f.mask == 0 {
             if !f.paused && self.active {
                 self.remove(m);

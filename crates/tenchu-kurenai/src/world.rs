@@ -1,4 +1,5 @@
 //! Game tasks from player activation onwards, with stage and character data resident.
+mod checkpoint;
 mod display;
 mod playhouse;
 use crate::{
@@ -14,6 +15,7 @@ use crate::{
     streaming::Streaming,
     tutorial::{self, Tutorial},
 };
+pub use checkpoint::WorldSnapshot;
 pub use display::Display;
 pub use playhouse::Playhouse;
 use tenchu_assets::{
@@ -21,7 +23,7 @@ use tenchu_assets::{
     kurenai::{items::ItemMap, player::Hero},
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Phase {
     Player,
     Enemies,
@@ -45,7 +47,9 @@ pub struct World {
     pub tutorial: Option<Box<Tutorial>>,
     pub round: Option<Box<crate::results::Round>>,
     phase: Phase,
-    placements: Option<(ItemMap, Rack)>,
+    pattern: u8,
+    item_map: std::sync::Arc<ItemMap>,
+    placements: Option<Rack>,
 }
 
 impl World {
@@ -67,7 +71,7 @@ impl World {
         let mut mission = mission;
         mission.game.stage_read_status = 1;
         mission.equip_loadout(&data.items, &mut player.actor, costume);
-        let placements = Some((assets.item_map(episode, pattern)?, rack.clone()));
+        let item_map = std::sync::Arc::new(assets.item_map(episode, pattern)?);
         let costumes = mission.costumes;
         let story = if episode < 18
             && matches!(
@@ -109,7 +113,9 @@ impl World {
             tutorial,
             round: None,
             phase: Phase::Player,
-            placements,
+            pattern,
+            item_map,
+            placements: Some(rack.clone()),
         };
         if matches!(
             world.mission.mode,
@@ -165,6 +171,8 @@ impl World {
             partner,
             roster,
             phase,
+            pattern: _,
+            item_map,
             placements,
             show_hud,
             round,
@@ -225,8 +233,8 @@ impl World {
                 Phase::Objects => {
                     m.stage_ticks = 0;
                     m.game.timer_stopped = false;
-                    let (map, rack) = placements.take().unwrap();
-                    m.items.start_placements(map, &rack)?;
+                    let rack = placements.take().unwrap();
+                    m.items.start_placements(item_map.clone(), &rack)?;
                 }
                 Phase::Running => (),
             }

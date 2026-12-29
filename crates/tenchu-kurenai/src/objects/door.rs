@@ -18,9 +18,11 @@ const SIDE: u16 = 0x7000;
 const BUSY: u16 = 0x8000;
 const BEGIN: u16 = BUSY | START;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Door {
-    data: Placement,
-    group: usize,
+    #[serde(skip)]
+    pub(super) data: Placement,
+    pub(super) group: usize,
     flags: u16,
     step: u16,
     positions: [Vec3; 2],

@@ -10,7 +10,7 @@ use std::f32::consts::{FRAC_PI_2, PI};
 
 const REACH: f32 = 1070.;
 
-#[derive(Debug, Default, Clone, Copy)]
+#[derive(Debug, Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct Anchor {
     pub point: Vec3,
     pub kind: i16,
@@ -57,7 +57,7 @@ impl Anchor {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Rope {
     pub start: Vec3,
     pub target: Vec3,

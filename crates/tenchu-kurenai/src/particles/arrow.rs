@@ -2,7 +2,7 @@ use super::{Effects, Step, Task, Vec3};
 use crate::math::wrap;
 use std::f32::consts::TAU;
 
-#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+#[derive(Debug, PartialEq, Eq, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub enum Layer {
     Fire,
     Fire2,
@@ -10,7 +10,7 @@ pub enum Layer {
     Spark,
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct ArrowExplosion {
     pub layer: Layer,
     pub origin: Vec3,
@@ -18,7 +18,7 @@ pub struct ArrowExplosion {
     pub particles: Vec<Flare>,
 }
 
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub struct Flare {
     pub position: Vec3,
     pub previous: Vec3,

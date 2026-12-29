@@ -9,7 +9,7 @@ use crate::{
 use glam::Vec3;
 use tenchu_assets::Result;
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Grapple {
     pub anchor: Anchor,
     pub short: bool,

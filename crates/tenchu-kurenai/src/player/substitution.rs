@@ -8,7 +8,7 @@ use glam::Vec3;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, FRAC_PI_8, PI};
 use tenchu_assets::{Result, kurenai::sequence::Event};
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Substitution {
     pub task: bool,
     dummy: usize,

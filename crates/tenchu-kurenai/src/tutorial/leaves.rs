@@ -11,10 +11,10 @@ use tenchu_assets::kurenai::{
     ui::{Blend, Quad},
 };
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Leaves(Vec<Leaf>);
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 struct Leaf {
     delay: i32,
     position: Vec2,

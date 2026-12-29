@@ -8,7 +8,7 @@ use crate::{
 use std::f32::consts::{FRAC_PI_2, PI};
 use tenchu_assets::Result;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Turn {
     angle: f32,
     speed: f32,

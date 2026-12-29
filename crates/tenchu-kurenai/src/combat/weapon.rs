@@ -12,7 +12,7 @@ use tenchu_assets::{
     kurenai::{player::Weapon, sequence::Event},
 };
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Segment {
     pub start: Vec3,
     pub end: Vec3,
@@ -30,7 +30,7 @@ impl Segment {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct Mount {
     pub kind: u16,
     pub hand: u8,
@@ -89,7 +89,7 @@ impl Mount {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct Weapons {
     pub primary: Mount,
     pub secondary: Option<Mount>,

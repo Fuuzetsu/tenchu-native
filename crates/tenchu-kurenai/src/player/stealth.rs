@@ -7,6 +7,7 @@ mod victim;
 pub use event::KillEvent;
 pub use search::{SecondTarget, StealthTarget};
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Stealth {
     pub enabled: bool,
     pub timer: u16,

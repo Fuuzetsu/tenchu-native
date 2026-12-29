@@ -12,7 +12,7 @@ mod decision;
 mod special;
 mod target;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Attack {
     combo: combo::Combo,
     pub target: Option<usize>,

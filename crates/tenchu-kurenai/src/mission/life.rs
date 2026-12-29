@@ -6,7 +6,7 @@ use crate::{
 };
 use glam::Vec3;
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Damage {
     pub source: Option<usize>,
     pub target: Option<usize>,

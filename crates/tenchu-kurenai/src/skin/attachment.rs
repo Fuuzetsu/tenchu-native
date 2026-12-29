@@ -13,19 +13,19 @@ use tenchu_assets::kurenai::{
     skin::{Attachment, Character, Parameters},
 };
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Attachments {
     chains: [Option<Box<Chain>>; 4],
     reset: [u8; 4],
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 struct Chain {
     bones: [Bone; WORK],
     controls: Vec<Control>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 struct Control {
     parent: usize,
     grandparent: usize,

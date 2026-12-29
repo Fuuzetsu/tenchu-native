@@ -13,7 +13,7 @@ use tenchu_assets::{
     kurenai::{player::Jump, sequence::Event},
 };
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Air {
     jump: Option<Jump>,
     pub speed: f32,

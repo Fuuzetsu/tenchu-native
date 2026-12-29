@@ -6,6 +6,7 @@ use tenchu_assets::kurenai::{
     ui::{Blend, Quad, SOLID},
 };
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Line {
     page: usize,
     v: f32,

@@ -2,7 +2,7 @@ use crate::mission::{HitEvent, Mission};
 
 // T-FADE is independent of the story fade. Creation emits a plate before
 // the priority 23000 task's first update.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct ClashFlash {
     active: bool,
     hold: i16,

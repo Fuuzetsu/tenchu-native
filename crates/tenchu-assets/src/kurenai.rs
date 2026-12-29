@@ -44,7 +44,7 @@ pub struct Assets<S> {
     object_sizes: std::collections::BTreeMap<u32, u32>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Start {
     pub position: [f32; 3],
     pub yaw: f32,

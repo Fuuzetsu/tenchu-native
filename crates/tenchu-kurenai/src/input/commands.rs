@@ -3,8 +3,9 @@ use crate::math::wrap;
 use std::f32::consts::TAU;
 use tenchu_assets::kurenai::input::{Command, InputTables};
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct CommandHistory {
+    #[serde(with = "serde_big_array::BigArray")]
     angles: [f32; 60],
     index: usize,
     charge_frames: u8,

@@ -1,7 +1,7 @@
 use super::{Character, Mission, Player, Request, Result, Roster, Start};
 use crate::player::{Resources, Warp};
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Elimination {
     pub count: usize,
     pub alive: usize,

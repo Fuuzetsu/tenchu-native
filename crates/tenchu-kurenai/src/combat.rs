@@ -11,7 +11,7 @@ pub use registry::Registry;
 mod shapes;
 pub mod weapon;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Pose {
     pub weapon_flags: u16,
     pub height: f32,
@@ -24,6 +24,7 @@ pub struct Pose {
     pub bones: [glam::Mat4; BONES],
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Combat {
     pub attack_id: u16,
     pub power_up: u8,
@@ -54,7 +55,7 @@ impl Default for Combat {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Opponent {
     pub id: usize,
     pub category: i16,
@@ -163,7 +164,7 @@ impl Combat {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Hit {
     #[default]
     None,
@@ -188,7 +189,7 @@ pub enum Hit {
     },
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Strike {
     pub slots: [Option<Attack>; 2],
     pub hits: [Hit; 2],

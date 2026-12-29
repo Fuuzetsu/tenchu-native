@@ -3,7 +3,7 @@ use crate::{character::Character, mission::HitEvent, player::Resources};
 use glam::Vec3;
 use tenchu_assets::{Result, kurenai::patrol::Line};
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Participant {
     actor: Option<usize>,
     command: usize,
@@ -12,6 +12,7 @@ struct Participant {
     step: i16,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Talk {
     pub step: i16,
     pub midpoint: Vec3,

@@ -4,7 +4,7 @@ use crate::{ReadAt, Result, darkness::float, u16_le, u32_le};
 
 pub const SELECTORS: u16 = 58;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Motion {
     pub id: u16,
     pub resource: u16,

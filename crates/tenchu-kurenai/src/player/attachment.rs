@@ -7,7 +7,7 @@ use crate::{
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_6, PI};
 use tenchu_assets::Result;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct WallPose {
     style: usize,
     previous: usize,

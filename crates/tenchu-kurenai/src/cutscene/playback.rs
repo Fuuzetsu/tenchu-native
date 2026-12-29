@@ -8,7 +8,7 @@ use crate::{
 use glam::Vec3;
 use tenchu_assets::kurenai::{cutscene::Scene, player::Hero};
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Playback {
     pub scene: usize,
     pub cut: usize,

@@ -1,7 +1,7 @@
 use super::{Mission, PI, Player, Resources, Result, wrap};
 use crate::{combat::Opponent, player::jump::FallEnd};
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(in crate::player) struct Knockdown {
     pub(super) upper: super::upper::Upper,
     pub step: i8,

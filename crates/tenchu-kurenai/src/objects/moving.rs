@@ -8,8 +8,10 @@ use glam::Vec3;
 use std::f32::consts::PI;
 use tenchu_assets::kurenai::{collision::Group, skin::placements};
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Wall {
-    data: placements::Wall,
+    #[serde(skip)]
+    pub(super) data: placements::Wall,
     step: u8,
     delay: u8,
     frame: u8,
@@ -133,9 +135,11 @@ impl Wall {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Trap {
-    data: placements::Trap,
-    group: usize,
+    #[serde(skip)]
+    pub(super) data: placements::Trap,
+    pub(super) group: usize,
     step: u8,
     frame: u8,
     enemy: usize,

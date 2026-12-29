@@ -18,8 +18,11 @@ use tenchu_assets::{
     },
 };
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Streaming {
+    #[serde(skip)]
     pub plan: Plan,
+    #[serde(skip)]
     pub layout: Layout,
     pub resident: Residency,
     pub animations: crate::scenery::Animations,
@@ -38,21 +41,21 @@ pub struct Streaming {
     block: usize,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 enum Load {
     Dynamic(usize),
     Route(usize),
     Gate,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Request {
     load: Load,
     flags: u16,
     point: Option<Start>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 enum Step {
     Check,
     Fade,
@@ -64,6 +67,34 @@ enum Step {
 }
 
 impl Streaming {
+    pub(crate) fn compatible(&self, old: &Self) -> bool {
+        let valid = |req: Request| match req.load {
+            Load::Dynamic(i) => i < old.plan.dynamic.len(),
+            Load::Route(i) => i < old.plan.routes.len(),
+            Load::Gate => !old.plan.stage03_gate.is_empty(),
+        };
+        if !old.layout.accepts(&self.resident)
+            || self.queue.len() > 14
+            || self.queue.iter().any(|&(_, i)| i >= old.plan.dynamic.len())
+            || !self.pending.is_none_or(valid)
+            || !self.current.is_none_or(valid)
+        {
+            return false;
+        }
+        let Some(req) = self.current else {
+            return matches!(self.step, Step::Check);
+        };
+        if matches!(self.step, Step::Read | Step::Model(_) | Step::Next) {
+            let Some(block) = old.blocks(req.load).get(self.block) else {
+                return false;
+            };
+            if let Step::Model(i) = self.step {
+                return i < old.layout.entries(block.file).len();
+            }
+        }
+        true
+    }
+
     pub fn new(assets: &Assets<impl ReadAt>, stage: &Stage) -> Result<Self> {
         let layout = assets.scenery_layout(stage)?;
         Ok(Self {

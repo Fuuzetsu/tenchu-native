@@ -1,5 +1,5 @@
 //! Mission counters use the game's HSync counter 2, including its 60-unit seconds.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Score {
     pub elapsed: i32,
     pub detected: i32,

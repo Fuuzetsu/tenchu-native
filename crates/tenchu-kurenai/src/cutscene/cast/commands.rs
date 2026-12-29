@@ -15,7 +15,13 @@ pub enum Cue {
 }
 
 impl Track {
-    fn shape(&mut self, slot: u8, shape: u32, frames: u8) {
+    fn shape(&mut self, body: &mut Body<'_>, slot: u8, shape: u32, frames: u8) {
+        let work = &mut body.model.shapes[usize::from(slot)];
+        if slot < 2 {
+            work.animate(shape as i16, false);
+        } else {
+            work.set(shape as i16, f32::from(frames));
+        }
         self.cues.push(Cue::Shape {
             slot,
             shape,
@@ -24,9 +30,9 @@ impl Track {
     }
 
     fn end(&mut self, body: &mut Body<'_>, d: &Director, m: &mut Mission, arg: u32, w: &[u32]) {
-        self.shape(1, 2, 0);
-        self.shape(2, 0, 1);
-        self.shape(3, 0, 1);
+        self.shape(body, 1, 2, 0);
+        self.shape(body, 2, 0, 1);
+        self.shape(body, 3, 0, 1);
         self.lights = [0, 0, 1, 0, 0];
         if matches!(m.episode, 13 | 14) && d.scene == 0 && body.resource == 14 {
             self.cues.push(Cue::KillSpark);
@@ -89,7 +95,9 @@ impl Track {
                         self.cues.push(Cue::Voice(slot.wrapping_add(base)));
                     }
                     0x12 => self.visible = false,
-                    0x21..=0x24 => self.shape(op - 0x21, arg, if op >= 0x23 { 10 } else { 0 }),
+                    0x21..=0x24 => {
+                        self.shape(body, op - 0x21, arg, if op >= 0x23 { 10 } else { 0 })
+                    }
                     0x17..=0x19 | 0x45..=0x47 | 0x75..=0x77 => {
                         self.props.command(&d.program.props, op, arg, w)?
                     }

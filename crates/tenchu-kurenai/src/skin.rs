@@ -1,4 +1,7 @@
 //! Draw-time character deformation. This pass never advances the model clock.
+mod shapes;
+pub use shapes::Shape;
+
 use crate::{
     cutscene::cast::{Placement, Prop},
     motion::{Model, orientation, product, transform},
@@ -77,10 +80,11 @@ fn emit_mesh(
     bones: &[Mat4],
     palette: usize,
     flags: u32,
+    blend: Option<(&Mesh, f32)>,
     emit: &mut impl FnMut(Material, [Vertex; 3]),
 ) {
     let mut vertices = [Vertex::default(); 72];
-    for batch in mesh {
+    for (index, batch) in mesh.iter().enumerate() {
         let material = Material {
             texture: Some(palette + batch.texture),
             alpha_test: if bones.len() == 1 {
@@ -98,8 +102,27 @@ fn emit_mesh(
             primitive: batch.primitive,
             flags,
         };
-        for (dst, p) in vertices.iter_mut().zip(&batch.points) {
-            *dst = deform(p, bones);
+        if let Some((target, amount)) = blend {
+            let mix = |a: [f32; 3], b: [f32; 3]| {
+                (Vec3::from(a) * (1. - amount) + Vec3::from(b) * amount).to_array()
+            };
+            for (dst, (a, b)) in vertices
+                .iter_mut()
+                .zip(batch.points.iter().zip(&target[index].points))
+            {
+                *dst = deform(
+                    &Point {
+                        position: mix(a.position, b.position),
+                        normal: mix(a.normal, b.normal),
+                        ..*b
+                    },
+                    bones,
+                );
+            }
+        } else {
+            for (dst, p) in vertices.iter_mut().zip(&batch.points) {
+                *dst = deform(p, bones);
+            }
         }
         if let Some(colors) = &batch.colors {
             for (v, rgb) in vertices.iter_mut().zip(colors) {
@@ -178,6 +201,28 @@ pub fn visible(skin: &Skin, model: &Model, eye: Vec3, in_cutscene: bool) -> bool
     model.render_flags & 0x3000 == 0 && distance <= 16000000. && (in_cutscene || distance > near)
 }
 
+/// Advance a submitted model once on a running simulation tick. Calls to
+/// draw can then be repeated without consuming another animation frame.
+pub fn advance_shapes(skin: &Skin, model: &mut Model, eye: Vec3, focal_length: f32) {
+    let Geometry::Character(character) = &skin.geometry else {
+        return;
+    };
+    if model.flags & 0x40000000 == 0 || model.render_flags & 0x3000 != 0 {
+        return;
+    }
+    model.flags &= !0x40000000;
+    if let Some(lod) = lod(character, model, eye, focal_length) {
+        let passes = if model.render_flags & 0x18000 != 0 {
+            2
+        } else {
+            1
+        };
+        for _ in 0..passes {
+            shapes::update(character, model, lod);
+        }
+    }
+}
+
 pub fn draw(
     skin: &Skin,
     model: &Model,
@@ -202,16 +247,28 @@ pub fn draw(
     if palette >= skin.textures.len() {
         palette = 0;
     }
-    let mut submit = |mesh: &Mesh, bones: &Matrices| {
-        emit_mesh(mesh, bones, palette, model.render_flags, &mut emit)
+    let mut submit = |mesh: &Mesh, bones: &Matrices, blend: Option<(&Mesh, f32)>| {
+        emit_mesh(mesh, bones, palette, model.render_flags, blend, &mut emit)
     };
-    submit(&level.mesh, &bones);
+    submit(&level.mesh, &bones, None);
     if lod < 2 && model.render_flags & 0x10 == 0 {
-        for channel in 0..4 {
+        for (channel, shape) in model.shapes.iter().enumerate() {
             if model.parts & (0x100 << channel) != 0
-                && let Some(shape) = character.shape(lod, channel, 0)
+                && let Some(source) = character.shape(lod, channel, shape.source as usize)
+                && let Some(target) = character.shape(lod, channel, shape.target as usize)
             {
-                submit(shape, &bones);
+                if lod != 0 {
+                    submit(
+                        if shape.blend > 0.5 { target } else { source },
+                        &bones,
+                        None,
+                    );
+                } else if shape.blend >= 1. {
+                    submit(target, &bones, None);
+                } else {
+                    let mix = shape.blend > 0. && !std::ptr::eq(source, target);
+                    submit(source, &bones, mix.then_some((target, shape.blend)));
+                }
             }
         }
     }
@@ -219,7 +276,7 @@ pub fn draw(
         if model.parts & (1 << i) != 0
             && let Some(mesh) = mesh
         {
-            submit(mesh, &bones);
+            submit(mesh, &bones, None);
         }
     }
     if model.parts & 0x2000 != 0
@@ -228,13 +285,13 @@ pub fn draw(
             .as_ref()
             .or(character.detail[0].as_ref())
     {
-        submit(mesh, &bones);
+        submit(mesh, &bones, None);
     }
     if model.parts & 0x1000 != 0
         && let Some(base) = character.level(0)
     {
         for data in character.attachments.iter().flatten() {
-            submit(&data.level.mesh, &attachment(model, &base.rig, data));
+            submit(&data.level.mesh, &attachment(model, &base.rig, data), None);
         }
     }
 }
@@ -253,7 +310,7 @@ pub fn prop_matrix(prop: &Prop, owner: &Model) -> Option<Mat4> {
 /// Rigid legacy models use the owning task's world matrix directly.
 pub fn draw_weapon(skin: &Skin, matrix: Mat4, mut emit: impl FnMut(Material, [Vertex; 3])) {
     if let Geometry::Object { mesh, .. } = &skin.geometry {
-        emit_mesh(mesh, &[matrix], 0, 0, &mut emit);
+        emit_mesh(mesh, &[matrix], 0, 0, None, &mut emit);
     }
 }
 

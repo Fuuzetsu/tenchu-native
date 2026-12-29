@@ -157,6 +157,30 @@ impl Player {
                 other => self.events.push(other),
             }
         }
+        // Action routines and the clip can both change the same channel.
+        // Process this tick's events in the order they were emitted.
+        for &event in &self.events {
+            let (channel, target, blend) = match event {
+                Event::AnimateShape { channel, animation } => {
+                    if let Some(shape) = self.model.shapes.get_mut(channel as usize) {
+                        shape.animate(animation, true);
+                    }
+                    continue;
+                }
+                Event::Shape {
+                    channel,
+                    target,
+                    blend,
+                } => (channel, target, blend),
+                Event::Hand([channel, target, frames]) if c.control_type == 0 => {
+                    (channel, target, i32::from(frames))
+                }
+                _ => continue,
+            };
+            if let Some(shape) = self.model.shapes.get_mut(channel as usize) {
+                shape.set(target, blend as f32);
+            }
+        }
         if let Some(motion) = c.command_move {
             if motion == c.motion {
                 let angle = wrap(c.rotation.y + c.command_angle);

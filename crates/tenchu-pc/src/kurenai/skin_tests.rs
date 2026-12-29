@@ -238,3 +238,48 @@ fn kurenai_disc_stage_and_cutscene_models() {
     assert_eq!(count, [81, 964]);
     assert_eq!(triangles, [14204, 71956]);
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_shape_clock_and_mixing() {
+    let skin = assets().skin(0).unwrap().unwrap();
+    let Geometry::Character(c) = &skin.geometry else {
+        panic!()
+    };
+    assert_eq!(c.scripts.each_ref().map(Vec::len), [13, 8]);
+    let mut actor = Model::new(&c.level(0).unwrap().rig);
+    actor.finish_pose(true);
+    actor.parts = 0x100;
+    actor.lod = 0x80;
+    let positions = |model: &Model| {
+        let mut out = Vec::new();
+        draw(&skin, model, Vec3::ZERO, 450., |_, t| {
+            out.extend(t.map(|v| v.position))
+        });
+        out
+    };
+    let advance = |actor: &mut Model| {
+        actor.flags |= 0x40000000;
+        tenchu_kurenai::skin::advance_shapes(&skin, actor, Vec3::ZERO, 450.);
+    };
+    let initial = positions(&actor);
+    actor.shapes[0].animate(0, true);
+    advance(&mut actor);
+    let half = positions(&actor);
+    assert_eq!(actor.shapes[0].blend, 0.5);
+    tenchu_kurenai::skin::advance_shapes(&skin, &mut actor, Vec3::ZERO, 450.);
+    assert_eq!(positions(&actor), half);
+    advance(&mut actor);
+    let target = positions(&actor);
+    assert_ne!(initial, target);
+    assert_ne!(half, target);
+    for ((a, b), mix) in initial.iter().zip(&target).zip(&half) {
+        assert!((a.lerp(*b, 0.5) - *mix).length() < 0.001);
+    }
+    actor.lod = 0x81;
+    actor.shapes[0].animate(0, true);
+    advance(&mut actor);
+    assert_eq!(positions(&actor), initial);
+    advance(&mut actor);
+    assert_eq!(positions(&actor), target);
+}

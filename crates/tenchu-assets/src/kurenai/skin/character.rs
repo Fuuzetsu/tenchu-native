@@ -1,4 +1,4 @@
-use super::{Assets, Geometry, Mesh, Skin, at, initial_parts, packets, textures};
+use super::{Assets, Geometry, Mesh, ShapeCommand, Skin, at, initial_parts, packets, textures};
 use crate::{
     ReadAt, Result,
     kurenai::motion::{BONES, Rig},
@@ -11,6 +11,7 @@ pub struct Character {
     pub optional: [Option<Mesh>; 8],
     pub attachments: [Option<Attachment>; 4],
     pub shapes: [[[Option<Mesh>; 9]; 4]; 2],
+    pub scripts: [Vec<Vec<ShapeCommand>>; 2],
 }
 
 pub struct Level {
@@ -123,6 +124,7 @@ impl<S: ReadAt> Assets<S> {
             optional,
             attachments,
             shapes: Default::default(),
+            scripts: [self.shape_scripts(0x2b9660)?, self.shape_scripts(0x2b96a0)?],
         });
         for (lod, channels) in character.shapes.iter_mut().enumerate() {
             for (channel, shapes) in channels.iter_mut().enumerate() {
@@ -135,6 +137,19 @@ impl<S: ReadAt> Assets<S> {
                 };
                 for (i, value) in shapes[..count].iter_mut().enumerate() {
                     *value = mesh(10 + 36 * lod + 9 * channel + i, true)?;
+                }
+                // shapeDataMixSkin walks both packets with the source stride.
+                if let Some(first) = shapes.iter().flatten().next() {
+                    for other in shapes.iter().flatten().skip(1) {
+                        if first.len() != other.len()
+                            || first.iter().zip(other).any(|(a, b)| {
+                                a.points.len() != b.points.len()
+                                    || a.corners.len() != b.corners.len()
+                            })
+                        {
+                            return Err("Mismatched Kurenai shape packet layout".into());
+                        }
+                    }
                 }
             }
         }

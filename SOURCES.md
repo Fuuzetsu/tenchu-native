@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai expression and hand animation (2026-12-29)
+
+Port tenchu-kurenai-decomp 8ba3a03 src/shape/{resources,control,
+animation,prepare,blend_packet,scripts}.c, src/character/{options,
+sequence_events}.c, src/cutscene/{character_commands,voice_mouth}.c and
+src/model/{skin_draw,list_display}.c. Read the executable eye and mouth
+script arrays. On nominal game ticks preserve the post-decrement waits
+and count the second pass for special materials. Only the closest LOD
+mixes the XYZ components of both streams. The second LOD chooses the
+target strictly above one half. The renderer leaves the clocks untouched.
+
 ## Kurenai sky and landscape (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/stage/sky_{patterns,parameters,

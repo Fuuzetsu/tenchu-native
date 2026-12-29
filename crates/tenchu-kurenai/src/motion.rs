@@ -26,6 +26,7 @@ pub struct Model {
     pub rotation: Vec3,
     pub scale: f32,
     pub parts: u32,
+    pub shapes: [crate::skin::Shape; 4],
     pub palette: i8,
     pub lod: u8,
     pub flags: u32,
@@ -56,6 +57,7 @@ impl Model {
             rotation: Vec3::ZERO,
             scale: 1.0,
             parts: rig.parts,
+            shapes: Default::default(),
             palette: 0,
             lod: 1,
             flags: 0x80000000,
@@ -77,6 +79,7 @@ impl Model {
         self.bind_ready = false;
         self.render_flags = 6;
         self.parts = rig.parts;
+        self.shapes = Default::default();
         for (i, bone) in self.bones.iter_mut().enumerate() {
             let source = if i >= BONES { i - 17 } else { i };
             bone.parent = if i == 28 {

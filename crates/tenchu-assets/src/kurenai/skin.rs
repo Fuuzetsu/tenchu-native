@@ -6,9 +6,11 @@ mod character;
 mod legacy;
 mod packets;
 pub mod placements;
+mod shapes;
 mod textures;
 
 pub use character::{Attachment, Character, Level};
+pub use shapes::ShapeCommand;
 
 pub struct Skin {
     pub resource: u16,

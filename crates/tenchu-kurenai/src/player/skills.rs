@@ -39,11 +39,13 @@ impl Player {
         self.actor.action_flags2 & 0x20000000000 != 0
     }
 
-    pub(super) fn update_concealment(&mut self) {
+    pub(super) fn update_concealment(&mut self, m: &mut crate::mission::Mission) {
         if self.actor.status & 0x18 != 0 {
             self.actor.status_time = self.actor.status_time.wrapping_sub(1);
             if self.actor.status_time < 0 || self.actor.life < 1.0 {
                 self.model.render_flags &= !0x20000;
+                m.particles
+                    .hit(111, self.actor.id, self.actor.position, Vec3::NEG_Y);
                 self.effects.push(Effect::Hit {
                     id: 0x6f,
                     position: Some(self.actor.position),

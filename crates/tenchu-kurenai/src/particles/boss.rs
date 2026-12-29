@@ -122,6 +122,10 @@ impl Animation {
             return;
         }
         self.rotation = match self.kind {
+            229..=231 => Mat4 {
+                w_axis: glam::Vec4::W,
+                ..pose.bones[7]
+            },
             236 | 237 | 294 => Mat4 {
                 w_axis: glam::Vec4::W,
                 ..*bone

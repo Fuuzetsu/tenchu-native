@@ -30,6 +30,12 @@ impl Mission {
         self.particles.wall_clock();
         for &event in &self.hit_events {
             match event {
+                HitEvent::Effect {
+                    actor,
+                    kind,
+                    position,
+                    angles,
+                } => self.particles.hit(kind, actor, position, angles),
                 HitEvent::ItemEffect { item, kind } => {
                     if let Some(item) = self.items.item(item) {
                         for &layer in item_effect(kind) {

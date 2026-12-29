@@ -64,8 +64,11 @@ impl Player {
                     kind: 4,
                     frames: 10,
                 };
+                let id = if code == 0x2730 { 0x6e } else { 0x6f };
+                m.particles
+                    .hit(id, self.actor.id, self.actor.position, Vec3::NEG_Y);
                 let smoke = Effect::Hit {
-                    id: if code == 0x2730 { 0x6e } else { 0x6f },
+                    id,
                     position: Some(self.actor.position),
                     direction: Some(Vec3::NEG_Y),
                 };

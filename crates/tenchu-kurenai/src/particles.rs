@@ -5,6 +5,7 @@ mod arrow;
 mod blood;
 mod boss;
 mod emit;
+mod hit;
 pub mod render;
 use crate::{
     Stage,
@@ -35,7 +36,7 @@ pub struct Effects {
 
 #[derive(Debug)]
 pub enum Task {
-    Animation(Animation),
+    Animation(Box<Animation>),
     Arrow(ArrowExplosion),
 }
 
@@ -52,6 +53,9 @@ impl Task {
 #[derive(Debug)]
 pub struct Animation {
     argument: u8,
+    direction: Vec3,
+    firecracker: Option<(Vec3, u32)>,
+    owner_action: Option<(i32, i32)>,
     pub kind: u16,
     pub position: Vec3,
     pub velocity: Vec3,
@@ -79,6 +83,7 @@ enum Phase {
 }
 
 struct Step<'a> {
+    fade: &'a mut crate::game::Fade,
     stage: &'a Stage,
     blood_pool: u8,
     practice_reset: bool,
@@ -101,6 +106,14 @@ impl Step<'_> {
     }
 }
 
+fn rotation(angles: Vec3) -> Mat4 {
+    let mut rotation = orientation(angles, Vec3::ZERO);
+    if angles.z.to_bits() != 0 {
+        rotation = product(Mat4::from_rotation_z(angles.z), rotation);
+    }
+    rotation
+}
+
 impl Effects {
     fn create(
         &mut self,
@@ -109,17 +122,16 @@ impl Effects {
         position: Vec3,
         angles: Vec3,
     ) -> &mut Animation {
-        let mut rotation = orientation(angles, Vec3::ZERO);
-        if angles.z.to_bits() != 0 {
-            rotation = product(Mat4::from_rotation_z(angles.z), rotation);
-        }
-        self.tasks.push(Task::Animation(Animation {
+        self.tasks.push(Task::Animation(Box::new(Animation {
             argument: 0,
+            direction: angles,
+            firecracker: None,
+            owner_action: None,
             kind,
             owner,
             item: None,
             position,
-            rotation,
+            rotation: rotation(angles),
             velocity: Vec3::ZERO,
             particles: Vec::new(),
             frame: render::Frame::default(),
@@ -130,7 +142,7 @@ impl Effects {
             hit_height: 0.,
             delay: 0,
             landed: false,
-        }));
+        })));
         self.last_animation()
     }
 
@@ -218,8 +230,9 @@ impl Animation {
         };
     }
 
-    fn initialize(&self, p: &mut Particle, ctx: &mut Step) {
+    fn initialize(&mut self, p: &mut Particle, ctx: &mut Step, index: usize) {
         p.setup(ctx, self.kind, self.position, self.rotation, false);
+        self.prepare_hit(ctx, index, p);
         if matches!(self.kind, 2 | 7 | 8 | 13 | 14)
             && let Some(pose) = self.owner.and_then(|id| ctx.combat.poses.get(&id))
         {
@@ -241,7 +254,12 @@ impl Animation {
             return None;
         }
         match self.phase {
-            Phase::Init => self.phase = Phase::Set,
+            Phase::Init => {
+                if self.kind == 59 {
+                    self.owner_action = ctx.combat.object(self.owner).map(|o| (o.action, o.motion));
+                }
+                self.phase = Phase::Set;
+            }
             Phase::Set => {
                 if self.bone_index >= 0 && self.kind != 270 {
                     self.bone_origin(ctx.combat);
@@ -251,11 +269,16 @@ impl Animation {
                     if matches!(self.kind, 2 | 227) {
                         particle.delay = (index / 2) as u16;
                     }
-                    self.initialize(&mut particle, ctx);
+                    if self.kind == 232 {
+                        particle.delay = (index * 20) as u16;
+                    }
+                    self.initialize(&mut particle, ctx, index);
                     self.particles.push(particle);
                 }
                 self.frames = recipe.duration[1];
                 self.delay = match self.kind {
+                    151 | 159 => 10,
+                    154 | 162 => (self.argument + 1) * 6,
                     285 | 286 => 16,
                     287 => 13,
                     290 => 24,
@@ -265,6 +288,13 @@ impl Animation {
                 self.phase = Phase::Play;
             }
             Phase::Play => {
+                if self.kind == 59
+                    && self.owner_action
+                        != ctx.combat.object(self.owner).map(|o| (o.action, o.motion))
+                {
+                    self.phase = Phase::Reset;
+                    return None;
+                }
                 if (self.kind == 281 && self.argument == ctx.blood_pool)
                     || (matches!(self.kind, 126 | 127 | 281) && ctx.practice_reset)
                 {
@@ -275,7 +305,7 @@ impl Animation {
                 if self.delay != 0 {
                     return None;
                 }
-                if matches!(self.kind, 2 | 227) {
+                if matches!(self.kind, 2 | 227 | 232) {
                     for i in 0..self.particles.len() {
                         if self.particles[i].delay != 0 {
                             self.particles[i].delay -= 1;
@@ -284,7 +314,7 @@ impl Animation {
                                     self.bone_origin(ctx.combat);
                                 }
                                 let mut particle = Particle::default();
-                                self.initialize(&mut particle, ctx);
+                                self.initialize(&mut particle, ctx, i);
                                 self.particles[i] = particle;
                                 self.frames = recipe.duration[1];
                             }
@@ -387,6 +417,7 @@ impl Animation {
                 p.play(self.kind, recipe, ctx.wind);
                 if index == 0 {
                     self.move_hit(ctx);
+                    self.drift();
                     if matches!(self.kind, 12 | 228 | 242)
                         || self.kind == 285
                             && recipe.duration[1] - self.particles[0].life <= recipe.count as i32
@@ -449,7 +480,20 @@ impl Animation {
                     }
                     2 | 13 | 14 | 294 => p.velocity *= 0.965,
                     180 | 239 | 240 | 286 | 290 | 340 => p.velocity *= 0.9,
-                    82 | 95 | 174 | 176 | 177 | 188 | 227 | 236 => p.velocity *= 0.95,
+                    82
+                    | 84
+                    | 95
+                    | 174
+                    | 176
+                    | 177
+                    | 181..=184
+                    | 188
+                    | 190
+                    | 193
+                    | 205
+                    | 227
+                    | 232
+                    | 236 => p.velocity *= 0.95,
                     96 | 97 | 163 | 295 | 296 => p.velocity *= 0.98,
                     _ => (),
                 }
@@ -468,6 +512,11 @@ impl Animation {
                         | 177
                         | 187
                         | 188
+                        | 189
+                        | 190
+                        | 193
+                        | 205
+                        | 84
                         | 284
                         | 286
                         | 287
@@ -504,6 +553,7 @@ impl Mission {
     ) {
         let effects = &mut self.particles;
         let mut ctx = Step {
+            fade: &mut self.game.fade,
             stage,
             blood_pool: effects.blood.pool,
             practice_reset: effects.blood.practice_reset,

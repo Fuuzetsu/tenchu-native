@@ -82,6 +82,7 @@ impl Player {
         if c.status & 0x20 != 0 {
             match c.disguise_time {
                 0 => {
+                    m.particles.hit(110, c.id, c.position, Vec3::NEG_Y);
                     self.effects.push(Effect::Hit {
                         id: 0x6e,
                         position: Some(c.position),
@@ -100,7 +101,7 @@ impl Player {
             }
             c.disguise_time = c.disguise_time.wrapping_sub(1);
         }
-        self.update_concealment();
+        self.update_concealment(m);
         if self.offset_prohibition > 0 {
             self.offset_prohibition -= 1;
         }

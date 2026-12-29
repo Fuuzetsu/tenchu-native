@@ -302,6 +302,10 @@ impl Item {
                 return;
             }
             self.body.flags |= 0x200000;
+            ctx.particles
+                .firecracker(self.body.position, self.angles, || {
+                    (ctx.random.integer(0x7ffffe, (ctx.timer)()) + 1) as u32
+                });
             ctx.events.push(HitEvent::Effect {
                 actor: self.id,
                 kind: 0x83,

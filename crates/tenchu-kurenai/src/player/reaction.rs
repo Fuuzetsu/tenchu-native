@@ -202,6 +202,11 @@ impl Player {
         if flags & 0x2000 == 0 {
             m.hit_spray(self, data, position, Vec3::Y * yaw, timer);
         }
+        if flags & 0x400000 != 0 {
+            let eye = m.quake.eye.unwrap_or(m.items.eye);
+            let point = position + crate::math::normalized(eye - position) * 40.;
+            m.particles.hit(60, c.id, point, Vec3::Y * yaw);
+        }
         let sound = match flags & 0x3f {
             1 | 2 => data.sounds[0][(m.random.draw(timer()) & 3) as usize],
             12 | 14..=16 => data.sounds[0][0],

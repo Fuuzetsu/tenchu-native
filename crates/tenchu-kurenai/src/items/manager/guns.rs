@@ -170,6 +170,8 @@ impl Item {
                 position: None,
                 direction: None,
             });
+            ctx.particles
+                .hit(159, ctx.owner.actor.id, Vec3::ZERO, Vec3::ZERO);
             ctx.events.push(HitEvent::ItemEffect {
                 item: self.id,
                 kind: 0x9e,

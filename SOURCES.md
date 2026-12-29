@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai hit, muzzle and throwable effects (2026-12-29)
+
+tenchu-kurenai-decomp 8ba3a03 src/particle/{create_hit,animation_delay,
+animation_position,animation_end,animation_special,task_update}.c supplies
+the gunshot layers, initial velocity, smoke spacing, flash, incense and
+weapon sparks. The three firecracker groups start at the call site in
+src/item/firecracker.c with signed arithmetic from src/math/random.c and
+independent src/math/effect_random.c states. Disguise callbacks use the
+two actor smoke requests. Framebuffer distortion and burning use separate
+display routines and are outside these particle primitives.
+
 ## Kurenai tutorial process (2026-12-29)
 
 The desktop campaign dispatch, return paths and save flag follow

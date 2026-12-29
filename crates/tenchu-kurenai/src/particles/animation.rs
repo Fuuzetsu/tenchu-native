@@ -23,6 +23,7 @@ pub struct Particle {
     duration: i32,
     material_frame: i32,
     material_duration: i32,
+    fading: bool,
     pub life: i32,
     pub(super) delay: u16,
 }
@@ -35,7 +36,13 @@ fn sample(range: &Range, axis: usize, r: f32) -> f32 {
 pub(super) fn random_phase(kind: u16) -> bool {
     matches!(
         kind,
-        6 | 7
+        59 | 84
+            | 189
+            | 190
+            | 193
+            | 205
+            | 6
+            | 7
             | 8
             | 20
             | 23
@@ -73,7 +80,8 @@ impl Particle {
         let (position, velocity, acceleration) = (self.position, self.velocity, self.acceleration);
         self.position = transform(rotation, position.extend(1.)).truncate() + origin;
         self.velocity = transform(rotation, velocity.extend(1.)).truncate();
-        self.acceleration = if matches!(kind, 93 | 94 | 96..=99 | 227 | 236 | 290 | 294) {
+        self.acceleration = if matches!(kind, 93 | 94 | 96..=99 | 227 |229..=231 | 236 | 290 | 294)
+        {
             acceleration
         } else {
             transform(rotation, acceleration.extend(1.)).truncate()
@@ -113,7 +121,11 @@ impl Particle {
         self.position = position;
         self.velocity = velocity;
         self.acceleration = acceleration;
-        if r.rotating && kind != 179 {
+        if kind == 58 {
+            self.axis = crate::math::normalized(Vec3::from_array(std::array::from_fn(|_| {
+                -1. + 2. * rng.fraction(timer())
+            })));
+        } else if r.rotating && kind != 179 {
             // Literal double constants in tnEffectSetAnimPos.
             #[allow(clippy::approx_constant)]
             let angle = -3.14 + 6.28 * f64::from(rng.fraction(timer()));
@@ -142,7 +154,11 @@ impl Particle {
             self.life = duration;
             self.uv = r.texture.uv;
             self.picture_frame = 0;
-            self.picture = rng.integer(r.texture.pictures, timer());
+            self.picture = if kind == 16 {
+                0
+            } else {
+                rng.integer(r.texture.pictures, timer())
+            };
             if random_phase(kind) {
                 self.material_frame = rng.integer(self.material_duration, timer());
             }
@@ -154,18 +170,24 @@ impl Particle {
     }
 
     pub(super) fn play(&mut self, kind: u16, r: &Recipe, wind: Vec3) {
-        self.animate(kind, r, wind, r.colors);
+        let mut fading = self.fading;
+        self.tick_color(kind, r, wind, &mut fading);
+        self.fading = fading;
     }
 
     pub(crate) fn monzen(&mut self, kind: u16, r: &Recipe, dim: &mut bool) {
+        self.tick_color(kind, r, Vec3::ZERO, dim);
+    }
+
+    fn tick_color(&mut self, kind: u16, r: &Recipe, wind: Vec3, dim: &mut bool) {
         let colors = if *dim {
             let [red, green, blue, _] = r.colors[1];
             [r.colors[1], [red, green, blue, 0]]
         } else {
             r.colors
         };
-        self.animate(kind, r, Vec3::ZERO, colors);
-        if kind == 214 && self.material_ended() {
+        self.animate(kind, r, wind, colors);
+        if matches!(kind, 193 | 214) && self.material_ended() {
             self.material_frame = 0;
             self.material_duration = self.life;
             *dim = true;
@@ -174,7 +196,7 @@ impl Particle {
 
     fn animate(&mut self, kind: u16, r: &Recipe, wind: Vec3, colors: [[u8; 4]; 2]) {
         if r.rotating {
-            self.angle = if kind == 179 {
+            self.angle = if matches!(kind, 58 | 179) {
                 wrap(self.frame as f32 * r.spin[1])
             } else {
                 wrap(self.angle + self.spin)
@@ -183,7 +205,7 @@ impl Particle {
         self.previous = self.position;
         self.position += self.velocity;
         self.velocity += self.acceleration;
-        if matches!(kind, 174 | 176 | 177) {
+        if matches!(kind, 174 | 176 | 177 | 183 | 184) {
             self.position += wind * 0.2;
         }
         if self.frame < self.duration {

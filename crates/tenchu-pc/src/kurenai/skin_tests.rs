@@ -1062,3 +1062,109 @@ fn kurenai_disc_hit_spray() {
         );
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_flash_and_firecracker() {
+    use tenchu_kurenai::{
+        input::{Pad, Port, TRIANGLE},
+        items::Rack,
+        mission::{HitEvent, Mission},
+        particles::Task,
+        player::Control,
+        world::World,
+    };
+    let assets = assets();
+    for (code, event, expected) in [
+        (0x2720, 129, &[185, 186, 206][..]),
+        (
+            0x2721,
+            131,
+            &[189, 190, 205, 189, 190, 205, 189, 190, 205][..],
+        ),
+        (
+            0x2749,
+            120,
+            &[
+                150, 151, 152, 153, 154, 154, 154, 154, 154, 154, 154, 154, 154, 154,
+            ][..],
+        ),
+    ] {
+        let mut w = World::load(
+            &assets,
+            Hero::Ayame,
+            0,
+            Mission::new(0, 1),
+            0,
+            &Rack::from_save([-1; 100]),
+        )
+        .unwrap();
+        w.story = None;
+        w.mission.game.cutscene_status = 0;
+        w.mission.game.cutscene_mode = 0;
+        w.mission.game.hidden = false;
+        let mut port = Port::default();
+        for _ in 0..8 {
+            w.tick(&port, Control::default(), &mut || 9).unwrap();
+        }
+        w.mission.game.flags = 0;
+        w.player.actor.inventory.add(code, 1);
+        let mut start = None;
+        for frame in 0..140 {
+            port.update(Pad {
+                buttons: if frame == 0 { TRIANGLE } else { 0 },
+                ..Default::default()
+            });
+            w.tick(&port, Control::default(), &mut || 9).unwrap();
+            let m = &w.mission;
+            let layers = m
+                .particles
+                .tasks
+                .iter()
+                .filter_map(|t| {
+                    if let Task::Animation(a) = t {
+                        Some(a)
+                    } else {
+                        None
+                    }
+                })
+                .collect::<Vec<_>>();
+            if m.hit_events
+                .iter()
+                .any(|e| matches!(e,HitEvent::Effect{kind,..} if *kind==event))
+            {
+                assert!(start.replace(frame).is_none());
+                // The firecracker's two fuse layers remain linked until
+                // their reset callback in the following tick.
+                let layers = if code == 0x2721 {
+                    assert_eq!([layers[0].kind, layers[1].kind], [187, 188]);
+                    &layers[2..]
+                } else {
+                    &layers[..]
+                };
+                assert_eq!(layers.iter().map(|a| a.kind).collect::<Vec<_>>(), expected);
+                if code == 0x2721 {
+                    assert_ne!(layers[0].velocity, layers[3].velocity);
+                    for group in layers.chunks_exact(3) {
+                        assert!(group.iter().all(|p| p.velocity == group[0].velocity));
+                    }
+                }
+            }
+            if let Some(start) = start
+                && frame == start + 1
+            {
+                assert!(layers.iter().all(|p| !p.particles.is_empty()));
+                if code == 0x2720 {
+                    assert_eq!((m.game.fade.color, m.game.fade.remaining), (0xffffff, 99));
+                }
+                if code == 0x2749 {
+                    let a = layers[4].particles[0].position;
+                    let b = layers[13].particles[0].position;
+                    assert!((b - a).length() > 650.);
+                }
+                break;
+            }
+        }
+        assert!(start.is_some(), "{code:x}");
+    }
+}

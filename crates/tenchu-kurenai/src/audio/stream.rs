@@ -101,11 +101,17 @@ impl Controller {
             return;
         }
         if let Some(stream) = &mut self.stream {
-            stream.cursor.pause_requested = paused;
-            if !paused && self.status == Status::Paused {
-                stream.cursor.index = 0;
-                self.status = Status::Playing;
+            let cursor = &mut stream.cursor;
+            if !paused && cursor.pause_requested {
+                // BG_Restart restores the play volume directly even
+                // when it cancels a pause before the interrupt.
+                cursor.output_volume = cursor.volume;
+                if self.status == Status::Paused {
+                    cursor.index = 0;
+                    self.status = Status::Playing;
+                }
             }
+            cursor.pause_requested = paused;
         }
     }
 
@@ -173,7 +179,9 @@ impl Controller {
                     && let Music::Loop(id) | Music::Once(id) = command
                 {
                     self.track = Some(id);
-                    self.stream.as_mut().unwrap().cursor.volume = self.maximum;
+                    let cursor = &mut self.stream.as_mut().unwrap().cursor;
+                    cursor.volume = self.maximum;
+                    cursor.output_volume = self.maximum;
                     self.status = Status::Playing;
                     if let Some(library) = library {
                         self.select(&mut library.lock().unwrap(), true);
@@ -254,7 +262,7 @@ impl Controller {
             [0; 2]
         } else {
             std::array::from_fn(|c| {
-                (i32::from(sample[c]) * i32::from(stream.cursor.volume[c])) >> 15
+                (i32::from(sample[c]) * i32::from(stream.cursor.output_volume[c])) >> 15
             })
         };
         stream.cursor.index += 1;
@@ -294,6 +302,7 @@ pub(super) struct Cursor {
     pause_requested: bool,
     close: bool,
     volume: [u16; 2],
+    output_volume: [u16; 2],
 }
 
 impl Stream {
@@ -319,6 +328,7 @@ impl Stream {
                 pause_requested: false,
                 close: false,
                 volume: [0; 2],
+                output_volume: [0; 2],
             },
         })
     }
@@ -368,6 +378,9 @@ impl Stream {
             // SCP_BGMFadeOut shifts the requested step to the left by one.
             cursor.volume = [cursor.volume[0].saturating_sub(550 << 1); 2];
         }
+        // BG_SetVolume changes the play volume immediately. BG_Thread
+        // programs the device on transfer, after the draining check.
+        cursor.output_volume = cursor.volume;
         Ok(if cursor.pause_requested {
             Status::Paused
         } else {

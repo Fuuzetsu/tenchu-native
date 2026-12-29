@@ -92,6 +92,54 @@ fn kurenai_disc_checkpoint_audio() -> Result<()> {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_checkpoint_pending_music_volume() -> Result<()> {
+    use tenchu_kurenai::audio::FRAMES;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let play = || -> Result<Audio> {
+        let mut audio = Audio::load(&assets)?;
+        audio.music(Music::Loop(7));
+        for _ in 0..3 {
+            audio.tick(&assets, false)?;
+        }
+        Ok(audio)
+    };
+
+    // Moving the options slider to zero leaves the remainder of this
+    // transfer audible. A save made between the request and the interrupt
+    // must retain both gains.
+    let mut control = play()?;
+    let mut audio = play()?;
+    audio.configure(0, 0, false);
+    let point = audio_state(&audio)?;
+    let mut restored = Audio::load(&assets)?;
+    restored.restore(&assets, point.decode()?)?;
+    let mut original = vec![[0; 2]; 2 * HALF_FRAMES - FRAMES];
+    let mut muted = original.clone();
+    let mut resumed = original.clone();
+    control.mix(&assets, &mut original)?;
+    audio.mix(&assets, &mut muted)?;
+    restored.mix(&assets, &mut resumed)?;
+    let boundary = HALF_FRAMES - FRAMES;
+    assert!(original[..boundary].iter().any(|&f| f != [0; 2]));
+    assert!(original[boundary..].iter().any(|&f| f != [0; 2]));
+    assert!(muted[..boundary] == original[..boundary]);
+    assert!(muted[boundary..].iter().all(|&f| f == [0; 2]));
+    assert!(resumed == muted);
+
+    // Cancelling the pause before the next transfer restores the new
+    // play volume immediately. Disable cue volume for this comparison.
+    restored.configure(0, 100, false);
+    control.tick(&assets, false)?;
+    assert!(restored.tick(&assets, true)? == [[0; 2]; FRAMES]);
+    let expected = control.tick(&assets, false)?;
+    assert!(expected.iter().any(|&f| f != [0; 2]));
+    assert!(restored.tick(&assets, false)? == expected);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_checkpoint_player_banks() -> Result<()> {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;

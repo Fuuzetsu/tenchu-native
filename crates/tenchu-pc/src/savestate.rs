@@ -77,6 +77,10 @@ pub(crate) fn encode_payload(payload: &[u8]) -> Result<Vec<u8>> {
 }
 
 pub fn decode<T: DeserializeOwned>(bytes: &[u8]) -> Result<T> {
+    deserialize_payload(&decode_payload(bytes)?)
+}
+
+pub(crate) fn decode_payload(bytes: &[u8]) -> Result<Vec<u8>> {
     if bytes.len() > FILE_LIMIT || bytes.get(..8) != Some(MAGIC) {
         return Err("Not a Tenchu savestate, or the file is too large".into());
     }
@@ -113,7 +117,11 @@ pub fn decode<T: DeserializeOwned>(bytes: &[u8]) -> Result<T> {
     if payload.len() as u64 != length || Sha256::digest(&payload).as_slice() != checksum {
         return Err("Savestate checksum failed; the file is incomplete or damaged".into());
     }
-    let (state, remaining) = postcard::take_from_bytes(&payload)
+    Ok(payload)
+}
+
+pub(crate) fn deserialize_payload<T: DeserializeOwned>(payload: &[u8]) -> Result<T> {
+    let (state, remaining) = postcard::take_from_bytes(payload)
         .map_err(|e| format!("Cannot decode this savestate: {e}"))?;
     if !remaining.is_empty() {
         return Err("Savestate contains unexpected trailing data".into());

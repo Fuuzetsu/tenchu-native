@@ -1,5 +1,22 @@
 # Source provenance
 
+## Kurenai stream transfer volume and state version (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/menu/option_controls.c,
+src/sound/{game_volume,background_control}.c and src/iop/stream.c.
+BG_SetVolume updates the logical volume. BG_Thread applies it to
+the streaming output on the next transfer after the draining check.
+BG_Start and BG_Restart set the output volume directly. Retain both
+volumes in the audio cursor so a checkpoint between the command and
+interrupt resumes with the same samples.
+
+The Kurenai state and recording version is kurenai-jp-10. Check the
+version and existing F7 run identifier before decoding the remaining
+payload. Reuse the shared file checks and trailing data validation.
+The regular campaign save format is unchanged. JP fixtures compare
+the options track on each side of a transfer, cancellation of a pending
+pause and the rejection of old slots and recordings.
+
 ## Kurenai legacy winding (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/vu/legacy.vsm uses the MAC

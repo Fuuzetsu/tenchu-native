@@ -20,7 +20,8 @@ impl native::Target for Session {
         &mut self.debug
     }
     fn restore_frame(&mut self, snapshot: &Snapshot, recorded: bool, imported: bool) -> Result<()> {
-        self.restore_checkpoint(snapshot.decode()?, Some(recorded), imported)
+        let checkpoint = self.campaign.decode_checkpoint(&snapshot.bytes()?)?;
+        self.restore_checkpoint(checkpoint, Some(recorded), imported)
     }
     fn report(&self) -> Result<Vec<u8>> {
         self.report()
@@ -134,7 +135,8 @@ impl Session {
                     .checkpoint(&self.pads, &self.settings, &mut Recorder::default())?;
             storage::atomic_write(path, &savestate::encode_payload(&snapshot.bytes()?)?)?;
         } else {
-            let state = savestate::decode(&savestate::read(path)?)?;
+            let payload = savestate::decode_payload(&savestate::read(path)?)?;
+            let state = self.campaign.decode_checkpoint(&payload)?;
             self.restore_checkpoint(state, None, false)?;
             self.clear_history();
         }
@@ -344,8 +346,26 @@ mod tests {
         s.pads.ports[1].vibration.request(Pulse::Grip, 0, 50, 30);
         tick(&mut s)?;
         s.pads.ports[1].vibration.request(Pulse::Alert, 1, 120, 5);
-        s.state_file(&state, true)?;
+        // Earlier cursors end before the current output volume. Reject
+        // the slot and recording by their header even with a short body.
         let start = bytes(&s)?;
+        for signature in [
+            "kurenai-jp-9",
+            "kurenai-jp-9/seed",
+            "kurenai-jp-9/coop/seed",
+        ] {
+            let legacy = Snapshot::encode(&signature)?;
+            let data = savestate::encode_payload(&legacy.bytes()?)?;
+            std::fs::write(&state, data).map_err(|e| e.to_string())?;
+            assert_eq!(
+                s.state_file(&state, false).unwrap_err(),
+                "Incompatible Kurenai state."
+            );
+            let error = native::Target::restore_frame(&mut s, &legacy, true, true).unwrap_err();
+            assert_eq!(error, "Incompatible Kurenai state.");
+            assert!(bytes(&s)? == start);
+        }
+        s.state_file(&state, true)?;
         let pcm = tick(&mut s)?;
         let next = bytes(&s)?;
         s.campaign.main_menu()?;

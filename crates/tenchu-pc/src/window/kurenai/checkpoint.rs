@@ -5,7 +5,7 @@ use crate::rewind::{Recorder, Snapshot};
 use tenchu_assets::checkpoint::Capture;
 use tenchu_kurenai::checkpoint::{AudioSnapshot, WorldSnapshot};
 
-const SIGNATURE: &str = "kurenai-jp-9";
+const SIGNATURE: &str = "kurenai-jp-10";
 
 #[derive(serde::Deserialize)]
 pub(in crate::window::kurenai) struct Checkpoint {
@@ -35,6 +35,20 @@ impl Campaign {
             Some(seed) => format!("{SIGNATURE}/{}", seed.seed_digest).into(),
             None => SIGNATURE.into(),
         }
+    }
+
+    pub(in crate::window::kurenai) fn decode_checkpoint(
+        &self,
+        payload: &[u8],
+    ) -> Result<Checkpoint> {
+        // A previous stream cursor can be shorter than the current one.
+        // Reject its version before decoding any version-dependent fields.
+        let (signature, _) = postcard::take_from_bytes::<&str>(payload)
+            .map_err(|_| "Invalid Kurenai state header.")?;
+        if signature != self.state_signature() {
+            return Err("Incompatible Kurenai state.".into());
+        }
+        crate::savestate::deserialize_payload(payload)
     }
 
     pub(in crate::window::kurenai) fn checkpoint(

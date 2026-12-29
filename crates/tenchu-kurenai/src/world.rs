@@ -11,6 +11,7 @@ use crate::{
     player::{Control, Player, Resources},
     projection::Projection,
     streaming::Streaming,
+    tutorial::{self, Tutorial},
 };
 pub use display::Display;
 use tenchu_assets::{
@@ -39,6 +40,7 @@ pub struct World {
     pub partner: Option<Box<crate::coop::Partner>>,
     pub roster: Roster,
     pub show_hud: bool,
+    pub tutorial: Option<Box<Tutorial>>,
     pub round: Option<Box<crate::results::Round>>,
     phase: Phase,
     placements: Option<(ItemMap, Rack)>,
@@ -74,6 +76,11 @@ impl World {
         let mut streaming = Streaming::new(assets, &stage)?;
         let objects =
             crate::objects::Objects::new(assets, &mut stage, &mut streaming, &mut mission)?;
+        let tutorial = if episode == 32 && mission.mode == GameMode::Tutorial {
+            Some(Box::new(Tutorial::new(assets.tutorial()?)))
+        } else {
+            None
+        };
         let mut world = Self {
             objects,
             display: Display::load(
@@ -93,7 +100,8 @@ impl World {
             player,
             partner: None,
             roster: Roster::pending(layout)?,
-            show_hud: true,
+            show_hud: tutorial.is_none(),
+            tutorial,
             round: None,
             phase: Phase::Player,
             placements,
@@ -155,6 +163,7 @@ impl World {
             placements,
             show_hud,
             round,
+            tutorial,
         } = self;
         let mut partner = partner.as_deref_mut();
         if *phase == Phase::Running && !m.game.paused {
@@ -222,6 +231,9 @@ impl World {
                     .hud
                     .tick_items(m, player, &data.items, *show_hud, port.repeat)?;
                 m.lock_gauge.tick(roster);
+                if let Some(tutorial) = tutorial {
+                    tutorial.sensor(m);
+                }
                 display.hud.tick(m, *show_hud, timer);
                 if let Some(p) = partner.as_deref_mut() {
                     p.tick_hud(m, roster, *show_hud, second_port, timer)?;
@@ -323,6 +335,22 @@ impl World {
                 m,
                 story.as_ref().is_some_and(Story::reading),
             )?;
+            if let Some(tutorial) = tutorial {
+                tutorial.tick(
+                    tutorial::Tick {
+                        projection: camera.projection(&m.quake),
+                        m,
+                        player,
+                        roster,
+                        data,
+                        streaming,
+                        port,
+                        hud: &mut display.hud,
+                    },
+                    timer,
+                )?;
+                *show_hud = tutorial.show_hud();
+            }
             m.game.record_position(stage, player);
             if let Some(p) = partner.as_deref_mut()
                 && !paused
@@ -428,6 +456,9 @@ impl World {
                 Phase::Enemies => Phase::Objects,
                 Phase::Objects | Phase::Running => Phase::Running,
             };
+        }
+        if let Some(tutorial) = tutorial {
+            tutorial.late(m, player, timer);
         }
         display.hud.queue(m, roster);
         if let Some(p) = partner.as_deref_mut() {

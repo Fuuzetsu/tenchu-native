@@ -164,6 +164,7 @@ pub enum HitEvent {
     Corpse(usize),
     ForgetCorpse(usize),
     Sound(usize, u16),
+    PositionSound(u16, Vec3),
     StopSound(u16),
     SimpleEffect(u16),
     EnemyMotion(usize, i32),

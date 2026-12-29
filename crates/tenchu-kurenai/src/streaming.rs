@@ -91,6 +91,27 @@ impl Streaming {
         self.resident.block(block.bank) == Some(u16::from(block.block as u8))
     }
 
+    pub(crate) fn tutorial_area(
+        &mut self,
+        area: usize,
+        data: &Resources,
+        p: &mut Player,
+        m: &mut Mission,
+    ) -> Result<()> {
+        let route = self
+            .plan
+            .routes
+            .get(area)
+            .ok_or("Missing Kurenai lesson area")?;
+        let first = route.blocks.first().ok_or("Empty Kurenai lesson area")?;
+        if self.loaded(first) {
+            p.warp(data, m, route.warp, Warp::Neutral)?;
+        } else {
+            self.request(m, p, Load::Route(area), 0x40);
+        }
+        Ok(())
+    }
+
     fn request(&mut self, m: &mut Mission, p: &Player, load: Load, flags: u16) -> bool {
         let g = &mut m.game;
         if g.cutscene_status & 0x204 != 0 || !g.can_shift(&p.actor) {

@@ -1,0 +1,406 @@
+//! MapManTutorialCtrl and the STG50 lesson tasks. The 7000 and 23000
+//! priority tasks run after the stage controller, even without a renderer.
+mod display;
+mod leaves;
+mod lessons;
+use crate::{
+    audio::Event,
+    enemy::Roster,
+    game::Request,
+    hud::Hud,
+    input::{CIRCLE, CROSS, DOWN, Port, START, UP},
+    mission::Mission,
+    player::{Player, Resources, Warp},
+    projection::Projection,
+    save::Progress,
+    streaming::Streaming,
+};
+use tenchu_assets::{
+    Result,
+    kurenai::{tutorial::Tables, ui::Quad},
+};
+
+pub(crate) struct Tick<'a> {
+    pub m: &'a mut Mission,
+    pub player: &'a mut Player,
+    pub roster: &'a mut Roster,
+    pub data: &'a Resources,
+    pub streaming: &'a mut Streaming,
+    pub port: &'a Port,
+    pub hud: &'a mut Hud,
+    pub projection: Projection,
+}
+
+const SELECTOR: u16 = 1;
+const EXPLAIN: u16 = 2;
+const PLAY: u16 = 4;
+const EXIT: u16 = 8;
+const REWARD: u16 = 0x10;
+const MUSIC: u16 = 0x200;
+const REPLACING: u16 = 0x400;
+const CLEANUP: u16 = 0x800;
+const SETUP: u16 = 0x1000;
+const NEXT_LINE: u16 = 0x2000;
+const TRANSITION: u16 = 0x4000;
+const LOADING: u16 = 0x8000;
+
+pub struct Tutorial {
+    tables: Tables,
+    progress: Progress,
+    save_required: bool,
+    status: u16,
+    state: u8,
+    lesson: usize,
+    lesson_state: u8,
+    first_menu: bool,
+    offsets: [f32; 4],
+    menu_timer: usize,
+    leaves: Option<leaves::Leaves>,
+    reading: bool,
+    page: usize,
+    texture: usize,
+    line: usize,
+    lines: Vec<display::Line>,
+    pulse_falling: bool,
+    pulse_alpha: i16,
+    sensor_status: i16,
+    marker_bounce: f32,
+    marker_alpha: u8,
+    hit_position: glam::Vec3,
+    effect_timer: u8,
+    show_hud: bool,
+    quads: Vec<Quad>,
+}
+
+impl Tutorial {
+    pub(crate) fn new(tables: Tables) -> Self {
+        Self {
+            tables,
+            progress: Progress::default(),
+            save_required: false,
+            status: SELECTOR,
+            state: 0,
+            lesson: 0,
+            lesson_state: 0,
+            first_menu: true,
+            offsets: [0.; 4],
+            menu_timer: 0,
+            leaves: None,
+            reading: false,
+            page: 0,
+            texture: 0,
+            line: 0,
+            lines: Vec::new(),
+            pulse_falling: false,
+            pulse_alpha: 0,
+            sensor_status: 1,
+            marker_bounce: 0.,
+            marker_alpha: 0,
+            hit_position: glam::Vec3::ZERO,
+            effect_timer: 0,
+            show_hud: false,
+            quads: Vec::new(),
+        }
+    }
+
+    pub fn configure(&mut self, progress: &Progress) {
+        self.progress.clone_from(progress);
+    }
+
+    /// Copy only the tutorial completion and reward fields back to the card.
+    /// CheckTutorialSaveFlag reflects new lessons, not receipt of Utusemi.
+    pub fn apply(&self, progress: &mut Progress) -> bool {
+        progress.tutorial = self.progress.tutorial;
+        for (target, source) in progress
+            .characters
+            .iter_mut()
+            .zip(&self.progress.characters)
+        {
+            target.stock[36] = source.stock[36];
+        }
+        self.save_required
+    }
+
+    pub fn finished(&self) -> bool {
+        self.status & EXIT != 0 && self.state == 3
+    }
+
+    pub fn lesson(&self) -> usize {
+        self.lesson
+    }
+
+    pub fn quads(&self) -> &[Quad] {
+        &self.quads
+    }
+
+    pub(crate) fn show_hud(&self) -> bool {
+        self.show_hud
+    }
+
+    pub(crate) fn sensor(&self, m: &mut Mission) {
+        if self.sensor_status != 1 {
+            m.master.status = self.sensor_status;
+            m.master.distance = 1000.;
+        }
+    }
+
+    pub(crate) fn tick(&mut self, mut tick: Tick, timer: &mut impl FnMut() -> u16) -> Result<()> {
+        self.quads.clear();
+        tick.m.game.hidden = false;
+        if self.status & MUSIC == 0 {
+            self.status |= MUSIC;
+            tick.m.game.requests.push(Request::LoopMusic(26));
+        }
+        if self.status & SELECTOR != 0 {
+            self.selector(&mut tick);
+        } else if self.status & EXPLAIN != 0 {
+            self.explanation(&mut tick);
+        } else if self.status & PLAY != 0 {
+            self.play(&mut tick, timer)?;
+        } else {
+            self.show_hud = false;
+            if self.state == 0 {
+                self.offsets = [0.; 4];
+                tick.m.game.fade.start(15, 0x20000000, 0);
+                self.state = 3;
+            }
+            self.background();
+            self.title();
+        }
+        if self.status & TRANSITION != 0 {
+            self.status &= !TRANSITION;
+            self.state = 0;
+            tick.m.items.delete_timer = 10;
+            tick.m.selection.acquired.clear();
+            tick.hud.reset_enemies();
+            tick.player.actor.action_flags2 &= !0x1000000000;
+            self.sensor_status = 1;
+            if self.status & SELECTOR != 0 && self.progress.tutorial_reward() {
+                self.status |= REWARD;
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn late(
+        &mut self,
+        m: &mut Mission,
+        player: &Player,
+        timer: &mut impl FnMut() -> u16,
+    ) {
+        self.scroll(m.game.cutscene_shift(&player.actor) == 1, m.game.paused);
+        if let Some(leaves) = &mut self.leaves {
+            leaves.tick(&mut m.random, timer, &mut self.quads);
+        }
+    }
+
+    fn selector(&mut self, tick: &mut Tick) {
+        let m = &mut *tick.m;
+        let buttons = tick.port.digital.pressed;
+        let mut title = true;
+        let mut reward = false;
+        if self.state == 0 {
+            m.map_control(true);
+            m.game.fade.start(15, 0x20000000, 0);
+            m.game.judgment = 0;
+            if self.first_menu {
+                self.first_menu = false;
+                self.offsets = [-255., 256., -640., 640.];
+                self.menu_timer = 0;
+            } else {
+                self.offsets = [0.; 4];
+                self.menu_timer = 30;
+            }
+            self.state = 1;
+        }
+        if self.state == 5 {
+            self.status &= !REWARD;
+            m.game.sound(Event::Voice(20, 2));
+            m.game.fade.start(15, 0x20000001, 0xffffff);
+            self.state = 6;
+        }
+        match self.state {
+            1 => {
+                title = false;
+                self.menu_timer += 1;
+                self.offsets[0] = (self.offsets[0] + 12.8).min(0.);
+                self.offsets[1] = (self.offsets[1] - 12.8).max(0.);
+                if self.menu_timer > 20 {
+                    self.offsets[2] += 640. / 12.;
+                    self.offsets[3] -= 640. / 12.;
+                    if self.offsets[2] > 0. {
+                        self.offsets[2..].fill(0.);
+                        self.state = if self.status & REWARD != 0 { 5 } else { 10 };
+                        self.leaves = Some(Default::default());
+                    }
+                }
+            }
+            6 => {
+                title = false;
+                reward = true;
+                if buttons & CROSS != 0 {
+                    m.game.sound(Event::Voice(3, 2));
+                    self.state = 10;
+                }
+            }
+            10 => {
+                self.offsets = [0.; 4];
+                if !m.game.paused {
+                    if buttons & CIRCLE != 0 {
+                        m.game.fade.start(15, 0x40000000, 0);
+                        m.game.sound(Event::Voice(22, 2));
+                        self.state = 11;
+                    } else if buttons & CROSS != 0 {
+                        self.status = TRANSITION | MUSIC | EXIT;
+                        m.game.sound(Event::Voice(3, 2));
+                    } else {
+                        if tick.port.menu_repeat & DOWN != 0 && self.lesson < 7 {
+                            self.lesson += 1;
+                            m.game.sound(Event::Voice(21, 2));
+                        }
+                        if tick.port.menu_repeat & UP != 0 && self.lesson != 0 {
+                            self.lesson -= 1;
+                            m.game.sound(Event::Voice(21, 2));
+                        }
+                    }
+                }
+            }
+            _ if m.game.fade.finished() => self.status = TRANSITION | MUSIC | EXPLAIN,
+            _ => (),
+        }
+        self.show_hud = false;
+        self.background();
+        if reward {
+            self.tile(2, 40);
+            self.tile(2, 41);
+        }
+        if title {
+            self.title();
+        }
+    }
+
+    fn explanation(&mut self, tick: &mut Tick) {
+        let g = &mut tick.m.game;
+        let lesson = self.tables.lessons[self.lesson];
+        if self.state == 0 {
+            self.texture = 0;
+            self.page = 0;
+            self.reading = false;
+            self.status |= LOADING;
+            self.state = 1;
+        }
+        match self.state {
+            1 => {
+                // Keep submission and completion as separate task invocations
+                // even when every EXTRA.BIN image is already resident.
+                self.reading = !self.reading;
+                if self.reading {
+                    return;
+                }
+                if self.texture < lesson.pages {
+                    self.texture += 1;
+                    return;
+                }
+                g.fade.start(15, 0x20000000, 0);
+                self.state = 2;
+            }
+            2 if !g.paused => {
+                let buttons = tick.port.digital.pressed;
+                if buttons & START != 0 {
+                    g.fade.start(15, 0x40000000, 0);
+                    self.state = 3;
+                    g.sound(Event::Voice(22, 2));
+                } else if buttons & CIRCLE != 0 {
+                    self.page += 1;
+                    if self.page >= lesson.pages {
+                        self.page -= 1;
+                        self.texture = lesson.pages;
+                        g.fade.start(15, 0x40000000, 0);
+                        self.state = 3;
+                    }
+                    g.sound(Event::Voice(21, 2));
+                } else if buttons & CROSS != 0 {
+                    g.sound(Event::Voice(3, 2));
+                    if self.page == 0 {
+                        g.fade.start(15, 0x40000000, 0);
+                        self.state = 4;
+                    } else {
+                        self.page -= 1;
+                    }
+                }
+            }
+            3 | 4 if g.fade.finished() => {
+                self.leaves = None;
+                tick.m.items.delete_timer = 10;
+                self.status = TRANSITION | MUSIC | if self.state == 4 { SELECTOR } else { PLAY };
+            }
+            _ => (),
+        }
+        self.background();
+        self.lesson_page();
+    }
+
+    fn play(&mut self, tick: &mut Tick, timer: &mut impl FnMut() -> u16) -> Result<()> {
+        let m = &mut *tick.m;
+        let p = &mut *tick.player;
+        let lesson = self.tables.lessons[self.lesson];
+        match self.state {
+            0 => {
+                self.status |= LOADING | SETUP;
+                p.actor.abilities = 0;
+                tick.hud.reset_enemies();
+                self.sensor_status = 1;
+                self.show_hud = true;
+                self.page = self.texture;
+                self.texture = 0;
+                self.line = 0;
+                self.lesson_state = 0;
+                self.pulse_alpha = 0;
+                m.game.judgment = self.lesson as i16 + 1;
+                tick.streaming.tutorial_area(lesson.area, tick.data, p, m)?;
+                self.state = 1;
+            }
+            1 if m.game.stage_read_status == 1 && self.status & SETUP == 0 => {
+                m.map_control(false);
+                m.game.fade.start(15, 0x20000000, 0);
+                self.status = (self.status & !LOADING) | NEXT_LINE;
+                self.pulse_falling = true;
+                self.state = 2;
+            }
+            2 => {
+                let shift = m.game.cutscene_shift(&p.actor) == 1;
+                if shift && self.status & REPLACING == 0 && tick.port.digital.pressed & START != 0 {
+                    m.game.sound(Event::Voice(23, 2));
+                    m.game.fade.start(15, 0x40000000, 0);
+                    m.map_control(true);
+                    self.state = 3;
+                } else {
+                    if shift {
+                        self.prompt();
+                    }
+                    if self.status & NEXT_LINE != 0 {
+                        self.status &= !NEXT_LINE;
+                        self.lines
+                            .push(display::Line::new(lesson.first + self.page, self.line));
+                        self.line = (self.line + 1) % lesson.lines;
+                    }
+                }
+            }
+            3 if m.game.fade.finished() => {
+                let start = tick.streaming.plan.routes[0].warp;
+                p.warp(tick.data, m, start, Warp::Neutral)?;
+                p.camera_action = 0;
+                m.game.sound(Event::Off(0));
+                self.save_required |= self.progress.complete_lesson(self.lesson);
+                self.status |= CLEANUP;
+                self.state = 4;
+            }
+            4 if self.status & CLEANUP == 0 => {
+                self.status = TRANSITION | MUSIC | SELECTOR;
+                return Ok(());
+            }
+            _ => (),
+        }
+        self.lesson_tick(tick, timer)
+    }
+}

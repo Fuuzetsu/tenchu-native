@@ -32,6 +32,7 @@ pub mod skin;
 pub use pitfall::Pitfall;
 mod stage;
 pub mod streaming;
+pub mod tutorial;
 pub mod ui;
 pub use stage::{BackgroundBlock, GroundBank, Stage, stage_number};
 

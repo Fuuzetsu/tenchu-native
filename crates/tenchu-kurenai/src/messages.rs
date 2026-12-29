@@ -90,6 +90,9 @@ pub fn subtitles(director: &Director, enabled: bool) -> Vec<Quad> {
 /// The game-over sheet occupies slot 100. Episode-specific messages
 /// use the ordinary cockpit pages, including the restored slot 9.
 pub fn prompts(world: &World, data: &Messages) -> Vec<Quad> {
+    if let Some(tutorial) = &world.tutorial {
+        return tutorial.quads().to_vec();
+    }
     let mut out = Vec::new();
     let m = &world.mission;
     let g = &m.game;

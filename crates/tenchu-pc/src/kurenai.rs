@@ -741,3 +741,7 @@ mod movie_tests;
 #[cfg(test)]
 #[path = "kurenai/message_tests.rs"]
 mod message_tests;
+
+#[cfg(test)]
+#[path = "kurenai/tutorial_tests.rs"]
+mod tutorial_tests;

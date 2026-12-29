@@ -1,5 +1,22 @@
 # Source provenance
 
+## Kurenai training stage (2026-12-29)
+
+Translated tenchu-kurenai-decomp 8ba3a03 src/tutorial/{create,resources,
+control,menu,display,explanation,game,line_task,lesson_*,area_data}.c,
+src/survival/enemies.c, src/particle/{momiji,momiji_draw}.c,
+src/character/{options,input_checks,enemy_noise_tutorial}.c,
+src/hud/cockpit.c and src/item/manager.c. The SLPS-25384 TUTORIAL_TEX
+directory selects seven common graphics and eight lesson directories in
+ARC/EXTRA.BIN. Read these textures from the player's disc when entering
+episode 32. Keep one submission tick and one completion tick per lesson
+texture during the explanation, without modelling optical drive delays.
+The stage controller uses the same residency, player warp, hit lists,
+inventory, enemy tasks, sound and save data as regular play. Disc fixtures
+exercise selector navigation, replacement enemies, projectile contacts,
+noise duration, completion rewards and repeat visits. Retail frame timing,
+the practice blood cleanup and visual matching remain to be checked.
+
 ## Kurenai hit spray and ground marks (2026-12-29)
 
 tenchu-kurenai-decomp 8ba3a03 src/particle/{create_hit,kill_blood,wall_blood,

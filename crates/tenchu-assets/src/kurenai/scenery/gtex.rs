@@ -71,6 +71,18 @@ impl<S: ReadAt> Assets<S> {
                 3,
             )?);
         }
+        if episode == 32 {
+            let entry = self.disc.find("ARC/EXTRA.BIN")?;
+            let archive = self.disc.file(&entry);
+            for (index, [offset, size]) in self.tutorial()?.textures.into_iter().enumerate() {
+                let data = archive.read(offset.into(), size as usize)?;
+                let slot = (crate::kurenai::tutorial::COMMON + index) as i32;
+                textures.push(
+                    SceneTexture::decode(&data, slot, 3)
+                        .map_err(|e| format!("Tutorial EXTRA.BIN at {offset:#x}: {e}"))?,
+                );
+            }
+        }
         Ok(textures)
     }
 }

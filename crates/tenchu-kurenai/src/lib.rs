@@ -32,6 +32,7 @@ pub mod scenery;
 pub mod score;
 pub mod skin;
 pub mod streaming;
+pub mod tutorial;
 pub mod wind;
 pub mod world;
 

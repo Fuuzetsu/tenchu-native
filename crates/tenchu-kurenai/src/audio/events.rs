@@ -156,6 +156,7 @@ impl Audio {
                             .request(&mut self.effects, id, point, Some(object));
                     }
                 }
+                HitEvent::PositionSound(id, point) => self.position(id, point),
                 HitEvent::StopSound(id) => self.effects.off(id),
                 HitEvent::LoopSound { item, channel } => {
                     self.spatial.item(

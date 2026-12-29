@@ -8,3 +8,5 @@ license.workspace = true
 [dependencies]
 tenchu-assets.workspace = true
 glam.workspace = true
+serde.workspace = true
+serde-big-array.workspace = true

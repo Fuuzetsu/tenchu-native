@@ -26,7 +26,7 @@ pub struct Health {
     pub status: u32,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[repr(i16)]
 pub enum GameMode {
     #[default]

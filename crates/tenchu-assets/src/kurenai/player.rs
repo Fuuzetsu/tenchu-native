@@ -2,7 +2,7 @@ pub use super::character::Motion;
 use super::{Assets, character::Definition};
 use crate::{ReadAt, Result, darkness::float, u16_le, u32_le};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Hero {
     Ayame,
     Rin,

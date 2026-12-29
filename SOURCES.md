@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai session and audio checkpoints (2026-12-29)
+
+Use Tenchu Native's tenchu-assets::checkpoint::Capture interface, the
+record order in tenchu-rfd/src/checkpoint.rs and the PC rewind recorder.
+Keep game options, inventory, pause state, pad history, score counters
+and RNG as portable serde values. Reconstruct music and effect data from
+SLPS-25384 using the bank and block rules credited under Kurenai voice
+and music tasks. Each DMA half records its own origin because resuming
+after a pause can reset playback within a partially consumed buffer.
+The audio fixture compares output after loading a fresh mixer and after
+rewinding an existing mixer while voices, fades and music are active.
+
 ## Kurenai character shadow geometry (2026-12-29)
 
 tenchu-kurenai-decomp 8ba3a03 include/{model_file,model_shadow,

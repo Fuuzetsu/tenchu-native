@@ -13,13 +13,13 @@ pub use progress::{Extras, first_episode, mission_number};
 pub const CARD_SIZE: usize = 0x1174;
 pub const CARD_FILE: &str = "BISLPS-25384Kurenai";
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Save {
     pub game: Progress,
     pub settings: Settings,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Settings {
     pub button_mapping: [u8; 8],
     pub vibration: bool,
@@ -92,12 +92,13 @@ impl Settings {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CharacterProgress {
     pub points: i32,
     pub selected_costume: i32,
     pub unlocks: u32,
     /// Item code minus 10000. Zero is an acquired item with no stock left.
+    #[serde(with = "serde_big_array::BigArray")]
     pub stock: [i8; 100],
     pub costumes: [i8; 4],
 }
@@ -120,7 +121,7 @@ impl Default for CharacterProgress {
 
 pub type Grid<T> = [[[T; 3]; 3]; 2];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MissionProgress {
     /// -1 locked, 0 available, 1 cleared.
     pub available: i16,
@@ -130,27 +131,29 @@ pub struct MissionProgress {
     pub time: Grid<i32>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BossProgress {
     pub status: i32,
     /// Player, difficulty, then the three fastest times in nominal ticks.
     pub times: Grid<i32>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SurvivalProgress {
     pub status: i32,
     pub scores: [[i32; 3]; 2],
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Progress {
     pub characters: [CharacterProgress; 2],
     pub missions: [MissionProgress; 18],
     pub bosses: [BossProgress; 11],
     pub survival: [SurvivalProgress; 7],
     pub tutorial: [i8; 8],
+    #[serde(with = "serde_big_array::BigArray")]
     pub gallery: [i8; 64],
+    #[serde(with = "serde_big_array::BigArray")]
     pub cutscenes: [i8; 64],
     pub movies: [i8; 32],
     pub mission_completion: i32,

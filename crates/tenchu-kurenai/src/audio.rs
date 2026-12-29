@@ -1,7 +1,9 @@
 //! Portable sound tasks for the Japanese release. Advance with the logic
 //! clock, even if there is no audio device. Pitch variation uses game RNG.
 mod ambient;
+mod checkpoint;
 mod effects;
+pub use checkpoint::AudioSnapshot;
 mod events;
 mod spatial;
 mod stream;
@@ -14,7 +16,7 @@ pub use stream::Status;
 pub const SAMPLE_RATE: u32 = 48_000;
 pub const FRAMES: usize = SAMPLE_RATE as usize / 60;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Music {
     Loop(u8),
     Once(u8),
@@ -23,7 +25,7 @@ pub enum Music {
     Resume,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Event {
     Player(u8),
     Stage {

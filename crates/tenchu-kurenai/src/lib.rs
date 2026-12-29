@@ -4,6 +4,7 @@ pub use tenchu_assets::kurenai::{Assets, Stage};
 pub mod audio;
 pub mod camera;
 pub mod character;
+pub mod checkpoint;
 pub mod collision;
 pub mod combat;
 pub mod coop;

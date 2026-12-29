@@ -8,7 +8,7 @@ use crate::{
     world::{Phase, World},
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Action {
     Restart,
     RestartRound,
@@ -19,7 +19,7 @@ pub enum Action {
     TutorialSelect,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Pause {
     pub line: usize,
     pub confirming: bool,

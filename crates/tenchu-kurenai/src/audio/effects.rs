@@ -11,7 +11,7 @@ use tenchu_assets::{
 const PITCH: u16 = 941;
 const FULL: [u16; 2] = [0x3fff; 2];
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Command {
     #[default]
     Empty,
@@ -22,9 +22,11 @@ enum Command {
     Stop(u8),
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Queue<const N: usize> {
     read: usize,
     write: usize,
+    #[serde(with = "serde_big_array::BigArray")]
     entries: [Command; N],
 }
 
@@ -54,12 +56,19 @@ impl<const N: usize> Queue<N> {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Effects {
+    #[serde(skip)]
     parameters: Vec<Parameter>,
+    #[serde(skip)]
     common: Sounds,
+    #[serde(skip)]
     player: Sounds,
+    player_bank: Option<Bank>,
     player_number: u8,
+    #[serde(skip)]
     other: Sounds,
+    other_bank: Option<Bank>,
     next: u8,
     controls: [i8; 24],
     used: u32,
@@ -86,8 +95,10 @@ impl Effects {
             parameters,
             common,
             player: Sounds::default(),
+            player_bank: None,
             player_number: 0,
             other: Sounds::default(),
+            other_bank: None,
             next: 1,
             controls: [0; 24],
             used: 0,
@@ -108,11 +119,13 @@ impl Effects {
             Bank::Common => self.common = data,
             Bank::Player(player) => {
                 self.player_number = u8::from(player == 1);
+                self.player_bank = Some(bank);
                 self.player = data;
             }
             Bank::Stage { .. } | Bank::Cutscene { .. } => {
                 self.stop_effect(0);
                 self.ee = Queue::default();
+                self.other_bank = Some(bank);
                 self.other = data;
             }
         }
@@ -247,7 +260,8 @@ impl Effects {
     }
 
     pub fn pause(&mut self, id: u16, volume: u16) {
-        self.cue.key(id, &self.common, id, [volume; 2], PITCH);
+        self.cue
+            .key(id, (Bank::Common, &self.common), id, [volume; 2], PITCH);
     }
 
     pub fn transfer(&mut self) {
@@ -280,11 +294,17 @@ impl Effects {
             Command::Off(sound) => self.stop_effect(sound),
             Command::Play(voice, id, mut gain, pitch) => {
                 let (bank, index) = match id {
-                    4001.. => (&self.other, id - 4000),
-                    3001.. => (&self.other, id - 3000),
+                    4001.. => (
+                        (self.other_bank.unwrap_or(Bank::Common), &self.other),
+                        id - 4000,
+                    ),
+                    3001.. => (
+                        (self.other_bank.unwrap_or(Bank::Common), &self.other),
+                        id - 3000,
+                    ),
                     2001.. => return, // No second player bank is loaded.
-                    1000.. => (&self.player, id - 1000),
-                    _ => (&self.common, id),
+                    1000.. => ((Bank::Player(self.player_number), &self.player), id - 1000),
+                    _ => ((Bank::Common, &self.common), id),
                 };
                 if !self.stereo {
                     gain = [gain[0].max(gain[1]); 2];
@@ -324,10 +344,12 @@ fn scale(value: i32, gain: u16) -> i32 {
     (value * i32::from((gain << 1) as i16)) >> 15
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Voice {
     id: u16,
+    #[serde(skip)]
     sample: Option<Arc<Sample>>,
+    source: Option<(Bank, u16)>,
     gain: [u16; 2],
     phase: u64,
     pitch: u16,
@@ -335,11 +357,19 @@ struct Voice {
 }
 
 impl Voice {
-    fn key(&mut self, id: u16, bank: &Sounds, index: u16, gain: [u16; 2], pitch: u16) {
+    fn key(
+        &mut self,
+        id: u16,
+        (key, bank): (Bank, &Sounds),
+        index: u16,
+        gain: [u16; 2],
+        pitch: u16,
+    ) {
         self.id = id;
         let Some(sample) = bank.samples.get(usize::from(index.wrapping_sub(1))) else {
             return;
         };
+        self.source = Some((key, index));
         self.sample = Some(Arc::clone(sample));
         self.gain = gain;
         self.phase = 0;
@@ -349,6 +379,7 @@ impl Voice {
 
     fn stop(&mut self) {
         self.id = 0;
+        self.source = None;
         self.sample = None;
     }
 
@@ -358,6 +389,7 @@ impl Voice {
         let mut index = (self.phase >> 12) as usize;
         if index >= length {
             let Some(start) = sample.loop_start else {
+                self.source = None;
                 self.sample = None;
                 return None;
             };
@@ -379,6 +411,90 @@ impl Voice {
         let level = [14336, 28672, 32767, 16383][self.age];
         self.age = (self.age + 1).min(3);
         Some(self.gain.map(|gain| scale((value * level) >> 15, gain)))
+    }
+}
+
+impl<const N: usize> Queue<N> {
+    fn valid(&self) -> bool {
+        self.read < N
+            && self.write < N
+            && self.entries.iter().all(|&command| match command {
+                Command::Gain(v, _) | Command::Play(v, ..) | Command::Stop(v) => v < 24,
+                _ => true,
+            })
+    }
+}
+
+impl Effects {
+    fn bank(&self, bank: Bank) -> Option<&Sounds> {
+        if bank == Bank::Common {
+            Some(&self.common)
+        } else if self.player_bank == Some(bank) {
+            Some(&self.player)
+        } else if self.other_bank == Some(bank) {
+            Some(&self.other)
+        } else {
+            None
+        }
+    }
+
+    pub(super) fn reload(&mut self, assets: &Assets<impl ReadAt>, old: &Self) -> Result<()> {
+        if !self.ee.valid()
+            || !self.iop.valid()
+            || self.timer >= 16
+            || self.next > 24
+            || self
+                .player_bank
+                .is_some_and(|b| !matches!(b, Bank::Player(0..=1)))
+            || self
+                .other_bank
+                .is_some_and(|b| !matches!(b, Bank::Stage { .. } | Bank::Cutscene { .. }))
+        {
+            return Err("Invalid Kurenai sound queue".into());
+        }
+        if let Some(bank) = self.player_bank.filter(|b| old.player_bank != Some(*b)) {
+            self.player = assets.sound_bank(bank)?;
+        }
+        if let Some(bank) = self.other_bank.filter(|b| old.other_bank != Some(*b)) {
+            self.other = assets.sound_bank(bank)?;
+        }
+        // A player voice may finish after the player bank has changed.
+        let mut retired: Vec<(Bank, Sounds)> = Vec::new();
+        for i in 0..=self.voices.len() {
+            let voice = self.voices.get(i).unwrap_or(&self.cue);
+            if voice.age > 3 || voice.phase >> 12 > u64::from(u32::MAX) {
+                return Err("Invalid Kurenai voice phase".into());
+            }
+            let Some((bank, index)) = voice.source else {
+                continue;
+            };
+            let sounds = if let Some(sounds) = old.bank(bank).or_else(|| self.bank(bank)) {
+                sounds
+            } else {
+                if !retired.iter().any(|(key, _)| *key == bank) {
+                    retired.push((bank, assets.sound_bank(bank)?));
+                }
+                &retired.iter().find(|(key, _)| *key == bank).unwrap().1
+            };
+            let sample = sounds
+                .samples
+                .get(usize::from(index.wrapping_sub(1)))
+                .cloned()
+                .ok_or("Missing Kurenai checkpoint sample")?;
+            self.voices.get_mut(i).unwrap_or(&mut self.cue).sample = Some(sample);
+        }
+        Ok(())
+    }
+
+    pub(super) fn reuse(&mut self, old: &mut Self) {
+        self.parameters = std::mem::take(&mut old.parameters);
+        self.common = std::mem::take(&mut old.common);
+        if self.player_bank == old.player_bank {
+            self.player = std::mem::take(&mut old.player);
+        }
+        if self.other_bank == old.other_bank {
+            self.other = std::mem::take(&mut old.other);
+        }
     }
 }
 

@@ -782,3 +782,7 @@ mod message_tests;
 #[cfg(test)]
 #[path = "kurenai/tutorial_tests.rs"]
 mod tutorial_tests;
+
+#[cfg(test)]
+#[path = "kurenai/checkpoint_tests.rs"]
+mod checkpoint_tests;

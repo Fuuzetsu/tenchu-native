@@ -37,7 +37,7 @@ impl Default for Pad {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Buttons {
     pub held: u16,
     pub pressed: u16,
@@ -59,7 +59,7 @@ impl Buttons {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Vibration {
     pub motors: [u8; 2],
     pending: Option<[u8; 2]>,
@@ -84,7 +84,7 @@ impl Vibration {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Port {
     pub digital: Buttons,
     pub analog: Buttons,

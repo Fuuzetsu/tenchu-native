@@ -29,7 +29,7 @@ pub use effects::{Leaf, Letter, MonzenEffect};
 pub use panel::Panel;
 pub use rewards::Rewards;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Event {
     PlayMusic(u8),
     StopMusic,

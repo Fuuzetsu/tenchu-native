@@ -1,8 +1,9 @@
 use super::{BASE, Inventory};
 use tenchu_assets::Result;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Rack {
+    #[serde(with = "serde_big_array::BigArray")]
     pub stock: [i16; 100],
 }
 

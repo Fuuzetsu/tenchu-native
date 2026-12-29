@@ -6,7 +6,7 @@ use crate::{
     ReadAt, Result, audio::adpcm::Sample, check_span, disc::Entry, i16_le, u16_le, u32_le,
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Bank {
     Common,
     Player(u8),

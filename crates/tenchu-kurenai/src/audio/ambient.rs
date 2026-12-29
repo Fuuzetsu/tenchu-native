@@ -3,16 +3,18 @@ use super::{effects::Effects, spatial::Listener};
 use crate::random::Random;
 use tenchu_assets::kurenai::audio::{Ambience, Emitter};
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Ambient {
+    #[serde(skip)]
     pub sources: Ambience,
+    pub stage: Option<u8>,
     pub active: bool,
     pub paused: bool,
     pub reset: bool,
     channels: [Channel; 4],
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Channel {
     delay: [i16; 12],
     selected: Option<usize>,
@@ -63,6 +65,36 @@ impl Channel {
 }
 
 impl Ambient {
+    pub(super) fn reload(
+        &mut self,
+        assets: &super::Assets<impl super::ReadAt>,
+        old: &Self,
+    ) -> super::Result<()> {
+        if let Some(stage) = self.stage.filter(|_| self.stage != old.stage) {
+            self.sources = assets.ambient_sounds(stage)?;
+        }
+        let sources = if self.stage == old.stage {
+            &old.sources
+        } else {
+            &self.sources
+        };
+        if self
+            .channels
+            .iter()
+            .zip(sources)
+            .any(|(c, row)| c.selected.is_some_and(|i| i >= row.len()))
+        {
+            return Err("Invalid Kurenai ambient channel".into());
+        }
+        Ok(())
+    }
+
+    pub(super) fn reuse(&mut self, old: &mut Self) {
+        if self.stage == old.stage {
+            self.sources = std::mem::take(&mut old.sources);
+        }
+    }
+
     pub fn tick(
         &mut self,
         listener: &Listener,

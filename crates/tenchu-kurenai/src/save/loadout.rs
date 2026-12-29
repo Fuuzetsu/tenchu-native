@@ -25,7 +25,7 @@ pub enum CarryError {
 
 /// The rack is a working copy. Backing out of this menu or failing the
 /// mission discards the withdrawals. Results store the remaining items.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Loadout {
     pub hero: Hero,
     pub rack: Rack,

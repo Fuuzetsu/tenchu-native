@@ -487,12 +487,13 @@ impl Round {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum RoundChoice {
     Selector,
     Retry,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct RoundResult {
     pub request: Request,
     pub rank: Option<usize>,

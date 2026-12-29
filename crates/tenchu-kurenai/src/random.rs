@@ -1,6 +1,6 @@
 //! Source random streams. Each gameplay draw takes the Timer 0 COUNT value
 //! sampled at that call, independent of the presentation clock.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Random {
     seed: u32,
 }

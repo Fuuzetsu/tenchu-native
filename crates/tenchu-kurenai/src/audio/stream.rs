@@ -2,7 +2,7 @@
 use super::{Assets, Music, ReadAt, Result};
 use tenchu_assets::kurenai::audio::{HALF_FRAMES, Track};
 
-#[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Status {
     #[default]
     Idle,
@@ -13,7 +13,7 @@ pub enum Status {
     Ended,
 }
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 enum Step {
     #[default]
     Check,
@@ -24,6 +24,7 @@ enum Step {
     Start,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Controller {
     request: Option<Music>,
     pending: Option<Music>,
@@ -31,6 +32,7 @@ pub(super) struct Controller {
     step: Step,
     pub status: Status,
     pub track: Option<u8>,
+    #[serde(skip)]
     stream: Option<Stream>,
     maximum: [u16; 2],
 }
@@ -69,7 +71,7 @@ impl Controller {
     pub fn volume(&mut self, gain: [u16; 2]) {
         self.maximum = gain.map(|v| v << 1);
         if let Some(stream) = &mut self.stream {
-            stream.volume = self.maximum;
+            stream.cursor.volume = self.maximum;
         }
     }
 
@@ -78,9 +80,9 @@ impl Controller {
             return;
         }
         if let Some(stream) = &mut self.stream {
-            stream.pause_requested = paused;
+            stream.cursor.pause_requested = paused;
             if !paused && self.status == Status::Paused {
-                stream.index = 0;
+                stream.cursor.index = 0;
                 self.status = Status::Playing;
             }
         }
@@ -105,7 +107,7 @@ impl Controller {
                 } else if let Some(stream) = &mut self.stream {
                     self.track = None;
                     if command == Music::Stop || matches!(self.last, Music::Once(_)) {
-                        stream.close = true;
+                        stream.cursor.close = true;
                     } else {
                         self.status = Status::Fading;
                     }
@@ -142,7 +144,7 @@ impl Controller {
                     && let Music::Loop(id) | Music::Once(id) = command
                 {
                     self.track = Some(id);
-                    self.stream.as_mut().unwrap().volume = self.maximum;
+                    self.stream.as_mut().unwrap().cursor.volume = self.maximum;
                     self.status = Status::Playing;
                     self.request = None;
                 }
@@ -160,14 +162,16 @@ impl Controller {
             return Ok([0; 2]);
         }
         let stream = self.stream.as_mut().unwrap();
-        let sample = stream.dma[stream.index];
-        let output = if stream.pause_requested {
+        let sample = stream.dma[stream.cursor.index];
+        let output = if stream.cursor.pause_requested {
             [0; 2]
         } else {
-            std::array::from_fn(|c| (i32::from(sample[c]) * i32::from(stream.volume[c])) >> 15)
+            std::array::from_fn(|c| {
+                (i32::from(sample[c]) * i32::from(stream.cursor.volume[c])) >> 15
+            })
         };
-        stream.index += 1;
-        if stream.index.is_multiple_of(HALF_FRAMES) {
+        stream.cursor.index += 1;
+        if stream.cursor.index.is_multiple_of(HALF_FRAMES) {
             self.status = stream.interrupt(assets, self.status)?;
             if matches!(self.status, Status::Idle | Status::Ended) {
                 self.stream = None;
@@ -182,10 +186,19 @@ const READ_HALVES: usize = 4;
 
 struct Stream {
     file: Track,
-    once: bool,
     dma: Vec<[i16; 2]>,
-    index: usize,
     ring: Vec<[i16; 2]>,
+    cursor: Cursor,
+}
+
+/// Record the source of both DMA halves independently. Resuming from a
+/// pause resets the playback index without rewinding the ring consumer.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub(super) struct Cursor {
+    once: bool,
+    dma: [Option<u32>; 2],
+    ring: [u32; RING_HALVES / READ_HALVES],
+    index: usize,
     read: usize,
     filled: usize,
     next: u32,
@@ -204,64 +217,144 @@ impl Stream {
         let ring = assets.music_read(&file, 2, RING_HALVES as u32)?;
         Ok(Self {
             file,
-            once,
             dma,
             ring,
-            index: 0,
-            read: 0,
-            filled: RING_HALVES,
-            next: RING_HALVES as u32 + 2,
-            draining: false,
-            pause_requested: false,
-            close: false,
-            volume: [0; 2],
+            cursor: Cursor {
+                once,
+                dma: [Some(0), Some(1)],
+                ring: std::array::from_fn(|i| (2 + i * READ_HALVES) as u32),
+                index: 0,
+                read: 0,
+                filled: RING_HALVES,
+                next: RING_HALVES as u32 + 2,
+                draining: false,
+                pause_requested: false,
+                close: false,
+                volume: [0; 2],
+            },
         })
     }
 
     fn interrupt(&mut self, assets: &Assets<impl ReadAt>, status: Status) -> Result<Status> {
-        let destination = &mut self.dma[self.index - HALF_FRAMES..self.index];
-        self.index %= 2 * HALF_FRAMES;
-        if self.filled == 0 {
+        let cursor = &mut self.cursor;
+        let half = cursor.index / HALF_FRAMES - 1;
+        let destination = &mut self.dma[cursor.index - HALF_FRAMES..cursor.index];
+        cursor.index %= 2 * HALF_FRAMES;
+        if cursor.filled == 0 {
             destination.fill([0; 2]);
-            return Ok(if self.close {
+            cursor.dma[half] = None;
+            return Ok(if cursor.close {
                 Status::Idle
             } else {
                 Status::Ended
             });
         }
-        let start = self.read * HALF_FRAMES;
+        cursor.dma[half] =
+            Some(cursor.ring[cursor.read / READ_HALVES] + (cursor.read % READ_HALVES) as u32);
+        let start = cursor.read * HALF_FRAMES;
         destination.copy_from_slice(&self.ring[start..start + HALF_FRAMES]);
-        self.read = (self.read + 1) % RING_HALVES;
-        self.filled -= 1;
-        if self.draining {
-            return Ok(if self.close { Status::Idle } else { status });
+        cursor.read = (cursor.read + 1) % RING_HALVES;
+        cursor.filled -= 1;
+        if cursor.draining {
+            return Ok(if cursor.close { Status::Idle } else { status });
         }
-        if self.read.is_multiple_of(READ_HALVES) {
-            let start = (self.read + RING_HALVES - READ_HALVES) % RING_HALVES * HALF_FRAMES;
-            let source = assets.music_read(&self.file, self.next, READ_HALVES as u32)?;
+        if cursor.read.is_multiple_of(READ_HALVES) {
+            let start = (cursor.read + RING_HALVES - READ_HALVES) % RING_HALVES * HALF_FRAMES;
+            let source = assets.music_read(&self.file, cursor.next, READ_HALVES as u32)?;
+            cursor.ring[start / (HALF_FRAMES * READ_HALVES)] = cursor.next;
             self.ring[start..start + source.len()].copy_from_slice(&source);
-            self.filled += READ_HALVES;
-            self.next += READ_HALVES as u32;
-            if self.next >= self.file.halves() {
-                self.next = 0;
-                self.draining = self.once;
+            cursor.filled += READ_HALVES;
+            cursor.next += READ_HALVES as u32;
+            if cursor.next >= self.file.halves() {
+                cursor.next = 0;
+                cursor.draining = cursor.once;
             }
         }
-        if self.close {
+        if cursor.close {
             return Ok(Status::Idle);
         }
         if status == Status::Fading {
-            if self.volume == [0; 2] {
+            if cursor.volume == [0; 2] {
                 return Ok(Status::Idle);
             }
             // SCP_BGMFadeOut shifts the requested step to the left by one.
-            self.volume = [self.volume[0].saturating_sub(550 << 1); 2];
+            cursor.volume = [cursor.volume[0].saturating_sub(550 << 1); 2];
         }
-        Ok(if self.pause_requested {
+        Ok(if cursor.pause_requested {
             Status::Paused
         } else {
             status
         })
+    }
+}
+
+impl Controller {
+    pub(super) fn cursor(&self) -> Option<&Cursor> {
+        self.stream.as_ref().map(|s| &s.cursor)
+    }
+
+    pub(super) fn reload(
+        &mut self,
+        assets: &Assets<impl ReadAt>,
+        cursor: Option<Cursor>,
+        old: &mut Self,
+    ) -> Result<()> {
+        if matches!(self.status, Status::Idle | Status::Ended) != cursor.is_none() {
+            return Err("Invalid Kurenai stream state".into());
+        }
+        let Some(cursor) = cursor else { return Ok(()) };
+        let (id, once) = match self.last {
+            Music::Loop(id) => (id, false),
+            Music::Once(id) => (id, true),
+            _ => return Err("Missing Kurenai stream track".into()),
+        };
+        let existing = old.stream.as_ref().filter(|_| self.last == old.last);
+        if cursor.index >= 2 * HALF_FRAMES
+            || cursor.read >= RING_HALVES
+            || cursor.filled > RING_HALVES
+            || cursor.once != once
+        {
+            return Err("Invalid Kurenai stream cursor".into());
+        }
+        if let Some(stream) = existing
+            && cursor.dma == stream.cursor.dma
+            && cursor.ring == stream.cursor.ring
+        {
+            self.stream = old.stream.take();
+            self.stream.as_mut().unwrap().cursor = cursor;
+            return Ok(());
+        }
+        let file = assets.music_track(id)?;
+        let mut dma = Vec::with_capacity(HALF_FRAMES * 2);
+        let mut ring = Vec::with_capacity(HALF_FRAMES * RING_HALVES);
+        for (destination, source) in cursor.dma.iter().enumerate() {
+            if let Some(stream) = existing.filter(|s| s.cursor.dma[destination] == *source) {
+                dma.extend_from_slice(
+                    &stream.dma[destination * HALF_FRAMES..(destination + 1) * HALF_FRAMES],
+                );
+            } else if let Some(offset) = source.filter(|&i| i < file.halves()) {
+                dma.extend(assets.music_read(&file, offset, 1)?);
+            } else {
+                dma.resize(dma.len() + HALF_FRAMES, [0; 2]);
+            }
+        }
+        for (destination, &source) in cursor.ring.iter().enumerate() {
+            let size = READ_HALVES * HALF_FRAMES;
+            if let Some(stream) = existing.filter(|s| s.cursor.ring[destination] == source) {
+                ring.extend_from_slice(&stream.ring[destination * size..(destination + 1) * size]);
+            } else if source < file.halves() {
+                ring.extend(assets.music_read(&file, source, READ_HALVES as u32)?);
+            } else {
+                ring.resize(ring.len() + size, [0; 2]);
+            }
+        }
+        self.stream = Some(Stream {
+            file,
+            dma,
+            ring,
+            cursor,
+        });
+        Ok(())
     }
 }
 

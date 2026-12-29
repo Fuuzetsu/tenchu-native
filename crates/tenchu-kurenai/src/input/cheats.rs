@@ -24,7 +24,7 @@ impl Context {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Pads {
     pub ports: [Port; 2],
     pub show_score: bool,

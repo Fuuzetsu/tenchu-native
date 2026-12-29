@@ -50,12 +50,13 @@ impl Listener {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Spatial {
     tasks: Vec<Task>,
     items: [Option<ItemLoop>; 5],
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Task {
     sound: u16,
     voice: u8,
@@ -65,6 +66,7 @@ struct Task {
     angle: Option<f32>,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct ItemLoop {
     voice: u8,
     nearest: usize,
@@ -73,6 +75,18 @@ struct ItemLoop {
 }
 
 impl Spatial {
+    pub(super) fn validate(&self) -> super::Result<()> {
+        if self
+            .tasks
+            .iter()
+            .any(|t| t.voice >= 24 || t.group.is_some_and(|i| i >= self.items.len()))
+            || self.items.iter().flatten().any(|item| item.voice >= 24)
+        {
+            return Err("Invalid Kurenai spatial channel".into());
+        }
+        Ok(())
+    }
+
     pub fn request(
         &mut self,
         effects: &mut Effects,

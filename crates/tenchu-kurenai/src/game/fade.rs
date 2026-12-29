@@ -1,6 +1,6 @@
 //! The last fade update sets the exact endpoint. FadeCheck waits for this
 //! tick, including when the preceding tick decremented count to zero.
-#[derive(Default, Debug)]
+#[derive(Default, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Fade {
     pub remaining: i32,
     pub mode: u32,

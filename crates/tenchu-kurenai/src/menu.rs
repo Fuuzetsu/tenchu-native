@@ -32,7 +32,7 @@ use tenchu_assets::kurenai::{
 };
 pub use title::{Choice, Title};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Event {
     Music { id: u8, repeat: bool },
     StopMusic,
@@ -113,7 +113,7 @@ pub(crate) fn sprite(page: usize, s: Sprite, at: [i16; 2], color: [u8; 4]) -> Qu
     )
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Request {
     pub mode: GameMode,
     pub episode: u8,

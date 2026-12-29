@@ -13,7 +13,7 @@ pub struct Item {
     pub initial_count: u8,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Stack {
     pub item: i16,
     pub count: u8,

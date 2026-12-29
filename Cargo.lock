@@ -3353,6 +3353,8 @@ name = "tenchu-kurenai"
 version = "0.84.3"
 dependencies = [
  "glam",
+ "serde",
+ "serde-big-array",
  "tenchu-assets",
 ]
 

@@ -80,6 +80,7 @@ impl Audio {
         self.ambient.paused = !read;
         if let Some(stage @ (0..=7 | 19..=26 | 50)) = stage_number(episode) {
             self.ambient.sources = assets.ambient_sounds(stage)?;
+            self.ambient.stage = Some(stage);
         }
         Ok(())
     }

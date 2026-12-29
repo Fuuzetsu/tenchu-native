@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai stage object placement (2026-12-29)
+
+Use tenchu-kurenai-decomp 8ba3a03 include/stage_{objects,door,break}.h
+and src/stage/{create_callbacks,prop_placements,animated_prop_setup,
+background_prop_setup,door_setup,rotating_wall_setup,pitfall_setup,
+hit_setup,episode_marker,break_object_setup}.c to select the executable
+tables. Preserve callback order, branches by episode and the distinction
+between movement groups and breakable object IDs. The caller owns game
+mode exclusions, collision binding and task state.
+
 ## Kurenai story scenes in the game task list (2026-12-29)
 
 Schedule the player and resident cast around CUTMAN, game control, the

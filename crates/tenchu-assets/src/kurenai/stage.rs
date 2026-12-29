@@ -115,7 +115,7 @@ impl GroundBank {
 }
 
 impl<S: ReadAt> Assets<S> {
-    fn stage_rows(episode: u8) -> Result<(usize, usize)> {
+    pub(super) fn stage_rows(episode: u8) -> Result<(usize, usize)> {
         // BackCtrlInitSet selects separate story, boss and extra tables.
         let (table, procedures, index) = match episode {
             0..=20 => (0x344c80, 0x344d30, episode),

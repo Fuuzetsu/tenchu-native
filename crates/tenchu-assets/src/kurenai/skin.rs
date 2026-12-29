@@ -5,6 +5,7 @@ use crate::{Result, pixels::Image, slice};
 mod character;
 mod legacy;
 mod packets;
+pub mod placements;
 mod textures;
 
 pub use character::{Attachment, Character, Level};

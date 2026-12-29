@@ -148,3 +148,51 @@ fn kurenai_disc_ayame_pose() {
     draw(&skin, &model, Vec3::Z * 300., 450., |_, _| with_weapon += 1);
     assert_eq!(with_weapon, count + 123);
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_stage_placements() {
+    use tenchu_assets::kurenai::skin::placements::Kind;
+    let assets = assets();
+    for episode in 0..40 {
+        if episode == 18 {
+            assert!(assets.placements(episode).is_err());
+            continue;
+        }
+        let p = assets
+            .placements(episode)
+            .unwrap_or_else(|e| panic!("episode {episode} {e}"));
+        assert_eq!(p.breakables.len(), 6);
+        for g in assets.stage(episode).unwrap().groups {
+            if g.flags & 0x80 != 0 {
+                assert!(usize::from(g.object) < p.breakables.len());
+            }
+            if g.flags & 0x40 != 0 {
+                let index = usize::from(g.index);
+                match g.object {
+                    0 => assert!(index < p.doors.len(), "episode {episode} door {index}"),
+                    2 => assert!(index < p.traps.len(), "episode {episode} trap {index}"),
+                    _ => (),
+                }
+            }
+        }
+    }
+    let seven = assets.placements(7).unwrap();
+    assert_eq!(seven.doors[0].min, [13600., -2200., -1100.]);
+    assert_eq!(seven.doors[0].panels[0].closed, [13672.5, -2100., -950.]);
+    assert_eq!(seven.doors[0].panels[0].open, [13672., -2100., -1148.]);
+    assert_eq!(seven.walls[0].pivot, [13355., -2100., -1300.]);
+    assert_eq!(seven.breakables[0].fragments[1].vertical_speed, -6.);
+    let ten = assets.placements(10).unwrap();
+    assert_eq!(ten.traps[0].position, [500., -1190., -3899.]);
+    assert_eq!(assets.placements(14).unwrap().markers.len(), 6);
+    let fifteen = assets.placements(15).unwrap();
+    assert_eq!(
+        fifteen.props[0].kind,
+        Kind::Hit {
+            group: 4,
+            active_step: 0
+        }
+    );
+    assert_eq!(fifteen.props[0].placement.unwrap().visibility, 96);
+}

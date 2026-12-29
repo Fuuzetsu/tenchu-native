@@ -1122,3 +1122,89 @@ fn kurenai_disc_coop_bandages() {
         assert!(!w.player.actor.wound.state().unwrap().active);
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_stealth_pairs() {
+    use tenchu_kurenai::input::SQUARE;
+    // Competing for one target, independent kills, and Rin's double kill.
+    for (offset, owners) in [
+        (None, &[0][..]),
+        (Some(-300.), &[1, 0]),
+        (Some(120.), &[1, 1]),
+    ] {
+        let mut w = load(0, false);
+        for _ in 0..12 {
+            step(&mut w, &Port::default());
+        }
+        let (place, _, _) = active_guard(&w);
+        let pos = w.player.actor.position + Vec3::new(200., 0., -60.);
+        let ids: Vec<_> = std::iter::once(0.)
+            .chain(offset)
+            .map(|x| {
+                w.spawn_actor(place, pos + Vec3::new(x, 0., -60.), 0, &mut || 7)
+                    .unwrap()
+            })
+            .collect();
+        w.mission.master.precaution = 1;
+        let mut controls = [Port::default(), Port::default()];
+        for (i, p) in [&mut w.player, &mut w.partner.as_mut().unwrap().player]
+            .into_iter()
+            .enumerate()
+        {
+            p.actor.position = pos
+                + Vec3::X
+                    * if i == 1 {
+                        0.
+                    } else if owners == [1, 0] {
+                        -300.
+                    } else {
+                        -50.
+                    };
+            p.actor.stage_position = p.actor.position;
+            p.actor.rotation.y = 0.;
+            p.model.set_position(p.actor.position);
+            p.model.set_direction(p.actor.rotation);
+            p.actor.change_action(1);
+            p.actor.update_contact(&mut w.mission.combat, true);
+            if owners.contains(&i) || i == 1 {
+                controls[i].update(Pad {
+                    buttons: SQUARE,
+                    ..Default::default()
+                });
+            }
+        }
+        for (&id, &owner) in ids.iter().zip(owners) {
+            w.roster.get_mut(id - 0x100).unwrap().unit.actor.target = Some(1 - owner);
+        }
+        let [a, b] = &controls;
+        w.tick_coop([a, b], [Control::default(); 2], &mut || 7)
+            .unwrap();
+        let partner = w.partner.as_ref().unwrap();
+        for (i, event) in [&w.mission.stealth.event, &partner.stealth.event]
+            .into_iter()
+            .enumerate()
+        {
+            assert_eq!(event.is_some(), owners.contains(&i));
+        }
+        for (&id, &owner) in ids.iter().zip(owners) {
+            let c = &w.roster.get(id - 0x100).unwrap().unit.actor;
+            let attacker = [&w.player, &partner.player][owner];
+            assert_eq!(c.damage.source, Some(owner));
+            assert_eq!(c.damage.target_motions, Some(attacker.actor.definition));
+            assert_eq!(c.action, attacker.actor.action + 1);
+            assert_eq!(c.life, 0.);
+        }
+        for _ in 0..600 {
+            step(&mut w, &Port::default());
+            if w.mission.game.shift_locks == 0 {
+                break;
+            }
+        }
+        assert_eq!(w.mission.game.shift_locks, 0);
+        assert_eq!(w.mission.game.player_pauses, 0);
+        assert!(w.mission.stealth.event.is_none());
+        assert!(w.partner.as_ref().unwrap().stealth.event.is_none());
+        assert_eq!(w.mission.score.stealth_kills as usize, owners.len());
+    }
+}

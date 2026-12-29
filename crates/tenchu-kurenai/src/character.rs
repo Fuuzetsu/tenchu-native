@@ -30,6 +30,8 @@ pub struct Character {
     pub body_offset: Vec3,
     pub radius: f32,
     pub height: f32,
+    pub pitfall: bool,
+    pub death_cause: u8,
     pub life: f32,
     pub previous_life: f32,
     pub control_type: u8,

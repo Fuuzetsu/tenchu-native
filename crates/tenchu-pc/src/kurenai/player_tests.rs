@@ -916,3 +916,6 @@ mod death;
 
 #[path = "status_tests.rs"]
 mod status;
+
+#[path = "continue_tests.rs"]
+mod game;

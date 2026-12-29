@@ -1,0 +1,211 @@
+use super::{Player, Resources, Start};
+use crate::{
+    Stage,
+    character::Character,
+    collision::{Query, Search},
+    ground::Ground,
+    math::wrap,
+    mission::{HitEvent, Mission},
+};
+use glam::Vec3;
+use tenchu_assets::Result;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Warp {
+    Direct,
+    Neutral,
+    Continue,
+}
+
+impl Character {
+    pub fn alive_check(&self) -> u8 {
+        if self.flags & 0x10000000 != 0 {
+            3
+        } else if self.action_flags & 0x20 != 0
+            && self.inventory.count(10036) == 0
+            && self.action != 0x65
+        {
+            2
+        } else {
+            1
+        }
+    }
+
+    pub fn ground_high(&self, stage: &Stage, position: Vec3) -> f32 {
+        let height = Ground::new(stage).height(position).y;
+        let probe = self.stage_position - Vec3::Y * 90.0;
+        let distance = height - probe.y;
+        let query = Query {
+            mask: 0x20000,
+            exclude: 0,
+            player: false,
+        };
+        if distance >= 0.0
+            && let Some(hit) = query
+                .search(&stage.groups, probe, Vec3::Y * distance, Search::Line)
+                .line
+            && height > hit.position.y
+        {
+            return hit.position.y;
+        }
+        height
+    }
+}
+
+impl Player {
+    pub(super) fn abyss_check(&mut self, stage: &Stage, m: &mut Mission) -> bool {
+        let c = &mut self.actor;
+        if c.pitfall {
+            return true;
+        }
+        if let Some(region) = stage.pitfall(c.stage_position.into())
+            && c.stage_position.y > region.limit
+        {
+            if c.definition == 0x31 {
+                m.semimaru_frames = 0;
+                return true;
+            }
+            if c.action_flags & 0x40 == 0 {
+                c.pitfall = true;
+                self.camera_dummy_height = Some(c.stage_position.y);
+                c.leave_hit_list(&mut m.combat, c.control_type == 0);
+                return true;
+            }
+        }
+        false
+    }
+
+    pub(super) fn falling_into_abyss(
+        &mut self,
+        data: &Resources,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) {
+        let c = &mut self.actor;
+        if !c.pitfall {
+            return;
+        }
+        let primary = c.control_type == 0;
+        if primary {
+            m.hit_events.push(HitEvent::KillTechCamera(0x20000000));
+        }
+        self.camera_action = 22;
+        c.action_flags2 |= 0x10800010;
+        c.action_flags = 0x8004;
+        c.movement.x = 0.0;
+        c.movement.z = 0.0;
+        if c.movement.y < 20.0 {
+            c.movement.y = 20.0;
+        }
+        if c.position.y - self.camera_dummy_height.unwrap_or(0.0) <= 800.0 {
+            return;
+        }
+        c.flags |= 0x10000000;
+        c.death_cause = 1;
+        if c.life >= 1.0 {
+            c.damage.target = Some(c.id);
+            c.damage.owner = Some(c.id);
+            c.damage.source = Some(c.id);
+            if c.action_flags2 & 0x400000 == 0 {
+                self.voice(data, m, 20, timer);
+                self.actor.action_flags2 |= 0x400000;
+            }
+        }
+        let c = &mut self.actor;
+        c.previous_life = c.life;
+        c.life = 0.0;
+        if primary {
+            m.player_life.previous = c.previous_life;
+            m.player_life.current = 0.0;
+        } else {
+            m.hit_events.push(HitEvent::LifeGauge {
+                actor: c.id,
+                reset: false,
+            });
+            if c.action_flags2 & 0x100000000 == 0 {
+                if c.category == 100 {
+                    m.score.civilian_accidents = m.score.civilian_accidents.wrapping_add(1);
+                } else {
+                    m.score.enemy_accidents = m.score.enemy_accidents.wrapping_add(1);
+                }
+                c.action_flags2 |= 0x100000000;
+            }
+        }
+        c.behavior_state = 0;
+        c.target_distance = 10000000.0;
+        self.model.render_flags |= 0x80;
+        c.action_flags = 0x24;
+        m.mark_dead(c);
+        c.disguise_time = 0;
+    }
+
+    pub fn warp(
+        &mut self,
+        data: &Resources,
+        m: &mut Mission,
+        point: Start,
+        kind: Warp,
+    ) -> Result<()> {
+        if kind == Warp::Neutral {
+            self.actor.ground_type = 0;
+        }
+        if kind != Warp::Direct || self.actor.action_flags & 0x20040000 == 0 {
+            self.actor.action_flags = 0;
+        }
+        if kind == Warp::Continue || matches!(self.camera_action, 0x25 | 0x26) {
+            self.camera_action = 0;
+        }
+        self.model.render_flags &= !0x80;
+        self.actor.rotation = Vec3::Y * wrap(point.yaw);
+        self.model.set_direction(self.actor.rotation);
+        self.actor.position = point.position.into();
+        self.model.set_position(self.actor.position);
+        self.actor.stage_position = self.actor.position;
+        self.actor.previous_stage_position = self.actor.position;
+        if self.actor.action_flags & 0x20040000 == 0 {
+            self.neutral_motion(data, 0, 0)?;
+        }
+        let c = &mut self.actor;
+        if c.life < 1.0 {
+            c.previous_life = data.definition.life;
+            c.life = c.previous_life;
+            let primary = c.control_type == 0;
+            if primary {
+                m.player_life.previous = c.life;
+                m.player_life.current = c.life;
+                m.player_life.maximum = c.life;
+            }
+            c.enter_hit_list(&mut m.combat, primary);
+            c.flags &= !0x10000000;
+            c.action_flags2 &= !0x4400000;
+            if !primary && c.flags & 0x800 != 0 {
+                m.enemies.alive = m.enemies.alive.wrapping_add(1);
+                m.enemies.dead = m.enemies.dead.wrapping_sub(1);
+                c.flags &= !0x800;
+            }
+            if primary {
+                c.behavior_state = 17;
+                if c.action_flags & 0x20000000 != 0 {
+                    c.change_action(0x5b);
+                }
+            } else {
+                c.behavior_state = 1;
+                self.neutral_motion(data, 0, 0)?;
+            }
+            let damage = &mut self.actor.damage;
+            if damage.repeated_item_hits >= 3 {
+                damage.invulnerable = 60;
+            }
+            damage.repeated_item_hits = 0;
+            damage.successive = 0;
+        }
+        self.actor.pitfall = false;
+        self.actor.death_cause = 0;
+        self.actor.behavior_step = 0;
+        self.clear_state();
+        self.actor
+            .update_contact(&mut m.combat, self.actor.control_type == 0);
+        m.hit_events.push(HitEvent::RenewCamera(1));
+        Ok(())
+    }
+}

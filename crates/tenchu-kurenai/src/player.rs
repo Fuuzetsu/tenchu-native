@@ -37,7 +37,9 @@ mod skills;
 mod sound;
 mod status;
 mod substitution;
+mod warp;
 pub use skills::{Effect, unlocked_abilities};
+pub use warp::Warp;
 
 pub struct Resources {
     pub definition: PlayerDefinition,
@@ -418,10 +420,12 @@ impl Player {
         data: &Resources,
         stage: &Stage,
         port: &Port,
-        control: Control,
+        mut control: Control,
         mission: &mut crate::mission::Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
+        control.game_flags |= mission.game.flags;
+        control.cutscene_status |= mission.game.cutscene_status;
         self.actor.control_type = control.port;
         self.actor
             .read_contact(&mut mission.combat, control.port == 0);
@@ -450,6 +454,7 @@ impl Player {
         self.update_status(data, mission);
         if !crawling
             && !substituting
+            && !self.abyss_check(stage, mission)
             && self.actor.action_flags & 0x200 == 0
             && !mission.damage_hit(
                 &mut self.actor,
@@ -465,6 +470,7 @@ impl Player {
         }
         let combat = &mut mission.combat;
         match self.actor.action {
+            _ if self.actor.death_cause == 1 => (),
             0 => self.guard(data, stage, control)?,
             1 => self.neutral(data, stage, control, combat)?,
             2 => self.lock_run(data, stage, control, combat)?,
@@ -529,6 +535,7 @@ impl Player {
             self.model.set_direction(self.actor.rotation);
         }
         if !substituting {
+            self.falling_into_abyss(data, mission, timer);
             self.resolve_movement(data, stage, control)?;
         }
         self.model.set_position(self.actor.position);

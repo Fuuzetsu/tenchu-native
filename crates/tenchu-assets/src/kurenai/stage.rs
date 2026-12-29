@@ -16,6 +16,7 @@ pub struct Stage {
     pub attributes: [u8; 256],
     pub foot_sounds: [[u16; 13]; 8],
     pub events: Vec<Area>,
+    pub pitfalls: Vec<super::Pitfall>,
     pub crawl: Vec<super::CrawlRegion>,
     pub groups: Vec<Group>,
 }
@@ -150,6 +151,7 @@ impl<S: ReadAt> Assets<S> {
         for (i, sound) in foot_sounds.iter_mut().flatten().enumerate() {
             *sound = u16_le(sounds, i * 2)?;
         }
+        let procedures = self.pointer(procedures + usize::from(index) * 4)?;
         Ok(Stage {
             attributes,
             foot_sounds,
@@ -159,7 +161,8 @@ impl<S: ReadAt> Assets<S> {
             initial,
             ground,
             events,
-            crawl: self.crawl_regions(self.pointer(procedures + usize::from(index) * 4)?)?,
+            pitfalls: self.pitfalls(init, procedures)?,
+            crawl: self.crawl_regions(procedures)?,
             // Slot 19 has a background row but no gameGetStageNumber mapping.
             groups: match stage_number(episode) {
                 Some(stage) => self.collision(stage)?,

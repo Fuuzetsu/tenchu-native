@@ -13,8 +13,10 @@ pub use crawl::CrawlRegion;
 pub mod input;
 pub mod items;
 pub mod motion;
+mod pitfall;
 pub mod player;
 pub mod sequence;
+pub use pitfall::Pitfall;
 mod stage;
 pub use stage::{BackgroundBlock, GroundBank, Stage, stage_number};
 

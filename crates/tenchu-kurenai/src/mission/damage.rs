@@ -49,6 +49,7 @@ pub enum ActorResponse {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum HitEvent {
+    KillTechCamera(u32),
     RenewCamera(u8),
     Skin(usize, u16),
     Actor(usize, ActorResponse),

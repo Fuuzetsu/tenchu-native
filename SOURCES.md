@@ -1,5 +1,22 @@
 # Source provenance
 
+## Kurenai pitfalls, checkpoint warps and story continue task (2026-12-29)
+
+Ported from the supplied `tenchu-kurenai-decomp` at `8ba3a03`,
+`src/stage/{player_queries,pitfall_regions,rebirth,display,player_control}.c`,
+`src/character/{abyss_check,enemy_abyss,attachment_ground,warp,warp_checks,
+player_main,player_crawl,action_control}.c`,
+`src/game/{control_task,control,checkpoints,continue}.c`,
+`include/{stage,game_control}.h` and `src/graphics/fade_{control,draw}.c`.
+The stage 06 aliases use separate limit and rebirth indices. All reads
+are bounded to the verified executable, including the three rebirth
+indices outside the ordinary ten points. Advance fades in simulation.
+The story task exposes menu state, audio and effect requests, boss
+checkpoint requests and exits. Episode scripts, extra modes, boss
+actors, the outer process, drawing and audio are separate work.
+Episode 5 fixtures exercise both heroes from the strict pit threshold
+to the next controllable frame. Other fixtures cover both exit choices.
+
 ## Kurenai heavy hits and wall impacts (2026-12-29)
 
 Based on the supplied `tenchu-kurenai-decomp` at `8ba3a03`,

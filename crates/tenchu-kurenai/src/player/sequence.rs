@@ -305,6 +305,12 @@ impl Player {
                     blend,
                 } => (channel, target, blend),
                 Event::Hand([channel, target, frames]) if c.control_type == 0 => {
+                    use crate::character::HandPose;
+                    c.hand_poses[usize::from(channel != 2)] = if target == 0 {
+                        HandPose::Free
+                    } else {
+                        HandPose::Held
+                    };
                     (channel, target, i32::from(frames))
                 }
                 _ => continue,

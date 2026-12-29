@@ -21,6 +21,15 @@ pub enum GrabRecovery {
     StandUp,
 }
 
+/// Only sequence command 52 ties a hand pose to the current action.
+#[derive(Debug, Copy, Clone, Default, serde::Serialize, serde::Deserialize)]
+pub enum HandPose {
+    #[default]
+    Free,
+    Held,
+    Release,
+}
+
 #[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Character {
     pub id: usize,
@@ -97,6 +106,7 @@ pub struct Character {
     pub attachment: Attachment,
     pub action: i32,
     pub previous_action: i32,
+    pub hand_poses: [HandPose; 2],
     pub step: i16,
     pub time: i16,
     pub motion: i32,
@@ -179,6 +189,20 @@ impl Character {
     pub fn change_action(&mut self, action: i32) {
         self.previous_action = self.action;
         self.set_action(action);
+        for pose in &mut self.hand_poses {
+            if matches!(pose, HandPose::Held) {
+                *pose = HandPose::Release;
+            }
+        }
+    }
+
+    pub(crate) fn release_hands(&mut self, model: &mut crate::motion::Model) {
+        for (pose, hand) in self.hand_poses.iter_mut().zip(&mut model.shapes[2..]) {
+            if matches!(pose, HandPose::Release) {
+                hand.set(0, 1.);
+                *pose = HandPose::Free;
+            }
+        }
     }
 
     pub(crate) fn set_action(&mut self, action: i32) {

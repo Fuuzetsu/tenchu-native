@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai action-bound hand shapes (2026-12-30)
+
+The supplied tenchu-kurenai-decomp 8ba3a03 src/character/
+{sequence_events,options,action_control,effect_lifetime}.c distinguishes
+command 52 from ordinary shape changes. Record which hand has a nonzero
+target only for the controlled character. CmnJob_ChangeProcess releases
+these channels with a single-field blend. Apply the reset in order before
+the next clip and again for late movement and paired reactions. On the JP
+disc Rin’s 0x64 ledge catch sets both hands to 1. Ayame’s sets both to
+0. The two hero paths run through the same ledge fixture.
+
 ## Kurenai stream transfer volume and state version (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/menu/option_controls.c,

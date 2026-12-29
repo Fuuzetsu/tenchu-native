@@ -336,9 +336,24 @@ fn kurenai_disc_ledge() {
                     assert_eq!((c.action, c.step, c.ledge.flags), (0x1a, 0, 0x20));
                     assert_eq!(c.ledge.anchor, Vec3::new(10500.0, -1900.0, 437.5));
                 }
+                if tick == catch + 23 && left[0] == 127 {
+                    let target = i16::from(data.definition.hero == Hero::Rin);
+                    assert_eq!(
+                        player.model.shapes[2..]
+                            .iter()
+                            .map(|h| h.target)
+                            .collect::<Vec<_>>(),
+                        [target; 2]
+                    );
+                }
                 if tick == catch + 24 && left[0] == 127 {
                     assert_eq!(c.motion, 100);
                     assert_eq!(c.action, if left[1] == 0 { 0x1a } else { 0x1b });
+                    if left[1] != 0 && data.definition.hero == Hero::Rin {
+                        for h in &player.model.shapes[2..] {
+                            assert_eq!((h.source, h.target, h.step), (1, 0, 1.));
+                        }
+                    }
                 }
                 if tick == 46 && left[0] != 127 {
                     assert_eq!(c.motion, if left[0] == 0 { 96 } else { 97 });

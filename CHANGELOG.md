@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai releases a hero’s grip when leaving a ledge. Music volume
+  changes take effect at the next sound transfer. Rewind clips and
+  mid-mission states now require `kurenai-jp-10`. Campaign files
+  remain compatible.
+
 - Kurenai now updates faces and hands during damage, stealth
   attacks and paralysis. The Gallery, title and mission menus resume
   at the correct point after movie playback.

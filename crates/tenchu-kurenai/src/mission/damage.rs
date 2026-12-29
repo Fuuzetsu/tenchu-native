@@ -547,6 +547,7 @@ impl Mission {
             }
             Slow => model.set_slow_frames(4),
         }
+        c.release_hands(model);
     }
 
     pub fn damage_hit(

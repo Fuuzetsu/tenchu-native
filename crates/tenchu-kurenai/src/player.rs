@@ -757,6 +757,7 @@ impl Player {
         if self.actor.action == 0x61 && self.actor.death_cause != 1 {
             self.use_item(data, stage, control, mission, timer)?;
         }
+        self.actor.release_hands(&mut self.model);
         if !crawling && !substituting {
             self.sequence(data, stage, mission, timer)?;
         }
@@ -772,6 +773,8 @@ impl Player {
             self.falling_into_abyss(data, mission, timer);
             self.resolve_movement(data, stage, control, mission, 0)?;
         }
+        // A landing or ledge contact can also change the action after the clip.
+        self.actor.release_hands(&mut self.model);
         self.model.set_position(self.actor.position);
         self.model.skipped_request = true;
         if !crawling && !substituting && self.actor.action_flags2 & 0x100000000000 == 0 {

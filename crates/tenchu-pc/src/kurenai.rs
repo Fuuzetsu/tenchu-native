@@ -724,5 +724,8 @@ mod cutscene_tests;
 mod scenery_tests;
 
 #[cfg(test)]
+#[path = "kurenai/audio_tests.rs"]
+mod audio_tests;
+#[cfg(test)]
 #[path = "kurenai/skin_tests.rs"]
 mod skin_tests;

@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai sound data (2026-12-29)
+
+Translated tenchu-kurenai-decomp 8ba3a03 src/process/startup.c,
+src/sound/{resource_load,game_state}.c, src/iop/{files_threads,stream}.c
+and include/iop/stream.h. The Japanese executable supplies KVB and
+exchange table selectors plus the embedded IOP archive offsets and
+lengths. The native SPU ADPCM decoder in tenchu-assets preserves the
+loop markers. Stereo block transfers read 256 signed samples per
+channel in alternating left and right stripes, checked against channel
+continuity on the supplied disc. No samples or stream data are bundled.
+
 ## Kurenai object and character task order (2026-12-29)
 
 The combined nominal update follows tenchu-kurenai-decomp 8ba3a03

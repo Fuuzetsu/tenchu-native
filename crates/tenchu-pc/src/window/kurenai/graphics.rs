@@ -416,6 +416,10 @@ impl Graphics {
                 view,
                 player.into(),
             )?;
+            stage.actors.shadows.upload(&self.gpu);
+        }
+        let effects = self.frame.batches.len();
+        if !game.hidden {
             stage
                 .overlay
                 .effects(&mut self.frame, world, view, player.into());
@@ -473,22 +477,32 @@ impl Graphics {
             tenchu_kurenai::messages::overlay(world, &stage.messages, ui.pause, ui.subtitles),
         );
         self.frame.upload(&self.gpu);
-        self.gpu.draw(
-            target,
-            &uniforms,
-            viewport(target, index, count),
-            index == 0,
+        self.gpu.layers(
+            gpu::Frame {
+                target,
+                view: &uniforms,
+                rect: viewport(target, index, count),
+                clear: index == 0,
+            },
+            (!game.hidden).then_some(&stage.actors.shadows),
             |gpu, pass| {
+                let mut visible = visible.peekable();
                 if !game.hidden {
                     self.frame.bind(pass);
                     gpu.batch(pass, &self.frame, 0..background);
                     stage.stage.bind(pass);
-                    let mut visible = visible.peekable();
                     while let Some(i) = visible.next_if(|&i| !stage.scene.chunks[i].late()) {
                         gpu.batch(pass, &stage.stage, stage.chunks[i].clone());
                     }
                     self.frame.bind(pass);
-                    gpu.batch(pass, &self.frame, background..overlay);
+                    gpu.batch(pass, &self.frame, background..effects);
+                }
+                visible
+            },
+            |gpu, pass, visible| {
+                if !game.hidden {
+                    self.frame.bind(pass);
+                    gpu.batch(pass, &self.frame, effects..overlay);
                     stage.stage.bind(pass);
                     for i in visible {
                         gpu.batch(pass, &stage.stage, stage.chunks[i].clone());
@@ -555,6 +569,66 @@ pub(crate) fn render(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+    fn kurenai_disc_shadow_composite() {
+        use glam::Vec3;
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+        let save = Save::default();
+        let mut world = save
+            .loadout(Hero::Ayame)
+            .load_world(&assets, 0, Mission::new(0, 1), &save)
+            .unwrap();
+        world.story = None;
+        world.mission.game.hidden = false;
+        world.mission.game.cutscene_status = 0;
+        world.mission.game.cutscene_mode = 0;
+        for _ in 0..8 {
+            world
+                .tick(&Default::default(), Default::default(), &mut || 7)
+                .unwrap();
+        }
+        world.mission.game.fade.alpha = 0.;
+        world.mission.game.hidden = false;
+        let mut graphics = pollster::block_on(async {
+            let adapter = wgpu::Instance::default()
+                .request_adapter(&Default::default())
+                .await
+                .unwrap();
+            Graphics::new(&adapter, wgpu::TextureFormat::Rgba8Unorm)
+                .await
+                .unwrap()
+        });
+        let pos = world.player.model.position;
+        graphics.options.camera = Some(tenchu_kurenai::player::View {
+            eye: pos + Vec3::new(-300., -250., 0.),
+            target: pos - Vec3::Y * 80.,
+            ..Default::default()
+        });
+        graphics.options.focal = 450.;
+        let target = graphics.gpu.capture_target([320, 240]);
+        let mut draw = |world: &World| {
+            graphics.draw(&assets, world, &target).unwrap();
+            crate::capture::read_pixels(&graphics.gpu.device, &graphics.gpu.queue, &target).unwrap()
+        };
+        world.player.model.render_flags &= !0x80;
+        let shadow = draw(&world);
+        world.player.model.render_flags |= 0x80;
+        let plain = draw(&world);
+        // The accumulated shadow uses TEXA=48, blending black at 48/128.
+        let count = plain
+            .chunks_exact(4)
+            .zip(shadow.chunks_exact(4))
+            .filter(|(a, b)| {
+                a != b && (0..3).all(|c| (f32::from(a[c]) * 0.625 - f32::from(b[c])).abs() <= 1.)
+            })
+            .count();
+        assert!(count > 300, "{count} shaded pixels at {pos:?}");
+        world.player.model.render_flags &= !0x80;
+        assert_eq!(draw(&world), shadow);
+    }
 
     #[test]
     #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]

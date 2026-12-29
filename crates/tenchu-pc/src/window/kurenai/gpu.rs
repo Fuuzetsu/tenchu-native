@@ -15,6 +15,8 @@ pub(super) enum Mode {
     Effect,
     EffectAdd,
     EffectSubtract,
+    VolumeAdd,
+    VolumeSubtract,
     Line,
     LineAlpha,
     LineAdd,
@@ -25,6 +27,7 @@ pub(super) enum Mode {
     Darken,
     Mask,
     Masked,
+    Shadow,
 }
 
 impl Mode {
@@ -33,6 +36,8 @@ impl Mode {
         let (src_factor, dst_factor, operation) = match self {
             Self::Opaque | Self::Flat | Self::Mask | Self::Line => return None,
             Self::Masked => (F::DstAlpha, F::OneMinusDstAlpha, Op::Add),
+            Self::VolumeAdd => (F::One, F::One, Op::Add),
+            Self::VolumeSubtract => (F::One, F::One, Op::ReverseSubtract),
             Self::Add | Self::Glow | Self::EffectAdd | Self::LineAdd => {
                 (F::SrcAlpha, F::One, Op::Add)
             }
@@ -53,6 +58,20 @@ impl Mode {
     }
 }
 
+pub(super) struct Frame<'a> {
+    pub target: &'a w::Texture,
+    pub view: &'a [[f32; 4]; 6],
+    pub rect: [f32; 4],
+    pub clear: bool,
+}
+
+struct Targets {
+    size: w::Extent3d,
+    depth: w::TextureView,
+    accumulation: w::TextureView,
+    mask: w::BindGroup,
+}
+
 pub(crate) struct Gpu {
     pub device: w::Device,
     pub queue: w::Queue,
@@ -61,8 +80,8 @@ pub(crate) struct Gpu {
     global: w::BindGroup,
     images: w::BindGroupLayout,
     textures: Vec<w::BindGroup>,
-    pipelines: [w::RenderPipeline; 20],
-    depth: Option<(w::Extent3d, w::TextureView)>,
+    pipelines: [w::RenderPipeline; 23],
+    targets: Option<Targets>,
 }
 
 impl Gpu {
@@ -157,6 +176,8 @@ impl Gpu {
             Mode::Effect,
             Mode::EffectAdd,
             Mode::EffectSubtract,
+            Mode::VolumeAdd,
+            Mode::VolumeSubtract,
             Mode::Line,
             Mode::LineAlpha,
             Mode::LineAdd,
@@ -167,11 +188,15 @@ impl Gpu {
             Mode::Darken,
             Mode::Mask,
             Mode::Masked,
+            Mode::Shadow,
         ];
         let pipelines = modes.map(|mode| {
             let overlay = mode as usize >= Mode::Overlay as usize;
             let projected = !overlay && mode as usize >= Mode::Effect as usize;
-            let vertex = if overlay {
+            let volume = matches!(mode, Mode::VolumeAdd | Mode::VolumeSubtract);
+            let vertex = if mode == Mode::Shadow {
+                "full_screen"
+            } else if overlay {
                 "screen"
             } else if projected {
                 "projected"
@@ -179,6 +204,7 @@ impl Gpu {
                 "world"
             };
             let fragment = match mode {
+                Mode::Shadow => "shadow",
                 Mode::Fringe => "fringe",
                 Mode::Brighten => "brighten",
                 _ => "main",
@@ -190,24 +216,29 @@ impl Gpu {
             };
             let attributes =
                 w::vertex_attr_array![0=>Float32x4,1=>Float32x2,2=>Float32x4,3=>Float32];
+            let buffers = [w::VertexBufferLayout {
+                array_stride: size_of::<Vertex>() as u64,
+                step_mode: w::VertexStepMode::Vertex,
+                attributes: &attributes,
+            }];
             device.create_render_pipeline(&w::RenderPipelineDescriptor {
                 label: Some("Kurenai textured triangles"),
                 layout: Some(&layout),
                 vertex: w::VertexState {
                     module: &shader,
                     entry_point: Some(vertex),
-                    buffers: &[w::VertexBufferLayout {
-                        array_stride: size_of::<Vertex>() as u64,
-                        step_mode: w::VertexStepMode::Vertex,
-                        attributes: &attributes,
-                    }],
+                    buffers: if mode == Mode::Shadow { &[] } else { &buffers },
                     compilation_options: Default::default(),
                 },
                 fragment: Some(w::FragmentState {
                     module: &shader,
                     entry_point: Some(fragment),
                     targets: &[Some(w::ColorTargetState {
-                        format,
+                        format: if volume {
+                            w::TextureFormat::R8Unorm
+                        } else {
+                            format
+                        },
                         blend: mode.blend(),
                         write_mask: mask,
                     })],
@@ -227,6 +258,8 @@ impl Gpu {
                     depth_write_enabled: !overlay && !projected && mode != Mode::Fringe,
                     depth_compare: if overlay {
                         w::CompareFunction::Always
+                    } else if volume {
+                        w::CompareFunction::GreaterEqual
                     } else {
                         w::CompareFunction::Greater
                     },
@@ -247,7 +280,7 @@ impl Gpu {
             images,
             textures: Vec::new(),
             pipelines,
-            depth: None,
+            targets: None,
         };
         gpu.upload(&[Image {
             size: [1, 1],
@@ -333,61 +366,168 @@ impl Gpu {
         clear: bool,
         draw: impl FnOnce(&Self, &mut w::RenderPass<'_>),
     ) {
-        if self
-            .depth
-            .as_ref()
-            .is_none_or(|(size, _)| *size != target.size())
-        {
-            let depth = self.device.create_texture(&w::TextureDescriptor {
-                label: Some("Kurenai Z"),
-                size: target.size(),
-                dimension: w::TextureDimension::D2,
-                mip_level_count: 1,
-                sample_count: 1,
-                format: w::TextureFormat::Depth32Float,
-                usage: w::TextureUsages::RENDER_ATTACHMENT,
-                view_formats: &[],
-            });
-            self.depth = Some((target.size(), depth.create_view(&Default::default())));
+        self.layers(
+            Frame {
+                target,
+                view,
+                rect,
+                clear,
+            },
+            None,
+            draw,
+            |_, _, _| {},
+        );
+    }
+
+    fn targets(&self, size: w::Extent3d) -> Targets {
+        let image = |label, format, usage| {
+            self.device
+                .create_texture(&w::TextureDescriptor {
+                    label: Some(label),
+                    size,
+                    format,
+                    dimension: w::TextureDimension::D2,
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    usage: w::TextureUsages::RENDER_ATTACHMENT | usage,
+                    view_formats: &[],
+                })
+                .create_view(&Default::default())
+        };
+        let depth = image(
+            "Kurenai Z",
+            w::TextureFormat::Depth32Float,
+            w::TextureUsages::empty(),
+        );
+        let accumulation = image(
+            "Kurenai shadow count",
+            w::TextureFormat::R8Unorm,
+            w::TextureUsages::TEXTURE_BINDING,
+        );
+        let mask = self.device.create_bind_group(&w::BindGroupDescriptor {
+            label: Some("Kurenai shadow mask"),
+            layout: &self.images,
+            entries: &[w::BindGroupEntry {
+                binding: 0,
+                resource: w::BindingResource::TextureView(&accumulation),
+            }],
+        });
+        Targets {
+            size,
+            depth,
+            accumulation,
+            mask,
         }
-        self.queue
-            .write_buffer(&self.camera, 0, bytemuck::cast_slice(view));
-        let mut encoder = self.device.create_command_encoder(&Default::default());
-        let color = target.create_view(&Default::default());
+    }
+
+    fn pass<'a>(
+        &self,
+        encoder: &'a mut w::CommandEncoder,
+        frame: &Frame,
+        color: &w::TextureView,
+        color_load: w::LoadOp<w::Color>,
+        depth_ops: w::Operations<f32>,
+    ) -> w::RenderPass<'a> {
         let mut pass = encoder.begin_render_pass(&w::RenderPassDescriptor {
             label: Some("Kurenai"),
             color_attachments: &[Some(w::RenderPassColorAttachment {
-                view: &color,
+                view: color,
                 resolve_target: None,
                 ops: w::Operations {
-                    load: if clear {
-                        w::LoadOp::Clear(w::Color::BLACK)
-                    } else {
-                        w::LoadOp::Load
-                    },
+                    load: color_load,
                     store: w::StoreOp::Store,
                 },
             })],
             depth_stencil_attachment: Some(w::RenderPassDepthStencilAttachment {
-                view: &self.depth.as_ref().unwrap().1,
-                depth_ops: Some(w::Operations {
-                    load: w::LoadOp::Clear(0.),
-                    store: w::StoreOp::Discard,
-                }),
+                view: &self.targets.as_ref().unwrap().depth,
+                depth_ops: Some(depth_ops),
                 stencil_ops: None,
             }),
             ..Default::default()
         });
-        let [x, y, w, h] = rect;
-        pass.set_viewport(x, y, w, h, 0., 1.);
+        let [x, y, width, height] = frame.rect;
+        pass.set_viewport(x, y, width, height, 0., 1.);
         pass.set_scissor_rect(
             x as u32,
             y as u32,
-            (x + w).ceil().min(target.width() as f32) as u32 - x as u32,
-            (y + h).ceil().min(target.height() as f32) as u32 - y as u32,
+            (x + width).ceil().min(frame.target.width() as f32) as u32 - x as u32,
+            (y + height).ceil().min(frame.target.height() as f32) as u32 - y as u32,
         );
         pass.set_bind_group(0, &self.global, &[]);
-        draw(self, &mut pass);
+        pass
+    }
+
+    pub(super) fn layers<T>(
+        &mut self,
+        frame: Frame,
+        volumes: Option<&Mesh>,
+        scene: impl FnOnce(&Self, &mut w::RenderPass<'_>) -> T,
+        foreground: impl FnOnce(&Self, &mut w::RenderPass<'_>, T),
+    ) {
+        let size = frame.target.size();
+        if self
+            .targets
+            .as_ref()
+            .is_none_or(|targets| targets.size != size)
+        {
+            self.targets = Some(self.targets(size));
+        }
+        let targets = self.targets.as_ref().unwrap();
+        self.queue
+            .write_buffer(&self.camera, 0, bytemuck::cast_slice(frame.view));
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        let color = frame.target.create_view(&Default::default());
+        let load = if frame.clear {
+            w::LoadOp::Clear(w::Color::BLACK)
+        } else {
+            w::LoadOp::Load
+        };
+        let volumes = volumes.filter(|mesh| !mesh.batches.is_empty());
+        let mut pass = self.pass(
+            &mut encoder,
+            &frame,
+            &color,
+            load,
+            w::Operations {
+                load: w::LoadOp::Clear(0.),
+                store: if volumes.is_some() {
+                    w::StoreOp::Store
+                } else {
+                    w::StoreOp::Discard
+                },
+            },
+        );
+        let remaining = scene(self, &mut pass);
+        if let Some(mesh) = volumes {
+            drop(pass);
+            let mut accumulation = self.pass(
+                &mut encoder,
+                &frame,
+                &targets.accumulation,
+                w::LoadOp::Clear(w::Color::TRANSPARENT),
+                w::Operations {
+                    load: w::LoadOp::Load,
+                    store: w::StoreOp::Store,
+                },
+            );
+            mesh.bind(&mut accumulation);
+            self.batch(&mut accumulation, mesh, 0..mesh.batches.len());
+            drop(accumulation);
+            pass = self.pass(
+                &mut encoder,
+                &frame,
+                &color,
+                w::LoadOp::Load,
+                w::Operations {
+                    load: w::LoadOp::Load,
+                    store: w::StoreOp::Discard,
+                },
+            );
+            pass.set_pipeline(&self.pipelines[Mode::Shadow as usize]);
+            pass.set_bind_group(1, &targets.mask, &[]);
+            pass.draw(0..3, 0..1);
+        }
+        foreground(self, &mut pass, remaining);
         drop(pass);
         self.queue.submit([encoder.finish()]);
     }

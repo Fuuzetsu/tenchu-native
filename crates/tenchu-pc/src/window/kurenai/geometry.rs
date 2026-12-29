@@ -240,6 +240,23 @@ impl Mesh {
             });
         }
     }
+    pub fn shadow(&mut self, op: skin::shadow::Operation, triangle: [Vec3; 3]) {
+        let first = self.vertices.len() as u32;
+        let start = self.indices.len() as u32;
+        self.vertices.extend(triangle.map(|v| Vertex {
+            position: v.extend(1.).to_array(),
+            color: [8. / 255., 0., 0., 1.],
+            uv: [0.; 2],
+            cutoff: 0.,
+        }));
+        self.indices.extend(first..first + 3);
+        let mode = match op {
+            skin::shadow::Operation::Add => Mode::VolumeAdd,
+            skin::shadow::Operation::Subtract => Mode::VolumeSubtract,
+        };
+        self.screen_batch(0, mode, start);
+    }
+
     pub fn effect(&mut self, page: Page, blend: Blend, primitive: Primitive) {
         let first = self.vertices.len() as u32;
         let start = self.indices.len() as u32;

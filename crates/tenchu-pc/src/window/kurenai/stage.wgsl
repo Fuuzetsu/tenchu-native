@@ -37,6 +37,18 @@ struct Output {
     return Output(vec4(p, 1., 1.), in.uv, in.color, in.cutoff, 0.);
 }
 
+@vertex fn full_screen(@builtin(vertex_index) index:u32) -> Output {
+    let points=array(vec2(-1.,-1.),vec2(3.,-1.),vec2(-1.,3.));
+    return Output(vec4(points[index],0.,1.),vec2(0.),vec4(1.),0.,0.);
+}
+
+// The final mask pass clears bit 15 of PSMCT16S. TEXA 0x8030 then
+// supplies alpha 48 for nonzero pixels and zero for black.
+@fragment fn shadow(in:Output) -> @location(0) vec4<f32> {
+    if textureLoad(material,vec2<i32>(in.clip.xy),0).r==0. {discard;}
+    return vec4(0.,0.,0.,48./128.);
+}
+
 fn sample_color(in: Output) -> vec4<f32> {
     let texel = textureSample(material, filtering, in.uv);
     var c = texel * in.color;

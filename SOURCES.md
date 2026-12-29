@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai shadow buffer (2026-12-29)
+
+tenchu-kurenai-decomp 8ba3a03 src/model/{list_display,shadow_display}.c
+inserts shadowListDiaplay after cloth at group 4. The host draws projected
+triangles against the preceding scene depth with GEQUAL (TEST 0x5001b).
+src/graphics/{accumulation_texture,framebuffer_write,triangles}.c supplies
+the accumulation target and primitive formats. An R8Unorm target tracks
+the signed intensity changes with ALPHA 0x48 and 0x42. Clearing the PSMCT16S
+alpha bit and sampling with TEXA 0x8030 yields transparent black at zero or
+48/128 black elsewhere. Composite before late scenery and overlays.
+
 ## Kurenai session and audio checkpoints (2026-12-29)
 
 Use Tenchu Native's tenchu-assets::checkpoint::Capture interface, the

@@ -243,6 +243,7 @@ impl Item {
         if self.step == 1 {
             self.move_horizontal(ctx, false);
         } else {
+            self.support_broke(ctx, State::Release);
             self.visible = true;
             if let Some(o) = ctx.combat.object_mut(Some(self.id)) {
                 o.strike.hits[0] = Hit::Cylinder {

@@ -279,6 +279,7 @@ impl Item {
             self.angles = Vec3::ZERO;
             self.step = 1;
         }
+        self.support_broke(ctx, State::Falling);
         if self.hit_phase(ctx) {
             ctx.combat.object_mut(Some(self.id)).unwrap().body = Hit::Cylinder {
                 center: self.body.position,

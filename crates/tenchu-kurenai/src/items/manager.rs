@@ -13,6 +13,7 @@ mod mouse;
 mod projectile;
 mod spread;
 mod sticky;
+mod support;
 pub(crate) use projectile::sight_target;
 mod pickup;
 mod placement;
@@ -86,6 +87,8 @@ enum State {
     HookWait,
     HookPull,
     Release,
+    Falling,
+    StickyFall,
     Drop,
     DropBound,
     DropStay,
@@ -153,6 +156,7 @@ pub struct Item {
     pub local_position: Vec3,
     pub user_action: i32,
     pub bounce_count: i16,
+    break_frames: u8,
     bounce_speed: f32,
     bounce_velocity: f32,
     drop_facing: f32,
@@ -235,6 +239,7 @@ struct Update<'a> {
     events: &'a mut Vec<HitEvent>,
     random: &'a mut Random,
     phase: &'a mut u8,
+    break_probe_used: &'a mut bool,
     sound_delay: &'a mut [i16; 8],
     timer: &'a mut dyn FnMut() -> u16,
 }
@@ -349,7 +354,10 @@ impl Item {
                 self.projectile(ctx)
             }
             State::Stay if self.code == 0x2713 => self.shuriken_stay(ctx),
-            State::Release | State::Drop | State::DropBound | State::Knocked => self.flight(ctx),
+            State::Release | State::Drop | State::DropBound | State::Knocked | State::Falling => {
+                self.flight(ctx)
+            }
+            State::StickyFall => self.attach_flight(ctx),
             State::Bound if self.code != 0x2735 => self.flight(ctx),
             State::Stay if matches!(self.code, 0x2715 | 0x2720 | 0x2723) => self.bomb_stay(ctx),
             State::Stay if matches!(self.code, 0x2718 | 0x2722) => self.ground_item(ctx),
@@ -516,6 +524,7 @@ impl Mission {
         manager.phase = manager.phase.wrapping_add(1);
         manager.hit_phase = manager.phase;
         manager.place(data, &self.selection, &mut self.random, timer);
+        let mut break_probe_used = false;
         let mut i = 0;
         while i < manager.items.len() {
             let state = manager.items[i].state;
@@ -611,6 +620,7 @@ impl Mission {
                     selection: &mut self.selection,
                     rice: &mut manager.rice,
                     phase: &mut manager.hit_phase,
+                    break_probe_used: &mut break_probe_used,
                     sound_delay: &mut manager.sound_delay,
                     combat: &mut self.combat,
                     events: &mut self.hit_events,

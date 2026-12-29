@@ -126,6 +126,7 @@ impl Item {
             self.step = 1;
         }
         if self.step == 1 {
+            self.support_broke(ctx, State::Falling);
             if self.hit_phase(ctx) {
                 let o = ctx.combat.object_mut(Some(self.id)).unwrap();
                 o.body = Hit::Cylinder {
@@ -208,7 +209,7 @@ impl Item {
         match self.step {
             0 | 1 => {
                 self.step = 1;
-                if self.body.flags & 0x20 != 0 {
+                if self.support_broke(ctx, State::Falling) || self.body.flags & 0x20 != 0 {
                     return;
                 }
                 *ctx.phase = ctx.phase.wrapping_add(1);

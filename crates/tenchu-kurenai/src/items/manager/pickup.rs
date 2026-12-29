@@ -62,6 +62,14 @@ impl Item {
     }
 
     pub(super) fn stationary(&mut self, ctx: &mut Update) {
+        if self.state != State::DropStay {
+            let next = if self.state == State::Stay && self.code == 0x2719 {
+                State::Release
+            } else {
+                State::Falling
+            };
+            self.support_broke(ctx, next);
+        }
         let enabled = self.hit_phase(ctx);
         self.pickup_body(ctx.combat, enabled);
         self.visible = true;

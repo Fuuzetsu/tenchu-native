@@ -234,6 +234,13 @@ impl Item {
         let dropping = matches!(self.state, State::Drop | State::DropBound);
         if self.step == 0 {
             match self.state {
+                State::Falling => {
+                    self.speed = 0.;
+                    self.body.velocity.y = 1.;
+                    self.bounce_speed = -4.;
+                    self.gravity = 0.5;
+                    self.drag = 0.;
+                }
                 State::Release if self.code == 0x2714 => self.caltrop_start(ctx),
                 State::Release if self.bottle() => {
                     self.direction = direction(wrap(ctx.owner.actor.rotation.y - 2.7925267));
@@ -290,7 +297,7 @@ impl Item {
         let mut delta = self.direction * self.speed;
         if self.body.flags & 0x100 == 0 {
             delta = (self.body.position + delta) - origin;
-            if dropping || !self.bottle() {
+            if dropping || self.state == State::Falling || !self.bottle() {
                 self.body.position.x = origin.x;
                 self.body.position.z = origin.z;
             }

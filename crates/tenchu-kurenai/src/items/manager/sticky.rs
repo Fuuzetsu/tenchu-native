@@ -42,18 +42,23 @@ impl Item {
                 }
                 self.step = 1;
             }
-            if self.hit_phase(ctx)
-                && let Some(o) = ctx.combat.object_mut(Some(self.id))
-            {
-                o.body = Hit::Cylinder {
-                    center: self.body.position,
-                    offset: Vec3::ZERO,
-                    radius: 20.,
-                    height: -20.,
-                };
-            }
+            self.support_broke(ctx, State::StickyFall);
+            self.attachment_body(ctx);
         }
         self.visible = true;
+    }
+
+    pub(super) fn attachment_body(&self, ctx: &mut Update) {
+        if self.hit_phase(ctx)
+            && let Some(o) = ctx.combat.object_mut(Some(self.id))
+        {
+            o.body = Hit::Cylinder {
+                center: self.body.position,
+                offset: Vec3::ZERO,
+                radius: 20.,
+                height: -20.,
+            };
+        }
     }
 
     pub(super) fn sticky_blast(&mut self, ctx: &mut Update) {

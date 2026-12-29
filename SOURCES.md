@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai support probes (2026-12-29)
+
+Read-only tenchu-kurenai-decomp 8ba3a03, src/item/{breakable_support,
+manager,physics,target_move}.c and Item_OnBreakObjectHitCheck callers
+in the individual item tasks. The first 21st check in list order owns
+the pass. Retain the 40-unit sweep position even without a ground hit.
+The generic fall starts at +1 vertically. Bell support loss specifically
+selects HazeGurumaBaund. The paired loose shuriken fixture removes the
+support by setting up empty space above the stage. Destructible stage
+object scheduling remains separate.
+
 ## Kurenai sticky explosives (2026-12-29)
 
 Read-only tenchu-kurenai-decomp 8ba3a03, src/character/item_use_aimed_throw.c,

@@ -94,12 +94,13 @@ impl Item {
             self.state = State::Water;
             return;
         }
+        let sticky = self.state == State::StickyFall || self.code == 0x272f;
         self.state = if hit & GROUND == 0 && self.body.flags & 0x40000 != 0 {
             State::Bound
         } else {
             State::Stay
         };
-        if self.code == 0x271b {
+        if !sticky {
             self.remove(ctx.combat);
         } else {
             self.body.radius = 10.;
@@ -166,7 +167,7 @@ impl Item {
             if traveling && self.attach_contact(ctx) {
                 return;
             }
-            if matches!(state, State::Release | State::Bound) {
+            if matches!(state, State::Release | State::Bound | State::StickyFall) {
                 self.drift += 0.008;
             }
         }
@@ -190,7 +191,7 @@ impl Item {
         if state == State::Drop {
             self.drift = self.gravity;
         }
-        if state != State::Bound {
+        if !matches!(state, State::Bound | State::StickyFall) {
             self.angles = super::projectile::orientation(self.body.velocity);
             if let Some(o) = ctx.combat.object_mut(Some(self.id)) {
                 o.body = Hit::Sphere {
@@ -248,7 +249,9 @@ impl Item {
                 return;
             }
         } else {
-            self.hit_phase(ctx);
+            // Even the bell dispatches to HazeGurumaBaund here.
+            self.support_broke(ctx, State::StickyFall);
+            self.attachment_body(ctx);
         }
         self.visible = true;
     }

@@ -268,6 +268,7 @@ impl Item {
         } else if !bomb && matches!(self.step, 3 | 4) {
             self.smoke_end(ctx);
         } else {
+            self.support_broke(ctx, State::Release);
             self.visible = true;
         }
     }

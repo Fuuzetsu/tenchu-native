@@ -378,7 +378,7 @@ impl Mesh {
             self.batches.push(Batch {
                 image,
                 mode,
-                clamp: false,
+                clamp: mode == Mode::ResultText,
                 fringe: false,
                 indices: start..end,
             });
@@ -462,7 +462,13 @@ impl Mesh {
     }
 
     pub fn quad(&mut self, page: Page, q: &Quad) {
-        self.quad_mode(page, q, Mode::screen(q.blend.register()));
+        use tenchu_assets::kurenai::ui::Blend;
+        let mode = match q.blend {
+            Blend::ResultMask => Mode::ResultMask,
+            Blend::ResultText => Mode::ResultText,
+            blend => Mode::screen(blend.register()),
+        };
+        self.quad_mode(page, q, mode);
     }
 
     pub fn quad_mode(&mut self, page: Page, q: &Quad, mode: Mode) {

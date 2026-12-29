@@ -21,6 +21,9 @@ mod gpu;
 #[path = "lettering_tests.rs"]
 mod lettering_tests;
 #[cfg(test)]
+#[path = "mask_tests.rs"]
+mod mask_tests;
+#[cfg(test)]
 #[path = "material_tests.rs"]
 mod material_tests;
 #[path = "materials.rs"]

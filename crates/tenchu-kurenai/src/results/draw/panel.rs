@@ -185,6 +185,26 @@ impl Text<'_> {
     }
 }
 
+// resultStrDisplay fills the destination alpha with 0x80 and writes
+// 0x01 to a sliding six-vertex triangle strip. Only the following score
+// sprites use the high bit. Their UVs and positions stay unchanged.
+fn score_mask(out: &mut Vec<Quad>, slide: i16) {
+    let mask = |a| Quad::rect(SOLID, FRAME, [0.; 4], [0, 0, 0, a], Blend::ResultMask);
+    out.push(mask(128));
+    let x = 512. - f32::from(slide);
+    let columns = [[x + 256., x], [x + 768., x + 512.], [x + 1280.; 2]];
+    for [left, right] in columns.array_windows() {
+        let mut q = mask(1);
+        q.xy = [
+            [left[0], 0.],
+            [right[0], 0.],
+            [left[1], 224.],
+            [right[1], 224.],
+        ];
+        out.push(q);
+    }
+}
+
 impl Results {
     pub(super) fn score_panel(&self, out: &mut Vec<Quad>, art: &Art) {
         let p = &self.panel;
@@ -198,6 +218,10 @@ impl Results {
                 Blend::Alpha,
             ));
         }
+        // resultNormal submits the portrait later, but DMA priority zero
+        // puts it between the black bars and the priority-one score text.
+        self.foreground(out, art);
+        score_mask(out, p.slide_x);
         let start = out.len();
         if p.title_flags & 2 != 0 {
             out.push(rect(
@@ -207,22 +231,9 @@ impl Results {
             ));
         }
         Text { out, art }.draw(self);
-        if p.slide_x != 0 {
-            // The GS destination-alpha test uses a slanted wipe laid down
-            // over both text passes.
-            for q in &mut out[start..] {
-                let left = q.xy[0][0];
-                let w = q.xy[1][0] - left;
-                let u = q.uv[0][0];
-                let du = q.uv[1][0] - u;
-                for (xy, uv) in q.xy.iter_mut().zip(&mut q.uv) {
-                    let boundary = 768. - 256. * xy[1] / 224. - f32::from(p.slide_x);
-                    xy[0] = xy[0].min(boundary.max(left));
-                    uv[0] = u + du * ((xy[0] - left) / w);
-                }
-            }
+        for sprite in &mut out[start..] {
+            sprite.blend = Blend::ResultText;
         }
-        self.foreground(out, art);
         if p.title_flags & 1 != 0 {
             let x = fixed(1792. + p.title_x) - 1792.;
             let v = f32::from(self.score.rank()) * 48.;

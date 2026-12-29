@@ -39,13 +39,22 @@ struct Output {
     return Output(clip, in.uv, in.color, in.cutoff, 0.);
 }
 
-@vertex fn screen(in: Vertex) -> Output {
+fn screen_vertex(in: Vertex, z: f32) -> Output {
     let p = in.position.xy * vec2(1./256., -1./112.) + vec2(-1., 1.);
     // Whole-screen fills cover the wide viewport. Authored UI and sky
     // coordinates retain their original pixel aspect ratio.
     let x = select(p.x, p.x * view.display.x, in.position.w != 0.);
     // Screen sprites have no world depth. Negative Z tags lettering.
-    return Output(vec4(x, p.y, 1., 1.), in.uv, in.color, in.cutoff, in.position.z);
+    return Output(vec4(x, p.y, z, 1.), in.uv, in.color, in.cutoff, in.position.z);
+}
+
+@vertex fn screen(in: Vertex) -> Output {
+    return screen_vertex(in, 1.);
+}
+
+@vertex fn result_mask(in: Vertex) -> Output {
+    // Both primitives have constant alpha encoded with 0x80 as unity.
+    return screen_vertex(in, select(0., 1., in.color.a >= 1.));
 }
 
 @fragment fn ui(in: Output) -> @location(0) vec4<f32> {

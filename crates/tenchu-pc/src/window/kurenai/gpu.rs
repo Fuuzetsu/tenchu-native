@@ -38,6 +38,8 @@ pub(super) enum Mode {
     Darken,
     Mask,
     Masked,
+    ResultMask,
+    ResultText,
     TextureCopy,
     TextureAdd,
     WeaponCopy,
@@ -71,6 +73,7 @@ impl Mode {
             | Self::WeaponCopy
             | Self::Flat
             | Self::Mask
+            | Self::ResultMask
             | Self::Line
             | Self::ScreenEffect
             | Self::Copy
@@ -417,6 +420,8 @@ impl Gpu {
             Mode::Darken,
             Mode::Mask,
             Mode::Masked,
+            Mode::ResultMask,
+            Mode::ResultText,
             Mode::TextureCopy,
             Mode::TextureAdd,
             Mode::WeaponCopy,
@@ -465,6 +470,8 @@ impl Gpu {
                 "full_screen"
             } else if texture || mode == Mode::Ripples {
                 "material_sprite"
+            } else if mode == Mode::ResultMask {
+                "result_mask"
             } else if overlay {
                 "screen"
             } else if projected {
@@ -494,9 +501,11 @@ impl Gpu {
                 _ if overlay => "ui",
                 _ => "main",
             };
-            let mask = if mode == Mode::Mask {
+            // FBA=1 leaves the high alpha bit set after each passing
+            // score draw. The remaining overlay never reads its low bits.
+            let mask = if matches!(mode, Mode::Mask | Mode::ResultMask) {
                 w::ColorWrites::ALPHA
-            } else if rgb || mode == Mode::TextureAdd {
+            } else if rgb || matches!(mode, Mode::TextureAdd | Mode::ResultText) {
                 w::ColorWrites::COLOR
             } else {
                 w::ColorWrites::ALL
@@ -545,12 +554,17 @@ impl Gpu {
                 },
                 depth_stencil: depth.then_some(w::DepthStencilState {
                     format: w::TextureFormat::Depth32Float,
-                    depth_write_enabled: !overlay
-                        && !projected
-                        && !matches!(mode, Mode::Fringe | Mode::WaterMask)
-                        && !framebuffer
-                        && !rgb,
-                    depth_compare: if matches!(mode, Mode::NearFocus | Mode::NearDefocus) {
+                    // The score overlay follows the last 3D preview. Reuse
+                    // depth for the single bit tested by DATE=DATM=1.
+                    depth_write_enabled: mode == Mode::ResultMask
+                        || !overlay
+                            && !projected
+                            && !matches!(mode, Mode::Fringe | Mode::WaterMask)
+                            && !framebuffer
+                            && !rgb,
+                    depth_compare: if mode == Mode::ResultText {
+                        w::CompareFunction::Equal
+                    } else if matches!(mode, Mode::NearFocus | Mode::NearDefocus) {
                         w::CompareFunction::Less
                     } else if matches!(mode, Mode::FarFocus | Mode::FarDefocus) {
                         w::CompareFunction::GreaterEqual

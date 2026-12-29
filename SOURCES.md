@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai score overlay and destination alpha (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/menu/result_text.c sets the
+0x80 box, 0x01 strip, TEST=0x3c01b and FBA=1 for the score sheets.
+src/graphics/{depth_state,display_list,display_list_wrappers}.c and
+src/dma/{priority,terminate}.c show that the two GIF lists run in priority
+order. In src/menu/result_normal.c the banner, shadow and reveal are on
+list zero with the bars. They precede the mask and text on list one.
+The desktop pass reuses the completed preview depth buffer for the single
+destination bit. The passing text keeps that bit set. No later results
+draw uses the low alpha bits. A Japanese rank-two fixture verifies the
+diagonal at all pixels on five transitions with both text filters.
+
 ## Kurenai pause requests and queued music (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/system/frame.c,

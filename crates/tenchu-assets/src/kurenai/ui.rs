@@ -19,6 +19,10 @@ pub enum Blend {
     Subtract,
     Custom(u64),
     AlphaTest(u8),
+    /// resultStrDisplay writes an alpha-only box and strip, then tests
+    /// the destination high bit on each score sprite.
+    ResultMask,
+    ResultText,
 }
 
 impl Blend {
@@ -27,6 +31,7 @@ impl Blend {
     pub fn cutoff(self) -> f32 {
         match self {
             Self::AlphaTest(value) => (2. * f32::from(value) + 1.) / 255.,
+            Self::ResultText => Self::AlphaTest(0).cutoff(), // GEQUAL 1
             _ => 0.,
         }
     }
@@ -34,7 +39,8 @@ impl Blend {
     pub const fn register(self) -> Option<u64> {
         match self {
             Self::Opaque | Self::AlphaTest(_) => None,
-            Self::Alpha => Some(0x44),
+            Self::Alpha | Self::ResultText => Some(0x44),
+            Self::ResultMask => Some(0x4a),
             Self::Add => Some(0x48),
             Self::Subtract => Some(0x42),
             Self::Custom(value) => Some(value),

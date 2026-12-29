@@ -189,10 +189,30 @@ impl Model {
             self.transition(&clip.frames[0], blend);
         } else {
             self.flags &= !BLENDING;
-            self.execute(clip, true, false);
-            self.index = 0;
-            self.frame = 0.0;
+            self.initialize_clip(clip, false);
         }
+    }
+
+    fn initialize_clip(&mut self, clip: &Clip, cutscene: bool) {
+        self.execute(clip, true, cutscene);
+        self.index = 0;
+        self.frame = 0.0;
+    }
+
+    pub(crate) fn scene_motion(&mut self, clip: &Clip, position: Vec3, hold: bool) {
+        self.flags = u32::from(hold);
+        self.translation = position;
+        self.angles = Vec3::ZERO;
+        self.frame = 0.;
+        self.index = -1;
+        self.initialize_clip(clip, true);
+        self.world_bounds = self
+            .local_bounds
+            .map(|p| transform(self.matrix, p.extend(1.)).truncate());
+    }
+
+    pub(crate) fn tick_scene(&mut self, clip: &Clip) {
+        self.execute(clip, false, true);
     }
 
     pub fn select_anchored(

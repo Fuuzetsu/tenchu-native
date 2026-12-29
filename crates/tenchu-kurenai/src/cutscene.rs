@@ -1,4 +1,5 @@
 //! Story CUTMAN task at priority 60.
+pub mod cast;
 mod gates;
 mod playback;
 mod screen;

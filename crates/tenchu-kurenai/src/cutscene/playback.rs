@@ -9,6 +9,7 @@ use tenchu_assets::kurenai::{cutscene::Scene, player::Hero};
 
 #[derive(Default)]
 pub struct Playback {
+    pub scene: usize,
     pub cut: usize,
     pub frame: i32,
     /// Character tasks read the cut and frame from before the system update.
@@ -75,6 +76,7 @@ impl Director {
         match self.phase {
             Phase::Initialize => {
                 self.playback = Playback {
+                    scene: self.scene,
                     actors: (0, -1),
                     eye: self.playback.eye,
                     target: self.playback.target,

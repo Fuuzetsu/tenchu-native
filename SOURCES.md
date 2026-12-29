@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai scene cast and actor commands (2026-12-29)
+
+Adapted tenchu-kurenai-decomp 8ba3a03 src/cutscene/{startup,
+create_character,character_lifecycle,character_playback,character_commands,
+player_init,player,prop_definitions,prop_lifecycle,prop_transform}.c,
+src/character/player_main.c, src/game/{checkpoints,starting_settings}.c and
+src/motion/{select,select_offset}.c. StgCutMdlIDGetTbl (0x34a9c0) and
+StgItemDefProcTbl (0x34a970) are read from SLPS-25384. Only the character
+tasks requested in each cast are run. The fixed and attached props use
+owned state, so the duplicate clear of slot zero after marking both props
+dead leaves no dereferenceable retired handle. Motion selection and hold
+run on skeletal data, independent of skin display. Shape, stage effect
+and voice commands are queued, not yet presented.
+
 ## Kurenai story scene playback (2026-12-29)
 
 Ported the Japanese system track, skip and chaining decisions, camera,

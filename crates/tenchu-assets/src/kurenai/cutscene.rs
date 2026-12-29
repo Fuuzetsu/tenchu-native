@@ -1,14 +1,17 @@
 //! SLPS-25384 scene definitions, EVDv cut directories and TCDt glyph arrays.
 use super::{Assets, ReadAt, Result, float, motion::SLOTS};
 use crate::{i16_le, slice, u16_le, u32_le};
+mod cast;
 mod commands;
+pub use cast::{Member, PropDefinition};
 pub use commands::{Command, Payload};
 
 pub const TRACKS: usize = 16;
 
 pub struct Program {
     /// Track 0 runs the system, track 1 controls the player, and the rest use these slots.
-    pub cast: Vec<u16>,
+    pub cast: Vec<Member>,
+    pub props: Vec<PropDefinition>,
     pub scenes: Vec<Scene>,
 }
 
@@ -56,7 +59,7 @@ impl<S: ReadAt> Assets<S> {
             if id >= u32::from(SLOTS) || cast.len() >= TRACKS - 2 {
                 return Err("Invalid Kurenai cutscene cast".into());
             }
-            cast.push(id as u16);
+            cast.push(self.cast_member(episode, cast.len() + 2, id as u16)?);
         }
         let titles = self.pointer(0x349c60)? + usize::from(episode) * 8;
         let captions = self
@@ -105,7 +108,11 @@ impl<S: ReadAt> Assets<S> {
         {
             return Err("Invalid Kurenai scene link".into());
         }
-        Ok(Program { cast, scenes })
+        Ok(Program {
+            cast,
+            scenes,
+            props: self.scene_props(episode)?,
+        })
     }
 }
 

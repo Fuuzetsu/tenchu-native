@@ -35,7 +35,7 @@ fn vector(w: &[u32]) -> Vec3 {
 }
 
 impl Light {
-    fn new(slot: u16, kind: u16, words: &[u32]) -> Self {
+    pub(super) fn new(slot: u16, kind: u16, words: &[u32]) -> Self {
         Self {
             slot,
             kind,

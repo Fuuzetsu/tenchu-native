@@ -127,3 +127,93 @@ fn kurenai_disc_cutscene_system() {
         (292118, 12, 8, 48, 51)
     );
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC"]
+fn kurenai_disc_cutscene_actors() {
+    use tenchu_kurenai::{
+        cutscene::cast::{Cast, Cue},
+        player::{Player, Resources},
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut cast_count = 0;
+    for ep in 0..18 {
+        let hero = Hero::for_episode(ep).unwrap();
+        let data = Resources::load(&assets, hero).unwrap();
+        let start = assets.stage(ep).unwrap().start;
+        let mut m = Mission::new(i16::from(ep), 1);
+        let mut d = Director::new(assets.cutscenes(ep).unwrap(), &mut m).unwrap();
+        let mut cast = Cast::load(&assets, &d.program, [1, 3]).unwrap();
+        cast_count += cast.members.len();
+        if ep == 17 {
+            assert_eq!(d.program.cast[4].selector, Some(26));
+        }
+        for scene in 0..d.program.scenes.len() {
+            let mut p = Player::new(&data, start).unwrap();
+            let mut port = Port::default();
+            m.game.stage_read_status = 1;
+            m.game.cutscene_status = 1;
+            m.game.slots[0].active = false;
+            d.scene = scene;
+            d.next_flags = 0;
+            d.phase = Phase::Initialize;
+            d.flags = 2;
+            cast.start_player(&mut p, &data).unwrap();
+            cast.tick_members(&mut p, &d, &mut m).unwrap();
+            let mut spoken = false;
+            for tick in 0..400 {
+                if tick >= if ep == 0 && scene == 0 { 310 } else { 2 } {
+                    port.digital.held = START;
+                }
+                m.game.stage_events = 0;
+                d.tick_playback(&mut m, hero, &port).unwrap();
+                cast.tick_player(&mut p, &data, &d, &mut m).unwrap();
+                cast.tick_members(&mut p, &d, &mut m).unwrap();
+                cast.tick_objects(&p, &data, &m);
+                if ep == 0 && scene == 0 {
+                    let actor = &cast.members[2];
+                    match d.playback.actors {
+                        (1, 0) => {
+                            assert!(actor.track.visible);
+                            assert_eq!(
+                                actor.model.translation.to_array(),
+                                [7492.826, -1412.6929, -6489.7744]
+                            );
+                            assert_eq!(actor.model.frame, 1.);
+                        }
+                        (1, 190) => {
+                            assert!(matches!(actor.track.cues.as_slice(), [Cue::Voice(4016)]));
+                            spoken = true;
+                        }
+                        _ => (),
+                    }
+                }
+                if matches!(d.phase, Phase::Waiting | Phase::ReadScene | Phase::Destroy) {
+                    break;
+                }
+            }
+            if (ep, scene) == (0, 0) {
+                assert!(spoken);
+                assert_eq!(m.game.slots[0].point.position, [8736., -1399., -6592.]);
+                assert!(m.game.slots[0].active);
+            }
+            if (ep, scene) == (14, 3) {
+                assert!(!m.game.slots[0].active);
+                assert_eq!(p.actor.position.to_array(), start.position);
+            }
+            if matches!((ep, scene), (7 | 8, 2)) {
+                assert_eq!(p.actor.position.to_array(), [3514., -1300., -2226.]);
+            }
+            if d.phase == Phase::Waiting {
+                assert!(!cast.player.active);
+                let warp = cast.player.warp.unwrap();
+                assert_eq!(p.actor.stage_position.to_array(), warp.position);
+            } else {
+                assert!(matches!(d.phase, Phase::ReadScene | Phase::Destroy));
+            }
+            cast = Cast::load(&assets, &d.program, [0; 2]).unwrap();
+        }
+    }
+    assert_eq!(cast_count, 99);
+}

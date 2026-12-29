@@ -186,6 +186,11 @@ simultaneous air strike against that boss still borrows Rin's table via
 damage_hit.c and uses 141/142 then 143/144. Record the table choice at
 grab selection, since both paths have action IDs 0x44 and 0x45. Paired
 disc fixtures check the boss's scripted hold and the jumping collision.
+The ground callback also takes precedence after Ayame's Last Arcana.
+In src/character/{pl01_arcana_victim,offset_selection}.c a surviving
+target keeps the previous targetMotions but gets a new action pointer.
+The disc fixture takes the boss through five hits and recovery before
+grabbing again, selecting bank 17 clip 10 for the receiver.
 
 ## Kurenai optional free movement threshold (2026-12-30)
 

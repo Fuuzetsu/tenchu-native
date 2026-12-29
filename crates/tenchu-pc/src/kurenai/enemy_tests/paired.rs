@@ -1097,8 +1097,13 @@ fn kurenai_disc_last_arcana_victims() {
     let mut stage = assets.stage(0).unwrap();
     stage.start.yaw = 0.;
     let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
-    for (blocked, hp) in [(true, 100.), (false, 100.), (false, 5.)] {
-        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 15, 1, -160.);
+    for (id, blocked, hp) in [
+        (15, true, 100.),
+        (15, false, 100.),
+        (15, false, 5.),
+        (9, false, 100.),
+    ] {
+        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, id, 1, -160.);
         m.enemy_control = 1;
         let mut port = Port::default();
         let c = &mut roster.get_mut(1).unwrap().unit.actor;
@@ -1159,6 +1164,31 @@ fn kurenai_disc_last_arcana_victims() {
             (1, if hp == 5. { 0x21 } else { 1 })
         );
         assert_eq!(c.flags & 0x40, 0);
+        if id == 9 {
+            // OFFSET_SPECIAL installs the boss callback while the Arcana
+            // motion table is still present. Put Ayame back in grab range.
+            assert_eq!(c.damage.target_motions, Some(1));
+            p.actor.position = c.position + glam::Vec3::Z * 60.;
+            p.actor.stage_position = p.actor.position;
+            p.actor.rotation = glam::Vec3::ZERO;
+            p.model.set_position(p.actor.position);
+            p.model.set_direction(p.actor.rotation);
+            m.master.precaution = 17;
+            m.pending_precaution = 17;
+            start(&data, &stage, &mut p, &mut m, &mut roster, 0);
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            let boss = &roster.get(1).unwrap().unit;
+            assert_eq!(
+                (p.actor.action, boss.actor.action, boss.actor.motion),
+                (0x44, 0x45, 187)
+            );
+            assert_eq!(
+                (boss.selected_motion.resource, boss.selected_motion.id),
+                (17, 10)
+            );
+        }
     }
 }
 

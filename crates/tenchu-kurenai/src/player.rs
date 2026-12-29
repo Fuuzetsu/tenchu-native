@@ -887,9 +887,6 @@ impl Player {
             0x47 if self.actor.damage.target_motions == Some(0) => {
                 self.cord_victim(data, stage, mission, timer)?
             }
-            0x45 if self.actor.damage.target_motions == Some(1) => {
-                self.arcana_victim(data, stage, mission, timer)?
-            }
             0x43 | 0x45 | 0x47 | 0x4e => self.guard_receiver(data, stage, mission, timer)?,
             0x1d..=0x1f | 0x31 | 0x3c | 0x48 | 0x49 => self.guard_hit(data, mission)?,
             0x20 | 0x21 => self.death(data, mission, control.cutscene_status, timer)?,

@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- A Kurenai boss who survives Ayame’s Last Arcana now uses the
+  correct grapple animation on the next grab.
+
 - **F1 → Enemy behavior** in Kurenai adds guard profiles, per-guard
   overrides, patrol and lookout controls and optional Watchman
   shuriken. Overrides and remaining throws survive saves and rewind.

@@ -69,6 +69,29 @@ fn kurenai_disc_scenery_geometry() {
     for episode in (0..=17).chain(19..=39) {
         let stage = assets.stage(episode).unwrap();
         let textures = assets.scene_textures(episode).unwrap();
+        let map = assets.minimap(episode).unwrap();
+        assert_eq!(map.is_some(), episode < 18 || episode == 32);
+        if let Some(map) = map {
+            for piece in &map.pieces {
+                let size = textures
+                    .iter()
+                    .find(|tex| tex.slot == piece.slot as i32)
+                    .unwrap()
+                    .image
+                    .size;
+                assert!(
+                    piece.uv[2] < size[0] as f32 && piece.uv[3] < size[1] as f32,
+                    "episode {episode} slot {} {:?} {size:?}",
+                    piece.slot,
+                    piece.uv
+                );
+            }
+            if episode == 0 {
+                assert_eq!(map.transform.project([0., 0.]), [76., -69.]);
+                assert_eq!(map.pieces[2].offset, [135., -256.]);
+                assert_eq!(map.cursor[3], [0., -12.]);
+            }
+        }
         let sky = textures.iter().find(|texture| texture.slot == 0).unwrap();
         assert_eq!(sky.page, 17);
         assert_eq!(sky.image.size, [256, 256]);

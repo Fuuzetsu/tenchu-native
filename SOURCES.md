@@ -1,5 +1,13 @@
 # Source provenance
 
+## Kurenai map layout reader (2026-12-30)
+
+Read the verified executable’s minimap_tbl at 0x3d0780, pointed-to
+14-byte piece arrays and pcursor at 0x3d0a40. Field types and fixed UVs
+come from tenchu-kurenai-decomp 8ba3a03 include/minimap.h and
+src/minimap/{layout_data,create,background,position}.c. Texture slots
+are resolved against each episode’s GTEX.BIN upload list.
+
 ## Kurenai burning actors and ambient interpolation (2026-12-30)
 
 tenchu-kurenai-decomp 8ba3a03 src/particle/{create_hit,burning_call,

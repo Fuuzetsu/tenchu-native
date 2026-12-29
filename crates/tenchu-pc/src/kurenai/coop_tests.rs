@@ -1311,9 +1311,7 @@ fn kurenai_disc_coop_carry() {
     w.edit_actor(id, ActorEdit::Remove).unwrap();
 }
 
-#[test]
-#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
-fn kurenai_disc_coop_contested_combat() {
+fn paired_combat(clash: bool, initiators: [bool; 2]) -> (World, usize, [Port; 2]) {
     use tenchu_assets::kurenai::sequence::Attack;
     use tenchu_kurenai::input::CIRCLE;
 
@@ -1328,69 +1326,76 @@ fn kurenai_disc_coop_contested_combat() {
         flags: 0x100000,
         bones: [0; 2],
     };
+    let mut w = load(0, false);
+    for _ in 0..12 {
+        step(&mut w, &Port::default());
+    }
+    let (place, _, _) = active_guard(&w);
+    let pos = w.player.actor.position + Vec3::X * 200.;
+    let distance = if clash { 110. } else { 60. };
+    let id = w
+        .spawn_actor(place, pos - Vec3::Z * distance, 180, &mut || 7)
+        .unwrap();
+    w.mission.master.precaution = 17;
+    w.mission.pending_precaution = 17;
+    w.mission.enemy_control = 1;
+    w.mission.random = Default::default();
+    let guard = &mut w.roster.get_mut(id - 0x100).unwrap().unit;
+    let partner = w.partner.as_mut().unwrap();
+    if clash {
+        guard.actor.strike.slots[0] = Some(blade);
+        guard.actor.strike.flags = blade.flags;
+        guard.weapons.attach(&guard.actor);
+    } else {
+        // A boosted Hard-mode guard always escapes the first reversible grab.
+        guard.actor.change_action(1);
+        guard.actor.guard.boost = 75;
+        w.mission.difficulty = 2;
+        w.data.rates.level[2].offset_reversal = 0.;
+        partner.data.rates.level[2].offset_reversal = 0.;
+    }
+    guard.actor.update_contact(&mut w.mission.combat, false);
+    let mut controls = [Port::default(), Port::default()];
+    for (i, (p, camera)) in [
+        (&mut w.player, &w.camera),
+        (&mut partner.player, &partner.camera),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        p.actor.position = pos + Vec3::X * if i == 0 { -30. } else { 30. };
+        p.actor.stage_position = p.actor.position;
+        p.actor.previous_stage_position = p.actor.position;
+        p.actor.rotation.y = 0.;
+        p.model.set_position(p.actor.position);
+        p.model.set_direction(p.actor.rotation);
+        if initiators[i] {
+            if clash {
+                p.actor.strike.slots[0] = Some(blade);
+                p.actor.strike.flags = blade.flags;
+                p.weapons.attach(&p.actor);
+            } else {
+                let (x, y) = camera.view().yaw.sin_cos();
+                controls[i].update(Pad {
+                    buttons: CIRCLE,
+                    left: [(127. + 127. * x) as u8, (127. + 127. * y) as u8],
+                    ..Default::default()
+                });
+            }
+        }
+        w.mission.combat.players.swap(0, i);
+        p.actor.update_contact(&mut w.mission.combat, true);
+        w.mission.combat.players.swap(0, i);
+    }
+    (w, id, controls)
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_contested_combat() {
     // Both heroes attempt the same guard, then repeat with only P2.
     for (clash, owner) in [(true, 0), (true, 1), (false, 0), (false, 1)] {
-        let mut w = load(0, false);
-        for _ in 0..12 {
-            step(&mut w, &Port::default());
-        }
-        let (place, _, _) = active_guard(&w);
-        let pos = w.player.actor.position + Vec3::X * 200.;
-        let distance = if clash { 110. } else { 60. };
-        let id = w
-            .spawn_actor(place, pos - Vec3::Z * distance, 180, &mut || 7)
-            .unwrap();
-        w.mission.master.precaution = 17;
-        w.mission.pending_precaution = 17;
-        w.mission.enemy_control = 1;
-        w.mission.random = Default::default();
-        let guard = &mut w.roster.get_mut(id - 0x100).unwrap().unit;
-        let partner = w.partner.as_mut().unwrap();
-        if clash {
-            guard.actor.strike.slots[0] = Some(blade);
-            guard.actor.strike.flags = blade.flags;
-            guard.weapons.attach(&guard.actor);
-        } else {
-            // A boosted Hard-mode guard always escapes the first reversible grab.
-            guard.actor.change_action(1);
-            guard.actor.guard.boost = 75;
-            w.mission.difficulty = 2;
-            w.data.rates.level[2].offset_reversal = 0.;
-            partner.data.rates.level[2].offset_reversal = 0.;
-        }
-        guard.actor.update_contact(&mut w.mission.combat, false);
-        let mut controls = [Port::default(), Port::default()];
-        for (i, (p, camera)) in [
-            (&mut w.player, &w.camera),
-            (&mut partner.player, &partner.camera),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            p.actor.position = pos + Vec3::X * if i == 0 { -30. } else { 30. };
-            p.actor.stage_position = p.actor.position;
-            p.actor.previous_stage_position = p.actor.position;
-            p.actor.rotation.y = 0.;
-            p.model.set_position(p.actor.position);
-            p.model.set_direction(p.actor.rotation);
-            if i >= owner {
-                if clash {
-                    p.actor.strike.slots[0] = Some(blade);
-                    p.actor.strike.flags = blade.flags;
-                    p.weapons.attach(&p.actor);
-                } else {
-                    let (x, y) = camera.view().yaw.sin_cos();
-                    controls[i].update(Pad {
-                        buttons: CIRCLE,
-                        left: [(127. + 127. * x) as u8, (127. + 127. * y) as u8],
-                        ..Default::default()
-                    });
-                }
-            }
-            w.mission.combat.players.swap(0, i);
-            p.actor.update_contact(&mut w.mission.combat, true);
-            w.mission.combat.players.swap(0, i);
-        }
+        let (mut w, id, mut controls) = paired_combat(clash, [owner == 0, true]);
         for t in 0..=250 {
             let [a, b] = &controls;
             w.tick_coop([a, b], [Control::default(); 2], &mut || 0)
@@ -1419,6 +1424,69 @@ fn kurenai_disc_coop_contested_combat() {
             }
             for control in &mut controls {
                 control.update(Pad::default());
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_clash_interruption() {
+    use tenchu_kurenai::{
+        input::{Pulse, SQUARE},
+        mission::HitEvent,
+    };
+    for (owner, impact) in [(0, 24), (1, 22)] {
+        let striker = 1 - owner;
+        let (mut w, id, mut ports) = paired_combat(true, [owner == 0, owner == 1]);
+        let guard = &mut w.roster.get_mut(id - 0x100).unwrap().unit.actor;
+        guard.flags |= 0x8000;
+        guard.update_contact(&mut w.mission.combat, false);
+        let mut frame = 0.;
+        for tick in 0..=impact + 4 {
+            if tick == 8 {
+                let heroes = [
+                    &mut w.player.actor,
+                    &mut w.partner.as_mut().unwrap().player.actor,
+                ];
+                heroes[striker].status |= 0x20;
+                heroes[striker].disguise_time = 180;
+            }
+            ports[striker].update(Pad {
+                buttons: if tick == 8 { SQUARE } else { 0 },
+                ..Default::default()
+            });
+            w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 0)
+                .unwrap();
+            let guard = &w.roster.get(id - 0x100).unwrap().unit.actor;
+            let heroes = [&w.player, &w.partner.as_ref().unwrap().player];
+            let attacker = heroes[striker];
+            if tick + 1 == impact {
+                assert_eq!(guard.offset_partner, Some(owner));
+                assert!(attacker.actor.disguise_time > 0);
+            } else if tick == impact {
+                assert_eq!((guard.action, guard.life), (0x24, 31.5));
+                assert_eq!(guard.offset_partner, None);
+                assert_eq!(heroes[owner].actor.offset_partner, None);
+                assert_eq!(attacker.actor.disguise_time, 0);
+                let hits = w
+                    .mission
+                    .hit_events
+                    .iter()
+                    .filter_map(|event| match event {
+                        HitEvent::Rumble {
+                            port,
+                            pulse: Pulse::Hit,
+                            ..
+                        } => Some(*port),
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>();
+                assert_eq!(hits, [striker as u8]);
+                frame = attacker.model.frame;
+            } else if tick == impact + 4 {
+                assert!((attacker.model.frame - frame - 1.).abs() < 1e-5);
+                assert_eq!(attacker.actor.status & 0x20, 0);
             }
         }
     }

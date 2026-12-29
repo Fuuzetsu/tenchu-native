@@ -26,13 +26,31 @@ impl Player {
         large: i16,
         frames: i32,
     ) {
+        self.vibrate_at(m, 0, pulse, small, large, frames);
+    }
+
+    pub(super) fn vibrate_at(
+        &mut self,
+        m: &mut Mission,
+        port: u8,
+        pulse: crate::input::Pulse,
+        small: i16,
+        large: i16,
+        frames: i32,
+    ) {
         self.events.push(Event::Vibration {
             player_only: false,
             small,
             large,
             frames,
         });
-        m.vibrate(pulse, small, large, frames);
+        m.hit_events.push(crate::mission::HitEvent::Rumble {
+            port,
+            pulse,
+            small,
+            large,
+            frames,
+        });
     }
 
     pub(super) fn sequence(

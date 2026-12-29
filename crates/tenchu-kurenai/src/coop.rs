@@ -316,7 +316,8 @@ impl Partner {
         let result = run(self, m);
         for event in &mut m.hit_events[first..] {
             if let crate::mission::HitEvent::Rumble { port, .. } = event {
-                *port = 1;
+                // The same slot exchange as combat.players in switch().
+                *port ^= 1;
             }
         }
         self.switch(m);

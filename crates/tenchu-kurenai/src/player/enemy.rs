@@ -72,7 +72,7 @@ impl Actor {
 }
 
 impl Mission {
-    fn respond_to(&mut self, unit: &mut Actor, first: usize) {
+    pub(crate) fn respond_to(&mut self, unit: &mut Actor, first: usize) {
         for i in first..self.hit_events.len() {
             if let HitEvent::Actor(id, response) = self.hit_events[i]
                 && unit.actor.id == id

@@ -365,14 +365,30 @@ impl Roster {
                 continue;
             }
             if let Some(enemy) = self.get_mut(slot) {
+                // A strike by the other hero can interrupt an existing pair.
+                // Keep that pair's callbacks and deliver the striker's writes
+                // before advancing to the next enemy.
+                let first = m.hit_events.len();
                 if let Some(p) = partner.as_deref_mut()
                     && enemy.follows_partner(stage, player, p, m)
                 {
                     p.selected(m, |p, m| {
                         self.run_enemy(slot, &p.data, stage, &mut p.player, m, timer)
                     })?;
+                    m.respond_to(player, first);
                 } else {
                     self.run_enemy(slot, data, stage, player, m, timer)?;
+                    if let Some(p) = partner.as_deref_mut()
+                        && p.visible
+                        && m.hit_events[first..].iter().any(|event| {
+                            matches!(
+                                event,
+                                crate::mission::HitEvent::Actor(crate::coop::PARTNER, _)
+                            )
+                        })
+                    {
+                        p.selected(m, |p, m| m.respond_to(&mut p.player, first));
+                    }
                 }
             } else {
                 self.init_slot(slot, data, stage, m, &mut |_| true, timer)?;

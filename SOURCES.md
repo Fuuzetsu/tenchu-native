@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai interruptions by the other hero (2026-12-30)
+
+The Japanese game has one player. In the supplied 8ba3a030
+`src/character/human_death.c` the attacker loses disguise on ordinary
+contact. `enemy_damage_normal.c` and `enemy_damage_helpers.c` address
+the attacker for the hit pulse (0, 100, 18) and slow the source and
+victim for four updates. In the co-op extension an enemy in a weapon
+clash still runs against its original partner even as the other hero
+hits it. Apply the writes to the source before running the next enemy
+task, and translate relative player slots back to controller indices.
+A directed SLPS-25384 clash plus a Square attack from either side
+checks pair release, 35 to 31.5 HP, disguise expiry, motor destination
+and the four ticks of 0.1, 0.2, 0.3, 0.4 motion advance.
+
 ## Kurenai paired and body contact headings (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03 `src/motion/game.c`,

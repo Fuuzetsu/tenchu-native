@@ -139,8 +139,13 @@ impl Player {
 
     fn impact_from(&mut self, m: &mut Mission, source: Option<usize>, hit: bool) {
         if hit {
-            if m.combat.players[0].is_some_and(|p| Some(p.id) == source) {
-                self.vibrate(m, crate::input::Pulse::Hit, 0, 100, 18);
+            if let Some(port) = m
+                .combat
+                .players
+                .iter()
+                .position(|player| player.is_some_and(|p| Some(p.id) == source))
+            {
+                self.vibrate_at(m, port as u8, crate::input::Pulse::Hit, 0, 100, 18);
             }
             self.model.set_slow_frames(4);
         }

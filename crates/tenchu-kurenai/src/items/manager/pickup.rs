@@ -1,0 +1,78 @@
+use super::{Character, Combat, Hit, Item, State, Update, Vec3};
+
+impl Item {
+    pub(super) fn pickup_body(&mut self, combat: &mut Combat, enabled: bool) {
+        if let Some(object) = combat.object_mut(Some(self.id)) {
+            object.owner = self.owner;
+            object.position = self.body.position;
+            object.item_flags = self.body.flags;
+            object.body = if enabled {
+                Hit::Cylinder {
+                    center: self.body.position,
+                    offset: Vec3::Y * self.body.offset,
+                    radius: self.body.radius,
+                    height: -10.,
+                }
+            } else {
+                Hit::None
+            };
+        }
+    }
+
+    pub(crate) fn reserve(&mut self, c: &Character) {
+        if matches!(self.code, 0x2765..=0x2767) {
+            if self.step > 1 {
+                return;
+            }
+            self.step = 1;
+        } else {
+            self.step = 0;
+            self.state = State::PickingUp;
+        }
+        self.owner = Some(c.id);
+        self.user_action = c.action;
+        self.body.flags |= 0x20;
+    }
+
+    pub(super) fn picking_up(&mut self, ctx: &mut Update) {
+        if self.step == 0 {
+            self.pickup_body(ctx.combat, false);
+            self.step = 1;
+        }
+        let c = &ctx.owner.actor;
+        if self.user_action != c.action || c.action_flags2 & 0x1000000 != 0 {
+            self.body.flags = (self.body.flags & !0x20) | 4;
+            self.state = if matches!(self.code, 0x2777 | 0x277a..=0x277d) {
+                State::Expiring
+            } else {
+                State::Stationary
+            };
+            self.step = 0;
+            self.pickup_body(ctx.combat, true);
+        }
+        self.visible = true;
+    }
+
+    pub(super) fn stationary(&mut self, ctx: &mut Update) {
+        *ctx.phase = ctx.phase.wrapping_add(1);
+        self.pickup_body(ctx.combat, *ctx.phase & 3 == 0);
+        self.visible = true;
+    }
+
+    pub(super) fn expiring(&mut self, ctx: &mut Update) {
+        if self.step == 0 {
+            self.frames = self.frames.wrapping_sub(1);
+            if self.frames < 0 && self.body.flags & 0x20 == 0 {
+                self.remove(ctx.combat);
+                self.step = 1;
+            }
+            self.stationary(ctx);
+        } else if self.frames >= 40 {
+            self.body.flags |= 8;
+        } else {
+            let interval = self.frames / 10 + 1;
+            self.visible = self.frames % interval == 0;
+            self.frames += 1;
+        }
+    }
+}

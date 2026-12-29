@@ -1,0 +1,126 @@
+use super::{Manager, State};
+use crate::{
+    items::{Rack, Selection},
+    player::Resources,
+    random::Random,
+};
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
+use tenchu_assets::{
+    Result,
+    kurenai::{
+        items::{BASE, ItemMap},
+        player::Hero,
+    },
+};
+
+pub(super) struct Loader {
+    id: usize,
+    map: ItemMap,
+    index: usize,
+    rack: Rack,
+}
+
+fn remap(code: i16, hero: Hero, rack: &Rack, selection: &Selection) -> Option<i16> {
+    use Hero::{Ayame, Rin};
+    Some(match (hero, code) {
+        (Ayame, 0x2721) => 0x271c,
+        (Ayame, 0x2722) => 0x271f,
+        (Ayame, 0x2723) => 0x2720,
+        (Ayame, 0x274d) => 0x2746,
+        (Ayame, 0x274a | 0x274b | 0x274e | 0x2761) => return None,
+        (Rin, 0x271c) => 0x2721,
+        (Rin, 0x271f) => 0x2722,
+        (Rin, 0x2720) => 0x2723,
+        (Rin, 0x2746) => 0x274d,
+        (Rin, 0x2748 | 0x2749 | 0x2760) => return None,
+        (Rin, 0x274a) => 0x274b,
+        (Ayame, 0x2760) | (Rin, 0x2761)
+            if rack.acquired(code) || selection.chosen.iter().any(|s| s.item == code) =>
+        {
+            return None;
+        }
+        _ => code,
+    })
+}
+
+impl Manager {
+    pub fn start_placements(&mut self, map: ItemMap, rack: &Rack) -> Result<()> {
+        if self.loader.is_some() {
+            return Err("Kurenai item placement already running".into());
+        }
+        if map
+            .records
+            .iter()
+            .any(|p| p.facing >= 8 || !(BASE..BASE + 114).contains(&p.code))
+        {
+            return Err("Invalid Kurenai placement record".into());
+        }
+        let id = self.free.pop().ok_or("Kurenai item pool full")?;
+        self.loader = Some(Loader {
+            id,
+            map,
+            index: 0,
+            rack: rack.clone(),
+        });
+        Ok(())
+    }
+
+    pub fn placing(&self) -> bool {
+        self.loader.is_some()
+    }
+
+    pub(super) fn place(
+        &mut self,
+        data: &Resources,
+        selection: &Selection,
+        random: &mut Random,
+        timer: &mut impl FnMut() -> u16,
+    ) {
+        let Some(loader) = self.loader.as_mut() else {
+            return;
+        };
+        let Some(&row) = loader.map.records.get(loader.index) else {
+            self.free.push(loader.id);
+            self.loader = None;
+            return;
+        };
+        loader.index += 1;
+        let mut stored = row.stored;
+        if row.code == 0x2774 && stored == 0x2774 {
+            stored = loader.map.choices[random.integer(4, timer()) as usize];
+        }
+        let mut count = i32::from(row.minimum);
+        if row.minimum < row.maximum {
+            count += random.integer(i32::from(row.maximum) - count, timer());
+        }
+        let hero = data.definition.hero;
+        let Some(code) = remap(row.code, hero, &loader.rack, selection) else {
+            return;
+        };
+        if code == 0x2774 {
+            let Some(mapped) = remap(stored, hero, &loader.rack, selection) else {
+                return;
+            };
+            stored = mapped;
+        }
+        let Ok(id) = self.allocate(None, code) else {
+            return;
+        };
+        let item = self.item_mut(id).unwrap();
+        item.state = State::MapInit;
+        item.body.position = row.position.into();
+        item.body.offset = data.items.world[(code - BASE) as usize].body_offset;
+        item.angles.y = [
+            0.,
+            -FRAC_PI_4,
+            -FRAC_PI_2,
+            -3. * FRAC_PI_4,
+            PI,
+            3. * FRAC_PI_4,
+            FRAC_PI_2,
+            FRAC_PI_4,
+        ][usize::from(row.facing)];
+        item.stored_code = stored;
+        item.stored_count = count as i16;
+    }
+}

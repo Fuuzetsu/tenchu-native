@@ -2,6 +2,9 @@
 use super::Assets;
 use crate::{ReadAt, Result, i16_le, u16_le};
 
+mod placement;
+pub use placement::{ItemMap, Placement};
+
 pub const BASE: i16 = 10000;
 
 #[derive(Clone, Copy, Debug, Default)]

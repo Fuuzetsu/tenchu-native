@@ -1,6 +1,8 @@
 //! Item task list. The frame phase resets hit testing before the oldest
 //! task runs. Even the callbacks named "draw" can change collision state.
 mod medicine;
+mod pickup;
+mod placement;
 use super::physics::{Body, DEEP_WATER, GROUND};
 use crate::{
     Stage,
@@ -19,6 +21,7 @@ const CAPACITY: usize = 128;
 pub struct Manager {
     pub items: Vec<Item>,
     free: Vec<usize>,
+    loader: Option<placement::Loader>,
     pub phase: u8,
     pub hit_phase: u8,
     pub sound_delay: [i16; 8],
@@ -33,6 +36,7 @@ impl Default for Manager {
     fn default() -> Self {
         Self {
             items: Vec::new(),
+            loader: None,
             free: (FIRST_ITEM..FIRST_ITEM + CAPACITY).rev().collect(),
             phase: 0,
             hit_phase: 0,
@@ -50,6 +54,10 @@ impl Default for Manager {
 enum State {
     #[default]
     Initialize,
+    MapInit,
+    Stationary,
+    PickingUp,
+    Expiring,
     Dummy,
     Snorkel,
     Held,
@@ -65,7 +73,9 @@ enum State {
 #[derive(Debug, Default)]
 pub struct Item {
     pub id: usize,
-    pub owner: usize,
+    pub owner: Option<usize>,
+    pub stored_code: i16,
+    pub stored_count: i16,
     pub code: i16,
     pub body: Body,
     pub frames: i16,
@@ -97,11 +107,11 @@ impl Manager {
     }
 
     pub fn dummy(&mut self, owner: usize) -> Result<usize> {
-        self.allocate(owner, 0x2735)
+        self.allocate(Some(owner), 0x2735)
     }
 
     pub fn snorkel(&mut self, owner: usize) -> Result<usize> {
-        self.allocate(owner, 0x2779)
+        self.allocate(Some(owner), 0x2779)
     }
 
     pub(crate) fn held(
@@ -115,7 +125,7 @@ impl Manager {
             .world
             .get((code - tenchu_assets::kurenai::items::BASE) as usize)
             .ok_or("Unavailable Kurenai item procedure")?;
-        let id = self.allocate(owner.id, code)?;
+        let id = self.allocate(Some(owner.id), code)?;
         let item = self.items.last_mut().unwrap();
         item.attached_bone = bone;
         item.user_action = owner.action;
@@ -123,8 +133,8 @@ impl Manager {
         Ok(id)
     }
 
-    fn allocate(&mut self, owner: usize, code: i16) -> Result<usize> {
-        if self.items.len() >= 124
+    fn allocate(&mut self, owner: Option<usize>, code: i16) -> Result<usize> {
+        if self.free.len() <= 4
             && let Some(old) = self.items.iter_mut().find(|i| i.body.flags & 0x29 == 0)
         {
             old.body.flags |= 8;
@@ -169,8 +179,8 @@ impl Item {
             id: self.id,
             category: self.code,
             position: self.body.position,
-            owner: Some(self.owner),
-            collision_flags: 1,
+            owner: self.owner,
+            collision_flags: u16::from(self.code == 0x2735),
             radius: self.body.radius,
             ..Default::default()
         };
@@ -211,6 +221,9 @@ impl Item {
         match self.state {
             State::Held | State::Release | State::Drop | State::DropBound => self.medicine(ctx),
             State::Stay | State::Bound | State::Water if self.code != 0x2735 => self.medicine(ctx),
+            State::Stationary => self.stationary(ctx),
+            State::PickingUp => self.picking_up(ctx),
+            State::Expiring => self.expiring(ctx),
             State::Snorkel => {
                 if self.step == 0 {
                     self.body.flags |= 0x1000;
@@ -265,7 +278,7 @@ impl Item {
                 self.body.flags |= 8;
                 self.step = 1;
             }
-            State::Initialize | State::Kill => unreachable!(),
+            State::Initialize | State::MapInit | State::Kill => unreachable!(),
         }
     }
 
@@ -305,7 +318,13 @@ impl Item {
 
 impl Mission {
     /// Runs after characters and weapons at task priority 10000.
-    pub fn tick_items(&mut self, stage: &Stage, player: &Player, timer: &mut impl FnMut() -> u16) {
+    pub fn tick_items(
+        &mut self,
+        stage: &Stage,
+        data: &crate::player::Resources,
+        player: &Player,
+        timer: &mut impl FnMut() -> u16,
+    ) {
         let manager = &mut self.items;
         for delay in &mut manager.sound_delay {
             if *delay > 0 {
@@ -320,11 +339,21 @@ impl Mission {
         }
         manager.phase = manager.phase.wrapping_add(1);
         manager.hit_phase = manager.phase;
+        manager.place(data, &self.selection, &mut self.random, timer);
         let mut i = 0;
         while i < manager.items.len() {
             let item = &mut manager.items[i];
             item.visible = false;
-            if item.state == State::Initialize {
+            if item.state == State::MapInit {
+                if !manager.model_loading {
+                    item.enter(&mut self.combat);
+                    item.body.flags |= 4;
+                    item.pickup_body(&mut self.combat, true);
+                    item.alpha = 128.;
+                    item.state = State::Stationary;
+                    item.step = 1;
+                }
+            } else if item.state == State::Initialize {
                 if !manager.model_loading {
                     item.state = match item.code {
                         0x2735 => State::Dummy,

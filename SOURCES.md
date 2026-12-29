@@ -1,5 +1,22 @@
 # Source provenance
 
+## Kurenai item layout and pickup (2026-12-29)
+
+Reference `tenchu-kurenai-decomp` at `8ba3a03`, `include/item_map.h`,
+`src/item/{map_loader,map_remap,create_map,manager,task_pool,initialize,
+behavior_support,drop_rest,pickup_control,drop_weapon_lock}.c`,
+`src/character/{player_episode,player_main,player_crawl,player_crawl_helpers,
+item_acquire,item_acquire_checks,damage_categories,player_item_actions,
+player_item_pickup}.c` and `src/items/acquired.c`. Read ARC/IHAITI.BIN
+from the user disc. The placement task draws for random contents and
+exclusive stack limits before filtering by hero and initial stock.
+Use the ordinary contact list and the source category gate, even when
+it excludes categories with cases in the pickup handler. Tests cover all
+150 selectors, 54 populated lists, 287 records, the first seven spawns
+for both heroes, full inventory, interruption and a relocated crawl pickup.
+Breakable floors, enemy pickups, dropped weapon tasks, knuckle meshes and
+the visual message and effect consumers are separate work.
+
 ## Kurenai item selection and recovery (2026-12-29)
 
 Adapted from `tenchu-kurenai-decomp` at `8ba3a03`,

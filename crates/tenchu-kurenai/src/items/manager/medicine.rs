@@ -1,4 +1,4 @@
-use super::{DEEP_WATER, GROUND, Hit, Item, State, Update};
+use super::{DEEP_WATER, GROUND, Item, State, Update};
 use crate::{
     math::{normalized, sin_cos, wrap},
     motion::{Model, transform},
@@ -136,23 +136,6 @@ impl Item {
         self.visible = true;
     }
 
-    fn pickup_body(&mut self, ctx: &mut Update, enabled: bool) {
-        if let Some(object) = ctx.combat.object_mut(Some(self.id)) {
-            object.position = self.body.position;
-            object.item_flags = self.body.flags;
-            object.body = if enabled {
-                Hit::Cylinder {
-                    center: self.body.position,
-                    offset: Vec3::Y * self.body.offset,
-                    radius: self.body.radius,
-                    height: -10.,
-                }
-            } else {
-                Hit::None
-            };
-        }
-    }
-
     fn bottle_stay(&mut self, ctx: &mut Update) {
         if self.step == 0 {
             if self.bounce_count == 0 {
@@ -175,7 +158,7 @@ impl Item {
             if self.body.flags & 0x10000 == 0 {
                 self.body.flags |= 4;
                 self.enter(ctx.combat);
-                self.pickup_body(ctx, true);
+                self.pickup_body(ctx.combat, true);
                 self.angles.x = 0.;
                 self.angles.z = 0.;
                 self.step = 4;
@@ -183,9 +166,7 @@ impl Item {
                 self.step = 3;
             }
         } else if self.step == 4 {
-            *ctx.phase = ctx.phase.wrapping_add(1);
-            self.pickup_body(ctx, *ctx.phase & 3 == 0);
-            self.visible = true;
+            self.stationary(ctx);
             return;
         }
         if self.step == 1 {

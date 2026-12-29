@@ -43,7 +43,7 @@ fn kurenai_disc_use_recovery() {
                 player
                     .tick(data, stage, &port, control, &mut m, &mut timer)
                     .unwrap();
-                m.tick_items(stage, &player, &mut timer);
+                m.tick_items(stage, data, &player, &mut timer);
                 let c = &player.actor;
                 assert_eq!(c.life, if tick < consume { 35. } else { life });
                 assert_eq!(m.player_life.current, c.life);
@@ -121,7 +121,7 @@ fn kurenai_disc_drop_unused_medicine() {
             player
                 .tick(data, stage, &port, control, &mut m, &mut timer)
                 .unwrap();
-            m.tick_items(stage, &player, &mut timer);
+            m.tick_items(stage, data, &player, &mut timer);
             let bottle = &m.items.items[0];
             assert_eq!(bottle.body.flags & 4 != 0, tick >= landed);
             if tick > landed

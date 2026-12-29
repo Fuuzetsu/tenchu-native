@@ -925,3 +925,6 @@ mod water;
 
 #[path = "recovery_tests.rs"]
 mod items;
+
+#[path = "placement_tests.rs"]
+mod placements;

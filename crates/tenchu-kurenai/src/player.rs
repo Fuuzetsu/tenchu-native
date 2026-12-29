@@ -33,6 +33,7 @@ mod item;
 pub use item::ItemUse;
 mod jump;
 mod locomotion;
+mod pickup;
 mod reaction;
 mod sequence;
 mod skills;
@@ -464,8 +465,9 @@ impl Player {
             self.actor.guard.input(self.input.buttons);
         }
         self.update_status(data, mission);
-        if !crawling
-            && !substituting
+        if crawling {
+            self.check_pickup(mission);
+        } else if !substituting
             && !self.abyss_check(stage, mission)
             && self.actor.action_flags & 0x200 == 0
             && !mission.damage_hit(
@@ -478,6 +480,7 @@ impl Player {
             )
             && !self.actor.check_paralysis(control, mission.in_cutscene)
             && !self.swimming_check(data, stage)?
+            && !self.check_pickup(mission)
         {
             self.command_check(data, port, control);
         }
@@ -528,6 +531,7 @@ impl Player {
             0x3d if data.definition.hero == Hero::Ayame => self.aerial_attack(data)?,
             0x3d => self.arcana(data, combat)?,
             0x61 => (),
+            0x62 => self.pickup(data, mission)?,
             0x65 => self.substitute(data, stage, mission, timer)?,
             0x66 => self.ceiling(data)?,
             action => return Err(format!("Unimplemented Kurenai player action {action:#x}")),

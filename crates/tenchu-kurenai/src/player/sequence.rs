@@ -40,10 +40,10 @@ impl Player {
                     let angle = *DIRECTIONS
                         .get(direction as usize)
                         .ok_or("Invalid sequence movement direction")?;
+                    self.command_angle = angle;
+                    self.command_speed = speed as f32 / 1000.0;
                     self.command_move = Some(CommandMove {
                         motion: c.motion,
-                        angle,
-                        speed: speed as f32 / 1000.0,
                         damping: damping as f32 / 1000.0,
                     });
                 }
@@ -72,9 +72,9 @@ impl Player {
         }
         if let Some(movement) = &mut self.command_move {
             if movement.motion == c.motion {
-                let angle = wrap(c.rotation.y + movement.angle);
-                let speed = movement.speed;
-                movement.speed *= movement.damping;
+                let angle = wrap(c.rotation.y + self.command_angle);
+                let speed = self.command_speed;
+                self.command_speed *= movement.damping;
                 self.add_movement(angle, speed);
             } else {
                 self.command_move = None;

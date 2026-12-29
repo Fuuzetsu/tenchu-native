@@ -1,0 +1,480 @@
+use super::{Control, Player, Resources};
+use crate::{
+    Stage,
+    collision::{Query, Search},
+    ground::Ground,
+    input::{CROSS, L2, R1, R2, SQUARE},
+    math::wrap,
+};
+use glam::Vec3;
+use std::f32::consts::PI;
+use tenchu_assets::{
+    Result,
+    kurenai::{
+        player::{Hero, Jump},
+        sequence::Event,
+    },
+};
+
+#[derive(Default)]
+pub(super) struct Air {
+    jump: Option<Jump>,
+    pub speed: f32,
+    start_height: f32,
+    steer_delay: i16,
+    rebound: f32,
+}
+
+impl Player {
+    fn jump_end(&mut self) -> bool {
+        if self.actor.action_flags2 & 0x80 == 0 {
+            return false;
+        }
+        self.actor.action_flags2 &= !0xc0;
+        self.actor.action_flags &= !4;
+        true
+    }
+
+    fn orbit(&mut self, params: Jump) {
+        self.air.speed = self.air.speed.max(-45.0);
+        self.actor.movement.y -= self.air.speed;
+        self.air.speed -= params.gravity;
+        if self.actor.movement.y > 0.0 {
+            self.actor.action_flags2 |= 0x40;
+            self.actor.action_flags2 &= if matches!(self.move_mode, 4 | 10..=12) {
+                !0x100
+            } else {
+                !0x110
+            };
+        }
+        self.add_movement(self.command_angle, self.command_speed);
+        self.command_speed *= params.damping;
+        let steer = if matches!(self.move_mode, 5 | 7 | 8) {
+            4.5
+        } else {
+            3.6
+        };
+        if self.input.level > 0 {
+            self.add_movement(self.move_direction, steer * params.damping);
+        } else if self.move_mode != 0 {
+            self.add_movement(self.command_angle, steer * params.damping);
+        }
+    }
+
+    fn fall_move(&mut self) {
+        self.air.speed = (self.air.speed + 0.2).max(-45.0);
+        self.actor.movement.y += self.air.speed;
+        if self.actor.movement.y >= 0.0 {
+            self.actor.action_flags2 |= 0x40;
+        }
+        if self.air.steer_delay < 0 {
+            if self.input.level > 0 {
+                self.add_movement(self.move_direction, 3.6);
+            }
+        } else {
+            self.air.steer_delay -= 1;
+        }
+    }
+
+    fn finish_jump(&mut self, data: &Resources) -> Result<()> {
+        if !self.jump_cancel(data)? && self.motion_end() {
+            self.return_neutral(data, 2)?;
+        }
+        Ok(())
+    }
+
+    fn jump_cancel(&mut self, data: &Resources) -> Result<bool> {
+        if self.input.buttons.held & R1 != 0 {
+            self.crouch(data)?;
+            return Ok(true);
+        }
+        if self.input.buttons.buffered & CROSS == 0 {
+            return Ok(false);
+        }
+        let locked = self.input.buttons.held & R2 != 0;
+        let moving = self.input.level > 0;
+        if locked && moving {
+            self.actor.action_flags &= !4;
+            self.actor.change_action(0xb);
+        } else if self.model.frame > 0.33 * f32::from(data.clip(self.actor.motion)?.end) {
+            if moving {
+                self.set_yaw(self.move_direction);
+                self.actor.change_action(0x14);
+            } else {
+                self.actor.action_flags &= !4;
+                self.actor.change_action(if locked { 0x15 } else { 0x13 });
+            }
+        } else {
+            return Ok(false);
+        }
+        Ok(true)
+    }
+
+    fn check_jump_attack(&mut self, data: &Resources) {
+        if self.actor.action_flags2 & 0x40 != 0
+            && data.definition.actions[0x32]
+            && (matches!(self.move_mode, 10..=12) || self.input.buttons.held & SQUARE != 0)
+        {
+            self.actor.change_action(0x32);
+        }
+    }
+
+    fn wall_jump_check(&mut self) -> bool {
+        if self.actor.action_flags2 & 0x20400 != 0x400 {
+            return false;
+        }
+        let check = match self.move_mode {
+            2 | 6 => self.model.index >= 8 && self.input.buttons.buffered & CROSS != 0,
+            9 => self.model.index < 9 && self.input.buttons.held & CROSS == 0,
+            _ => false,
+        };
+        if !check {
+            return false;
+        }
+        let normal = self.actor.wall_normal;
+        self.action_facing = wrap(wrap(normal.x.atan2(normal.z)));
+        if self.move_mode != 9 && self.abilities & 0x4000 != 0 {
+            self.actor.change_action(0x3a);
+        } else {
+            self.actor.change_action(0x18);
+            self.actor.action_flags2 |= 0x110;
+        }
+        true
+    }
+
+    pub(super) fn jump(&mut self, data: &Resources) -> Result<()> {
+        if self.actor.step == 0 {
+            self.move_mode = match self.actor.action {
+                0x13 => 0,
+                0x14 => 1,
+                0x15 => 4,
+                0x16 => {
+                    if self.move_mode == 0 {
+                        6
+                    } else {
+                        2
+                    }
+                }
+                0x17 => 3,
+                0x3a => {
+                    self.actor.action_flags2 &= !0x10;
+                    self.set_yaw(self.action_facing);
+                    9
+                }
+                _ => unreachable!(),
+            };
+            let params = data.jumps[self.move_mode as usize];
+            self.air.jump = Some(params);
+            self.camera_action = if self.move_mode == 3 { 6 } else { 4 };
+            self.think(1);
+            self.actor.flags |= 0x30000;
+            self.actor.action_flags2 = (self.actor.action_flags2 | 8) & !0x1d0;
+            if matches!(self.move_mode, 4 | 10..=12) {
+                self.actor.action_flags2 |= 0x10;
+            }
+            self.change_motion(data, params.start.into(), 0)?;
+            self.model.hold(true);
+            self.actor.action_flags = 4;
+            self.air.speed = params.initial_speed;
+            self.command_speed = params.horizontal_speed;
+            self.command_angle = self.actor.rotation.y;
+            if self.command_speed >= 3.6 {
+                self.command_speed -= 3.6;
+            }
+            self.actor.step = if matches!(self.move_mode, 0 | 7 | 10) {
+                1
+            } else {
+                2
+            };
+            return Ok(());
+        }
+        let params = self.air.jump.ok_or("Missing Kurenai jump profile")?;
+        match self.actor.step {
+            1 => {
+                if self.motion_end() {
+                    self.change_motion(data, params.flight.into(), 0)?;
+                    self.actor.step += 1;
+                }
+                return Ok(());
+            }
+            2 => {
+                self.sounds.push(if self.actor.action == 0x16 {
+                    0x50
+                } else {
+                    0x4f
+                });
+                self.actor.action_flags2 |= 0x100;
+                self.actor.step += 1;
+            }
+            3 => {
+                if self.jump_end() {
+                    self.camera_action = 0;
+                    self.change_motion(data, params.landing.into(), 0)?;
+                    self.model.hold(true);
+                    self.actor.step += 1;
+                    return Ok(());
+                }
+                if self.wall_jump_check() {
+                    self.actor.action_flags2 |= 0x100;
+                    return Ok(());
+                }
+                if self.model.index >= 11
+                    && self.input.buttons.buffered & CROSS != 0
+                    && matches!(self.move_mode, 0 | 1)
+                {
+                    self.actor.change_action(0x16);
+                }
+                self.check_jump_attack(data);
+            }
+            4 => return self.finish_jump(data),
+            _ => (),
+        }
+        self.orbit(params);
+        Ok(())
+    }
+
+    pub(super) fn fall(&mut self, data: &Resources) -> Result<()> {
+        match self.actor.step {
+            0 => {
+                self.think(2);
+                self.actor.action_flags2 = (self.actor.action_flags2 & !0x320) | 0x48;
+                self.model.flags |= 0x100;
+                if self.actor.motion != 0x45 {
+                    self.change_motion(data, 0x45, 4)?;
+                }
+                self.model.hold(false);
+                if self.actor.action_flags & 0x80 != 0 || self.actor.rotation.x != 0.0 {
+                    self.actor.rotation.x = 0.0;
+                    self.actor.action_flags2 |= 0x800;
+                }
+                self.actor.action_flags = 4;
+                self.air.jump = None;
+                self.air.speed = 7.7;
+                self.command_speed = 0.0;
+                self.camera_action = 6;
+                self.air.start_height = self.actor.stage_position.y;
+                self.air.steer_delay = 10;
+                self.actor.step = 1;
+            }
+            1 => {
+                if self.jump_end() {
+                    if self.input.buttons.held & R1 == 0
+                        && self.air.start_height - self.actor.stage_position.y < -600.0
+                    {
+                        self.change_motion(data, 0x46, 0)?;
+                        self.actor.action_flags |= 0x800000;
+                        self.events.extend([
+                            Event::Vibration {
+                                player_only: false,
+                                small: 1,
+                                large: 100,
+                                frames: 30,
+                            },
+                            Event::Noise {
+                                distance: 1000,
+                                kind: 2,
+                                difficulty: 4,
+                            },
+                        ]);
+                    } else {
+                        self.change_motion(data, 0x49, 0)?;
+                    }
+                    self.model.hold(true);
+                    self.actor.step = 2;
+                    return Ok(());
+                }
+                self.check_jump_attack(data);
+            }
+            2 => {
+                if self.actor.motion != 0x46 && self.input.buttons.held & R1 != 0 {
+                    self.actor.action_flags &= !4;
+                    return self.crouch(data);
+                }
+                if self.motion_end() {
+                    self.camera_action = 0;
+                    self.actor.action_flags &= !4;
+                    self.actor.action_flags2 &= !0x10;
+                    self.return_neutral(data, if self.actor.motion != 0x46 { 2 } else { 0x1a })?;
+                }
+                return Ok(());
+            }
+            _ => (),
+        }
+        self.fall_move();
+        Ok(())
+    }
+}
+
+impl Player {
+    fn triangle_clearance(&mut self, stage: &Stage, hero: Hero) {
+        let position = self.actor.stage_position - Vec3::Y * 60.0;
+        let height = if hero == Hero::Rin { -120.0 } else { -80.0 };
+        let query = Query {
+            mask: 0x840000,
+            exclude: 0,
+            player: true,
+        };
+        let hits = query.search(
+            &stage.groups,
+            position,
+            Vec3::Y * height,
+            Search::Many {
+                radius: 40.0,
+                capacity: 16,
+            },
+        );
+        let mut correction = hits.line.map_or(0.0, |hit| -height - hit.distance);
+        for contact in hits.contacts {
+            let normal = contact.normal(&stage.groups);
+            if normal.y > 0.9 && (position - contact.position).with_y(0.0).length_squared() < 900.0
+            {
+                correction = correction.min(normal.y * (-height - contact.distance));
+            }
+        }
+        self.actor.movement.y += correction;
+    }
+
+    pub(super) fn triangle_jump(&mut self, data: &Resources, stage: &Stage) -> Result<()> {
+        match self.actor.step {
+            0 => {
+                self.actor.action_flags2 &= !0x140;
+                self.set_yaw(self.action_facing);
+                self.air.rebound = wrap(self.actor.rotation.y + PI);
+                self.move_mode = 5;
+                self.change_motion(data, 0x50, 8)?;
+                self.model.hold(true);
+                let params = data.jumps[5];
+                self.air.jump = Some(params);
+                self.air.speed = params.initial_speed;
+                self.command_speed = 4.5 + params.horizontal_speed;
+                self.triangle_clearance(stage, data.definition.hero);
+                self.command_angle = self.air.rebound;
+                self.actor.step = 1;
+            }
+            1 => {
+                if self.motion_end() {
+                    self.triangle_clearance(stage, data.definition.hero);
+                    self.change_motion(data, 0x51, 0)?;
+                    self.actor.step = 2;
+                }
+            }
+            2 => {
+                if self.jump_end() {
+                    self.camera_action = 0;
+                    self.change_motion(data, 0x49, 0)?;
+                    self.model.hold(true);
+                    self.actor.step = 3;
+                } else {
+                    self.check_jump_attack(data);
+                    self.orbit(data.jumps[5]);
+                }
+            }
+            3 => self.finish_jump(data)?,
+            _ => (),
+        }
+        Ok(())
+    }
+
+    pub(super) fn jump_attack(&mut self, data: &Resources) -> Result<()> {
+        match self.actor.step {
+            0 => {
+                self.actor.action_flags |= 0x10;
+                self.model.hold(true);
+                self.actor.action_flags2 = (self.actor.action_flags2 | 0x110) & !0x80;
+                self.change_motion(data, 0x52, 0)?;
+                self.actor.step = 1;
+            }
+            1 => {
+                if self.jump_end() {
+                    self.camera_action = 0;
+                    self.change_motion(data, 0x53, 0)?;
+                    self.model.hold(true);
+                    self.actor.step = 2;
+                    return Ok(());
+                }
+            }
+            2 => {
+                if self.motion_end() {
+                    self.actor.action_flags2 &= !0x10;
+                    self.return_neutral(data, 3)?;
+                }
+                return Ok(());
+            }
+            _ => (),
+        }
+        if let Some(params) = self.air.jump {
+            self.orbit(params);
+        } else {
+            self.fall_move();
+        }
+        self.actor.action_flags2 |= 0x110;
+        Ok(())
+    }
+
+    fn attach_ceiling(&mut self, stage: &Stage, control: Control) -> bool {
+        if self.abilities & 0x400 == 0
+            || self.input.buttons.held & R1 == 0
+            || control.pending_precaution == 16
+            || self.actor.action_flags & 0x400 != 0
+        {
+            return false;
+        }
+        let position = self.actor.position.with_y(self.actor.ceiling_height + 30.0);
+        let query = Query {
+            mask: 0x840000,
+            exclude: 0,
+            player: true,
+        };
+        let Some(hit) = query
+            .search(&stage.groups, position, -60.0 * Vec3::Y, Search::Line)
+            .line
+        else {
+            return false;
+        };
+        if hit.surface(&stage.groups).flags & 0x180000 != 0x80000
+            || hit.normal(&stage.groups).y < 0.8
+        {
+            return false;
+        }
+        self.actor.change_action(0x66);
+        self.ceiling_anchor = hit.position;
+        self.actor.contact_position.y = hit.position.y;
+        true
+    }
+
+    pub(super) fn air_floor(
+        &mut self,
+        data: &Resources,
+        stage: &Stage,
+        control: Control,
+    ) -> Result<()> {
+        let ground = Ground::new(stage);
+        if self.actor.action_flags2 & 0x40 != 0 {
+            self.actor.landing(&stage.groups, &ground);
+            return Ok(());
+        }
+        let head = self.actor.action_flags2 & 0x10100 == 0x10100;
+        if head {
+            self.actor.action_flags2 |= 0x10;
+        }
+        if self.attach_ceiling(stage, control) {
+            return Ok(());
+        }
+        if head {
+            self.actor.rotation.x = 0.0;
+            self.actor.action_flags2 |= 0x800;
+            self.change_motion(data, 0x45, 0)?;
+            self.actor.change_action(0x19);
+            self.model.world_bounds = self.model.local_bounds.map(|p| self.model.translation + p);
+        }
+        if self.input.buttons.held & L2 == 0 {
+            let mut probe = self.actor.stage_position;
+            probe.y += self.actor.movement.y - 10.0;
+            let height = ground.player_altitude(probe).height.y;
+            if height < probe.y {
+                self.actor.movement.y += height - probe.y;
+            }
+        }
+        Ok(())
+    }
+}

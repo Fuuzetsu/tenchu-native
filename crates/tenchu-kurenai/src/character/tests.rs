@@ -112,3 +112,20 @@ fn deferred_wall_push_reenters_normal_movement_while_idle() {
     c.move_on_ground(&stage);
     assert_eq!(c.action_flags2 & 0x2000, 0);
 }
+
+#[test]
+fn steep_landing_needs_zero_horizontal_displacement() {
+    let (mut c, stage) = standing([-100.0, 0.0, -100.0, 0.0]);
+    let ground = Ground::new(&stage);
+    c.previous_stage_position.x -= 1.0;
+    c.movement.y = 3.0;
+    assert!(c.landing(&[], &ground));
+    assert_eq!(c.action_flags2 & 0x2080, 0x2000);
+    assert_eq!(c.movement.y, 0.0);
+    assert_eq!(c.stage_position.y, 0.0);
+    assert_ne!(c.wall_push.x, 0.0);
+    c.previous_stage_position = c.stage_position;
+    assert!(c.landing(&[], &ground));
+    assert_eq!(c.action_flags2 & 0x2080, 0x2080);
+    assert_eq!(c.stage_position.y, -50.0);
+}

@@ -4,6 +4,7 @@ use glam::{Vec2, Vec3};
 use tenchu_assets::kurenai::{Start, player::PlayerDefinition};
 
 mod floor;
+mod landing;
 mod walls;
 
 #[derive(Debug, Default)]
@@ -28,6 +29,8 @@ pub struct Character {
     pub wall_normal: Vec3,
     pub wall_push: Vec2,
     pub contact_position: Vec3,
+    pub floor_contact: Vec3,
+    pub ceiling_height: f32,
     pub background_hit: Hits,
     pub ground_type: u8,
 }
@@ -57,14 +60,19 @@ impl Character {
         self.time = 0;
     }
 
-    /// Player_MoveHitCheck for unpaired, standing movement on the ground.
-    pub fn move_on_ground(&mut self, stage: &Stage) {
+    pub(crate) fn move_to_floor(&mut self, stage: &Stage) {
         self.action_flags &= !1;
         self.action_flags2 &= !0x21e000000000;
         self.stage_position = self.position + self.body_offset;
         let ground = Ground::new(stage);
         self.normal_move(&stage.groups, &ground);
-        self.floor_on_ground(&stage.groups, &ground);
+        if self.action_flags & 4 == 0 {
+            self.floor_on_ground(&stage.groups, &ground);
+        }
+    }
+
+    pub fn move_on_ground(&mut self, stage: &Stage) {
+        self.move_to_floor(stage);
         self.position = self.stage_position - self.body_offset;
     }
 }

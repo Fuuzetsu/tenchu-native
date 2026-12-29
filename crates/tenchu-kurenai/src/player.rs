@@ -17,17 +17,19 @@ use tenchu_assets::{
         Start,
         input::InputTables,
         motion::{Bank, Clip, Rig},
-        player::{Hero, PlayerDefinition},
+        player::{Hero, Jump, PlayerDefinition},
         sequence::Event,
     },
 };
 
+mod jump;
 mod locomotion;
 mod sequence;
 
 pub struct Resources {
     pub definition: PlayerDefinition,
     pub tables: InputTables,
+    pub jumps: [Jump; 13],
     rigs: BTreeMap<u16, Rig>,
     banks: BTreeMap<u16, Bank>,
 }
@@ -65,6 +67,7 @@ impl Resources {
         }
         Ok(Self {
             definition,
+            jumps: assets.jumps()?,
             tables,
             rigs,
             banks,
@@ -118,14 +121,13 @@ pub struct Control {
     pub game_flags: u32,
     pub port: u8,
     pub precaution: u8,
+    pub pending_precaution: u8,
 }
 
 #[derive(Clone, Copy, Debug)]
 struct CommandMove {
     motion: i32,
-    speed: f32,
     damping: f32,
-    angle: f32,
 }
 
 pub struct Player {
@@ -141,6 +143,11 @@ pub struct Player {
     pub fall_direction: f32,
     pub camera_action: u8,
     pub events: Vec<Event>,
+    pub sounds: Vec<u16>,
+    air: jump::Air,
+    pub ceiling_anchor: Vec3,
+    command_speed: f32,
+    command_angle: f32,
     pub motion_event: i8,
     pub move_heading: f32,
     pub previous_stick: f32,
@@ -150,7 +157,7 @@ pub struct Player {
     pub action_facing: f32,
     pub move_speed: f32,
     pub aligned: bool,
-    run_mode: u8,
+    move_mode: u8,
     run_delay: i16,
     previous_target: Option<usize>,
     command_move: Option<CommandMove>,
@@ -177,6 +184,11 @@ impl Player {
             move_direction: 0.0,
             camera_action: 0,
             events: Vec::new(),
+            sounds: Vec::new(),
+            air: jump::Air::default(),
+            ceiling_anchor: Vec3::ZERO,
+            command_speed: 0.0,
+            command_angle: 0.0,
             motion_event: 0,
             move_heading: 0.0,
             previous_stick: 0.0,
@@ -186,7 +198,7 @@ impl Player {
             action_facing: 0.0,
             move_speed: 0.0,
             aligned: false,
-            run_mode: 0,
+            move_mode: 0,
             run_delay: 0,
             previous_target: None,
             command_move: None,
@@ -362,6 +374,7 @@ impl Player {
         control: Control,
     ) -> Result<()> {
         self.events.clear();
+        self.sounds.clear();
         self.read_input(port, control);
         if self.actor.action_flags & 0x200 == 0 {
             self.command_check(data, port, control);
@@ -371,6 +384,11 @@ impl Player {
             1 => self.neutral(data, control)?,
             2 => self.lock_run(data, control)?,
             3 => self.run(data)?,
+            0x13..=0x17 | 0x3a => self.jump(data)?,
+            0x18 => self.triangle_jump(data, stage)?,
+            0x19 => self.fall(data)?,
+            0x32 => self.jump_attack(data)?,
+
             action => return Err(format!("Unimplemented Kurenai player action {action:#x}")),
         }
         self.sequence(data)?;
@@ -393,7 +411,14 @@ impl Player {
             self.actor.action_flags |= 1;
             self.actor.position += self.actor.movement;
         } else {
-            self.actor.move_on_ground(stage);
+            if self.actor.action_flags & 0x44 == 4 {
+                self.actor.ceiling_height = self.model.world_bounds[0].y;
+            }
+            self.actor.move_to_floor(stage);
+            if self.actor.action_flags & 0x44 == 4 {
+                self.air_floor(data, stage, control)?;
+            }
+            self.actor.position = self.actor.stage_position - self.actor.body_offset;
         }
         self.model.set_position(self.actor.position);
         if self.actor.action_flags2 & 0x100000000000 == 0 {

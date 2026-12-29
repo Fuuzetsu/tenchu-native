@@ -1,5 +1,25 @@
 # Source provenance
 
+## Kurenai airborne player updates (2026-12-29)
+
+Based on the supplied tenchu-kurenai-decomp `7ad678e`, specifically
+`include/game_character.h` and `src/character/{player_jump_select,
+player_jump,player_jump_wall,attachment_triangle_jump,player_jump_attack,
+player_jump_cancel,jump_orbit,player_fall,movement_main,collision_normal,
+ground_wall_dispatch,collision_sky_wall,collision_floor_dispatch,
+collision_fall,collision_head,collision_ceiling_attach,world_position,
+motion_control,action_tables}.c`. Rust uses the disc jump profiles and
+the speed and angle shared with sequence commands. The sky wall pass
+keeps the repeated lower contact contribution, upper and lower probe
+order, ceiling correction and aerial push limit. Ground and object
+contacts preserve the distinct landing and steep face paths.
+
+Isolated tests cover both player rigs in episode 0, including standing,
+running and second jumps, attack animation and two fall heights. The
+fixtures record native timing. They do not validate retail play or combat
+outcomes. Hooks for holding ledges, rope movement, ceiling actions after
+selection, actor contact, stealth and effects still need integration.
+
 ## Kurenai grounded locomotion (2026-12-29)
 
 Uses the user-supplied tenchu-kurenai-decomp `7ad678e`. The original

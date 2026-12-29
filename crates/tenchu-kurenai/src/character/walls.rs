@@ -1,3 +1,4 @@
+mod air;
 use super::Character;
 use crate::{
     collision::{Query, Search},
@@ -98,9 +99,14 @@ impl Character {
         self.action_flags |= 1;
         let movement = self.movement;
         self.pending_push();
-        self.ground_move(groups, self.previous_stage_position);
+        let sky_hit = if self.action_flags & 0x44 == 4 {
+            self.sky_move(groups, self.previous_stage_position)
+        } else {
+            self.ground_move(groups, self.previous_stage_position);
+            false
+        };
         self.extra_walls(ground, self.previous_stage_position);
-        self.apply_corrections(movement, 5.0);
+        self.apply_corrections(movement, if sky_hit { 12.0 } else { 5.0 });
     }
 
     fn ground_move(&mut self, groups: &[Group], mut probe: Vec3) {

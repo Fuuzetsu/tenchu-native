@@ -45,7 +45,7 @@ impl Player {
         }
     }
 
-    fn crouch(&mut self, data: &Resources) -> Result<()> {
+    pub(super) fn crouch(&mut self, data: &Resources) -> Result<()> {
         self.change_motion(data, 0x6a, 4)?;
         self.actor.change_action(8);
         Ok(())
@@ -244,8 +244,8 @@ impl Player {
     }
 
     fn run_mode(&mut self, data: &Resources) -> Result<()> {
-        self.run_mode = self.input.level;
-        let motion = if self.run_mode == 2 {
+        self.move_mode = self.input.level;
+        let motion = if self.move_mode == 2 {
             self.move_speed = data.definition.run;
             self.camera_action = 2;
             1
@@ -278,7 +278,7 @@ impl Player {
         }
         let moving = matches!(self.actor.step, 3 | 4);
         if moving {
-            if self.run_mode == self.input.level {
+            if self.move_mode == self.input.level {
                 self.run_delay = 0;
             } else if self.input.level == 2 {
                 self.run_mode(data)?;
@@ -311,7 +311,7 @@ impl Player {
         if self.actor.step == 0 {
             self.think(0);
             self.previous_target = None;
-            self.run_mode = 2;
+            self.move_mode = 2;
             self.actor.step = 1;
         }
         if self.actor.step == 1 {

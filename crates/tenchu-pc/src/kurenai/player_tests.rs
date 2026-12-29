@@ -2,7 +2,7 @@ use super::*;
 use glam::Vec3;
 use tenchu_assets::kurenai::sequence::Event;
 use tenchu_kurenai::{
-    input::{CIRCLE, Pad, Port, R2},
+    input::{CIRCLE, CROSS, Pad, Port, R2, SQUARE},
     player::{Control, Player, Resources, Target, View},
 };
 
@@ -130,5 +130,125 @@ fn kurenai_disc_lock_turn() {
         assert_eq!(player.actor.motion, 5);
         assert!(player.actor.position.x < origin.x);
         assert!(player.actor.rotation.y.abs() < 1e-6);
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_jump() {
+    fixture(|stage, data, _, control| {
+        for running in [false, true] {
+            let mut player = Player::new(data, stage.start).unwrap();
+            let mut port = Port::default();
+            let landing = match (running, data.definition.hero) {
+                (true, _) => 42,
+                (false, Hero::Ayame) => 46,
+                (false, Hero::Rin) => 45,
+            };
+            let launch = if running { 2 } else { 7 };
+            for tick in 0..=landing + 18 {
+                port.update(Pad {
+                    buttons: if tick == 0 { CROSS } else { 0 },
+                    left: [127, if running && tick < 37 { 254 } else { 127 }],
+                    ..Pad::default()
+                });
+                player.tick(data, stage, &port, control).unwrap();
+                let c = &player.actor;
+                assert_eq!(player.sounds.contains(&79), tick == launch);
+                if tick == launch && running {
+                    assert!((c.position.x - 2725.073).abs() < 0.001);
+                    let y = match data.definition.hero {
+                        Hero::Ayame => -1521.7,
+                        Hero::Rin => -1523.0906,
+                    };
+                    assert!((c.position.y - y).abs() < 0.001);
+                }
+                if (launch..landing).contains(&tick) {
+                    if tick > launch {
+                        assert!(c.position.y < -1508.0);
+                    }
+                    assert_eq!(c.motion, 72);
+                }
+                assert_eq!(c.action_flags2 & 0x80 != 0, tick == landing);
+                if tick >= landing {
+                    assert_eq!(c.position.y, -1508.0);
+                }
+                if tick == landing + 1 {
+                    assert_eq!(c.motion, 73);
+                }
+            }
+            assert_eq!(player.actor.action, 1);
+        }
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_air_actions() {
+    fixture(|stage, data, _, control| {
+        for (key, press, flight, land, landing_motion) in
+            [(CROSS, 25, 76, 65, 77), (SQUARE, 37, 82, 48, 83)]
+        {
+            let mut player = Player::new(data, stage.start).unwrap();
+            let mut port = Port::default();
+            for tick in 0..=land {
+                port.update(Pad {
+                    buttons: if tick == 0 {
+                        CROSS
+                    } else if tick == press {
+                        key
+                    } else {
+                        0
+                    },
+                    ..Pad::default()
+                });
+                player.tick(data, stage, &port, control).unwrap();
+                if tick == press + 1 {
+                    assert_eq!(player.actor.motion, flight);
+                }
+                assert_eq!(player.sounds.contains(&80), key == CROSS && tick == 27);
+            }
+            assert_eq!(player.actor.motion, landing_motion);
+            assert_eq!(player.actor.position.y, -1508.0);
+        }
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_fall() {
+    fixture(|stage, data, _, control| {
+        for (drop, land, end) in [(180.0, 19, 37), (700.0, 52, 172)] {
+            let mut start = stage.start;
+            start.position[1] -= drop;
+            let mut player = Player::new(data, start).unwrap();
+            let mut port = Port::default();
+            for tick in 0..=end {
+                port.update(Pad::default());
+                player.tick(data, stage, &port, control).unwrap();
+                let c = &player.actor;
+                if tick < end {
+                    assert_eq!(c.action, 0x19);
+                }
+                if tick == land {
+                    assert_ne!(c.action_flags2 & 0x80, 0);
+                    assert_eq!(c.motion, 69);
+                    assert_eq!(c.position.y, -1508.0);
+                }
+                if tick == land + 1 {
+                    let hard = drop > 600.0;
+                    assert_eq!(c.motion, if hard { 70 } else { 73 });
+                    assert_eq!(
+                        player.events.contains(&Event::Noise {
+                            distance: 1000,
+                            kind: 2,
+                            difficulty: 4
+                        }),
+                        hard
+                    );
+                }
+            }
+            assert_eq!(player.actor.action, 1);
+        }
     });
 }

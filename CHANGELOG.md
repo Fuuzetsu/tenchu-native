@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai waits for a fatal grab to finish before letting F1 remove
+  the victim. This prevents a crash during the throw.
+
 - Kurenai’s samurai now show a shuriken while holding it. Interrupting
   a flute attack no longer drops a dart the player can collect.
 

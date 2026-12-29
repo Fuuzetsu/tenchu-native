@@ -147,8 +147,11 @@ impl World {
         let actor = &mut enemy.unit.actor;
         match edit {
             ActorEdit::Remove => {
-                if actor.life >= 1. || (actor.action == 0x41 && actor.step < 6) {
-                    check_live(actor)?;
+                // A throw can reduce HP to zero well before both callbacks finish.
+                if paired(actor) {
+                    return Err(
+                        "Wait for the paired action to finish before removing this actor.".into(),
+                    );
                 }
                 self.roster.kill_enemy(slot);
             }
@@ -169,13 +172,16 @@ impl World {
     }
 }
 
-fn check_live(actor: &Character) -> Result<()> {
-    if actor.life < 1.
-        || actor.offset_partner.is_some()
+fn paired(actor: &Character) -> bool {
+    actor.offset_partner.is_some()
         || actor.control_type == 0 && matches!(actor.action, 0x40 | 0x68)
+        || actor.life < 1. && actor.action == 0x41 && actor.step < 6
         || actor.action == 0x69 && actor.step < 2
         || matches!(actor.action, 0x42..=0x47 | 0x4a | 0x4d | 0x4e)
-    {
+}
+
+fn check_live(actor: &Character) -> Result<()> {
+    if actor.life < 1. || paired(actor) {
         return Err("Choose a living actor outside a paired action.".into());
     }
     Ok(())

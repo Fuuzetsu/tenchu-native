@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai actor edits during fatal throws (2026-12-30)
+
+F1 removal is a host extension. In 8ba3a030
+`src/character/pl00_offset_attack.c` and `pl01_offset_attack.c` the
+paired actions continue to read the victim after applying damage.
+`offset_life.c` can take all remaining HP during this interval. Wall
+alignment may already have ended. Protect these callbacks from F1
+removal through the paired action, then allow ordinary corpse removal.
+The SLPS-25384 fixture holds a two-HP guard with either controller,
+attempts removal on the fatal hit and retires the actor after both
+characters finish their actions.
+
 ## Kurenai interrupted ammunition (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03

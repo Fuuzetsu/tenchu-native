@@ -1453,6 +1453,44 @@ fn paired_combat(clash: bool, initiators: [bool; 2]) -> (World, usize, [Port; 2]
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_cannot_remove_guard_mid_throw() {
+    use tenchu_kurenai::world::ActorEdit;
+
+    for (owner, hit) in [(0, 51), (1, 64)] {
+        let (mut w, id, mut controls) = paired_combat(false, [owner == 0, owner == 1]);
+        let slot = id - 0x100;
+        let guard = &mut w.roster.get_mut(slot).unwrap().unit.actor;
+        guard.life = 2.;
+        guard.guard.boost = 0;
+        guard.update_contact(&mut w.mission.combat, false);
+        w.data.rates.level[2].offset_escape = 0.;
+        w.partner.as_mut().unwrap().data.rates.level[2].offset_escape = 0.;
+        for t in 0..=208 {
+            let [a, b] = &controls;
+            w.tick_coop([a, b], [Control::default(); 2], &mut || 0)
+                .unwrap();
+            if t == hit {
+                let c = &w.roster.get(slot).unwrap().unit.actor;
+                assert_eq!((c.life, c.action), (0., 0x43));
+                // Ayame already released wall alignment while Rin still holds the guard.
+                assert_eq!(c.offset_partner, (owner == 1).then_some(owner));
+                assert!(w.edit_actor(id, ActorEdit::Remove).is_err());
+            }
+            if t == 205 {
+                let c = &w.roster.get(slot).unwrap().unit.actor;
+                assert_eq!((c.life, c.action), (0., 0x21));
+                w.edit_actor(id, ActorEdit::Remove).unwrap();
+            }
+            for control in &mut controls {
+                control.update(Pad::default());
+            }
+        }
+        assert!(w.roster.get(slot).is_none());
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_contested_combat() {
     // Both heroes attempt the same guard, then repeat with only P2.
     for (clash, owner) in [(true, 0), (true, 1), (false, 0), (false, 1)] {

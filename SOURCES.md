@@ -1,5 +1,13 @@
 # Source provenance
 
+## Kurenai item branch in co-op (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/episode/progression.c and SLPS-25384
+ARC/IHAITI.BIN layouts 0–2 for episodes 7 and 8 select the story item
+0x277e. It is a container payload in five layouts and a loose item in one.
+The co-op extension checks each player's inventory at the original exit
+decision, with no change to the owner or the saved supply rack.
+
 ## Kurenai lettering (2026-12-30)
 
 The optional high-definition text filter reuses Tenchu Native’s

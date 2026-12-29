@@ -10,6 +10,7 @@ checks. Each device runs the game locally.
 | Shinobi Gaisen | Shared missions and arena games with a camera per player | Desktop, Android and browser |
 | Japanese Tenchu 2 | Two-player co-op in a mission area with a camera per player | Desktop and Android |
 | [Return from Darkness](rfd.md) | Two-player Co-op or Versus with a separate full-screen camera on each device | Desktop and Android |
+| [Tenchu Kurenai](kurenai.md#network-co-op) | Two-player co-op in a Japanese story episode | Desktop |
 
 Use one player per device or game process. Rooms reject players who open a
 different game or build. Version 0.76.0 uses protocol 10. Upgrade a standalone
@@ -29,7 +30,7 @@ Pick a name in the network panel.
    **Join a friend** and choose **Join by code**. On Android, tap the invite
    field, paste into the native editor and tap **Apply**, then **Join by code**.
    Only the host needs to accept incoming TCP connections.
-4. In Tenchu 2 or RFD, wait for both players and select **Start together**.
+4. In Tenchu 2, RFD or Kurenai, wait for both players and select **Start together**.
    In Gaisen, pick a mission or arena mode and select **Start mission for
    everyone**. Anyone in the room can start the game.
 
@@ -93,6 +94,20 @@ connects outward to the relay. Use a private room code and trusted players.
 Gaisen uses co-op mission rules. T2 shares one area at a time. For a regular
 room, end the offline randomizer before hosting. RFD's own split-screen
 multiplayer still follows its original menu.
+
+## Tenchu Kurenai
+
+Both players need the Japanese SLPS-25384 disc. Choose an episode from
+0 to 17, layout and difficulty in the room. Player one controls the story
+hero, pause menu and story choices. Player two controls the other hero.
+Each device shows its own camera during gameplay. Story scenes use one
+camera for both players.
+
+Kurenai waits for confirmed controls and shares the host’s timer samples
+so both machines make the same random draws. The default input delay is
+four ticks at 60 Hz. Open F1 during play to restart together or leave the
+room. Your offline session resumes when you leave. Room progress stays
+out of campaign saves.
 
 ## Tenchu 2 and Return from Darkness
 

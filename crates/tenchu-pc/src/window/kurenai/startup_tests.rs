@@ -23,7 +23,9 @@ fn advance(game: &mut Campaign, ticks: usize, pressed: u16, messages: &[usize]) 
         .iter()
         .map(|&id| {
             let sprite = art.options.card[id];
-            sprite.uploaded(art.extra(sprite.page), sprite.x, sprite.y)
+            sprite
+                .uploaded(art.extra(sprite.page), sprite.x, sprite.y)
+                .glyph()
         })
         .collect();
     assert_eq!(menu.draw(&game.save, art), expected);

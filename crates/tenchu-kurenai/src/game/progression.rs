@@ -2,6 +2,7 @@
 use super::{Exit, Request, Screen};
 use crate::{
     character::Character,
+    coop::Partner,
     enemy::{Enemy, Roster},
     mission::Mission,
     player::{Player, Resources, Warp},
@@ -18,7 +19,12 @@ impl Roster {
 }
 
 impl Mission {
-    pub fn next_episode(&self, roster: &Roster, player: &Character) -> Result<u8> {
+    pub fn next_episode(
+        &self,
+        roster: &Roster,
+        player: &Character,
+        partner: Option<&Partner>,
+    ) -> Result<u8> {
         let next = match self.episode {
             0 => {
                 let survivor = (0..roster.slot_count())
@@ -34,7 +40,10 @@ impl Mission {
             3 | 4 => 5,
             5 => 6,
             6 => 7 + u8::from(self.score.undetected),
-            7 | 8 => 9 + u8::from(player.inventory.count(0x277e) != 0),
+            7 | 8 => {
+                let carries = |c: &Character| c.inventory.count(0x277e) != 0;
+                9 + u8::from(carries(player) || partner.is_some_and(|p| carries(&p.player.actor)))
+            }
             9 | 10 => 11,
             11 => 12,
             12 => {
@@ -66,10 +75,11 @@ impl Mission {
         &mut self,
         data: &Resources,
         player: &Player,
+        partner: Option<&Partner>,
         roster: &mut Roster,
     ) -> Result<()> {
         if self.game.screen == Screen::Leaving(Exit::Results) && self.game.next_episode.is_none() {
-            self.game.next_episode = Some(self.next_episode(roster, &player.actor)?);
+            self.game.next_episode = Some(self.next_episode(roster, &player.actor, partner)?);
         }
         for i in 0..self.game.requests.len() {
             if self.game.requests[i] == Request::ClearBattleEffects {

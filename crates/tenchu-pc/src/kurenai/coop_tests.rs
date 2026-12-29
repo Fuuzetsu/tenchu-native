@@ -11,12 +11,16 @@ use tenchu_kurenai::{
 };
 
 fn load(ep: u8, scene: bool) -> World {
+    layout(ep, scene, 0)
+}
+
+fn layout(ep: u8, scene: bool, route: u8) -> World {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let mut world = World::load(
         &assets,
         Hero::for_episode(ep).unwrap(),
-        0,
+        route,
         Mission::new(i16::from(ep), 1),
         0,
         &Rack::from_save([-1; 100]),
@@ -348,5 +352,56 @@ fn kurenai_disc_coop_revolving_wall() {
             }
         }
         assert!(released);
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_shared_route_item() {
+    use tenchu_kurenai::{game::Exit, world::ActorEdit};
+    for ep in [7, 8] {
+        for route in 0..3 {
+            let mut w = layout(ep, false, route);
+            for _ in 0..30 {
+                step(&mut w, &Port::default());
+            }
+            w.mission.game.flags = 0;
+            let item = w
+                .mission
+                .items
+                .items
+                .iter()
+                .find(|i| i.stored_code == 0x277e || i.code == 0x277e)
+                .unwrap();
+            let point = item.body.position;
+            w.edit_actor(1, ActorEdit::Move(point)).unwrap();
+            for _ in 0..100 {
+                step(&mut w, &Port::default());
+                if w.partner
+                    .as_ref()
+                    .unwrap()
+                    .player
+                    .actor
+                    .inventory
+                    .count(0x277e)
+                    > 0
+                {
+                    break;
+                }
+            }
+            let partner = &w.partner.as_ref().unwrap().player.actor;
+            assert_eq!(w.player.actor.inventory.count(0x277e), 0);
+            assert_ne!(
+                partner.inventory.count(0x277e),
+                0,
+                "Episode {ep} layout {route} at {point:?}, player at {:?} action {} flags {:x}",
+                partner.position,
+                partner.action,
+                w.mission.game.flags
+            );
+            w.mission.game.end = Some(Exit::Results);
+            step(&mut w, &Port::default());
+            assert_eq!(w.mission.game.next_episode, Some(10));
+        }
     }
 }

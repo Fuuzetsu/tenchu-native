@@ -55,6 +55,9 @@ separate map. Press Start during a mission for the in-game pause menu. Hold L1 w
 entering training to use Ayame. In the gallery, hold L2 when opening a
 scene to see the hero's armor after obtaining it.
 
+With Tekagi equipped, hold Triangle in the air beside a wall to grip it.
+Ayame can let go to drop or press Square to kick.
+
 ## Local co-op
 
 Select two players in F6 or append one of these options when starting the game.
@@ -66,7 +69,12 @@ Select two players in F6 or append one of these options when starting the game.
 
 Rin and Ayame play the same mission with separate cameras and HUDs.
 Player one handles the menus and story progression. Story scenes use
-one shared view. Training, Survival and Boss Practice are single-player.
+one shared view. Either player can open sliding doors and turn revolving
+walls. Only the player on a revolving wall gets its camera cuts. In episodes
+7 and 8, the alternate route opens if either player holds the required
+item at the end. Other inventory stays separate.
+
+Training, Survival and Boss Practice are single-player.
 
 ## Network co-op
 
@@ -114,6 +122,12 @@ results and selected menu labels. The filter follows each glyph even
 on pages shared with pictures. Modern Low through Modern Ultra and
 Showcase enable it. Original and the F8 comparison use the disc’s
 original sampling. Movie frames keep their embedded lettering.
+
+Under **F1 → General → Custom audio**, preview a local recording for
+blocking, blade clashes or the mission, boss and finale music. You can also
+choose a track from a connected disc for mission music. Changes affect
+playback only. The game keeps its original audio cues and timing. Reset
+a shortcut to hear the original again.
 
 Open **F1 → Experiment** for local practice. **God mode** prevents
 ordinary damage to both players and keeps hit reactions. Item costs,

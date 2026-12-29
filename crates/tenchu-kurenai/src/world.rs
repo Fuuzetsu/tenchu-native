@@ -407,7 +407,7 @@ impl World {
         if *phase != Phase::Player && stage.episode < 21 {
             m.tick_episode(player, roster, data, stage, *show_hud, camera.scripted())?;
             m.tick_story_control(stage, data, player, port)?;
-            m.story_requests(data, player, roster)?;
+            m.story_requests(data, player, partner.as_deref(), roster)?;
         } else if *phase == Phase::Running
             && let Some(round) = round
         {

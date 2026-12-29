@@ -11,7 +11,9 @@ pub(super) fn running(episode: u8) -> World {
 }
 
 fn next(w: &World) -> u8 {
-    w.mission.next_episode(&w.roster, &w.player.actor).unwrap()
+    w.mission
+        .next_episode(&w.roster, &w.player.actor, w.partner.as_deref())
+        .unwrap()
 }
 
 #[test]

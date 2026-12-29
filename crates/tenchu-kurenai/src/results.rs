@@ -97,9 +97,11 @@ impl Results {
         }
         let next_episode = match mission.game.next_episode {
             Some(next) => next,
-            None if mission.mode == GameMode::Story => {
-                mission.next_episode(&world.roster, &world.player.actor)?
-            }
+            None if mission.mode == GameMode::Story => mission.next_episode(
+                &world.roster,
+                &world.player.actor,
+                world.partner.as_deref(),
+            )?,
             None => 100,
         };
         mission.score.exit(mission.stage_ticks as i32);

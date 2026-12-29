@@ -5,6 +5,14 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai co-op lets either player turn a revolving wall or collect
+  the item that opens the alternate story route in episodes 7 and 8.
+  Ayame can use Tekagi to grip walls and kick while airborne.
+- Kurenai adds widescreen gameplay, HUD sizing, sharper Japanese text,
+  more cutscene lighting and F1 custom audio. Older Kurenai development
+  savestates and rewind clips are incompatible with the new game state.
+  Campaign saves remain compatible.
+
 - Kurenai story and gallery scenes now show character effects including
   sparks and delayed smoke. F1 Overlays adds a 30-second player trail,
   guard noise ranges and clickable ambient sound previews.

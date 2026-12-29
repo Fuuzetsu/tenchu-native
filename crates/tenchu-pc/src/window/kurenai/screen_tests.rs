@@ -167,3 +167,177 @@ fn kurenai_disc_hud_and_cinema_priority() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_image_effects() -> Result<()> {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let save = Save::default();
+    let mut w = save
+        .loadout(Hero::Ayame)
+        .load_world(&assets, 0, Mission::new(3, 1), &save)?;
+    w.enable_coop(&assets, 0)?;
+    w.story = None;
+    w.mission.game.cutscene_status = 0;
+    w.mission.game.cutscene_mode = 0;
+    w.mission.game.hidden = false;
+    for _ in 0..90 {
+        w.tick_coop(
+            [&Default::default(), &Default::default()],
+            [Control::default(); 2],
+            &mut || 7,
+        )?;
+    }
+    let mut g = pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .unwrap();
+        Graphics::new(&adapter, wgpu::TextureFormat::Bgra8Unorm).await
+    })?;
+    let target = g.gpu.capture_target([1024, 384]);
+    let original = draw(&mut g, &assets, &w, &target, "post-off")?;
+    if g.gpu.post_backend.is_none() {
+        return Ok(());
+    }
+    let seed = w.mission.random;
+    g.options.post.enabled = true;
+    g.options.post.saturation = 0;
+    g.options.post.bloom_threshold = 35;
+    let grade = draw(&mut g, &assets, &w, &target, "post-gray")?;
+    assert!(grade == draw(&mut g, &assets, &w, &target, "")?);
+    let mut changed = [0; 2];
+    let mut retained = [0; 2];
+    for (i, (a, b)) in original
+        .chunks_exact(4)
+        .zip(grade.chunks_exact(4))
+        .enumerate()
+    {
+        let slot = (i % 1024) / 512;
+        assert_eq!(b[3], 255);
+        if a[0].abs_diff(a[1]) > 10 {
+            if b[0] == b[1] && b[1] == b[2] {
+                changed[slot] += 1;
+            } else if a == b {
+                retained[slot] += 1;
+            }
+        }
+    }
+    assert!(changed.into_iter().all(|n| n > 1000), "{changed:?}");
+    assert!(retained.into_iter().all(|n| n > 50), "{retained:?}");
+    g.options.post.enabled = false;
+    assert!(original == draw(&mut g, &assets, &w, &target, "")?);
+    g.options.post.enabled = true;
+    g.options.post.saturation = 100;
+    g.options.post.bloom = 35;
+    g.options.post.sharpen = 25;
+    g.options.post.vignette = 40;
+    g.options.post.occlusion = 100;
+    g.options.hud = false;
+    for samples in [1, 4] {
+        g.options.samples = samples;
+        let shadowed = draw(&mut g, &assets, &w, &target, "post-graded")?;
+        g.options.post.occlusion = 0;
+        let bright = draw(&mut g, &assets, &w, &target, "")?;
+        let darkened = shadowed
+            .iter()
+            .zip(bright)
+            .filter(|(a, b)| **a < *b)
+            .count();
+        assert!(darkened > 250, "{samples}x changed {darkened} channels");
+        g.options.post.occlusion = 100;
+    }
+    w.mission.game.paused = true;
+    let odd = g.gpu.capture_target([1011, 501]);
+    let paused = draw(&mut g, &assets, &w, &odd, "")?;
+    assert!(paused == draw(&mut g, &assets, &w, &odd, "")?);
+    assert_eq!(w.mission.random, seed);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a graphics adapter"]
+fn kurenai_post_cameras_keep_bloom_out_of_the_other_view() -> Result<()> {
+    let mut gpu = pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .unwrap();
+        Gpu::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+    })?;
+    if gpu.post_backend.is_none() {
+        return Ok(());
+    }
+    let mut mesh = Mesh::default();
+    mesh.rect([0., 0., 512., 224.], [1., 0., 0., 1.]);
+    mesh.rect([0., 0., 512., 224.], [0., 0., 0., 1.]);
+    mesh.rect([0., 0., 32., 32.], [0., 1., 0., 1.]);
+    mesh.upload(&gpu);
+    let mut view = gpu::SCREEN;
+    view[..4].copy_from_slice(&Aspect::Original.clip(Projection::default().matrix));
+    let target = gpu.capture_target([256, 112]);
+    let post = crate::settings::Post {
+        enabled: true,
+        bloom: 100,
+        bloom_threshold: 25,
+        saturation: 0,
+        occlusion: 0,
+        ..Default::default()
+    };
+    for samples in [1, 4] {
+        gpu.set_samples(samples);
+        for live in [false, true] {
+            for slot in 0..2 {
+                gpu.layers(
+                    gpu::Frame {
+                        lists: None,
+                        water: None,
+                        materials: None,
+                        target: &target,
+                        view: &view,
+                        clear: slot == 0,
+                        rect: [128. * slot as f32, 8., 128., 96.],
+                        effect: gpu::ScreenEffect {
+                            post: Some((post, 1.)),
+                            time: live.then_some(gpu::FrameTime {
+                                aspect: Aspect::Original,
+                                episode: 3,
+                                layout: 2,
+                                tick: 10,
+                            }),
+                            ..Default::default()
+                        },
+                    },
+                    None,
+                    |gpu, pass| {
+                        mesh.bind(pass);
+                        gpu.batch(pass, &mesh, slot..slot + 1);
+                    },
+                    |_, _, _, _| {},
+                    |gpu, pass| {
+                        mesh.bind(pass);
+                        gpu.overlay(pass, &mesh, 2..3);
+                    },
+                );
+            }
+            let rgba = capture::read_pixels(&gpu.device, &gpu.queue, &target)?;
+            let pixel = |x: usize, y: usize| {
+                let at = (256 * y + x) * 4;
+                &rgba[at..at + 4]
+            };
+            assert_eq!(pixel(3, 10), [0, 255, 0, 255]);
+            assert_eq!(pixel(131, 10), [0, 255, 0, 255]);
+            for x in 0..256 {
+                assert_eq!(pixel(x, 3), [0, 0, 0, 255]);
+                let p = pixel(x, 48);
+                if x < 128 {
+                    assert!(p[0] > 30 && p[0] == p[1] && p[1] == p[2], "{x} {p:?}");
+                } else {
+                    assert_eq!(p, [0, 0, 0, 255], "{x} {samples}x live {live}");
+                }
+            }
+        }
+    }
+    Ok(())
+}

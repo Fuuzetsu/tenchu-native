@@ -198,8 +198,9 @@ setting persists independently of visual presets and Return from Darkness.
 Choose **F1 → General → Benchmarks…** to [measure four Kurenai
 scenes](performance.md#kurenai-on-the-japanese-ps2-disc). The offline
 campaign or seeded run stays paused. Esc cancels a measurement.
-**Auto-optimise graphics** can lower anisotropy, reduce anti-aliasing
-or turn off character shadows to reach your frame-rate target.
+**Auto-optimise graphics** can lower anisotropy or anti-aliasing and
+turn off character shadows, contact shading or image effects to reach
+your frame-rate target.
 
 In **F1 → Graphics**, set **Aspect ratio** to **16:9** for a wider view
 during play. Each local co-op camera shows more scenery on the sides.
@@ -212,6 +213,13 @@ both options to 4:3 and 100%. Use **F8** to toggle the comparison.
 gameplay and the Japanese disc’s stealth shots. Each hero has a separate
 transition in co-op. Modern High and Ultra enable the effect. Original
 and F8 use the disc’s cuts. Movement, detection and timing are unchanged.
+
+Open **F1 → Image effects** to adjust bloom, contact shading, filmic
+tone mapping, contrast, saturation, temperature, gamma, vignette and
+sharpening. Modern High and Ultra use these effects on graphics
+adapters with floating-point render targets. Each camera processes
+the 3D scene separately, including cutscenes. The HUD and subtitles
+keep their colors. Use **F8** or Original to compare with the disc.
 
 **Edge anti-aliasing** smooths 3D edges in both local views. Modern
 High requests 2× and Modern Ultra requests 4×. Available sample counts

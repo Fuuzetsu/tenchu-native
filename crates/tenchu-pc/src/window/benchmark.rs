@@ -135,6 +135,8 @@ pub(crate) struct Report {
     backend: String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     sample_counts: Vec<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    image_effects: Option<bool>,
     size: [u32; 2],
     browser: bool,
     offscreen: bool,
@@ -394,6 +396,7 @@ impl<S> Run<S> {
             adapter: adapter.name.clone(),
             backend: format!("{:?}", adapter.backend),
             sample_counts: Vec::new(),
+            image_effects: None,
             size,
             browser: cfg!(target_arch = "wasm32"),
             offscreen: options.offscreen,
@@ -472,11 +475,13 @@ impl<S> Run<S> {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn kurenai(&mut self, samples: &[u32]) {
+    pub fn kurenai(&mut self, samples: &[u32], image_effects: bool) {
+        self.report.image_effects = Some(image_effects);
         self.report.sample_counts = samples.to_vec();
         self.samples.combined_gpu = true;
         if let Some(tuner) = &mut self.tuner {
             tuner.kurenai = true;
+            tuner.kurenai_post = image_effects;
         }
     }
 

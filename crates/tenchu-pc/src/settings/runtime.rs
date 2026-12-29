@@ -32,6 +32,7 @@ impl Runtime {
             &[
                 Page::General,
                 Page::Graphics,
+                Page::ImageEffects,
                 Page::Assets,
                 Page::Lighting,
                 Page::Overlays,
@@ -52,6 +53,12 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Kurenai {
             return match item {
+                Item::Post => {
+                    "Apply image effects to the 3D scene before the HUD and subtitles. Each co-op camera uses its own image and depth. Original and F8 turn effects off."
+                }
+                Item::OcclusionRadius => {
+                    "Contact shading radius in millimetres. Larger values shade broader corners."
+                }
                 Item::StealthCamera => {
                     "Pan into and out of each hero’s stealth-kill shots. The game still uses the original camera for aiming and detection. Original and F8 keep the cuts."
                 }
@@ -927,6 +934,8 @@ impl Runtime {
         if self == Self::Kurenai {
             return match item {
                 WaitAfterDeath | LiveDeathScene | StealthCamera => None,
+                Post | Filmic | Bloom | BloomThreshold | Occlusion | OcclusionRadius | Contrast
+                | Saturation | Temperature | Gamma | Vignette | Sharpen => None,
                 CircleAction | GuardControls | BackSpecial | MusicWhilePaused => None,
                 ReinforcementsPerCall
                 | ReinforcementLimit

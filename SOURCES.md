@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai image effects and auto tuning (2026-12-30)
+
+Reuse Tenchu Native renderer/post.rs, renderer/post.wgsl and bloom.wgsl.
+The Kurenai color and depth adapter follows renderer/post/darkness.rs,
+with the Japanese screen and optical effects completed before the new
+pass. The stage clip has reversed depth, a 0.5 cm near plane and coordinates
+in cm. Use the closest covered sample, convert to the shared forward Z and
+scale to mm for the contact radius. Crop to each camera before filtering.
+The source history remains ungraded. The tuner reuses ContactShading and
+PostProcessing, with adapter support recorded for trial replay.
+
 ## Kurenai frame-water alpha at shorelines (2026-12-30)
 
 Verified tenchu-kurenai-decomp 8ba3a03 src/model/background_water.c,

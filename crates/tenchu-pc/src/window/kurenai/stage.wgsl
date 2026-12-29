@@ -323,6 +323,10 @@ fn depth_fog(z: f32) -> vec4f {
 }
 
 @fragment fn copy_frame(in: Output) -> @location(0) vec4<f32> {
+    if view.display.w > 0. {
+        let size = vec2i(textureDimensions(image));
+        return textureLoad(image, clamp(vec2i(in.uv * vec2f(size)), vec2i(0), size - 1), 0);
+    }
     return textureLoad(image, vec2<i32>(in.clip.xy), 0);
 }
 

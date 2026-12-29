@@ -163,6 +163,7 @@ struct Selection {
 
 pub(super) struct Tuner {
     pub kurenai: bool,
+    pub kurenai_post: bool,
     fps: u16,
     offscreen: bool,
     sample_counts: Vec<u32>,
@@ -179,6 +180,7 @@ impl Tuner {
     pub fn new(fps: u16, offscreen: bool, sample_counts: Vec<u32>, screening: bool) -> Self {
         Self {
             kurenai: false,
+            kurenai_post: false,
             fps,
             offscreen,
             sample_counts,
@@ -201,11 +203,31 @@ impl Tuner {
                 self.sample_counts.contains(&2),
                 self.sample_counts.contains(&4),
             ) {
-                (true, true) => &[Change::Filtering(4), Change::Samples(2), Change::Samples(1)],
-                (false, false) => &[Change::Filtering(4)],
-                _ => &[Change::Filtering(4), Change::Samples(1)],
+                (true, true) => &[
+                    Change::Filtering(4),
+                    Change::Samples(2),
+                    Change::Samples(1),
+                    Change::ContactShading,
+                    Change::PostProcessing,
+                ],
+                (false, false) => &[
+                    Change::Filtering(4),
+                    Change::ContactShading,
+                    Change::PostProcessing,
+                ],
+                _ => &[
+                    Change::Filtering(4),
+                    Change::Samples(1),
+                    Change::ContactShading,
+                    Change::PostProcessing,
+                ],
             };
-            (&[Change::ActorShadows], gpu)
+            let end = if self.kurenai_post {
+                gpu.len()
+            } else {
+                gpu.len() - 2
+            };
+            (&[Change::ActorShadows], &gpu[..end])
         } else {
             (CPU, GPU)
         }
@@ -362,7 +384,11 @@ impl Tuner {
             note.push_str(" Offscreen selection uses CPU/GPU work, not serialized frame intervals; confirm interactive frame pacing in the game.");
         }
         if self.kurenai {
-            note.push_str(" Kurenai tests reducing anisotropy, lowering edge anti-aliasing and disabling character shadows. Repeat after changing resolution or hardware.");
+            note.push_str(" Kurenai tests reducing anisotropy, lowering edge anti-aliasing and disabling character shadows.");
+            if self.kurenai_post {
+                note.push_str(" GPU trials can also disable contact shading or all image effects.");
+            }
+            note.push_str(" Repeat after changing resolution or hardware.");
         } else {
             note.push_str(" Artwork, weather, hair/cloth, interpolation, modern water and gameplay are preserved. Re-run after changing resolution, artwork or hardware.");
         }
@@ -449,6 +475,22 @@ mod tests {
             assert!(!tuner.advance(&mut graphics, &scenes(5., Some(11.), 13.), 8));
             assert!(tuner.passed());
         }
+    }
+
+    #[test]
+    fn kurenai_gpu_trials_measure_contact_shading_before_disabling_the_entire_pass() {
+        let mut tuner = Tuner::new(60, true, vec![1], false);
+        tuner.kurenai = true;
+        tuner.kurenai_post = true;
+        let mut graphics = ultra();
+        assert!(tuner.advance(&mut graphics, &scenes(3., Some(26.), 28.), 0));
+        assert!(graphics.post.enabled && graphics.post.occlusion > 0);
+        assert!(tuner.advance(&mut graphics, &scenes(3., Some(22.), 24.), 4));
+        assert!(graphics.post.enabled && graphics.post.occlusion == 0);
+        assert!(tuner.advance(&mut graphics, &scenes(3., Some(19.), 21.), 8));
+        assert!(!graphics.post.enabled);
+        assert!(!tuner.advance(&mut graphics, &scenes(3., Some(11.), 13.), 12));
+        assert!(tuner.passed() && graphics.lighting.shadows);
     }
 
     #[test]
@@ -668,6 +710,7 @@ mod tests {
         );
         let trials = report["trials"].as_array().unwrap();
         tuner.kurenai = kurenai;
+        tuner.kurenai_post = report["image_effects"].as_bool().unwrap_or(false);
         for (index, trial) in trials.iter().enumerate() {
             let first = trial["first_scene"].as_u64().unwrap() as usize;
             let count = trial["scene_count"].as_u64().unwrap() as usize;

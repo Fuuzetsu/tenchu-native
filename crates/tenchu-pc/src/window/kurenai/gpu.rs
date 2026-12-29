@@ -4,6 +4,7 @@ use edges::Plane;
 #[path = "paint.rs"]
 mod paint;
 use super::geometry::{Mesh, Vertex};
+use crate::renderer::post::{self, kurenai::Effects};
 use std::ops::Range;
 use tenchu_assets::{Result, pixels::Image};
 use wgpu::{self as w, util::DeviceExt};
@@ -142,6 +143,7 @@ impl Mode {
 
 #[derive(Clone, Copy, Default)]
 pub(super) struct ScreenEffect {
+    pub post: Option<(crate::settings::Post, f32)>,
     pub time: Option<FrameTime>,
     pub blur: [u8; 4],
     pub effects: u8,
@@ -254,6 +256,7 @@ impl History {
 }
 
 struct Targets {
+    grade: Option<(Effects, ImageTarget)>,
     edges: Option<edges::Buffers>,
     history: Option<History>,
     size: w::Extent3d,
@@ -286,6 +289,7 @@ pub(crate) struct Gpu {
     pub device: w::Device,
     pub queue: w::Queue,
     pub format: w::TextureFormat,
+    pub(in crate::window::kurenai) post_backend: Option<w::Backend>,
     camera: w::Buffer,
     global: w::BindGroup,
     clamped: w::BindGroup,
@@ -408,6 +412,7 @@ impl Gpu {
         let edges = edges::Selection::new(adapter, device.features(), format, globals);
         let mut gpu = Self {
             profile: None,
+            post_backend: post::supported(adapter).then(|| adapter.get_info().backend),
             device,
             queue,
             format,
@@ -774,6 +779,7 @@ impl Gpu {
             device: self.device.clone(),
             queue: self.queue.clone(),
             format: self.format,
+            post_backend: self.post_backend,
             camera: self.camera.clone(),
             global: self.global.clone(),
             clamped: self.clamped.clone(),
@@ -982,6 +988,7 @@ impl Gpu {
             }],
         });
         Targets {
+            grade: None,
             edges: None,
             size,
             read_z: Self::depth_binding(&self.device, &self.pipelines, &depth, false),
@@ -1361,6 +1368,45 @@ impl Gpu {
         }
     }
 
+    fn prepare_post(&mut self, frame: &Frame) -> bool {
+        let (Some((settings, exposure)), Some(backend)) = (frame.effect.post, self.post_backend)
+        else {
+            return false;
+        };
+        let [_, _, width, height] = frame.rect;
+        let size = [width, height].map(|n| n.round().max(1.) as u32);
+        let samples = self.samples();
+        if self
+            .targets
+            .as_ref()
+            .unwrap()
+            .grade
+            .as_ref()
+            .is_none_or(|(fx, _)| !fx.matches(size, samples, &settings))
+        {
+            let effects = Effects::new(
+                &self.device,
+                size,
+                samples,
+                settings,
+                backend == w::Backend::Gl,
+            );
+            let image = self.image_target(
+                w::Extent3d {
+                    width: size[0],
+                    height: size[1],
+                    depth_or_array_layers: 1,
+                },
+                w::TextureFormat::Rgba8Unorm,
+            );
+            self.targets.as_mut().unwrap().grade = Some((effects, image));
+        }
+        let (fx, _) = self.targets.as_mut().unwrap().grade.as_mut().unwrap();
+        let clip = glam::Mat4::from_cols_array_2d(frame.view.first_chunk().unwrap());
+        fx.prepare(&self.queue, frame.rect, clip, settings, exposure);
+        true
+    }
+
     pub(super) fn layers<T>(
         &mut self,
         frame: Frame,
@@ -1379,6 +1425,7 @@ impl Gpu {
             self.targets = Some(self.targets(size));
         }
         self.prepare_samples();
+        let grade = self.prepare_post(&frame);
         let effect = frame.effect;
         let defocus = effect.defocus.iter().any(|&z| z > 0.);
         let focus = defocus || effect.focus.iter().any(Option::is_some);
@@ -1386,7 +1433,7 @@ impl Gpu {
             .lists
             .as_ref()
             .is_some_and(|lists| !lists.captures.is_empty() || !lists.camouflage.is_empty());
-        let preserve = frame.water.is_some() || captures || focus;
+        let preserve = frame.water.is_some() || captures || focus || grade;
         let fog = frame.view[4][3] > 0.;
         let save_z = preserve || fog;
         // Resolve each camera independently before copying to the shared
@@ -1459,7 +1506,9 @@ impl Gpu {
                 let screen = self.screen_target(size);
                 self.targets.as_mut().unwrap().screen = Some(screen);
             }
-            if defocus && self.targets.as_ref().unwrap().scratch.is_none() {
+            if (defocus || grade && effect.time.is_none())
+                && self.targets.as_ref().unwrap().scratch.is_none()
+            {
                 let scratch = self.screen_target(size);
                 self.targets.as_mut().unwrap().scratch = Some(scratch);
             }
@@ -1497,8 +1546,10 @@ impl Gpu {
             );
         }
         let targets = self.targets.as_ref().unwrap();
+        let mut uniforms = *frame.view;
+        uniforms[6][3] = f32::from(grade);
         self.queue
-            .write_buffer(&self.camera, 0, bytemuck::cast_slice(frame.view));
+            .write_buffer(&self.camera, 0, bytemuck::cast_slice(&uniforms));
         let mut encoder = self.device.create_command_encoder(&Default::default());
         if let Some(timer) = self.profile.as_mut().and_then(|p| p.timer.as_mut()) {
             timer.begin(&self.device, &mut encoder);
@@ -1651,14 +1702,28 @@ impl Gpu {
                 composite.draw(0..3, 0..1);
             }
             let history = targets.history.as_ref().filter(|_| effect.time.is_some());
+            // Retain the ungraded frame for temporal effects. A paused
+            // camera can reuse the scratch image after the last focus pass.
+            let captured = history
+                .map(|h| &h.images[0])
+                .or_else(|| targets.scratch.as_ref().filter(|_| grade));
+            let keep_z = grade && self.samples() == 1;
             pass = self.pass(
                 &mut encoder,
                 &frame,
-                Plane::Output(history.map_or(&output, |h| &h.images[0].view)),
+                Plane::Output(captured.map_or(&output, |s| &s.view)),
                 load,
                 w::Operations {
-                    load: w::LoadOp::Clear(0.),
-                    store: w::StoreOp::Discard,
+                    load: if keep_z {
+                        w::LoadOp::Load
+                    } else {
+                        w::LoadOp::Clear(0.)
+                    },
+                    store: if keep_z {
+                        w::StoreOp::Store
+                    } else {
+                        w::StoreOp::Discard
+                    },
                 },
             );
             pass.set_pipeline(&self.pipelines[Mode::ScreenEffect as usize]);
@@ -1671,8 +1736,16 @@ impl Gpu {
                 &[],
             );
             pass.draw(0..3, 0..1);
-            if let Some(history) = history {
+            if let Some(input) = captured {
                 drop(pass);
+                let image = if grade {
+                    let (fx, graded) = targets.grade.as_ref().unwrap();
+                    let (_, _, depth) = targets.planes(Plane::Scene(view));
+                    fx.draw(&self.device, &mut encoder, &input.view, depth, &graded.view);
+                    graded
+                } else {
+                    input
+                };
                 pass = self.pass(
                     &mut encoder,
                     &frame,
@@ -1684,7 +1757,7 @@ impl Gpu {
                     },
                 );
                 pass.set_pipeline(&self.pipelines[Mode::Copy as usize]);
-                pass.set_bind_group(1, &history.images[0].image, &[]);
+                pass.set_bind_group(1, &image.image, &[]);
                 pass.draw(0..3, 0..1);
             }
         }

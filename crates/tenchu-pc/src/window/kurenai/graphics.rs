@@ -69,6 +69,7 @@ pub(super) struct Options {
     pub curtains: bool,
     pub fog: Option<f32>,
     pub exposure: f32,
+    pub post: crate::settings::Post,
     pub textures: bool,
     pub samples: u32,
     pub filtering: u16,
@@ -95,6 +96,7 @@ impl Default for Options {
             curtains: true,
             fog: Some(1.),
             exposure: 1.,
+            post: Default::default(),
             textures: true,
             samples: 1,
             filtering: 0,
@@ -603,6 +605,8 @@ impl Graphics {
         }
         let scenery = &stage.projected.mesh;
         let [x, y, z, w] = aspect.clip(view.matrix);
+        let post = (draw_scene && self.options.post.enabled && self.gpu.post_backend.is_some())
+            .then_some((self.options.post, self.options.exposure));
         let [r, g, b] = fog.color.map(|c| f32::from(c) / 255.);
         let uniforms = [
             x,
@@ -612,7 +616,11 @@ impl Graphics {
             [r, g, b, self.options.fog.map_or(0., |f| fog.depth * f)],
             [
                 fog.rate as f32,
-                self.options.exposure,
+                if post.is_some() {
+                    1.
+                } else {
+                    self.options.exposure
+                },
                 f32::from(!self.options.textures),
                 f32::from(!self.options.shading),
             ],
@@ -778,9 +786,13 @@ impl Graphics {
         self.frame.upload(&self.gpu);
         let stealth = partner.map_or(&world.mission.stealth, |p| &p.stealth);
         let effect = if game.event_active || game.hidden {
-            gpu::ScreenEffect::default()
+            gpu::ScreenEffect {
+                post,
+                ..Default::default()
+            }
         } else {
             gpu::ScreenEffect {
+                post,
                 time: (camera.is_none() && !self.options.collision_only && !game.paused).then_some(
                     gpu::FrameTime {
                         aspect,

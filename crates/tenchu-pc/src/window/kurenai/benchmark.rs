@@ -149,7 +149,7 @@ impl Benchmarks {
             artwork.clone(),
             CLIPS.len(),
         );
-        run.kurenai(samples);
+        run.kurenai(samples, graphics.gpu.post_backend.is_some());
         run.artwork = artwork;
         self.graphics = Some(Box::new(graphics.benchmark()));
         self.ui.run = Some(run);

@@ -72,19 +72,7 @@ impl Drawing {
             adapter.features() & wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES;
         let samples = tenchu_rfd::gpu::sample_counts(adapter, required_features);
         let required_limits = crate::renderer::device_limits(adapter);
-        let float_targets = [
-            wgpu::TextureFormat::R32Float,
-            wgpu::TextureFormat::Rgba16Float,
-        ]
-        .into_iter()
-        .all(|format| {
-            adapter
-                .get_texture_format_features(format)
-                .allowed_usages
-                .contains(
-                    wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-                )
-        });
+        let float_targets = crate::renderer::post::supported(adapter);
         #[cfg(target_os = "android")]
         crate::android::graphics_stage(&format!(
             "Requesting RFD device on {:?} with float targets {float_targets} and limits {required_limits:?}",

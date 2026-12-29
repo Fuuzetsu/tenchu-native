@@ -813,6 +813,7 @@ impl Session {
             curtains: !g.hide_cinematic_bars,
             fog: g.fog.then_some(f32::from(g.fog_distance) / 100.),
             exposure: f32::from(g.exposure) / 100.,
+            post: g.post,
             textures: g.textures,
             samples: g.samples,
             filtering: g.filtering(),

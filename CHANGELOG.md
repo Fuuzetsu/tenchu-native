@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **F1 → Image effects** now works in Kurenai, including bloom,
+  contact shading, color controls and sharpening. Co-op views are
+  processed independently. Automatic tuning can reduce these effects
+  on supported graphics adapters.
+
 - Removed thin dark seams at water edges in Kurenai, including
   when edge anti-aliasing is enabled.
 

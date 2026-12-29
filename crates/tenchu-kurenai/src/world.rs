@@ -39,6 +39,7 @@ pub struct World {
     pub partner: Option<Box<crate::coop::Partner>>,
     pub roster: Roster,
     pub show_hud: bool,
+    pub round: Option<Box<crate::results::Round>>,
     phase: Phase,
     placements: Option<(ItemMap, Rack)>,
 }
@@ -73,7 +74,7 @@ impl World {
         let mut streaming = Streaming::new(assets, &stage)?;
         let objects =
             crate::objects::Objects::new(assets, &mut stage, &mut streaming, &mut mission)?;
-        Ok(Self {
+        let mut world = Self {
             objects,
             display: Display::load(
                 assets,
@@ -93,9 +94,18 @@ impl World {
             partner: None,
             roster: Roster::pending(layout)?,
             show_hud: true,
+            round: None,
             phase: Phase::Player,
             placements,
-        })
+        };
+        if matches!(
+            world.mission.mode,
+            GameMode::Survival | GameMode::BossPractice
+        ) {
+            let round = crate::results::Round::new(&mut world, assets.round_tables()?)?;
+            world.round = Some(Box::new(round));
+        }
+        Ok(world)
     }
 
     pub fn projection(&self) -> Projection {
@@ -144,6 +154,7 @@ impl World {
             phase,
             placements,
             show_hud,
+            round,
         } = self;
         let mut partner = partner.as_deref_mut();
         if *phase == Phase::Running && !m.game.paused {
@@ -298,6 +309,10 @@ impl World {
                 }
             }
             m.story_requests(data, player, roster)?;
+        } else if *phase == Phase::Running
+            && let Some(round) = round
+        {
+            round.tick_game(m, player, roster, data, stage, timer)?;
         }
         if matches!(phase, Phase::Objects | Phase::Running) {
             streaming.tick(

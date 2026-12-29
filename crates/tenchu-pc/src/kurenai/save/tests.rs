@@ -957,3 +957,57 @@ fn kurenai_disc_practice_time_and_hidden_boss() {
     assert_eq!(result.rank, Some(0));
     assert_eq!(&save.game.characters[1].costumes[2..], [0, 0]);
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_rounds_in_the_running_world() {
+    use tenchu_assets::kurenai::player::Hero;
+    use tenchu_kurenai::{
+        input::Port,
+        mission::{GameMode, Mission},
+        player::Control,
+        results::RoundStatus,
+        world::Phase,
+    };
+    let assets = disc();
+    let save = Save::default();
+    for (episode, mode, start) in [
+        (21, GameMode::BossPractice, 0),
+        (33, GameMode::Survival, 1800),
+        (34, GameMode::Survival, 1200),
+    ] {
+        let mut m = Mission::new(episode, 1);
+        m.mode = mode;
+        let mut world = save
+            .loadout(Hero::Ayame)
+            .load_world(&assets, 0, m, &save)
+            .unwrap();
+        let mut timer = || 0;
+        let input = Port::default();
+        let control = Control::default();
+        while world.phase() != Phase::Running {
+            world.tick(&input, control, &mut timer).unwrap();
+            assert_eq!(world.mission.game.mode_timer.tenths, start);
+        }
+        for _ in 0..30 {
+            world.tick(&input, control, &mut timer).unwrap();
+            if world.round.as_ref().unwrap().status == RoundStatus::Fighting {
+                break;
+            }
+        }
+        assert_eq!(world.round.as_ref().unwrap().status, RoundStatus::Fighting);
+        assert_eq!(world.mission.game.flags & 9, 0);
+        assert_eq!(world.mission.enemy_control & 1, 0);
+        world.mission.game.paused = true;
+        for _ in 0..6 {
+            world.tick(&input, control, &mut timer).unwrap();
+        }
+        assert_eq!(world.mission.game.mode_timer.tenths, start);
+        world.mission.game.paused = false;
+        for _ in 0..5 {
+            world.tick(&input, control, &mut timer).unwrap();
+        }
+        let tenths = world.mission.game.mode_timer.tenths;
+        assert_eq!(tenths, if episode == 21 { 1 } else { start - 1 });
+    }
+}

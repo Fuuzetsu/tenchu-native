@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai round scheduling (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/game/{direct,battle_control}.c,
+src/boss_practice/control.c, src/survival/{stage_control,boss_control,
+boss_models}.c, src/stage/player_control.c and src/character/start_warp.c.
+For the two optional modes, start the round with resident data and
+dispatch active play at game control priority. Hold map control until
+actors are ready, save the ordered boss checkpoints and warp the player
+between encounters. Preserve the third boss's restore check targeting
+the second weapon.
+
 ## Kurenai timed round scoring (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/boss_practice/control.c,

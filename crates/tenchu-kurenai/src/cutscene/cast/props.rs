@@ -29,10 +29,24 @@ pub struct Lantern {
     offset: Vec3,
 }
 
+#[derive(PartialEq, serde::Serialize, serde::Deserialize)]
+enum Slot {
+    Attached(usize),
+    Fixed(usize),
+    Unbound,
+}
+
+impl Slot {
+    fn fixed(index: usize) -> Result<Self> {
+        (index < 16)
+            .then_some(Self::Fixed(index))
+            .ok_or_else(|| "Invalid Kurenai scene prop slot".into())
+    }
+}
+
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Props {
-    pub attached: [Option<Prop>; 2],
-    pub fixed: [Option<Prop>; 16],
+    tasks: Vec<(Slot, Prop)>,
     pub lantern: Option<Lantern>,
 }
 
@@ -44,6 +58,27 @@ pub(super) fn point(w: &[u32]) -> Start {
 }
 
 impl Props {
+    /// The most recently created task runs first at priority 9400.
+    pub fn models(&self) -> impl Iterator<Item = &Prop> {
+        self.tasks.iter().rev().map(|(_, prop)| prop)
+    }
+
+    fn create(&mut self, slot: Slot, definition: PropDefinition, placement: Placement) {
+        // Opcode 0x45 replaces the handle, without retiring the old task.
+        // In episodes 7 and 8 the first pair outlives the second pair.
+        if let Some((previous, _)) = self.tasks.iter_mut().find(|(s, _)| *s == slot) {
+            *previous = Slot::Unbound;
+        }
+        self.tasks.push((
+            slot,
+            Prop {
+                definition,
+                placement,
+                visible: false,
+            },
+        ));
+    }
+
     pub(super) fn command(
         &mut self,
         definitions: &[PropDefinition],
@@ -61,41 +96,35 @@ impl Props {
         };
         match op {
             0x17 => {
-                let slot = usize::from(self.attached[0].is_some());
-                self.attached[slot] = Some(Prop {
-                    definition: definition()?,
-                    placement: Placement::Bone(attachment),
-                    visible: false,
-                });
+                let second = self.tasks.iter().any(|(s, _)| *s == Slot::Attached(0));
+                self.create(
+                    Slot::Attached(usize::from(second)),
+                    definition()?,
+                    Placement::Bone(attachment),
+                );
             }
             0x19 => {
-                for prop in self.attached.iter_mut().flatten() {
-                    prop.visible = true;
+                for (slot, prop) in &mut self.tasks {
+                    if matches!(slot, Slot::Attached(_)) {
+                        prop.visible = true;
+                    }
                 }
             }
             0x18 => {
                 // Both tasks retire. The EE clears slot zero twice, leaving
                 // a stale handle in slot one which cannot display a live prop.
-                self.attached = [None, None];
+                self.tasks.retain(|(s, _)| !matches!(s, Slot::Attached(_)));
             }
-            0x45 => {
-                *self
-                    .fixed
-                    .get_mut(attachment)
-                    .ok_or("Invalid Kurenai scene prop slot")? = Some(Prop {
-                    definition: definition()?,
-                    placement: Placement::Fixed(point(w)),
-                    visible: false,
-                });
-            }
+            0x45 => self.create(
+                Slot::fixed(attachment)?,
+                definition()?,
+                Placement::Fixed(point(w)),
+            ),
             0x46 | 0x47 => {
-                let slot = self
-                    .fixed
-                    .get_mut(index)
-                    .ok_or("Invalid Kurenai scene prop slot")?;
+                let slot = Slot::fixed(index)?;
                 if op == 0x47 {
-                    *slot = None;
-                } else if let Some(prop) = slot {
+                    self.tasks.retain(|(s, _)| *s != slot);
+                } else if let Some((_, prop)) = self.tasks.iter_mut().find(|(s, _)| *s == slot) {
                     prop.visible = true;
                 }
             }

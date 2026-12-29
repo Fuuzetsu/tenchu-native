@@ -349,10 +349,13 @@ mod tests {
         s.pads.ports[1].vibration.request(Pulse::Grip, 0, 50, 30);
         tick(&mut s)?;
         s.pads.ports[1].vibration.request(Pulse::Alert, 1, 120, 5);
-        // Earlier versions lack item model distances or stream state.
+        // Earlier versions lack retained scene props or stream state.
         // Reject both slots and recordings even with a short body.
         let start = bytes(&s)?;
         for signature in [
+            "kurenai-jp-15",
+            "kurenai-jp-15/seed",
+            "kurenai-jp-15/coop/seed",
             "kurenai-jp-12",
             "kurenai-jp-12/seed",
             "kurenai-jp-12/coop/seed",

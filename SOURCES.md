@@ -1,5 +1,12 @@
 # Source provenance
 
+In the same source, src/cutscene/character_commands.c stores handles
+for the new fixed or attached task, and src/task/lifecycle.c inserts
+newer tasks before older ones of the same priority. Overwriting a
+handle does not retire the first task. In episodes 7 and 8, scene 3,
+track 4 replaces two fixed models on cut 9 and destroys only the
+second pair on cut 10. Prop tasks continue even with their owner hidden.
+
 ## Kurenai cinematic camera handoff (2026-12-30)
 
 The optional F1 control follows Tenchu Native's window/darkness/cinematic.rs

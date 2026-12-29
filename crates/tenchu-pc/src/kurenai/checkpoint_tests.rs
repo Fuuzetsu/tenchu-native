@@ -414,6 +414,57 @@ fn compare(world: &World, state: &Snapshot, episode: i16, tick: usize) -> Result
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_checkpoint_replaced_scene_props() -> Result<()> {
+    use tenchu_kurenai::{save::Save, skin::prop_matrix, world::Playhouse};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut gallery = Playhouse::load(&assets, &Save::default(), 14, 0, Default::default())?;
+    for tick in 0..=5225 {
+        assert!(!gallery.tick(&assets, &Port::default(), &mut || 7)?);
+        let expected: &[u32] = match tick {
+            5 | 3095 => &[2, 1, 7],
+            3045 => &[2, 1, 2, 1, 7],
+            5225 => &[2, 1],
+            _ => continue,
+        };
+        let w = &mut gallery.world;
+        if tick == 3045 {
+            let state = world_state(w)?;
+            w.restore(state.decode::<WorldSnapshot>()?)?;
+            compare(w, &state, 7, tick)?;
+        }
+        let actor = w
+            .story
+            .as_ref()
+            .unwrap()
+            .cast
+            .members
+            .iter()
+            .find(|m| m.track.index == 4)
+            .unwrap();
+        let models = actor
+            .track
+            .props
+            .models()
+            .filter_map(|p| {
+                let matrix = prop_matrix(p, &actor.model)?;
+                assert!(p.definition.stage);
+                if p.definition.model == 1 {
+                    assert_eq!(
+                        matrix.w_axis.truncate().to_array(),
+                        [13677., -2100., -1050.]
+                    );
+                }
+                Some(p.definition.model)
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(models, expected, "scene prop tasks at tick {tick}");
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_checkpoint_world() -> Result<()> {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;

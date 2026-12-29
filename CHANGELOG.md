@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai keeps stage props visible when cutscenes reuse a slot,
+  including episodes 7 and 8. Older development states and rewind
+  clips are incompatible. Regular campaign saves still load.
+
 - Kurenai’s **Cinematic stealth-kill camera** smooths the transition
   into and out of stealth shots, including both co-op cameras.
 

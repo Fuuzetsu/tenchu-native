@@ -223,13 +223,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
         track: Option<&Track>,
     ) -> Result<()> {
         if let Some(track) = track {
-            for prop in track
-                .props
-                .fixed
-                .iter()
-                .chain(&track.props.attached)
-                .flatten()
-            {
+            for prop in track.props.models() {
                 let def = prop.definition;
                 if let Some(matrix) = skin::prop_matrix(prop, model) {
                     self.request(

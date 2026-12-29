@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- The Kurenai grappling hook stays in the player’s hand while aiming at a
+  valid anchor.
+
 - Kurenai now matches the disc’s held and paused item visibility for
   samurai shuriken, interrupted scrolls, flying darts and grapples.
 

@@ -184,11 +184,13 @@ impl Item {
             if self.step == 0 {
                 self.body.flags |= 0x1000;
                 self.angles = Vec3::new(-PI / 10., FRAC_PI_2, 0.);
-                self.body.position = Vec3::Y * 5.;
                 self.step = 2;
             } else if self.user_action != c.action || c.action_flags2 & 0x1000000 != 0 {
                 self.body.flags |= 8;
             }
+            // KaginawaHitCheck borrows the object position for its ray.
+            // The model still uses its original translation on hand bone 7.
+            self.body.position = Vec3::Y * 5.;
             self.visible = true;
             return;
         }

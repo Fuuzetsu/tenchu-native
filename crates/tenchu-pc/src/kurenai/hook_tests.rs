@@ -39,6 +39,16 @@ fn kurenai_disc_hook_pause() {
             .unwrap();
         w.mission
             .tick_items(&w.stage, &w.data, &mut w.player, &mut || 0);
+        if (1..79).contains(&tick) {
+            let hand = w
+                .player
+                .model
+                .mount_matrix(7)
+                .transform_point3(Vec3::Y * 5.);
+            let mounted = w.item_models(pos, pos).find(|m| m.mounted).unwrap();
+            let error = mounted.matrix.w_axis.truncate().distance(hand);
+            assert!(error < 0.001, "tick {tick}, hand offset error {error}");
+        }
     }
     let hook = &w.mission.items.items[0];
     let rope = hook.rope_points();

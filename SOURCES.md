@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai held grapple while aiming (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03
+`src/character/item_use_grappling_hook.c`, `src/item/{held,
+grappling_hook_hit,grappling_hook_launch,display_request}.c` and
+`src/model/{legacy_control,legacy_object,legacy_matrix}.c`.
+KaginawaHitCheck borrows the object's position for a ray from the camera
+target. NinguShake's model translation stays five units along Y on bone 7,
+and updatePositionGameOldMd resolves that local offset against the parent.
+KaginawaSet detaches the model before writing the launch origin.
+
 ## Kurenai pursuit and paired room visibility (2026-12-30)
 
 Compared 8ba3a030 `src/character/{enemy_activity,offset_selection,

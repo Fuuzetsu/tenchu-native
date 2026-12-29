@@ -16,10 +16,17 @@ use tenchu_kurenai::{menu::Request, mission::GameMode, player::View, save::missi
 
 const RUNTIME: Runtime = Runtime::Kurenai;
 
+const LAUNCH: usize = 7;
+const RETRY: usize = LAUNCH + 1;
+const TITLE: usize = RETRY + 1;
+
 pub(super) struct Launcher {
     request: Request,
     players: Players,
+    lead: Option<Hero>,
+    costumes: [Option<u8>; 2],
     row: usize,
+    scroll: bool,
 }
 
 impl Launcher {
@@ -28,7 +35,6 @@ impl Launcher {
         match self.row {
             0 => {
                 r.episode = (i32::from(r.episode) + by).rem_euclid(18) as u8;
-                r.hero = Hero::for_episode(r.episode).unwrap();
             }
             1 => r.layout = (i32::from(r.layout) + by).rem_euclid(3) as u8,
             2 => r.difficulty = (i32::from(r.difficulty) + by).rem_euclid(3) as i16,
@@ -39,7 +45,37 @@ impl Launcher {
                     by,
                 )
             }
+            4 => {
+                self.lead = settings::edit::cycle(
+                    self.lead,
+                    &[None, Some(Hero::Rin), Some(Hero::Ayame)],
+                    by,
+                );
+            }
+            5 | 6 => {
+                let i = self.row - 5;
+                let list = [None, Some(0), Some(1), Some(2), Some(3), Some(4)];
+                let n = if i == Hero::Rin as usize { 4 } else { 6 };
+                self.costumes[i] = settings::edit::cycle(self.costumes[i], &list[..n], by);
+            }
             _ => (),
+        }
+        let story = Hero::for_episode(r.episode).unwrap();
+        r.hero = self.lead.unwrap_or(story);
+        r.mode = if r.hero == story {
+            GameMode::Story
+        } else {
+            GameMode::AllMissions
+        };
+    }
+
+    fn outfit(&self, hero: Hero) -> String {
+        match self.costumes[hero as usize] {
+            None => "Campaign".into(),
+            Some(0) => "Original".into(),
+            Some(1) => "Alternate 1".into(),
+            Some(2) => "Armor".into(),
+            Some(n) => format!("Alternate {}", n - 1),
         }
     }
 }
@@ -59,11 +95,21 @@ impl Session {
         if request.episode >= 18 {
             request = Request::default();
         }
-        request.mode = GameMode::Story;
-        request.hero = Hero::for_episode(request.episode).unwrap();
+        let story = Hero::for_episode(request.episode).unwrap();
+        let lead = (request.mode == GameMode::AllMissions && request.hero != story)
+            .then_some(request.hero);
+        request.hero = lead.unwrap_or(story);
+        request.mode = if lead.is_some() {
+            GameMode::AllMissions
+        } else {
+            GameMode::Story
+        };
         self.launcher = Some(Launcher {
             request,
+            lead,
+            costumes: self.campaign.practice_costumes(),
             row: 0,
+            scroll: false,
             players: if !self.campaign.coop {
                 Players::Solo
             } else if self.controls.keyboard_first() {
@@ -212,29 +258,39 @@ impl Session {
         };
         match action {
             Action::Back => self.close(),
-            Action::Up => launcher.row = (launcher.row + 6) % 7,
-            Action::Down => launcher.row = (launcher.row + 1) % 7,
+            Action::Up | Action::Down => {
+                let by = if matches!(action, Action::Up) {
+                    TITLE
+                } else {
+                    1
+                };
+                launcher.row = (launcher.row + by) % (TITLE + 1);
+                launcher.scroll = true;
+            }
             Action::Left => launcher.change(-1),
             Action::Right => launcher.change(1),
             Action::Start | Action::Confirm => {
                 let players = launcher.players;
                 let row = launcher.row;
-                if row == 5 && self.campaign.world().is_none() {
+                if row == RETRY && self.campaign.world().is_none() {
                     return;
                 }
-                let result = if row == 6 {
+                let result = if row == TITLE {
                     self.campaign.main_menu()
-                } else if row == 5 && self.campaign.world().is_some() {
+                } else if row == RETRY {
                     self.campaign.retry()
                 } else {
-                    self.campaign
-                        .launch(launcher.request, players != Players::Solo)
+                    self.campaign.launch_with_costumes(
+                        launcher.request,
+                        players != Players::Solo,
+                        launcher.costumes,
+                    )
                 };
                 match result {
                     Ok(()) => {
                         self.clear_history();
                         self.pads = Default::default();
-                        if row != 5 {
+                        if row != RETRY {
                             self.campaign.coop = players != Players::Solo;
                             self.controls.reserve_keyboard(players == Players::Keyboard);
                         }
@@ -276,8 +332,10 @@ impl Session {
             .anchor(egui::Align2::CENTER_CENTER, [0., 0.])
             .collapsible(false)
             .resizable(false)
+            .vscroll(true)
+            .max_height((ctx.screen_rect().height() - 72.).max(120.))
             .show(ctx, |ui| {
-                ui.set_min_width(360.);
+                ui.set_min_width(335.);
                 ui.label("Launch a practice mission or choose players for Story.");
                 ui.weak("Practice leaves campaign progress unchanged.");
                 ui.separator();
@@ -288,12 +346,7 @@ impl Session {
                         for (i, (name, text)) in [
                             (
                                 "Episode",
-                                format!(
-                                    "{:02} · Mission {} · {:?}",
-                                    r.episode,
-                                    mission_number(r.episode),
-                                    r.hero
-                                ),
+                                format!("{:02} · Mission {}", r.episode, mission_number(r.episode)),
                             ),
                             ("Layout", (r.layout + 1).to_string()),
                             (
@@ -309,11 +362,25 @@ impl Session {
                                 }
                                 .to_string(),
                             ),
+                            (
+                                "Play as",
+                                if launcher.lead.is_none() {
+                                    format!("Story · {:?}", r.hero)
+                                } else {
+                                    format!("{:?}", r.hero)
+                                },
+                            ),
+                            ("Rin outfit", launcher.outfit(Hero::Rin)),
+                            ("Ayame outfit", launcher.outfit(Hero::Ayame)),
                         ]
                         .into_iter()
                         .enumerate()
                         {
-                            if ui.selectable_label(launcher.row == i, name).clicked() {
+                            let row = ui.selectable_label(launcher.row == i, name);
+                            if launcher.scroll && launcher.row == i {
+                                row.scroll_to_me(None);
+                            }
+                            if row.clicked() {
                                 launcher.row = i;
                             }
                             for (label, by) in [("◀", -1), (text.as_str(), 1), ("▶", 1)] {
@@ -333,22 +400,27 @@ impl Session {
                     });
                 ui.separator();
                 for (i, name) in [
-                    (4, "Launch practice mission"),
-                    (5, "Retry current mission"),
-                    (6, "Go to title with selected players"),
+                    (LAUNCH, "Launch practice mission"),
+                    (RETRY, "Retry current mission"),
+                    (TITLE, "Go to title with selected players"),
                 ] {
-                    if ui
-                        .add_enabled(
-                            i != 5 || self.campaign.world().is_some(),
-                            egui::Button::new(name)
-                                .selected(launcher.row == i)
-                                .min_size(egui::vec2(ui.available_width(), 30.)),
-                        )
-                        .clicked()
-                    {
+                    let button = ui.add_enabled(
+                        i != RETRY || self.campaign.world().is_some(),
+                        egui::Button::new(name)
+                            .selected(launcher.row == i)
+                            .min_size(egui::vec2(ui.available_width(), 30.)),
+                    );
+                    if launcher.scroll && launcher.row == i {
+                        button.scroll_to_me(None);
+                    }
+                    if button.clicked() {
                         launcher.row = i;
                         action = Some(Action::Confirm);
                     }
+                }
+                launcher.scroll = false;
+                if r.mode == GameMode::AllMissions {
+                    ui.weak("The other hero uses All Missions scene skips.");
                 }
                 if let Some(message) = &self.notice {
                     ui.label(message);
@@ -962,7 +1034,7 @@ mod tests {
             s.navigate(Action::Down);
         }
         s.navigate(Action::Right);
-        for _ in 0..3 {
+        for _ in 3..TITLE {
             s.navigate(Action::Down);
         }
         s.navigate(Action::Confirm);
@@ -973,8 +1045,38 @@ mod tests {
             s.launcher.as_ref().unwrap().players,
             Players::Keyboard
         ));
+        // Episode zero normally starts Ayame. Put Rin in front in armor
+        // and select the last unlocked-by-practice model for Ayame.
+        for _ in 0..4 {
+            s.navigate(Action::Down);
+        }
+        s.navigate(Action::Right);
+        s.navigate(Action::Down);
+        s.navigate(Action::Left);
+        s.navigate(Action::Down);
+        s.navigate(Action::Left);
         s.navigate(Action::Confirm);
-        assert!(s.campaign.world().unwrap().partner.is_some());
+        let check = |s: &Session| {
+            let w = s.campaign.world().unwrap();
+            assert_eq!(w.data.definition.hero, Hero::Rin);
+            assert_eq!(w.mission.mode, GameMode::AllMissions);
+            assert_eq!(w.display.archive(0), 2);
+            assert_ne!(w.player.actor.status & 1, 0);
+            assert_eq!(w.partner.as_ref().unwrap().archive(), 9);
+        };
+        check(&s);
+        for _ in 0..160 {
+            s.campaign.read(&mut s.pads, [Some(Default::default()); 2]);
+            s.campaign.tick(&mut s.pads.ports, &mut || 7)?;
+        }
+        assert_eq!(phase(&s), Phase::Running);
+        assert_eq!(s.campaign.world().unwrap().mission.game.flags & 9, 0);
+        s.key(Key::F6, true);
+        assert_eq!(s.launcher.as_ref().unwrap().costumes, [Some(2), Some(4)]);
+        s.navigate(Action::Up);
+        s.navigate(Action::Up);
+        s.navigate(Action::Confirm);
+        check(&s);
         s.key(Key::F6, true);
         for _ in 0..3 {
             s.navigate(Action::Down);
@@ -983,6 +1085,9 @@ mod tests {
         s.navigate(Action::Back);
         assert!(s.campaign.coop && s.controls.keyboard_first());
         s.campaign.main_menu()?;
+        s.key(Key::F6, true);
+        let launcher = s.launcher.as_ref().unwrap();
+        assert_eq!((launcher.lead, launcher.costumes), (None, [None; 2]));
         assert!(!file.exists());
         std::fs::remove_dir_all(root).map_err(|e| e.to_string())
     }

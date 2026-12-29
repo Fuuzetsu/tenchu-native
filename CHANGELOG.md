@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s F6 launcher can start a practice mission with either
+  hero and separate outfits for Rin and Ayame.
+
 - Restored moving cloth in six Kurenai stages and corrected when
   characters, scenery and enemy sight return during fades.
 - Kurenai rain, wind, leaves and lightning now follow both co-op
@@ -36,7 +39,7 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 - In Kurenai, **F1 → Vibration** now adjusts ten effects individually.
   Mid-mission states and rewind clips include the current and queued
-  pulses, blade trails, moving cloth and weather
+  pulses, blade trails, moving cloth, practice outfits and weather
   for both cameras. Earlier development states and clips are incompatible.
   Regular campaign saves still load.
 

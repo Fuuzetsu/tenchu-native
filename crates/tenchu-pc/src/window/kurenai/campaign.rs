@@ -289,10 +289,28 @@ impl Campaign {
         }
     }
 
-    pub fn launch(&mut self, request: Request, coop: bool) -> Result<()> {
+    pub(super) fn practice_costumes(&self) -> [Option<u8>; 2] {
+        match &self.process {
+            Process::Game(run) => run.loadout.practice_costumes,
+            _ => [None; 2],
+        }
+    }
+
+    fn launch(&mut self, request: Request, coop: bool) -> Result<()> {
+        self.launch_with_costumes(request, coop, [None; 2])
+    }
+
+    pub(super) fn launch_with_costumes(
+        &mut self,
+        request: Request,
+        coop: bool,
+        costumes: [Option<u8>; 2],
+    ) -> Result<()> {
+        let mut loadout = self.save.loadout(request.hero);
+        loadout.practice_costumes = costumes;
         let old = self.coop;
         self.coop = coop;
-        if let Err(e) = self.start(request, self.save.loadout(request.hero)) {
+        if let Err(e) = self.start(request, loadout) {
             self.coop = old;
             return Err(e);
         }

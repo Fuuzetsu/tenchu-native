@@ -259,7 +259,12 @@ mod tests {
         let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
         let disc = Disc::open(crate::source::open_disc(path.as_ref())?)?;
         let file = root.join(tenchu_kurenai::save::CARD_FILE);
-        let c = Campaign::open(disc, Storage::at(file.clone()), Some((3, 0)), true)?;
+        let mut c = Campaign::open(disc, Storage::at(file.clone()), None, true)?;
+        let request = tenchu_kurenai::menu::Request {
+            episode: 3,
+            ..Default::default()
+        };
+        c.launch_with_costumes(request, true, [Some(1), Some(2)])?;
         let mut s = Session::with_campaign(
             c,
             Settings::default(),
@@ -346,7 +351,10 @@ mod tests {
         s.campaign.main_menu()?;
         s.state_file(&state, false)?;
         assert!(s.paused && s.campaign.world().unwrap().partner.is_some());
-        let actor = s.campaign.world().unwrap().roster.get(slot).unwrap();
+        let w = s.campaign.world().unwrap();
+        assert_eq!(w.display.archive(5), 7);
+        assert_eq!(w.partner.as_ref().unwrap().archive(), 1);
+        let actor = w.roster.get(slot).unwrap();
         assert_eq!(
             (actor.unit.actor.id, actor.state.placement),
             (spawned, from)

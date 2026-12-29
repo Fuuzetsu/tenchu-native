@@ -20,7 +20,7 @@ tenchu-native play-kurenai "Tenchu Kurenai.iso"
 ```
 
 For a first look at gameplay, use **F6** to choose an episode, layout,
-difficulty and number of players. Quick launches use a temporary copy of
+difficulty, players and outfits. Quick launches use a temporary copy of
 the campaign. Return to the title screen to resume the original save.
 For example, this starts episode 3 with the first enemy layout.
 
@@ -31,6 +31,17 @@ tenchu-native play-kurenai "Tenchu Kurenai.iso" --episode 3 --layout 1
 Episode numbers are internal story indices from 0 to 17. Branching
 episodes can share a mission number. Layouts run from 1 to 3.
 The menus, voices and subtitles come from the Japanese disc.
+
+In F6, **Play as** defaults to the Story hero. Choose Rin or Ayame
+to keep that hero selected while changing episodes. Choosing the
+other hero for a mission uses the scene skips from All Missions.
+In co-op, the selected hero goes to player one.
+
+**Rin outfit** and **Ayame outfit** start at **Campaign**. Choose
+**Original**, an alternate costume or **Armor** to try it in practice.
+Armor also changes damage as it does in the game. These choices stay
+with the mission when you retry, save a state or rewind. Returning to
+the title restores the campaign and its costume unlocks.
 
 ## Continuing Story
 

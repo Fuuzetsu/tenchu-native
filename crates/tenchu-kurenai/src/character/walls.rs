@@ -1,6 +1,7 @@
 mod air;
 mod ceiling;
 mod squat;
+mod substitution;
 use super::Character;
 use crate::{
     collision::{Query, Search},

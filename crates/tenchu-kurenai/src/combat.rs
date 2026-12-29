@@ -63,9 +63,13 @@ pub struct Opponent {
     pub spikes: [Option<usize>; 4],
 }
 
+pub(crate) fn human_category(category: i16) -> bool {
+    matches!(category,100..10000|1..4)
+}
+
 impl Opponent {
     pub fn human(&self) -> bool {
-        matches!(self.category,100..10000|1..4)
+        human_category(self.category)
     }
 }
 

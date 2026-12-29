@@ -1,0 +1,287 @@
+//! Item task list. The frame phase resets hit testing before the oldest
+//! task runs. Even the callbacks named "draw" can change collision state.
+use super::physics::{Body, DEEP_WATER, GROUND};
+use crate::{
+    Stage,
+    character::Character,
+    combat::{Combat, Hit, Opponent},
+    mission::{HitEvent, Mission},
+};
+use glam::Vec3;
+use tenchu_assets::Result;
+
+const FIRST_ITEM: usize = 0x1000000;
+const CAPACITY: usize = 128;
+
+pub struct Manager {
+    pub items: Vec<Item>,
+    free: Vec<usize>,
+    pub phase: u8,
+    pub hit_phase: u8,
+    pub sound_delay: [i16; 8],
+    pub fireworks_frames: i16,
+    pub whistle: u16,
+    pub delete_timer: i8,
+    pub delete_all: bool,
+    pub model_loading: bool,
+}
+
+impl Default for Manager {
+    fn default() -> Self {
+        Self {
+            items: Vec::new(),
+            free: (FIRST_ITEM..FIRST_ITEM + CAPACITY).rev().collect(),
+            phase: 0,
+            hit_phase: 0,
+            sound_delay: [0; 8],
+            fireworks_frames: 0,
+            whistle: 0,
+            delete_timer: 0,
+            delete_all: false,
+            model_loading: false,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum State {
+    #[default]
+    Initialize,
+    Dummy,
+    Bound,
+    Stay,
+    Water,
+    Kill,
+}
+
+#[derive(Debug, Default)]
+pub struct Item {
+    pub id: usize,
+    pub owner: usize,
+    pub code: i16,
+    pub body: Body,
+    pub frames: i16,
+    pub speed: f32,
+    pub alpha: f32,
+    pub visible: bool,
+    state: State,
+    step: i16,
+    delete_draw: bool,
+}
+
+impl Manager {
+    pub fn item(&self, id: usize) -> Option<&Item> {
+        self.items.iter().find(|item| item.id == id)
+    }
+
+    pub fn item_mut(&mut self, id: usize) -> Option<&mut Item> {
+        self.items.iter_mut().find(|item| item.id == id)
+    }
+
+    pub fn dummy(&mut self, owner: usize) -> Result<usize> {
+        if self.items.len() >= 124
+            && let Some(old) = self.items.iter_mut().find(|i| i.body.flags & 0x29 == 0)
+        {
+            old.body.flags |= 8;
+        }
+        let id = self.free.pop().ok_or("Kurenai item pool full")?;
+        self.items.push(Item {
+            id,
+            owner,
+            code: 0x2735,
+            body: Body {
+                radius: 10.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        Ok(id)
+    }
+}
+
+impl Item {
+    fn enter(&mut self, combat: &mut Combat) {
+        if self.body.flags & 0x40 != 0 {
+            return;
+        }
+        let mut target = Opponent {
+            id: self.id,
+            category: self.code,
+            position: self.body.position,
+            owner: Some(self.owner),
+            collision_flags: 1,
+            radius: self.body.radius,
+            ..Default::default()
+        };
+        target.strike.id = combat.next_id();
+        target.strike.flags = 0x22140;
+        combat.targets.push(target);
+        self.body.flags |= 0x40;
+    }
+
+    fn remove(&mut self, combat: &mut Combat) {
+        if self.body.flags & 0x40 != 0 {
+            combat.targets.retain(|o| o.id != self.id);
+            self.body.flags &= !0x40;
+        }
+    }
+
+    fn dummy_move(&mut self, stage: &Stage) {
+        let hit = self.body.advance(stage, &mut self.speed, 0.5, 0.06);
+        self.visible = true;
+        if hit & GROUND != 0 {
+            self.state = if hit & DEEP_WATER != 0 {
+                State::Water
+            } else {
+                State::Stay
+            };
+            self.step = 0;
+        } else if hit != 0 {
+            self.state = State::Bound;
+            self.step = 0;
+        }
+    }
+
+    fn update(
+        &mut self,
+        stage: &Stage,
+        owner: &Character,
+        combat: &mut Combat,
+        events: &mut Vec<HitEvent>,
+    ) {
+        match self.state {
+            State::Dummy => match self.step {
+                0 => {
+                    self.body.position = owner.position;
+                    self.body.velocity = Vec3::ZERO;
+                    self.frames = 60;
+                    self.body.flags &= !0x200;
+                    self.step = 1;
+                }
+                1 => {
+                    self.body.radius = 200.0;
+                    self.enter(combat);
+                    events.push(HitEvent::Effect {
+                        actor: self.id,
+                        kind: 0x6d,
+                        position: self.body.position,
+                        angles: Vec3::NEG_Y,
+                    });
+                    events.push(HitEvent::Sound(self.id, 0x3e));
+                    self.frames = 90;
+                    self.delete_draw = true;
+                    self.step = 2;
+                }
+                2 if self.frames > 75 => (),
+                _ => {
+                    self.body.flags |= 0x10000;
+                    self.step = 3;
+                    self.dummy_move(stage);
+                }
+            },
+            State::Bound => {
+                // The dummy's horizontal direction and speed were cleared at initialization.
+                if self.step == 0 {
+                    self.step = 1;
+                }
+                self.dummy_move(stage);
+            }
+            State::Stay => {
+                self.step = 3;
+                self.visible = true;
+            }
+            State::Water => {
+                self.body.flags |= 8;
+                self.step = 1;
+            }
+            State::Initialize | State::Kill => unreachable!(),
+        }
+    }
+
+    fn dummy_delete(&mut self, combat: &mut Combat, phase: &mut u8) {
+        if self.body.flags & 0x4000 != 0 {
+            self.alpha -= 0.8;
+            if self.alpha <= 10.0 {
+                self.remove(combat);
+                self.body.flags |= 8;
+                self.delete_draw = false;
+                return;
+            }
+        }
+        let old = self.frames;
+        self.frames = self.frames.wrapping_sub(1);
+        if old <= 0 {
+            self.remove(combat);
+            return;
+        }
+        *phase = phase.wrapping_add(1);
+        if let Some(o) = combat.object_mut(Some(self.id)) {
+            o.position = self.body.position;
+            o.item_flags = self.body.flags;
+            o.strike.hits[0] = if *phase & 3 == 0 {
+                Hit::Cylinder {
+                    center: self.body.position,
+                    offset: Vec3::ZERO,
+                    radius: 200.0,
+                    height: -200.0,
+                }
+            } else {
+                Hit::None
+            };
+        }
+    }
+}
+
+impl Mission {
+    /// Runs after characters and weapons at task priority 10000.
+    pub fn tick_items(&mut self, stage: &Stage, player: &Character) {
+        let manager = &mut self.items;
+        for delay in &mut manager.sound_delay {
+            if *delay > 0 {
+                *delay -= 1;
+            }
+        }
+        if manager.fireworks_frames > 0 {
+            manager.fireworks_frames -= 1;
+        }
+        if self.pending_precaution != 4 {
+            manager.whistle &= 0x7fff;
+        }
+        manager.phase = manager.phase.wrapping_add(1);
+        manager.hit_phase = manager.phase;
+        let mut i = 0;
+        while i < manager.items.len() {
+            let item = &mut manager.items[i];
+            item.visible = false;
+            if item.state == State::Initialize {
+                if !manager.model_loading {
+                    item.state = State::Dummy;
+                    item.alpha = 128.0;
+                    item.body.flags = 0;
+                }
+            } else if item.state == State::Kill {
+                manager.free.push(item.id);
+                manager.items.remove(i);
+                continue;
+            } else if item.body.flags & 0x18 != 0
+                || manager.delete_timer > 0
+                || manager.delete_all
+                || item.body.position.y >= 200.0
+                || item.body.position.y.is_nan()
+            {
+                item.state = State::Kill;
+                item.body.flags |= 0x200008;
+                item.remove(&mut self.combat);
+            } else {
+                item.update(stage, player, &mut self.combat, &mut self.hit_events);
+                if item.delete_draw {
+                    item.dummy_delete(&mut self.combat, &mut manager.hit_phase);
+                }
+            }
+            i += 1;
+        }
+        if manager.delete_timer > 0 {
+            manager.delete_timer -= 1;
+        }
+    }
+}

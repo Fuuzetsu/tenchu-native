@@ -48,6 +48,7 @@ pub enum ActorResponse {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum HitEvent {
+    RenewCamera(u8),
     Actor(usize, ActorResponse),
     Item(usize, ItemResponse),
     LifeGauge {

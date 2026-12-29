@@ -35,6 +35,7 @@ mod reaction;
 mod sequence;
 mod skills;
 mod sound;
+mod substitution;
 pub use skills::{Effect, unlocked_abilities};
 
 pub struct Resources {
@@ -160,6 +161,7 @@ pub struct Player {
     pub events: Vec<Event>,
     pub effects: Vec<Effect>,
     pub sounds: Vec<u16>,
+    substitution: substitution::Substitution,
     air: jump::Air,
     crawl: crawl::Crawl,
     wall: attachment::WallPose,
@@ -209,6 +211,7 @@ impl Player {
             events: Vec::new(),
             effects: Vec::new(),
             sounds: Vec::new(),
+            substitution: substitution::Substitution::default(),
             air: jump::Air::default(),
             crawl: crawl::Crawl::default(),
             wall: attachment::WallPose::default(),
@@ -398,9 +401,12 @@ impl Player {
                 .abs()
                 .max((minimum.z - maximum.z).abs())
                 * 0.5
+        } else if (1..8).contains(&c.behavior_state) {
+            0.6 * data.definition.radius
         } else {
             data.definition.radius
         };
+        c.body_disabled = false;
     }
 
     pub fn tick(
@@ -421,12 +427,20 @@ impl Player {
         self.quake_requests = 0;
         self.sounds.clear();
         let crawling = self.crawl.task;
-        self.read_input(port, control);
+        let substituting = self.substitution.task;
+        if substituting {
+            let c = &mut self.actor;
+            c.previous_stage_position = c.stage_position;
+            c.movement = Vec3::ZERO;
+            c.rotation = self.model.rotation;
+        } else {
+            self.read_input(port, control);
+        }
         self.actor.recover();
         if self.actor.action_flags & 0x4080000004 == 0 && self.climb_stamina < 6000 {
             self.climb_stamina = 6000;
         }
-        if !crawling {
+        if !crawling && !substituting {
             self.actor.guard.input(self.input.buttons);
         }
         self.update_concealment();
@@ -438,6 +452,7 @@ impl Player {
             self.offset_prohibition -= 1;
         }
         if !crawling
+            && !substituting
             && self.actor.action_flags & 0x200 == 0
             && !mission.damage_hit(
                 &mut self.actor,
@@ -478,10 +493,11 @@ impl Player {
             0x3b => self.search_or_whistle(data)?,
             0x3d if data.definition.hero == Hero::Ayame => self.aerial_attack(data)?,
             0x3d => self.arcana(data, combat)?,
+            0x65 => self.substitute(data, stage, mission, timer)?,
             0x66 => self.ceiling(data)?,
             action => return Err(format!("Unimplemented Kurenai player action {action:#x}")),
         }
-        if !crawling {
+        if !crawling && !substituting {
             self.sequence(data, stage, mission, timer)?;
         }
         let motion = self.actor.motion;
@@ -495,34 +511,30 @@ impl Player {
                 self.model.adjust_sole(&data.rigs[&sole]);
             }
         }
-        self.set_world_position(data);
-        self.actor.player_bodies(&mut mission.combat, control.port);
+        if !substituting {
+            self.set_world_position(data);
+            self.actor.player_bodies(&mut mission.combat, control.port);
+        }
         if self.actor.action_flags2 & 0x800 != 0 {
             self.model.set_direction(self.actor.rotation);
         }
-        if self.actor.action_flags2 & 0x10000000 != 0 {
-            self.actor.action_flags |= 1;
-            self.actor.position += self.actor.movement;
-        } else {
-            if self.actor.action_flags & 0x80000044 == 4 {
-                self.actor.ceiling_height = self.model.world_bounds[0].y;
-            }
-            self.actor.move_to_floor(stage, Some(&mut self.model));
-            if self.actor.action_flags & 0x80000044 == 4 {
-                self.air_floor(data, stage, control)?;
-            } else if self.actor.action_flags & 0x44 == 0x44 {
-                self.actor.hanging_floor(stage, &self.model);
-            }
-            self.actor.position = self.actor.stage_position - self.actor.body_offset;
+        if !substituting {
+            self.resolve_movement(data, stage, control)?;
         }
         self.model.set_position(self.actor.position);
-        if !crawling && self.actor.action_flags2 & 0x100000000000 == 0 {
+        if !crawling && !substituting && self.actor.action_flags2 & 0x100000000000 == 0 {
             self.model.finish_pose(true);
         }
         self.weapons.finish_action(&mut self.actor, &mut self.model);
+        if substituting && self.actor.action_flags & 0x100 == 0 {
+            self.model.finish_pose(true);
+        }
         self.actor
             .update_contact(&mut mission.combat, control.port == 0);
         self.weapons.update(&self.model, &data.weapons);
+        if substituting {
+            return Ok(());
+        }
         if crawling {
             if self.actor.action_flags & 0x40000 == 0 {
                 self.crawl.task = false;
@@ -539,6 +551,30 @@ impl Player {
             self.offset_state = self.offset_state.wrapping_add(1);
         }
         self.actor.action_flags2 &= !0x100000000000;
+        Ok(())
+    }
+
+    fn resolve_movement(
+        &mut self,
+        data: &Resources,
+        stage: &Stage,
+        control: Control,
+    ) -> Result<()> {
+        if self.actor.action_flags2 & 0x10000000 != 0 {
+            self.actor.action_flags |= 1;
+            self.actor.position += self.actor.movement;
+        } else {
+            if self.actor.action_flags & 0x80000044 == 4 {
+                self.actor.ceiling_height = self.model.world_bounds[0].y;
+            }
+            self.actor.move_to_floor(stage, Some(&mut self.model));
+            if self.actor.action_flags & 0x80000044 == 4 {
+                self.air_floor(data, stage, control)?;
+            } else if self.actor.action_flags & 0x44 == 0x44 {
+                self.actor.hanging_floor(stage, &self.model);
+            }
+            self.actor.position = self.actor.stage_position - self.actor.body_offset;
+        }
         Ok(())
     }
 }

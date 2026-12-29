@@ -103,7 +103,7 @@ impl Player {
         Ok(())
     }
 
-    fn clear_state(&mut self) {
+    pub(super) fn clear_state(&mut self) {
         self.actor.action_flags2 &= !0x128000b8;
         self.actor.flags = (self.actor.flags & !0x40) | 0x400;
         if !matches!(self.camera_action, 0x25 | 0x26) {

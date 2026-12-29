@@ -1,5 +1,22 @@
 # Source provenance
 
+## Kurenai substitution and item tasks (2026-12-29)
+
+Adapted from the supplied `tenchu-kurenai-decomp` at `8ba3a03`,
+`src/character/{item_use_substitution,item_use_warp_search,
+attachment_substitution_warp,item_acquire_checks,player_substitution,
+world_position,ground_round,ground_wall_line,target_angle}.c`,
+`src/item/{manager,manager_services,create,initialize,main,delete,
+lifecycle,definitions,hit_registration,wooden_dummy,wooden_dummy_move,
+physics,caltrop}.c`, `include/wooden_dummy.h` and the model initializers.
+The dummy's draw callback changes attack scheduling and expiry and
+therefore runs at item task priority even without drawing. A missed
+background query leaves a contact count unassigned in the original.
+The corrections are zero in that case, so the rejection test is false
+for every count. Model readiness is a task input. Only the dummy runs
+in the pool so far. Map, sound and trap tasks and other item procedures
+remain open.
+
 ## Kurenai item sweeps and surface sounds (2026-12-29)
 
 Based on the user's `tenchu-kurenai-decomp` at `8ba3a03`,

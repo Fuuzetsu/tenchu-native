@@ -45,6 +45,33 @@ struct Wall<'a> {
     groups: &'a [Group],
 }
 
+impl Ground<'_> {
+    pub(super) fn terrain_normal(
+        &self,
+        origin: Vec3,
+        direction: Vec3,
+        distance: f32,
+    ) -> Option<Vec3> {
+        let size = self.grid_size();
+        let stride = size * 0.5;
+        let step = direction * stride;
+        let mut p = origin;
+        let mut previous = (-1, -1);
+        for _ in 0..=(distance / stride) as i32 {
+            let cell = ((p.x / size) as i32, (p.z / size) as i32);
+            if previous != cell {
+                previous = cell;
+                let quad = self.quad(p)?;
+                if let Some((normal, _)) = quad.wall_projection(origin, size, distance) {
+                    return Some(normal);
+                }
+            }
+            p += step;
+        }
+        None
+    }
+}
+
 impl<'a> Wall<'a> {
     fn new(stage: &'a Stage) -> Self {
         Self {
@@ -75,26 +102,6 @@ impl<'a> Wall<'a> {
             normal,
             flags: None,
         })
-    }
-
-    fn terrain_normal(&self, origin: Vec3, direction: Vec3, distance: f32) -> Option<Vec3> {
-        let size = self.ground.grid_size();
-        let stride = size * 0.5;
-        let step = direction * stride;
-        let mut p = origin;
-        let mut previous = (-1, -1);
-        for _ in 0..=(distance / stride) as i32 {
-            let cell = ((p.x / size) as i32, (p.z / size) as i32);
-            if previous != cell {
-                previous = cell;
-                let quad = self.ground.quad(p)?;
-                if let Some((normal, _)) = quad.wall_projection(origin, size, distance) {
-                    return Some(normal);
-                }
-            }
-            p += step;
-        }
-        None
     }
 
     fn contact_normal(
@@ -151,7 +158,9 @@ impl<'a> Wall<'a> {
             if moving && (movement.x * direction.x > 0.0 || movement.z * direction.z > 0.0) {
                 continue;
             }
-            if let Some(n) = self.terrain_normal(origin, direction, range + self.ground.grid_size())
+            if let Some(n) =
+                self.ground
+                    .terrain_normal(origin, direction, range + self.ground.grid_size())
             {
                 return Some(n);
             }

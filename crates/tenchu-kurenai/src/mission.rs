@@ -40,6 +40,7 @@ pub struct Mission {
     pub episode: i16,
     pub difficulty: i16,
     pub mode: GameMode,
+    pub items: crate::items::Manager,
     pub selection: crate::items::Selection,
     pub in_cutscene: bool,
     pub voice_cooldown: [i16; 12],
@@ -61,11 +62,22 @@ pub struct Mission {
 }
 
 impl Mission {
+    pub fn register_player(&mut self, c: &mut crate::character::Character) {
+        self.player_life = Health {
+            current: c.life,
+            previous: c.life,
+            maximum: c.life,
+            status: 0,
+        };
+        c.enter_hit_list(&mut self.combat, true);
+    }
+
     pub fn new(episode: i16, difficulty: i16) -> Self {
         Self {
             episode,
             difficulty,
             mode: GameMode::Story,
+            items: crate::items::Manager::default(),
             selection: crate::items::Selection::default(),
             in_cutscene: false,
             voice_cooldown: [0; 12],

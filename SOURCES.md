@@ -1,5 +1,22 @@
 # Source provenance
 
+src/stage/{task,create_callbacks,light_callbacks,light_flicker,
+light_torch_entry}.c, src/tutorial/create.c and src/cutscene/select_display.c
+create the light banks after SSP setup, refresh anchors in candidate order
+and hide whole bundles outside the stage visibility mask. Preserve the
+stage 01 lamp bank's 64-entry capacity and the overlapping light IDs in
+its final vectors. The two load-time initializers take their timer samples
+before the first active player task in the native resident-resource path.
+
+src/particle/{create_stage,create_stage_task,task_initialize,task_set,
+task_update,task_render,animation_position,animation_end,animation_special,
+visibility_cycle,direction_data}.c define layer duplication, dynamic slot
+indices, ripple origins, per-recipe wind, visibility, cycle timers and
+renewal. Maps 00 through 07 have independent setup draw counts, including
+the hidden slots. Changes to these draws affect the shared camera and
+combat RNG. The disc fixtures check those interactions and the stage 01
+light ID overlap.
+
 ## Kurenai cutscene focus (2026-12-30)
 
 The original layer order, depth tests and reduced image dimensions follow

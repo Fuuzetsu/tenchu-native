@@ -15,6 +15,7 @@ pub(crate) mod screen;
 mod scrolls;
 mod sequence;
 pub(crate) use scrolls::Scrolls;
+mod stage;
 mod status;
 use crate::{
     Stage,
@@ -33,11 +34,13 @@ pub use burning::Burning;
 pub use explosion::{Blast, Explosion};
 pub use fireworks::Firework;
 use glam::{Mat4, Vec3};
+pub use stage::StageEffects;
 use std::f32::consts::FRAC_PI_4;
 use tenchu_assets::kurenai::{effects::Recipe, scenery::Light};
 
 #[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Effects {
+    pub stage: StageEffects,
     pub lights: Vec<Light>,
     pub no_blood: bool,
     blood: blood::Blood,
@@ -660,6 +663,17 @@ impl Mission {
         projection: Projection,
         timer: &mut impl FnMut() -> u16,
     ) {
+        self.run_particles(stage, data, projection, None, timer);
+    }
+
+    pub(crate) fn run_particles(
+        &mut self,
+        stage: &Stage,
+        data: &Resources,
+        projection: Projection,
+        display: Option<&crate::world::Display>,
+        timer: &mut impl FnMut() -> u16,
+    ) {
         let effects = &mut self.particles;
         effects.lights.clear();
         let mut ctx = Step {
@@ -678,6 +692,9 @@ impl Mission {
             timer,
             combat: &mut self.combat,
         };
+        if let Some(display) = display {
+            effects.stage.tick(&mut ctx, display);
+        }
         let count = effects.tasks.len();
         for priority in [20000, 23000, 23001] {
             for index in (0..count).rev() {

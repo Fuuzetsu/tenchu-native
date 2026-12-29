@@ -74,15 +74,19 @@ impl Draw<'_> {
         {
             return;
         }
-        let recipe = &world.data.effects[usize::from(kind)];
-        let texture = texture(world, kind, recipe);
-        let mut blend = start(recipe.blend);
-        let extent = recipe.texture.extent.map(f32::from);
         let (parent, samples) = if world.mission.game.paused {
             (task.position, &task.particles)
         } else {
             (task.frame.origin, &task.frame.samples)
         };
+        self.samples(world, kind, parent, samples);
+    }
+
+    pub(super) fn samples(&mut self, world: &World, kind: u16, parent: Vec3, samples: &[Particle]) {
+        let recipe = &world.data.effects[usize::from(kind)];
+        let texture = texture(world, kind, recipe);
+        let mut blend = start(recipe.blend);
+        let extent = recipe.texture.extent.map(f32::from);
         for (i, p) in samples.iter().enumerate() {
             if p.delay != 0
                 || p.life == 0 && !recipe.repeat

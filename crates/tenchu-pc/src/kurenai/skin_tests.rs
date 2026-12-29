@@ -889,6 +889,8 @@ fn kurenai_disc_item_particles() {
         w.tick(&port, Control::default(), &mut || 0).unwrap();
     }
     w.mission.game.flags = 0;
+    // The torch and candle tasks also draw additive page 5 quads.
+    w.mission.particles.stage = Default::default();
     w.player.actor.inventory.add(0x2713, 1);
     let mut launch = None;
     let mut impact = None;
@@ -1664,6 +1666,8 @@ fn kurenai_disc_status_auras() {
             w.tick(&port, Control::default(), &mut || 0).unwrap();
         }
         w.mission.game.flags = 0;
+        // Isolate page 5 actor quads from the ambient stage effects.
+        w.mission.particles.stage = Default::default();
         if kind == 94 {
             w.player.actor.status |= 2;
             w.player.actor.life = 1.;
@@ -1909,6 +1913,9 @@ mod drops;
 
 #[path = "skin_tests/foot.rs"]
 mod foot;
+
+#[path = "skin_tests/ambient.rs"]
+mod ambient;
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]

@@ -126,6 +126,11 @@ impl World {
             item_map,
             placements: Some(rack.clone()),
         };
+        world.mission.particles.stage = crate::particles::StageEffects::new(
+            episode,
+            &world.display.environment,
+            world.mission.mode == GameMode::Preview,
+        );
         if matches!(
             world.mission.mode,
             GameMode::Survival | GameMode::BossPractice
@@ -225,6 +230,9 @@ impl World {
         m.game.requests.clear();
         let paused = m.game.paused;
         if !paused {
+            m.particles
+                .stage
+                .initialize(&display.environment, &data.effects, &mut m.random, timer);
             if *phase == Phase::Running && !m.game.timer_stopped {
                 m.stage_ticks = m.stage_ticks.wrapping_add(1);
             }
@@ -315,6 +323,7 @@ impl World {
                         *phase == Phase::Enemies,
                     )?;
                     if read && m.game.cutscene_status & 1 != 0 {
+                        m.particles.stage.clear_lights();
                         display.hud.reset_enemies();
                     }
                 }
@@ -458,6 +467,9 @@ impl World {
                     0,
                 );
                 display.lights = display.environment.lights(position, visibility.areas);
+                m.particles
+                    .stage
+                    .select(&display.environment, visibility.areas, &display.lights);
                 display
                     .flicker
                     .tick(&mut display.lights, |n| m.random.integer(n, timer()));
@@ -571,7 +583,7 @@ impl World {
                         .scrolls
                         .tick(m, &p.data.effects, p.player.actor.kaiden_points, timer);
                 }
-                m.tick_particles(stage, data, projection, timer);
+                m.run_particles(stage, data, projection, Some(display), timer);
                 if let Some(p) = partner.as_deref_mut().filter(|p| p.visible) {
                     p.player.update_cord();
                 }

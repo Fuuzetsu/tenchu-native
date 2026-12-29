@@ -1,0 +1,341 @@
+//! Stage effects are a separate priority 15011 list. Their task slot
+//! selects an entry in an SSP group or the current light candidates.
+mod layers;
+use super::{Particle, Recipe, Step, Vec3, render};
+use crate::{random::Random, world::Display};
+use tenchu_assets::kurenai::scenery::{Environment, Light};
+
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
+pub struct StageEffects {
+    emitters: Vec<Emitter>,
+    initialized: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+enum Source {
+    Group(u8),
+    Torch,
+    Candle,
+    Andon,
+}
+
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
+struct Emitter {
+    source: Source,
+    slot: u8,
+    visible: bool,
+    cycle: Cycle,
+    light: Option<Vec3>,
+    kind: u16,
+    particles: Vec<Particle>,
+    samples: Vec<Particle>,
+}
+
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
+struct Cycle {
+    on: bool,
+    timer: i32,
+}
+
+impl StageEffects {
+    pub(crate) fn compatible(&self, live: &Self, recipes: &[Recipe]) -> bool {
+        self.emitters.len() == live.emitters.len()
+            && self
+                .emitters
+                .iter()
+                .zip(&live.emitters)
+                .all(|(task, current)| {
+                    let slots = if self.initialized {
+                        recipes[usize::from(current.kind)].count.min(16)
+                    } else {
+                        0
+                    };
+                    task.source == current.source
+                        && task.slot == current.slot
+                        && task.kind == current.kind
+                        && task.particles.len() == slots
+                        && (task.samples.is_empty() || task.samples.len() == slots)
+                })
+    }
+
+    pub(crate) fn new(episode: u8, environment: &Environment, preview: bool) -> Self {
+        let mut pool = Self::default();
+        for (group, record) in environment.effects.iter().enumerate() {
+            for index in 0..record.positions.len() {
+                pool.add(
+                    Source::Group(group as u8),
+                    index as u8,
+                    record.kind,
+                    record.flags,
+                );
+            }
+        }
+        if preview {
+            return pool;
+        }
+        for &(source, count, kind, flags) in layers::light_banks(episode) {
+            for index in 0..count {
+                pool.add(source, index, kind, flags);
+            }
+        }
+        pool
+    }
+
+    fn add(&mut self, source: Source, slot: u8, bundle: u16, flags: u8) {
+        for kind in layers::layers(bundle, flags) {
+            self.emitters.push(Emitter {
+                source,
+                slot,
+                visible: false,
+                light: None,
+                kind,
+                cycle: Cycle::default(),
+                particles: Vec::new(),
+                samples: Vec::new(),
+            });
+        }
+    }
+
+    // MapManTask step 5 precedes MapManStageInitialize. Both batches
+    // receive tnTaskEffectSet before play, including all hidden groups.
+    pub(crate) fn initialize(
+        &mut self,
+        environment: &Environment,
+        recipes: &[Recipe],
+        random: &mut Random,
+        timer: &mut impl FnMut() -> u16,
+    ) {
+        if self.initialized {
+            return;
+        }
+        let boundary = self
+            .emitters
+            .partition_point(|task| matches!(task.source, Source::Group(_)));
+        let (ssp, lights) = self.emitters.split_at_mut(boundary);
+        for task in ssp.iter_mut().rev().chain(lights.iter_mut().rev()) {
+            let r = &recipes[usize::from(task.kind)];
+            let anchor = task.anchor(environment);
+            task.particles
+                .resize_with(r.count.min(16), Particle::default);
+            for index in 0..task.particles.len() {
+                task.setup(index, r, anchor, random, timer);
+            }
+        }
+        self.initialized = true;
+    }
+
+    pub(crate) fn select(&mut self, environment: &Environment, areas: u32, lights: &[Light]) {
+        let mut banks = [[Vec3::ZERO; 64]; 3];
+        let mut counts = [0; 3];
+        for (index, light) in lights.iter().enumerate() {
+            let bank = if light.flags & 0x6000 != 0 {
+                0
+            } else if light.flags & 0x8400 != 0 {
+                1
+            } else if light.flags & 0x200 != 0 {
+                2
+            } else {
+                continue;
+            };
+            let slot = counts[bank];
+            if slot < 64 {
+                banks[bank][slot] = light.position.into();
+                // Stage 01 allocates 64 Andon tasks over a 32-vector bank.
+                // __SetLhtTorchData stores the candidate index immediately
+                // after its vector. The light ID array starts at vector 32
+                // and overwrites part of the later active vectors.
+                if bank == 2 && slot % 4 != 3 {
+                    banks[bank][32 + slot / 4][slot % 4] = f32::from_bits(8 + index as u32);
+                }
+                counts[bank] += 1;
+            }
+        }
+        for task in &mut self.emitters {
+            let bank = match task.source {
+                Source::Candle => 0,
+                Source::Torch => 1,
+                Source::Andon => 2,
+                Source::Group(i) => {
+                    task.visible = areas & (1 << environment.effects[usize::from(i)].block) != 0;
+                    continue;
+                }
+            };
+            let slot = usize::from(task.slot);
+            task.visible = slot < counts[bank];
+            task.light = task.visible.then(|| banks[bank][slot]);
+        }
+    }
+
+    pub(crate) fn clear_lights(&mut self) {
+        for task in &mut self.emitters {
+            if !matches!(task.source, Source::Group(_)) {
+                task.visible = false;
+            }
+        }
+    }
+
+    pub fn frames<'a>(
+        &'a self,
+        environment: &'a Environment,
+        paused: bool,
+    ) -> impl Iterator<Item = (u16, Vec3, &'a [Particle])> {
+        self.emitters.iter().rev().filter_map(move |task| {
+            let samples = task.samples(paused);
+            (!samples.is_empty()).then(|| (task.kind, task.anchor(environment), samples))
+        })
+    }
+
+    pub(super) fn tick(&mut self, ctx: &mut Step, display: &Display) {
+        for task in self.emitters.iter_mut().rev().filter(|task| task.visible) {
+            task.tick(ctx, display);
+        }
+    }
+}
+
+impl Emitter {
+    fn anchor(&self, environment: &Environment) -> Vec3 {
+        if let Source::Group(i) = self.source {
+            environment.effects[usize::from(i)].positions[usize::from(self.slot)].into()
+        } else {
+            self.light.unwrap_or(Vec3::ZERO)
+        }
+    }
+
+    fn samples(&self, paused: bool) -> &[Particle] {
+        if !self.visible {
+            &[]
+        } else if paused {
+            &self.particles
+        } else {
+            &self.samples
+        }
+    }
+
+    fn setup(
+        &mut self,
+        index: usize,
+        r: &Recipe,
+        anchor: Vec3,
+        random: &mut Random,
+        timer: &mut dyn FnMut() -> u16,
+    ) {
+        let kind = self.kind;
+        let center = self.particles[0].position;
+        let p = &mut self.particles[index];
+        p.sample(kind, r, false, random, timer);
+        p.position += anchor;
+        if r.primitive == 7 && index != 0 {
+            p.position = center;
+        }
+        if kind == 320 {
+            p.position.y = -1400. + r.position.minimum[1];
+        }
+        if matches!(kind, 139..=142) {
+            p.color[3] = 0;
+        }
+        if matches!(kind, 141 | 142) {
+            p.velocity += match self.slot {
+                1..=4 => Vec3::X * 2.,
+                5..=9 => Vec3::Z * 2.,
+                _ => Vec3::new(2., 1., 0.),
+            };
+        }
+        if matches!(kind, 27..=30 | 44 | 120 | 191) {
+            p.color[3] = random.integer(i32::from(p.color[3]), timer()) as u8;
+        }
+        p.previous = p.position;
+    }
+
+    fn tick(&mut self, ctx: &mut Step, display: &Display) {
+        self.samples.clone_from(&self.particles);
+        let anchor = self.anchor(&display.environment);
+        let kind = self.kind;
+        let r = &ctx.recipes[usize::from(kind)];
+        for index in 0..self.particles.len() {
+            let p = &mut self.particles[index];
+            let active = matches!(kind, 31 | 42 | 119 | 192)
+                || ctx.projection.particle_range(p.position)
+                    && (!matches!(r.primitive, 2 | 5 | 6)
+                        || render::attached_visible(ctx.projection, p, Vec3::ZERO, r));
+            if !active && matches!(kind, 316 | 318 | 354) {
+                continue;
+            }
+            if active {
+                p.play(kind, r, Vec3::ZERO);
+                let wind = match kind {
+                    31 | 36 | 37 | 42 | 53 | 108 | 109 | 117..=119 | 192 | 214 | 320 => 0.,
+                    1 => 0.2,
+                    _ => 0.04,
+                };
+                if wind != 0. {
+                    p.position += display.wind.at(p.position) * wind;
+                }
+                match kind {
+                    53 => p.firefly(anchor, ctx),
+                    108 => {
+                        // The source uses particle index here, not the task's location slot.
+                        if let Source::Group(group) = self.source {
+                            let floor = display.environment.effects[usize::from(group)]
+                                .positions
+                                .get(index);
+                            if let Some(pt) = floor
+                                && p.position.y >= pt[1]
+                            {
+                                p.position.y = pt[1];
+                                self.setup(index, r, anchor, ctx.random, ctx.timer);
+                            }
+                        }
+                    }
+                    139..=142 => self.cycle.play(kind, index, p, ctx),
+                    199 | 315..=319 | 354 => p.velocity *= 0.98,
+                    _ => (),
+                }
+            }
+            let p = &mut self.particles[index];
+            p.life -= 1;
+            if p.life <= 0 {
+                self.setup(index, r, anchor, ctx.random, ctx.timer);
+            }
+        }
+    }
+}
+
+impl Cycle {
+    fn play(&mut self, kind: u16, index: usize, p: &mut Particle, ctx: &mut Step) {
+        if index == 0 {
+            self.timer -= 1;
+            if self.timer < 0 {
+                self.on = !self.on;
+                let (lo, hi) = match (kind, self.on) {
+                    (141, true) => (90, 180),
+                    (141, false) => (30, 500),
+                    (142, true) => (60, 90),
+                    (142, false) => (30, 300),
+                    (_, true) => (60, 90),
+                    (_, false) => (120, 500),
+                };
+                self.timer = lo + ctx.integer(hi - lo);
+            }
+        }
+        if kind >= 141 {
+            let a = if self.on {
+                if self.timer >= 30 {
+                    return;
+                }
+                self.timer as f32 / 30.
+            } else if self.timer < 30 {
+                1. - self.timer as f32 / 30.
+            } else {
+                0.
+            };
+            p.color[3] = (f32::from(p.color[3]) * a) as u8;
+        } else if !self.on && self.timer < 60 {
+            p.color[3] = (f32::from(p.color[3]) * (self.timer as f32 / 60.)) as u8;
+        } else if self.on && p.velocity.z > -4. {
+            p.velocity.x += ctx.fraction() * 0.2 - 0.1;
+            p.velocity.y += ctx.fraction() * 0.2 - 0.1;
+            p.velocity.z += -4.;
+            p.enlarge();
+        }
+    }
+}

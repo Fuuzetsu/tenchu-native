@@ -168,6 +168,7 @@ impl Particle {
         };
         if !restart {
             self.life = duration;
+            self.fading = false;
             self.uv = r.texture.uv;
             self.picture_frame = 0;
             if matches!(kind, 4 | 207 | 225) {
@@ -196,6 +197,27 @@ impl Particle {
         self.animate(kind, r, wind, colors);
     }
 
+    pub(super) fn firefly(&mut self, anchor: Vec3, ctx: &mut Step) {
+        if self.frame == 1 {
+            if self.position.y - ctx.ground.height(self.position).y > -80. {
+                self.velocity = Vec3::ZERO;
+            }
+            self.start.y = self.start.x;
+            self.target.y = self.target.x;
+        }
+        if self.velocity != Vec3::ZERO {
+            let attraction = (anchor - self.position).with_y(0.);
+            self.velocity += crate::math::normalized(attraction) * 0.02;
+        }
+    }
+
+    pub(super) fn enlarge(&mut self) {
+        self.start = self.size;
+        self.target = self.size * Vec3::new(1.5, 1.5, 1.);
+        self.frame = 0;
+        self.duration = 1;
+    }
+
     pub(super) fn play(&mut self, kind: u16, r: &Recipe, wind: Vec3) {
         let mut fading = self.fading;
         self.tick_color(kind, r, wind, &mut fading);
@@ -217,7 +239,11 @@ impl Particle {
         if kind == 300 && self.material_frame == self.material_duration >> 1 {
             *dim = true;
         }
-        if matches!(kind, 4 | 193 | 214) && self.material_ended() {
+        if matches!(
+            kind,
+            4 | 30 | 53 | 113 | 123 | 141 | 193 | 214 | 315 | 316 | 318 | 320 | 354
+        ) && self.material_ended()
+        {
             self.material_frame = 0;
             self.material_duration = self.life;
             *dim = true;
@@ -228,6 +254,8 @@ impl Particle {
         if r.rotating {
             self.angle = if matches!(kind, 58 | 179) {
                 wrap(self.frame as f32 * r.spin[1])
+            } else if matches!(kind, 31 | 42 | 119 | 192) {
+                self.spin
             } else {
                 wrap(self.angle + self.spin)
             };

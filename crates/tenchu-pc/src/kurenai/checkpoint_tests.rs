@@ -171,7 +171,13 @@ fn kurenai_disc_checkpoint_world() -> Result<()> {
             }
             compare(&b, &target, episode, 152)?;
         }
-        assert!(target.bytes()?.len() < 256 * 1024);
+        // Stage emitters retain their independent clocks and pose before
+        // motion. Keep the existing budget for all other mutable tasks.
+        let stage = postcard::to_allocvec(&a.mission.particles.stage)
+            .unwrap()
+            .len();
+        let size = target.bytes()?.len();
+        assert!(size < 384 * 1024 && size - stage < 256 * 1024);
         previous = Some(target);
     }
     Ok(())

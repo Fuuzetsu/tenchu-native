@@ -120,6 +120,9 @@ impl Playhouse {
             .display
             .environment
             .lights(w.player.actor.position.into(), self.selection.areas);
+        m.particles
+            .stage
+            .select(&w.display.environment, self.selection.areas, &[]);
         self.release = None;
         Ok(())
     }
@@ -152,6 +155,12 @@ impl Playhouse {
         }
         let story = w.story.as_mut().unwrap();
         let m = &mut w.mission;
+        m.particles.stage.initialize(
+            &w.display.environment,
+            &w.data.effects,
+            &mut m.random,
+            timer,
+        );
         if let Some(view) = story.projection() {
             w.display.fog.select(
                 &w.display.environment,
@@ -198,6 +207,9 @@ impl Playhouse {
             16 | 17 => m.game.stage_events &= !8,
             _ => (),
         }
+        let view = w.projection();
+        w.mission
+            .run_particles(&w.stage, &w.data, view, Some(&w.display), timer);
         w.finish_display(timer);
         Ok(false)
     }

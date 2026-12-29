@@ -65,6 +65,11 @@ impl WorldSnapshot {
                     .sum::<usize>()
             && self.objects.compatible(&world.objects)
             && self.animals.compatible(&world.animals)
+            && self
+                .mission
+                .particles
+                .stage
+                .compatible(&world.mission.particles.stage, &world.data.effects)
             && self.streaming.compatible(&world.streaming)
             && self.roster.compatible(&world.roster)
             && self.partner.is_some() == world.partner.is_some()

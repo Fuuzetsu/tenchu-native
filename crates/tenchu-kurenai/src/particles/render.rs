@@ -99,6 +99,14 @@ pub fn draw(
         view,
         emit: &mut emit,
     };
+    for (kind, origin, samples) in world
+        .mission
+        .particles
+        .stage
+        .frames(&world.display.environment, world.mission.game.paused)
+    {
+        draw.samples(world, kind, origin, samples);
+    }
     for priority in [20000, 22000, 23000, 23001] {
         if priority == 22000 {
             draw.items(world, viewer);

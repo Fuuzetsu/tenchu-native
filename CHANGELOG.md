@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now runs ambient stage particles and light effects in missions
+  and Playhouse scenes. Busy scenes can use more rewind memory per tick.
+
 - Kurenai cutscenes can shift focus between foreground characters and the
   background using the scene’s original focus planes.
 

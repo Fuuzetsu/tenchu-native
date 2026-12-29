@@ -49,12 +49,14 @@ fn kurenai_disc_world_startup() {
     };
     step(&mut w, &mut draws);
     assert_eq!(w.phase(), Phase::Enemies);
-    assert_eq!((draws, w.mission.game.fade.remaining), (8, 59));
+    // The two stage particle batches initialize before the first actor.
+    let setup = 8528 + 3120;
+    assert_eq!((draws, w.mission.game.fade.remaining), (setup + 8, 59));
     assert_eq!(w.mission.combat.poses.len(), 1);
     assert_eq!(w.mission.enemies.alive, 0);
     step(&mut w, &mut draws);
     assert_eq!(w.phase(), Phase::Objects);
-    assert_eq!((draws, w.mission.enemies.alive), (31, 14));
+    assert_eq!((draws, w.mission.enemies.alive), (setup + 31, 14));
     assert!(w.mission.combat.targets.is_empty());
     assert!(w.roster.semimaru.is_none());
     assert_eq!(w.mission.items.phase, 0);
@@ -77,7 +79,7 @@ fn kurenai_disc_world_startup() {
         step(&mut w, &mut draws);
     }
     // Frame water continues sampling distorted source lines while paused.
-    assert_eq!(draws - before, 7221);
+    assert_eq!(draws - before, 7214);
     assert_eq!(w.display.highlight, [96; 4]);
     assert_eq!(w.player.model.frame, frame);
     assert_eq!(
@@ -105,10 +107,10 @@ fn kurenai_disc_world_startup() {
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_world_combat() {
     for (enabled, no_blood, expected_draws, life) in [
-        (true, true, 21111, 72.67087),
-        (false, true, 20656, 79.346924),
-        (true, false, 21777, 72.2012),
-        (false, false, 21094, 79.346924),
+        (true, true, 41267, 76.22794),
+        (false, true, 40590, 62.837364),
+        (true, false, 41622, 80.42951),
+        (false, false, 41249, 85.47983),
     ] {
         let mut w = load(12);
         w.mission.tech_camera_enabled = enabled;
@@ -122,11 +124,25 @@ fn kurenai_disc_world_combat() {
                 4
             })
             .unwrap();
-            // The repeating indicator, foot contacts and hit spray all
-            // sample the same RNG as camera selection and damage.
-            let scripted = (89..301).contains(&tick) || tick >= 487;
+            // Stage emitters, the repeating indicator, foot contacts and
+            // hit spray all sample the same RNG as camera selection and damage.
+            if tick == 200 {
+                use tenchu_kurenai::particles::Task;
+                let bursts = w
+                    .mission
+                    .particles
+                    .tasks
+                    .iter()
+                    .filter_map(|task| match task {
+                        Task::Animation(a) if (341..=346).contains(&a.kind) => Some(a.kind),
+                        _ => None,
+                    })
+                    .collect::<std::collections::BTreeSet<_>>();
+                assert_eq!(bursts.len(), if no_blood { 0 } else { 6 });
+            }
+            let scripted = (101..321).contains(&tick);
             assert_eq!(w.camera.scripted(), enabled && scripted, "tick {tick}");
-            if tick == 301 && enabled {
+            if tick == 321 && enabled {
                 assert_eq!(
                     (w.mission.game.fade.mode, w.mission.game.fade.remaining),
                     (0x20000000, 14)

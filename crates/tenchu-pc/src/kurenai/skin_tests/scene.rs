@@ -16,6 +16,78 @@ fn layer(world: &World, kind: u16) -> Option<&Animation> {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_resident_boss_costumes() {
+    use tenchu_kurenai::{
+        mission::{
+            GameMode::{AllMissions, Story},
+            Mission,
+        },
+        player::Control,
+        skin,
+    };
+    let data = assets();
+    let mut save = Save::default();
+    save.game.characters[0].selected_costume = 1;
+    save.game.characters[1].selected_costume = 3;
+    for (episode, hero, mode, costumes, players, archive, triangles) in [
+        (0, Hero::Ayame, Story, [None; 2], [9, 1], 1, 4952),
+        (7, Hero::Rin, Story, [None; 2], [1, 9], 9, 4897),
+        (8, Hero::Rin, Story, [None; 2], [1, 9], 9, 4897),
+        (0, Hero::Rin, AllMissions, [None; 2], [1, 9], 0, 4946),
+        (7, Hero::Ayame, AllMissions, [None; 2], [9, 1], 5, 4716),
+        (
+            8,
+            Hero::Rin,
+            AllMissions,
+            [Some(1), Some(3)],
+            [1, 8],
+            8,
+            4711,
+        ),
+    ] {
+        let mut loadout = save.loadout(hero);
+        loadout.practice_costumes = costumes;
+        let mut mission = Mission::new(episode, 1);
+        mission.mode = mode;
+        let mut world = loadout.load_world(&data, 0, mission, &save).unwrap();
+        loadout.enable_partner(&data, &mut world, &save).unwrap();
+        let port = Port::default();
+        for _ in 0..15 {
+            world
+                .tick_coop([&port; 2], [Control::default(); 2], &mut || 7)
+                .unwrap();
+        }
+        let partner = world.partner.as_ref().unwrap();
+        assert_eq!([world.display.player_archive, partner.archive()], players);
+        let resource = if episode == 0 { 16 } else { 19 };
+        let cast = &world.story.as_ref().unwrap().cast;
+        let member = cast
+            .members
+            .iter()
+            .find(|m| m.resource == resource)
+            .unwrap();
+        let boss = (0..60)
+            .filter_map(|i| world.roster.get(i))
+            .find(|e| e.unit.actor.model_resource == resource)
+            .unwrap();
+        let selected = world.display.archive(boss.unit.actor.model_resource);
+        assert_eq!(selected, archive);
+        assert_eq!(member.archive, selected);
+        let model = &boss.unit.model;
+        let mut count = 0;
+        skin::draw(
+            &world.display.skins[&selected],
+            model,
+            model.position + Vec3::Z * 300.,
+            450.,
+            |_, _| count += 1,
+        );
+        assert_eq!(count, triangles);
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_gallery_weapon_mounts() {
     let data = assets();
     for (hero, unlock, show, costumes) in [

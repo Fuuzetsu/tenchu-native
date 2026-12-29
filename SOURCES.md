@@ -1,5 +1,13 @@
 # Source provenance
 
+src/scene/{stage,character_tables,character_list}.c, src/model/skin_bind.c
+and src/cutscene/create_character.c preload the supporting cast in
+character slots 16 and 19. JP EpisodeReadTbl at 0x2b5890 includes every
+story reference to these slots. The bosses in episodes 0, 7 and 8 use
+the same costumes as their scene actors. Story and Preview apply the
+saved gallery selection, while All Missions uses the default outfits.
+Explicit F1 costume choices continue to override that selection.
+
 ## Kurenai explicit menu voices and pitch draw order (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/save/{load_menu,save_menu}.c,

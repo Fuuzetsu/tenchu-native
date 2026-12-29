@@ -167,6 +167,23 @@ impl Resources {
             .ok_or_else(|| format!("Missing Kurenai rig {id}"))
     }
 
+    pub(crate) fn bind_cast(
+        &mut self,
+        assets: &Assets<impl ReadAt>,
+        cast: &crate::cutscene::cast::Cast,
+    ) -> Result<()> {
+        // The bosses in episodes 0, 7 and 8 share the cutscene's resident skin.
+        for member in &cast.members {
+            if matches!(member.resource, 16 | 19)
+                && member.resource != member.archive
+                && let Some(rig) = self.rigs.get_mut(&member.resource)
+            {
+                *rig = Self::rig(assets, member.archive)?;
+            }
+        }
+        Ok(())
+    }
+
     fn load_rig(
         assets: &Assets<impl ReadAt>,
         rigs: &mut BTreeMap<u16, Rig>,

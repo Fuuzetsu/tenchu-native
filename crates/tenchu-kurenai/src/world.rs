@@ -70,6 +70,18 @@ impl World {
         costume: u8,
         rack: &Rack,
     ) -> Result<Self> {
+        Self::load_with_cast(assets, hero, pattern, mission, costume, rack, [false; 2])
+    }
+
+    pub(crate) fn load_with_cast(
+        assets: &Assets<impl ReadAt>,
+        hero: Hero,
+        pattern: u8,
+        mission: Mission,
+        costume: u8,
+        rack: &Rack,
+        cast_overrides: [bool; 2],
+    ) -> Result<Self> {
         let episode = u8::try_from(mission.episode).map_err(|_| "Invalid Kurenai world episode")?;
         let mut stage = assets.stage(episode)?;
         let mut data = Resources::with_costume(assets, hero, costume)?;
@@ -81,13 +93,23 @@ impl World {
         mission.game.stage_read_status = 1;
         mission.equip_loadout(&data.items, &mut player.actor, costume);
         let item_map = std::sync::Arc::new(assets.item_map(episode, pattern)?);
-        let costumes = mission.costumes;
         let story = if episode < 18
             && matches!(
                 mission.mode,
                 GameMode::Story | GameMode::AllMissions | GameMode::Preview
             ) {
-            Some(Story::load(assets, &mut mission, costumes)?)
+            // Episodes preload the models in slots 16 and 19. The episode
+            // loader ignores the saved outfits in All Missions.
+            let costumes = std::array::from_fn(|id| {
+                if mission.mode == GameMode::AllMissions && !cast_overrides[id] {
+                    0
+                } else {
+                    mission.costumes[id]
+                }
+            });
+            let story = Story::load(assets, &mut mission, costumes)?;
+            data.bind_cast(assets, &story.cast)?;
+            Some(story)
         } else {
             None
         };

@@ -38,6 +38,8 @@ pub struct Display {
     pub(super) skin_order: [u16; 82],
     #[serde(skip)]
     pub player_archive: u16,
+    #[serde(skip)]
+    resident: [u16; 2],
     pub sky: SkyState,
     #[serde(skip)]
     pub environment: Environment,
@@ -82,6 +84,16 @@ impl Display {
     ) -> Result<Self> {
         let environment = assets.environment(stage)?;
         let player_archive = data.player_archive;
+        let mut resident = [16, 19];
+        if let Some(story) = story {
+            for member in &story.cast.members {
+                match member.resource {
+                    16 => resident[0] = member.archive,
+                    19 => resident[1] = member.archive,
+                    _ => (),
+                }
+            }
+        }
         let mut skins = BTreeMap::new();
         for slot in data
             .rigs
@@ -111,6 +123,7 @@ impl Display {
             skins,
             skin_order: assets.skin_order()?,
             player_archive,
+            resident,
             sky: SkyState::default(),
             fog: FogState::new(&environment),
             environment,
@@ -120,10 +133,12 @@ impl Display {
     }
 
     pub fn archive(&self, resource: u16) -> u16 {
-        if resource == 0 && self.player_archive < 5 || resource == 5 && self.player_archive >= 5 {
-            self.player_archive
-        } else {
-            resource
+        match resource {
+            0 if self.player_archive < 5 => self.player_archive,
+            5 if self.player_archive >= 5 => self.player_archive,
+            16 => self.resident[0],
+            19 => self.resident[1],
+            _ => resource,
         }
     }
 

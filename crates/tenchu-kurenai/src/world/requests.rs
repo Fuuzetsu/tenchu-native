@@ -186,7 +186,8 @@ impl World {
                     self.display.archive(resource)
                 }
                 SkinActor::Partner => self.partner.as_deref().unwrap().archive(),
-                SkinActor::Enemy(_) | SkinActor::Semimaru | SkinActor::Spy => resource,
+                SkinActor::Enemy(_) | SkinActor::Semimaru => self.display.archive(resource),
+                SkinActor::Spy => resource,
             };
             if let Some(skin) = self.display.skins.get(&archive)
                 && skin::visible(skin, model, view.eye, scene)
@@ -248,7 +249,7 @@ impl World {
                     }
                     .unwrap();
                     (
-                        e.unit.actor.model_resource,
+                        display.archive(e.unit.actor.model_resource),
                         &mut e.unit.model,
                         Ambient::Actor(&e.unit.actor),
                     )

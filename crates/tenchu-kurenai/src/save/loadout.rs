@@ -114,7 +114,15 @@ impl Loadout {
         }
         mission.selection.chosen = self.chosen;
         let costume = self.costume(mission.mode, save);
-        let mut world = World::load(assets, self.hero, pattern, mission, costume, &self.rack)?;
+        let mut world = World::load_with_cast(
+            assets,
+            self.hero,
+            pattern,
+            mission,
+            costume,
+            &self.rack,
+            self.practice_costumes.map(|choice| choice.is_some()),
+        )?;
         let c = &save.game.characters[self.hero as usize];
         world.player.actor.abilities = unlocked_abilities(self.hero, c.unlocks);
         Ok(world)

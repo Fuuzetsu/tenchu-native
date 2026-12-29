@@ -128,6 +128,7 @@ impl Item {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn change_walking(self, walking: &mut super::Walking, step: i32, reset: bool) {
         if self == Item::AnalogWalking {
             walking.enabled = !reset && !walking.enabled;

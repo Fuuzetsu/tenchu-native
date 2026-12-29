@@ -52,6 +52,15 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Kurenai {
             return match item {
+                Item::CircleAction => {
+                    "PS2 layout uses the assignments in Kurenai Options. Crouch swaps Circle with the current crouch button. Block / grab moves the guard action to Circle. Menus keep the PS2 buttons."
+                }
+                Item::GuardControls => {
+                    "With Circle set to Crouch, move block and grab to R1. This matters when you changed the PS2 layout in Options. The other button takes over R1’s old action."
+                }
+                Item::BackSpecial => {
+                    "Tilt the stick fully behind the hero and attack for the spin attack. Applies to Rin and Ayame with their usual weapons. Stealth kills and attacks on downed enemies keep priority."
+                }
                 Item::ReinforcementsPerCall => {
                     "A fleeing Coward or witness can call one group per alert after reaching cover. Each recruit must be out of sight and over 16.5 metres from both players. Set 0 to disable calls."
                 }
@@ -905,6 +914,7 @@ impl Runtime {
         #[cfg(not(target_arch = "wasm32"))]
         if self == Self::Kurenai {
             return match item {
+                CircleAction | GuardControls | BackSpecial => None,
                 ReinforcementsPerCall
                 | ReinforcementLimit
                 | RandomReinforcements

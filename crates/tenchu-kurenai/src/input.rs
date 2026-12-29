@@ -313,6 +313,35 @@ impl Mapping {
     pub fn new(indices: [u8; 8]) -> Option<Self> {
         indices.iter().all(|&i| i < 8).then_some(Self(indices))
     }
+    pub(crate) fn assign(mapping: &mut [u8; 8], button: usize, action: u8) -> bool {
+        let Some(other) = mapping.iter().position(|&n| n == action) else {
+            return false;
+        };
+        if button >= mapping.len() {
+            return false;
+        }
+        mapping.swap(button, other);
+        true
+    }
+
+    pub(crate) fn practice(&mut self, actions: crate::practice::Actions) {
+        use tenchu_core::input::CircleAction;
+        // Physical button and logical action indices follow the card's
+        // Square, Circle, Triangle, Cross, R1, R2, L1, L2 order.
+        match actions.circle {
+            CircleAction::Moveset => (),
+            CircleAction::Crouch => {
+                Self::assign(&mut self.0, 1, 4);
+                if actions.r1_guard {
+                    Self::assign(&mut self.0, 4, 1);
+                }
+            }
+            CircleAction::Guard => {
+                Self::assign(&mut self.0, 1, 1);
+            }
+        }
+    }
+
     pub(crate) fn apply(self, buttons: u16) -> u16 {
         let mut result = buttons & 0xff00;
         for (mask, index) in ACTIONS.into_iter().zip(self.0) {

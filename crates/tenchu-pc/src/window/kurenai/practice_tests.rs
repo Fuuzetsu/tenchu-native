@@ -93,8 +93,31 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
     assert!(Runtime::Kurenai.pages().contains(&Page::Movement));
     change(&mut s, AnalogWalking, 1)?;
     change(&mut s, WalkThreshold, -2)?;
+    for item in [CircleAction, GuardControls, BackSpecial] {
+        change(&mut s, item, 1)?;
+    }
     let saved = s.store.load()?;
     assert_eq!(saved.kurenai_walking.threshold, 55);
+    assert_eq!(
+        saved.kurenai_actions.circle,
+        tenchu_core::input::CircleAction::Crouch
+    );
+    assert!(saved.kurenai_actions.r1_guard && saved.kurenai_actions.back_special);
+    assert_eq!(saved.circle_action, Default::default());
+    assert_eq!(saved.rfd_circle_action, Default::default());
+    assert!(!saved.rfd_back_special && !saved.back_special);
+    let movement = rows_for(Runtime::Kurenai, Page::Movement, &saved, &s.debug, false);
+    for (item, value) in [
+        (CircleAction, "Crouch"),
+        (GuardControls, "On"),
+        (BackSpecial, "On"),
+    ] {
+        assert!(
+            movement
+                .iter()
+                .any(|row| row.item == item && row.value == value)
+        );
+    }
     assert!(!saved.walking.enabled && !saved.rfd_walking.enabled);
     for item in [
         GodMode,
@@ -122,6 +145,7 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
             multi_target: true,
             attack_assist: true,
             walk_threshold: Some(55),
+            actions: saved.kurenai_actions,
             behavior: Default::default(),
             reinforcement_call: Default::default(),
             reinforcement_limit: 0,

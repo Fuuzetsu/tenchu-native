@@ -1551,3 +1551,53 @@ fn kurenai_disc_coop_reinforcement_witness() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_ground_shortcuts() {
+    use tenchu_core::input::CircleAction;
+    use tenchu_kurenai::input::{CIRCLE, R1, SQUARE};
+    let mut w = load(0, false);
+    for _ in 0..12 {
+        step(&mut w, &Port::default());
+    }
+    let tick = |w: &mut World, button, tilt| {
+        let mut port = Port::default();
+        port.update(Pad {
+            buttons: button,
+            left: [127, tilt],
+            ..Default::default()
+        });
+        w.tick_coop([&port, &port], [Control::default(); 2], &mut || 7)
+            .unwrap();
+        [
+            w.player.actor.action,
+            w.partner.as_ref().unwrap().player.actor.action,
+        ]
+    };
+    w.mission.practice.actions.circle = CircleAction::Crouch;
+    assert_eq!(tick(&mut w, CIRCLE, 127), [8, 8]);
+    for _ in 0..30 {
+        step(&mut w, &Port::default());
+    }
+    assert_eq!(tick(&mut w, R1, 127), [0, 0]);
+    for _ in 0..30 {
+        step(&mut w, &Port::default());
+    }
+    assert_eq!(tick(&mut w, SQUARE, 255), [0x33, 0x33]);
+
+    let mut w = load(0, false);
+    for _ in 0..12 {
+        step(&mut w, &Port::default());
+    }
+    w.mission.practice.actions.back_special = true;
+    assert_eq!(tick(&mut w, SQUARE, 255), [0x35, 0x35]);
+    step(&mut w, &Port::default());
+    assert_eq!(
+        [
+            w.player.actor.motion,
+            w.partner.as_ref().unwrap().player.actor.motion
+        ],
+        [93, 93]
+    );
+}

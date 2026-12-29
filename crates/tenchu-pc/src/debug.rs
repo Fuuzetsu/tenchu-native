@@ -33,6 +33,7 @@ pub struct KurenaiPractice {
     pub quick_shuriken_dodge: bool,
     pub strict_corpse_sight: bool,
     pub walking: crate::settings::Walking,
+    pub actions: tenchu_kurenai::practice::Actions,
     pub behavior: tenchu_core::ai::profiles::Settings,
     pub bleeding: tenchu_core::game::bleeding::Settings,
     pub damage_escalation: tenchu_core::ai::escalation::Settings,

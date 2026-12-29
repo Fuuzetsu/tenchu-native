@@ -21,8 +21,17 @@ pub fn allows(hero: Hero, id: u8) -> bool {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Actions {
+    pub circle: tenchu_core::input::CircleAction,
+    pub r1_guard: bool,
+    pub back_special: bool,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Options {
+    pub actions: Actions,
     pub behavior: tenchu_core::ai::profiles::Settings,
     pub reinforcement_call: tenchu_core::roster::ReinforcementCall,
     pub reinforcement_limit: u16,
@@ -42,6 +51,7 @@ pub struct Options {
 impl Default for Options {
     fn default() -> Self {
         Self {
+            actions: Default::default(),
             behavior: Default::default(),
             reinforcement_call: Default::default(),
             reinforcement_limit: 0,

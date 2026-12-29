@@ -184,3 +184,28 @@ fn charged_attack_starts_on_the_frame_after_release() {
     }
     assert_eq!(tick(0), 0);
 }
+
+#[test]
+fn circle_swaps_with_the_assigned_action_and_preserves_other_options() {
+    use crate::practice::Actions;
+    use tenchu_core::input::CircleAction;
+    // Circle jumps, R1 attacks, Cross crouches and Square guards.
+    let card = Mapping::new([1, 3, 2, 4, 0, 5, 6, 7]).unwrap();
+    let mut layout = card;
+    layout.practice(Actions {
+        circle: CircleAction::Crouch,
+        r1_guard: true,
+        ..Default::default()
+    });
+    assert_eq!(layout.apply(CIRCLE | R1), R1 | CIRCLE);
+    assert_eq!(layout.apply(CROSS | SQUARE), CROSS | SQUARE);
+    assert_eq!(layout.apply(CIRCLE | SQUARE | UP), R1 | SQUARE | UP);
+    let mut layout = card;
+    layout.practice(Actions {
+        circle: CircleAction::Guard,
+        ..Default::default()
+    });
+    assert_eq!(layout.apply(CIRCLE | R1), CIRCLE | SQUARE);
+    assert_eq!(layout.apply(SQUARE), CROSS);
+    assert_eq!(card.apply(CIRCLE), CROSS);
+}

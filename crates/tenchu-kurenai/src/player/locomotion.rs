@@ -238,10 +238,7 @@ impl Player {
             if self.stealth_or_down(data, stage, m, timer) {
                 return Ok(());
             }
-            if held & R2 == 0 && self.input.level > 0 {
-                self.set_yaw(self.move_direction);
-            }
-            self.actor.change_action(0x33);
+            self.ground_attack(data, m, held & R2 != 0);
             return Ok(());
         }
         if moving {
@@ -259,6 +256,21 @@ impl Player {
             }
         }
         Ok(())
+    }
+
+    fn ground_attack(&mut self, data: &Resources, m: &Mission, locked: bool) {
+        // Both Japanese 360-degree commands start 0x35. Check the
+        // optional shortcut before changing the actor's heading.
+        let spin = m.practice.actions.back_special
+            && data.definition.actions[0x35]
+            && matches!(self.weapons.primary.kind, 1 | 2)
+            && self.input.level == 2
+            && self.input.buttons.held & L1 == 0
+            && wrap(self.move_direction - self.actor.rotation.y).abs() > PI - FRAC_PI_4;
+        if !locked && self.input.level > 0 {
+            self.set_yaw(self.move_direction);
+        }
+        self.actor.change_action(if spin { 0x35 } else { 0x33 });
     }
 
     fn run_keys(
@@ -293,10 +305,7 @@ impl Player {
             if self.stealth_or_down(data, stage, m, timer) {
                 return Ok(());
             }
-            if !locked && held & R2 == 0 && self.input.level > 0 {
-                self.set_yaw(self.move_direction);
-            }
-            self.actor.change_action(0x33);
+            self.ground_attack(data, m, locked || held & R2 != 0);
         } else if down & CROSS != 0 {
             if locked {
                 self.actor.change_action(0xb);

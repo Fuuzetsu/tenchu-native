@@ -214,6 +214,7 @@ impl Session {
             d.kurenai.damage_escalation = Default::default();
             d.kurenai.bleeding = Default::default();
             d.kurenai.walking = Default::default();
+            d.kurenai.actions = Default::default();
             d.kurenai.behavior = Default::default();
             d.kurenai.reinforcement_call = Default::default();
             d.kurenai.reinforcement_limit = 0;
@@ -227,6 +228,7 @@ impl Session {
             self.settings.kurenai_damage_escalation = Default::default();
             self.settings.kurenai_bleeding = Default::default();
             self.settings.kurenai_walking = Default::default();
+            self.settings.kurenai_actions = Default::default();
             self.settings.kurenai_behavior = Default::default();
             self.settings.kurenai_reinforcement_call = Default::default();
             self.settings.kurenai_reinforcement_limit = 0;
@@ -277,6 +279,9 @@ impl Session {
                 | StrictCorpseSight
                 | AnalogWalking
                 | WalkThreshold
+                | CircleAction
+                | GuardControls
+                | BackSpecial
                 | BehaviorProfiles
                 | BehaviorCombat
                 | BehaviorIdle
@@ -389,6 +394,25 @@ impl Session {
                     .world_mut()
                     .ok_or("Start a local mission.")?
                     .set_guard_behavior(self.debug.selected_actor, overrides)?;
+            }
+            CircleAction | GuardControls | BackSpecial => {
+                let actions = if seeded {
+                    &mut self.debug.kurenai.actions
+                } else {
+                    &mut self.settings.kurenai_actions
+                };
+                match item {
+                    CircleAction => {
+                        actions.circle = if reset {
+                            Default::default()
+                        } else {
+                            actions.circle.cycle(delta)
+                        }
+                    }
+                    GuardControls => actions.r1_guard = !reset && !actions.r1_guard,
+                    BackSpecial => actions.back_special = !reset && !actions.back_special,
+                    _ => unreachable!(),
+                }
             }
             AnalogWalking | WalkThreshold => {
                 let walking = if seeded {
@@ -563,6 +587,9 @@ impl Session {
                         | DetectionDamageLimit
                         | AnalogWalking
                         | WalkThreshold
+                        | CircleAction
+                        | GuardControls
+                        | BackSpecial
                         | BehaviorProfiles
                         | BehaviorCombat
                         | BehaviorShuriken

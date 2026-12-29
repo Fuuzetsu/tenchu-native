@@ -204,10 +204,15 @@ impl World {
     pub(crate) fn tick_shared(
         &mut self,
         [port, second_port]: [&Port; 2],
-        [mut control, second_control]: [Control; 2],
+        [mut control, mut second_control]: [Control; 2],
         timer: &mut impl FnMut() -> u16,
         mut sound: Option<&mut dyn crate::audio::SoundTasks>,
     ) -> Result<()> {
+        control.pad.mapping.practice(self.mission.practice.actions);
+        second_control
+            .pad
+            .mapping
+            .practice(self.mission.practice.actions);
         let views = self.request_views();
         self.sample_sound_view();
         let Self {

@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **F1 → Movement** in Kurenai adds Circle and R1 stance choices
+  and an optional Back + attack shortcut for Rin and Ayame’s spin
+  attacks. Your in-game button layout stays intact.
+
 - Co-op pickups now respect each hero’s equipment. Ayame leaves
   Rin’s rope for her, preventing a crash on a snare hit. Shared
   supplies use the receiving hero’s variant.

@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai movement layouts and spin shortcut (2026-12-30)
+
+Tenchu Native `tenchu-rfd/src/input.rs` supplies the Circle and guard
+preference behavior. Use the PS2 button permutation from the save card
+for both players. Apply swaps before the game's lock toggle and masks,
+including early and late stealth input, without changing saved mappings.
+The optional ground shortcut requests the 0x35 attack used by commands
+1 and 2 in the supplied `tenchu-kurenai-decomp` 8ba3a03
+`src/character/command.c`. The Japanese attack command table at 0x3477e0
+specifies the two rotations. Preserve their movement facing rule and
+leave the original command history and attack sequence unchanged.
+
 ## Kurenai SMP frustum tests and sliced fans (2026-12-30)
 
 Read tenchu-kurenai-decomp 8ba3a03 src/camera/{projection,view}.c,

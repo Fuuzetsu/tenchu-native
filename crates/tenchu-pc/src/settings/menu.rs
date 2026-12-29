@@ -534,6 +534,8 @@ pub fn rows_for(
         (s.reinforcement_call, s.reinforcement_limit)
     };
     let xbox = runtime == super::runtime::Runtime::Darkness;
+    let ps2_actions = (runtime == super::runtime::Runtime::Kurenai)
+        .then(|| super::gameplay::kurenai_options(s, d).actions);
     let executions = if xbox {
         s.rfd_executions
     } else {
@@ -908,6 +910,12 @@ pub fn rows_for(
                         tenchu_core::input::CircleAction::Crouch => "Crouch",
                         tenchu_core::input::CircleAction::Guard => "Block / grab",
                     }
+                } else if let Some(actions) = ps2_actions {
+                    match actions.circle {
+                        tenchu_core::input::CircleAction::Moveset => "PS2 layout",
+                        tenchu_core::input::CircleAction::Crouch => "Crouch",
+                        tenchu_core::input::CircleAction::Guard => "Block / grab",
+                    }
                 } else {
                     s.circle_action.name()
                 }
@@ -918,11 +926,15 @@ pub fn rows_for(
                 Item::GuardControls,
                 if xbox {
                     "R1 (Black) guard / grab"
+                } else if ps2_actions.is_some() {
+                    "R1 guard / grab"
                 } else {
                     "R1 guard / dash / roll"
                 },
                 on(if xbox {
                     s.rfd_guard_controls
+                } else if let Some(actions) = ps2_actions {
+                    actions.r1_guard
                 } else {
                     s.guard_controls
                 }),
@@ -955,6 +967,8 @@ pub fn rows_for(
                 "Back + attack special",
                 on(if xbox {
                     s.rfd_back_special
+                } else if let Some(actions) = ps2_actions {
+                    actions.back_special
                 } else {
                     s.back_special
                 }),

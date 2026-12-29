@@ -321,6 +321,18 @@ still determines the attacker's reaction. Each target checks damage
 separately. This option starts off and is saved separately for Kurenai.
 Seeded runs use a temporary setting. Network rooms use the original rule.
 
+**F1 → Movement → Shift / Circle action** uses your PS2 Options layout
+by default. Choose **Crouch** to swap Circle with the crouch button.
+**R1 guard / grab** then assigns guard and grab to R1, even with a
+custom layout. Choose **Block / grab** to put those actions on Circle.
+These changes apply to both players in local play. They leave your
+saved PS2 layout and the menu buttons alone.
+
+**Back + attack special** lets Rin or Ayame use the spin attack with
+their usual weapons. Tilt the left stick fully behind the hero and
+press Square while standing or running. Stealth kills and attacks on
+downed enemies still take priority.
+
 **F1 → Movement → Analog / modifier walking** adjusts how far you
 tilt the left stick to run. Hold Walk (Left Alt or left stick click)
 to walk at any tilt. The threshold applies only to free movement.

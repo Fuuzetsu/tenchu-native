@@ -67,14 +67,7 @@ impl Settings {
     }
 
     pub fn remap(&mut self, button: usize, action: u8) -> bool {
-        let Some(other) = self.button_mapping.iter().position(|&n| n == action) else {
-            return false;
-        };
-        if button >= self.button_mapping.len() {
-            return false;
-        }
-        self.button_mapping.swap(button, other);
-        true
+        Mapping::assign(&mut self.button_mapping, button, action)
     }
 
     pub fn restore_defaults(&mut self) {

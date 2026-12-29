@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Open a Japanese Tenchu Kurenai ISO with `play`, `verify` or by dragging
+  the image onto Tenchu Native. The game chooser remembers its disc.
+  Once connected, Kurenai sits between Return from Darkness and Shinobi
+  Gaisen when moving left or right on their title screens.
+
 - `tenchu-native play-kurenai GAME.iso` opens the Japanese PS2 title.
   Story mode includes setup, mission and item selection, in-engine
   cutscenes, results, rewards and campaign saves. The game plays music

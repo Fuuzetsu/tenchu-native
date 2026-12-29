@@ -12,7 +12,8 @@ use tenchu_assets::Result;
 
 const GAISEN: &str = "Shinobi Gaisen";
 const DARKNESS: &str = "Return from Darkness";
-const ANDROID_PATHS: [(&str, &str); 11] = [
+const KURENAI: &str = "Tenchu Kurenai (Japan)";
+const ANDROID_PATHS: [(&str, &str); 12] = [
     ("disc-path.txt", GAISEN),
     ("demo-path.txt", "Rittai Ninja Katsugeki demo (PAPX-90029)"),
     ("rnk-path.txt", "Rittai Ninja Katsugeki (Japan)"),
@@ -21,6 +22,7 @@ const ANDROID_PATHS: [(&str, &str); 11] = [
     ("tenchu2-japan-path.txt", "Tenchu 2 (Japan)"),
     ("tenchu2-europe-path.txt", "Tenchu 2 (Europe)"),
     ("darkness-path.txt", DARKNESS),
+    ("kurenai-path.txt", KURENAI),
     ("wrath-path.txt", "Wrath of Heaven"),
     ("tenchu2-path.txt", "Tenchu 2"),
     ("connected-disc-path.txt", "Additional disc"),
@@ -123,6 +125,7 @@ impl Library {
             UserFile::LastDisc.path()?,
             UserFile::Tenchu2.path()?,
             UserFile::Darkness.path()?,
+            UserFile::Kurenai.path()?,
             UserFile::Wrath.path()?,
             archive::cache_directory()?,
         )?;
@@ -146,6 +149,7 @@ impl Library {
         gaisen: PathBuf,
         t2_file: PathBuf,
         darkness: PathBuf,
+        kurenai: PathBuf,
         wrath: PathBuf,
         cache: PathBuf,
     ) -> Result<Self> {
@@ -154,6 +158,7 @@ impl Library {
             (gaisen, GAISEN),
             (wrath, "Wrath of Heaven"),
             (darkness, DARKNESS),
+            (kurenai, KURENAI),
         ] {
             if let Some(data) = read(&file)? {
                 let path: PathBuf = serde_json::from_slice(&data)

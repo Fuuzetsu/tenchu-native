@@ -140,6 +140,31 @@ impl Campaign {
         Ok(())
     }
 
+    pub fn at_title(&self) -> bool {
+        self.process.page() == Some(Page::Title)
+    }
+
+    pub fn diagnostic(&self) -> serde_json::Value {
+        use serde_json::json;
+        match &self.process {
+            Process::Menu(m) => json!({"page": format!("{:?}",m.screen())}),
+            Process::Results(r, _) => {
+                json!({"results": format!("{:?}",r.phase()),"episode":r.episode,"rank":r.score.rank()})
+            }
+            Process::Game(run) => {
+                let w = &run.world;
+                let m = &w.mission;
+                json!({"episode":run.request.episode,"hero":format!("{:?}",run.request.hero),
+                    "layout":run.request.layout,"difficulty":run.request.difficulty,
+                    "quick":self.quick,"total":m.total_count,"ticks":m.stage_ticks,
+                    "judgment":m.game.judgment,"screen":format!("{:?}",m.game.screen),
+                    "scene":m.in_cutscene,"cut":w.story.as_ref().map(|s|s.director.playback.cut),
+                    "position":w.player.actor.position.to_array(),"life":w.player.actor.life,
+                    "action":w.player.actor.action,"alive":m.enemies.alive})
+            }
+        }
+    }
+
     pub fn caption(&self) -> String {
         let title = "Tenchu Native · Kurenai";
         match &self.process {

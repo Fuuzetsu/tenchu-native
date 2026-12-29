@@ -1,5 +1,5 @@
 use super::*;
-use Destination::{Darkness, Gaisen, Tenchu2};
+use Destination::{Darkness, Gaisen, Kurenai, Tenchu2};
 use std::{cell::RefCell, fs};
 
 fn select_with<T>(
@@ -269,7 +269,7 @@ fn last_game_opens_alone_and_ask_or_first_run_only_offers_playable_games() -> Re
         preferred(true, Some(Darkness)),
         Some(Tenchu2),
     ] {
-        for response in [None, Some(Gaisen), Some(Darkness)] {
+        for response in [None, Some(Gaisen), Some(Darkness), Some(Kurenai)] {
             let game = previous_or_choose(
                 candidates.clone(),
                 preference,
@@ -281,7 +281,7 @@ fn last_game_opens_alone_and_ask_or_first_run_only_offers_playable_games() -> Re
                     }
                 },
                 |titles| {
-                    assert_eq!(titles, [Gaisen, Darkness]);
+                    assert_eq!(titles, [Gaisen, Darkness, Kurenai]);
                     Ok(response)
                 },
                 |_| unreachable!(),
@@ -342,5 +342,15 @@ fn startup_option_is_shared_and_resets_to_last_played() -> Result<()> {
     }
     assert!(Item::StartupGame.reset_setting(&mut settings));
     assert!(!settings.ask_which_game);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_registered_launch() -> Result<()> {
+    let path = PathBuf::from(std::env::var_os("TENCHU_KURENAI_DISC").unwrap());
+    let game = open_registered(Kurenai, &path)?;
+    assert_eq!(game.destination(), Kurenai);
+    assert!(open_registered(Darkness, &path).is_err());
     Ok(())
 }

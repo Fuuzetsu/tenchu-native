@@ -1,6 +1,18 @@
 mod campaign;
 mod graphics;
 mod live;
+pub(super) use live::Application;
+
+pub(crate) fn run_with_loop(
+    path: &Path,
+    assets: campaign::Disc,
+    quick: Option<(u8, u8)>,
+    events: winit::event_loop::EventLoop<()>,
+) -> Result<()> {
+    let app = Application::new(assets, quick)?;
+    crate::startup::remember(path, crate::startup::Destination::Kurenai);
+    super::desktop::Current::Kurenai(Box::new(app)).run(events)
+}
 
 use std::{ffi::OsString, path::Path};
 use tenchu_assets::Result;
@@ -43,6 +55,11 @@ pub(crate) fn command(args: &[OsString]) -> Result<()> {
     if render {
         graphics::render(assets, args[2].as_ref(), episode.unwrap_or(0), ticks)
     } else {
-        live::run(assets, episode.map(|n| (n, layout)))
+        run_with_loop(
+            args[1].as_ref(),
+            assets,
+            episode.map(|n| (n, layout)),
+            winit::event_loop::EventLoop::new().map_err(|e| e.to_string())?,
+        )
     }
 }

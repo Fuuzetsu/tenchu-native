@@ -1,4 +1,4 @@
-//! All three games share one native event loop. A title switch opens the
+//! The games share one native event loop. A title switch opens the
 //! destination using its own disc and saves before closing the current view.
 use super::*;
 pub(super) use crate::startup::Destination;
@@ -28,6 +28,14 @@ fn run_events(events: EventLoop<()>, app: &mut impl ApplicationHandler) -> Resul
 }
 
 impl Destination {
+    pub(super) fn after_darkness() -> Self {
+        if Self::Kurenai.registered().is_some_and(|path| path.exists()) {
+            Self::Kurenai
+        } else {
+            Self::Gaisen
+        }
+    }
+
     pub(super) fn connected(self) -> Result<Option<PathBuf>> {
         #[cfg(target_os = "android")]
         if let Some(path) = self
@@ -38,6 +46,7 @@ impl Destination {
         }
         let variable = match self {
             Self::Darkness => "TENCHU_RFD_DISC",
+            Self::Kurenai => "TENCHU_KURENAI_DISC",
             Self::Gaisen => "TENCHU_DISC",
             Self::Tenchu2 => "TENCHU2_JP_DISC",
         };
@@ -54,6 +63,7 @@ impl Destination {
         #[cfg(not(target_os = "android"))]
         return Ok(rfd::FileDialog::new()
             .set_title(match self {
+                Self::Kurenai => "Select Tenchu Kurenai · Japanese PS2 SLPS-25384",
                 Self::Darkness => "Select Return from Darkness · Xbox ISO or XISO",
                 Self::Tenchu2 => "Select Tenchu 2 · Japanese SLPS-030.40",
                 Self::Gaisen => "Select Shinobi Gaisen · SLPS-019.01",
@@ -81,6 +91,7 @@ pub(super) enum Current {
     Gaisen(Box<Application>),
     Tenchu2(Box<Tenchu2>),
     Darkness(Box<darkness::Application>),
+    Kurenai(Box<kurenai::Application>),
 }
 
 impl Current {
@@ -89,6 +100,7 @@ impl Current {
             Self::Gaisen(app) => app.as_mut(),
             Self::Tenchu2(app) => app.as_mut(),
             Self::Darkness(app) => app.as_mut(),
+            Self::Kurenai(app) => app.as_mut(),
         }
     }
     fn switch(
@@ -101,6 +113,13 @@ impl Current {
             return Ok(());
         };
         let next = match target {
+            Destination::Kurenai => {
+                let crate::startup::Game::Kurenai(assets) = crate::startup::open_game(&path)?
+                else {
+                    return Err("Select Japanese Tenchu Kurenai (SLPS-25384)".into());
+                };
+                Self::Kurenai(Box::new(kurenai::Application::new(*assets, None)?))
+            }
             Destination::Darkness => {
                 let app = crate::source::open_disc(&path)
                     .and_then(|disc| darkness::Application::new(path.clone(), disc, false, true))
@@ -139,6 +158,7 @@ impl Current {
     fn switch_error(&mut self, error: String) {
         match self {
             Self::Darkness(app) => app.switch_error(error),
+            Self::Kurenai(app) => app.switch_error(error),
             Self::Tenchu2(app) => app.switch_error(error),
             Self::Gaisen(app) => {
                 if let Some(native) = &mut app.native_tenchu2 {
@@ -148,7 +168,7 @@ impl Current {
                 app.tenchu2_action(crate::tenchu2::menu::Event::Open);
                 if app.tenchu2.open {
                     app.tenchu2.notice = format!(
-                        "Could not start Return from Darkness. Choose another disc or close this panel to continue.\n{error}"
+                        "Could not start the selected game. Choose another disc or close this panel to continue.\n{error}"
                     );
                 } else {
                     app.menu.notice = error;
@@ -169,6 +189,7 @@ impl Current {
                 let error = match &desktop.current {
                     Self::Gaisen(app) => &app.error,
                     Self::Darkness(app) => &app.error,
+                    Self::Kurenai(app) => &app.error,
                     Self::Tenchu2(app) => &app.error,
                 };
                 error.clone().map_or(Ok(()), Err)
@@ -176,6 +197,7 @@ impl Current {
             |desktop| match &desktop.current {
                 Self::Gaisen(app) => app.diagnostic_report(),
                 Self::Darkness(app) => app.crash_report(),
+                Self::Kurenai(app) => app.crash_report(),
                 Self::Tenchu2(app) => app.diagnostic_report(false),
             },
         );
@@ -222,10 +244,22 @@ impl ApplicationHandler for Desktop {
         }
         self.current.handler().window_event(events, id, event);
         let destination = match &mut self.current {
-            Current::Gaisen(app) => {
-                std::mem::take(&mut app.launch_darkness).then_some(Destination::Darkness)
-            }
+            Current::Gaisen(app) => std::mem::take(&mut app.launch_darkness).then(|| {
+                if app
+                    .frontend
+                    .as_ref()
+                    .is_some_and(|f| f.page == crate::frontend::Page::Title)
+                    && Destination::Kurenai
+                        .registered()
+                        .is_some_and(|path| path.exists())
+                {
+                    Destination::Kurenai
+                } else {
+                    Destination::Darkness
+                }
+            }),
             Current::Darkness(app) => app.destination(),
+            Current::Kurenai(app) => app.destination(),
             Current::Tenchu2(app) => app.destination.take(),
         };
         if let Some(target) = destination
@@ -300,6 +334,7 @@ mod tests {
                         app.check_title();
                     }
                     Current::Darkness(app) => self.window = app.check_title(),
+                    Current::Kurenai(_) => unreachable!(),
                 }
             }
             self.proxy.send_event(()).unwrap();

@@ -104,8 +104,9 @@ impl dialog::Content for Chooser<'_> {
                         Destination::Gaisen => "Shinobi Gaisen",
                         Destination::Tenchu2 => "Tenchu 2",
                         Destination::Darkness => "Return from Darkness",
+                        Destination::Kurenai => "Tenchu Kurenai",
                     };
-                    let key = [Key::Num1, Key::Num2, Key::Num3][index];
+                    let key = [Key::Num1, Key::Num2, Key::Num3, Key::Num4][index];
                     let button = egui::Button::new(RichText::new(name).size(17.).strong())
                         .shortcut_text(RichText::new((index + 1).to_string()).size(15.).strong())
                         .selected(index == self.cursor);

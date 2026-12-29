@@ -8,6 +8,7 @@ use crate::{
     controls::Controls,
     kurenai::save::Storage,
     settings::{Settings, Store},
+    startup::Destination,
 };
 use std::{
     sync::Arc,
@@ -19,7 +20,7 @@ use tenchu_kurenai::input::Pads;
 use winit::{
     application::ApplicationHandler,
     event::{ElementState, WindowEvent},
-    event_loop::{ActiveEventLoop, EventLoop},
+    event_loop::ActiveEventLoop,
     keyboard::{KeyCode, PhysicalKey},
     window::{Fullscreen, Window, WindowId},
 };
@@ -30,6 +31,10 @@ struct Session {
     controls: Controls,
     pads: Pads,
     settings: Settings,
+    store: Store,
+    debug: crate::debug::Debug,
+    destination: Option<Destination>,
+    notice: Option<String>,
     clock: GameClock,
     last: Instant,
     focused: bool,
@@ -39,7 +44,8 @@ struct Session {
 
 impl Session {
     fn new(assets: Disc, quick: Option<(u8, u8)>) -> Result<Self> {
-        let settings = Store::new()?.load()?;
+        let store = Store::new()?;
+        let settings = store.load()?;
         let campaign = Campaign::open(assets, Storage::new()?, quick)?;
         let audio = Pcm::new()
             .inspect_err(|e| eprintln!("Audio unavailable. {e}"))
@@ -50,6 +56,10 @@ impl Session {
             controls: Controls::new(),
             pads: Default::default(),
             settings,
+            store,
+            debug: Default::default(),
+            destination: None,
+            notice: None,
             clock: Default::default(),
             last: Instant::now(),
             focused: true,
@@ -100,6 +110,20 @@ impl Session {
                 self.paused = !self.paused;
                 continue;
             }
+            if self.campaign.at_title() && !self.paused {
+                let pressed = self.pads.ports[0].menu_repeat;
+                if pressed & tenchu_kurenai::input::LEFT != 0 {
+                    self.destination = Some(Destination::Darkness);
+                    break;
+                }
+                if pressed & tenchu_kurenai::input::RIGHT != 0 {
+                    self.destination = Some(Destination::Gaisen);
+                    break;
+                }
+            }
+            if self.pads.ports[0].digital.pressed != 0 {
+                self.notice = None;
+            }
             if self.paused {
                 continue;
             }
@@ -118,6 +142,10 @@ impl Session {
 
     fn caption(&self) -> String {
         let mut title = self.campaign.caption();
+        if let Some(message) = &self.notice {
+            title.push_str(" · ");
+            title.push_str(message.lines().next().unwrap_or_default());
+        }
         if self.paused {
             title.push_str(" · Paused");
         }
@@ -235,10 +263,10 @@ impl View {
     }
 }
 
-struct Application {
+pub(in crate::window) struct Application {
     session: Session,
     view: Option<View>,
-    error: Option<String>,
+    pub(in crate::window) error: Option<String>,
 }
 
 impl ApplicationHandler for Application {
@@ -327,13 +355,33 @@ impl ApplicationHandler for Application {
     }
 }
 
-pub(super) fn run(assets: Disc, quick: Option<(u8, u8)>) -> Result<()> {
-    let events = EventLoop::new().map_err(|e| e.to_string())?;
-    let mut app = Application {
-        session: Session::new(assets, quick)?,
-        view: None,
-        error: None,
-    };
-    events.run_app(&mut app).map_err(|e| e.to_string())?;
-    app.error.map_or(Ok(()), Err)
+impl Application {
+    pub(in crate::window) fn new(assets: Disc, quick: Option<(u8, u8)>) -> Result<Self> {
+        Ok(Self {
+            session: Session::new(assets, quick)?,
+            view: None,
+            error: None,
+        })
+    }
+    pub(in crate::window) fn destination(&mut self) -> Option<Destination> {
+        self.session.destination.take()
+    }
+    pub(in crate::window) fn switch_error(&mut self, error: String) {
+        eprintln!("{error}");
+        self.session.notice = Some(error);
+        self.session.reset_input();
+    }
+    pub(in crate::window) fn crash_report(&self) -> Result<Vec<u8>> {
+        use crate::diagnostics;
+        use serde_json::json;
+        let s = &self.session;
+        let mut report = diagnostics::report(&s.settings, &s.debug, &s.controls);
+        report["engine"] = json!("tenchu-kurenai");
+        report["disc"] = json!({"edition":"PS2 SLPS-25384","executable_sha256":tenchu_assets::kurenai::EXECUTABLE});
+        report["game"] = s.campaign.diagnostic();
+        report["runtime"] =
+            json!({"paused":s.paused,"focused":s.focused,"audio_active":s.audio.is_some()});
+        report["notes"][2] = json!("Positions use PS2 floating point world coordinates.");
+        diagnostics::finish(report, &s.settings, s.store.path.parent())
+    }
 }

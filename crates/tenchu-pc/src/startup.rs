@@ -12,17 +12,18 @@ pub(crate) mod chooser;
 
 type Assets = GameAssets<source::DiscSource>;
 
-const DISC_HELP: &str = "Select one game disc. Each game works on its own.\n\n• Shinobi Gaisen (Japan, SLPS-019.01)\n• Tenchu 2 (Japan, SLPS-030.40)\n• Return from Darkness (Xbox USA/Asia, 41560026)\n\nFor PlayStation games, select the CUE with its BIN files nearby. For Xbox, select the full ISO or game-partition XISO. Disc folders and ZIP, TAR, TAR.GZ, TAR.XZ or TAR.ZST archives are accepted. Game assets are not included.";
+const DISC_HELP: &str = "Select one game disc. Each game works on its own.\n\n• Shinobi Gaisen (Japan, SLPS-019.01)\n• Tenchu 2 (Japan, SLPS-030.40)\n• Return from Darkness (Xbox USA/Asia, 41560026)\n• Tenchu Kurenai (PS2 Japan, SLPS-25384)\n\nFor Kurenai, select the full PS2 ISO. For PlayStation 1 games, select the CUE with its BIN files nearby. For Xbox, select the full ISO or game-partition XISO. Disc folders and ZIP, TAR, TAR.GZ, TAR.XZ or TAR.ZST archives are accepted. Game assets are not included.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Destination {
     Gaisen,
     Tenchu2,
     Darkness,
+    Kurenai,
 }
 
 impl Destination {
-    const ALL: [Self; 3] = [Self::Gaisen, Self::Tenchu2, Self::Darkness];
+    const ALL: [Self; 4] = [Self::Gaisen, Self::Tenchu2, Self::Darkness, Self::Kurenai];
 
     pub(crate) fn last_played() -> Option<Self> {
         let bytes = storage::read(&UserFile::LaunchTitle.path().ok()?).ok()?;
@@ -41,6 +42,7 @@ impl Destination {
     pub(crate) fn registered(self) -> Option<PathBuf> {
         match self {
             Self::Gaisen => registered_path(&UserFile::LastDisc.path().ok()?),
+            Self::Kurenai => registered_path(&UserFile::Kurenai.path().ok()?),
             Self::Darkness => registered_path(&UserFile::Darkness.path().ok()?),
             Self::Tenchu2 => crate::tenchu2::menu::known_discs()
                 .into_iter()
@@ -54,6 +56,7 @@ impl Destination {
             Self::Gaisen => "disc-path",
             Self::Tenchu2 => "tenchu2-japan-path",
             Self::Darkness => "darkness-path",
+            Self::Kurenai => "kurenai-path",
         }
     }
 
@@ -69,6 +72,7 @@ impl Destination {
             Self::Gaisen => b"gaisen",
             Self::Tenchu2 => b"tenchu2",
             Self::Darkness => b"rfd",
+            Self::Kurenai => b"kurenai",
         }
     }
 }
@@ -77,6 +81,7 @@ pub enum Game {
     Gaisen(Box<Assets>),
     Tenchu2(tenchu_assets::disc::Disc<source::DiscSource>),
     Darkness(tenchu_assets::disc::Disc<source::DiscSource>),
+    Kurenai(Box<tenchu_kurenai::Assets<source::DiscSource>>),
 }
 
 impl Game {
@@ -85,6 +90,7 @@ impl Game {
             Self::Gaisen(_) => Destination::Gaisen,
             Self::Tenchu2(_) => Destination::Tenchu2,
             Self::Darkness(_) => Destination::Darkness,
+            Self::Kurenai(_) => Destination::Kurenai,
         }
     }
 }
@@ -99,6 +105,13 @@ fn load_game(path: &Path) -> Result<Game> {
         if disc.is_xbox() {
             tenchu_rfd::verify(&disc)?;
             return Ok(Game::Darkness(disc));
+        }
+        if disc.find("SLPS_253.84").is_ok() {
+            let assets = tenchu_kurenai::Assets::open(disc)?;
+            assets.menu_art(tenchu_assets::kurenai::menu::Screen::Title)?;
+            assets.input_tables()?;
+            assets.save_tables()?;
+            return Ok(Game::Kurenai(Box::new(assets)));
         }
         if disc.find("VIDEO_TS").is_ok_and(|entry| entry.directory) {
             return Err("Found DVD video but no Xbox game partition. Select a complete Xbox disc image or the game partition (XISO).".into());
@@ -123,7 +136,9 @@ fn load_game(path: &Path) -> Result<Game> {
 pub fn open(path: &Path) -> Result<Assets> {
     match open_game(path)? {
         Game::Gaisen(game) => Ok(*game),
-        Game::Darkness(_) | Game::Tenchu2(_) => Err("Select Shinobi Gaisen for this mode".into()),
+        Game::Darkness(_) | Game::Tenchu2(_) | Game::Kurenai(_) => {
+            Err("Select Shinobi Gaisen for this mode".into())
+        }
     }
 }
 
@@ -137,6 +152,7 @@ pub(crate) fn remember(path: &Path, title: Destination) {
 fn register(path: &Path, title: Destination) -> Result<()> {
     match title {
         Destination::Gaisen => save_path(&UserFile::LastDisc.path()?, path)?,
+        Destination::Kurenai => save_path(&UserFile::Kurenai.path()?, path)?,
         Destination::Darkness => save_path(&UserFile::Darkness.path()?, path)?,
         Destination::Tenchu2 => {
             let absolute = std::path::absolute(path).map_err(|e| e.to_string())?;
@@ -237,7 +253,7 @@ pub(crate) fn android_games(root: &Path) -> Vec<Destination> {
         candidates,
         preferences().0,
         |title, path| {
-            if title == Destination::Darkness {
+            if matches!(title, Destination::Darkness | Destination::Kurenai) {
                 open_registered(title, path)?;
             }
             Ok(())
@@ -369,7 +385,7 @@ fn choose(problem: Option<&str>) -> Result<Option<(PathBuf, Game)>> {
     MessageDialog::new()
         .set_title("Tenchu Native — game disc required")
         .set_description(match problem {
-            Some(error) => format!("{error}\n\nChoose a different Gaisen or Japanese Tenchu 2 CUE, or a Return from Darkness ISO or XISO. Cancelling keeps your saved paths."),
+            Some(error) => format!("{error}\n\nChoose a different Gaisen or Japanese Tenchu 2 CUE, Japanese Kurenai ISO or Return from Darkness ISO or XISO. Cancelling keeps your saved paths."),
             None => DISC_HELP.to_owned()
         })
         .show();
@@ -387,7 +403,7 @@ fn choose(problem: Option<&str>) -> Result<Option<(PathBuf, Game)>> {
             Err(error) => {
                 eprintln!("{error}");
                 show_error(&error);
-                title = "Disc unsupported or damaged — select a Gaisen or Japanese Tenchu 2 CUE, or an Xbox ISO or XISO";
+                title = "Disc unsupported or damaged — select a Gaisen or Japanese Tenchu 2 CUE, Japanese Kurenai ISO or Xbox ISO or XISO";
             }
         }
     }

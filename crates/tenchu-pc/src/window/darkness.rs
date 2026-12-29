@@ -471,7 +471,9 @@ impl Session {
             KeyCode::Escape if self.randomizer.open() => self.toggle_randomizer(),
             _ if self.randomizer.open() => {}
             KeyCode::ArrowLeft if self.title() => self.destination = Some(Destination::Tenchu2),
-            KeyCode::ArrowRight if self.title() => self.destination = Some(Destination::Gaisen),
+            KeyCode::ArrowRight if self.title() => {
+                self.destination = Some(Destination::after_darkness())
+            }
             KeyCode::F1 => self.toggle(),
             KeyCode::Escape if self.panel.open => {
                 if self.panel.touch_controls {
@@ -615,7 +617,7 @@ impl Session {
             if buttons.menu_pressed & LEFT != 0 {
                 self.destination = Some(Destination::Tenchu2);
             } else if buttons.menu_pressed & RIGHT != 0 {
-                self.destination = Some(Destination::Gaisen);
+                self.destination = Some(Destination::after_darkness());
             }
         }
         #[cfg(target_os = "android")]

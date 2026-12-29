@@ -88,6 +88,8 @@ pub enum UserFile {
     #[cfg(not(target_arch = "wasm32"))]
     Darkness,
     #[cfg(not(target_arch = "wasm32"))]
+    Kurenai,
+    #[cfg(not(target_arch = "wasm32"))]
     Wrath,
     #[cfg(not(target_arch = "wasm32"))]
     Tenchu2Progress,
@@ -285,6 +287,12 @@ impl UserFile {
             Self::Darkness => (
                 "darkness-disc.json",
                 "TENCHU_RFD_CONFIG",
+                "XDG_CONFIG_HOME",
+                ".config",
+            ),
+            Self::Kurenai => (
+                "kurenai-disc.json",
+                "TENCHU_KURENAI_CONFIG",
                 "XDG_CONFIG_HOME",
                 ".config",
             ),

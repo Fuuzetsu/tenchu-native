@@ -29,13 +29,23 @@ pub(super) enum Mode {
     Masked,
     Shadow,
     ScreenEffect,
+    Reduce,
+    NearFocus,
+    FarFocus,
 }
 
 impl Mode {
     fn blend(self) -> Option<w::BlendState> {
         use w::{BlendComponent as C, BlendFactor as F, BlendOperation as Op};
         let (src_factor, dst_factor, operation) = match self {
-            Self::Opaque | Self::Flat | Self::Mask | Self::Line | Self::ScreenEffect => {
+            Self::Opaque
+            | Self::Flat
+            | Self::Mask
+            | Self::Line
+            | Self::ScreenEffect
+            | Self::Reduce
+            | Self::NearFocus
+            | Self::FarFocus => {
                 return None;
             }
             Self::Masked => (F::DstAlpha, F::OneMinusDstAlpha, Op::Add),
@@ -65,6 +75,13 @@ impl Mode {
 pub(super) struct ScreenEffect {
     pub negate: bool,
     pub zoom_alpha: u8,
+    pub focus: [Option<Focus>; 2],
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Focus {
+    pub depth: f32,
+    pub level: usize,
 }
 
 pub(super) struct Frame<'a> {
@@ -81,6 +98,7 @@ struct Targets {
     accumulation: w::TextureView,
     mask: w::BindGroup,
     screen: Option<(w::TextureView, w::BindGroup)>,
+    reduced: [Option<(w::TextureView, w::BindGroup)>; 3],
 }
 
 pub(crate) struct Gpu {
@@ -91,7 +109,7 @@ pub(crate) struct Gpu {
     global: w::BindGroup,
     images: w::BindGroupLayout,
     textures: Vec<w::BindGroup>,
-    pipelines: [w::RenderPipeline; 24],
+    pipelines: [w::RenderPipeline; 27],
     targets: Option<Targets>,
 }
 
@@ -201,13 +219,20 @@ impl Gpu {
             Mode::Masked,
             Mode::Shadow,
             Mode::ScreenEffect,
+            Mode::Reduce,
+            Mode::NearFocus,
+            Mode::FarFocus,
         ];
         let pipelines = modes.map(|mode| {
             let overlay = mode as usize >= Mode::Overlay as usize;
             let projected = !overlay && mode as usize >= Mode::Effect as usize;
             let volume = matches!(mode, Mode::VolumeAdd | Mode::VolumeSubtract);
-            let full = matches!(mode, Mode::Shadow | Mode::ScreenEffect);
-            let vertex = if full {
+            let full = mode as usize >= Mode::Shadow as usize;
+            let vertex = if mode == Mode::NearFocus {
+                "near_focus"
+            } else if mode == Mode::FarFocus {
+                "far_focus"
+            } else if full {
                 "full_screen"
             } else if overlay {
                 "screen"
@@ -219,6 +244,8 @@ impl Gpu {
             let fragment = match mode {
                 Mode::Shadow => "shadow",
                 Mode::ScreenEffect => "screen_effect",
+                Mode::Reduce => "reduce_frame",
+                Mode::NearFocus | Mode::FarFocus => "apply_focus",
                 Mode::Fringe => "fringe",
                 Mode::Brighten => "brighten",
                 _ => "main",
@@ -267,10 +294,14 @@ impl Gpu {
                     cull_mode: (mode == Mode::Weapon).then_some(w::Face::Back),
                     ..Default::default()
                 },
-                depth_stencil: Some(w::DepthStencilState {
+                depth_stencil: (mode != Mode::Reduce).then_some(w::DepthStencilState {
                     format: w::TextureFormat::Depth32Float,
                     depth_write_enabled: !overlay && !projected && mode != Mode::Fringe,
-                    depth_compare: if overlay {
+                    depth_compare: if mode == Mode::NearFocus {
+                        w::CompareFunction::Less
+                    } else if mode == Mode::FarFocus {
+                        w::CompareFunction::GreaterEqual
+                    } else if overlay {
                         w::CompareFunction::Always
                     } else if volume {
                         w::CompareFunction::GreaterEqual
@@ -434,6 +465,7 @@ impl Gpu {
             accumulation,
             mask,
             screen: None,
+            reduced: Default::default(),
         }
     }
 
@@ -516,19 +548,30 @@ impl Gpu {
             self.targets = Some(self.targets(size));
         }
         let effect = frame.effect;
-        let filtered = effect.negate || effect.zoom_alpha != 0;
+        let focus = effect.focus.iter().any(Option::is_some);
+        let filtered = effect.negate || effect.zoom_alpha != 0 || focus;
         if filtered {
             if self.targets.as_ref().unwrap().screen.is_none() {
                 let screen = self.screen_target(size);
                 self.targets.as_mut().unwrap().screen = Some(screen);
+            }
+            for plane in effect.focus.iter().flatten() {
+                if self.targets.as_ref().unwrap().reduced[plane.level].is_none() {
+                    let target = self.screen_target(w::Extent3d {
+                        width: 256 >> plane.level,
+                        height: 112 >> plane.level,
+                        depth_or_array_layers: 1,
+                    });
+                    self.targets.as_mut().unwrap().reduced[plane.level] = Some(target);
+                }
             }
             let parameters = [
                 frame.rect,
                 [
                     f32::from(effect.zoom_alpha) / 128.,
                     f32::from(effect.negate),
-                    0.,
-                    0.,
+                    effect.focus[0].map_or(0., |p| p.depth),
+                    effect.focus[1].map_or(0., |p| p.depth),
                 ],
             ];
             self.queue
@@ -558,7 +601,7 @@ impl Gpu {
             },
             w::Operations {
                 load: w::LoadOp::Clear(0.),
-                store: if volumes.is_some() {
+                store: if volumes.is_some() || focus {
                     w::StoreOp::Store
                 } else {
                     w::StoreOp::Discard
@@ -588,7 +631,11 @@ impl Gpu {
                 w::LoadOp::Load,
                 w::Operations {
                     load: w::LoadOp::Load,
-                    store: w::StoreOp::Discard,
+                    store: if focus {
+                        w::StoreOp::Store
+                    } else {
+                        w::StoreOp::Discard
+                    },
                 },
             );
             pass.set_pipeline(&self.pipelines[Mode::Shadow as usize]);
@@ -596,8 +643,46 @@ impl Gpu {
             pass.draw(0..3, 0..1);
         }
         foreground(self, &mut pass, remaining);
-        if let Some((_, image)) = screen {
+        if let Some((view, image)) = screen {
             drop(pass);
+            for (plane, mode) in effect
+                .focus
+                .into_iter()
+                .zip([Mode::NearFocus, Mode::FarFocus])
+            {
+                let Some(plane) = plane else { continue };
+                let (reduced, texture) = targets.reduced[plane.level].as_ref().unwrap();
+                let mut down = encoder.begin_render_pass(&w::RenderPassDescriptor {
+                    label: Some("Kurenai focus reduction"),
+                    color_attachments: &[Some(w::RenderPassColorAttachment {
+                        view: reduced,
+                        resolve_target: None,
+                        ops: w::Operations {
+                            load: w::LoadOp::Clear(w::Color::BLACK),
+                            store: w::StoreOp::Store,
+                        },
+                    })],
+                    ..Default::default()
+                });
+                down.set_pipeline(&self.pipelines[Mode::Reduce as usize]);
+                down.set_bind_group(0, &self.global, &[]);
+                down.set_bind_group(1, image, &[]);
+                down.draw(0..3, 0..1);
+                drop(down);
+                let mut composite = self.pass(
+                    &mut encoder,
+                    &frame,
+                    view,
+                    w::LoadOp::Load,
+                    w::Operations {
+                        load: w::LoadOp::Load,
+                        store: w::StoreOp::Store,
+                    },
+                );
+                composite.set_pipeline(&self.pipelines[mode as usize]);
+                composite.set_bind_group(1, texture, &[]);
+                composite.draw(0..3, 0..1);
+            }
             pass = self.pass(
                 &mut encoder,
                 &frame,

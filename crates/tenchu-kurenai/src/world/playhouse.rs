@@ -182,7 +182,7 @@ impl Playhouse {
         w.objects.cut = d.playback.cut;
         d.playback
             .screen
-            .tick_curtains(w.objects.cut, m.game.cutscene_status);
+            .tick_layers(w.objects.cut, m.game.cutscene_status);
         if d.phase == Phase::ReadStage {
             m.vibrate(0, 0, 0);
             m.game.sound(Event::StopSceneVoices);

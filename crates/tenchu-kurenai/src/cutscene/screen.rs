@@ -1,9 +1,11 @@
+mod focus;
 use super::Result;
 use glam::Vec3;
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Screen {
     pub layers: [Layer; 2],
+    shifts: Vec<focus::Shift>,
     pub blur: u16,
     pub effects: u8,
     pub background: u16,
@@ -97,6 +99,7 @@ impl Screen {
                     }
                 }
             }
+            0x84 => self.shifts.push(focus::Shift::new(arg, w)),
             0x83 | 0x85 | 0x86 => {
                 let layer = &mut self.layers[usize::from(arg & 0x8000 == 0)];
                 if op == 0x83 {
@@ -112,7 +115,9 @@ impl Screen {
         Ok(())
     }
 
-    pub fn tick_curtains(&mut self, cut: usize, status: u32) {
+    pub fn tick_layers(&mut self, cut: usize, status: u32) {
+        self.shifts
+            .retain_mut(|task| status & 0x19 == 1 && task.tick(&mut self.layers));
         for entry in &mut self.curtains {
             if let Some(c) = entry {
                 if status & 0x19 != 1

@@ -496,7 +496,7 @@ impl World {
                 if let Some(story) = story {
                     story.cast.tick_objects(player, data, m);
                     let play = &mut story.director.playback;
-                    play.screen.tick_curtains(play.cut, m.game.cutscene_status);
+                    play.screen.tick_layers(play.cut, m.game.cutscene_status);
                 }
                 if matches!(phase, Phase::Objects | Phase::Running) {
                     m.run_items(

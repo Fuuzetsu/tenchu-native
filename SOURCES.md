@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai cutscene focus (2026-12-30)
+
+The original layer order, depth tests and reduced image dimensions follow
+tenchu-kurenai-decomp 8ba3a03 src/cutscene/{focus,focus_draw,system_commands,
+time_scale}.c, src/graphics/depth_state.c, src/display/effects.c and
+RotTransPersfw1w in src/math/vu_projection.c. Use two depth comparisons
+instead of overwriting the scene alpha channel. Both layers use level 0
+on the supplied disc. No 0x84 motion was found in the story tracks, so
+a synthetic command fixture covers linear and sine movement and teardown.
+
 ## Kurenai character sequence particles (2026-12-30)
 
 Followed `src/character/{sequence_events,pl01_hide_run}.c`,

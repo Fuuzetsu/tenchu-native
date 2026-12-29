@@ -56,7 +56,7 @@ fn kurenai_disc_cutscene_system() {
                     }
                     d.tick_playback(&mut m, hero, &port).unwrap();
                     let p = &mut d.playback;
-                    p.screen.tick_curtains(p.cut, m.game.cutscene_status);
+                    p.screen.tick_layers(p.cut, m.game.cutscene_status);
                     assert!(p.eye.is_finite() && p.target.is_finite() && p.roll.is_finite());
                     if run == 0 {
                         ticks += 1;

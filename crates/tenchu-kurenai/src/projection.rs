@@ -93,6 +93,13 @@ impl Projection {
         }
     }
 
+    /// RotTransPersfw1w truncates Z even outside the X/Y clip window.
+    pub fn focus_depth(&self, point: Vec3) -> f32 {
+        let clip = transform(self.matrix, point.extend(1.));
+        let z = (clip.z * (1. / clip.w)) as i32;
+        (z as f32 / 230000000.).clamp(0., 1.)
+    }
+
     pub fn project(&self, p: Vec3) -> Option<Vec4> {
         let (point, visible) = self.project_visible(p)?;
         visible.then_some(point)

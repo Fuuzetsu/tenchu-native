@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai cutscenes can shift focus between foreground characters and the
+  background using the scene’s original focus planes.
+
 - Kurenai now shows the directional hit effects, flash lighting and
   costume-specific trails triggered by character motions.
 

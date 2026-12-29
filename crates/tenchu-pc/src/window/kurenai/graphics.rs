@@ -532,6 +532,16 @@ impl Graphics {
             gpu::ScreenEffect {
                 negate: stealth.negate(),
                 zoom_alpha: stealth.blur(),
+                focus: std::array::from_fn(|i| {
+                    let story = world.story.as_ref()?;
+                    let layer = &story.director.playback.screen.layers[i];
+                    (game.cutscene_status & 1 != 0 && layer.active && layer.mode < 3).then(|| {
+                        gpu::Focus {
+                            depth: view.focus_depth(layer.position),
+                            level: usize::from(layer.mode),
+                        }
+                    })
+                }),
             }
         };
         self.gpu.layers(
@@ -638,6 +648,80 @@ mod tests {
 
     #[test]
     #[ignore = "requires a graphics adapter"]
+    fn kurenai_focus_depth_sides() {
+        let mut gpu = pollster::block_on(async {
+            let adapter = wgpu::Instance::default()
+                .request_adapter(&Default::default())
+                .await
+                .unwrap();
+            Gpu::new(&adapter, wgpu::TextureFormat::Rgba8Unorm)
+                .await
+                .unwrap()
+        });
+        let mut mesh = Mesh::default();
+        for x in (0..512).step_by(2) {
+            mesh.rect([x as f32, 0., x as f32 + 1., 224.], [1.; 4]);
+            mesh.batches.last_mut().unwrap().mode = gpu::Mode::Opaque;
+            mesh.rect([x as f32 + 1., 0., x as f32 + 2., 224.], [0., 0., 0., 1.]);
+            mesh.batches.last_mut().unwrap().mode = gpu::Mode::Opaque;
+        }
+        mesh.upload(&gpu);
+        let view = [
+            [1. / 256., 0., 1. / 512., 0.],
+            [0., -1. / 112., 0., 0.],
+            [0.; 4],
+            [-1., 1., 0., 1.],
+            [0.; 4],
+            [0., 1., 1., 0.],
+        ];
+        let target = gpu.capture_target([512, 224]);
+        let effect = gpu::ScreenEffect {
+            focus: [
+                Some(gpu::Focus {
+                    depth: 0.75,
+                    level: 0,
+                }),
+                Some(gpu::Focus {
+                    depth: 0.25,
+                    level: 1,
+                }),
+            ],
+            ..Default::default()
+        };
+        gpu.layers(
+            gpu::Frame {
+                target: &target,
+                view: &view,
+                rect: [0., 0., 512., 224.],
+                clear: true,
+                effect,
+            },
+            None,
+            |gpu, pass| {
+                mesh.bind(pass);
+                gpu.batch(pass, &mesh, 0..mesh.batches.len());
+            },
+            |_, _, _| {},
+            |_, _| {},
+        );
+        let rgba = crate::capture::read_pixels(&gpu.device, &gpu.queue, &target).unwrap();
+        let pair = |x: usize| {
+            let i = (512 * 112 + x) * 4;
+            [rgba[i], rgba[i + 4]]
+        };
+        // Z increases from left to right. Only the centre should stay sharp.
+        assert_eq!(pair(256), [255, 0]);
+        for x in [64, 448] {
+            assert!(
+                pair(x).iter().all(|n| n.abs_diff(128) <= 1),
+                "{:?}",
+                pair(x)
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "requires a graphics adapter"]
     fn kurenai_screen_effects_are_local_and_precede_the_pause_overlay() {
         let mut gpu = pollster::block_on(async {
             let adapter = wgpu::Instance::default()
@@ -659,6 +743,7 @@ mod tests {
             gpu::ScreenEffect {
                 negate: true,
                 zoom_alpha: 64,
+                ..Default::default()
             },
         ]
         .into_iter()

@@ -39,9 +39,34 @@ struct Output {
     return Output(vec4(p, 1., 1.), in.uv, in.color, in.cutoff, 0.);
 }
 
+fn full_vertex(index: u32, depth: f32) -> Output {
+    let points = array(vec2(-1.,-1.), vec2(3.,-1.), vec2(-1.,3.));
+    let position = points[index];
+    let uv = position * vec2(0.5,-0.5) + 0.5;
+    return Output(vec4(position,depth,1.),uv,vec4(1.),0.,0.);
+}
+
 @vertex fn full_screen(@builtin(vertex_index) index:u32) -> Output {
-    let points=array(vec2(-1.,-1.),vec2(3.,-1.),vec2(-1.,3.));
-    return Output(vec4(points[index],0.,1.),vec2(0.),vec4(1.),0.,0.);
+    return full_vertex(index, 0.);
+}
+
+@vertex fn near_focus(@builtin(vertex_index) index:u32) -> Output {
+    return full_vertex(index, view.effect.z);
+}
+
+@vertex fn far_focus(@builtin(vertex_index) index:u32) -> Output {
+    return full_vertex(index, view.effect.w);
+}
+
+@fragment fn reduce_frame(in: Output) -> @location(0) vec4<f32> {
+    let pos = clamp(in.uv * view.viewport.zw, vec2(0.5), view.viewport.zw - 0.5);
+    let at = view.viewport.xy + pos;
+    return textureSampleLevel(material, filtering, at / vec2<f32>(textureDimensions(material)), 0.);
+}
+
+@fragment fn apply_focus(in: Output) -> @location(0) vec4<f32> {
+    let edge = 0.5 / vec2<f32>(textureDimensions(material));
+    return textureSampleLevel(material, filtering, clamp(in.uv, edge, 1. - edge), 0.);
 }
 
 // The final mask pass clears bit 15 of PSMCT16S. TEXA 0x8030 then

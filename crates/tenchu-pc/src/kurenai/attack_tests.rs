@@ -293,65 +293,85 @@ fn kurenai_disc_squat_and_turn_strikes() {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_first_contact() {
-    fixture(|stage, data, mut player, control| {
-        let mut mission = Mission::new(0, 1);
-        let mut draws = 0;
-        let mut port = Port::default();
-        let mut enemy = tenchu_kurenai::character::Character {
-            id: 10,
-            control_type: 2,
-            category: 1000,
-            radius: 30.0,
-            height: -150.0,
-            life: 100.0,
-            action_flags2: 0x1000,
-            position: Vec3::new(2620.0, -1508.0, -7773.0),
-            ..Default::default()
-        };
-        enemy.stage_position = enemy.position;
-        let mut start = stage.start;
-        start.position = enemy.position.to_array();
-        let model = Player::new(data, start).unwrap().model;
-        enemy.enter_hit_list(&mut mission.combat, false);
-        player.actor.enter_hit_list(&mut mission.combat, true);
-        let mut hit_ticks = Vec::new();
-        for tick in 0..25 {
-            mission.combat.contacts(0);
-            port.update(Pad {
-                buttons: if tick == 0 { SQUARE } else { 0 },
+    for enabled in [false, true] {
+        fixture(|stage, data, mut player, control| {
+            let mut mission = Mission::new(0, 1);
+            mission.practice.multi_target = enabled;
+            let mut draws = 0;
+            let mut port = Port::default();
+            let target = |id| tenchu_kurenai::character::Character {
+                id,
+                control_type: 2,
+                category: 1000,
+                radius: 30.0,
+                height: -150.0,
+                life: 100.0,
+                action_flags2: 0x1000,
+                position: Vec3::new(2620.0, -1508.0, -7773.0),
                 ..Default::default()
-            });
-            player
-                .tick(data, stage, &port, control, &mut mission, &mut || 0)
-                .unwrap();
-            enemy.read_contact(&mut mission.combat, false);
-            if let Some(id) = player.actor.strike.hit_object {
-                assert_eq!(id, 10);
-                assert_eq!(
-                    (enemy.last_hit, enemy.hit_confirmed),
-                    (Some(player.actor.id), 1)
-                );
-                hit_ticks.push(tick);
-                let applied =
-                    mission.damage_hit(&mut enemy, &model, stage, 0, &data.rates, &mut || {
-                        draws += 1;
-                        0
-                    });
-                assert_eq!(applied, hit_ticks.len() == 1);
-                assert_eq!((enemy.life, enemy.action), (96.5, 0x24));
-                enemy.update_contact(&mut mission.combat, false);
+            };
+            let mut enemy = target(10);
+            let mut second = target(11);
+            second.stage_position = second.position;
+            enemy.stage_position = enemy.position;
+            let mut start = stage.start;
+            start.position = enemy.position.to_array();
+            let model = Player::new(data, start).unwrap().model;
+            enemy.enter_hit_list(&mut mission.combat, false);
+            second.enter_hit_list(&mut mission.combat, false);
+            player.actor.enter_hit_list(&mut mission.combat, true);
+            let mut hit_ticks = Vec::new();
+            for tick in 0..25 {
+                mission.check_contacts();
+                port.update(Pad {
+                    buttons: if tick == 0 { SQUARE } else { 0 },
+                    ..Default::default()
+                });
+                player
+                    .tick(data, stage, &port, control, &mut mission, &mut || 0)
+                    .unwrap();
+                enemy.read_contact(&mut mission.combat, false);
+                second.read_contact(&mut mission.combat, false);
+                if let Some(id) = player.actor.strike.hit_object {
+                    assert_eq!(id, 10);
+                    assert_eq!(
+                        (enemy.last_hit, enemy.hit_confirmed),
+                        (Some(player.actor.id), 1)
+                    );
+                    hit_ticks.push(tick);
+                    assert_eq!(second.hit_confirmed == 1, enabled);
+                    for enemy in [&mut enemy, &mut second]
+                        .into_iter()
+                        .take(1 + usize::from(enabled))
+                    {
+                        assert_eq!(enemy.last_hit, Some(player.actor.id));
+                        let applied =
+                            mission.damage_hit(enemy, &model, stage, 0, &data.rates, &mut || {
+                                draws += 1;
+                                0
+                            });
+                        assert_eq!(applied, hit_ticks.len() == 1);
+                        assert_eq!((enemy.life, enemy.action), (96.5, 0x24));
+                        enemy.update_contact(&mut mission.combat, false);
+                    }
+                }
             }
-        }
-        assert_eq!((draws, mission.score.enemy_hits), (1, 1));
-        assert_eq!(enemy.damage.owner, Some(player.actor.id));
-        match data.definition.hero {
-            Hero::Rin => assert_eq!(hit_ticks, [16, 17, 18, 19]),
-            Hero::Ayame => assert_eq!(hit_ticks, [15]),
-        }
-        enemy.leave_hit_list(&mut mission.combat, false);
-        player.actor.leave_hit_list(&mut mission.combat, true);
-        assert!(mission.combat.players[0].is_none() && mission.combat.targets.is_empty());
-    });
+            assert_eq!(
+                (draws, mission.score.enemy_hits),
+                if enabled { (2, 2) } else { (1, 1) }
+            );
+            assert_eq!(second.life, if enabled { 96.5 } else { 100. });
+            assert_eq!(enemy.damage.owner, Some(player.actor.id));
+            match data.definition.hero {
+                Hero::Rin => assert_eq!(hit_ticks, [16, 17, 18, 19]),
+                Hero::Ayame => assert_eq!(hit_ticks, [15]),
+            }
+            enemy.leave_hit_list(&mut mission.combat, false);
+            second.leave_hit_list(&mut mission.combat, false);
+            player.actor.leave_hit_list(&mut mission.combat, true);
+            assert!(mission.combat.players[0].is_none() && mission.combat.targets.is_empty());
+        });
+    }
 }
 
 #[test]

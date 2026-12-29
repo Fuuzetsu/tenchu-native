@@ -257,7 +257,7 @@ impl World {
                 if m.game.player_pauses == 0 {
                     display.wind.tick(&mut m.random, timer);
                 }
-                m.combat.contacts(m.game.flags);
+                m.check_contacts();
             }
             match phase {
                 Phase::Player => {

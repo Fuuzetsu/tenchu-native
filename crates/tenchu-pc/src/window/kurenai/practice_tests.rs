@@ -50,7 +50,24 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
         heroes.push(hero);
         c.life = 15.;
     }
-    for item in [GodMode, Stealth, KeepEnemiesActive, RememberExperiment] {
+    assert!(
+        rows_for(
+            Runtime::Kurenai,
+            Page::Simulation,
+            &s.settings,
+            &s.debug,
+            false
+        )
+        .iter()
+        .any(|r| r.item == MultiTargetAttacks)
+    );
+    for item in [
+        GodMode,
+        Stealth,
+        KeepEnemiesActive,
+        MultiTargetAttacks,
+        RememberExperiment,
+    ] {
         change(&mut s, item, 1)?;
     }
     change(&mut s, SightDistance, -2)?;
@@ -61,12 +78,19 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
             god_mode: true,
             stealth: true,
             keep_active: true,
+            multi_target: true,
             sight_percent: 50
         }
     );
     let other = &mut w.partner.as_deref_mut().unwrap().player.actor;
     assert!(!w.mission.lose_life(other, 200., None, 0, &mut || 0));
     assert_eq!(other.life, 15.);
+    let settings = s.store.load()?;
+    assert!(settings.kurenai_multi_target_attacks);
+    assert!(!settings.multi_target_attacks && !settings.rfd_multi_target_attacks);
+    s.practice_edit(&Edit::Reset(MultiTargetAttacks))?;
+    assert!(!s.campaign.world().unwrap().mission.practice.multi_target);
+    assert!(!s.store.load()?.kurenai_multi_target_attacks);
     change(&mut s, Armor, 1)?;
     assert_ne!(s.campaign.world().unwrap().player.actor.status & 1, 0);
     s.practice_edit(&Edit::Reset(Armor))?;

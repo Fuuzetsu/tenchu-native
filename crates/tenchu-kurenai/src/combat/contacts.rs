@@ -96,9 +96,11 @@ impl Opponent {
         true
     }
 
-    fn player_hit(&mut self, other: &mut Self) {
+    fn player_hit(&mut self, other: &mut Self, keep_first: bool) {
         if other.collision_flags & IGNORE_PLAYER == 0 && self.hits(other) {
-            self.strike.hit_object = Some(other.id);
+            if !keep_first || self.strike.hit_object.is_none() {
+                self.strike.hit_object = Some(other.id);
+            }
             other.last_hit = Some(self.id);
             other.hit_confirmed = 1;
         }
@@ -120,6 +122,13 @@ impl Opponent {
     }
 }
 
+impl crate::mission::Mission {
+    pub fn check_contacts(&mut self) {
+        self.combat
+            .resolve_contacts(self.game.flags, self.practice.multi_target);
+    }
+}
+
 impl Combat {
     pub fn insert_breakable(&mut self, target: Opponent) {
         self.breakables.push(target);
@@ -134,6 +143,10 @@ impl Combat {
     }
 
     pub fn contacts(&mut self, game_flags: u32) {
+        self.resolve_contacts(game_flags, false);
+    }
+
+    fn resolve_contacts(&mut self, game_flags: u32, multi_target: bool) {
         sort_hits(&mut self.targets);
         for target in self.players.iter_mut().flatten().chain(&mut self.targets) {
             target.prepare();
@@ -148,6 +161,7 @@ impl Combat {
                 &mut self.breakables,
                 &mut self.spikes,
                 self.range[0],
+                multi_target,
             );
         }
         for index in 0..self.targets.len() {
@@ -171,7 +185,10 @@ fn player_contacts(
     breakables: &mut [Opponent],
     spikes: &mut [Opponent],
     range: f32,
+    multi_target: bool,
 ) {
+    // Keep the first outgoing contact for the attacker's reaction.
+    let multiple = multi_target && matches!(player.action, 0x32..=0x37) && player.strike.active();
     let low = player.position.z - range;
     let high = player.position.z + range;
     for other in &mut *targets {
@@ -181,8 +198,8 @@ fn player_contacts(
         if other.position.z > high {
             break;
         }
-        if player.strike.hit_object.is_none() && player.attacking() {
-            player.player_hit(other);
+        if (player.strike.hit_object.is_none() || multiple && other.human()) && player.attacking() {
+            player.player_hit(other, multiple);
         }
         if player.last_hit.is_none()
             && player.body != Hit::None
@@ -201,7 +218,7 @@ fn player_contacts(
     if player.strike.hit_object.is_none() && player.attacking() {
         for other in breakables {
             if (low..=high).contains(&other.position.z) {
-                player.player_hit(other);
+                player.player_hit(other, false);
             }
         }
     }
@@ -333,6 +350,49 @@ mod tests {
                 radius: 1.0,
             },
             ..Default::default()
+        }
+    }
+
+    #[test]
+    fn local_secondary_contacts_require_an_active_melee_attack_and_a_character() {
+        let mut player = actor(7, 0.);
+        player.action = 0x33;
+        player.strike.hits[0] = actor(3, 5.).body;
+        player.strike.slots[0] = Some(super::super::Attack {
+            slot: 0,
+            shape: 1,
+            radius: 1,
+            height: 1,
+            damage: 1,
+            impact: 0,
+            offset: [0; 3],
+            flags: 0,
+            bones: [0; 2],
+        });
+        let mut combat = Combat {
+            players: [None, Some(player)],
+            targets: vec![actor(1, 5.), actor(2, 5.)],
+            ..Default::default()
+        };
+        combat.resolve_contacts(0, true);
+        assert_eq!(combat.players[1].unwrap().strike.hit_object, Some(1));
+        assert!(combat.targets.iter().all(|o| o.last_hit == Some(7)));
+        for (action, category, flags, active) in [
+            (0x61, 1000, 0, true),
+            (0x33, 10001, 0, true),
+            (0x33, 1000, IGNORE_PLAYER, true),
+            (0x33, 1000, 0, false),
+        ] {
+            let p = combat.players[1].as_mut().unwrap();
+            p.action = action;
+            if !active {
+                p.strike.slots[0] = None;
+            }
+            combat.targets[1].category = category;
+            combat.targets[1].collision_flags = flags;
+            combat.resolve_contacts(0, true);
+            assert_eq!(combat.targets[0].last_hit, Some(7));
+            assert_eq!(combat.targets[1].last_hit, None);
         }
     }
 

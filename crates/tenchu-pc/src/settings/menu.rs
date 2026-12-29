@@ -2951,10 +2951,11 @@ pub fn rows_for(
             (
                 Item::MultiTargetAttacks,
                 "Multi-target player attacks",
-                on(if runtime == super::runtime::Runtime::Darkness {
-                    s.rfd_multi_target_attacks
-                } else {
-                    s.multi_target_attacks
+                on(match runtime {
+                    super::runtime::Runtime::Darkness => s.rfd_multi_target_attacks,
+                    super::runtime::Runtime::Kurenai if d.kurenai.seeded => d.kurenai.multi_target,
+                    super::runtime::Runtime::Kurenai => s.kurenai_multi_target_attacks,
+                    _ => s.multi_target_attacks,
                 }),
                 "New melee swings can hit several targets, once per target with each weapon hitbox. Keeps normal damage, blocking, weapon clashes and terrain checks. Items and enemy attacks are unchanged. Gameplay option; disables input recording and TRIAL records.",
             ),

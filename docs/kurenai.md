@@ -211,6 +211,12 @@ react to bodies, direct hits and story events. **F1 → Simulation** also
 lets you scale sight distance or keep distant guards moving. These
 options can change encounters and the sequence of random draws.
 
+**F1 → Simulation → Multi-target player attacks** lets either local
+player hit several characters with one melee swing. The first contact
+still determines the attacker's reaction. Each target checks damage
+separately. This option starts off and is saved separately for Kurenai.
+Seeded runs use a temporary setting. Network rooms use the original rule.
+
 Select a **Practice player** in local co-op to refill health, try that
 hero's techniques, change armour protection or edit supplies. Each bag
 holds seven types including the grappling hook. Use zero to remove a

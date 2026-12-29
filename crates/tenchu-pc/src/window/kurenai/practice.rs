@@ -102,6 +102,11 @@ impl Session {
             god_mode: debug.god_mode,
             stealth: debug.stealth,
             sight_percent: debug.sight_percent,
+            multi_target: if debug.kurenai.seeded {
+                debug.kurenai.multi_target
+            } else {
+                self.settings.kurenai_multi_target_attacks
+            },
             keep_active: if debug.kurenai.seeded {
                 debug.kurenai.keep_active
             } else {
@@ -194,6 +199,7 @@ impl Session {
                 | KurenaiHealth
                 | KurenaiSkills
                 | KeepEnemiesActive
+                | MultiTargetAttacks
                 | SightDistance
                 | ClickTeleport
                 | ClickKill
@@ -217,6 +223,13 @@ impl Session {
                 } else {
                     item.change_setting(&mut self.settings, delta);
                 }
+            }
+            MultiTargetAttacks if seeded => {
+                self.debug.kurenai.multi_target = !reset && !self.debug.kurenai.multi_target;
+            }
+            MultiTargetAttacks => {
+                self.settings.kurenai_multi_target_attacks =
+                    !reset && !self.settings.kurenai_multi_target_attacks;
             }
             KeepEnemiesActive if seeded => {
                 self.debug.kurenai.keep_active = !reset && !self.debug.kurenai.keep_active;
@@ -299,7 +312,10 @@ impl Session {
         if restore {
             self.refresh_equipment();
         }
-        if !seeded && (previous != saved || matches!(item, KeepEnemiesActive | SightDistance)) {
+        if !seeded
+            && (previous != saved
+                || matches!(item, KeepEnemiesActive | SightDistance | MultiTargetAttacks))
+        {
             self.store.write(&self.settings)?;
         }
         Ok(true)

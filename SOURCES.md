@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai local multi-target melee (2026-12-30)
+
+The original pass in tenchu-kurenai-decomp 8ba3a03 src/collision/{hit_task,
+hit_main}.c takes the first player strike contact in sorted order. Keep
+that outgoing contact. As an opt-in host extension, propagate matching
+weapon volumes to additional character targets during actions 0x32
+through 0x37. Each goes through its own incoming-hit and strike-ID checks.
+The ordinary pass, breakable loop, item attacks and network sessions keep
+the original rule. Checked the first Square strike of both JP players
+against two coincident target bodies on the user-supplied disc.
+
 ## Kurenai sky tasks (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/stage/{create_callbacks,create_data,

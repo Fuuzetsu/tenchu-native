@@ -25,6 +25,7 @@ pub struct Options {
     pub god_mode: bool,
     pub stealth: bool,
     pub keep_active: bool,
+    pub multi_target: bool,
     pub sight_percent: u16,
 }
 
@@ -34,6 +35,7 @@ impl Default for Options {
             god_mode: false,
             stealth: false,
             keep_active: false,
+            multi_target: false,
             sight_percent: 100,
         }
     }

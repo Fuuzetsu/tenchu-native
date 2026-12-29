@@ -25,6 +25,7 @@ pub struct InventorySlot {
 pub struct KurenaiPractice {
     pub seeded: bool,
     pub keep_active: bool,
+    pub multi_target: bool,
     pub player: usize,
     pub hero: usize,
     pub coop: bool,

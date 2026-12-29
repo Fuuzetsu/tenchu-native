@@ -277,7 +277,7 @@ fn kurenai_disc_kaiden_rewards_use_the_presentation_stream_and_commit_in_order()
         p.digital.pressed = if matches!(i, 5 | 7) { CIRCLE } else { 0 };
         p.menu_repeat = if i == 6 { RIGHT } else { 0 };
         assert_eq!(
-            r.tick(&mut save, &t, &p, &mut || {
+            r.tick(&mut save, &t, &art, &p, &mut || {
                 calls += 1;
                 7
             })
@@ -287,13 +287,25 @@ fn kurenai_disc_kaiden_rewards_use_the_presentation_stream_and_commit_in_order()
         if i == 6 {
             assert!(assert_quads(&r, &art) > 75);
             assert_eq!(r.panel.camera.unwrap().fov, 50.);
+            let scene = r.preview().unwrap();
+            assert_eq!(scene.behind, 5);
+            assert_eq!(scene.actors.len(), 1);
+            assert_eq!(scene.actors[0].slot, 5);
+            assert_eq!(scene.actors[0].lighting.colors, [[0.; 3]; 3]);
+            assert!(scene.actors[0].model.frame > 0.);
+            assert!((scene.projection.focal_length - 480.3695).abs() < 0.01);
             assert_eq!(r.panel.arrows, 0x25);
             assert!(r.panel.detail);
             assert_eq!(r.panel.letters.len(), 64);
         }
+        if i == 48 {
+            // 64 letters, 15 alpha peaks, four scrolls per tick and
+            // Rin's attachment from its second visible tick.
+            assert_eq!(calls, 64 * 9 + 15 + 44 * 4 + 41);
+        }
     }
     assert_eq!(r.phase(), Phase::Items);
-    assert_eq!(calls, 821);
+    assert_eq!(calls, 857);
     let awards = r
         .rewards
         .groups
@@ -302,9 +314,9 @@ fn kurenai_disc_kaiden_rewards_use_the_presentation_stream_and_commit_in_order()
     assert_eq!(
         awards,
         [
-            vec![8, 1, 3, 4],
-            vec![20, 19, 10, 6, 9, 17, 2, 5, 18],
-            vec![52, 59, 51, 53, 50, 61],
+            vec![3, 8, 1, 4],
+            vec![20, 10, 19, 9, 6, 18, 2, 5, 17],
+            vec![61, 52, 59, 51, 50, 53],
             vec![31]
         ]
     );
@@ -317,7 +329,7 @@ fn kurenai_disc_kaiden_rewards_use_the_presentation_stream_and_commit_in_order()
         } else {
             0
         };
-        r.tick(&mut save, &t, &p, &mut || 7).unwrap();
+        r.tick(&mut save, &t, &art, &p, &mut || 7).unwrap();
         if art.screen != r.screen(0) {
             art = assets.menu_art(r.screen(0)).unwrap();
         }
@@ -351,7 +363,7 @@ fn kurenai_disc_kaiden_rewards_use_the_presentation_stream_and_commit_in_order()
     assert_eq!(save.game.missions[0].time[1][0][1], 3594);
     assert_eq!(save.game.missions[1].available, 0);
     p.digital.pressed = CIRCLE;
-    let next = (0..100).find_map(|_| r.tick(&mut save, &t, &p, &mut || 7).unwrap());
+    let next = (0..100).find_map(|_| r.tick(&mut save, &t, &art, &p, &mut || 7).unwrap());
     assert_eq!(next, Some(Destination::NextEpisode(1)));
     assert_eq!(save.game.characters[1].points, 30);
     assert_eq!(Save::decode(&save.encode()).unwrap(), save);
@@ -390,24 +402,40 @@ fn kurenai_disc_result_panels_and_replay_records() {
         let mut r = Results::new(&mut world, 2, loadout, &mut save).unwrap();
         assert_eq!(r.score.rank() as usize, rank);
         let mut port = Port::default();
+        let mut art = assets.menu_art(r.screen(0)).unwrap();
         for _ in 0..800 {
-            r.tick(&mut save, &t, &port, &mut || 7).unwrap();
+            r.tick(&mut save, &t, &art, &port, &mut || 7).unwrap();
             if r.panel.awaiting_input() {
                 break;
             }
         }
         assert!(r.panel.awaiting_input());
-        let mut art = assets.menu_art(r.screen(0)).unwrap();
         assert!(assert_quads(&r, &art) > 36);
         if rank == 0 {
             assert_eq!(r.panel.effects.len(), 9);
+            let scene = r.preview().unwrap();
+            assert_eq!(scene.behind, 0);
+            assert_eq!(scene.actors.len(), 2);
+            assert_eq!(scene.actors[0].slot, 5);
+            assert_eq!(scene.actors[1].slot, 50);
+            assert_eq!(scene.actors[0].lighting.colors[2], [0.6; 3]);
+            assert_eq!(art.backdrops.len(), 2);
+            for bg in &art.backdrops {
+                assert!(!bg.follow_eye);
+                assert!(!bg.batches.is_empty());
+                assert!(
+                    bg.batches
+                        .iter()
+                        .all(|batch| batch.texture.unwrap() < art.pages.len())
+                );
+            }
             assert_eq!(r.panel.effects[8].flare, 1.);
         }
         port.menu_repeat = RIGHT;
-        r.tick(&mut save, &t, &port, &mut || 7).unwrap();
+        r.tick(&mut save, &t, &art, &port, &mut || 7).unwrap();
         port.menu_repeat = DOWN;
         for _ in 0..20 {
-            r.tick(&mut save, &t, &port, &mut || 7).unwrap();
+            r.tick(&mut save, &t, &art, &port, &mut || 7).unwrap();
         }
         assert_eq!(r.panel.scroll_y, -(r.panel.row_count - 4) * 32);
         assert_eq!(r.panel.arrows, 0x49);
@@ -422,7 +450,7 @@ fn kurenai_disc_result_panels_and_replay_records() {
                 } else {
                     0
                 };
-            r.tick(&mut save, &t, &port, &mut || 7).unwrap();
+            r.tick(&mut save, &t, &art, &port, &mut || 7).unwrap();
             leaves |= r.rewards.leaves.len() == 60;
             if art.screen != r.screen(0) {
                 art = assets.menu_art(r.screen(0)).unwrap();
@@ -445,11 +473,11 @@ fn kurenai_disc_result_panels_and_replay_records() {
         assert_eq!(save.game.missions[1].available, -1);
         if rank == 4 {
             port.digital.pressed = CIRCLE | START | TRIANGLE;
-            r.tick(&mut save, &t, &port, &mut || 7).unwrap();
+            r.tick(&mut save, &t, &art, &port, &mut || 7).unwrap();
             assert_eq!(r.phase(), Phase::Destination);
         }
         port.digital.pressed = [CIRCLE, START, TRIANGLE, CROSS, CROSS][rank];
-        let next = (0..100).find_map(|_| r.tick(&mut save, &t, &port, &mut || 7).unwrap());
+        let next = (0..100).find_map(|_| r.tick(&mut save, &t, &art, &port, &mut || 7).unwrap());
         assert_eq!(
             next,
             Some(
@@ -718,11 +746,21 @@ fn kurenai_disc_player_switch_and_camera() {
         tick(&mut menu, 0);
     }
     assert_eq!(menu.selected_player().unwrap().0, Hero::Ayame);
+    assert_eq!(art.backdrops.len(), 2);
+    assert!(art.backdrops[0].follow_eye);
+    assert!(!art.backdrops[1].follow_eye);
+    let preview = menu.preview().unwrap();
+    assert_eq!(preview.behind, 0);
+    assert_eq!(preview.actors.len(), 1);
+    assert_eq!(preview.actors[0].slot, 0);
+    assert_eq!(preview.actors[0].lighting.colors[2], [0.5; 3]);
     tick(&mut menu, RIGHT);
     for _ in 0..120 {
         tick(&mut menu, 0);
     }
     assert_eq!(menu.selected_player().unwrap().0, Hero::Rin);
+    let preview = menu.preview().unwrap();
+    assert_eq!(preview.actors[0].slot, 5);
     let eye = menu.selected_player().unwrap().2.eye;
     tick(&mut menu, CIRCLE);
     for _ in 0..12 {

@@ -4,6 +4,8 @@ mod items;
 mod missions;
 mod options;
 mod players;
+pub(crate) mod preview;
+pub use preview::{Preview, PreviewActor};
 mod round;
 mod title;
 use crate::{

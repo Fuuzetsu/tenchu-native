@@ -3,6 +3,7 @@ mod abilities;
 mod draw;
 mod effects;
 mod panel;
+mod preview;
 mod rewards;
 mod round;
 pub use round::{Round, RoundChoice, RoundResult, RoundStatus};
@@ -66,6 +67,7 @@ pub struct Results {
     pub random: Random,
     pub fade: Fade,
     pub panel: Panel,
+    cast: Vec<crate::menu::preview::Actor>,
     pub rewards: Rewards,
     pub abilities: Abilities,
     pub events: Vec<Event>,
@@ -116,6 +118,7 @@ impl Results {
             random: mission.random,
             fade: Fade::default(),
             panel: Panel::new(&score),
+            cast: Vec::new(),
             rewards: Rewards::default(),
             abilities: Abilities::default(),
             events: Vec::new(),
@@ -251,6 +254,7 @@ impl Results {
         &mut self,
         save: &mut Save,
         tables: &Tables,
+        art: &tenchu_assets::kurenai::menu::Art,
         port: &Port,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<Option<Destination>> {
@@ -265,6 +269,7 @@ impl Results {
         if self.step >= 702 {
             self.tick_abilities(save, &tables.results, port.digital.pressed);
         }
+        self.tick_models(art, timer)?;
         self.fade.tick(false);
         Ok(choice)
     }

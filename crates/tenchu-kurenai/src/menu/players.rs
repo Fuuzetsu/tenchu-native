@@ -1,4 +1,4 @@
-use super::{Event, Tick};
+use super::{Event, Preview, Tick, preview::Actor};
 use crate::{
     game::Fade,
     input::{CIRCLE, CROSS, LEFT, RIGHT},
@@ -19,7 +19,7 @@ pub(super) struct Players {
     selected: usize,
     proceed: bool,
     angle: f32,
-    models: Option<Box<[Model; 2]>>,
+    models: Option<Box<[Actor; 2]>>,
     clip: [u16; 2],
     view: View,
     frame: usize,
@@ -48,7 +48,7 @@ impl Default for Players {
 impl Players {
     fn select(&mut self, g: &PlayerGraphics, index: usize, id: u16, held: bool) {
         self.clip[index] = id;
-        let model = &mut self.models.as_mut().unwrap()[index];
+        let model = &mut self.models.as_mut().unwrap()[index].model;
         if held {
             model.hold(true);
         }
@@ -65,9 +65,18 @@ impl Players {
         }
         Some((
             self.hero(),
-            &self.models.as_ref()?[self.selected],
+            &self.models.as_ref()?[self.selected].model,
             Projection::player(self.view, 800.),
         ))
+    }
+
+    pub(super) fn preview(&self) -> Option<Preview<'_>> {
+        let (_, _, projection) = self.scene()?;
+        Some(Preview {
+            projection,
+            actors: vec![self.models.as_ref()?[self.selected].preview()],
+            behind: 0,
+        })
     }
 
     pub(super) fn tick(&mut self, tick: &mut Tick) -> Option<Option<Hero>> {
@@ -77,15 +86,14 @@ impl Players {
         let done = self
             .models
             .as_ref()
-            .is_some_and(|pair| pair[idx].flags & 4 != 0);
+            .is_some_and(|pair| pair[idx].model.flags & 4 != 0);
         match self.step {
             8 => self.step = 10,
             12 => {
                 self.models = Some(Box::new(std::array::from_fn(|i| {
-                    let mut m = Model::new(&g.rigs[i]);
-                    m.parts |= [0x81, 0x80][i];
-                    m.lod = 128;
-                    m
+                    let mut actor = Actor::new(&tick.art.cast[i]);
+                    actor.model.lod = 128;
+                    actor
                 })));
                 tick.events.push(Event::Music {
                     id: 1,
@@ -171,7 +179,13 @@ impl Players {
         }
         if (99..=199).contains(&self.step) {
             let i = self.selected;
-            self.models.as_mut().unwrap()[i].tick(g.motions.clip(self.clip[i]).unwrap(), false);
+            self.models.as_mut().unwrap()[i].tick(
+                g.motions.clip(self.clip[i]).unwrap(),
+                Projection::player(self.view, 800.),
+                self.fade.alpha >= 127.5,
+                tick.random,
+                &mut tick.timer,
+            );
         }
         if (99..=101).contains(&self.step) {
             self.angle += 0.034906585;
@@ -184,6 +198,18 @@ impl Players {
     }
 
     pub(super) fn draw(&self, out: &mut Vec<Quad>, art: &Art) {
+        if let Some((_, _, view)) = self.scene()
+            && let Some(sun) = view.project(Vec3::new(10., -4200., 5000.))
+        {
+            let y = super::fixed(sun.y) - 1936.;
+            out.push(Quad::rect(
+                art.page(2),
+                [56., y - 125., 456., y + 125.],
+                [0.5, 0.5, 255., 255.],
+                [128; 4],
+                Blend::Alpha,
+            ));
+        }
         if !(99..=101).contains(&self.step) {
             return;
         }

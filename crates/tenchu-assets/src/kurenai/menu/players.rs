@@ -1,16 +1,12 @@
 use crate::{
     ReadAt, Result,
     darkness::float,
-    kurenai::{
-        Assets,
-        motion::{Bank, Rig},
-    },
+    kurenai::{Assets, motion::Bank},
     slice, u32_le,
 };
 
 pub struct PlayerGraphics {
     pub motions: Bank,
-    pub rigs: [Rig; 2],
     pub camera: [Vec<[[f32; 3]; 2]>; 2],
 }
 
@@ -22,11 +18,6 @@ impl<S: ReadAt> Assets<S> {
         if motions.clips.len() != 8 {
             return Err("Invalid Kurenai player selector bank".into());
         }
-        let rig = |slot| -> Result<Rig> {
-            self.rigs(slot)?[0]
-                .take()
-                .ok_or_else(|| "Missing Kurenai player selector rig".into())
-        };
         let camera = |offset| -> Result<Vec<_>> {
             let d = file.read(offset, 0x1000)?;
             let count = u32_le(&d, 0)? as usize;
@@ -44,7 +35,6 @@ impl<S: ReadAt> Assets<S> {
         };
         Ok(PlayerGraphics {
             motions,
-            rigs: [rig(0)?, rig(5)?],
             camera: [camera(0xb4000)?, camera(0xb5000)?],
         })
     }

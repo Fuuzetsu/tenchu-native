@@ -1,4 +1,6 @@
 //! Scene texture directories for the Japanese title, selectors and results.
+mod backdrop;
+pub use backdrop::{Backdrop, Cast, Illumination};
 mod definitions;
 mod items;
 pub use items::{ItemGraphics, ItemSprite};
@@ -47,6 +49,8 @@ impl Sprite {
 pub struct Art {
     pub screen: Screen,
     pub pages: Vec<Image>,
+    pub backdrops: Vec<Backdrop>,
+    pub cast: Vec<Cast>,
     pub players: Option<Box<PlayerGraphics>>,
     pub options: Box<OptionGraphics>,
     pub items: Box<ItemGraphics>,
@@ -127,6 +131,8 @@ impl<S: ReadAt> Assets<S> {
         let mut art = Art {
             screen,
             pages: Vec::new(),
+            backdrops: Vec::new(),
+            cast: Vec::new(),
             players: None,
             options: Box::new(self.option_graphics()?),
             items: Box::new(self.item_graphics()?),
@@ -216,6 +222,7 @@ impl<S: ReadAt> Assets<S> {
             }
             Screen::Abilities { .. } => return Err("Invalid Kurenai ability scene".into()),
         }
+        self.menu_models(&mut art)?;
         Ok(art)
     }
 }

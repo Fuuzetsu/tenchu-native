@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai three-dimensional menu scenes (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/menu/{player_select,
+result_kaiden,result_kaiden_data,result_monzen,result_monzen_data}.c,
+src/scene/{character_menus,character_tables}.c, src/game/direct.c,
+src/model/{skin_initialize,skin_request,skin_draw,skin_lighting}.c,
+src/motion/select.c, src/camera/clip.c and src/lighting/vu_model3.c.
+Load the PLSEL.BIN and RESULTS.BIN backgrounds with the same PS2 MDL
+reader as stage scenery. Use the original character slots, held result
+motions, camera FOV conversion, fixed three-light assignments and
+ambient interpolation. Skin attachments advance during updates, including
+their random draws. The host composites the backdrop batches, posed
+models and overlays. GS blur feedback and additional lens flare and torch
+sprites remain separate.
+
 ## Kurenai projectile particles (2026-12-29)
 
 tenchu-kurenai-decomp 8ba3a03 src/particle/create_{item,item_task,hit_simple,

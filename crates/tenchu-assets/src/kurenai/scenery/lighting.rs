@@ -150,13 +150,26 @@ impl Material {
                 }
             }
         }
-        let mut result = ModelLighting {
-            ambient: self.ambient,
+        let mut result = ModelLighting::from_lights(
+            self.ambient,
+            model_position,
+            [pair[0].1, pair[1].1, self.light],
+        );
+        result.strength = pair[0].1.strength(stage_position);
+        result
+    }
+}
+
+impl ModelLighting {
+    /// _getModelLightMatrix3 attenuates the first two lights only.
+    pub fn from_lights(ambient: [f32; 3], model_position: [f32; 3], lights: [Light; 3]) -> Self {
+        let mut result = Self {
+            ambient,
             colors: [[0.; 3]; 3],
             directions: [[0.; 3]; 3],
-            strength: pair[0].1.strength(stage_position),
+            strength: 1.,
         };
-        for (i, light) in [pair[0].1, pair[1].1, self.light].into_iter().enumerate() {
+        for (i, light) in lights.into_iter().enumerate() {
             if !light.enabled {
                 continue;
             }

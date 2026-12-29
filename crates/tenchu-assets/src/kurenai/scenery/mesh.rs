@@ -76,14 +76,31 @@ impl Batch {
             self.indices.push(index);
         }
     }
-}
 
-impl Chunk {
-    pub fn late(&self) -> bool {
-        (1..=15).contains(&self.material)
-    }
-
-    fn new(model: Model, triangles: Vec<stages::Triangle>, base: usize) -> Self {
+    pub(crate) fn read_model(
+        data: &[u8],
+        textures: &mut Vec<Image>,
+        pixels: &mut usize,
+    ) -> Result<(Vec<Self>, Vec<String>)> {
+        // Bound the total expanded allocation even for overlapping pixel offsets.
+        let table = u32_le(data, 0x28)? as usize;
+        let count = u32_le(data, 0x24)? as usize;
+        if count > 128 {
+            return Err("Invalid Kurenai SMP texture count".into());
+        }
+        for header in slice(data, table, count * 0x480)?.chunks_exact(0x480) {
+            let [w, h] = [header[0x43e], header[0x43f]];
+            if w > 8 || h > 8 {
+                return Err("Invalid Kurenai SMP texture dimensions".into());
+            }
+            *pixels += 1 << (w + h);
+            if *pixels > 16 * 1024 * 1024 {
+                return Err("Excessive Kurenai SMP texture memory".into());
+            }
+        }
+        let area = stages::area(data)?;
+        let base = textures.len();
+        let triangles = area.triangles;
         let mut batches: Vec<Batch> = Vec::new();
         for triangle in triangles {
             let texture = Some(base + triangle.texture);
@@ -101,6 +118,17 @@ impl Chunk {
             }
             batches.last_mut().unwrap().triangle(triangle.vertices);
         }
+        textures.extend(area.textures);
+        Ok((batches, area.texture_names))
+    }
+}
+
+impl Chunk {
+    pub fn late(&self) -> bool {
+        (1..=15).contains(&self.material)
+    }
+
+    fn new(model: Model, batches: Vec<Batch>) -> Self {
         Self {
             file: model.file,
             model: model.model,
@@ -175,31 +203,15 @@ impl<S: ReadAt> Assets<S> {
         let mut pixels = 0;
         for &model in &layout.models {
             let data = slice(&bytes, model.offset as usize, model.bytes as usize)?;
-            // Bound the total expanded allocation even for overlapping pixel offsets.
-            let table = u32_le(data, 0x28)? as usize;
-            let count = u32_le(data, 0x24)? as usize;
-            if count > 128 {
-                return Err("Invalid Kurenai SMP texture count".into());
-            }
-            for header in slice(data, table, count * 0x480)?.chunks_exact(0x480) {
-                let [w, h] = [header[0x43e], header[0x43f]];
-                if w > 8 || h > 8 {
-                    return Err("Invalid Kurenai SMP texture dimensions".into());
-                }
-                pixels += 1 << (w + h);
-                if pixels > 16 * 1024 * 1024 {
-                    return Err("Excessive Kurenai SMP texture memory".into());
-                }
-            }
-            let area = stages::area(data).map_err(|e| {
-                format!(
-                    "{} file {}, model {}: {e}",
-                    stage.background, model.file, model.model
-                )
-            })?;
-            chunks.push(Chunk::new(model, area.triangles, textures.len()));
-            textures.extend(area.textures);
-            texture_names.extend(area.texture_names);
+            let (batches, names) =
+                Batch::read_model(data, &mut textures, &mut pixels).map_err(|e| {
+                    format!(
+                        "{} file {}, model {}: {e}",
+                        stage.background, model.file, model.model
+                    )
+                })?;
+            chunks.push(Chunk::new(model, batches));
+            texture_names.extend(names);
         }
         Ok(Scenery {
             layout,

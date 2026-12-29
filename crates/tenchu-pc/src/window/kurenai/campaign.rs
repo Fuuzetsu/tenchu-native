@@ -542,7 +542,13 @@ impl Campaign {
                 }
             }
             Process::Results(score, _) => {
-                let destination = score.tick(&mut self.save, &self.tables, port, timer)?;
+                let destination = score.tick(
+                    &mut self.save,
+                    &self.tables,
+                    self.art.as_ref().unwrap(),
+                    port,
+                    timer,
+                )?;
                 self.audio.events(
                     &self.assets,
                     score.events.iter().copied(),

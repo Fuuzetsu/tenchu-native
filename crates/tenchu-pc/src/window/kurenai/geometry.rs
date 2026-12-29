@@ -306,7 +306,13 @@ impl Mesh {
             },
             cutoff: (f32::from(mat.alpha_test) - 0.5) / 255.,
         }));
-        self.indices.extend([offset, offset + 1, offset + 2]);
+        // TLGS_LOOP and VCTGS_S_LOOP suppress the negative screen cross.
+        // Our world projection flips Y and the GPU culls clockwise triangles.
+        self.indices.extend(if mat.cull {
+            [offset, offset + 2, offset + 1]
+        } else {
+            [offset, offset + 1, offset + 2]
+        });
         if self.batches.len() > self.merge_from
             && let Some(last) = self.batches.last_mut()
             && (last.image, last.mode, last.fringe) == (image, mode, fringe)

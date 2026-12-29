@@ -186,10 +186,12 @@ fn kurenai_actor_depth_and_rigid_rgb() -> Result<()> {
     pane(&mut mesh, [0., 512.], 0., 0.5, red);
     // At equal Z only ZbuffNormal replaces the first surface.
     surface(&mut mesh, [0., 128.], 0., 0.5, blue, skin);
-    surface(&mut mesh, [256., 128.], 0., 0.5, blue, object);
+    surface(&mut mesh, [128., 256.], 0., 0.5, blue, object);
+    // The reverse face stays suppressed even at a nearer depth.
+    surface(&mut mesh, [256., 128.], 0., 0.9, green, object);
     // Alpha failure on a baked prop replaces RGB. A skin blends RGB.
     // Neither changes alpha or blocks the next triangle at Z=0.6.
-    surface(&mut mesh, [384., 256.], 0., 0.8, [0, 0, 255, 0], object);
+    surface(&mut mesh, [256., 384.], 0., 0.8, [0, 0, 255, 0], object);
     surface(&mut mesh, [384., 512.], 0., 0.8, [0, 0, 255, 128], skin);
     pane(&mut mesh, [256., 512.], 112., 0.6, green);
     mesh.upload(&gpu);

@@ -1,5 +1,13 @@
 # Source provenance
 
+## Kurenai legacy winding (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/vu/legacy.vsm uses the MAC
+sign of the screen-space cross product and strip parity for ADC in
+TLGS_LOOP, coloredStrip and VCTGS_S_LOOP. The native projection inverts
+screen Y. Reverse the host index order for these culled batches. Checked
+against the Japanese CHARA vertex normals and episode 0 SSP model 10.
+
 ## Kurenai contact expressions (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/character/damage_work.c

@@ -15,6 +15,7 @@ pub struct Evaluation {
     pub stealth_kills: u16,
     pub combat_kills: u16,
     pub unjust_kills: u16,
+    pub stage_clear_ticks: u32,
 }
 
 #[derive(Default)]
@@ -44,6 +45,8 @@ pub struct Mission {
     pub episode: i16,
     pub difficulty: i16,
     pub boss_status: [i8; 11],
+    pub cutscene_unlock: [i8; 64],
+    pub stage_ticks: u32,
     pub mode: GameMode,
     pub items: crate::items::Manager,
     pub particles: crate::particles::Effects,
@@ -103,6 +106,8 @@ impl Mission {
             episode,
             difficulty,
             boss_status: [-1; 11],
+            cutscene_unlock: [-1; 64],
+            stage_ticks: 0,
             mode: GameMode::Story,
             items: crate::items::Manager::default(),
             particles: Default::default(),

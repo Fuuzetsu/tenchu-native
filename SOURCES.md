@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai story scene playback (2026-12-29)
+
+Ported the Japanese system track, skip and chaining decisions, camera,
+captions, lighting and screen state, curtain motion, resume and judgment
+from tenchu-kurenai-decomp 8ba3a03 src/cutscene/{initialize_playback,
+playback,system_commands,camera_playback,camera_frame,lighting,curtain,
+read_stage_sound,final_setup}.c. Fade modes use src/graphics/fade_control.c
+and fade_wrappers.c. Stage clear timing follows src/game/{direct,
+starting_settings}.c and src/system/hsync.c with nominal ticks. The PC
+disc test covers the ordinary clock and both skip mechanisms, using
+explicit stage-ready signals at the four reachable wait sites per pass.
+Streaming latency, rendering and actual audio playback are separate.
+
 ## Kurenai cutscene tracks (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/cutscene/{initial_pointer,

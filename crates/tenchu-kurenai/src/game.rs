@@ -34,6 +34,7 @@ pub enum Screen {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Request {
     LoopMusic(u8),
+    StopMusic,
     FadeMusic,
     GameOverMusic,
     ResumeMusic,

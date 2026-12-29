@@ -687,3 +687,7 @@ mod enemy_tests;
 #[cfg(test)]
 #[path = "kurenai/stealth_tests.rs"]
 mod stealth_tests;
+
+#[cfg(test)]
+#[path = "kurenai/cutscene_tests.rs"]
+mod cutscene_tests;

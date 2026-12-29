@@ -1,5 +1,11 @@
 //! Story CUTMAN task at priority 60.
 mod gates;
+mod playback;
+mod screen;
+mod system;
+pub use playback::Playback;
+pub use screen::{Curtain, Layer, Light, Screen};
+pub use system::Caption;
 
 use crate::{Stage, enemy::Roster, game::Request, mission::Mission, player::Player};
 use tenchu_assets::{
@@ -15,10 +21,17 @@ pub enum Phase {
     ReadScene,
     ReadSound,
     Initialize,
+    Playing,
+    Finish,
+    ReadStage,
+    Resume,
+    Final,
+    Destroy,
 }
 
 pub struct Director {
     pub program: Program,
+    pub playback: Playback,
     pub scene: usize,
     pub phase: Phase,
     pub wait_flags: u16,
@@ -50,6 +63,7 @@ impl Director {
         };
         Ok(Self {
             program,
+            playback: Playback::default(),
             scene,
             phase,
             wait_flags: 0,

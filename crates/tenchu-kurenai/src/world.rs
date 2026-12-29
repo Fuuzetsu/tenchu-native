@@ -91,6 +91,9 @@ impl World {
         m.game.requests.clear();
         let paused = m.game.paused;
         if !paused {
+            if *phase == Phase::Running && !m.game.timer_stopped {
+                m.stage_ticks = m.stage_ticks.wrapping_add(1);
+            }
             // EnemyHitTask is created by gameDirectGame after its own priority has passed.
             m.quake.eye = Some(camera.view().eye);
             if *phase != Phase::Player {
@@ -120,6 +123,8 @@ impl World {
                     roster.start(m, timer);
                 }
                 Phase::Objects => {
+                    m.stage_ticks = 0;
+                    m.game.timer_stopped = false;
                     let (map, rack) = placements.take().unwrap();
                     m.items.start_placements(map, &rack)?;
                 }

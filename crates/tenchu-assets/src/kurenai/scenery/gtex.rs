@@ -101,6 +101,11 @@ impl<S: ReadAt> Assets<S> {
                 textures.push(texture);
             }
         }
+        if matches!(episode, 16 | 17) {
+            // CutReadNarTexBin uploads this image directly to page 27.
+            let data = archive.read(0xf5a000, 0x38800)?;
+            textures.push(SceneTexture::decode(&data, -1, 3)?);
+        }
         if episode < 18 {
             let entry = self.disc.find("ARC/JSTR.BIN")?;
             let archive = self.disc.file(&entry);

@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai cutscene narration and black boards (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/cutscene/{startup,
+museum_read,narration_resources}.c loads the ending narration card
+from ARC/GTEX.BIN for episodes 16 and 17. Use its original palette
+with k2tex2GsP3 and page 27. src/cutscene/{initialize_playback,
+system_commands,playback,screen_draw}.c submit the card for status
+0x80 and the solid board before advancing the final cut, then once
+more at release. The portable display list uses a black matte under
+the opaque 512 by 448 image to cover wider viewports. The JP disc
+fixture checks both scene 2 timelines from cut 7 frame 516 through
+cut 8 frame 49 and each board callback. No extracted art is stored.
+
 ## Kurenai All Missions cutscene equipment (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/game/{selection,

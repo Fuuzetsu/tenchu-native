@@ -74,6 +74,19 @@ impl Playback {
 }
 
 impl Director {
+    /// CutPlaySystemTask draws before advancing the cut, then once more
+    /// in its exit callback. The actor cursor retains that earlier index.
+    pub(crate) fn black_board(&self) -> bool {
+        match self.phase {
+            Phase::Playing | Phase::Finish => {
+                self.playback.actors.1 >= 0
+                    && self.playback.actors.0 == Playback::last(self.current())
+            }
+            Phase::ReadStage | Phase::Final => !self.playback.stage_silenced,
+            _ => false,
+        }
+    }
+
     pub fn tick_playback(&mut self, m: &mut Mission, hero: Hero, port: &Port) -> Result<()> {
         let scene = &self.program.scenes[self.scene];
         self.playback.show_captions = false;

@@ -65,6 +65,65 @@ fn kurenai_disc_all_japanese_glyphs_have_texture_cells() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_narration_and_final_cut_boards() {
+    use tenchu_assets::kurenai::hud::HudData;
+
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    for ep in [16, 17] {
+        let hero = Hero::for_episode(ep).unwrap();
+        let mut w = World::load(
+            &assets,
+            hero,
+            0,
+            Mission::new(ep.into(), 1),
+            0,
+            &Rack::from_save([-1; 100]),
+        )
+        .unwrap();
+        let art = assets.messages(ep).unwrap();
+        let textures = assets.scene_textures(ep).unwrap();
+        let texture = HudData::texture(&textures, 27).unwrap();
+        assert_eq!((texture.id, texture.image.size), (95, [512, 448]));
+        let mut frames = Vec::new();
+        let mut boards = Vec::new();
+        w.mission.game.cutscene_status = 1;
+        let director = &mut w.story.as_mut().unwrap().director;
+        director.scene = 2;
+        director.phase = Phase::Initialize;
+        let frames_to_end = director
+            .current()
+            .cuts
+            .iter()
+            .map(|c| c.duration.max(1) as usize)
+            .sum::<usize>();
+        for _ in 0..frames_to_end + 3 {
+            let d = &mut w.story.as_mut().unwrap().director;
+            d.tick_playback(&mut w.mission, hero, &Port::default())
+                .unwrap();
+            let phase = d.phase;
+            let time = (d.playback.cut, d.playback.frame);
+            let batch = messages::prompts(&w, &art);
+            if let Some(plate) = batch.iter().find(|q| q.page == 27) {
+                assert_eq!(plate.xy[3], [512., 224.]);
+                assert_eq!(plate.uv[3], [512., 448.]);
+                assert_eq!(plate.blend, Blend::Alpha);
+                frames.push(time);
+            } else if batch.iter().any(|q| q.page == SOLID) {
+                boards.push(phase);
+            }
+            if phase == Phase::Resume {
+                break;
+            }
+        }
+        assert_eq!(frames.len(), 134);
+        assert_eq!((frames[0], frames[133]), ((7, 516), (8, 49)));
+        assert_eq!(boards, [Phase::Playing, Phase::Finish, Phase::ReadStage]);
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_subtitles_follow_the_system_track() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();

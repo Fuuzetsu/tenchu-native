@@ -99,6 +99,32 @@ pub fn prompts_for(world: &World, data: &Messages, index: usize) -> Vec<Quad> {
     let mut out = Vec::new();
     let m = &world.mission;
     let g = &m.game;
+    if let Some(story) = &world.story {
+        let d = &story.director;
+        let narration = matches!(m.episode, 16 | 17)
+            && g.cutscene_status & 0x80 != 0
+            && matches!(d.phase, Phase::Playing | Phase::Finish);
+        let screen = [0., 0., 512., 224.];
+        if d.black_board() || narration {
+            // Keep the opaque narration image centered over black on wide views.
+            out.push(Quad::rect(
+                SOLID,
+                screen,
+                [0.; 4],
+                [0, 0, 0, 255],
+                Blend::Opaque,
+            ));
+        }
+        if narration {
+            out.push(Quad::rect(
+                27,
+                screen,
+                [0., 0., 512., 448.],
+                WHITE,
+                Blend::Alpha,
+            ));
+        }
+    }
     let stealth = match index {
         0 => Some(&m.stealth),
         1 => world.partner.as_deref().map(|p| &p.stealth),

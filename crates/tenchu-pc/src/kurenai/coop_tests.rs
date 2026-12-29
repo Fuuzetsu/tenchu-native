@@ -1538,6 +1538,7 @@ fn kurenai_disc_coop_clash_interruption() {
     use tenchu_kurenai::{
         input::{Pulse, SQUARE},
         mission::HitEvent,
+        world::ActorEdit,
     };
     for (owner, impact) in [(0, 24), (1, 22)] {
         let striker = 1 - owner;
@@ -1597,6 +1598,19 @@ fn kurenai_disc_coop_clash_interruption() {
                 assert_eq!(attacker.actor.status & 0x20, 0);
             }
         }
+        // After the partner's hit, the guard can leave while the original
+        // attacker still has to finish motion 39.
+        let heroes = [&w.player, &w.partner.as_ref().unwrap().player];
+        let actor = &heroes[owner].actor;
+        assert_eq!((actor.action, actor.step, actor.motion), (0x4a, 6, 39));
+        w.edit_actor(id, ActorEdit::Remove).unwrap();
+        for _ in 0..120 {
+            w.tick_coop([&Port::default(); 2], [Control::default(); 2], &mut || 0)
+                .unwrap();
+        }
+        assert!(w.roster.get(id - 0x100).is_none());
+        let heroes = [&w.player, &w.partner.as_ref().unwrap().player];
+        assert_eq!(heroes[owner].actor.action, 1);
     }
 }
 

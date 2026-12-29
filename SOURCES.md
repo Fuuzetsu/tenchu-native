@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai clash recovery (2026-12-30)
+
+The supplied 8ba3a030 `src/character/enemy_clash_player.c` reads the
+opponent through the press tally in step 3. Steps 4–6 use the player's
+motion and inputs. In `enemy_clash_enemy.c` the opponent's position
+is used at entry and its action flags when the contest is unresolved.
+A third-party hit can end the clash with either hero in motion 39.
+Once the two actors have separated, retiring the struck guard must
+leave that motion free to finish. SLPS-25384 tests cover both controller
+orders through step 6 and the return to neutral.
+
 ## Kurenai optional weather audio (2026-12-30)
 
 Checked tenchu-kurenai-decomp 8ba3a03 src/sound/game_volume.c,

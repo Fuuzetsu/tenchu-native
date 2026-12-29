@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- After a co-op clash ends, Kurenai can finish the recovery animation
+  even if F1 removes the opponent before the hero returns to neutral.
+
 - Kurenai’s optional weather adds rain, wind and delayed thunder with
   independent volume controls. Shelter quiets the loops, and F8 switches
   back to the original sound mix.

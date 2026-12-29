@@ -118,6 +118,9 @@ impl Player {
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
+        if self.actor.step >= 4 {
+            return self.clash_recovery(data, m);
+        }
         let id = self
             .actor
             .damage
@@ -188,8 +191,11 @@ impl Player {
             self.clash_ending(data, won, true)?;
             m.actor_response(id, ActorResponse::ClashOutcome(if won { 3 } else { 2 }));
             self.actor.end_pair(m, false);
-            return Ok(());
         }
+        Ok(())
+    }
+
+    fn clash_recovery(&mut self, data: &Resources, m: &mut Mission) -> Result<()> {
         self.camera_action = 0;
         if self.actor.step == 4 && self.model.index >= 16 {
             m.hit_events.push(self.actor.sound_event(38));
@@ -215,16 +221,14 @@ impl Player {
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
-        let source = *m
-            .combat
-            .partner(
-                self.actor
-                    .damage
-                    .source
-                    .ok_or("Missing Kurenai clash source")?,
-            )
-            .ok_or("Missing Kurenai clash source state")?;
+        let opponent = self.actor.damage.source;
+        let source = || {
+            m.combat
+                .partner(opponent.ok_or("Missing Kurenai clash source")?)
+                .ok_or("Missing Kurenai clash source state")
+        };
         if self.actor.step == 0 {
+            let source = source()?;
             self.actor.think(13);
             self.camera_action = 0;
             self.actor.action_flags = CLASH;
@@ -259,7 +263,7 @@ impl Player {
                 n @ (2 | 3) => return self.clash_ending(data, n == 2, false),
                 _ => (),
             }
-            if source.action_flags & CLASH == 0 {
+            if source()?.action_flags & CLASH == 0 {
                 self.clash_ending(data, false, false)?;
             }
             return Ok(());

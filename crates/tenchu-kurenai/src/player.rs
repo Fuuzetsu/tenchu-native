@@ -703,7 +703,7 @@ impl Player {
         }
         if !substituting {
             self.falling_into_abyss(data, mission, timer);
-            self.resolve_movement(data, stage, control)?;
+            self.resolve_movement(data, stage, control, mission)?;
         }
         self.model.set_position(self.actor.position);
         if !crawling && !substituting && self.actor.action_flags2 & 0x100000000000 == 0 {
@@ -813,6 +813,7 @@ impl Player {
                 crate::combat::Pose {
                     height: self.actor.height,
                     body_bottom: data.character(&self.actor).bottom,
+                    world_bounds: self.model.world_bounds,
                     translation: self.model.translation,
                     bones: std::array::from_fn(|i| self.model.bone(i)),
                 },
@@ -825,6 +826,7 @@ impl Player {
         data: &Resources,
         stage: &Stage,
         control: Control,
+        mission: &mut crate::mission::Mission,
     ) -> Result<()> {
         if self.actor.action_flags2 & 0x10000000 != 0 {
             self.actor.action_flags |= 1;
@@ -833,7 +835,10 @@ impl Player {
             if self.actor.action_flags & 0x80000044 == 4 {
                 self.actor.ceiling_height = self.model.world_bounds[0].y;
             }
-            self.actor.move_to_floor(stage, Some(&mut self.model));
+            self.actor.move_to_floor(
+                stage,
+                Some((&mut self.model, mission, &mut self.camera_action)),
+            );
             if self.actor.action_flags & 0x80000044 == 4 {
                 self.air_floor(data, stage, control)?;
             } else if self.actor.action_flags & 0x44 == 0x44 {

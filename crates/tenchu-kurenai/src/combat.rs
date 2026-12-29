@@ -15,6 +15,7 @@ pub mod weapon;
 pub struct Pose {
     pub height: f32,
     pub body_bottom: f32,
+    pub world_bounds: [Vec3; 2],
     pub translation: Vec3,
     pub bones: [glam::Mat4; BONES],
 }
@@ -54,6 +55,7 @@ pub struct Opponent {
     pub definition: u16,
     pub motion: i32,
     pub action: i32,
+    pub offset_action: i32,
     pub model_resource: u16,
     pub item_flags: u32,
     pub position: Vec3,

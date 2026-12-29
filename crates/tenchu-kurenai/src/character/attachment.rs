@@ -276,20 +276,22 @@ impl Wall<'_> {
             flags: Some(flags),
         })
     }
+}
 
-    fn steep_ahead(&self, mut p: Vec3, direction: Vec3, range: f32) -> bool {
-        let size = self.ground.grid_size();
+impl Ground<'_> {
+    pub(super) fn steep_ahead(&self, mut p: Vec3, direction: Vec3, range: f32) -> Option<Vec3> {
+        let size = self.grid_size();
         let step = direction * size;
         for _ in 0..=(range / size) as i32 {
-            if let Some(quad) = self.ground.quad(p) {
+            if let Some(quad) = self.quad(p) {
                 let (lo, hi) = quad.extents();
                 if p.y >= lo && lo - hi < -(size * 1.72).max(60.0) {
-                    return true;
+                    return Some(p - step);
                 }
             }
             p += step;
         }
-        false
+        None
     }
 }
 
@@ -315,7 +317,11 @@ impl Character {
         let ahead = wall.probe(low, direction, distance + 40.0);
         if let Some(hit) = &ahead
             && hit.travel < distance + 5.0
-            && (hit.flags.is_some() || wall.steep_ahead(low, direction, distance + 5.0))
+            && (hit.flags.is_some()
+                || wall
+                    .ground
+                    .steep_ahead(low, direction, distance + 5.0)
+                    .is_some())
         {
             return self.stop_slide(false);
         }

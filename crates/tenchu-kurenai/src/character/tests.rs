@@ -78,20 +78,24 @@ fn floor_step_limit_changes_at_ten_and_fall_begins_past_sixty() {
     assert_eq!(c.action, 3);
 }
 
-#[test]
-fn opposing_wall_contact_averages_motion_and_keeps_line_and_near_normals() {
-    let (mut c, mut stage) = standing([0.0; 4]);
-    let mut group = wall(-204.0);
+fn add_wall(stage: &mut Stage, z: f32) {
+    let mut group = wall(z);
     group.faces.truncate(1);
     let face = &mut group.faces[0];
     for p in &mut face.vertices {
         p[0] += 110.0;
         p[1] -= 60.0;
     }
-    face.sphere.center = [110.0, -60.0, -204.0];
-    group.minimum = [10.0, -160.0, -204.0];
-    group.maximum = [210.0, 40.0, -204.0];
+    face.sphere.center = [110.0, -60.0, z];
+    group.minimum = [10.0, -160.0, z];
+    group.maximum = [210.0, 40.0, z];
     stage.groups.push(group);
+}
+
+#[test]
+fn opposing_wall_contact_averages_motion_and_keeps_line_and_near_normals() {
+    let (mut c, mut stage) = standing([0.0; 4]);
+    add_wall(&mut stage, -204.);
     c.movement = Vec3::Z * 4.0;
     c.move_on_ground(&stage);
     assert_eq!(c.movement.z, -1.5);
@@ -237,4 +241,60 @@ fn material_noise_excludes_stealth_disguises_and_jump_motions() {
     c.motion = 0;
     c.action_flags = 2;
     assert_eq!(c.noise(&stage), 0);
+}
+
+#[test]
+fn pair_wall_push_and_obstruction_use_different_origins() {
+    use crate::{
+        combat::{Opponent, Pose},
+        mission::{ActorResponse, HitEvent, Mission},
+    };
+    for (wall, height, z, camera, response) in [
+        (-180., 60., -231., 7, ActorResponse::Shift(-Vec3::Z * 25.)),
+        (
+            -204.,
+            0.,
+            -210.,
+            0,
+            ActorResponse::Unpair { reset_camera: true },
+        ),
+        (
+            -180.,
+            60.1,
+            -210.,
+            7,
+            ActorResponse::Unpair {
+                reset_camera: false,
+            },
+        ),
+    ] {
+        let (mut c, mut stage) = standing([0.; 4]);
+        add_wall(&mut stage, wall);
+        c.movement = Vec3::Z * 4.;
+        c.offset_partner = Some(101);
+        c.offset_action = c.action;
+        c.action_flags2 = 0x2000;
+        let mut m = Mission::new(0, 1);
+        m.combat.targets.push(Opponent {
+            id: 101,
+            stage_position: c.stage_position + Vec3::Z * 40.,
+            ..Default::default()
+        });
+        m.combat.poses.insert(
+            101,
+            Pose {
+                translation: Vec3::Y * height,
+                world_bounds: [-Vec3::X * 10., Vec3::X * 10.],
+                ..Default::default()
+            },
+        );
+        let mut mode = 7;
+        let moved = c.paired_move(&stage, &Ground::new(&stage), Vec3::ZERO, &mut m, &mut mode);
+        assert_eq!(
+            (moved, c.action_flags2 & 0x2000 == 0),
+            (height <= 60., height <= 60.)
+        );
+        assert_eq!((c.stage_position.z, mode), (z, camera));
+        assert_eq!(m.hit_events, [HitEvent::Actor(101, response)]);
+    }
 }

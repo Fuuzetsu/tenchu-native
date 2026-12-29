@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai paired movement (2026-12-29)
+
+Reference tenchu-kurenai-decomp 8ba3a03, src/character/movement_main.c,
+movement_offset.c, movement_pair_collision.c, offset_partner.c,
+ground_direct_check.c, ground_round.c and effect_lifetime.c. Rust reuses
+the terrain and BOH probes and sends the second actor its translation or
+release before the next task. The two sweeps use different origins and
+different thresholds. The first direct-face correction depends on actor
+separation. Near faces depend on the swept radius.
+
 ## Kurenai stealth entry and event (2026-12-29)
 
 Adapted tenchu-kurenai-decomp 8ba3a03 src/character/player_stealth_{check,

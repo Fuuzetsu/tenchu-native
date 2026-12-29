@@ -173,13 +173,23 @@ impl Character {
     pub(crate) fn move_to_floor(
         &mut self,
         stage: &Stage,
-        model: Option<&mut crate::motion::Model>,
+        actor: Option<(
+            &mut crate::motion::Model,
+            &mut crate::mission::Mission,
+            &mut u8,
+        )>,
     ) {
         self.action_flags &= !1;
         self.action_flags2 &= !0x21e000000000;
         self.stage_position = self.position + self.body_offset;
         let ground = Ground::new(stage);
-        self.normal_move(stage, &ground, model);
+        if let Some((model, m, camera)) = actor {
+            if !self.paired_move(stage, &ground, model.translation, m, camera) {
+                self.normal_move(stage, &ground, Some(model));
+            }
+        } else {
+            self.normal_move(stage, &ground, None);
+        }
         if self.action_flags & 0x80000004 == 0 {
             self.floor_on_ground(&stage.groups, &ground);
         }

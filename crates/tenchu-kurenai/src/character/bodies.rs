@@ -71,6 +71,7 @@ impl Character {
         object.definition = self.definition;
         object.motion = self.motion;
         object.action = self.action;
+        object.offset_action = self.offset_action;
         object.model_resource = self.model_resource;
         object.position = self.position;
         object.stage_position = self.stage_position;

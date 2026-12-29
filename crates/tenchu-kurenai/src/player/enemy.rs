@@ -14,6 +14,9 @@ use tenchu_assets::Result;
 
 impl Actor {
     fn react_to(&mut self, m: &mut Mission, response: crate::mission::ActorResponse) {
+        if let crate::mission::ActorResponse::Unpair { reset_camera: true } = response {
+            self.camera_action = 0;
+        }
         if let crate::mission::ActorResponse::Assassinate { motion, .. } = response {
             for (channel, animation) in [(1, 2), (0, 0)] {
                 self.events
@@ -228,7 +231,10 @@ impl Enemy {
         }
         a.falling_into_abyss(data, m, timer);
         if movement || a.actor.action_flags2 & 0x10000000 != 0 {
-            a.resolve_movement(data, stage, control)?;
+            let start = m.hit_events.len();
+            a.resolve_movement(data, stage, control, m)?;
+            m.respond_to(player, start);
+            roster.apply_responses(m, start);
         }
         a.model.set_position(a.actor.position);
         a.weapons.finish_action(&mut a.actor, &mut a.model);

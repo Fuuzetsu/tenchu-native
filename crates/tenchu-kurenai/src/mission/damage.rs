@@ -29,6 +29,10 @@ pub enum ItemResponse {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ActorResponse {
+    Shift(Vec3),
+    Unpair {
+        reset_camera: bool,
+    },
     DisguiseEnd,
     HoldDamage(f32),
     TechniqueTarget,
@@ -265,6 +269,15 @@ impl Mission {
     ) {
         use ActorResponse::*;
         match response {
+            Shift(step) => {
+                c.position += step;
+                c.stage_position += step;
+                model.translation += step;
+                if let Some(pose) = self.combat.poses.get_mut(&c.id) {
+                    pose.translation = model.translation;
+                }
+            }
+            Unpair { .. } => c.offset_partner = None,
             Assassinate {
                 source,
                 definition,

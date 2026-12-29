@@ -211,12 +211,14 @@ impl Player {
     pub(super) fn drop_ledge(
         &mut self,
         data: &Resources,
+        stage: &crate::Stage,
         mission: &mut crate::mission::Mission,
+        timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         if self.actor.step == 0 {
             self.actor.action_flags &= !0x40;
         }
-        self.fall(data, mission)?;
+        self.fall(data, stage, mission, timer)?;
         self.actor.action_flags2 |= 0x10;
         Ok(())
     }

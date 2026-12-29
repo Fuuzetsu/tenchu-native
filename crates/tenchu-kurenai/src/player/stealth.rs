@@ -42,6 +42,17 @@ impl Player {
         }
     }
 
+    pub(super) fn stealth_or_down(
+        &mut self,
+        data: &Resources,
+        stage: &Stage,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> bool {
+        self.actor.control_type == 0
+            && (self.start_stealth(data, stage, m, timer) || self.down_attack(&m.combat))
+    }
+
     pub fn start_stealth(
         &mut self,
         data: &Resources,

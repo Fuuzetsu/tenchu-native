@@ -664,26 +664,26 @@ impl Player {
             0x5b | 0x5c => self.swim(data, control, mission)?,
             0x5d => self.swim_damage(data, mission, control.cutscene_status, timer)?,
             0 => self.guard(data, stage, control)?,
-            1 => self.neutral(data, stage, control, combat)?,
-            2 => self.lock_run(data, stage, control, combat)?,
-            3 => self.run(data, stage, control, combat)?,
-            8 => self.squat_idle(data, control, combat)?,
-            9 => self.squat_move(data, stage, control, combat)?,
+            1 => self.neutral(data, stage, control, mission, timer)?,
+            2 => self.lock_run(data, stage, control, mission, timer)?,
+            3 => self.run(data, stage, control, mission, timer)?,
+            8 => self.squat_idle(data, stage, control, mission, timer)?,
+            9 => self.squat_move(data, stage, control, mission, timer)?,
             10 | 12 => self.crawl(data, stage, control)?,
-            0xb => self.step(data, control, combat)?,
-            0xf..=0x12 => self.roll(data, stage, control)?,
+            0xb => self.step(data, stage, control, mission, timer)?,
+            0xf..=0x12 => self.roll(data, stage, control, mission, timer)?,
             0x3e => self.squat_turn(data)?,
-            0x13..=0x17 | 0x3a | 0x5f | 0x60 => self.jump(data, mission, timer)?,
-            0x18 => self.triangle_jump(data, stage)?,
-            0x19 => self.fall(data, mission)?,
+            0x13..=0x17 | 0x3a | 0x5f | 0x60 => self.jump(data, stage, mission, timer)?,
+            0x18 => self.triangle_jump(data, stage, mission, timer)?,
+            0x19 => self.fall(data, stage, mission, timer)?,
             0x1a => self.hanging(data, stage)?,
-            0x1b => self.drop_ledge(data, mission)?,
+            0x1b => self.drop_ledge(data, stage, mission, timer)?,
             0x1c => self.attached(data, control)?,
             0x46 if self.actor.definition == 0 => self.cord_attack(data, mission)?,
             0x32 => self.jump_attack(data)?,
             0x33..=0x37 => self.melee(data, control, combat)?,
             0x38 => self.conceal(data)?,
-            0x39 => self.hide_run(data, control, combat)?,
+            0x39 => self.hide_run(data, stage, mission, timer)?,
             0x3b => self.search_or_whistle(data)?,
             0x3d if data.definition.hero == Hero::Ayame => self.aerial_attack(data)?,
             0x3d => self.arcana(data, combat)?,
@@ -765,15 +765,19 @@ impl Player {
             0x25 => self.heat(data, mission, timer)?,
             0x27 => self.freeze(data, mission, timer)?,
             0x24 | 0x28 => self.light_damage(data, mission, timer)?,
-            0x26 | 0x2b => self.poison_damage(data, mission, control.cutscene_status, timer)?,
-            0x29 | 0x2c | 0x2d | 0x67 => {
-                self.knockback(data, mission, control.cutscene_status, timer)?
+            0x26 | 0x2b => {
+                self.poison_damage(data, stage, mission, control.cutscene_status, timer)?
             }
-            0x2e => self.crash(data, mission, control.cutscene_status, timer)?,
-            0x2f => self.upper(data, mission, control.cutscene_status, timer)?,
-            0x30 | 0x6b => self.pull_or_upper(data, mission, control.cutscene_status, timer)?,
+            0x29 | 0x2c | 0x2d | 0x67 => {
+                self.knockback(data, stage, mission, control.cutscene_status, timer)?
+            }
+            0x2e => self.crash(data, stage, mission, control.cutscene_status, timer)?,
+            0x2f => self.upper(data, stage, mission, control.cutscene_status, timer)?,
+            0x30 | 0x6b => {
+                self.pull_or_upper(data, stage, mission, control.cutscene_status, timer)?
+            }
             0x47 if self.actor.damage.target_motions == Some(0) => {
-                self.cord_victim(data, mission, timer)?
+                self.cord_victim(data, stage, mission, timer)?
             }
             0x6a => self.top_hold(data, mission, timer)?,
             0x5e => self.drown(data, mission, control.cutscene_status, timer)?,

@@ -191,10 +191,10 @@ impl Enemy {
             5..=7 => self.patrol_action(data, stage, player, m, timer)?,
             8 if a.actor.definition == 6 => a.bs04_crouch(data)?,
             0xb..=0xe => self.battle_step(roster, data, player)?,
-            0x13..=0x17 => a.jump(data, m, timer)?,
-            0x19 => a.fall(data, m)?,
+            0x13..=0x17 => a.jump(data, stage, m, timer)?,
+            0x19 => a.fall(data, stage, m, timer)?,
             0x1a => a.hanging(data, stage)?,
-            0x1b => a.drop_ledge(data, m)?,
+            0x1b => a.drop_ledge(data, stage, m, timer)?,
             0x33 if !data.character(&a.actor).enemy_chains[0].is_empty() => {
                 a.combo(data, control, &m.combat)?
             }
@@ -206,10 +206,12 @@ impl Enemy {
                 a.fixed_attack(data, 0x5e, 0, 10)?
             }
             0x32 if a.actor.definition != 6 => a.jump_attack(data)?,
-            0x35 if a.actor.definition == 6 => a.jump(data, m, timer)?,
-            0x37 if matches!(a.actor.definition, 8 | 22..=27) => a.jump(data, m, timer)?,
-            0x39 if matches!(a.actor.definition, 11 | 13 | 14) => a.jump(data, m, timer)?,
-            0x38 if matches!(a.actor.definition, 23 | 26) => a.roll(data, stage, control)?,
+            0x35 if a.actor.definition == 6 => a.jump(data, stage, m, timer)?,
+            0x37 if matches!(a.actor.definition, 8 | 22..=27) => a.jump(data, stage, m, timer)?,
+            0x39 if matches!(a.actor.definition, 11 | 13 | 14) => a.jump(data, stage, m, timer)?,
+            0x38 if matches!(a.actor.definition, 23 | 26) => {
+                a.roll(data, stage, control, m, timer)?
+            }
             0x33 | 0x34 if matches!(a.actor.definition, 16 | 20 | 37) => {
                 self.ranged(roster, data, player, m, timer)?
             }

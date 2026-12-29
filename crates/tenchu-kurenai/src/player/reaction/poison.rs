@@ -88,6 +88,7 @@ impl Player {
     pub(in crate::player) fn poison_damage(
         &mut self,
         data: &Resources,
+        stage: &crate::Stage,
         m: &mut Mission,
         cutscene: u32,
         timer: &mut impl FnMut() -> u16,
@@ -119,7 +120,7 @@ impl Player {
             (true, 3) if matches!(self.fixed_fall(), FallEnd::Ground) => {
                 self.end_poison_motion(data, true)?
             }
-            (false, 2) | (true, 4) => self.land_launch(data, m, cutscene, timer)?,
+            (false, 2) | (true, 4) => self.land_launch(data, stage, m, cutscene, timer)?,
             (false, 5..=7) => self.water_stagger(data, m, cutscene, timer, true)?,
             _ => (),
         }

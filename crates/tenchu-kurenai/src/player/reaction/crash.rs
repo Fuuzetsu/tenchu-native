@@ -127,6 +127,7 @@ impl Player {
     pub(in crate::player) fn crash(
         &mut self,
         data: &Resources,
+        stage: &crate::Stage,
         m: &mut Mission,
         cutscene: u32,
         timer: &mut impl FnMut() -> u16,
@@ -155,7 +156,7 @@ impl Player {
             }
             4 | 5 => {
                 self.actor.step = 5;
-                self.stand_up(data, m, cutscene, timer)?;
+                self.stand_up(data, stage, m, cutscene, timer)?;
             }
             10 | 11 => self.wall_impact(data)?,
             12 | 13 => {

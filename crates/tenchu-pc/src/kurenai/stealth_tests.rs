@@ -493,3 +493,85 @@ fn kurenai_disc_stealth_double() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_stealth_controls() {
+    use tenchu_kurenai::input::{Pad, Port, R1, SQUARE};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    for (action, enabled, alert, expected) in [
+        (1, true, false, 0x4d),
+        (1, false, false, 0x33),
+        (1, true, true, 0x33),
+        (8, true, false, 0x4d),
+        (8, false, false, 0x36),
+        (0x19, true, false, 0x53),
+        (0x19, true, true, 0x32),
+    ] {
+        let (data, mut p, mut m, mut roster) =
+            fixture(&assets, &stage, Hero::Rin, &[-Vec3::Z * 140.]);
+        p.actor.change_action(action);
+        m.stealth.enabled = enabled;
+        if alert {
+            m.master.precaution = 17;
+        }
+        let mut port = Port::default();
+        if action == 0x19 {
+            p.actor.position.y -= 150.;
+            p.actor.stage_position = p.actor.position;
+            p.model.set_position(p.actor.position);
+            p.tick(&data, &stage, &port, Default::default(), &mut m, &mut || 0)
+                .unwrap();
+        }
+        port.update(Pad {
+            buttons: SQUARE | if action == 8 { R1 } else { 0 },
+            ..Default::default()
+        });
+        p.tick(&data, &stage, &port, Default::default(), &mut m, &mut || 0)
+            .unwrap();
+        roster.apply_responses(&data, &mut m, 0).unwrap();
+        assert_eq!(p.actor.action, expected, "{action} {enabled} {alert}");
+        if !enabled || alert {
+            assert!(m.stealth.event.is_none());
+            assert!(roster.get(0).unwrap().unit.actor.life > 0.);
+            continue;
+        }
+        assert_eq!(m.score.extra_stealth, 10);
+        assert_eq!(p.actor.step, 0);
+        roster
+            .tick_enemy(0, &data, &stage, &mut p, &mut m, &mut || 0)
+            .unwrap();
+        assert_eq!(roster.get(0).unwrap().unit.actor.step, 1);
+        let mut finished = false;
+        for _ in 0..450 {
+            port.update(Pad::default());
+            m.hit_events.clear();
+            m.combat.contacts(0);
+            roster.tick_stealth_event(&data, &p, &mut m, false).unwrap();
+            p.tick(&data, &stage, &port, Default::default(), &mut m, &mut || 0)
+                .unwrap();
+            roster.apply_responses(&data, &mut m, 0).unwrap();
+            roster
+                .tick_enemy(0, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            if m.stealth.event.is_none()
+                && p.actor.action == 1
+                && roster.get(0).unwrap().unit.actor.action == 0x21
+            {
+                finished = true;
+                break;
+            }
+        }
+        assert!(finished);
+        assert_eq!(
+            (
+                m.evaluation.stealth_kills,
+                m.score.extra_stealth,
+                m.game.shift_locks
+            ),
+            (1, 10, 0)
+        );
+    }
+}

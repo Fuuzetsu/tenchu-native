@@ -91,18 +91,24 @@ impl Player {
         Ok(())
     }
 
-    fn recovery_roll(&mut self, data: &Resources, m: &Mission) -> Result<()> {
+    fn recovery_roll(
+        &mut self,
+        data: &Resources,
+        stage: &crate::Stage,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
         self.actor.action_flags2 |= 0x800008;
         if self.model.index > 15 {
             self.actor.flags &= !0x40;
         }
         if self.model.index >= 32 {
             if self.actor.action_flags & 4 != 0 {
-                if self.check_jump_attack(data) {
+                if self.check_jump_attack(data, stage, m, timer) {
                     return Ok(());
                 }
             } else if self.input.buttons.buffered & SQUARE != 0 {
-                if !self.down_attack(&m.combat, self.actor.control_type) {
+                if !self.stealth_or_down(data, stage, m, timer) {
                     self.actor.action_flags &= !2;
                     self.actor.change_action(54);
                 }
@@ -191,6 +197,7 @@ impl Player {
     pub(super) fn stand_up(
         &mut self,
         data: &Resources,
+        stage: &crate::Stage,
         m: &mut Mission,
         cutscene: u32,
         timer: &mut impl FnMut() -> u16,
@@ -221,7 +228,7 @@ impl Player {
                 }
             }
             3 | 4 => self.finish_stand(data, m, cutscene)?,
-            10 => self.recovery_roll(data, m)?,
+            10 => self.recovery_roll(data, stage, m, timer)?,
             _ => (),
         }
         Ok(())

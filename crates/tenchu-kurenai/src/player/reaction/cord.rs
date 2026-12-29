@@ -132,6 +132,7 @@ impl Player {
     pub(in crate::player) fn cord_victim(
         &mut self,
         data: &Resources,
+        stage: &crate::Stage,
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
@@ -201,7 +202,7 @@ impl Player {
                     self.actor.time = 0;
                     self.actor.step = 6;
                 }
-                self.stand_up(data, m, cut, timer)?;
+                self.stand_up(data, stage, m, cut, timer)?;
             }
             10 if matches!(self.fixed_fall(), FallEnd::Ground) => {
                 self.end_fixed_fall();

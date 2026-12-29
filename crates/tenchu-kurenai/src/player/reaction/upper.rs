@@ -163,6 +163,7 @@ impl Player {
     pub(in crate::player) fn upper(
         &mut self,
         data: &Resources,
+        stage: &crate::Stage,
         m: &mut Mission,
         cutscene: u32,
         timer: &mut impl FnMut() -> u16,
@@ -197,7 +198,7 @@ impl Player {
             self.knockdown.delay = if self.actor.control_type == 0 { 30 } else { 60 };
             self.knockdown.step = landing + 2;
         }
-        self.stand_up(data, m, cutscene, timer)
+        self.stand_up(data, stage, m, cutscene, timer)
     }
 }
 
@@ -303,6 +304,7 @@ impl Player {
     pub(in crate::player) fn pull_or_upper(
         &mut self,
         data: &Resources,
+        stage: &crate::Stage,
         m: &mut Mission,
         cutscene: u32,
         timer: &mut impl FnMut() -> u16,
@@ -339,7 +341,7 @@ impl Player {
                 self.knockdown.step = 4;
                 self.actor.time = 0;
             }
-            self.stand_up(data, m, cutscene, timer)?;
+            self.stand_up(data, stage, m, cutscene, timer)?;
         }
         if !pull {
             self.actor.action_flags2 &= !0x800000;

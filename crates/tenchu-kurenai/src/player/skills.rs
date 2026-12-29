@@ -192,8 +192,9 @@ impl Player {
     pub(super) fn hide_run(
         &mut self,
         data: &Resources,
-        control: super::Control,
-        combat: &crate::combat::Combat,
+        stage: &crate::Stage,
+        m: &mut crate::mission::Mission,
+        timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         const LIMIT: f32 = 0.034906585;
         let down = self.input.buttons.buffered;
@@ -218,7 +219,7 @@ impl Player {
             }
             1 => {
                 if down & SQUARE != 0 {
-                    if self.down_attack(combat, control.port) {
+                    if self.stealth_or_down(data, stage, m, timer) {
                         return Ok(());
                     }
                     self.actor.action_flags &= !2;
@@ -246,7 +247,7 @@ impl Player {
                         self.actor.change_action(if turn < 0.0 { 17 } else { 18 });
                     }
                 } else if down & SQUARE != 0 {
-                    if self.down_attack(combat, control.port) {
+                    if self.stealth_or_down(data, stage, m, timer) {
                         return Ok(());
                     }
                     self.actor.change_action(51);

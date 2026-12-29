@@ -157,6 +157,7 @@ impl Player {
     pub(super) fn land_launch(
         &mut self,
         data: &Resources,
+        stage: &crate::Stage,
         m: &mut Mission,
         cutscene: u32,
         timer: &mut impl FnMut() -> u16,
@@ -214,19 +215,20 @@ impl Player {
             self.actor.time = 0;
             self.knockdown.step += 1;
         }
-        self.stand_up(data, m, cutscene, timer)
+        self.stand_up(data, stage, m, cutscene, timer)
     }
 
     pub(in crate::player) fn knockback(
         &mut self,
         data: &Resources,
+        stage: &crate::Stage,
         m: &mut Mission,
         cutscene: u32,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         if self.actor.action == 0x29 {
             if self.actor.step != 0 {
-                return self.stand_up(data, m, cutscene, timer);
+                return self.stand_up(data, stage, m, cutscene, timer);
             }
             self.actor.think(10);
             m.injured(&mut self.actor);
@@ -253,7 +255,7 @@ impl Player {
                 self.actor.step += 1;
             }
         } else {
-            self.land_launch(data, m, cutscene, timer)?;
+            self.land_launch(data, stage, m, cutscene, timer)?;
         }
         Ok(())
     }

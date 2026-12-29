@@ -137,11 +137,23 @@ impl Player {
         Ok(true)
     }
 
-    pub(super) fn check_jump_attack(&mut self, data: &Resources) -> bool {
-        if self.actor.action_flags2 & 0x40 != 0
-            && data.character(&self.actor).actions[0x32]
-            && (matches!(self.move_mode, 10..=12) || self.input.buttons.held & SQUARE != 0)
+    pub(super) fn check_jump_attack(
+        &mut self,
+        data: &Resources,
+        stage: &Stage,
+        m: &mut crate::mission::Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> bool {
+        if self.actor.action_flags2 & 0x40 == 0 {
+            return false;
+        }
+        // A stealth kill consumes the attack but only the regular jump strike returns true.
+        if !matches!(self.move_mode, 10..=12)
+            && (self.input.buttons.held & SQUARE == 0 || self.start_stealth(data, stage, m, timer))
         {
+            return false;
+        }
+        if data.character(&self.actor).actions[0x32] {
             self.actor.change_action(0x32);
             return true;
         }
@@ -174,6 +186,7 @@ impl Player {
     pub(super) fn jump(
         &mut self,
         data: &Resources,
+        stage: &crate::Stage,
         m: &mut crate::mission::Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
@@ -280,7 +293,7 @@ impl Player {
                 {
                     self.actor.change_action(0x16);
                 }
-                self.check_jump_attack(data);
+                self.check_jump_attack(data, stage, m, timer);
             }
             4 => return self.finish_jump(data),
             _ => (),
@@ -292,7 +305,9 @@ impl Player {
     pub(super) fn fall(
         &mut self,
         data: &Resources,
+        stage: &crate::Stage,
         mission: &mut crate::mission::Mission,
+        timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         match self.actor.step {
             0 => {
@@ -351,7 +366,7 @@ impl Player {
                     return Ok(());
                 }
                 if self.actor.control_type == 0 {
-                    self.check_jump_attack(data);
+                    self.check_jump_attack(data, stage, mission, timer);
                 }
             }
             2 => {
@@ -406,7 +421,13 @@ impl Player {
         self.actor.movement.y += correction;
     }
 
-    pub(super) fn triangle_jump(&mut self, data: &Resources, stage: &Stage) -> Result<()> {
+    pub(super) fn triangle_jump(
+        &mut self,
+        data: &Resources,
+        stage: &Stage,
+        m: &mut crate::mission::Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
         match self.actor.step {
             0 => {
                 self.actor.action_flags2 &= !0x140;
@@ -437,7 +458,7 @@ impl Player {
                     self.model.hold(true);
                     self.actor.step = 3;
                 } else {
-                    self.check_jump_attack(data);
+                    self.check_jump_attack(data, stage, m, timer);
                     self.orbit(data.jumps[5]);
                 }
             }

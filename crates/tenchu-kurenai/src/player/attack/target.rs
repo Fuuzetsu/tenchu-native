@@ -121,8 +121,8 @@ impl Player {
 }
 
 impl Player {
-    pub(in crate::player) fn down_attack(&mut self, combat: &Combat, port: u8) -> bool {
-        if port != 0 || matches!(self.weapons.primary.kind, 19 | 25) {
+    pub(in crate::player) fn down_attack(&mut self, combat: &Combat) -> bool {
+        if matches!(self.weapons.primary.kind, 19 | 25) {
             return false;
         }
         let c = &self.actor;

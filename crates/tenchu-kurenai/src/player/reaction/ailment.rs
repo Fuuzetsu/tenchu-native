@@ -197,7 +197,7 @@ impl Player {
         match (action, self.actor.step) {
             (_, 0) => return self.ailment_start(data, m, timer),
             (0x22 | 0x6c, 10) | (0x23, 4) | (0x2a, 3) => {
-                return self.land_launch(data, m, cutscene, timer);
+                return self.land_launch(data, stage, m, cutscene, timer);
             }
             (0x22, 1) => {
                 if matches!(self.fixed_fall(), FallEnd::Ground) {

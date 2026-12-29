@@ -1,9 +1,9 @@
 mod evasion;
 use super::{Control, Player, Resources, Target};
 use crate::{
-    combat::Combat,
     input::{CIRCLE, CROSS, L1, R1, R2, SQUARE},
     math::wrap,
+    mission::Mission,
 };
 use std::f32::consts::{FRAC_PI_4, PI};
 use tenchu_assets::{Result, kurenai::sequence::Event};
@@ -138,7 +138,8 @@ impl Player {
         data: &Resources,
         stage: &crate::Stage,
         control: Control,
-        combat: &Combat,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         if self.actor.step == 0 {
             self.clear_state();
@@ -229,7 +230,7 @@ impl Player {
             return Ok(());
         }
         if down & SQUARE != 0 {
-            if self.down_attack(combat, control.port) {
+            if self.stealth_or_down(data, stage, m, timer) {
                 return Ok(());
             }
             if held & R2 == 0 && self.input.level > 0 {
@@ -260,7 +261,8 @@ impl Player {
         data: &Resources,
         stage: &crate::Stage,
         control: Control,
-        combat: &Combat,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
         locked: bool,
     ) -> Result<()> {
         let held = self.input.buttons.held;
@@ -269,7 +271,7 @@ impl Player {
             self.actor.change_action(0);
         } else if held & R1 != 0 {
             if down & SQUARE != 0 {
-                if self.down_attack(combat, control.port) {
+                if self.stealth_or_down(data, stage, m, timer) {
                     return Ok(());
                 }
                 self.actor.change_action(0x36);
@@ -279,7 +281,7 @@ impl Player {
         } else if self.try_item(data)? {
             return Ok(());
         } else if down & SQUARE != 0 {
-            if self.down_attack(combat, control.port) {
+            if self.stealth_or_down(data, stage, m, timer) {
                 return Ok(());
             }
             if !locked && held & R2 == 0 && self.input.level > 0 {
@@ -320,7 +322,8 @@ impl Player {
         data: &Resources,
         stage: &crate::Stage,
         control: Control,
-        combat: &Combat,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         if self.actor.step == 0 {
             self.actor.think(0);
@@ -365,7 +368,7 @@ impl Player {
         if moving {
             self.add_movement(self.actor.rotation.y, self.move_speed);
         }
-        self.run_keys(data, stage, control, combat, false)
+        self.run_keys(data, stage, control, m, timer, false)
     }
 
     pub(super) fn lock_run(
@@ -373,7 +376,8 @@ impl Player {
         data: &Resources,
         stage: &crate::Stage,
         control: Control,
-        combat: &Combat,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         if self.input.level == 0 {
             return self.return_neutral(data, 0);
@@ -419,6 +423,6 @@ impl Player {
         {
             self.actor.step = 1;
         }
-        self.run_keys(data, stage, control, combat, true)
+        self.run_keys(data, stage, control, m, timer, true)
     }
 }

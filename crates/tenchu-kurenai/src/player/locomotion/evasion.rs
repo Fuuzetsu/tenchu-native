@@ -1,8 +1,8 @@
 use super::{Control, Player, Resources, Turn};
 use crate::{
-    combat::Combat,
     input::{CROSS, R1, R2, SQUARE},
     math::wrap,
+    mission::Mission,
     player::jump::FallEnd,
 };
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, FRAC_PI_6, PI};
@@ -28,8 +28,10 @@ impl Player {
     pub(in crate::player) fn step(
         &mut self,
         data: &Resources,
+        stage: &crate::Stage,
         control: Control,
-        combat: &Combat,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         if self.actor.step == 0 {
             self.actor.think(0);
@@ -62,13 +64,20 @@ impl Player {
         self.turn_to(control.lock_target, PI / 30.0);
         let down = self.input.buttons.buffered;
         let held = self.input.buttons.held;
+        if self.motion_event < 0
+            && down & SQUARE != 0
+            && self.actor.control_type == 0
+            && self.start_stealth(data, stage, m, timer)
+        {
+            return Ok(());
+        }
         if self.model.index >= 23 {
             self.actor.action_flags2 &= !8;
             if held & R1 != 0 {
                 return self.crouch(data);
             }
             if down & SQUARE != 0 {
-                if self.down_attack(combat, control.port) {
+                if self.stealth_or_down(data, stage, m, timer) {
                     return Ok(());
                 }
                 self.actor.change_action(0x33);
@@ -105,8 +114,10 @@ impl Player {
     pub(in crate::player) fn squat_idle(
         &mut self,
         data: &Resources,
+        stage: &crate::Stage,
         control: Control,
-        combat: &Combat,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         if self.actor.step == 0 {
             self.end_fixed_fall();
@@ -124,7 +135,7 @@ impl Player {
             return Ok(());
         }
         if down & SQUARE != 0 {
-            if self.down_attack(combat, control.port) {
+            if self.stealth_or_down(data, stage, m, timer) {
                 return Ok(());
             }
             self.actor.change_action(0x36);
@@ -152,7 +163,8 @@ impl Player {
         data: &Resources,
         stage: &crate::Stage,
         control: Control,
-        combat: &Combat,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         if self.input.level == 0 {
             return self.crouch(data);
@@ -206,7 +218,7 @@ impl Player {
         } else if self.try_item(data)? {
             return Ok(());
         } else if self.input.buttons.buffered & SQUARE != 0 {
-            if self.down_attack(combat, control.port) {
+            if self.stealth_or_down(data, stage, m, timer) {
                 return Ok(());
             }
             self.actor.action_flags &= !2;
@@ -245,6 +257,8 @@ impl Player {
         data: &Resources,
         stage: &crate::Stage,
         control: Control,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         if self.actor.step == 0 {
             let index = if self.actor.action == 0x38 {
@@ -269,8 +283,16 @@ impl Player {
             self.actor.step = 1;
         } else if !(self.motion_event < 0
             && self.actor.action_flags & 4 != 0
-            && self.check_jump_attack(data))
+            && self.check_jump_attack(data, stage, m, timer))
         {
+            if self.motion_event < 0
+                && self.actor.action_flags & 4 == 0
+                && self.input.buttons.buffered & SQUARE != 0
+                && self.actor.control_type == 0
+                && self.start_stealth(data, stage, m, timer)
+            {
+                return Ok(());
+            }
             match self.fixed_fall() {
                 FallEnd::Ground => {
                     self.end_fixed_fall();

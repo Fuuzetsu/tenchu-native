@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai stealth controls (2026-12-29)
+
+Reference tenchu-kurenai-decomp 8ba3a03, src/character/stealth_checks.c,
+player_{neutral,run_input,squat_move,squat_neutral,step,rolling,jump_attack}.c,
+pl01_hide_run.c and enemy_damage_stand_up.c. Player input now checks the
+ordered stealth targets before a down attack. The airborne check can start a
+kill while returning false to the movement routine. Direct tests use the
+existing pad and character tasks with and without alert and the save option.
+
 ## Kurenai double stealth actions (2026-12-29)
 
 Reference tenchu-kurenai-decomp 8ba3a03, src/character/pl00_stealth.c,

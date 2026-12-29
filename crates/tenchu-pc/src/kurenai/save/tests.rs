@@ -1,5 +1,6 @@
 use super::*;
 use std::fs;
+use tenchu_kurenai::particles::render::{Blend, Primitive, Vertex};
 use tenchu_kurenai::save::{CARD_FILE, CARD_SIZE};
 
 #[test]
@@ -312,6 +313,22 @@ fn kurenai_disc_route_item_survives_results_in_all_six_layouts() {
     }
 }
 
+fn menu_effects(
+    preview: &tenchu_kurenai::menu::Preview,
+    art: &tenchu_assets::kurenai::menu::Art,
+) -> Vec<(usize, Blend, [Vertex; 4])> {
+    let mut effects = Vec::new();
+    preview.effects(art, |page, blend, primitive| {
+        let Primitive::Quad(vertices) = primitive else {
+            panic!()
+        };
+        assert!(page < art.pages.len());
+        assert!(vertices.iter().all(|v| v.position.is_finite()));
+        effects.push((page, blend, vertices));
+    });
+    effects
+}
+
 fn assert_quads(
     r: &tenchu_kurenai::results::Results,
     art: &tenchu_assets::kurenai::menu::Art,
@@ -386,13 +403,14 @@ fn kurenai_disc_kaiden_rewards_use_the_presentation_stream_and_commit_in_order()
             assert_eq!(r.panel.letters.len(), 64);
         }
         if i == 48 {
-            // 64 letters, 15 alpha peaks, four scrolls per tick and
-            // Ayame's attachment from its second visible tick.
-            assert_eq!(calls, 64 * 9 + 15 + 44 * 4 + 41);
+            // Twelve highlight draws precede the letters on frame three.
+            // Eleven of their speeds hit 128 within 46 ticks. The mist
+            // starts on frame five, Ayame's attachment on frame eight.
+            assert_eq!(calls, 49 * 4 + 64 * 9 + 11 + 44 * 4 + 41);
         }
     }
     assert_eq!(r.phase(), Phase::Items);
-    assert_eq!(calls, 857);
+    assert_eq!(calls, 1088);
     let awards = r
         .rewards
         .groups
@@ -401,9 +419,9 @@ fn kurenai_disc_kaiden_rewards_use_the_presentation_stream_and_commit_in_order()
     assert_eq!(
         awards,
         [
-            vec![3, 8, 1, 4],
-            vec![20, 10, 19, 9, 6, 18, 2, 5, 17],
-            vec![61, 52, 59, 51, 50, 53],
+            vec![4, 3, 1, 8],
+            vec![20, 10, 19, 9, 6, 18, 2, 17, 5],
+            vec![53, 52, 50, 59, 62, 61],
             vec![31]
         ]
     );
@@ -490,8 +508,24 @@ fn kurenai_disc_result_panels_and_replay_records() {
         assert_eq!(r.score.rank() as usize, rank);
         let mut port = Port::default();
         let mut art = assets.menu_art(r.screen(0)).unwrap();
-        for _ in 0..800 {
+        for frame in 0..800 {
             r.tick(&mut save, &t, &art, &port, &mut || 7).unwrap();
+            if rank == 0 && matches!(frame, 20 | 220 | 400) {
+                let effects = menu_effects(&r.preview().unwrap(), &art);
+                let lens = effects
+                    .iter()
+                    .filter(|e| e.2[0].position.z == 0xffc00 as f32)
+                    .count();
+                assert_eq!(lens, if frame == 220 { 0 } else { 13 });
+                if frame == 20 {
+                    assert_eq!(effects.len() - lens, 8);
+                    assert!(
+                        effects
+                            .iter()
+                            .all(|e| e.0 == art.page(4) && e.1 == Blend::Add)
+                    );
+                }
+            }
             if r.panel.awaiting_input() {
                 break;
             }
@@ -708,6 +742,7 @@ fn kurenai_disc_first_options_to_story_loadout() {
     let mut flags = 0;
     let mut events = Vec::new();
     let mut maxima = [0; 4];
+    let mut petals = 0;
     let mut resident = None;
     let mut tick = |menu: &mut Menu, buttons| {
         if resident
@@ -739,6 +774,18 @@ fn kurenai_disc_first_options_to_story_loadout() {
                 .all(|q| (q.page == SOLID || q.page < art.pages.len())
                     && q.xy.iter().flatten().all(|v| v.is_finite()))
         );
+        if art.screen == Screen::Options
+            && let Some(preview) = menu.preview()
+        {
+            petals += 1;
+            assert_eq!(preview.behind, 2);
+            let effects = menu_effects(&preview, art);
+            assert_eq!(effects.len(), (1 + petals / 25).min(8));
+            for (page, blend, vertices) in effects {
+                assert_eq!((page, blend), (art.page(28), Blend::Alpha));
+                assert_eq!(vertices[3].uv, [64.; 2]);
+            }
+        }
         let idx = match art.screen {
             Screen::Title => 0,
             Screen::Options => 1,
@@ -753,7 +800,7 @@ fn kurenai_disc_first_options_to_story_loadout() {
         tick(&mut menu, 0);
     }
     tick(&mut menu, CIRCLE);
-    for _ in 0..110 {
+    for _ in 0..310 {
         tick(&mut menu, 0);
     }
     assert_eq!(menu.screen(), Screen::Options);
@@ -803,6 +850,7 @@ fn kurenai_disc_first_options_to_story_loadout() {
     assert_eq!(save.game.movies[1], 0);
     assert!(!save.settings.show_initial_options && !save.settings.show_initial_mission_select);
     assert!(maxima.iter().all(|&n| n > 8), "{maxima:?}");
+    assert!(petals > 200);
 }
 
 #[test]
@@ -825,6 +873,7 @@ fn kurenai_disc_player_switch_and_camera() {
         ..Default::default()
     });
     let mut tick = |menu: &mut Menu, buttons| {
+        let mut draws = 0;
         let mut port = Port::default();
         port.digital.pressed = buttons;
         port.menu_repeat = buttons;
@@ -835,7 +884,10 @@ fn kurenai_disc_player_switch_and_camera() {
             port: &port,
             flags: &mut 0,
             random: &mut rng,
-            timer: &mut || 0,
+            timer: &mut || {
+                draws += 1;
+                32767
+            },
             events: &mut Vec::new(),
         })
         .unwrap();
@@ -844,9 +896,15 @@ fn kurenai_disc_player_switch_and_camera() {
                 .iter()
                 .all(|q| q.page < art.pages.len())
         );
+        draws
     };
-    for _ in 0..42 {
-        tick(&mut menu, 0);
+    for frame in 1..=42 {
+        let draws = tick(&mut menu, 0);
+        match frame {
+            1..=21 => assert_eq!(draws, 4),
+            22 => assert_eq!(draws, 465),
+            _ => (),
+        }
     }
     assert_eq!(menu.selected_player().unwrap().0, Hero::Rin);
     assert_eq!(art.backdrops.len(), 2);
@@ -857,9 +915,33 @@ fn kurenai_disc_player_switch_and_camera() {
     assert_eq!(preview.actors.len(), 1);
     assert_eq!(preview.actors[0].slot, 0);
     assert_eq!(preview.actors[0].lighting.colors[2], [0.5; 3]);
+    let effects = menu_effects(&preview, &art);
+    assert_eq!(effects.len(), 3 + 16 + 8);
+    assert_eq!(effects, menu_effects(&preview, &art));
+    assert_eq!(effects[0].2[0].color, [28, 26, 24, 64]);
+    assert_eq!(effects[0].2[0].uv, [128.5; 2]);
+    assert!(
+        effects[3..19]
+            .iter()
+            .all(|e| e.0 == art.page(5) && e.1 == Blend::Add)
+    );
+    assert_eq!(effects[19].1, Blend::Alpha);
+    assert_eq!(effects[23].1, Blend::Add);
     tick(&mut menu, RIGHT);
-    for _ in 0..120 {
-        tick(&mut menu, 0);
+    for frame in 44..=163 {
+        let draws = tick(&mut menu, 0);
+        if frame == 44 {
+            assert_eq!(draws, 1177);
+        }
+        let shots = menu_effects(&menu.preview().unwrap(), &art);
+        let fresh = shots
+            .iter()
+            .filter(|e| matches!(e.2[0].color, [255, _, _, 0]))
+            .count();
+        assert_eq!(fresh, if matches!(frame, 45 | 64 | 84) { 20 } else { 0 });
+        if frame == 163 {
+            assert!(shots.iter().all(|e| e.2[0].color[0] < 200));
+        }
     }
     assert_eq!(menu.selected_player().unwrap().0, Hero::Ayame);
     let preview = menu.preview().unwrap();

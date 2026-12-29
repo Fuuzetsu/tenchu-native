@@ -2,6 +2,7 @@
 mod backdrop;
 pub use backdrop::{Backdrop, Cast, Illumination};
 mod definitions;
+mod effects;
 mod gallery;
 pub use gallery::{GalleryGraphics, GalleryPage};
 mod items;
@@ -12,6 +13,7 @@ mod round;
 use super::{Assets, player::Hero, ui};
 use crate::{ReadAt, Result, darkness::float, i16_le, pixels::Image, u16_le, u32_le};
 pub use definitions::{Definition, MissionGraphics, OptionGraphics};
+pub use effects::Flare;
 pub use players::PlayerGraphics;
 pub use results::{Label, ResultGraphics};
 pub use round::RoundGraphics;
@@ -57,6 +59,8 @@ pub struct Art {
     pub pages: Vec<Image>,
     pub backdrops: Vec<Backdrop>,
     pub cast: Vec<Cast>,
+    pub effects: Vec<super::effects::Recipe>,
+    pub flares: Vec<Flare>,
     pub players: Option<Box<PlayerGraphics>>,
     pub options: Box<OptionGraphics>,
     pub items: Box<ItemGraphics>,
@@ -140,6 +144,8 @@ impl<S: ReadAt> Assets<S> {
             pages: Vec::new(),
             backdrops: Vec::new(),
             cast: Vec::new(),
+            effects: Vec::new(),
+            flares: Vec::new(),
             players: None,
             options: Box::new(self.option_graphics()?),
             items: Box::new(self.item_graphics()?),
@@ -259,6 +265,7 @@ impl<S: ReadAt> Assets<S> {
             }
             Screen::Abilities { .. } => return Err("Invalid Kurenai ability scene".into()),
         }
+        self.menu_effects(&mut art)?;
         self.menu_models(&mut art)?;
         Ok(art)
     }

@@ -86,6 +86,17 @@ impl Draw<'_> {
     pub(super) fn samples(&mut self, world: &World, kind: u16, parent: Vec3, samples: &[Particle]) {
         let recipe = &world.data.effects[usize::from(kind)];
         let texture = texture(world, kind, recipe);
+        self.batch(kind, parent, samples, recipe, texture);
+    }
+
+    pub(super) fn batch(
+        &mut self,
+        kind: u16,
+        parent: Vec3,
+        samples: &[Particle],
+        recipe: &Recipe,
+        texture: Texture,
+    ) {
         let mut blend = start(recipe.blend);
         let extent = recipe.texture.extent.map(f32::from);
         for (i, p) in samples.iter().enumerate() {

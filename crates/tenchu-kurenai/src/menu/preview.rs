@@ -1,6 +1,10 @@
 //! Menu camera, skin requests and fixed light assignments.
 use super::{Menu, Model, Projection, Random, State};
-use crate::{player::View, skin};
+use crate::{
+    particles::render::{self, Blend, Primitive},
+    player::View,
+    skin,
+};
 use glam::Vec3;
 use std::{f32::consts::PI, sync::Arc};
 use tenchu_assets::kurenai::{
@@ -18,22 +22,32 @@ pub struct PreviewActor<'a> {
     pub lighting: ModelLighting,
 }
 
-/// Submit quads[..behind], then Art::backdrops in order, then the actors
-/// and finally quads[behind..]. Translate follow_eye batches by projection.eye.
+/// Submit quads[..behind], then Art::backdrops in order, actors, the light
+/// sprite, effects and finally quads[behind..]. Translate follow_eye batches
+/// by projection.eye.
 pub struct Preview<'a> {
     pub projection: Projection,
     pub actors: Vec<PreviewActor<'a>>,
     pub behind: usize,
     pub(crate) light: Option<glam::Vec4>,
+    pub(crate) layers: Vec<render::menu::Layer<'a>>,
 }
 
 impl Preview<'_> {
+    pub fn effects(
+        &self,
+        art: &tenchu_assets::kurenai::menu::Art,
+        emit: impl FnMut(usize, Blend, Primitive),
+    ) {
+        render::menu::draw(art, self.projection, &self.layers, emit);
+    }
+
     /// The light sprite keeps its projected Z for both corners.
     pub fn light_sprite(
         &self,
         art: &tenchu_assets::kurenai::menu::Art,
     ) -> Option<(usize, crate::particles::render::Primitive)> {
-        use crate::particles::render::{Primitive, Vertex};
+        use crate::particles::render::Vertex;
         let sun = self.light?;
         let y = super::fixed(sun.y);
         let quad = Primitive::Quad(std::array::from_fn(|i| {
@@ -91,6 +105,7 @@ impl Actor {
         clip: &Clip,
         view: Projection,
         hidden: bool,
+        wind: Vec3,
         random: &mut Random,
         timer: &mut impl FnMut() -> u16,
     ) {
@@ -106,7 +121,7 @@ impl Actor {
             &mut self.model,
             view.eye,
             view.focal_length,
-            Vec3::ZERO,
+            wind,
             random,
             timer,
         );
@@ -130,6 +145,7 @@ impl Menu {
     pub fn preview(&self) -> Option<Preview<'_>> {
         match &self.state {
             State::Players(page) => page.preview(),
+            State::Options(page, _) => page.preview(),
             _ => None,
         }
     }

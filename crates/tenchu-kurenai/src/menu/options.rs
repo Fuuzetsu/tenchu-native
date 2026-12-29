@@ -1,7 +1,8 @@
-use super::{Event, Tick};
+use super::{Event, Preview, Tick};
 use crate::{
     game::Fade,
     input::{CIRCLE, CROSS, DOWN, LEFT, RIGHT, START, UP},
+    particles::menu::{Task, option_view},
 };
 mod draw;
 
@@ -65,6 +66,7 @@ pub(super) struct Options {
     mapping: Option<usize>,
     completion: (i32, i32),
     preview_delay: u8,
+    petals: Option<Task>,
 }
 
 fn button_for(mapping: [u8; 8], action: usize) -> usize {
@@ -250,6 +252,25 @@ impl Options {
     }
 
     pub(super) fn tick(&mut self, tick: &mut Tick) -> Option<Outcome> {
+        let outcome = self.advance(tick);
+        if let Some(petals) = &mut self.petals {
+            petals.tick(tick, option_view(), glam::Vec3::ZERO);
+        }
+        outcome
+    }
+
+    pub(super) fn preview(&self) -> Option<Preview<'_>> {
+        let layer = self.petals.as_ref()?.layer()?;
+        Some(Preview {
+            projection: option_view(),
+            actors: Vec::new(),
+            behind: if self.page == Page::Bright { 0 } else { 2 },
+            light: None,
+            layers: vec![layer],
+        })
+    }
+
+    fn advance(&mut self, tick: &mut Tick) -> Option<Outcome> {
         if let Some(card) = &mut self.card {
             if card.tick(tick) {
                 self.card = None;
@@ -277,6 +298,7 @@ impl Options {
             State::Intro if self.fade.finished() => {
                 self.timer += 1;
                 if self.timer > 60 {
+                    self.petals = Some(Task::petals());
                     self.state = State::Top;
                 }
             }
@@ -370,6 +392,7 @@ impl Options {
                 self.state = State::Leave;
             }
             State::Leave if self.fade.finished() => {
+                self.petals = None;
                 tick.events.push(Event::StopMusic);
                 self.state = State::SavePrompt;
             }

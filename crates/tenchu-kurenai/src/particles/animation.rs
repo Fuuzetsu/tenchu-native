@@ -1,5 +1,9 @@
 use super::Step;
-use crate::{math::wrap, motion::transform, random::Random};
+use crate::{
+    math::{normalized, sin_cos, wrap},
+    motion::transform,
+    random::Random,
+};
 use glam::{Mat4, Vec3};
 use tenchu_assets::kurenai::effects::{Range, Recipe};
 
@@ -85,6 +89,45 @@ pub(super) fn random_phase(kind: u16) -> bool {
 }
 
 impl Particle {
+    pub(super) fn orbit(&mut self, center: Vec3, angle: f32) {
+        let (s, c) = sin_cos(angle);
+        let d = self.position - center;
+        let radial = normalized(Vec3::new(c * d.x + s * d.z, 0., -s * d.x + c * d.z)) * self.size.z;
+        self.position = center + radial.with_y(d.y);
+    }
+
+    pub(super) fn wander(&mut self, random: &mut Random, timer: &mut dyn FnMut() -> u16) {
+        self.goal.w -= 1.;
+        if self.goal.w < 0. {
+            self.goal.x += random.fraction(timer()) * 2. - 1.;
+            self.goal.y += random.fraction(timer()) - 0.5;
+            self.goal.z += random.fraction(timer()) * 2. - 1.;
+            self.goal =
+                normalized(self.goal.truncate()).extend((random.integer(1, timer()) + 2) as f32);
+        }
+        self.axis = normalized(self.axis + (self.goal.truncate() - self.axis) * 0.3);
+        self.angle = 0.;
+    }
+
+    pub(super) fn fall(
+        &mut self,
+        r: &Recipe,
+        eye: Vec3,
+        random: &mut Random,
+        timer: &mut dyn FnMut() -> u16,
+    ) {
+        self.wander(random, timer);
+        self.velocity.y = sample(&r.velocity, 1, random.fraction(timer()));
+        let distance = (self.position - eye).with_y(0.).length();
+        if distance > 200. {
+            let alpha = 1. - ((distance - 200.) / 200.).clamp(0., 1.);
+            // A zero multiplier deliberately leaves the source alpha intact.
+            if alpha > 0. {
+                self.color[3] = (f32::from(self.color[3]) * alpha) as u8;
+            }
+        }
+    }
+
     pub(super) fn normal_quad(&self, normal: Vec3) -> [Vec3; 4] {
         let up = if normal.x == 0. && normal.z == 0. {
             Vec3::Z
@@ -281,7 +324,7 @@ impl Particle {
         if matches!(
             kind,
             4 | 24 | 25 | 30 | 43 | 53 | 90 | 113 | 123 | 131..=137 | 141 | 146 | 147 |
-            193 | 202..=204 | 214 | 219 | 226 | 245 | 315 | 316 | 318 | 320 | 354
+            193 | 202..=204 | 214 | 219..=221 | 226 | 245 | 315 | 316 | 318 | 320 | 354
         ) && self.material_ended()
         {
             self.material_frame = 0;

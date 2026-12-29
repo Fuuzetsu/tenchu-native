@@ -322,6 +322,15 @@ impl Menu {
         if tick.art.screen != self.screen() {
             return Err("Missing Kurenai selector art".into());
         }
+        let action = self.advance(tick)?;
+        tick.random.weapon_highlights(tick.timer);
+        if let State::Players(page) = &mut self.state {
+            page.display(tick);
+        }
+        Ok(action)
+    }
+
+    fn advance(&mut self, tick: &mut Tick) -> Result<Option<Action>> {
         match &mut self.state {
             State::Card(card, fade, resume) => {
                 if resume.is_some() {

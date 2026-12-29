@@ -680,7 +680,7 @@ impl World {
         display.highlight = if paused {
             [96; 4]
         } else {
-            std::array::from_fn(|_| 90 + m.random.integer(38, timer()) as u8)
+            m.random.weapon_highlights(timer)
         };
         if !paused && alpha != 128 && !m.game.hidden {
             let projection = story

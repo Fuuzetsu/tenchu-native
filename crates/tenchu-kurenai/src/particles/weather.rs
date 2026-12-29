@@ -204,17 +204,7 @@ impl Task {
                     p.position += display.wind.at(p.position) * wind;
                 }
                 if matches!(kind, 134..=137 | 202 | 203) {
-                    p.wander(ctx);
-                    let low = r.velocity.minimum[1];
-                    p.velocity.y = low + (r.velocity.maximum[1] - low) * ctx.fraction();
-                    let distance = (p.position - ctx.projection.eye).with_y(0.).length();
-                    if distance > 200. {
-                        let alpha = 1. - ((distance - 200.) / 200.).clamp(0., 1.);
-                        // A zero multiplier deliberately leaves the source alpha intact.
-                        if alpha > 0. {
-                            p.color[3] = (f32::from(p.color[3]) * alpha) as u8;
-                        }
-                    }
+                    p.fall(r, ctx.projection.eye, ctx.random, ctx.timer);
                 }
                 if kind == 104 {
                     p.velocity *= 0.98;

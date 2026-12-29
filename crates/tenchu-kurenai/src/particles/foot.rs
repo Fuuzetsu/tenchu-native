@@ -1,7 +1,7 @@
 //! Motion command 12 chooses the foot effect using the preceding display
 //! distance and the current ground attribute, before final pose updates.
-use super::{Effects, Mission, Step, Vec3};
-use crate::{Stage, character::Character, math::normalized, motion::Model};
+use super::{Effects, Mission, Vec3};
+use crate::{Stage, character::Character, motion::Model};
 
 pub(super) fn water_surface(episode: u8, p: Vec3) -> f32 {
     let Vec3 { x, y, z } = p;
@@ -157,19 +157,5 @@ impl Effects {
         for &layer in layers {
             self.create(layer, owner, position, Vec3::ZERO);
         }
-    }
-}
-
-impl super::Particle {
-    pub(super) fn wander(&mut self, ctx: &mut Step) {
-        self.goal.w -= 1.;
-        if self.goal.w < 0. {
-            self.goal.x += ctx.fraction() * 2. - 1.;
-            self.goal.y += ctx.fraction() - 0.5;
-            self.goal.z += ctx.fraction() * 2. - 1.;
-            self.goal = normalized(self.goal.truncate()).extend((ctx.integer(1) + 2) as f32);
-        }
-        self.axis = normalized(self.axis + (self.goal.truncate() - self.axis) * 0.3);
-        self.angle = 0.;
     }
 }

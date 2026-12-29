@@ -309,6 +309,9 @@ impl Graphics {
                     light,
                 );
             }
+            preview.effects(art, |page, blend, vertices| {
+                self.frame.effect(pages.pages[page], blend, vertices);
+            });
         }
         draw(&mut self.frame, &pages.pages, front)?;
         fade(&mut self.frame, transition);

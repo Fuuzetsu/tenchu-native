@@ -16,6 +16,12 @@ impl Results {
         Some(Preview {
             projection: camera(self.panel.camera?),
             light: None,
+            layers: self
+                .panel
+                .effects
+                .iter()
+                .filter_map(|e| e.layer())
+                .collect(),
             actors: self.cast.iter().map(Actor::preview).collect(),
             behind: if self.score.rank() == 4 { 5 } else { 0 },
         })
@@ -45,6 +51,7 @@ impl Results {
                 data.clip.as_ref().unwrap(),
                 projection,
                 faded,
+                glam::Vec3::ZERO,
                 &mut self.random,
                 timer,
             );

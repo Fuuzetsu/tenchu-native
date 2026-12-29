@@ -1,5 +1,21 @@
 # Source provenance
 
+## Kurenai menu particles and light (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/menu/{player_select,option_back,
+option_state,option_main,result_monzen}.c supply the selector wind,
+switch burst, options petals and Monzen torches. src/particle/{create_stage,
+create_hit,create_cutscene_simple,task_create,task_initialize,task_set,
+task_update,task_render,animation_begin,animation_delay,animation_end,
+animation_special,draw_normal_rotated,lens_flare,lens_flare_draw}.c supply
+task order, phase and delay rules, normal updates, shading and projection.
+The Japanese main executable supplies the lens definitions at 0x353d00,
+UV rectangles at 0x353d10, alpha scales at 0x3dd518 and both shared effect
+recipe tables. src/system/frame.c and src/model/list_display.c place the
+four weapon highlight draws after the task callbacks on menu frames too.
+The runtime reads selector, options, results and common menu sheets from
+the disc.
+
 ## Kurenai Beniya contact in co-op (2026-12-30)
 
 Kurenai-decomp 8ba3a03 src/stage/{beniya_spy,beniya_spy_setup}.c

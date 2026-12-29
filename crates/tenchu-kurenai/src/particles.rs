@@ -12,6 +12,7 @@ mod explosion;
 mod fireworks;
 mod foot;
 mod hit;
+pub(crate) mod menu;
 pub mod render;
 mod scene;
 pub(crate) use scene::Scene;
@@ -601,18 +602,11 @@ impl Animation {
                         self.repeating = false;
                     }
                     if self.kind == 92 {
-                        let (s, c) = sin_cos(-0.1);
-                        let d = p.position - self.position;
-                        let radial = crate::math::normalized(Vec3::new(
-                            c * d.x + s * d.z,
-                            0.,
-                            -s * d.x + c * d.z,
-                        )) * p.size.z;
-                        p.position = self.position + radial.with_y(d.y);
+                        p.orbit(self.position, -0.1);
                     }
                 }
                 match self.kind {
-                    4 | 207 | 225 => p.wander(ctx),
+                    4 | 207 | 225 => p.wander(ctx.random, ctx.timer),
                     254 | 255 => ctx.cyclone.update(p, index),
                     7 | 8 => {
                         p.position =

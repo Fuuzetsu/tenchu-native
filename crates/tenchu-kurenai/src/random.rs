@@ -25,6 +25,12 @@ impl Random {
     pub fn fraction(&mut self, count: u16) -> f32 {
         0.00001525878 * (self.draw(count) & 0xffff) as f32
     }
+
+    // modelListDisplay rolls all four corners before inspecting the first
+    // request. This includes frames that only have 2D menu sprites.
+    pub(crate) fn weapon_highlights(&mut self, timer: &mut dyn FnMut() -> u16) -> [u8; 4] {
+        std::array::from_fn(|_| 90 + self.integer(38, timer()) as u8)
+    }
 }
 
 pub fn khaos(state: &mut u32) -> f32 {

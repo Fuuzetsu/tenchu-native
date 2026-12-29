@@ -276,6 +276,7 @@ impl Results {
         if self.step >= 702 {
             self.tick_abilities(save, &tables.results, port.digital.pressed);
         }
+        self.random.weapon_highlights(timer);
         self.tick_models(art, timer)?;
         self.fade.tick(false);
         Ok(choice)

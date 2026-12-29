@@ -11,6 +11,7 @@ pub use cloth::cloth;
 mod explosion;
 mod fireworks;
 mod items;
+pub(crate) mod menu;
 mod spline;
 mod thunder;
 

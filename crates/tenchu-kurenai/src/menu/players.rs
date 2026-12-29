@@ -3,6 +3,7 @@ use crate::{
     game::Fade,
     input::{CIRCLE, CROSS, LEFT, RIGHT},
     motion::Model,
+    particles::menu::{LIGHT, Selector},
     player::View,
     projection::Projection,
 };
@@ -20,6 +21,7 @@ pub(super) struct Players {
     proceed: bool,
     angle: f32,
     models: Option<Box<[Actor; 2]>>,
+    effects: Option<Box<Selector>>,
     clip: [u16; 2],
     view: View,
     frame: usize,
@@ -34,6 +36,7 @@ impl Default for Players {
             proceed: false,
             angle: 0.,
             models: None,
+            effects: None,
             clip: [8, 4],
             frame: 0,
             view: View {
@@ -76,11 +79,15 @@ impl Players {
             projection,
             actors: vec![self.models.as_ref()?[self.selected].preview()],
             behind: 0,
-            light: projection.project(Vec3::new(10., -4200., 5000.)),
+            layers: self.effects.as_ref()?.layers(),
+            light: projection.project(LIGHT),
         })
     }
 
     pub(super) fn tick(&mut self, tick: &mut Tick) -> Option<Option<Hero>> {
+        if let Some(effects) = &mut self.effects {
+            effects.wind.tick(tick.random, &mut tick.timer);
+        }
         let g = tick.art.players.as_ref().unwrap();
         let idx = self.selected;
         let pressed = tick.port.digital.pressed;
@@ -110,6 +117,7 @@ impl Players {
             }
             24 => self.step = 90,
             90 => {
+                self.effects = Some(Box::new(Selector::new()));
                 self.fade.start(15, 0x20000000, 0);
                 self.step = 101;
             }
@@ -127,6 +135,10 @@ impl Players {
             }
             101 => {
                 if tick.port.menu_repeat & (LEFT | RIGHT) != 0 {
+                    self.effects
+                        .as_mut()
+                        .unwrap()
+                        .switch(self.models.as_ref().unwrap()[idx].model.position);
                     self.select(g, idx, [9, 5][idx], true);
                     tick.events.push(Event::Sound(15, 0));
                     self.step = 99;
@@ -172,21 +184,18 @@ impl Players {
                     self.step = 199;
                 }
             }
+            200 => {
+                self.effects = None;
+                self.step += 1;
+            }
             203 => {
                 tick.events.push(Event::StopMusic);
                 return Some(self.proceed.then(|| self.hero()));
             }
             _ => self.step += 1,
         }
-        if (99..=199).contains(&self.step) {
-            let i = self.selected;
-            self.models.as_mut().unwrap()[i].tick(
-                g.motions.clip(self.clip[i]).unwrap(),
-                Projection::player(self.view, 800.),
-                self.fade.alpha >= 127.5,
-                tick.random,
-                &mut tick.timer,
-            );
+        if let Some(effects) = &mut self.effects {
+            effects.tick(tick, Projection::player(self.view, 800.));
         }
         if (99..=101).contains(&self.step) {
             self.angle += 0.034906585;
@@ -194,8 +203,23 @@ impl Players {
                 self.angle -= std::f32::consts::PI;
             }
         }
-        self.fade.tick(false);
         None
+    }
+
+    pub(super) fn display(&mut self, tick: &mut Tick) {
+        if (99..=199).contains(&self.step) {
+            let i = self.selected;
+            let g = tick.art.players.as_ref().unwrap();
+            self.models.as_mut().unwrap()[i].tick(
+                g.motions.clip(self.clip[i]).unwrap(),
+                Projection::player(self.view, 800.),
+                self.fade.alpha >= 127.5,
+                self.effects.as_ref().unwrap().wind.speed,
+                tick.random,
+                &mut tick.timer,
+            );
+        }
+        self.fade.tick(false);
     }
 
     pub(super) fn draw(&self, out: &mut Vec<Quad>, art: &Art) {

@@ -113,6 +113,7 @@ impl Leaf {
 }
 
 use crate::particles::Particle;
+use crate::particles::render::menu::Layer;
 use glam::Vec3;
 use tenchu_assets::kurenai::save::ResultTables;
 
@@ -121,6 +122,8 @@ pub struct MonzenEffect {
     pub kind: u16,
     pub particle: Particle,
     pub flare: f32,
+    anchor: Vec3,
+    sample: Option<Particle>,
     origin: usize,
     elapsed: i32,
     dim: bool,
@@ -148,6 +151,8 @@ impl MonzenEffect {
                 particle: Particle::default(),
                 elapsed: 0,
                 flare: 0.,
+                anchor: Vec3::ZERO,
+                sample: None,
                 dim: false,
             });
         }
@@ -168,7 +173,9 @@ impl MonzenEffect {
             _ => 2,
         };
         let recipe = &data.monzen_effects[slot];
+        self.anchor = data.monzen_origins[self.origin].into();
         let p = &mut self.particle;
+        self.sample = (p.life != 0).then(|| p.clone());
         if p.life != 0 {
             p.monzen(self.kind, recipe, &mut self.dim);
             if self.kind == 62 {
@@ -188,7 +195,19 @@ impl MonzenEffect {
         if p.life == 0 {
             self.dim = false;
             p.sample(self.kind, recipe, false, rng, timer);
-            p.position += Vec3::from_array(data.monzen_origins[self.origin]);
+            p.position += self.anchor;
+        }
+    }
+
+    pub(super) fn layer(&self) -> Option<Layer<'_>> {
+        if self.kind == 62 {
+            (self.flare != 0.).then_some(Layer::Sun(self.anchor, self.flare))
+        } else {
+            Some(Layer::Samples(
+                self.kind,
+                self.anchor,
+                std::slice::from_ref(self.sample.as_ref()?),
+            ))
         }
     }
 }

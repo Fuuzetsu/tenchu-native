@@ -84,7 +84,7 @@ impl GameOver {
                 let wind = display.map_or(ctx.wind, |d| d.wind.at(p.position));
                 p.position += wind * 0.04;
                 if task.kind == 130 {
-                    p.wander(ctx);
+                    p.wander(ctx.random, ctx.timer);
                 }
                 p.velocity.y = r.velocity.minimum[1]
                     + (r.velocity.maximum[1] - r.velocity.minimum[1]) * khaos(&mut task.seed);

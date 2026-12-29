@@ -5,6 +5,8 @@ mod aspect;
 pub(super) use aspect::Aspect;
 #[path = "actors.rs"]
 mod actors;
+#[path = "areas.rs"]
+mod areas;
 #[path = "geometry.rs"]
 mod geometry;
 #[path = "gpu.rs"]
@@ -51,6 +53,7 @@ pub(super) struct Options {
     pub textures: bool,
     pub shading: bool,
     pub shadows: bool,
+    pub all_areas: bool,
     pub camera: Option<tenchu_kurenai::player::View>,
     pub focal: f32,
 }
@@ -70,6 +73,7 @@ impl Default for Options {
             textures: true,
             shading: true,
             shadows: true,
+            all_areas: false,
             camera: None,
             focal: 0.,
         }
@@ -123,6 +127,7 @@ struct Stage {
     heroes: (Hero, Option<Hero>),
     scene: Scenery,
     chunks: Vec<Range<usize>>,
+    areas: Option<areas::Areas>,
     materials: materials::Materials,
     stage: Mesh,
     actors: Actors,
@@ -397,10 +402,12 @@ impl Graphics {
             world.data.definition.hero,
             world.partner.as_ref().map(|p| p.data.definition.hero),
         );
+        let preview = self.options.all_areas && self.options.camera.is_some();
         if !matches!(&self.scene, Scene::Stage(s) if s.episode == world.stage.episode && s.heroes == heroes)
         {
             self.gpu.release_scene();
             let mut scene = assets.scenery(&world.stage)?;
+            let areas = preview.then(|| areas::Areas::new(&scene));
             let (stage, chunks, materials) = Mesh::scenery(&mut self.gpu, &mut scene);
             let overlay = overlay::Overlay::new(
                 &mut self.gpu,
@@ -424,6 +431,7 @@ impl Graphics {
                 overlay,
                 scene,
                 chunks,
+                areas,
                 materials,
                 stage,
                 actors: Actors::default(),
@@ -464,15 +472,38 @@ impl Graphics {
         let camera = self.options.camera.filter(|_| index == 0);
         let view = self.options.projection(world, index);
         let draw_scene = !game.hidden && !self.options.collision_only;
-        let visible: Vec<_> = stage
-            .scene
-            .visible_mask(&world.streaming.resident, world.background_mask(player))
-            .collect();
+        let resident = &world.streaming.resident;
+        let (scenery, chunks, visible) = if draw_scene && camera.is_some() && self.options.all_areas
+        {
+            // The initial upload releases CPU geometry. On first activation
+            // recover only the overlap table, preserving all GPU resources.
+            let areas = match &mut stage.areas {
+                Some(areas) => areas,
+                None => stage
+                    .areas
+                    .insert(areas::Areas::new(&assets.scenery(&world.stage)?)),
+            };
+            let preview = areas.view(
+                &stage.scene,
+                &stage.stage,
+                &stage.chunks,
+                *resident,
+                stage.episode,
+            );
+            (&preview.mesh, &preview.chunks, preview.visible.clone())
+        } else {
+            let visible = stage
+                .scene
+                .visible_mask(resident, world.background_mask(player))
+                .collect();
+            (&stage.stage, &stage.chunks, visible)
+        };
         if draw_scene {
             stage.materials.prepare(
                 &self.gpu,
                 &stage.scene,
                 &world.streaming.animations,
+                resident,
                 &visible,
             );
         }
@@ -599,9 +630,12 @@ impl Graphics {
             for &i in &visible {
                 let model = &stage.scene.chunks[i];
                 let rows = world.streaming.animations.water(model.model);
-                if model.flags & 0x8000_0000 != 0 && !rows.is_empty() {
+                if model.flags & 0x8000_0000 != 0
+                    && !rows.is_empty()
+                    && resident.file(model.model) == Some(model.file)
+                {
                     surfaces.push(gpu::Surface {
-                        batches: stage.chunks[i].clone(),
+                        batches: chunks[i].clone(),
                         lines: self.frame.water_rows(rows, gpu::Water::STAGE),
                     });
                 }
@@ -666,7 +700,7 @@ impl Graphics {
         self.gpu.layers(
             gpu::Frame {
                 water: (!surfaces.is_empty()).then_some(gpu::Water {
-                    mesh: &stage.stage,
+                    mesh: scenery,
                     rows: &self.frame,
                     surfaces: &surfaces,
                     size: gpu::Water::STAGE,
@@ -688,9 +722,9 @@ impl Graphics {
                 if draw_scene {
                     self.frame.bind(pass);
                     gpu.batch(pass, &self.frame, 0..background);
-                    stage.stage.bind(pass);
+                    scenery.bind(pass);
                     while let Some(i) = visible.next_if(|&i| !stage.scene.chunks[i].late()) {
-                        gpu.batch(pass, &stage.stage, stage.chunks[i].clone());
+                        gpu.batch(pass, scenery, chunks[i].clone());
                     }
                     self.frame.bind(pass);
                     gpu.batch(pass, &self.frame, background..effects);
@@ -703,15 +737,12 @@ impl Graphics {
                         self.frame.bind(pass);
                         gpu.batch(pass, &self.frame, effects..wires);
                     }
-                    stage.stage.bind(pass);
+                    scenery.bind(pass);
                     for i in visible.by_ref() {
-                        if surfaces
-                            .get(part)
-                            .is_some_and(|s| s.batches == stage.chunks[i])
-                        {
+                        if surfaces.get(part).is_some_and(|s| s.batches == chunks[i]) {
                             return;
                         }
-                        gpu.batch(pass, &stage.stage, stage.chunks[i].clone());
+                        gpu.batch(pass, scenery, chunks[i].clone());
                     }
                 }
                 self.frame.bind(pass);

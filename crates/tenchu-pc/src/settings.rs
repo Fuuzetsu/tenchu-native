@@ -152,6 +152,7 @@ pub struct Settings {
     pub rfd_fast_loading: bool,
     pub rfd_widescreen: bool,
     pub kurenai_widescreen: bool,
+    pub kurenai_all_areas: bool,
     pub kurenai_hud_size: u16,
     pub rfd_all_areas: bool,
     pub rfd_unlock_multiplayer: bool,
@@ -275,6 +276,7 @@ impl Default for Settings {
             rfd_fast_loading: true,
             rfd_widescreen: false,
             kurenai_widescreen: false,
+            kurenai_all_areas: false,
             kurenai_hud_size: 100,
             rfd_all_areas: false,
             rfd_unlock_multiplayer: false,
@@ -467,6 +469,7 @@ impl Settings {
         };
         original.sharp_text = false;
         original.kurenai_widescreen = false;
+        original.kurenai_all_areas = false;
         original.kurenai_hud_size = 100;
         original.player_model.clear();
         original.rfd_bodies = Default::default();

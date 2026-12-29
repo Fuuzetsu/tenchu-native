@@ -379,6 +379,7 @@ pub enum Item {
     FogTint,
     Haze,
     KurenaiWidescreen,
+    KurenaiAllAreas,
     KurenaiHudSize,
     KurenaiPlayer,
     KurenaiHealth,
@@ -3240,6 +3241,14 @@ pub fn rows_for(
             ]
         }
     };
+    if runtime == super::runtime::Runtime::Kurenai && page == Page::Camera {
+        entries.insert(1, (
+            Item::KurenaiAllAreas,
+            "Always load all areas",
+            on(s.kurenai_all_areas),
+            "Show the whole stage with the F2 free camera. Animations and effects stay frozen in unloaded areas. Actors, collision and triggers still follow the players. F8 restores normal scenery.",
+        ));
+    }
     if xbox && page == Page::Camera {
         entries.insert(1, (
             Item::RfdAllAreas,

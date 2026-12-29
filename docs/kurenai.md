@@ -147,6 +147,13 @@ not overwrite campaign saves.
 | F11, F12 | Save or load the selected state slot |
 | Ctrl+F12 | Start or stop rewind preview |
 
+To explore beyond the rooms loaded around the player, enable **F1 →
+Camera → Always load all areas** and release the first camera with **F2**.
+Animations and effects in unloaded areas stay frozen. Enemies, moving
+props, collision and triggers still follow the players. Press **F8** to
+compare the normal scenery or **F2** to return to the player. The
+setting persists independently of visual presets and Return from Darkness.
+
 Choose **F1 → General → Benchmarks…** to [measure four Kurenai
 scenes](performance.md#kurenai-on-the-japanese-ps2-disc). The offline
 campaign or seeded run stays paused. Esc cancels a measurement.

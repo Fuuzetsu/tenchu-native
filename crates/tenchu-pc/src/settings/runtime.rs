@@ -133,7 +133,7 @@ impl Runtime {
                     "Allow controller feedback when vibration is also enabled in Kurenai's own options."
                 }
                 Item::FreeCamera => {
-                    "Move with WASD and lift or lower with E and Q. Drag to look around. The game keeps its original camera for the simulation."
+                    "Move with WASD and lift or lower with E and Q. Drag to look around. Turn on Always load all areas to see beyond the player’s room. The game keeps its original camera for the simulation."
                 }
                 Item::HideCinematicBars => {
                     "Hide the letterbox bars on in-engine Kurenai story scenes."
@@ -784,15 +784,21 @@ impl Runtime {
                 | Teleport | MoveActor | KillActor | RemoveActor | PickTeleport
                 | PickActorPosition | ClickKill | ClickTeleport | LoadState | RewindHistory
                 | RewindSpeed | Randomizer | Rewind | KurenaiPlayer | KurenaiWidescreen
-                | KurenaiHudSize | SharpText | KurenaiHealth | KurenaiSkills | GodMode
-                | Stealth | Armor | GiveItems | ClearItems | Inventory(_) | RememberExperiment
-                | RememberItems | ReduceItemCounts | SightDistance | KeepEnemiesActive => None,
+                | KurenaiAllAreas | KurenaiHudSize | SharpText | KurenaiHealth | KurenaiSkills
+                | GodMode | Stealth | Armor | GiveItems | ClearItems | Inventory(_)
+                | RememberExperiment | RememberItems | ReduceItemCounts | SightDistance
+                | KeepEnemiesActive => None,
                 _ => Some("This setting is unavailable in Kurenai."),
             };
         }
         if matches!(
             item,
-            KurenaiPlayer | KurenaiHealth | KurenaiSkills | KurenaiWidescreen | KurenaiHudSize
+            KurenaiPlayer
+                | KurenaiHealth
+                | KurenaiSkills
+                | KurenaiWidescreen
+                | KurenaiHudSize
+                | KurenaiAllAreas
         ) {
             return Some("Only available in Kurenai.");
         }

@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai, **F1 → Camera → Always load all areas** lets the free
+  camera explore scenery beyond the rooms loaded for play. Animations
+  in unloaded rooms stay frozen.
+
 - Kurenai boss earthquakes now reach both co-op players. Paralysis
   follows the hero caught by the attack until that hero breaks free.
 

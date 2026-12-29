@@ -18,6 +18,7 @@ pub(super) struct Vertex {
     cutoff: f32,
 }
 
+#[derive(Clone)]
 pub(super) struct Batch {
     pub image: usize,
     pub mode: Mode,
@@ -113,6 +114,44 @@ impl Mesh {
         mesh.vertices = Vec::new();
         mesh.indices = Vec::new();
         (mesh, ranges, materials)
+    }
+
+    /// Share both buffers and remove whole triangles from the preview
+    /// draw ranges. RGB-only fringe passes reuse the same index spans.
+    pub fn without_faces(
+        &self,
+        chunks: &[Range<usize>],
+        omit: &[u32],
+    ) -> (Self, Vec<Range<usize>>) {
+        let mut preview = Self {
+            buffers: self.buffers.clone(),
+            ..Self::default()
+        };
+        let mut ranges = Vec::with_capacity(chunks.len());
+        for chunk in chunks {
+            let first = preview.batches.len();
+            for batch in &self.batches[chunk.clone()] {
+                let mut cursor = batch.indices.start;
+                let end = batch.indices.end;
+                let start = omit.partition_point(|&at| at < cursor);
+                for at in omit[start..]
+                    .iter()
+                    .copied()
+                    .take_while(|&at| at < end)
+                    .chain([end])
+                {
+                    if cursor < at {
+                        preview.batches.push(Batch {
+                            indices: cursor..at,
+                            ..batch.clone()
+                        });
+                    }
+                    cursor = at + 3;
+                }
+            }
+            ranges.push(first..preview.batches.len());
+        }
+        (preview, ranges)
     }
 
     /// One horizontal textured line per accumulation-buffer scanline.

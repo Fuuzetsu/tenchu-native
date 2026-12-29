@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai all-areas preview (2026-12-30)
+
+The F1 camera option follows the desktop RFD control. Kurenai already
+uploads each stage’s complete SMP file. The optional preview reuses
+those GPU buffers with separate model and triangle ranges. The Japanese
+directories in 17 files hold 245 models. BackMdlCtrlProc in read-only
+tenchu-kurenai-decomp 8ba3a03 src/stage/background_stream.c installs
+each entry in order, writing slot 12 twice in STG01 file 3.
+src/stage/{event_stage07,event_data,map07}.c selects STG07 file 13 for
+episode ID 17 at event 93 and file 12 in episode ID 16. Both install
+the same slots and block IDs. Current residents take priority over
+the preview. Coincident triangles spanning multiple files in seven
+maps are drawn once, retaining same-file overlays.
+
 ## Kurenai game exit timing (2026-12-30)
 
 tenchu-kurenai-decomp 8ba3a03 src/game/{create,direct,control,system}.c,

@@ -6,7 +6,7 @@ use super::{
 };
 use std::ops::Range;
 use tenchu_assets::kurenai::{
-    scenery::Scenery,
+    scenery::{Residency, Scenery},
     ui::{Blend, SOLID},
 };
 use tenchu_kurenai::scenery::Animations;
@@ -56,7 +56,14 @@ impl Materials {
         self.surfaces[chunk].as_ref().map(|s| s.index)
     }
 
-    pub fn prepare(&mut self, gpu: &Gpu, scene: &Scenery, state: &Animations, visible: &[usize]) {
+    pub fn prepare(
+        &mut self,
+        gpu: &Gpu,
+        scene: &Scenery,
+        state: &Animations,
+        resident: &Residency,
+        visible: &[usize],
+    ) {
         self.pending.clear();
         self.mesh.clear();
         for &index in visible {
@@ -64,7 +71,13 @@ impl Materials {
                 continue;
             };
             let chunk = &scene.chunks[index];
-            let animation = state.get(chunk.model);
+            // A static camera preview may contain several buildings using
+            // the same slot. Only the installed model owns its UV clock.
+            let animation = if resident.file(chunk.model) == Some(chunk.file) {
+                state.get(chunk.model)
+            } else {
+                Default::default()
+            };
             let key = (animation.frame, animation.phase.to_bits());
             if surface.previous == Some(key) {
                 continue;
@@ -189,35 +202,46 @@ mod tests {
                 for _ in 0..ticks {
                     state.tick(&scene.layout, &resident, 1 << chunk.model, false, |_| 0);
                 }
-                materials.prepare(&gpu, &scene, &state, &[id]);
-                let mut encoder = gpu.device.create_command_encoder(&Default::default());
-                materials.encode(&gpu, &mut encoder);
-                gpu.queue.submit([encoder.finish()]);
-                let surface = materials.surfaces[id].as_ref().unwrap();
-                let pixels = crate::capture::read_pixels(
-                    &gpu.device,
-                    &gpu.queue,
-                    &surface.destination.texture,
-                )?;
-                let source = &scene.textures[page];
-                let [w, h] = source.size;
-                let quads = state.get(chunk.model).quads(chunk, source.size);
-                for y in [0, 3, h / 2 - 1, h / 2, h - 1] {
-                    for x in [0, 5, w / 2 - 1, w / 2, w - 1] {
-                        let at = ((y * w + x) * 4) as usize;
-                        let expected = expected(source, &quads, x as f32 + 0.5, y as f32 + 0.5);
-                        assert_eq!(
-                            pixels[at..at + 4],
-                            expected,
-                            "{} file {} model {} at {x},{y}",
-                            stage.background,
-                            chunk.file,
-                            chunk.model
-                        );
+                // In the free camera a distant model can share a slot
+                // with a completely different active texture. Its own
+                // clock must stay at the initial frame in that case.
+                let initial = scene.initial();
+                let alias = initial
+                    .file(chunk.model)
+                    .is_some_and(|file| file != chunk.file);
+                for (resident, animation) in std::iter::once((resident, state.get(chunk.model)))
+                    .chain(alias.then_some((initial, Default::default())))
+                {
+                    materials.prepare(&gpu, &scene, &state, &resident, &[id]);
+                    let mut encoder = gpu.device.create_command_encoder(&Default::default());
+                    materials.encode(&gpu, &mut encoder);
+                    gpu.queue.submit([encoder.finish()]);
+                    let surface = materials.surfaces[id].as_ref().unwrap();
+                    let pixels = crate::capture::read_pixels(
+                        &gpu.device,
+                        &gpu.queue,
+                        &surface.destination.texture,
+                    )?;
+                    let source = &scene.textures[page];
+                    let [w, h] = source.size;
+                    let quads = animation.quads(chunk, source.size);
+                    for y in [0, 3, h / 2 - 1, h / 2, h - 1] {
+                        for x in [0, 5, w / 2 - 1, w / 2, w - 1] {
+                            let at = ((y * w + x) * 4) as usize;
+                            let expected = expected(source, &quads, x as f32 + 0.5, y as f32 + 0.5);
+                            assert_eq!(
+                                pixels[at..at + 4],
+                                expected,
+                                "{} file {} model {} at {x},{y}",
+                                stage.background,
+                                chunk.file,
+                                chunk.model
+                            );
+                        }
                     }
+                    materials.prepare(&gpu, &scene, &state, &resident, &[id]);
+                    assert!(materials.pending.is_empty());
                 }
-                materials.prepare(&gpu, &scene, &state, &[id]);
-                assert!(materials.pending.is_empty());
             }
         }
         assert_eq!(coverage, [50, 3, 13]);

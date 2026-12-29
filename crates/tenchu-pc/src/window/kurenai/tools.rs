@@ -671,6 +671,7 @@ impl Session {
         let camera = self.debug.camera.or(self.debug.follow_camera);
         let mut options = Self::render_options(&s, camera);
         options.network_view = self.network_view();
+        options.all_areas = s.kurenai_all_areas && self.debug.camera.is_some();
         options.collision_only = self.debug.collision_only && !self.debug.photo_mode;
         options.hud &= !self.debug.photo_mode;
         options.curtains &= !self.debug.photo_mode;
@@ -685,6 +686,7 @@ impl Session {
         super::super::graphics::Options {
             network_view: None,
             widescreen: s.kurenai_widescreen,
+            all_areas: false,
             sharp_text: s.sharp_text,
             hud_scale: f32::from(s.kurenai_hud_size) / 100.,
             collision_only: false,
@@ -807,7 +809,13 @@ mod tests {
         s.advance()?;
         assert_eq!(phase(&s), Phase::Objects);
         let projection = s.campaign.world().unwrap().projection();
+        s.apply_edit(Edit::Change(Item::KurenaiAllAreas, 1))?;
+        assert!(s.settings.kurenai_all_areas && !s.options().all_areas);
         s.key(Key::F2, true);
+        assert!(s.options().all_areas);
+        s.settings.retro = true;
+        assert!(!s.options().all_areas);
+        s.settings.retro = false;
         let view = s.options().camera.unwrap();
         assert_eq!(view.eye, projection.eye);
         assert!((s.options().focal - projection.focal_length).abs() < 0.01);
@@ -830,7 +838,9 @@ mod tests {
         s.apply_edit(Edit::Change(Item::FollowActor, 1))?;
         s.advance()?;
         let orbit = s.debug.follow_camera.unwrap();
-        assert!(s.debug.camera.is_none());
+        assert!(s.debug.camera.is_none() && !s.options().all_areas);
+        s.apply_edit(Edit::Reset(Item::KurenaiAllAreas))?;
+        assert!(!s.settings.kurenai_all_areas);
         assert!(orbit.position.y < center.y);
         assert!(orbit.forward().dot((center - orbit.position).normalize()) > 0.9999);
         let yaw = s.orbit.yaw;

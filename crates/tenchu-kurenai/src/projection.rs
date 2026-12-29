@@ -94,6 +94,11 @@ impl Projection {
     }
 
     pub fn project(&self, p: Vec3) -> Option<Vec4> {
+        let (point, visible) = self.project_visible(p)?;
+        visible.then_some(point)
+    }
+
+    pub(crate) fn project_visible(&self, p: Vec3) -> Option<(Vec4, bool)> {
         let clip = transform(self.matrix, p.extend(1.));
         let w = clip.w as i32;
         if !(1..=0x489c4000).contains(&w) {
@@ -102,10 +107,9 @@ impl Projection {
         let projected = clip.with_w(1.) * (1. / clip.w);
         let x = (projected.x * 16.) as i32;
         let y = (projected.y * 16.) as i32;
-        if !(self.clip_x[0]..=self.clip_x[1]).contains(&x) || !(24288..=41248).contains(&y) {
-            return None;
-        }
-        Some(projected)
+        let visible =
+            (self.clip_x[0]..=self.clip_x[1]).contains(&x) && (24288..=41248).contains(&y);
+        Some((projected, visible))
     }
 
     pub(crate) fn particle_range(&self, p: Vec3) -> bool {

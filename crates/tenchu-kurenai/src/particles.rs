@@ -3,6 +3,7 @@
 mod animation;
 mod arrow;
 mod boss;
+pub mod render;
 use crate::{
     Stage,
     combat::{Combat, Hit, Opponent},

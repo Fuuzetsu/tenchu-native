@@ -145,6 +145,7 @@ impl Item {
     }
 
     pub(super) fn move_horizontal(&mut self, ctx: &Update, dropping: bool) {
+        self.moving_shadow = !matches!(self.code, 0x2714 | 0x274b) && self.state != State::DropStay;
         self.body.velocity.x = self.direction.x * self.speed;
         self.body.velocity.z = self.direction.z * self.speed;
         self.flight_hit(ctx, dropping);
@@ -316,6 +317,13 @@ impl Item {
     }
 
     pub(super) fn flight(&mut self, ctx: &mut Update) {
+        self.moving_shadow = match self.state {
+            State::Release => !matches!(self.code, 0x2714 | 0x2720 | 0x2721 | 0x2723 | 0x274b),
+            State::Knocked => self.code == 0x2715,
+            State::Drop => false,
+            State::Bound => !matches!(self.code, 0x2714 | 0x274b),
+            _ => true,
+        };
         let dropping = matches!(self.state, State::Drop | State::DropBound);
         if self.step == 0 {
             match self.state {
@@ -547,6 +555,7 @@ impl Item {
             1
         };
         self.visible = self.frames % interval == 0;
+        self.moving_shadow = true;
         self.frames = self.frames.wrapping_add(1);
     }
 }

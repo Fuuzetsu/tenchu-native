@@ -16,6 +16,27 @@ fn curve(direction: Vec3, yaw: f32, bend: &mut f32) -> Vec3 {
 }
 
 impl Item {
+    /// TetubisiReturnPause is the only callback which draws the retracting
+    /// tether. It starts from the displayed head and ignores the flight step.
+    pub(crate) fn display_rope(&self, paused: bool) -> Vec<Vec3> {
+        if !paused || self.state != State::RopeReturn || self.step == 0 {
+            return self.rope_points();
+        }
+        let mut point = self.body.position;
+        let (mut x, mut z) = (0., 0.);
+        let mut points = Vec::new();
+        let mut count = self.travel;
+        while count > 0. && count.is_finite() {
+            points.push(point);
+            point.x += 20. * sin_cos(x).0;
+            point.z += 20. * sin_cos(z).0;
+            x = wrap(x + std::f32::consts::PI / 90.);
+            z = wrap(z + std::f32::consts::PI / 45.);
+            count -= 1.;
+        }
+        points
+    }
+
     pub(super) fn tether_points(&self, rope: &Rope) -> Vec<Vec3> {
         let mut count = STEPS;
         let mut point = rope.target;

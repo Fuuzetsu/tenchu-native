@@ -197,6 +197,7 @@ impl Item {
             self.body.velocity.z = delta.z;
         }
         self.attach_sweep(ctx);
+        self.moving_shadow = true;
         if state == State::Drop {
             self.drift = self.gravity;
         }

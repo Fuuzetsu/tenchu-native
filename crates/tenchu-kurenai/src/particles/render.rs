@@ -1,0 +1,109 @@
+//! Projected effect primitives use the original 12.4 pixel grid and inverse depth.
+use crate::{projection::Projection, world::World};
+use glam::{Vec3, Vec4};
+
+mod arrow;
+mod items;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Texture {
+    Page(usize),
+    Slot(i32),
+    Solid,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Blend {
+    Copy,
+    Alpha,
+    Add,
+    Subtract,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Vertex {
+    /// GS pixel coordinates, projected Z and Q. FST primitives set Q to one.
+    pub position: Vec4,
+    pub uv: [f32; 2],
+    pub color: [u8; 4],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Primitive {
+    Line([Vertex; 2]),
+    Triangle([Vertex; 3]),
+    Quad([Vertex; 4]),
+}
+
+struct Draw<'a> {
+    view: Projection,
+    emit: &'a mut dyn FnMut(Texture, Blend, Primitive),
+}
+
+fn fixed(value: f32) -> f32 {
+    (value * 16.) as i32 as f32 / 16.
+}
+
+fn quantize(p: Vec4) -> Vec4 {
+    Vec4::new(fixed(p.x), fixed(p.y), p.z.trunc(), p.w)
+}
+
+fn quad(positions: [Vec4; 4], uv: [f32; 2], extent: [f32; 2], color: [u8; 4]) -> Primitive {
+    Primitive::Quad(vertices(positions, uv, extent, color))
+}
+
+fn vertices(positions: [Vec4; 4], uv: [f32; 2], extent: [f32; 2], color: [u8; 4]) -> [Vertex; 4] {
+    std::array::from_fn(|i| Vertex {
+        position: positions[i],
+        uv: [
+            uv[0] + if i & 1 == 0 { 0. } else { extent[0] },
+            uv[1] + if i < 2 { 0. } else { extent[1] },
+        ],
+        color,
+    })
+}
+
+impl Draw<'_> {
+    fn project(&self, p: Vec3) -> Option<Vec4> {
+        self.view.project(p).map(quantize)
+    }
+
+    /// RPSCA1 also produces screen coordinates for clipped strip vertices.
+    fn projected(&self, p: Vec3) -> Option<(Vec4, bool)> {
+        self.view
+            .project_visible(p)
+            .map(|(p, visible)| (quantize(p), visible))
+    }
+}
+
+/// Build the draw requests without advancing the associated tasks.
+pub fn draw(
+    world: &World,
+    view: Projection,
+    viewer: Vec3,
+    mut emit: impl FnMut(Texture, Blend, Primitive),
+) {
+    let mut draw = Draw {
+        view,
+        emit: &mut emit,
+    };
+    for priority in [20000, 22000, 23000, 23001] {
+        if priority == 22000 {
+            draw.items(world, viewer);
+            continue;
+        }
+        for task in world
+            .mission
+            .particles
+            .tasks
+            .iter()
+            .rev()
+            .filter(|t| t.priority() == priority)
+        {
+            match task {
+                super::Task::Animation(_) => (),
+                super::Task::Arrow(a) => draw.arrow(a),
+            }
+        }
+    }
+}

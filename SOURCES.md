@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai rope, moving shadows and arrow explosion (2026-12-29)
+
+Projected items follow tenchu-kurenai-decomp 8ba3a03
+src/item/{grappling_hook_draw,rope_packets,rope_projectile,
+rope_projectile_draw,rope_projectile_move,kumihimo_draw,shadow_manager,
+shadow_position,shadow_draw}.c and include/item_rope_draw.h.
+Flares use src/particle/arrow_{pause,fire_draw,smoke_draw,spark_draw}.c.
+The PC renderer passes the projected 12.4 coordinates and GS depth to
+line-list and textured quad draws. GTEX pages 3 to 5 are supplied by
+the scene loader. The arrow spark uses crossed endpoint widths and the
+item shadow keeps the slope adjustments across the 24-entry queue.
+
 ## Kurenai desktop tools (2026-12-29)
 
 The F1 pages, campaign file selection, keyboard and gamepad bindings,

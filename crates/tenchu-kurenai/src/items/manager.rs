@@ -201,6 +201,7 @@ pub struct Item {
     pub alpha: f32,
     pub visible: bool,
     culled_attachment: bool,
+    moving_shadow: bool,
     pub angles: Vec3,
     pub rope: Option<Rope>,
     pub attached_bone: usize,
@@ -791,6 +792,7 @@ impl Mission {
             let item = &mut manager.items[i];
             item.visible = false;
             item.culled_attachment = false;
+            item.moving_shadow = false;
             if item.state == State::MapInit {
                 if !manager.model_loading {
                     item.enter(&mut self.combat);

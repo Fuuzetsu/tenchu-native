@@ -348,6 +348,7 @@ impl Item {
             return;
         }
         self.projectile_hit(ctx.stage, movement);
+        self.moving_shadow = true;
         if flying {
             self.angles = orientation(self.body.velocity);
             self.angles.z = -FRAC_PI_4;

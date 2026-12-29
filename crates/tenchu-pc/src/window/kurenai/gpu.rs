@@ -12,6 +12,13 @@ pub(super) enum Mode {
     Subtract,
     Weapon,
     Fringe,
+    Effect,
+    EffectAdd,
+    EffectSubtract,
+    Line,
+    LineAlpha,
+    LineAdd,
+    LineSubtract,
     Overlay,
     Flat,
     Glow,
@@ -24,11 +31,15 @@ impl Mode {
     fn blend(self) -> Option<w::BlendState> {
         use w::{BlendComponent as C, BlendFactor as F, BlendOperation as Op};
         let (src_factor, dst_factor, operation) = match self {
-            Self::Opaque | Self::Flat | Self::Mask => return None,
+            Self::Opaque | Self::Flat | Self::Mask | Self::Line => return None,
             Self::Masked => (F::DstAlpha, F::OneMinusDstAlpha, Op::Add),
-            Self::Add | Self::Glow => (F::SrcAlpha, F::One, Op::Add),
+            Self::Add | Self::Glow | Self::EffectAdd | Self::LineAdd => {
+                (F::SrcAlpha, F::One, Op::Add)
+            }
             Self::Brighten => (F::Dst, F::SrcAlpha, Op::Add),
-            Self::Subtract | Self::Darken => (F::SrcAlpha, F::One, Op::ReverseSubtract),
+            Self::Subtract | Self::Darken | Self::EffectSubtract | Self::LineSubtract => {
+                (F::SrcAlpha, F::One, Op::ReverseSubtract)
+            }
             _ => return Some(w::BlendState::ALPHA_BLENDING),
         };
         Some(w::BlendState {
@@ -50,7 +61,7 @@ pub(crate) struct Gpu {
     global: w::BindGroup,
     images: w::BindGroupLayout,
     textures: Vec<w::BindGroup>,
-    pipelines: [w::RenderPipeline; 13],
+    pipelines: [w::RenderPipeline; 20],
     depth: Option<(w::Extent3d, w::TextureView)>,
 }
 
@@ -143,6 +154,13 @@ impl Gpu {
             Mode::Subtract,
             Mode::Weapon,
             Mode::Fringe,
+            Mode::Effect,
+            Mode::EffectAdd,
+            Mode::EffectSubtract,
+            Mode::Line,
+            Mode::LineAlpha,
+            Mode::LineAdd,
+            Mode::LineSubtract,
             Mode::Overlay,
             Mode::Flat,
             Mode::Glow,
@@ -152,6 +170,14 @@ impl Gpu {
         ];
         let pipelines = modes.map(|mode| {
             let overlay = mode as usize >= Mode::Overlay as usize;
+            let projected = !overlay && mode as usize >= Mode::Effect as usize;
+            let vertex = if overlay {
+                "screen"
+            } else if projected {
+                "projected"
+            } else {
+                "world"
+            };
             let fragment = match mode {
                 Mode::Fringe => "fringe",
                 Mode::Brighten => "brighten",
@@ -169,7 +195,7 @@ impl Gpu {
                 layout: Some(&layout),
                 vertex: w::VertexState {
                     module: &shader,
-                    entry_point: Some(if overlay { "screen" } else { "world" }),
+                    entry_point: Some(vertex),
                     buffers: &[w::VertexBufferLayout {
                         array_stride: size_of::<Vertex>() as u64,
                         step_mode: w::VertexStepMode::Vertex,
@@ -188,12 +214,17 @@ impl Gpu {
                     compilation_options: Default::default(),
                 }),
                 primitive: w::PrimitiveState {
+                    topology: if projected && mode as usize >= Mode::Line as usize {
+                        w::PrimitiveTopology::LineList
+                    } else {
+                        w::PrimitiveTopology::TriangleList
+                    },
                     cull_mode: (mode == Mode::Weapon).then_some(w::Face::Back),
                     ..Default::default()
                 },
                 depth_stencil: Some(w::DepthStencilState {
                     format: w::TextureFormat::Depth32Float,
-                    depth_write_enabled: !overlay && mode != Mode::Fringe,
+                    depth_write_enabled: !overlay && !projected && mode != Mode::Fringe,
                     depth_compare: if overlay {
                         w::CompareFunction::Always
                     } else {

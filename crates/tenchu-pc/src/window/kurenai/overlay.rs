@@ -5,6 +5,10 @@ use super::{
 use glam::Vec2;
 use std::collections::HashMap;
 use tenchu_assets::kurenai::{hud::HudData, scenery::SceneTexture, ui::SOLID};
+use tenchu_kurenai::{
+    particles::render::{self, Texture},
+    projection::Projection,
+};
 use tenchu_kurenai::{player::View, scenery::project_sky, world::World};
 
 pub(super) struct Overlay {
@@ -36,6 +40,19 @@ impl Overlay {
             }
         }
         Self { pages, slots }
+    }
+
+    pub fn effects(&self, mesh: &mut Mesh, world: &World, view: Projection, viewer: glam::Vec3) {
+        render::draw(world, view, viewer, |texture, blend, primitive| {
+            let page = match texture {
+                Texture::Page(page) => self.pages.get(&page).copied(),
+                Texture::Slot(slot) => self.slots.get(&slot).copied(),
+                Texture::Solid => Some(Page::SOLID),
+            };
+            if let Some(page) = page {
+                mesh.effect(page, blend, primitive);
+            }
+        });
     }
 
     pub fn background(&self, mesh: &mut Mesh, world: &World, index: usize, free: Option<View>) {

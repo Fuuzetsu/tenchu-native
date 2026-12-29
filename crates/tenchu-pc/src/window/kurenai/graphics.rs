@@ -298,6 +298,9 @@ impl Graphics {
                 view,
                 player.into(),
             )?;
+            stage
+                .overlay
+                .effects(&mut self.frame, world, view, player.into());
         }
         let overlay = self.frame.batches.len();
         if !game.hidden && world.show_hud && self.options.hud && camera.is_none() {

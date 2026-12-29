@@ -6,6 +6,7 @@ use tenchu_assets::kurenai::{
     scenery::{self, ModelLighting, Scenery},
     ui::Quad,
 };
+use tenchu_kurenai::particles::render::{Blend, Primitive};
 use tenchu_kurenai::skin;
 
 #[repr(C)]
@@ -235,6 +236,35 @@ impl Mesh {
             });
         }
     }
+    pub fn effect(&mut self, page: Page, blend: Blend, primitive: Primitive) {
+        let first = self.vertices.len() as u32;
+        let start = self.indices.len() as u32;
+        let mode = match (matches!(primitive, Primitive::Line(_)), blend) {
+            (true, Blend::Copy) => Mode::Line,
+            (true, Blend::Alpha) => Mode::LineAlpha,
+            (true, Blend::Add) => Mode::LineAdd,
+            (true, Blend::Subtract) => Mode::LineSubtract,
+            (false, Blend::Alpha | Blend::Copy) => Mode::Effect,
+            (false, Blend::Add) => Mode::EffectAdd,
+            (false, Blend::Subtract) => Mode::EffectSubtract,
+        };
+        let (vertices, indices): (&[_], &[u32]) = match &primitive {
+            Primitive::Line(v) => (v, &[0, 1]),
+            Primitive::Triangle(v) => (v, &[0, 1, 2]),
+            Primitive::Quad(v) => (v, &[0, 1, 2, 2, 1, 3]),
+        };
+        self.vertices.extend(vertices.iter().map(|v| Vertex {
+            position: v.position.into(),
+            uv: std::array::from_fn(|j| {
+                (v.uv[j] - f32::from(page.origin[j])) / page.size[j] as f32
+            }),
+            color: v.color.map(|v| f32::from(v) / 128.),
+            cutoff: 0.5 / 255.,
+        }));
+        self.indices.extend(indices.iter().map(|&i| first + i));
+        self.screen_batch(page.image, mode, start);
+    }
+
     pub fn quad(&mut self, page: Page, q: &Quad) {
         let first = self.vertices.len() as u32;
         let start = self.indices.len() as u32;

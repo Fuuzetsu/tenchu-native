@@ -26,6 +26,12 @@ struct Output {
     return Output(p * in.position.w, in.uv, in.color, in.cutoff, p.w);
 }
 
+@vertex fn projected(in: Vertex) -> Output {
+    let p = (in.position.xy - vec2(2048.)) * vec2(1./256., -1./112.);
+    let clip = vec4(p, in.position.z / 230000000., 1.) / in.position.w;
+    return Output(clip, in.uv, in.color, in.cutoff, 0.);
+}
+
 @vertex fn screen(in: Vertex) -> Output {
     let p = in.position.xy * vec2(1./256., -1./112.) + vec2(-1., 1.);
     return Output(vec4(p, 1., 1.), in.uv, in.color, in.cutoff, 0.);

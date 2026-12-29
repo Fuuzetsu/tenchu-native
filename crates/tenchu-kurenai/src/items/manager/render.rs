@@ -38,6 +38,19 @@ pub(super) fn display_check(
 }
 
 impl Item {
+    pub(crate) fn projects_shadow(&self, world: &World, eye: Vec3, viewer: Vec3) -> bool {
+        self.moving_shadow
+            && self.body.flags & 0x8800 == 0
+            && (eye - self.body.position).length_squared() >= 1500.
+            && display_check(
+                &world.stage,
+                world.mission.game.cutscene_status & 1 != 0,
+                eye,
+                viewer,
+                self.body.position,
+            ) == Some(true)
+    }
+
     fn direct_request(&self) -> bool {
         match self.code {
             0x271f => self.state == State::Stay && self.step >= 4,

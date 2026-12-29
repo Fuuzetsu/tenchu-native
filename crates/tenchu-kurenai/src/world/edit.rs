@@ -153,6 +153,11 @@ impl World {
                         "Wait for the paired action to finish before removing this actor.".into(),
                     );
                 }
+                // An F1 removal can precede either player's pickup on the same
+                // tick. The retiring task will never run the carried callback.
+                if m.combat.corpses.ids().any(|body| body == id) {
+                    m.combat.corpses.delete(id);
+                }
                 self.roster.kill_enemy(slot);
             }
             ActorEdit::Move(_) => {

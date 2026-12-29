@@ -1313,6 +1313,41 @@ fn kurenai_disc_coop_carry() {
         assert_eq!(w.roster.get(slot).unwrap().unit.actor.offset_partner, None);
     }
     w.edit_actor(id, ActorEdit::Remove).unwrap();
+    assert!(w.mission.combat.corpses.ids().next().is_none());
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_removed_body_pickup() {
+    use tenchu_kurenai::{
+        input::{CIRCLE, R1},
+        world::ActorEdit,
+    };
+
+    // Pickup before the retiring task runs used to leave the carrier
+    // waiting at step 0. After retirement the stale pose could still be lifted.
+    for (owner, pickup) in [(0, 0), (1, 4)] {
+        let (mut w, slot) = fallen_guard(false);
+        let id = w.roster.get(slot).unwrap().unit.actor.id;
+        position_for_carry(&mut w, slot, owner);
+        assert!(w.mission.combat.poses.contains_key(&id));
+        w.edit_actor(id, ActorEdit::Remove).unwrap();
+        let mut ports = [Port::default(), Port::default()];
+        for t in 0..12 {
+            ports[owner].update(Pad {
+                buttons: if t < pickup { R1 } else { R1 | CIRCLE },
+                ..Default::default()
+            });
+            w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)
+                .unwrap();
+            let heroes = [&w.player.actor, &w.partner.as_ref().unwrap().player.actor];
+            assert_eq!(heroes[owner].action, 8);
+            assert_eq!(heroes[owner].offset_partner, None);
+            assert!(w.mission.combat.corpses.ids().next().is_none());
+            assert_eq!(w.roster.get(slot).is_some(), t < 2);
+            assert_eq!(w.mission.combat.poses.contains_key(&id), t < 2);
+        }
+    }
 }
 
 #[test]

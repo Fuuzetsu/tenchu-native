@@ -336,6 +336,9 @@ impl Roster {
                 if c.flags & 0x800 == 0 {
                     m.enemies.alive = m.enemies.alive.wrapping_sub(1);
                 }
+                // A settled body continues publishing its pose off the hit
+                // list until enemy_reset releases the skin.
+                m.combat.poses.remove(&c.id);
                 return Ok(());
             }
             enemy.state.retire_step = Some(step + 1);

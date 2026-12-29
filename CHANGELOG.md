@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Removing a body through **F1 → Teleport / actor** in Kurenai now
+  prevents either player from getting stuck trying to lift it.
+
 - Kurenai adds **Modern sparks** and **Spark amount** under **F1 →
   Contact effects** for blocks, deflections and weapon clashes in either
   view. Original and F8 preserve the disc effects.

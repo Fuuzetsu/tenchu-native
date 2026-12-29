@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai removed bodies (2026-12-30)
+
+Checked supplied 8ba3a030 `src/character/{enemy_lifecycle,hit_entry,
+carry_entry,player_carry_carrier,player_carry_corpse}.c` and
+`src/item/object_registry.c`. The carrier waits for the body callback
+to advance past step 0. An F1 removal replaces that callback before
+the enemy's next turn, so the command also deletes the body from
+the pickup list before either player can claim it. The final
+`enemy_reset` step releases the model and its last published pose.
+Retired damage owners remain available for existing projectiles.
+SLPS-25384 checks cover pickup on the removal tick and after retirement.
+
 ## Kurenai weapon impact rendering (2026-12-30)
 
 Reference the supplied Japanese decomp at 8ba3a03, in

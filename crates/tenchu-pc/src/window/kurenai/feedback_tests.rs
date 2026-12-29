@@ -111,24 +111,30 @@ fn kurenai_feedback_samples_prior_effects_in_each_camera() -> Result<()> {
     Ok(())
 }
 
-fn pane(mesh: &mut Mesh, [x, end]: [f32; 2], y: f32, z: f32, color: [u8; 4]) {
-    use tenchu_assets::kurenai::scenery::ModelLighting;
-    use tenchu_kurenai::skin;
-    let light = ModelLighting {
-        ambient: [1.; 3],
-        directions: [[0.; 3]; 3],
-        colors: [[0.; 3]; 3],
-        strength: 0.,
-    };
+fn pane(mesh: &mut Mesh, bounds: [f32; 2], y: f32, z: f32, color: [u8; 4]) {
     let mat = skin::Material {
         texture: None,
         alpha_test: 8,
+        equal_depth: true,
+        rgb_only: false,
         blend: false,
         cull: false,
         lit: false,
         flags: 0x20000,
         primitive: 3,
     };
+    surface(mesh, bounds, y, z, color, mat);
+}
+
+fn surface(
+    mesh: &mut Mesh,
+    [x, end]: [f32; 2],
+    y: f32,
+    z: f32,
+    color: [u8; 4],
+    mat: skin::Material,
+) {
+    let light = tenchu_assets::kurenai::scenery::ModelLighting::default();
     let vertices = [[x, y], [end, y], [x, 224.], [end, 224.]].map(|[x, y]| skin::Vertex {
         position: glam::Vec3::new(x, y, z),
         color: color.map(|c| f32::from(c) / 255.),
@@ -138,6 +144,72 @@ fn pane(mesh: &mut Mesh, [x, end]: [f32; 2], y: f32, z: f32, color: [u8; 4]) {
     for strip in [[0, 1, 2], [2, 1, 3]] {
         mesh.triangle(0, &light, mat, strip.map(|i| vertices[i]));
     }
+}
+
+#[test]
+#[ignore = "requires a graphics adapter"]
+fn kurenai_actor_depth_and_rigid_rgb() -> Result<()> {
+    let mut gpu = pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .unwrap();
+        Gpu::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+    })?;
+    let mut mesh = Mesh::default();
+    let red = [255, 0, 0, 157];
+    let blue = [0, 0, 255, 255];
+    let green = [0, 255, 0, 255];
+    let skin = skin::Material {
+        texture: None,
+        alpha_test: 192,
+        equal_depth: true,
+        rgb_only: true,
+        blend: true,
+        cull: false,
+        lit: false,
+        flags: 0,
+        primitive: 0x25c,
+    };
+    let object = skin::Material {
+        alpha_test: 2,
+        equal_depth: false,
+        blend: false,
+        cull: true,
+        flags: 1,
+        primitive: 0x21c,
+        ..skin
+    };
+    pane(&mut mesh, [0., 512.], 0., 0.5, red);
+    // At equal Z only ZbuffNormal replaces the first surface.
+    surface(&mut mesh, [0., 128.], 0., 0.5, blue, skin);
+    surface(&mut mesh, [256., 128.], 0., 0.5, blue, object);
+    // Alpha failure on a baked prop replaces RGB. A skin blends RGB.
+    // Neither changes alpha or blocks the next triangle at Z=0.6.
+    surface(&mut mesh, [384., 256.], 0., 0.8, [0, 0, 255, 0], object);
+    surface(&mut mesh, [384., 512.], 0., 0.8, [0, 0, 255, 128], skin);
+    pane(&mut mesh, [256., 512.], 112., 0.6, green);
+    mesh.upload(&gpu);
+    let target = gpu.capture_target([4, 2]);
+    let mut view = gpu::SCREEN;
+    view[..4].copy_from_slice(&[
+        [1. / 256., 0., 0., 0.],
+        [0., -1. / 112., 0., 0.],
+        [0., 0., 1., 0.],
+        [-1., 1., 0., 1.],
+    ]);
+    view[5][1] = 1.;
+    gpu.draw(&target, &view, [0., 0., 4., 2.], true, |gpu, pass| {
+        mesh.bind(pass);
+        gpu.batch(pass, &mesh, 0..mesh.batches.len());
+    });
+    let pixels = crate::capture::read_pixels(&gpu.device, &gpu.queue, &target)?;
+    assert_eq!(
+        &pixels[..16],
+        [blue, red, [0, 0, 255, 157], [127, 0, 128, 157]].as_flattened()
+    );
+    assert_eq!(&pixels[16..], [blue, red, green, green].as_flattened());
+    Ok(())
 }
 
 #[test]

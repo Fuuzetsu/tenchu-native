@@ -285,7 +285,10 @@ impl StageCloth {
     ) {
         for (i, (state, entry)) in self.entries.iter().zip(data).enumerate() {
             if entry.visibility & self.mask != 0 {
-                let material = Material::new(entry.cloth.texture, 0, 0x25c, false, true);
+                // BGCLTH is submitted in Path2Group0Env, before ZbuffNormal.
+                let mut material = Material::new(entry.cloth.texture, 0, 0x25c, false, true);
+                material.alpha_test = 2;
+                material.equal_depth = false;
                 draw_panels(&state.panels, &entry.cloth, material, &mut |mat, tri| {
                     emit(i, mat, tri)
                 });

@@ -35,6 +35,8 @@ struct Part {
 #[derive(Default)]
 pub(super) struct Actors {
     pub shadows: Mesh,
+    /// First group-4 batch. Earlier stage objects receive the shadow mask.
+    pub group4: usize,
     pub camouflage: Vec<std::ops::Range<usize>>,
     objects: HashMap<Key, Option<Part>>,
     characters: HashMap<u16, usize>,
@@ -123,7 +125,11 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
 
     fn display(&mut self) {
         self.queue.sort_by_key(|(order, _)| *order);
-        for (_, packet) in std::mem::take(&mut self.queue) {
+        let mut group4 = None;
+        for ((group, _), packet) in std::mem::take(&mut self.queue) {
+            if group4.is_none() && group >= 4 {
+                group4 = Some(self.mesh.screen_boundary());
+            }
             match packet {
                 Packet::Skin { id, model, light } => self.model(id, model, light),
                 Packet::Rigid {
@@ -134,6 +140,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
                 } => self.rigid(key, matrix, &light, tint),
             }
         }
+        self.actors.group4 = group4.unwrap_or_else(|| self.mesh.screen_boundary());
     }
 
     fn rigid(&mut self, key: Key, matrix: Mat4, light: &ModelLighting, tint: [f32; 4]) {

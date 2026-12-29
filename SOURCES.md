@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai model groups and GS tests (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/model/{list_display,pass_packets,
+shadow_display,skin_pass_packets,skin_draw,legacy_request,cloth_draw}.c
+identify the group-4 boundary, effect cloth and shadow order and GS depth,
+alpha and color-write rules. Groups 0 and 5 use GREATER. Actor ZbuffNormal
+and AlphaIsZero use GEQUAL. AFAIL RGB_ONLY on a non-blended divide packet
+includes zero-alpha texels and preserves both Z and destination alpha.
+src/model/vu1_matrix_initialize.c emits skin and cloth PRIM 0x25c. Legacy
+primitive and divide flags come from SLPS-25384 CHARA, SSP and CMDL packets.
+
 ## Kurenai score overlay and destination alpha (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/menu/result_text.c sets the

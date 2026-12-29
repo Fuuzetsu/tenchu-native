@@ -596,6 +596,14 @@ impl Graphics {
             if self.options.shadows {
                 stage.actors.shadows.upload(&self.gpu);
             }
+        }
+        let actors = if draw_scene {
+            stage.actors.group4
+        } else {
+            background
+        };
+        let cloth = self.frame.screen_boundary();
+        if draw_scene {
             stage.overlay.cloth(&mut self.frame, world, view);
         }
         let effects = self.frame.screen_boundary();
@@ -745,7 +753,7 @@ impl Graphics {
                 feedback: feedback.then_some(gpu::Feedback {
                     mesh: &self.frame,
                     captures: &captures,
-                    actors: background..effects,
+                    actors: actors..cloth,
                     camouflage: &stage.actors.camouflage,
                     particles: effects..wires,
                 }),
@@ -776,10 +784,11 @@ impl Graphics {
                     while let Some(i) = visible.next_if(|&i| !stage.scene.chunks[i].late()) {
                         gpu.batch(pass, scenery, chunks[i].clone());
                     }
-                    if !feedback {
-                        self.frame.bind(pass);
-                        gpu.batch(pass, &self.frame, background..effects);
-                    }
+                    // At the group-4 marker, effectClothDisplay runs
+                    // immediately before shadowListDiaplay.
+                    self.frame.bind(pass);
+                    gpu.batch(pass, &self.frame, background..actors);
+                    gpu.batch(pass, &self.frame, cloth..effects);
                 }
                 visible
             },
@@ -787,6 +796,7 @@ impl Graphics {
                 if draw_scene {
                     if part == 0 && !feedback {
                         self.frame.bind(pass);
+                        gpu.batch(pass, &self.frame, actors..cloth);
                         gpu.batch(pass, &self.frame, effects..wires);
                     }
                     scenery.bind(pass);
@@ -1127,6 +1137,12 @@ mod tests {
         let shadow = draw(&world, true, None);
         world.player.model.render_flags |= 0x80;
         let plain = draw(&world, true, None);
+        // The shadow mask precedes the actor list. Compare the center of
+        // Rin's torso, away from the floor visible around the silhouette.
+        for y in 86..118 {
+            let body = (320 * y + 153) * 4..(320 * y + 164) * 4;
+            assert_eq!(shadow[body.clone()], plain[body], "row {y}");
+        }
         // The accumulated shadow uses TEXA=48, blending black at 48/128.
         let count = plain
             .chunks_exact(4)

@@ -272,14 +272,17 @@ impl Mesh {
         let offset = self.vertices.len() as u32;
         let start = self.indices.len() as u32;
         let image = mat.texture.map_or(0, |i| base + i);
-        let mode = if mat.cull {
-            Mode::Weapon
-        } else if mat.blend {
-            Mode::Alpha
-        } else {
-            Mode::Opaque
+        let mode = match (mat.cull, mat.equal_depth, mat.blend) {
+            (true, _, true) => Mode::Weapon,
+            (true, _, false) => Mode::RigidOpaque,
+            (_, true, true) => Mode::SkinAlpha,
+            (_, true, false) => Mode::SkinOpaque,
+            (_, _, true) => Mode::Alpha,
+            (_, _, false) => Mode::Opaque,
         };
-        let fringe = mat.alpha_test > 2;
+        // GREATER 0 only fails at zero alpha, which leaves RGB unchanged
+        // when blending is enabled.
+        let fringe = mat.rgb_only && (mat.alpha_test > 2 || !mat.blend);
         self.vertices.extend(tri.map(|v| {
             let mut rgb = Vec3::from(lighting.ambient);
             for (direction, color) in lighting.directions.iter().zip(&lighting.colors) {

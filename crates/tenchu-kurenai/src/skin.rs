@@ -36,6 +36,8 @@ pub struct Material {
     pub texture: Option<usize>,
     /// Depth-writing threshold on a 0..255 alpha scale.
     pub alpha_test: u8,
+    pub equal_depth: bool,
+    pub rgb_only: bool,
     pub blend: bool,
     pub cull: bool,
     pub lit: bool,
@@ -55,6 +57,12 @@ impl Material {
                 8
             } else {
                 192
+            },
+            equal_depth: !legacy,
+            rgb_only: if legacy {
+                flags & 1 != 0
+            } else {
+                flags & 0x20000 == 0
             },
             blend: primitive & 0x40 != 0,
             cull: legacy,
@@ -347,8 +355,8 @@ pub fn prop_matrix(prop: &Prop, owner: &Model) -> Option<Mat4> {
 
 /// Rigid legacy models use the owning task's world matrix directly.
 pub fn draw_weapon(skin: &Skin, matrix: Mat4, mut emit: impl FnMut(Material, [Vertex; 3])) {
-    if let Geometry::Object { mesh, .. } = &skin.geometry {
-        emit_mesh(mesh, &[matrix], 0, 0, None, &mut emit);
+    if let Geometry::Object { mesh, flags, .. } = &skin.geometry {
+        emit_mesh(mesh, &[matrix], 0, u32::from(*flags), None, &mut emit);
     }
 }
 

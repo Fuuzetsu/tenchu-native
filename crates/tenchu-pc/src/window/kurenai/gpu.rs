@@ -13,6 +13,10 @@ pub(super) enum Mode {
     Brighten,
     Subtract,
     Weapon,
+    RigidOpaque,
+    RigidRgb,
+    SkinAlpha,
+    SkinOpaque,
     Fringe,
     FrameAlpha,
     FrameAdd,
@@ -63,6 +67,9 @@ impl Mode {
         use w::{BlendComponent as C, BlendFactor as F, BlendOperation as Op};
         let (src_factor, dst_factor, operation) = match self {
             Self::Opaque
+            | Self::SkinOpaque
+            | Self::RigidOpaque
+            | Self::RigidRgb
             | Self::RgbOpaque
             | Self::WaterMask
             | Self::CamouflageMask
@@ -395,6 +402,10 @@ impl Gpu {
             Mode::Brighten,
             Mode::Subtract,
             Mode::Weapon,
+            Mode::RigidOpaque,
+            Mode::RigidRgb,
+            Mode::SkinAlpha,
+            Mode::SkinOpaque,
             Mode::Fringe,
             Mode::FrameAlpha,
             Mode::FrameAdd,
@@ -442,7 +453,14 @@ impl Gpu {
         let pipelines = modes.map(|mode| {
             let overlay = mode as usize >= Mode::Overlay as usize;
             let projected = !overlay && mode as usize >= Mode::Effect as usize;
-            let rgb = matches!(mode, Mode::RgbOpaque | Mode::RgbAlpha | Mode::RgbAdd);
+            let rgb = matches!(
+                mode,
+                Mode::RgbOpaque | Mode::RgbAlpha | Mode::RgbAdd | Mode::RigidRgb
+            );
+            let skin = matches!(
+                mode,
+                Mode::SkinOpaque | Mode::SkinAlpha | Mode::Fringe | Mode::CamouflageMask
+            );
             let framebuffer = matches!(
                 mode,
                 Mode::FrameAlpha | Mode::FrameAdd | Mode::FrameBrighten | Mode::FrameSubtract
@@ -505,7 +523,7 @@ impl Gpu {
             // score draw. The remaining overlay never reads its low bits.
             let mask = if matches!(mode, Mode::Mask | Mode::ResultMask) {
                 w::ColorWrites::ALPHA
-            } else if rgb || matches!(mode, Mode::TextureAdd | Mode::ResultText) {
+            } else if rgb || matches!(mode, Mode::TextureAdd | Mode::ResultText | Mode::Fringe) {
                 w::ColorWrites::COLOR
             } else {
                 w::ColorWrites::ALL
@@ -549,7 +567,8 @@ impl Gpu {
                     } else {
                         w::PrimitiveTopology::TriangleList
                     },
-                    cull_mode: (mode == Mode::Weapon).then_some(w::Face::Back),
+                    cull_mode: matches!(mode, Mode::Weapon | Mode::RigidOpaque | Mode::RigidRgb)
+                        .then_some(w::Face::Back),
                     ..Default::default()
                 },
                 depth_stencil: depth.then_some(w::DepthStencilState {
@@ -570,7 +589,7 @@ impl Gpu {
                         w::CompareFunction::GreaterEqual
                     } else if overlay {
                         w::CompareFunction::Always
-                    } else if volume {
+                    } else if volume || skin {
                         w::CompareFunction::GreaterEqual
                     } else {
                         w::CompareFunction::Greater
@@ -1302,18 +1321,6 @@ impl Gpu {
             },
         );
         let mut remaining = scene(self, &mut pass);
-        if let Some(feedback) = &frame.feedback {
-            let mesh = feedback.mesh;
-            mesh.bind(&mut pass);
-            let mut next = feedback.actors.start;
-            for actor in feedback.camouflage {
-                self.batch(&mut pass, mesh, next..actor.start);
-                drop(pass);
-                pass = self.camouflage(&mut encoder, &frame, mesh, actor.clone());
-                next = actor.end;
-            }
-            self.batch(&mut pass, mesh, next..feedback.actors.end);
-        }
         if let Some(mesh) = volumes {
             drop(pass);
             let mut accumulation = self.pass(
@@ -1350,6 +1357,14 @@ impl Gpu {
         if let Some(feedback) = &frame.feedback {
             let mesh = feedback.mesh;
             mesh.bind(&mut pass);
+            let mut next = feedback.actors.start;
+            for actor in feedback.camouflage {
+                self.batch(&mut pass, mesh, next..actor.start);
+                drop(pass);
+                pass = self.camouflage(&mut encoder, &frame, mesh, actor.clone());
+                next = actor.end;
+            }
+            self.batch(&mut pass, mesh, next..feedback.actors.end);
             let mut next = feedback.particles.start;
             for &(batch, source) in feedback.captures {
                 self.batch(&mut pass, mesh, next..batch);
@@ -1483,7 +1498,12 @@ impl Gpu {
             pass.set_pipeline(&self.pipelines[batch.mode as usize]);
             pass.draw_indexed(batch.indices.clone(), 0, 0..1);
             if batch.fringe {
-                pass.set_pipeline(&self.pipelines[Mode::Fringe as usize]);
+                let fringe = if batch.mode == Mode::RigidOpaque {
+                    Mode::RigidRgb
+                } else {
+                    Mode::Fringe
+                };
+                pass.set_pipeline(&self.pipelines[fringe as usize]);
                 pass.draw_indexed(batch.indices.clone(), 0, 0..1);
             }
         }

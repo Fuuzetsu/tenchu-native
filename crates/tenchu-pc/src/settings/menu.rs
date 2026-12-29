@@ -2954,10 +2954,12 @@ pub fn rows_for(
             (
                 Item::AttackAssist,
                 "Forward melee assist",
-                on(if runtime == super::runtime::Runtime::Darkness {
-                    s.rfd_attack_assist
-                } else {
-                    s.attack_assist
+                on(match runtime {
+                    super::runtime::Runtime::Darkness => s.rfd_attack_assist,
+                    super::runtime::Runtime::Kurenai => {
+                        super::gameplay::kurenai_options(s, d).attack_assist
+                    }
+                    _ => s.attack_assist,
                 }),
                 "Prefer a nearby enemy in front with a clear terrain path, then retain it through a combo. Turns smoothly during the original wind-up only; no extra reach, damage or hit time. Stealth kills, ranged attacks and backward attacks stay original. Gameplay option; off by default.",
             ),

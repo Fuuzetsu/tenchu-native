@@ -26,6 +26,7 @@ pub struct KurenaiPractice {
     pub seeded: bool,
     pub keep_active: bool,
     pub multi_target: bool,
+    pub attack_assist: bool,
     pub independent_attacks: bool,
     pub player: usize,
     pub hero: usize,

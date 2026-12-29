@@ -233,6 +233,12 @@ react to bodies, direct hits and story events. **F1 → Simulation** also
 lets you scale sight distance or keep distant guards moving. These
 options can change encounters and the sequence of random draws.
 
+**F1 → Simulation → Forward melee assist** favors a visible opponent
+straight ahead when you start a forward combo. It follows that opponent
+during the wind-up and lets go if they leave range or move behind cover.
+Attack reach, reverse moves and stealth attacks stay unchanged. The
+setting is optional and applies to both players in local co-op.
+
 **F1 → Simulation → Independent enemy attacks** lets additional guards
 pursue you after the three pursuit slots fill. It also removes the
 extra delay for chain and dart attacks when several guards engage.

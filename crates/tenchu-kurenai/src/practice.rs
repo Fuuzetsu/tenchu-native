@@ -26,6 +26,7 @@ pub struct Options {
     pub stealth: bool,
     pub keep_active: bool,
     pub multi_target: bool,
+    pub attack_assist: bool,
     pub independent_attacks: bool,
     pub sight_percent: u16,
 }
@@ -37,6 +38,7 @@ impl Default for Options {
             stealth: false,
             keep_active: false,
             multi_target: false,
+            attack_assist: false,
             independent_attacks: false,
             sight_percent: 100,
         }

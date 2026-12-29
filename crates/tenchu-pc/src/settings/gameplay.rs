@@ -86,6 +86,11 @@ pub(crate) fn kurenai_options(
         } else {
             settings.kurenai_independent_attacks
         },
+        attack_assist: if k.seeded {
+            k.attack_assist
+        } else {
+            settings.kurenai_attack_assist
+        },
         multi_target: if k.seeded {
             k.multi_target
         } else {
@@ -102,7 +107,10 @@ pub fn current_for(runtime: Runtime, settings: &Settings, debug: &Debug) -> Opti
         let rules = match runtime {
             Runtime::Kurenai => {
                 let opts = kurenai_options(settings, debug);
-                opts.keep_active == p.active && !opts.independent_attacks && !opts.multi_target
+                opts.keep_active == p.active
+                    && !opts.independent_attacks
+                    && !opts.multi_target
+                    && !opts.attack_assist
             }
             Runtime::Darkness => {
                 !settings.rfd_bleeding.enabled

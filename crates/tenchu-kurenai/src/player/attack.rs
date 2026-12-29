@@ -34,6 +34,7 @@ impl Player {
     pub(super) fn melee(
         &mut self,
         data: &Resources,
+        stage: &crate::Stage,
         control: Control,
         m: &mut crate::mission::Mission,
         timer: &mut impl FnMut() -> u16,
@@ -41,7 +42,7 @@ impl Player {
         let c = &self.actor;
         let lance = matches!(self.weapons.primary.kind, 19 | 25);
         if c.action == 0x33 || (c.action == 0x36 && lance) {
-            return self.combo(data, control, m, timer);
+            return self.combo(data, stage, control, m, timer);
         }
         let combat = &m.combat;
         let action = c.action;

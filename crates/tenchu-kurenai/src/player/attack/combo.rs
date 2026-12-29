@@ -233,6 +233,7 @@ impl Player {
     pub(in crate::player) fn combo(
         &mut self,
         data: &Resources,
+        stage: &crate::Stage,
         control: Control,
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
@@ -271,8 +272,17 @@ impl Player {
                 }
             }
         }
-        self.retarget(&m.combat);
-        self.aim_attack();
+        let combo = &self.attack.combo;
+        let forward = match data.definition.hero {
+            Hero::Rin => combo.current <= 2,
+            Hero::Ayame => combo.current <= 3,
+        };
+        if m.practice.attack_assist && self.actor.control_type == 0 && forward {
+            self.assist_swing(stage, &m.combat, combo.step == 0);
+        } else {
+            self.retarget(&m.combat);
+            self.aim_attack();
+        }
         match self.attack.hit_phase {
             0 if self.actor.strike.active() => self.attack.hit_phase = 1,
             1 if !self.actor.strike.active() => self.attack.hit_phase = 3,

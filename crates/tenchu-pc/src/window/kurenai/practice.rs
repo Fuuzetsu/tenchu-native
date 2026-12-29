@@ -185,10 +185,12 @@ impl Session {
         if d.kurenai.seeded {
             d.kurenai.keep_active = preset.active;
             d.kurenai.multi_target = false;
+            d.kurenai.attack_assist = false;
             d.kurenai.independent_attacks = false;
         } else {
             self.settings.keep_enemies_active = preset.active;
             self.settings.kurenai_multi_target_attacks = false;
+            self.settings.kurenai_attack_assist = false;
             self.settings.kurenai_independent_attacks = false;
             self.settings.sight_percent = preset.sight;
             self.settings.cutscene_speed = preset.cutscene_speed(&self.settings);
@@ -230,6 +232,7 @@ impl Session {
                 | KurenaiHealth
                 | KurenaiSkills
                 | KeepEnemiesActive
+                | AttackAssist
                 | MultiTargetAttacks
                 | IndependentAttacks
                 | SightDistance
@@ -278,6 +281,13 @@ impl Session {
             IndependentAttacks => {
                 self.settings.kurenai_independent_attacks =
                     !reset && !self.settings.kurenai_independent_attacks;
+            }
+            AttackAssist if seeded => {
+                self.debug.kurenai.attack_assist = !reset && !self.debug.kurenai.attack_assist;
+            }
+            AttackAssist => {
+                self.settings.kurenai_attack_assist =
+                    !reset && !self.settings.kurenai_attack_assist;
             }
             MultiTargetAttacks if seeded => {
                 self.debug.kurenai.multi_target = !reset && !self.debug.kurenai.multi_target;
@@ -371,7 +381,11 @@ impl Session {
             && (previous != saved
                 || matches!(
                     item,
-                    KeepEnemiesActive | SightDistance | MultiTargetAttacks | IndependentAttacks
+                    KeepEnemiesActive
+                        | SightDistance
+                        | MultiTargetAttacks
+                        | IndependentAttacks
+                        | AttackAssist
                 ))
         {
             self.store.write(&self.settings)?;

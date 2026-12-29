@@ -66,6 +66,7 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
         Stealth,
         KeepEnemiesActive,
         MultiTargetAttacks,
+        AttackAssist,
         IndependentAttacks,
         RememberExperiment,
     ] {
@@ -80,6 +81,7 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
             stealth: true,
             keep_active: true,
             multi_target: true,
+            attack_assist: true,
             independent_attacks: true,
             sight_percent: 50
         }
@@ -99,6 +101,10 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
             .practice
             .independent_attacks
     );
+    assert!(settings.kurenai_attack_assist);
+    assert!(!settings.attack_assist && !settings.rfd_attack_assist);
+    s.practice_edit(&Edit::Reset(AttackAssist))?;
+    assert!(!s.campaign.world().unwrap().mission.practice.attack_assist);
     assert!(settings.kurenai_multi_target_attacks);
     assert!(!settings.multi_target_attacks && !settings.rfd_multi_target_attacks);
     s.practice_edit(&Edit::Reset(MultiTargetAttacks))?;

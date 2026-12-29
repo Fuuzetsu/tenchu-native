@@ -107,6 +107,9 @@ impl Runtime {
                 Item::ResetTweaks => {
                     "Return to original movement speed, sight, guard activation, attacks and armor. Disable practice tools. Keeps bags, skills and graphics."
                 }
+                Item::AttackAssist => {
+                    "Favor a visible enemy directly ahead at the start of a forward combo swing. Track that enemy until the weapon becomes active or the target leaves reach. Reverse attacks and stealth kills keep normal targeting."
+                }
                 Item::IndependentAttacks => {
                     "Allow more than three enemies to pursue the players and remove the extra wait between chain or dart shots. Each enemy still uses its own attack timing."
                 }
@@ -845,9 +848,8 @@ impl Runtime {
                 | KurenaiHealth | KurenaiSkills | GodMode | Stealth | Armor | GiveItems
                 | ClearItems | Inventory(_) | RememberExperiment | RememberItems
                 | ReduceItemCounts | SightDistance | KeepEnemiesActive | MultiTargetAttacks
-                | IndependentAttacks | Filtering | Magnification | ResetTweaks | GameplayPreset => {
-                    None
-                }
+                | AttackAssist | IndependentAttacks | Filtering | Magnification | ResetTweaks
+                | GameplayPreset => None,
                 _ => Some("This setting is unavailable in Kurenai."),
             };
         }

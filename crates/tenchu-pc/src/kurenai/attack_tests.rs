@@ -144,6 +144,86 @@ fn opponent(id: usize, position: Vec3, action_flags: u64) -> Opponent {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_combo_assist() {
+    use tenchu_kurenai::combat::Hit;
+    fixture(|stage, data, _, control| {
+        let mut start = stage.start;
+        start.yaw = 0.;
+        let origin = Vec3::from(start.position);
+        let target = |id, delta| {
+            let center = origin + delta;
+            Opponent {
+                body: Hit::Cylinder {
+                    center,
+                    offset: Vec3::ZERO,
+                    radius: 30.,
+                    height: -150.,
+                },
+                ..opponent(id, center, 0)
+            }
+        };
+        for (enabled, cover) in [(false, false), (true, false), (true, true)] {
+            let mut p = Player::new(data, start).unwrap();
+            let mut m = Mission::new(0, 1);
+            m.practice.attack_assist = enabled;
+            m.combat.targets = vec![
+                target(8, Vec3::new(-70., 0., -78.)),
+                target(9, Vec3::new(0., 0., -120.)),
+            ];
+            let mut port = Port::default();
+            // Let the character establish the normal standing cylinder.
+            for _ in 0..2 {
+                p.tick(data, stage, &port, control, &mut m, &mut || 0)
+                    .unwrap();
+            }
+            let mut heading = 0.;
+            for tick in 0..=6 {
+                if tick == 3 {
+                    m.combat.targets[0] = target(8, Vec3::new(0., 0., -125.));
+                    m.combat.targets[1] = target(9, Vec3::new(20., 0., -120.));
+                }
+                if tick == 4 {
+                    if cover {
+                        // The wall behind the start position crosses this ray.
+                        m.combat.targets[1] = target(9, Vec3::new(0., 0., -215.));
+                    } else {
+                        m.combat.targets[1].life = 0.;
+                    }
+                }
+                if tick == 5 {
+                    m.combat.targets[1] = target(9, Vec3::new(-60., 0., -120.));
+                }
+                port.update(Pad {
+                    buttons: if tick == 0 { SQUARE } else { 0 },
+                    ..Pad::default()
+                });
+                p.tick(data, stage, &port, control, &mut m, &mut || 0)
+                    .unwrap();
+                if tick > 0 {
+                    assert_eq!(p.actor.motion, 84);
+                    assert_eq!(
+                        p.attack.target,
+                        if enabled {
+                            (tick < 4).then_some(9)
+                        } else {
+                            Some(8)
+                        }
+                    );
+                    if enabled && tick == 3 {
+                        heading = p.actor.rotation.y;
+                        assert!((-0.21..0.).contains(&heading));
+                    }
+                    if enabled && tick > 3 {
+                        assert_eq!(p.actor.rotation.y, heading);
+                    }
+                }
+            }
+        }
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_target_order() {
     fixture(|stage, data, _, control| {
         let mut start = stage.start;

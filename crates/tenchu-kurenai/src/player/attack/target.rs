@@ -1,8 +1,67 @@
 use super::{Combat, Player};
 use crate::{combat::Opponent, math::between};
-use std::f32::consts::{FRAC_PI_3, PI};
+use glam::Vec3;
+use std::f32::consts::{FRAC_PI_3, PI, TAU};
+
+const TURN: f32 = 0.20943952;
 
 impl Player {
+    // As in RFD, acquire once at the start of each forward swing. A
+    // target lost to cover or range cannot pull the player back mid-swing.
+    pub(super) fn assist_swing(&mut self, stage: &crate::Stage, combat: &Combat, opening: bool) {
+        let retained = self.attack.target.take();
+        self.attack.angle = 0.;
+        let c = &self.actor;
+        if c.strike.active() || (!opening && retained.is_none()) {
+            return;
+        }
+        let origin = c.position + Vec3::Y * (c.height * 0.5);
+        let mut best = f32::INFINITY;
+        for t in &combat.targets {
+            if (!opening && retained != Some(t.id))
+                || t.id == c.id
+                || t.definition == 0x33
+                || t.action_flags & 0x18020 != 0
+                || t.collision_flags & 2 != 0
+            {
+                continue;
+            }
+            let reach = 240. + c.radius + t.radius;
+            let Some(distance) = super::super::lock::check(c, t, reach * reach) else {
+                continue;
+            };
+            let delta = t.stage_position - c.position;
+            if distance == 0. || delta.y.abs() >= 300. {
+                continue;
+            }
+            let angle = between(delta.x, delta.z, c.rotation.y);
+            let score = distance.sqrt() + angle.abs() * (3. * 4096. / (10. * TAU));
+            if angle.abs() > FRAC_PI_3 || score >= best {
+                continue;
+            }
+            let crate::combat::Hit::Cylinder {
+                center,
+                offset,
+                height,
+                ..
+            } = t.body
+            else {
+                continue;
+            };
+            let aim = center + offset + Vec3::Y * (height * 0.5);
+            if crate::collision::enemy_eyes(stage, origin, aim - origin, !0x10, 0x10) {
+                best = score;
+                self.attack.target = Some(t.id);
+                self.attack.angle = angle;
+            }
+        }
+        let step = self.attack.angle.clamp(-TURN, TURN);
+        self.attack.angle -= step;
+        if step != 0. {
+            self.turn(step);
+        }
+    }
+
     pub(super) fn attack_search(&mut self, combat: &Combat) {
         self.attack.target = None;
         let c = &self.actor;
@@ -85,11 +144,7 @@ impl Player {
         if self.attack.target.is_none() {
             return;
         }
-        let step = if self.attack.angle < 0.0 {
-            -0.20943952
-        } else {
-            0.20943952
-        };
+        let step = if self.attack.angle < 0.0 { -TURN } else { TURN };
         self.attack.angle -= step;
         if (step > 0.0 && self.attack.angle > 0.0) || (step < 0.0 && self.attack.angle < 0.0) {
             self.turn(step);

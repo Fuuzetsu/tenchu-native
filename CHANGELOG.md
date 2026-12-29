@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai, **F1 → Simulation → Forward melee assist** helps either
+  local player track a visible target during the wind-up of a swing.
 - Kurenai now supports all five gameplay presets and **Reset
   simulation tweaks** under **F1 → Simulation**.
 - Fixed Kurenai’s HUD while paused and cleared stuck lock-on input

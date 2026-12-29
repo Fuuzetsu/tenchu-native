@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai optional forward assist (2026-12-30)
+
+Uses the center-biased distance from this repo's tenchu-rfd/src/actors/
+target/melee/assist.rs. Read-only tenchu-kurenai-decomp 8ba3a03
+src/character/{player_attack,attack_target_checks,pl00_combo,pl01_combo,
+target_checks}.c supply the original turns, branches and target limits.
+Optional host mode uses the game's target and collision tests, including
+the line from the player's mid-height to the opponent's body cylinder.
+Reconsider candidates on each new forward swing. Track through the wind-up
+only. Both JP heroes were checked at the stage 0 start, where the wall
+blocks the farther candidate despite being in range.
+
 ## Kurenai gameplay presets (2026-12-30)
 
 Reuse Tenchu Native settings/gameplay.rs for activation, sight, scene

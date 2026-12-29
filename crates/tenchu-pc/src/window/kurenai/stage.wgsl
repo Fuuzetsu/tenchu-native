@@ -30,6 +30,15 @@ struct Output {
 
 @vertex fn world(in: Vertex) -> Output {
     let p = view.projection * vec4(in.position.xyz, 1.);
+    if in.position.w == 0. {
+        // Background strips and their replacement fans use FTOI4 on
+        // absolute GS coordinates. Preserve perspective STQ after snapping.
+        let scale = vec2(256. / view.display.x, -112.);
+        let screen = p.xy / p.w * scale + vec2(2048.);
+        let fixed = trunc(screen * 16.) / 16. - vec2(2048.);
+        let snapped = vec4f(fixed / scale * p.w, p.zw);
+        return Output(snapped, in.uv, in.color, in.cutoff, p.w);
+    }
     return Output(p * in.position.w, in.uv, in.color, in.cutoff, p.w);
 }
 

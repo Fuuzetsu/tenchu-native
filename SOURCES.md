@@ -57,6 +57,14 @@ the same intersections for host projection. This avoids the VU's inverse
 matrix round trip and can differ in floating point rounding. Nothing
 in the projection feeds the movement camera, residency, or collision.
 
+Each camera uploads its own accepted indices and the new fan vertices
+after a shared pool of SMP vertices. Fans precede each strip. The shader
+truncates absolute GS XY to 12.4 before mapping into the host viewport.
+Depth and interpolation continue to use native GPU precision. Optional
+widescreen widens the two horizontal clip extents. The episode 0 fixture
+compares stage pixels before and after VU slicing at the live mission
+camera, changes aspect and checks repeatability on return.
+
 ## Kurenai co-op pickups (2026-12-30)
 
 The optional co-op extension uses the hero variants and exclusions in

@@ -1,6 +1,9 @@
+#[path = "stage_view.rs"]
+mod stage_view;
 use super::gpu::{Gpu, Mode};
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
+pub(super) use stage_view::StageDraw;
 use std::ops::Range;
 use tenchu_assets::kurenai::{
     scenery::{self, ModelLighting, Scenery},
@@ -50,30 +53,43 @@ impl Mesh {
     }
 
     pub fn upload(&mut self, gpu: &Gpu) {
-        if self.indices.is_empty() {
+        self.upload_with_prefix(gpu, &[]);
+    }
+
+    /// A stage retains the same prefix until its GPU resources are released.
+    /// Each camera only rewrites the clipped fans and the current index list.
+    fn upload_with_prefix(&mut self, gpu: &Gpu, prefix: &[Vertex]) {
+        if self.indices.is_empty() && prefix.is_empty() {
             return;
         }
+        let prefix = bytemuck::cast_slice(prefix);
         let vertices = bytemuck::cast_slice(&self.vertices);
         let indices = bytemuck::cast_slice(&self.indices);
-        if self.buffers.as_ref().is_none_or(|(v, i)| {
-            v.size() < vertices.len() as u64 || i.size() < indices.len() as u64
-        }) {
-            let buffer = |data: &[u8], usage| {
-                gpu.device.create_buffer(&wgpu::BufferDescriptor {
-                    label: Some("Kurenai mesh"),
-                    size: data.len().next_power_of_two() as u64,
-                    usage: usage | wgpu::BufferUsages::COPY_DST,
-                    mapped_at_creation: false,
-                })
-            };
-            self.buffers = Some((
-                buffer(vertices, wgpu::BufferUsages::VERTEX),
-                buffer(indices, wgpu::BufferUsages::INDEX),
-            ));
-        }
-        let (v, i) = self.buffers.as_ref().unwrap();
-        gpu.queue.write_buffer(v, 0, vertices);
-        gpu.queue.write_buffer(i, 0, indices);
+        let capacity = |old: Option<wgpu::Buffer>, bytes: usize, usage| {
+            if let Some(old) = old.filter(|b| b.size() >= bytes as u64) {
+                return old;
+            }
+            let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("Kurenai mesh"),
+                size: bytes.max(4).next_power_of_two() as u64,
+                usage: usage | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            if usage == wgpu::BufferUsages::VERTEX && !prefix.is_empty() {
+                gpu.queue.write_buffer(&buffer, 0, prefix);
+            }
+            buffer
+        };
+        let (old_vertices, old_indices) = self.buffers.take().unzip();
+        let v = capacity(
+            old_vertices,
+            prefix.len() + vertices.len(),
+            wgpu::BufferUsages::VERTEX,
+        );
+        let i = capacity(old_indices, indices.len(), wgpu::BufferUsages::INDEX);
+        gpu.queue.write_buffer(&v, prefix.len() as u64, vertices);
+        gpu.queue.write_buffer(&i, 0, indices);
+        self.buffers = Some((v, i));
     }
 
     pub fn bind(&self, pass: &mut wgpu::RenderPass<'_>) {
@@ -124,23 +140,22 @@ impl Mesh {
             }
             ranges.push(start..mesh.batches.len());
         }
-        mesh.upload(gpu);
-        mesh.vertices = Vec::new();
-        mesh.indices = Vec::new();
+        // Stage vertices use the GS screen grid. Model packets carry
+        // their own positive homogeneous factor in this lane.
+        for v in &mut mesh.vertices {
+            v.position[3] = 0.;
+        }
         (mesh, ranges, materials)
     }
 
-    /// Share both buffers and remove whole triangles from the preview
+    /// Share the source mesh and remove whole triangles from the preview
     /// draw ranges. RGB-only fringe passes reuse the same index spans.
     pub fn without_faces(
         &self,
         chunks: &[Range<usize>],
         omit: &[u32],
     ) -> (Self, Vec<Range<usize>>) {
-        let mut preview = Self {
-            buffers: self.buffers.clone(),
-            ..Self::default()
-        };
+        let mut preview = Self::default();
         let mut ranges = Vec::with_capacity(chunks.len());
         for chunk in chunks {
             let first = preview.batches.len();

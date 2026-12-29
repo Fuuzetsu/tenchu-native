@@ -169,6 +169,7 @@ struct Stage {
     areas: Option<areas::Areas>,
     materials: materials::Materials,
     stage: Mesh,
+    projected: Mesh,
     actors: Actors,
     overlay: overlay::Overlay,
     messages: tenchu_assets::kurenai::messages::Messages,
@@ -499,6 +500,7 @@ impl Graphics {
                 areas,
                 materials,
                 stage,
+                projected: Mesh::default(),
                 actors: Actors::default(),
             }));
         }
@@ -538,9 +540,9 @@ impl Graphics {
         let view = self.options.projection(world, index);
         let draw_scene = !game.hidden && !self.options.collision_only;
         let resident = &world.streaming.resident;
-        let (scenery, chunks, visible) = if draw_scene && camera.is_some() && self.options.all_areas
+        let (batches, chunks, visible) = if draw_scene && camera.is_some() && self.options.all_areas
         {
-            // The initial upload releases CPU geometry. On first activation
+            // The initial upload drains the source batches. On first activation
             // recover only the overlap table, preserving all GPU resources.
             let areas = match &mut stage.areas {
                 Some(areas) => areas,
@@ -555,11 +557,15 @@ impl Graphics {
                 *resident,
                 stage.episode,
             );
-            (&preview.mesh, &preview.chunks, preview.visible.clone())
+            (
+                &preview.mesh.batches,
+                &preview.chunks,
+                preview.visible.clone(),
+            )
         } else {
             let (slots, mask) = areas::room(world, index, player, self.options.split(world));
             let visible = stage.scene.visible_mask(&slots, mask).collect();
-            (&stage.stage, &stage.chunks, visible)
+            (&stage.stage.batches, &stage.chunks, visible)
         };
         if draw_scene {
             stage.materials.prepare(
@@ -572,6 +578,20 @@ impl Graphics {
         }
         let fog = partner.map_or(world.display.fog.current, |p| p.fog.current);
         let aspect = self.options.aspect(world);
+        if draw_scene {
+            geometry::StageDraw {
+                source: &stage.stage,
+                strips: &stage.scene.strips,
+                batches,
+                clip: tenchu_kurenai::scenery::BackgroundClip::new(&view, aspect.horizontal()),
+            }
+            .prepare(
+                &self.gpu,
+                &mut stage.projected,
+                visible.iter().map(|&i| chunks[i].clone()),
+            );
+        }
+        let scenery = &stage.projected;
         let [x, y, z, w] = aspect.clip(view.matrix);
         let [r, g, b] = fog.color.map(|c| f32::from(c) / 255.);
         let uniforms = [

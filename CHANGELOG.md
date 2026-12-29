@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Close walls and floors in Kurenai now clip at the PS2 camera
+  boundaries, including separate views in co-op and widescreen.
+
 - Rewinding Kurenai no longer advances the next choice in a set
   of custom sounds or music tracks.
 

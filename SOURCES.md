@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai menu preview compositing (2026-12-29)
+
+The renderer reads Preview and menu backdrop batches from the PC-independent
+game and asset crates. In the supplied tenchu-kurenai-decomp 8ba3a03,
+menu/player_select.c submits the sky centered on the eye, then the roof,
+character and projected light at (10, -4200, 5000). graphics/depth_state.c
+and graphics/textured_primitives.c show that make_ZZset(1,0) tests without
+writing Z, and the sprite inherits the first corner's Z. Drawing that
+sprite in the ordinary 2D layer obscured the selected actor. The depth-tested
+effect path and an occlusion regression cover this case.
+
 ## Kurenai three-dimensional menu scenes (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/menu/{player_select,

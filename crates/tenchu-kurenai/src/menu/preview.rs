@@ -24,6 +24,29 @@ pub struct Preview<'a> {
     pub projection: Projection,
     pub actors: Vec<PreviewActor<'a>>,
     pub behind: usize,
+    pub(crate) light: Option<glam::Vec4>,
+}
+
+impl Preview<'_> {
+    /// The light sprite keeps its projected Z for both corners.
+    pub fn light_sprite(
+        &self,
+        art: &tenchu_assets::kurenai::menu::Art,
+    ) -> Option<(usize, crate::particles::render::Primitive)> {
+        use crate::particles::render::{Primitive, Vertex};
+        let sun = self.light?;
+        let y = super::fixed(sun.y);
+        let quad = Primitive::Quad(std::array::from_fn(|i| {
+            let x = if i & 1 == 0 { 1848. } else { 2248. };
+            let y = if i & 2 == 0 { y - 125. } else { y + 125. };
+            Vertex {
+                position: glam::Vec4::new(x, y, sun.z.trunc(), 1.),
+                uv: [i & 1, i >> 1].map(|k| [0.5, 255.][k]),
+                color: [128; 4],
+            }
+        }));
+        Some((art.page(2), quad))
+    }
 }
 
 pub(crate) struct Actor {

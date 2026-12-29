@@ -82,34 +82,7 @@ impl Mesh {
         for chunk in &mut scene.chunks {
             let start = mesh.batches.len();
             for batch in std::mem::take(&mut chunk.batches) {
-                if batch.indices.is_empty() {
-                    continue;
-                }
-                let mode = if !batch.translucent {
-                    Mode::Opaque
-                } else {
-                    match chunk.alpha {
-                        0x48 => Mode::Add,
-                        0x49 => Mode::Brighten,
-                        0x42 => Mode::Subtract,
-                        _ => Mode::Alpha,
-                    }
-                };
-                let indices = mesh.indices.len() as u32;
-                let first = mesh.vertices.len() as u32;
-                mesh.vertices.extend(batch.vertices.iter().map(|v| Vertex {
-                    position: Vec3::from(v.position).extend(1.).into(),
-                    uv: v.uv,
-                    color: v.color,
-                    cutoff: 0.5 / 255.,
-                }));
-                mesh.indices.extend(batch.indices.iter().map(|i| first + i));
-                mesh.batches.push(Batch {
-                    image: batch.texture.map_or(0, |page| base + page),
-                    mode,
-                    indices: indices..mesh.indices.len() as u32,
-                    fringe: false,
-                });
+                mesh.scenery_batch(base, &batch, chunk.alpha, Vec3::ZERO);
             }
             ranges.push(start..mesh.batches.len());
         }
@@ -117,6 +90,37 @@ impl Mesh {
         mesh.vertices = Vec::new();
         mesh.indices = Vec::new();
         (mesh, ranges)
+    }
+
+    pub fn scenery_batch(&mut self, base: usize, batch: &scenery::Batch, alpha: u8, offset: Vec3) {
+        if batch.indices.is_empty() {
+            return;
+        }
+        let mode = if !batch.translucent {
+            Mode::Opaque
+        } else {
+            match alpha {
+                0x48 => Mode::Add,
+                0x49 => Mode::Brighten,
+                0x42 => Mode::Subtract,
+                _ => Mode::Alpha,
+            }
+        };
+        let indices = self.indices.len() as u32;
+        let first = self.vertices.len() as u32;
+        self.vertices.extend(batch.vertices.iter().map(|v| Vertex {
+            position: (Vec3::from(v.position) + offset).extend(1.).into(),
+            uv: v.uv,
+            color: v.color,
+            cutoff: 0.5 / 255.,
+        }));
+        self.indices.extend(batch.indices.iter().map(|i| first + i));
+        self.batches.push(Batch {
+            image: batch.texture.map_or(0, |page| base + page),
+            mode,
+            indices: indices..self.indices.len() as u32,
+            fringe: false,
+        });
     }
 
     pub fn triangle(

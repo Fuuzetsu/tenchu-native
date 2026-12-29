@@ -583,24 +583,16 @@ impl Campaign {
             Process::Menu(menu) => {
                 let art = self.art.as_ref().unwrap();
                 graphics.menu(
-                    &self.assets,
                     art,
                     &menu.draw(&self.save, art),
                     menu.fade(),
-                    menu.selected_player(),
+                    menu.preview(),
                     target,
                 )
             }
             Process::Results(score, _) => {
                 let art = self.art.as_ref().unwrap();
-                graphics.menu(
-                    &self.assets,
-                    art,
-                    &score.draw(art),
-                    &score.fade,
-                    None,
-                    target,
-                )
+                graphics.menu(art, &score.draw(art), &score.fade, score.preview(), target)
             }
         }
     }

@@ -76,6 +76,7 @@ impl Players {
             projection,
             actors: vec![self.models.as_ref()?[self.selected].preview()],
             behind: 0,
+            light: projection.project(Vec3::new(10., -4200., 5000.)),
         })
     }
 
@@ -198,18 +199,6 @@ impl Players {
     }
 
     pub(super) fn draw(&self, out: &mut Vec<Quad>, art: &Art) {
-        if let Some((_, _, view)) = self.scene()
-            && let Some(sun) = view.project(Vec3::new(10., -4200., 5000.))
-        {
-            let y = super::fixed(sun.y) - 1936.;
-            out.push(Quad::rect(
-                art.page(2),
-                [56., y - 125., 456., y + 125.],
-                [0.5, 0.5, 255., 255.],
-                [128; 4],
-                Blend::Alpha,
-            ));
-        }
         if !(99..=101).contains(&self.step) {
             return;
         }

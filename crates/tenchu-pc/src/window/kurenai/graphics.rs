@@ -18,13 +18,12 @@ use tenchu_assets::{
     kurenai::{
         menu::{Art, Screen},
         player::Hero,
-        scenery::{ModelLighting, Scenery},
-        skin::Skin,
+        scenery::Scenery,
         ui::{Quad, SOLID},
     },
 };
 use tenchu_kurenai::{
-    Assets, game::Fade, mission::Mission, motion::Model, player::Control, projection::Projection,
+    Assets, game::Fade, menu::Preview, mission::Mission, player::Control, projection::Projection,
     save::Save, skin, world::World,
 };
 
@@ -90,7 +89,8 @@ struct Stage {
 struct Pages {
     screen: Screen,
     pages: Vec<Page>,
-    characters: [Option<(Skin, usize)>; 2],
+    characters: std::collections::HashMap<u16, usize>,
+    base: usize,
 }
 
 fn clip(lens: Mat4) -> [[f32; 4]; 4] {
@@ -195,11 +195,10 @@ impl Graphics {
 
     pub fn menu(
         &mut self,
-        assets: &Assets<impl ReadAt>,
         art: &Art,
         quads: &[Quad],
         transition: &Fade,
-        player: Option<(Hero, &Model, Projection)>,
+        preview: Option<Preview<'_>>,
         target: &wgpu::Texture,
     ) -> Result<()> {
         if !matches!(&self.scene, Scene::Menu(p) if p.screen == art.screen) {
@@ -217,7 +216,8 @@ impl Graphics {
                         origin: [0; 2],
                     })
                     .collect(),
-                characters: [None, None],
+                characters: Default::default(),
+                base,
             }));
         }
         let Scene::Menu(pages) = &mut self.scene else {
@@ -226,36 +226,57 @@ impl Graphics {
         self.frame.clear();
         let mut uniforms = [[0.; 4]; 6];
         uniforms[5][1] = 1.;
-        if let Some((hero, model, view)) = player {
-            uniforms[..4].copy_from_slice(&clip(view.matrix));
-            let slot = &mut pages.characters[hero as usize];
-            if slot.is_none() {
-                let mut skin = assets
-                    .skin(if hero == Hero::Ayame { 0 } else { 5 })?
-                    .ok_or("Missing selector model")?;
-                let base = self.gpu.upload(&skin.textures);
-                for image in &mut skin.textures {
-                    image.rgba = Vec::new();
-                }
-                *slot = Some((skin, base));
+        let draw = |frame: &mut Mesh, pages: &[Page], quads: &[Quad]| -> Result<()> {
+            for q in quads {
+                let page = if q.page == SOLID {
+                    Page::SOLID
+                } else {
+                    *pages.get(q.page).ok_or("Missing Kurenai menu texture")?
+                };
+                frame.quad(page, q);
             }
-            let (skin, base) = slot.as_ref().unwrap();
-            let lights = selector_lights(model);
-            skin::draw(skin, model, view.eye, view.focal_length, |mat, tri| {
-                self.frame.triangle(*base, &lights, mat, tri)
-            });
+            Ok(())
+        };
+        let behind = preview.as_ref().map_or(0, |p| p.behind);
+        let (back, front) = quads
+            .split_at_checked(behind)
+            .ok_or("Missing Kurenai preview layers")?;
+        draw(&mut self.frame, &pages.pages, back)?;
+        if let Some(preview) = preview {
+            let view = preview.projection;
+            uniforms[..4].copy_from_slice(&clip(view.matrix));
+            for layer in &art.backdrops {
+                let offset = if layer.follow_eye {
+                    view.eye
+                } else {
+                    glam::Vec3::ZERO
+                };
+                for batch in &layer.batches {
+                    self.frame.scenery_batch(pages.base, batch, 0x44, offset);
+                }
+            }
+            for actor in &preview.actors {
+                let base = *pages
+                    .characters
+                    .entry(actor.slot)
+                    .or_insert_with(|| self.gpu.upload(&actor.skin.textures));
+                skin::draw(
+                    actor.skin,
+                    actor.model,
+                    view.eye,
+                    view.focal_length,
+                    |mat, tri| self.frame.triangle(base, &actor.lighting, mat, tri),
+                );
+            }
+            if let Some((page, light)) = preview.light_sprite(art) {
+                self.frame.effect(
+                    pages.pages[page],
+                    tenchu_kurenai::particles::render::Blend::Alpha,
+                    light,
+                );
+            }
         }
-        for q in quads {
-            let page = if q.page == SOLID {
-                Page::SOLID
-            } else {
-                *pages
-                    .pages
-                    .get(q.page)
-                    .ok_or("Missing Kurenai menu texture")?
-            };
-            self.frame.quad(page, q);
-        }
+        draw(&mut self.frame, &pages.pages, front)?;
         fade(&mut self.frame, transition);
         self.frame.upload(&self.gpu);
         self.gpu.draw(
@@ -487,29 +508,6 @@ impl Graphics {
     }
 }
 
-fn selector_lights(model: &Model) -> ModelLighting {
-    let mut light = ModelLighting {
-        ambient: [0.2; 3],
-        directions: [[0.; 3]; 3],
-        colors: [[0.; 3]; 3],
-        strength: 1.,
-    };
-    for (i, (position, brightness, radius)) in [
-        ([1., -74.15, -43.55], 1.5, 40.),
-        ([-41., 1.2, -40.], 0.7, 90.),
-        ([41., 1.2, -40.], 0.5, 90.),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let delta = glam::Vec3::from(position) - model.position;
-        light.directions[i] = delta.normalize_or_zero().to_array();
-        let f = (radius / delta.length()).min(1.);
-        light.colors[i] = [brightness * (f * f); 3];
-    }
-    light
-}
-
 pub(crate) fn render(
     assets: Assets<impl ReadAt>,
     path: &Path,
@@ -605,6 +603,49 @@ mod tests {
         assert!(first.chunks_exact(4).any(|p| p[0] > 64));
         assert_eq!(first, render_clip());
         assert_eq!(picture(), 30);
+        let mut selector = tenchu_kurenai::menu::Menu::players(Default::default());
+        let art = assets.menu_art(selector.screen()).unwrap();
+        let tables = assets.save_tables().unwrap();
+        let mut random = Default::default();
+        for _ in 0..260 {
+            selector
+                .tick(&mut tenchu_kurenai::menu::Tick {
+                    save: &mut clip_save,
+                    tables: &tables,
+                    art: &art,
+                    port: &Default::default(),
+                    flags: &mut 0,
+                    random: &mut random,
+                    timer: &mut || 7,
+                    events: &mut Vec::new(),
+                })
+                .unwrap();
+        }
+        let quads = selector.draw(&clip_save, &art);
+        let mut preview = |actor: bool| {
+            let mut view = selector.preview().unwrap();
+            if !actor {
+                view.actors.clear();
+            }
+            graphics
+                .menu(&art, &quads, selector.fade(), Some(view), &target)
+                .unwrap();
+            crate::capture::read_pixels(&graphics.gpu.device, &graphics.gpu.queue, &target).unwrap()
+        };
+        let player = preview(true);
+        let moon = preview(false);
+        // Only the upper body overlaps the moon. Testing the entire image
+        // would also pass if just the character's feet remained visible.
+        assert!(
+            player
+                .chunks_exact(4)
+                .zip(moon.chunks_exact(4))
+                .skip(320 * 112)
+                .take(320 * 43)
+                .filter(|(a, b)| a != b)
+                .count()
+                > 70
+        );
         let mut draw = |world: &World| {
             graphics.draw(&assets, world, &target).unwrap();
             crate::capture::read_pixels(&graphics.gpu.device, &graphics.gpu.queue, &target).unwrap()

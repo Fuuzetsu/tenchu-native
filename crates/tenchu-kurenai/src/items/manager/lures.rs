@@ -141,12 +141,16 @@ impl Item {
         self.bounce_count += 2;
     }
 
-    pub(super) fn rice_stay(&mut self, ctx: &mut Update) {
+    pub(super) fn lure_stay(&mut self, ctx: &mut Update) {
         if self.step == 0 {
             self.bounce_count += 1;
-            if self.bounce_count > 4 {
-                self.draw = Draw::None;
-                self.drop_set(ctx);
+            if self.bounce_count > if self.code == 0x2737 { 2 } else { 4 } {
+                if self.code == 0x2737 {
+                    self.frames = 20;
+                } else {
+                    self.draw = Draw::None;
+                    self.drop_set(ctx);
+                }
                 self.step = 2;
                 self.visible = true;
                 return;
@@ -158,8 +162,12 @@ impl Item {
             self.body.flags &= !0x200;
         }
         if self.step == 1 {
-            self.rice_contact(ctx);
+            if self.code == 0x2719 {
+                self.rice_contact(ctx);
+            }
             self.move_horizontal(ctx, false);
+        } else if self.code == 0x2737 {
+            self.incense(ctx);
         } else {
             self.stationary(ctx);
         }

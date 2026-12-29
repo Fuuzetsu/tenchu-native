@@ -224,7 +224,7 @@ impl Item {
 
     pub(super) fn bomb_stay(&mut self, ctx: &mut Update) {
         let bomb = self.code == 0x2715;
-        let flash = self.code == 0x2720;
+        let flash = matches!(self.code, 0x2720 | 0x2721);
         if self.step == 0 {
             if bomb {
                 self.allow_owner(ctx);
@@ -263,6 +263,8 @@ impl Item {
         }
         if self.step == 1 {
             self.move_horizontal(ctx, false);
+        } else if self.code == 0x2721 {
+            self.firecracker(ctx);
         } else if flash {
             self.flash(ctx);
         } else if !bomb && matches!(self.step, 3 | 4) {
@@ -270,6 +272,44 @@ impl Item {
         } else {
             self.support_broke(ctx, State::Release);
             self.visible = true;
+        }
+    }
+}
+
+impl Item {
+    fn firecracker(&mut self, ctx: &mut Update) {
+        self.frames -= 1;
+        if self.step == 2 {
+            if self.frames > 0 {
+                self.visible = true;
+                return;
+            }
+            self.body.flags |= 0x200000;
+            ctx.events.push(HitEvent::Effect {
+                actor: self.id,
+                kind: 0x83,
+                position: self.body.position,
+                angles: self.angles,
+            });
+            self.frames = 180;
+            self.enter(ctx.combat);
+            let o = ctx.combat.object_mut(Some(self.id)).unwrap();
+            o.strike.flags = 0x22400;
+            o.strike.damage = 7.;
+            self.body.flags |= 0x8000;
+            self.step = 3;
+        } else if self.frames <= 0 {
+            self.body.flags |= 8;
+        } else if self.hit_phase(ctx) {
+            let id = ctx.combat.next_id();
+            let o = ctx.combat.object_mut(Some(self.id)).unwrap();
+            o.strike.id = id;
+            o.strike.hits[0] = Hit::Cylinder {
+                center: self.body.position,
+                offset: Vec3::ZERO,
+                radius: 60.,
+                height: -80.,
+            };
         }
     }
 }

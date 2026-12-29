@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai firecrackers and incense (2026-12-29)
+
+Read-only tenchu-kurenai-decomp 8ba3a03, src/item/{firecracker,
+firecracker_move,incense,incense_move,manager_services,dango_move}.c and
+src/character/{item_use_throw_types,enemy_detect_items}.c. Preserve the
+eight-slot incense list's first-shortest eviction, strict <300-unit
+distance and DangoMove on broken support. The firecracker keeps its loop
+request through expiry. An active attack can survive the final step if
+the delete request preempts ItemHitChange. Both tick alignments occur
+in the two hero fixtures.
+
 ## Kurenai support probes (2026-12-29)
 
 Read-only tenchu-kurenai-decomp 8ba3a03, src/item/{breakable_support,

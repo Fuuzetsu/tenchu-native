@@ -112,7 +112,16 @@ impl Item {
             if dropping
                 && (matches!(
                     self.code,
-                    0x2713 | 0x2716 | 0x2717 | 0x2718 | 0x271a | 0x2720 | 0x2736 | 0x274b
+                    0x2713
+                        | 0x2716
+                        | 0x2717
+                        | 0x2718
+                        | 0x271a
+                        | 0x2720
+                        | 0x2721
+                        | 0x2736
+                        | 0x2737
+                        | 0x274b
                 ) || matches!(self.code, 0x2715 | 0x2723) && self.body.flags & 0x400 != 0)
             {
                 State::DropStay
@@ -129,13 +138,19 @@ impl Item {
 
     fn throw_launch(&mut self, ctx: &mut Update) {
         let bomb = self.code == 0x2715;
-        let rice = self.code == 0x2719;
+        let lure = matches!(self.code, 0x2719 | 0x2737);
         if bomb {
             self.light_fuse(ctx);
             self.step = 1;
         } else {
             if self.code == 0x2723 {
                 self.draw = Draw::Smoke;
+            } else if self.code == 0x2721 {
+                self.draw = Draw::Firecracker;
+                ctx.events.push(super::HitEvent::ItemEffect {
+                    item: self.id,
+                    kind: 0x82,
+                });
             }
             self.frames = 0;
             self.bounce_speed = -1.;
@@ -149,13 +164,13 @@ impl Item {
                 self.body.position += Vec3::new(s, 0., c) * (30. * sign);
                 self.body.flags |= 0x100;
                 (
-                    if bomb || rice { 7. } else { 10. },
+                    if bomb || lure { 7. } else { 10. },
                     -2.,
                     wrap(yaw - sign * 2.792527),
                 )
             }
             8 | 10 => (0., 1., yaw),
-            11 if !rice => {
+            11 if !lure => {
                 self.body.position = if bomb { c.position } else { c.stage_position };
                 self.body.flags |= 0x4100;
                 (
@@ -165,11 +180,12 @@ impl Item {
                 )
             }
             // KansyakuMove overwrites the computed aiming power in case 0.
-            _ if bomb || rice => (
-                if rice { 14. } else { 18. },
+            _ if bomb || lure => (
+                if lure { 14. } else { 18. },
                 if self.mode == 0 { 1. } else { -2. },
                 wrap(yaw + 0.05235988),
             ),
+            _ if self.code == 0x2721 => (6., -2., yaw),
             _ => (12., 24., yaw),
         };
         self.speed = speed;
@@ -180,10 +196,15 @@ impl Item {
             Some(point) => normalized(point - self.body.position),
             None => direction(facing),
         };
-        if rice {
+        if lure {
             self.angles.y = facing;
+            self.angles.x = 0.;
             self.body.normal = normalized(self.direction);
-            self.start_rice(ctx, false);
+            if self.code == 0x2719 || self.mode == 10 {
+                self.start_rice(ctx, false);
+            } else {
+                self.bounce_speed = -4.;
+            }
         } else {
             self.body.normal = -self.direction;
         }
@@ -259,7 +280,9 @@ impl Item {
                     self.speed *= 0.6;
                 }
                 _ => {
-                    if matches!(self.code, 0x2714 | 0x2723) {
+                    if self.code == 0x2737 && !dropping {
+                        self.speed *= 0.7;
+                    } else if matches!(self.code, 0x2714 | 0x2723) {
                         self.body.flags &= !0x200;
                     } else {
                         self.allow_owner(ctx);
@@ -268,7 +291,9 @@ impl Item {
                         }
                     }
                     let facing = self.body.reflect(&mut self.direction);
-                    if self.code == 0x2719 && !dropping {
+                    if self.code == 0x2737 && !dropping {
+                        self.angles.y = facing;
+                    } else if self.code == 0x2719 && !dropping {
                         self.angles.y = facing;
                         self.hit_target = None;
                     }
@@ -283,7 +308,10 @@ impl Item {
                 self.step = 2;
             }
         }
-        if self.code == 0x2719 && !dropping {
+        if (self.code == 0x2719
+            || self.code == 0x2737 && self.mode == 10 && self.state == State::Release)
+            && !dropping
+        {
             self.rice_contact(ctx);
         }
         let c = &ctx.owner.actor;

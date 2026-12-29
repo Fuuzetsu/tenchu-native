@@ -1,6 +1,7 @@
 //! Item task list. The frame phase resets hit testing before the oldest
 //! task runs. Even the callbacks named "draw" can change collision state.
 mod hook;
+mod incense;
 pub use hook::{Anchor, Rope};
 mod attachment;
 mod bombs;
@@ -36,6 +37,7 @@ pub struct Manager {
     pub items: Vec<Item>,
     pub eye: Vec3,
     rice: lures::Rice,
+    incense: [Option<usize>; 8],
     free: Vec<usize>,
     loader: Option<placement::Loader>,
     pub colored_rice: u8,
@@ -56,6 +58,7 @@ impl Default for Manager {
             items: Vec::new(),
             eye: Vec3::ZERO,
             rice: Default::default(),
+            incense: [None; 8],
             loader: None,
             free: (FIRST_ITEM..FIRST_ITEM + CAPACITY).rev().collect(),
             colored_rice: 0,
@@ -113,6 +116,7 @@ enum Draw {
     Rolling,
     Bone,
     Remote,
+    Firecracker,
 }
 
 #[derive(Debug, Default)]
@@ -230,6 +234,7 @@ struct Update<'a> {
     total_count: u32,
     eye: Vec3,
     cutscene: bool,
+    incense_change: Option<bool>,
     fireworks_frames: &'a mut i16,
     fireworks_source: &'a mut Vec3,
     rice: &'a mut lures::Rice,
@@ -359,13 +364,15 @@ impl Item {
             }
             State::StickyFall => self.attach_flight(ctx),
             State::Bound if self.code != 0x2735 => self.flight(ctx),
-            State::Stay if matches!(self.code, 0x2715 | 0x2720 | 0x2723) => self.bomb_stay(ctx),
+            State::Stay if matches!(self.code, 0x2715 | 0x2720 | 0x2721 | 0x2723) => {
+                self.bomb_stay(ctx)
+            }
             State::Stay if matches!(self.code, 0x2718 | 0x2722) => self.ground_item(ctx),
             State::Stay if self.code == 0x2714 => self.caltrop_stay(ctx),
             State::Stay if self.code == 0x2736 => self.mouse(ctx),
             State::Stay if self.code == 0x2745 => self.fireworks(ctx),
             State::Stay if self.code == 0x271f => self.claymore(ctx),
-            State::Stay if self.code == 0x2719 => self.rice_stay(ctx),
+            State::Stay if matches!(self.code, 0x2719 | 0x2737) => self.lure_stay(ctx),
             State::Stay if self.code == 0x274b => self.bone_stay(ctx),
             State::Stay if self.code != 0x2735 => self.bottle_stay(ctx),
             State::Water
@@ -450,6 +457,10 @@ impl Item {
             Draw::Rolling => self.angles.x = crate::math::wrap(self.angles.x + 0.34906584),
             Draw::Bone => (),
             Draw::Remote => self.remote_switch(ctx),
+            Draw::Firecracker => ctx.events.push(HitEvent::LoopSound {
+                item: self.id,
+                channel: 1,
+            }),
         }
         if self.body.flags & 0xc0 != 0
             && let Some(o) = ctx.combat.object_mut(Some(self.id))
@@ -609,7 +620,8 @@ impl Mission {
             } else if item.code == 0x272e {
                 manager.fan_tick(i, &mut self.random, timer);
             } else {
-                item.update(&mut Update {
+                let mut ctx = Update {
+                    incense_change: None,
                     stage,
                     total_count: self.total_count,
                     eye: manager.eye,
@@ -626,7 +638,9 @@ impl Mission {
                     events: &mut self.hit_events,
                     random: &mut self.random,
                     timer,
-                });
+                };
+                item.update(&mut ctx);
+                let change = ctx.incense_change;
                 if item.draw == Draw::Bone {
                     if item.frames > 0 {
                         item.frames -= 1;
@@ -650,6 +664,10 @@ impl Mission {
                         self.hit_events.push(HitEvent::Sound(actor, 0x3e));
                         item.body.flags |= 8;
                     }
+                }
+                if let Some(enter) = change {
+                    let id = item.id;
+                    manager.update_incense(id, enter);
                 }
             }
             i += 1;

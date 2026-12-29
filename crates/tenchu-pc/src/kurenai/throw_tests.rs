@@ -237,3 +237,88 @@ fn kurenai_disc_lures() {
         });
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_incense_firecrackers() {
+    for code in [0x2721, 0x2737] {
+        fixture(|stage, data, mut player, control| {
+            let mut m = Mission::new(0, 1);
+            let mut port = Port::default();
+            player.actor.inventory.add(code, 1);
+            m.register_player(&mut player.actor);
+            let mut effects = vec![];
+            let mut hit_ticks = vec![];
+            let mut scents = vec![];
+            let mut sounds = vec![];
+            let mut end = 0;
+            for tick in 0..800 {
+                m.combat.contacts(0);
+                m.hit_events.clear();
+                port.update(Pad {
+                    buttons: if tick == 0 { TRIANGLE } else { 0 },
+                    ..Default::default()
+                });
+                player
+                    .tick(data, stage, &port, control, &mut m, &mut || 0)
+                    .unwrap();
+                m.tick_items(stage, data, &mut player, &mut || 0);
+                let Some(item) = m.items.items.first() else {
+                    end = tick;
+                    break;
+                };
+                for e in &m.hit_events {
+                    match e {
+                        HitEvent::Effect {
+                            kind: kind @ (0x83 | 0x84),
+                            ..
+                        }
+                        | HitEvent::ItemEffect {
+                            kind: kind @ 0x82, ..
+                        } => effects.push((tick, *kind)),
+                        HitEvent::LoopSound { channel: 1, .. } => sounds.push(tick),
+                        _ => (),
+                    }
+                }
+                let p = item.body.position;
+                if let Some(scent) = m.items.nearest_incense(p + Vec3::Y * 299.) {
+                    assert_eq!(scent, p);
+                    assert_eq!(m.items.nearest_incense(p + Vec3::Y * 300.), None);
+                    scents.push(tick);
+                }
+                if let Some(o) = m.combat.object(Some(item.id))
+                    && let Hit::Cylinder {
+                        radius: 60.,
+                        height: -80.,
+                        ..
+                    } = o.strike.hits[0]
+                {
+                    assert_eq!(o.strike.damage, 7.);
+                    assert_eq!(o.strike.flags, 0x22400);
+                    hit_ticks.push((tick, o.strike.id));
+                }
+            }
+            let rin = i32::from(data.definition.hero == Hero::Rin);
+            if code == 0x2721 {
+                assert_eq!(effects, [(34, 0x82), (75 + rin, 0x83)]);
+                assert_eq!(end, 257 + rin);
+                assert_eq!(sounds, (34..=255 + rin).collect::<Vec<_>>());
+                // Expiry returns before the phase can clear the last active hit.
+                if rin == 0 {
+                    assert_eq!(hit_ticks.pop(), Some((255, 46)));
+                }
+                assert_eq!(
+                    hit_ticks,
+                    (78..=254).step_by(4).zip(2..=46).collect::<Vec<_>>()
+                );
+                assert!(scents.is_empty());
+            } else {
+                assert_eq!(effects, [(93 + rin, 0x84)]);
+                assert_eq!(scents, (93 + rin..573 + rin).collect::<Vec<_>>());
+                assert!(sounds.is_empty() && hit_ticks.is_empty());
+                assert_eq!(end, 657 + rin);
+            }
+            assert_eq!(player.actor.inventory.count(code), 0);
+        });
+    }
+}

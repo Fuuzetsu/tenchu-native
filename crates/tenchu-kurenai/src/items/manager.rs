@@ -4,6 +4,7 @@ mod hook;
 pub use hook::{Anchor, Rope};
 mod bombs;
 mod flight;
+mod lures;
 mod pickup;
 mod placement;
 use super::physics::{Body, DEEP_WATER, GROUND};
@@ -23,6 +24,7 @@ const CAPACITY: usize = 128;
 
 pub struct Manager {
     pub items: Vec<Item>,
+    rice: lures::Rice,
     free: Vec<usize>,
     loader: Option<placement::Loader>,
     pub phase: u8,
@@ -39,6 +41,7 @@ impl Default for Manager {
     fn default() -> Self {
         Self {
             items: Vec::new(),
+            rice: Default::default(),
             loader: None,
             free: (FIRST_ITEM..FIRST_ITEM + CAPACITY).rev().collect(),
             phase: 0,
@@ -86,6 +89,8 @@ enum Draw {
     Dummy,
     Fuse,
     Smoke,
+    Rolling,
+    Bone,
 }
 
 #[derive(Debug, Default)]
@@ -96,6 +101,7 @@ pub struct Item {
     pub stored_count: i16,
     pub code: i16,
     pub mode: u8,
+    pub hit_target: Option<usize>,
     pub aim_point: Option<Vec3>,
     pub effect_position: Vec3,
     pub body: Body,
@@ -178,6 +184,7 @@ impl Manager {
 
 struct Update<'a> {
     stage: &'a Stage,
+    rice: &'a mut lures::Rice,
     owner: &'a Player,
     combat: &'a mut Combat,
     events: &'a mut Vec<HitEvent>,
@@ -210,11 +217,8 @@ impl Item {
         false
     }
 
-    fn enter(&mut self, combat: &mut Combat) {
-        if self.body.flags & 0x40 != 0 {
-            return;
-        }
-        let mut target = Opponent {
+    fn opponent(&self) -> Opponent {
+        Opponent {
             id: self.id,
             category: self.code,
             position: self.body.position,
@@ -222,7 +226,14 @@ impl Item {
             collision_flags: u16::from(self.code == 0x2735),
             radius: self.body.radius,
             ..Default::default()
-        };
+        }
+    }
+
+    fn enter(&mut self, combat: &mut Combat) {
+        if self.body.flags & 0x40 != 0 {
+            return;
+        }
+        let mut target = self.opponent();
         target.strike.id = combat.next_id();
         if self.code == 0x2735 {
             target.strike.flags = 0x22140;
@@ -264,6 +275,8 @@ impl Item {
             State::Release | State::Drop | State::DropBound | State::Knocked => self.flight(ctx),
             State::Bound if self.code != 0x2735 => self.flight(ctx),
             State::Stay if matches!(self.code, 0x2715 | 0x2720 | 0x2723) => self.bomb_stay(ctx),
+            State::Stay if self.code == 0x2719 => self.rice_stay(ctx),
+            State::Stay if self.code == 0x274b => self.bone_stay(ctx),
             State::Stay if self.code != 0x2735 => self.bottle_stay(ctx),
             State::Water if self.code != 0x2735 => self.sink(ctx),
             State::DropStay => self.drop_stay(ctx),
@@ -332,10 +345,15 @@ impl Item {
             Draw::Dummy => self.dummy_delete(ctx.combat, ctx.phase),
             Draw::Fuse => self.fuse(ctx),
             Draw::Smoke => self.smoke(ctx),
+            Draw::Rolling => self.angles.x = crate::math::wrap(self.angles.x + 0.34906584),
+            Draw::Bone => (),
         }
-        if self.body.flags & 0x40 != 0
+        if self.body.flags & 0xc0 != 0
             && let Some(o) = ctx.combat.object_mut(Some(self.id))
         {
+            if let Hit::Cylinder { center, .. } | Hit::Sphere { center, .. } = &mut o.body {
+                *center = self.body.position;
+            }
             o.position = self.body.position;
             o.velocity = self.body.velocity;
             o.radius = self.body.radius;
@@ -438,11 +456,16 @@ impl Mission {
             {
                 item.state = State::Kill;
                 item.body.flags |= 0x200008;
-                item.remove(&mut self.combat);
+                if item.code == 0x2719 {
+                    item.remove_rice(&mut self.combat, &mut manager.rice);
+                } else {
+                    item.remove(&mut self.combat);
+                }
             } else {
                 item.update(&mut Update {
                     stage,
                     owner: player,
+                    rice: &mut manager.rice,
                     phase: &mut manager.hit_phase,
                     sound_delay: &mut manager.sound_delay,
                     combat: &mut self.combat,
@@ -450,6 +473,30 @@ impl Mission {
                     random: &mut self.random,
                     timer,
                 });
+                if item.draw == Draw::Bone {
+                    if item.frames > 0 {
+                        item.frames -= 1;
+                    } else if self.enemy_control & 4 == 0
+                        && let Some(actor) = self.enemies.semimaru
+                    {
+                        self.enemy_control |= 4;
+                        self.semimaru_frames = 2400;
+                        let position = item.body.position;
+                        self.hit_events.push(HitEvent::Summon {
+                            actor,
+                            position,
+                            angles: item.angles,
+                        });
+                        self.hit_events.push(HitEvent::Effect {
+                            actor,
+                            kind: 0x6e,
+                            position,
+                            angles: Vec3::NEG_Y,
+                        });
+                        self.hit_events.push(HitEvent::Sound(actor, 0x3e));
+                        item.body.flags |= 8;
+                    }
+                }
             }
             i += 1;
         }

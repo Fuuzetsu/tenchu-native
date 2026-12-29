@@ -93,6 +93,11 @@ pub enum HitEvent {
         action: i32,
         mode: u8,
     },
+    Summon {
+        actor: usize,
+        position: Vec3,
+        angles: Vec3,
+    },
     Corpse(usize),
     Sound(usize, u16),
     SimpleEffect(u16),

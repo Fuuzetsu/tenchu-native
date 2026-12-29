@@ -4,6 +4,7 @@ use std::f32::consts::PI;
 
 #[derive(Default)]
 pub struct Enemies {
+    pub semimaru: Option<usize>,
     pub alive: i16,
     pub dead: i16,
     pub bosses: [Option<usize>; 5],

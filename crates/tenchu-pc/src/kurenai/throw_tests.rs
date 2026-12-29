@@ -147,3 +147,93 @@ fn kurenai_disc_bomb_contact() {
         });
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_lures() {
+    for (code, available) in [(0x2719, false), (0x274b, false), (0x274b, true)] {
+        fixture(|stage, data, mut player, control| {
+            let mut m = Mission::new(0, 1);
+            m.enemies.semimaru = available.then_some(87);
+            m.register_player(&mut player.actor);
+            let mut port = Port::default();
+            player.actor.inventory.add(code, 1);
+            let mut bounces = Vec::new();
+            let mut seen = Vec::new();
+            let mut end = 0;
+            let mut last = 0;
+            for tick in 0..160 {
+                m.combat.contacts(0);
+                port.update(Pad {
+                    buttons: if tick == 0 { TRIANGLE } else { 0 },
+                    ..Default::default()
+                });
+                player
+                    .tick(data, stage, &port, control, &mut m, &mut || 0)
+                    .unwrap();
+                m.tick_items(stage, data, &player, &mut || 0);
+                let Some(item) = m.items.items.first() else {
+                    end = tick;
+                    break;
+                };
+                if item.bounce_count != last {
+                    last = item.bounce_count;
+                    bounces.push(tick);
+                }
+                if m.items
+                    .visible_rice(stage, &player.actor, &player.model, false)
+                    .is_some()
+                {
+                    seen.push(tick);
+                }
+            }
+            let rin = i32::from(data.definition.hero == Hero::Rin);
+            if code == 0x2719 {
+                assert_eq!(
+                    bounces,
+                    if rin == 1 {
+                        [56, 73, 83, 88, 91]
+                    } else {
+                        [56, 73, 82, 89, 92]
+                    }
+                );
+                assert_eq!(seen, (38 - rin..160).collect::<Vec<_>>());
+                let pos = m.items.items[0].body.position;
+                assert_eq!(
+                    m.items
+                        .visible_rice(stage, &player.actor, &player.model, false),
+                    Some(pos)
+                );
+                assert_eq!(m.combat.attack_id, 0);
+                assert_eq!(
+                    m.items
+                        .visible_rice(stage, &player.actor, &player.model, true),
+                    None
+                );
+                player.actor.rotation.y += std::f32::consts::PI;
+                assert_eq!(
+                    m.items
+                        .visible_rice(stage, &player.actor, &player.model, false),
+                    None
+                );
+                m.items.delete_all = true;
+                m.tick_items(stage, data, &player, &mut || 0);
+                assert!(m.combat.targets.is_empty());
+            } else if available {
+                assert!(bounces.is_empty());
+                assert_eq!(end, 54);
+                assert_eq!(m.semimaru_frames, 2400);
+                assert_ne!(m.enemy_control & 4, 0);
+                assert!(
+                    m.hit_events
+                        .iter()
+                        .any(|ev| matches!(ev, HitEvent::Summon { actor: 87, .. }))
+                );
+            } else {
+                assert_eq!(bounces, [83 - rin, 92 - rin]);
+                assert_eq!(m.semimaru_frames, 0);
+                assert_ne!(m.items.items[0].body.flags & 4, 0);
+            }
+        });
+    }
+}

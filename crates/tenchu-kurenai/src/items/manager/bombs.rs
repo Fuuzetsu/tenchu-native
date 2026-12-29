@@ -1,6 +1,6 @@
-use super::{Draw, Hit, HitEvent, Item, State, Update, Vec3, flight::direction};
-use crate::math::{normalized, sin_cos, wrap};
-use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
+use super::{Draw, Hit, HitEvent, Item, State, Update, Vec3};
+use crate::math::{sin_cos, wrap};
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 
 impl Item {
     pub(super) fn light_fuse(&mut self, ctx: &mut Update) {
@@ -25,77 +25,12 @@ impl Item {
         }
     }
 
-    pub(super) fn bomb_launch(&mut self, ctx: &mut Update) {
-        let bomb = self.code == 0x2715;
-        if bomb {
-            self.light_fuse(ctx);
-            self.step = 1;
-        } else {
-            if self.code == 0x2723 {
-                self.draw = Draw::Smoke;
-            }
-            self.frames = 0;
-            self.bounce_speed = -1.;
-        }
-        let c = &ctx.owner.actor;
-        let yaw = c.rotation.y;
-        let (speed, vertical, facing) = match self.mode {
-            1 | 2 => {
-                let sign = if self.mode == 1 { 1. } else { -1. };
-                let (s, c) = sin_cos(wrap(yaw + FRAC_PI_2));
-                self.body.position += Vec3::new(s, 0., c) * (30. * sign);
-                self.body.flags |= 0x100;
-                (
-                    if bomb { 7. } else { 10. },
-                    -2.,
-                    wrap(yaw - sign * 2.792527),
-                )
-            }
-            8 | 10 => (0., 1., yaw),
-            11 => {
-                self.body.position = if bomb { c.position } else { c.stage_position };
-                self.body.flags |= 0x4100;
-                (
-                    ctx.fraction() * 2. + 10.,
-                    if bomb { -2. } else { 1. },
-                    wrap(yaw + PI),
-                )
-            }
-            // KansyakuMove overwrites the computed aiming power in case 0.
-            _ if bomb => (
-                18.,
-                if self.mode == 0 { 1. } else { -2. },
-                wrap(yaw + 0.05235988),
-            ),
-            _ => (12., 24., yaw),
-        };
-        self.speed = speed;
-        self.body.velocity.y = vertical;
-        self.drag = 0.06;
-        self.gravity = 0.5;
-        self.direction = match self.aim_point {
-            Some(point) => normalized(point - self.body.position),
-            None => direction(facing),
-        };
-        self.body.normal = -self.direction;
-        self.bounce_count = 0;
-    }
-
     fn bomb_contact(&mut self, ctx: &Update) -> bool {
-        let Some(o) = ctx.combat.object(Some(self.id)) else {
+        let Some(target) = ctx.combat.object(self.object_hit(ctx.combat)) else {
             return false;
         };
-        let Some(target) = ctx.combat.object(o.last_hit) else {
-            return false;
-        };
-        if self.body.flags & 0x200 != 0 && self.owner == Some(target.id) {
-            return false;
-        }
-        if o.hit_confirmed != 0 {
+        if ctx.combat.object(Some(self.id)).unwrap().hit_confirmed != 0 {
             return true;
-        }
-        if !target.human() {
-            return false;
         }
         if target.action_flags & 0x400000000000 != 0 {
             let delta = target.stage_position - self.body.position;

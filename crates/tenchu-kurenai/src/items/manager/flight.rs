@@ -72,7 +72,7 @@ impl Item {
             State::Water
         } else if hit & GROUND != 0 {
             if dropping
-                && (self.code == 0x2720
+                && (matches!(self.code, 0x2720 | 0x274b)
                     || matches!(self.code, 0x2715 | 0x2723) && self.body.flags & 0x400 != 0)
             {
                 State::DropStay
@@ -87,6 +87,69 @@ impl Item {
         self.step = 0;
     }
 
+    fn throw_launch(&mut self, ctx: &mut Update) {
+        let bomb = self.code == 0x2715;
+        let rice = self.code == 0x2719;
+        if bomb {
+            self.light_fuse(ctx);
+            self.step = 1;
+        } else {
+            if self.code == 0x2723 {
+                self.draw = Draw::Smoke;
+            }
+            self.frames = 0;
+            self.bounce_speed = -1.;
+        }
+        let c = &ctx.owner.actor;
+        let yaw = c.rotation.y;
+        let (speed, vertical, facing) = match self.mode {
+            1 | 2 => {
+                let sign = if self.mode == 1 { 1. } else { -1. };
+                let (s, c) = sin_cos(wrap(yaw + FRAC_PI_2));
+                self.body.position += Vec3::new(s, 0., c) * (30. * sign);
+                self.body.flags |= 0x100;
+                (
+                    if bomb || rice { 7. } else { 10. },
+                    -2.,
+                    wrap(yaw - sign * 2.792527),
+                )
+            }
+            8 | 10 => (0., 1., yaw),
+            11 if !rice => {
+                self.body.position = if bomb { c.position } else { c.stage_position };
+                self.body.flags |= 0x4100;
+                (
+                    ctx.fraction() * 2. + 10.,
+                    if bomb { -2. } else { 1. },
+                    wrap(yaw + PI),
+                )
+            }
+            // KansyakuMove overwrites the computed aiming power in case 0.
+            _ if bomb || rice => (
+                if rice { 14. } else { 18. },
+                if self.mode == 0 { 1. } else { -2. },
+                wrap(yaw + 0.05235988),
+            ),
+            _ => (12., 24., yaw),
+        };
+        self.speed = speed;
+        self.body.velocity.y = vertical;
+        self.drag = 0.06;
+        self.gravity = 0.5;
+        self.direction = match self.aim_point {
+            Some(point) => normalized(point - self.body.position),
+            None => direction(facing),
+        };
+        if rice {
+            self.angles.y = facing;
+            self.body.normal = normalized(self.direction);
+            self.start_rice(ctx, false);
+        } else {
+            self.body.normal = -self.direction;
+        }
+        self.bounce_count = 0;
+    }
+
     fn drop_start(&mut self, ctx: &mut Update) {
         self.direction = direction(self.drop_facing);
         self.gravity = 0.5;
@@ -99,6 +162,7 @@ impl Item {
                 self.body.flags |= 0x400;
                 self.bounce_count = 3;
             }
+            0x2719 => self.start_rice(ctx, true),
             0x2723 if ctx.integer(10) < 3 => {
                 self.draw = Draw::Smoke;
                 self.frames = 0;
@@ -138,7 +202,8 @@ impl Item {
                     self.drag = 0.;
                     self.bounce_count = 0;
                 }
-                State::Release => self.bomb_launch(ctx),
+                State::Release if self.code == 0x274b => self.bone_launch(ctx),
+                State::Release => self.throw_launch(ctx),
                 State::Drop => self.drop_start(ctx),
                 State::Knocked => {
                     self.direction.x *= -1.;
@@ -154,18 +219,30 @@ impl Item {
                             self.speed *= 0.4;
                         }
                     }
-                    self.body.reflect(&mut self.direction);
+                    let facing = self.body.reflect(&mut self.direction);
+                    if self.code == 0x2719 && !dropping {
+                        self.angles.y = facing;
+                        self.hit_target = None;
+                    }
                 }
             }
             self.step += 1;
         }
+        if self.code == 0x2719 && !dropping {
+            self.rice_contact(ctx);
+        }
         let c = &ctx.owner.actor;
+        let origin = if self.code == 0x274b && !dropping {
+            c.position
+        } else {
+            c.stage_position
+        };
         let mut delta = self.direction * self.speed;
         if self.body.flags & 0x100 == 0 {
-            delta = (self.body.position + delta) - c.stage_position;
+            delta = (self.body.position + delta) - origin;
             if dropping || !self.bottle() {
-                self.body.position.x = c.stage_position.x;
-                self.body.position.z = c.stage_position.z;
+                self.body.position.x = origin.x;
+                self.body.position.z = origin.z;
             }
             self.body.flags |= 0x100;
         }
@@ -203,7 +280,11 @@ impl Item {
         if self.step == 0 {
             self.draw = Draw::None;
             self.body.flags |= 0x200000;
-            self.remove(ctx.combat);
+            if self.code == 0x2719 {
+                self.remove_rice(ctx.combat, ctx.rice);
+            } else {
+                self.remove(ctx.combat);
+            }
             self.speed *= 0.002;
             self.body.velocity.y *= 0.002;
             self.gravity = 0.2;

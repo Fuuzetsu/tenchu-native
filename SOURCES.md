@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai poisoned rice and dog bone (2026-12-29)
+
+Reference: user-provided tenchu-kurenai-decomp 8ba3a03, src/item/{dango,
+dango_hit,dango_move,dango_water,dog_bone,object_registry,hit_registration,
+pickup_control,delete,drop_move}.c, src/character/{item_use_throw_types,
+enemy_detect_items,enemy_look_range_checks,enemy_sight_line,enemy_semimaru_call}.c
+and src/math/{distance,vu_vector}.c. Rice registration bypasses attack ID
+allocation and preserves the source's removal mask and final-slot shift.
+Invalid negative list indices are bounded. Dog bones use the owner object
+position on release. A registered Semimaru slot sets the flags and timer
+and queues the summon for the character task. Motion, AI and rendering for
+the summoned actor remain pending.
+
 ## Kurenai thrown explosives, flash and smoke (2026-12-29)
 
 Reference: user-provided tenchu-kurenai-decomp 8ba3a03, src/character/

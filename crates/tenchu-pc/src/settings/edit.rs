@@ -92,6 +92,42 @@ pub struct Slider {
 
 impl Item {
     #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn change_reinforcements(
+        self,
+        call: &mut tenchu_core::roster::ReinforcementCall,
+        limit: &mut u16,
+        slots: u16,
+        step: i32,
+        reset: bool,
+    ) {
+        use tenchu_core::roster::ReinforcementCall;
+        match self {
+            Item::ReinforcementsPerCall | Item::ReinforcementLimit => {
+                let (value, default, max) = if self == Item::ReinforcementLimit {
+                    (limit, 0, slots)
+                } else {
+                    (
+                        &mut call.count,
+                        ReinforcementCall::default().count,
+                        ReinforcementCall::MAX_COUNT,
+                    )
+                };
+                *value = if reset {
+                    default
+                } else {
+                    i32::from(*value)
+                        .saturating_add(step)
+                        .clamp(0, i32::from(max)) as u16
+                };
+            }
+            Item::RandomReinforcements => call.random = !reset && !call.random,
+            Item::WitnessedKillReinforcements => {
+                call.witnessed_kills = !reset && !call.witnessed_kills
+            }
+            _ => unreachable!(),
+        }
+    }
+
     pub(crate) fn change_walking(self, walking: &mut super::Walking, step: i32, reset: bool) {
         if self == Item::AnalogWalking {
             walking.enabled = !reset && !walking.enabled;

@@ -93,6 +93,16 @@ pub(crate) fn kurenai_options(
     let k = &debug.kurenai;
     let walking = kurenai_walking(settings, debug);
     tenchu_kurenai::practice::Options {
+        reinforcement_call: if k.seeded {
+            k.reinforcement_call
+        } else {
+            settings.kurenai_reinforcement_call
+        },
+        reinforcement_limit: if k.seeded {
+            k.reinforcement_limit
+        } else {
+            settings.kurenai_reinforcement_limit
+        },
         behavior: if k.seeded {
             k.behavior
         } else {
@@ -150,6 +160,9 @@ pub fn current_for(runtime: Runtime, settings: &Settings, debug: &Debug) -> Opti
                 let opts = kurenai_options(settings, debug);
                 opts.keep_active == p.active
                     && !opts.behavior.enabled
+                    && (!opts.keep_active
+                        || (opts.reinforcement_limit == 0
+                            && opts.reinforcement_call == Default::default()))
                     && opts.walk_threshold.is_none()
                     && !kurenai_bleeding(settings, debug).enabled
                     && !opts.damage_escalation.enabled()

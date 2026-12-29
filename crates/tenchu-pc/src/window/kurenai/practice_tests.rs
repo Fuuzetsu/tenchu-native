@@ -123,6 +123,8 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
             attack_assist: true,
             walk_threshold: Some(55),
             behavior: Default::default(),
+            reinforcement_call: Default::default(),
+            reinforcement_limit: 0,
             independent_attacks: true,
             quick_shuriken_dodge: true,
             strict_corpse_sight: true,
@@ -426,13 +428,41 @@ fn kurenai_disc_practice_guard_roles() -> Result<()> {
     for item in [
         BehaviorProfiles,
         BehaviorSeed,
+        ReinforcementsPerCall,
+        RandomReinforcements,
+        WitnessedKillReinforcements,
         BehaviorShuriken,
         BehaviorIdle,
         BehaviorQuickTurns,
     ] {
         change(&mut s, item, 1)?;
     }
+    change(&mut s, ReinforcementLimit, 1000)?;
     let saved = s.store.load()?;
+    assert_eq!(saved.kurenai_reinforcement_call.count, 2);
+    assert!(
+        saved.kurenai_reinforcement_call.random && saved.kurenai_reinforcement_call.witnessed_kills
+    );
+    assert_eq!(saved.kurenai_reinforcement_limit, 127);
+    let simulation = rows_for(Runtime::Kurenai, Page::Simulation, &saved, &s.debug, false);
+    for (item, value) in [
+        (ReinforcementsPerCall, "2"),
+        (RandomReinforcements, "On"),
+        (WitnessedKillReinforcements, "On"),
+        (ReinforcementLimit, "127"),
+    ] {
+        assert!(
+            simulation
+                .iter()
+                .any(|row| row.item == item && row.value == value),
+            "Expected a reinforcement control with value {value}"
+        );
+    }
+    assert_eq!(saved.rfd_reinforcement_call, Default::default());
+    assert_eq!(saved.reinforcement_call, Default::default());
+    let opts = s.campaign.world().unwrap().mission.practice;
+    assert_eq!(opts.reinforcement_call, saved.kurenai_reinforcement_call);
+    assert_eq!(opts.reinforcement_limit, saved.kurenai_reinforcement_limit);
     assert!(saved.kurenai_behavior.enabled && saved.kurenai_behavior.watchman_shuriken);
     assert_eq!(saved.kurenai_behavior.seed, 2);
     assert_eq!(saved.kurenai_behavior.idle, Idle::Patrol);
@@ -470,6 +500,9 @@ fn kurenai_disc_practice_guard_roles() -> Result<()> {
         Default::default()
     );
     s.practice_edit(&Edit::GameplayPreset(0))?;
-    assert_eq!(s.store.load()?.kurenai_behavior, Default::default());
+    let restored = s.store.load()?;
+    assert_eq!(restored.kurenai_behavior, Default::default());
+    assert_eq!(restored.kurenai_reinforcement_call, Default::default());
+    assert_eq!(restored.kurenai_reinforcement_limit, 0);
     std::fs::remove_dir_all(root).map_err(|e| e.to_string())
 }

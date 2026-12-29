@@ -58,6 +58,10 @@ impl Enemy {
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
+        if self.seeking_help(m) {
+            self.run_away(data, stage, player, true, m, timer);
+            return Ok(());
+        }
         let c = &mut self.unit.actor;
         let s = &mut self.state;
         if !matches!(c.think, 3 | 13) {

@@ -215,6 +215,8 @@ impl Session {
             d.kurenai.bleeding = Default::default();
             d.kurenai.walking = Default::default();
             d.kurenai.behavior = Default::default();
+            d.kurenai.reinforcement_call = Default::default();
+            d.kurenai.reinforcement_limit = 0;
         } else {
             self.settings.keep_enemies_active = preset.active;
             self.settings.kurenai_multi_target_attacks = false;
@@ -226,6 +228,8 @@ impl Session {
             self.settings.kurenai_bleeding = Default::default();
             self.settings.kurenai_walking = Default::default();
             self.settings.kurenai_behavior = Default::default();
+            self.settings.kurenai_reinforcement_call = Default::default();
+            self.settings.kurenai_reinforcement_limit = 0;
             self.settings.sight_percent = preset.sight;
             self.settings.cutscene_speed = preset.cutscene_speed(&self.settings);
             self.settings
@@ -280,6 +284,10 @@ impl Session {
                 | BehaviorShuriken
                 | BehaviorProgression
                 | BehaviorSeed
+                | ReinforcementsPerCall
+                | ReinforcementLimit
+                | RandomReinforcements
+                | WitnessedKillReinforcements
                 | ActorCombat
                 | ActorIdle
                 | Bleeding
@@ -340,6 +348,27 @@ impl Session {
                     (_, false) => &mut self.settings.kurenai_strict_corpse_sight,
                 };
                 *value = !reset && !*value;
+            }
+            ReinforcementsPerCall
+            | ReinforcementLimit
+            | RandomReinforcements
+            | WitnessedKillReinforcements => {
+                let (call, limit) = if seeded {
+                    let k = &mut self.debug.kurenai;
+                    (&mut k.reinforcement_call, &mut k.reinforcement_limit)
+                } else {
+                    (
+                        &mut self.settings.kurenai_reinforcement_call,
+                        &mut self.settings.kurenai_reinforcement_limit,
+                    )
+                };
+                item.change_reinforcements(
+                    call,
+                    limit,
+                    tenchu_kurenai::enemy::REINFORCEMENT_LIMIT,
+                    delta,
+                    reset,
+                );
             }
             BehaviorProfiles | BehaviorCombat | BehaviorShuriken | BehaviorIdle
             | BehaviorQuickTurns | BehaviorProgression | BehaviorSeed => {
@@ -541,6 +570,10 @@ impl Session {
                         | BehaviorQuickTurns
                         | BehaviorProgression
                         | BehaviorSeed
+                        | ReinforcementsPerCall
+                        | ReinforcementLimit
+                        | RandomReinforcements
+                        | WitnessedKillReinforcements
                         | Bleeding
                         | MedicineBleeding
                         | BleedChance

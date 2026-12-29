@@ -266,7 +266,19 @@ Actors added later keep their original AI.
   idle row to use the global style again. Retry clears overrides.
   Saves and rewind retain individual assignments and throw counts.
 
-Two optional guard settings are available in **F1 → Simulation**.
+In **F1 → Simulation**, **Guards per reinforcement call** lets a
+Coward call up to 32 guards once per alert. Each recruit needs clear
+ground behind cover, over 16.5 metres from both players. Recruits
+cannot call for help. A count of zero disables calls. **Random
+reinforcement count** chooses a number from one to your maximum.
+The population limit counts all occupied enemy slots, including fallen
+guards. Unlimited allows up to 127.
+
+Enable **Keep all enemies active** and **Call aid after witnessed kills**
+to let the nearest patrol guard who sees a combat death seek help.
+This works even when profiles are off. Both options start off.
+
+Other guard options in **F1 → Simulation** include the following.
 
 - **Quick shuriken evasion** gives eligible fighters the Hard difficulty
   sidestep when you aim a shuriken at them. It keeps their normal range
@@ -417,7 +429,7 @@ Each campaign has its own Kurenai save file and five mid-mission state
 slots. Select a slot under **F1 → Simulation**. Loading pauses the game.
 Press F3 to resume. Regular campaign saves and savestates are separate.
 Older Kurenai development states and rewind clips from before
-`kurenai-jp-11` are incompatible. Regular campaign saves still load.
+`kurenai-jp-14` are incompatible. Regular campaign saves still load.
 
 Set a nonzero history length under **F1 → Simulation** before using rewind.
 The timeline lets you seek, review either direction or export a clip.

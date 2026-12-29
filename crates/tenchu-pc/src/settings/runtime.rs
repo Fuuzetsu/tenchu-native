@@ -52,11 +52,23 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Kurenai {
             return match item {
+                Item::ReinforcementsPerCall => {
+                    "A fleeing Coward or witness can call one group per alert after reaching cover. Each recruit must be out of sight and over 16.5 metres from both players. Set 0 to disable calls."
+                }
+                Item::RandomReinforcements => {
+                    "Choose a group size from 1 up to the call count once a guard finds cover. Terrain and available slots can reduce the group."
+                }
+                Item::WitnessedKillReinforcements => {
+                    "With Keep all enemies active, the closest patrol guard who sees a guard die in combat retreats to seek help. Recruits cannot call for help."
+                }
+                Item::ReinforcementLimit => {
+                    "Stop calls at this many occupied enemy slots, including fallen guards. Unlimited allows 127 slots. Existing actors stay in the mission."
+                }
                 Item::BehaviorProfiles => {
                     "Change how ordinary guards on the starting roster patrol and fight. Bosses, animals, civilians, scripted conversations and later spawns keep their original AI. Saved separately for Kurenai."
                 }
                 Item::BehaviorCombat => {
-                    "Coward runs away, Reckless closes in for an attack, Cautious waits for an opening and Flanker steps sideways. Watchman reacts to attacks, health and distance. Seeded mix assigns each guard a style."
+                    "Coward retreats to seek help, Reckless closes in for an attack, Cautious waits for an opening and Flanker steps sideways. Watchman reacts to attacks, health and distance. Seeded mix assigns each guard a style."
                 }
                 Item::BehaviorShuriken => {
                     "Give Watchmen three extra shuriken for ranged attacks. Turning profiles off and on keeps the remaining stock. Saves and rewind restore it."
@@ -893,6 +905,10 @@ impl Runtime {
         #[cfg(not(target_arch = "wasm32"))]
         if self == Self::Kurenai {
             return match item {
+                ReinforcementsPerCall
+                | ReinforcementLimit
+                | RandomReinforcements
+                | WitnessedKillReinforcements => None,
                 MenuButtons | Fps | Focus | MenuPause | Fullscreen | Vsync | Hud | Volume
                 | Vibration | VibrationIntensity | KurenaiVibration(_) | Pause | Step | Speed
                 | CutsceneSpeed | Screenshot | PhotoMode | FreeCamera | FlightSpeed | Fov

@@ -19,29 +19,28 @@ pub enum ActorEdit {
     Remove,
 }
 
+/// Probe from one metre above the requested position down to the
+/// height field. Object floors (including roofs) can intercept the ray.
+pub(crate) fn placement_floor(stage: &crate::Stage, position: Vec3) -> Option<Vec3> {
+    let ground = Ground::new(stage);
+    ground.quad(position)?;
+    let start = position - Vec3::Y * 100.;
+    let y = ground.height(position).y;
+    if y < start.y {
+        return None;
+    }
+    let query = Query {
+        mask: 0x20000,
+        exclude: 0,
+        player: false,
+    };
+    let line = query.search(&stage.groups, start, Vec3::Y * (y - start.y), Search::Line);
+    Some(line.line.map_or(position.with_y(y), |hit| hit.position))
+}
+
 impl World {
-    /// Probe from one metre above the requested position down to the
-    /// height field. Object floors (including roofs) can intercept the ray.
     pub fn floor_below(&self, position: Vec3) -> Option<Vec3> {
-        let ground = Ground::new(&self.stage);
-        ground.quad(position)?;
-        let start = position - Vec3::Y * 100.;
-        let y = ground.height(position).y;
-        if y < start.y {
-            return None;
-        }
-        let query = Query {
-            mask: 0x20000,
-            exclude: 0,
-            player: false,
-        };
-        let line = query.search(
-            &self.stage.groups,
-            start,
-            Vec3::Y * (y - start.y),
-            Search::Line,
-        );
-        Some(line.line.map_or(position.with_y(y), |hit| hit.position))
+        placement_floor(&self.stage, position)
     }
 
     fn check_edit(&self, edit: ActorEdit) -> Result<()> {

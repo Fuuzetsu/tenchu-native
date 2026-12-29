@@ -387,34 +387,17 @@ impl Practice {
                     game.use_bandage()?;
                 }
             }
-            ReinforcementsPerCall | ReinforcementLimit => {
-                use tenchu_core::roster::ReinforcementCall;
-                let (value, default, max) = if item == ReinforcementLimit {
-                    (
-                        &mut settings.rfd_reinforcement_limit,
-                        0,
-                        tenchu_rfd::ACTOR_SLOTS,
-                    )
-                } else {
-                    (
-                        &mut settings.rfd_reinforcement_call.count,
-                        ReinforcementCall::default().count,
-                        ReinforcementCall::MAX_COUNT,
-                    )
-                };
-                *value = if reset {
-                    default
-                } else {
-                    (i32::from(*value) + step).clamp(0, i32::from(max)) as u16
-                };
-            }
-            RandomReinforcements => {
-                settings.rfd_reinforcement_call.random =
-                    !reset && !settings.rfd_reinforcement_call.random
-            }
-            WitnessedKillReinforcements => {
-                settings.rfd_reinforcement_call.witnessed_kills =
-                    !reset && !settings.rfd_reinforcement_call.witnessed_kills
+            ReinforcementsPerCall
+            | ReinforcementLimit
+            | RandomReinforcements
+            | WitnessedKillReinforcements => {
+                item.change_reinforcements(
+                    &mut settings.rfd_reinforcement_call,
+                    &mut settings.rfd_reinforcement_limit,
+                    tenchu_rfd::ACTOR_SLOTS,
+                    step,
+                    reset,
+                );
             }
             BehaviorProfiles | BehaviorCombat | BehaviorShuriken | BehaviorIdle
             | BehaviorQuickTurns | BehaviorProgression | BehaviorSeed => {

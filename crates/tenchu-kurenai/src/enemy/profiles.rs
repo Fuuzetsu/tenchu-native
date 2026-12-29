@@ -15,6 +15,7 @@ use tenchu_core::ai::profiles::{Combat, Idle, Overrides, SHURIKEN_BUDGET};
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Profile {
+    pub(super) call: super::reinforcements::Call,
     overrides: Overrides,
     pub(crate) remaining: u8,
     pub(crate) last_throw: Option<u32>,
@@ -44,6 +45,7 @@ impl Profile {
             return None;
         }
         Some(Self {
+            call: Default::default(),
             overrides: Overrides::default(),
             remaining: SHURIKEN_BUDGET,
             last_throw: None,
@@ -53,7 +55,7 @@ impl Profile {
 }
 
 impl Enemy {
-    fn role(&self, m: &Mission) -> Option<(Combat, Idle)> {
+    pub(super) fn role(&self, m: &Mission) -> Option<(Combat, Idle)> {
         let settings = m.practice.behavior;
         if !settings.enabled
             || m.in_cutscene
@@ -187,6 +189,9 @@ impl Enemy {
         }
         match combat {
             Combat::Coward => {
+                if m.practice.reinforcement_call.count != 0 {
+                    self.request_help(false);
+                }
                 self.unit.actor.behavior_step = 85;
                 self.unit.actor.item_evasion_cooldown = 60;
                 self.state.escape_step = 0;

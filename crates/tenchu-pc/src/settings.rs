@@ -93,6 +93,8 @@ pub struct Settings {
     pub walking: Walking,
     pub rfd_walking: Walking,
     pub kurenai_walking: Walking,
+    pub kurenai_reinforcement_limit: u16,
+    pub kurenai_reinforcement_call: tenchu_core::roster::ReinforcementCall,
     pub kurenai_behavior: tenchu_core::ai::profiles::Settings,
     pub rfd_back_special: bool,
     pub rfd_camera_relative: bool,
@@ -226,6 +228,8 @@ impl Default for Settings {
             walking: Walking::default(),
             rfd_walking: Walking::default(),
             kurenai_walking: Walking::default(),
+            kurenai_reinforcement_limit: 0,
+            kurenai_reinforcement_call: Default::default(),
             kurenai_behavior: Default::default(),
             rfd_back_special: false,
             rfd_camera_relative: false,
@@ -454,6 +458,13 @@ impl Settings {
             .min(tenchu_assets::darkness::layout::ACTOR_SLOTS);
         self.rfd_reinforcement_call.count = self
             .rfd_reinforcement_call
+            .count
+            .min(tenchu_core::roster::ReinforcementCall::MAX_COUNT);
+        self.kurenai_reinforcement_limit = self
+            .kurenai_reinforcement_limit
+            .min(tenchu_kurenai::enemy::REINFORCEMENT_LIMIT);
+        self.kurenai_reinforcement_call.count = self
+            .kurenai_reinforcement_call
             .count
             .min(tenchu_core::roster::ReinforcementCall::MAX_COUNT);
         self.reinforcement_limit = self.reinforcement_limit.min(1000);

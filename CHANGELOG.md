@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **F1 → Simulation** in Kurenai now lets Coward guards and witnesses
+  call for help from cover. You can set the group size and population
+  limit. In co-op, new guards stay out of sight of both players.
+
 - A Kurenai boss who survives Ayame’s Last Arcana now uses the
   correct grapple animation on the next grab.
 

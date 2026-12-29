@@ -801,8 +801,14 @@ fn widget(
             && matches!(item, Item::Inventory(_))
         {
             slider.max = 25;
-        } else if runtime == Runtime::Darkness && item == Item::ReinforcementLimit {
-            slider.max = i32::from(tenchu_assets::darkness::layout::ACTOR_SLOTS);
+        } else if matches!(runtime, Runtime::Darkness | Runtime::Kurenai)
+            && item == Item::ReinforcementLimit
+        {
+            slider.max = i32::from(if runtime == Runtime::Darkness {
+                tenchu_assets::darkness::layout::ACTOR_SLOTS
+            } else {
+                tenchu_kurenai::enemy::REINFORCEMENT_LIMIT
+            });
             slider.step = 1;
         }
         let (min, max, step, scale) = (

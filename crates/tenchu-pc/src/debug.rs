@@ -24,6 +24,8 @@ pub struct InventorySlot {
 #[derive(Default)]
 pub struct KurenaiPractice {
     pub seeded: bool,
+    pub reinforcement_call: tenchu_core::roster::ReinforcementCall,
+    pub reinforcement_limit: u16,
     pub keep_active: bool,
     pub multi_target: bool,
     pub attack_assist: bool,

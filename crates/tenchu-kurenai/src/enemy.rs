@@ -8,6 +8,9 @@ use crate::{
 use glam::Vec3;
 use tenchu_assets::{Result, kurenai::patrol::Layout};
 
+/// Dynamic additions stop one slot before the fixed 128-entry table.
+pub const REINFORCEMENT_LIMIT: u16 = 127;
+
 mod activity;
 mod alert;
 mod chase;
@@ -26,6 +29,7 @@ mod patrol;
 mod perception;
 mod profiles;
 mod pursuit;
+mod reinforcements;
 mod semimaru;
 mod sight;
 pub use sight::{Sight, SightStance};
@@ -111,6 +115,7 @@ pub struct Roster {
     slots: Vec<Option<Task>>,
     order: Vec<usize>,
     pub kill_requested: bool,
+    tracking_calls: bool,
     semimaru_ready: bool,
     pub semimaru: Option<Box<Enemy>>,
 }
@@ -162,6 +167,7 @@ impl Roster {
             slots: Vec::new(),
             order: Vec::new(),
             kill_requested: false,
+            tracking_calls: false,
             semimaru_ready: false,
             semimaru: None,
         })
@@ -212,10 +218,9 @@ impl Roster {
     }
 
     fn vacancy(&self) -> Option<usize> {
-        self.slots
-            .iter()
-            .position(Option::is_none)
-            .or_else(|| (self.slots.len() + 1 < 128).then_some(self.slots.len()))
+        self.slots.iter().position(Option::is_none).or_else(|| {
+            (self.slots.len() < usize::from(REINFORCEMENT_LIMIT)).then_some(self.slots.len())
+        })
     }
 
     pub fn add(
@@ -374,7 +379,16 @@ impl Roster {
             }
         }
         self.order.retain(|&slot| self.slots[slot].is_some());
-        Ok(())
+        self.update_calls(
+            data,
+            stage,
+            [
+                Some(player),
+                partner.filter(|p| p.visible).map(|p| &p.player),
+            ],
+            m,
+            timer,
+        )
     }
 
     pub(crate) fn actors_mut(&mut self) -> impl Iterator<Item = &mut Actor> {

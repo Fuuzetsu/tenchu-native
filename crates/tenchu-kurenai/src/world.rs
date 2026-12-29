@@ -3,6 +3,7 @@ pub mod challenge;
 mod checkpoint;
 mod display;
 mod edit;
+pub(crate) use edit::placement_floor;
 mod playhouse;
 mod requests;
 use crate::{

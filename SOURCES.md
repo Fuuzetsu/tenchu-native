@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai optional reinforcement calls (2026-12-30)
+
+Adapted Tenchu Native's `tenchu-rfd/src/enemy/reinforcements.rs` and
+`tenchu-core` Recruitment and ReinforcementCall to the Kurenai roster.
+This is an optional local F1 rule. Eligible original patrol members
+use the port's enemy escape, alert, eye ray and placement paths from
+the supplied Japanese decompilation. In split-screen both heroes must
+be beyond the distance threshold and unable to see the spawn. The
+population cap is the dynamic slot bound in Roster::vacancy. Only
+successful placement consumes the caller's allowance for the alert.
+
 ## Kurenai optional guard behavior (2026-12-30)
 
 Reused tenchu-core ai/profiles assignments and the PC behavior UI

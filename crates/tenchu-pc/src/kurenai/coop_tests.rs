@@ -1254,3 +1254,114 @@ fn kurenai_disc_coop_change_patrol_roles() {
     change(&mut w, None);
     assert!(advance(&mut w, 80).1.distance(stop) > 30.);
 }
+
+fn alert_patrol(w: &mut World, slot: usize) {
+    let guard = w.roster.get_mut(slot).unwrap();
+    let c = &mut guard.unit.actor;
+    c.target = Some(0);
+    c.think = 0;
+    c.change_action(1);
+    c.step = 4;
+    c.behavior_state = 17;
+    c.behavior_step = 10;
+    c.target_distance = 149.;
+    c.flags = (c.flags | 0x80008000) & !0x30000;
+    guard.state.behavior_time = 50;
+    w.mission.master.precaution = 17;
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_reinforcement_cover() {
+    use tenchu_core::ai::profiles::{Combat, Overrides};
+    use tenchu_kurenai::{collision::enemy_eyes, world::ActorEdit};
+    let mut w = load(0, false);
+    for _ in 0..12 {
+        step(&mut w, &Port::default());
+    }
+    let initial = w.roster.active_count();
+    w.mission.practice.behavior.enabled = true;
+    w.mission.practice.keep_active = true;
+    w.mission.practice.reinforcement_call.count = 4;
+    w.mission.practice.reinforcement_limit = initial as u16 + 2;
+    w.set_guard_behavior(
+        0x105,
+        Overrides {
+            combat: Some(Combat::Coward),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let start = w.partner.as_ref().unwrap().player.actor.position;
+    let near = w.roster.get(5).unwrap().unit.actor.position + Vec3::Z * 220.;
+    w.edit_actor(1, ActorEdit::Move(near)).unwrap();
+    alert_patrol(&mut w, 5);
+    for _ in 0..4 {
+        step(&mut w, &Port::default());
+    }
+    assert_eq!(w.roster.get(5).unwrap().unit.actor.behavior_step, 85);
+    assert_eq!(w.roster.active_count(), initial);
+    w.edit_actor(1, ActorEdit::Move(start)).unwrap();
+    for _ in 0..8 {
+        step(&mut w, &Port::default());
+    }
+    assert_eq!(w.roster.active_count(), initial + 2);
+    for i in initial..initial + 2 {
+        let e = w.roster.get(i).unwrap();
+        let c = &e.unit.actor;
+        assert_eq!(e.state.placement, w.roster.get(5).unwrap().state.placement);
+        assert!(w.guard_behavior(c.id).is_none());
+        for player in [&w.player.actor, &w.partner.as_ref().unwrap().player.actor] {
+            let eye = player.stage_position + Vec3::Y * player.height * 0.9;
+            assert!(c.stage_position.distance(eye) > 1650.);
+            assert!(!enemy_eyes(
+                &w.stage,
+                eye,
+                c.stage_position + Vec3::Y * c.height * 0.5 - eye,
+                !0x10,
+                0x4010
+            ));
+        }
+    }
+    w.mission.practice.reinforcement_limit = 0;
+    w.mission.practice.behavior.enabled = false;
+    step(&mut w, &Port::default());
+    w.mission.practice.behavior.enabled = true;
+    alert_patrol(&mut w, 5);
+    for _ in 0..40 {
+        step(&mut w, &Port::default());
+    }
+    assert_eq!(w.roster.active_count(), initial + 2);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_reinforcement_witness() {
+    use tenchu_kurenai::world::ActorEdit;
+    for sight in [0, 100] {
+        let mut w = load(0, false);
+        w.mission.practice.keep_active = true;
+        w.mission.practice.sight_percent = sight;
+        w.mission.practice.reinforcement_call.witnessed_kills = true;
+        for _ in 0..18 {
+            step(&mut w, &Port::default());
+        }
+        let initial = w.roster.active_count();
+        let witness = &w.roster.get(5).unwrap();
+        let placement = witness.state.placement;
+        let yaw = witness.unit.actor.rotation.y;
+        let near = witness.unit.actor.position - Vec3::new(yaw.sin(), 0., yaw.cos()) * 175.;
+        w.edit_actor(0x108, ActorEdit::Move(near)).unwrap();
+        alert_patrol(&mut w, 5);
+        alert_patrol(&mut w, 8);
+        step(&mut w, &Port::default());
+        w.edit_actor(0x108, ActorEdit::Defeat).unwrap();
+        for _ in 0..32 {
+            step(&mut w, &Port::default());
+        }
+        assert_eq!(w.roster.active_count(), initial + usize::from(sight > 0));
+        if sight > 0 {
+            assert_eq!(w.roster.get(initial).unwrap().state.placement, placement);
+        }
+    }
+}

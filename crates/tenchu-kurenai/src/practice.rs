@@ -24,6 +24,8 @@ pub fn allows(hero: Hero, id: u8) -> bool {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Options {
     pub behavior: tenchu_core::ai::profiles::Settings,
+    pub reinforcement_call: tenchu_core::roster::ReinforcementCall,
+    pub reinforcement_limit: u16,
     pub god_mode: bool,
     pub stealth: bool,
     pub keep_active: bool,
@@ -41,6 +43,8 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             behavior: Default::default(),
+            reinforcement_call: Default::default(),
+            reinforcement_limit: 0,
             god_mode: false,
             stealth: false,
             keep_active: false,

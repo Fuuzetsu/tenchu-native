@@ -527,6 +527,9 @@ pub fn rows_for(
     };
     let (call, limit) = if runtime == super::runtime::Runtime::Darkness {
         (s.rfd_reinforcement_call, s.rfd_reinforcement_limit)
+    } else if runtime == super::runtime::Runtime::Kurenai {
+        let opts = super::gameplay::kurenai_options(s, d);
+        (opts.reinforcement_call, opts.reinforcement_limit)
     } else {
         (s.reinforcement_call, s.reinforcement_limit)
     };

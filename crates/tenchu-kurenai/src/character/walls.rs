@@ -85,7 +85,8 @@ impl Character {
         }
     }
 
-    pub(super) fn normal_move(&mut self, groups: &[Group], ground: &Ground) {
+    pub(super) fn normal_move(&mut self, stage: &crate::Stage, ground: &Ground, translation: Vec3) {
+        let groups = &stage.groups;
         self.action_flags2 &= !0x30400;
         self.wall_normal = Vec3::ZERO;
         self.stage_position += self.movement;
@@ -99,7 +100,10 @@ impl Character {
         self.action_flags |= 1;
         let movement = self.movement;
         self.pending_push();
-        let sky_hit = if self.action_flags & 0x44 == 4 {
+        let sky_hit = if self.action == 0x1a && self.ledge.flags & 4 != 0 {
+            self.hanging_move(stage, translation);
+            false
+        } else if self.action_flags & 0x44 == 4 {
             self.sky_move(groups, self.previous_stage_position)
         } else {
             self.ground_move(groups, self.previous_stage_position);

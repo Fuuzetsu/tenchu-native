@@ -129,3 +129,21 @@ fn steep_landing_needs_zero_horizontal_displacement() {
     assert_eq!(c.action_flags2 & 0x2080, 0x2080);
     assert_eq!(c.stage_position.y, -50.0);
 }
+
+#[test]
+fn climbing_checks_forward_clearance_beyond_the_body() {
+    use tenchu_assets::kurenai::motion::{BONES, Rig};
+    let (mut actor, mut stage) = standing([0.0; 4]);
+    actor.stage_position = Vec3::ZERO;
+    actor.rotation.y = std::f32::consts::PI;
+    let model = crate::motion::Model::new(&Rig {
+        parents: [None; BONES],
+        translations: [[0.0; 3]; BONES],
+        bind: [[0.0; 16]; BONES],
+    });
+    assert!(actor.can_climb(&stage, &model));
+    stage.groups.push(wall(30.0));
+    assert!(!actor.can_climb(&stage, &model));
+    actor.rotation.y = 0.0;
+    assert!(actor.can_climb(&stage, &model));
+}

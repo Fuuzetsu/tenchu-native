@@ -1,5 +1,25 @@
 # Source provenance
 
+## Kurenai ledge movement (2026-12-29)
+
+Based on the supplied tenchu-kurenai-decomp `7ad678e`,
+`include/{game_character,player_hang_probes}.h`,
+`src/character/{attachment_hold,hold_roof,hold_normal,hold_optional,
+hold_square,hang_ground,hang_ground_x,hang_ground_z,hang_ground_wall,
+hang_space,ground_flags,target_angle,player_hanging,player_hanging_angle,
+player_hanging_turn,attachment_hanging_floor,attachment_hanging_move,
+collision_hang_floor,collision_hang_clearance,hanging_height,
+collision_floor_dispatch,ground_wall_dispatch,world_position}.c` and
+`src/collision/{background_results,background_copy}.c`. The Rust probes
+preserve direct versus near hit priority, signed axis ordering with a
+shared terrain probe, interpolated edge heights and the wider stage 3
+side probe. The Japanese hanging height offset returns zero.
+
+Isolated tests cover slope and climb clearance, plus catches, pull-ups,
+two side directions, release and loss of support on episode 0 terrain
+using both player rigs. They do not exercise a retail replay, all roof
+types or a grapple. The camera task still needs to consume the height.
+
 ## Kurenai airborne player updates (2026-12-29)
 
 Based on the supplied tenchu-kurenai-decomp `7ad678e`, specifically

@@ -21,7 +21,7 @@ pub(super) struct Air {
     jump: Option<Jump>,
     pub speed: f32,
     start_height: f32,
-    steer_delay: i16,
+    pub(super) steer_delay: i16,
     rebound: f32,
 }
 
@@ -437,7 +437,7 @@ impl Player {
             return false;
         }
         self.actor.change_action(0x66);
-        self.ceiling_anchor = hit.position;
+        self.actor.ledge.anchor = hit.position;
         self.actor.contact_position.y = hit.position.y;
         true
     }
@@ -450,7 +450,14 @@ impl Player {
     ) -> Result<()> {
         let ground = Ground::new(stage);
         if self.actor.action_flags2 & 0x40 != 0 {
-            self.actor.landing(&stage.groups, &ground);
+            if !self.actor.landing(&stage.groups, &ground) {
+                self.actor.try_hold(
+                    stage,
+                    &self.model,
+                    data.definition.radius,
+                    control.game_flags,
+                );
+            }
             return Ok(());
         }
         let head = self.actor.action_flags2 & 0x10100 == 0x10100;
@@ -474,6 +481,14 @@ impl Player {
             if height < probe.y {
                 self.actor.movement.y += height - probe.y;
             }
+        }
+        if !head {
+            self.actor.try_hold(
+                stage,
+                &self.model,
+                data.definition.radius,
+                control.game_flags,
+            );
         }
         Ok(())
     }

@@ -22,6 +22,7 @@ use tenchu_assets::{
     },
 };
 
+mod hanging;
 mod jump;
 mod locomotion;
 mod sequence;
@@ -140,12 +141,12 @@ pub struct Player {
     pub abilities: u32,
     pub weapon: u16,
     pub move_direction: f32,
-    pub fall_direction: f32,
+    pub camera_dummy_height: Option<f32>,
     pub camera_action: u8,
     pub events: Vec<Event>,
     pub sounds: Vec<u16>,
     air: jump::Air,
-    pub ceiling_anchor: Vec3,
+    hang_turn: hanging::Turn,
     command_speed: f32,
     command_angle: f32,
     pub motion_event: i8,
@@ -158,7 +159,7 @@ pub struct Player {
     pub move_speed: f32,
     pub aligned: bool,
     move_mode: u8,
-    run_delay: i16,
+    blend_frames: i16,
     previous_target: Option<usize>,
     command_move: Option<CommandMove>,
 }
@@ -180,13 +181,13 @@ impl Player {
             status: 0,
             abilities: 0,
             weapon: def.weapon,
-            fall_direction: 0.0,
+            camera_dummy_height: None,
             move_direction: 0.0,
             camera_action: 0,
             events: Vec::new(),
             sounds: Vec::new(),
             air: jump::Air::default(),
-            ceiling_anchor: Vec3::ZERO,
+            hang_turn: hanging::Turn::default(),
             command_speed: 0.0,
             command_angle: 0.0,
             motion_event: 0,
@@ -199,7 +200,7 @@ impl Player {
             move_speed: 0.0,
             aligned: false,
             move_mode: 0,
-            run_delay: 0,
+            blend_frames: 0,
             previous_target: None,
             command_move: None,
         })
@@ -335,7 +336,7 @@ impl Player {
                 c.body_offset = Vec3::new(-50.0 * s, 0.0, -50.0 * cos);
             } else if c.action_flags & 0x40 != 0 {
                 if maximum.y > c.position.y {
-                    let (s, cos) = sin_cos(self.fall_direction);
+                    let (s, cos) = sin_cos(c.ledge.facing);
                     c.body_offset.x = 30.0 * s;
                     c.body_offset.z = 30.0 * cos;
                 }
@@ -387,6 +388,8 @@ impl Player {
             0x13..=0x17 | 0x3a => self.jump(data)?,
             0x18 => self.triangle_jump(data, stage)?,
             0x19 => self.fall(data)?,
+            0x1a => self.hanging(data, stage)?,
+            0x1b => self.drop_ledge(data)?,
             0x32 => self.jump_attack(data)?,
 
             action => return Err(format!("Unimplemented Kurenai player action {action:#x}")),
@@ -414,9 +417,11 @@ impl Player {
             if self.actor.action_flags & 0x44 == 4 {
                 self.actor.ceiling_height = self.model.world_bounds[0].y;
             }
-            self.actor.move_to_floor(stage);
+            self.actor.move_to_floor(stage, self.model.translation);
             if self.actor.action_flags & 0x44 == 4 {
                 self.air_floor(data, stage, control)?;
+            } else if self.actor.action_flags & 0x44 == 0x44 {
+                self.actor.hanging_floor(stage, &self.model);
             }
             self.actor.position = self.actor.stage_position - self.actor.body_offset;
         }

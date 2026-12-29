@@ -252,3 +252,65 @@ fn kurenai_disc_fall() {
         }
     });
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_ledge() {
+    fixture(|stage, data, _, control| {
+        let mut start = stage.start;
+        start.position = [10430.0, -1830.0, 437.5];
+        start.yaw = -std::f32::consts::FRAC_PI_2;
+        let catch = match data.definition.hero {
+            Hero::Ayame => 3,
+            Hero::Rin => 1,
+        };
+        for (left, end) in [
+            ([127, 0], catch + 84),
+            ([127, 254], catch + 25),
+            ([0, 127], 127),
+            ([254, 127], 66),
+        ] {
+            let mut player = Player::new(data, start).unwrap();
+            let mut port = Port::default();
+            for tick in 0..=end {
+                port.update(Pad {
+                    left: if tick < 21 || (tick >= 66 && left[0] != 0) {
+                        [127, 127]
+                    } else {
+                        left
+                    },
+                    ..Pad::default()
+                });
+                player.tick(data, stage, &port, control).unwrap();
+                let c = &player.actor;
+                if tick == catch {
+                    assert_eq!((c.action, c.step, c.ledge.flags), (0x1a, 0, 0x20));
+                    assert_eq!(c.ledge.anchor, Vec3::new(10500.0, -1900.0, 437.5));
+                }
+                if tick == catch + 24 && left[0] == 127 {
+                    assert_eq!(c.motion, 100);
+                    assert_eq!(c.action, if left[1] == 0 { 0x1a } else { 0x1b });
+                }
+                if tick == 46 && left[0] != 127 {
+                    assert_eq!(c.motion, if left[0] == 0 { 96 } else { 97 });
+                    assert!(((c.position.z - 437.5).abs() - 20.4).abs() < 0.001);
+                }
+            }
+            let c = &player.actor;
+            match left {
+                [127, 0] => {
+                    assert_eq!(c.action, 1);
+                    assert!(c.position.x > 10550.0);
+                    assert_eq!(c.position.y, -1900.0);
+                    assert_eq!(player.camera_dummy_height, None);
+                }
+                [254, 127] => assert_eq!((c.action, c.motion, c.step), (0x1a, 100, 2)),
+                _ => {
+                    assert_eq!((c.action, c.motion), (0x1b, 69));
+                    assert_eq!(c.action_flags & 0x40, 0);
+                    assert_ne!(c.action_flags2 & 0x10, 0);
+                }
+            }
+        }
+    });
+}

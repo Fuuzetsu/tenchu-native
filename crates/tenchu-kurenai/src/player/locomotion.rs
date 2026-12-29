@@ -260,7 +260,7 @@ impl Player {
     pub(super) fn run(&mut self, data: &Resources) -> Result<()> {
         if self.actor.step == 0 {
             self.think(0);
-            self.run_delay = 100;
+            self.blend_frames = 100;
             self.aligned = false;
             self.run_mode(data)?;
             self.model.hold(false);
@@ -279,12 +279,12 @@ impl Player {
         let moving = matches!(self.actor.step, 3 | 4);
         if moving {
             if self.move_mode == self.input.level {
-                self.run_delay = 0;
+                self.blend_frames = 0;
             } else if self.input.level == 2 {
                 self.run_mode(data)?;
             } else {
-                self.run_delay = self.run_delay.wrapping_add(1);
-                if self.run_delay > 6 {
+                self.blend_frames = self.blend_frames.wrapping_add(1);
+                if self.blend_frames > 6 {
                     self.run_mode(data)?;
                 }
             }

@@ -4,7 +4,10 @@ use glam::{Vec2, Vec3};
 use tenchu_assets::kurenai::{Start, player::PlayerDefinition};
 
 mod floor;
+mod hanging;
 mod landing;
+mod ledge;
+pub use ledge::Ledge;
 mod walls;
 
 #[derive(Debug, Default)]
@@ -18,6 +21,7 @@ pub struct Character {
     pub radius: f32,
     pub height: f32,
     pub life: f32,
+    pub ledge: Ledge,
     pub action: i32,
     pub previous_action: i32,
     pub step: i16,
@@ -60,19 +64,19 @@ impl Character {
         self.time = 0;
     }
 
-    pub(crate) fn move_to_floor(&mut self, stage: &Stage) {
+    pub(crate) fn move_to_floor(&mut self, stage: &Stage, translation: Vec3) {
         self.action_flags &= !1;
         self.action_flags2 &= !0x21e000000000;
         self.stage_position = self.position + self.body_offset;
         let ground = Ground::new(stage);
-        self.normal_move(&stage.groups, &ground);
+        self.normal_move(stage, &ground, translation);
         if self.action_flags & 4 == 0 {
             self.floor_on_ground(&stage.groups, &ground);
         }
     }
 
     pub fn move_on_ground(&mut self, stage: &Stage) {
-        self.move_to_floor(stage);
+        self.move_to_floor(stage, self.position);
         self.position = self.stage_position - self.body_offset;
     }
 }

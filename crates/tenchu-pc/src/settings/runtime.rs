@@ -9,6 +9,23 @@ pub enum Runtime {
 }
 
 impl Runtime {
+    pub(super) fn filters(self) -> [&'static str; 7] {
+        let original = match self {
+            Self::Darkness => "Xbox",
+            Self::Kurenai => "PS2",
+            Self::Gaisen | Self::Tenchu2 => "Nearest",
+        };
+        [
+            original,
+            "Bilinear",
+            "Trilinear",
+            "2x aniso",
+            "4x aniso",
+            "8x aniso",
+            "16x aniso",
+        ]
+    }
+
     pub fn pages(self) -> &'static [super::menu::Page] {
         use super::menu::Page;
         if self == Self::Kurenai {
@@ -167,8 +184,14 @@ impl Runtime {
                 Item::HideCinematicBars => {
                     "Hide the letterbox bars on in-engine Kurenai story scenes."
                 }
+                Item::Filtering => {
+                    "PS2 keeps the game’s original sampling. Trilinear reduces shimmer on scenery and models. Anisotropic filtering keeps more detail at shallow angles. HUD, animated surfaces and screen effects keep their own sampling."
+                }
+                Item::Magnification => {
+                    "Choose how nearby scenery and models look with Bilinear or higher. Crisp sharpens edges, Cubic smooths curves and Pixel shows individual texels. PS2 and F8 keep the original look."
+                }
                 Item::Preset => {
-                    "Select a shared visual preset. Kurenai applies fog, textures, exposure, shading, character shadows, cinematic bars and high-definition text."
+                    "Select a shared visual preset. Kurenai applies fog, textures, filtering, exposure, shading, character shadows, cinematic bars and high-definition text."
                 }
                 _ => fallback,
             };
@@ -818,7 +841,8 @@ impl Runtime {
                 | KurenaiWidescreen | KurenaiAllAreas | KurenaiHudSize | SharpText
                 | KurenaiHealth | KurenaiSkills | GodMode | Stealth | Armor | GiveItems
                 | ClearItems | Inventory(_) | RememberExperiment | RememberItems
-                | ReduceItemCounts | SightDistance | KeepEnemiesActive | MultiTargetAttacks | IndependentAttacks => None,
+                | ReduceItemCounts | SightDistance | KeepEnemiesActive | MultiTargetAttacks
+                | IndependentAttacks | Filtering | Magnification => None,
                 _ => Some("This setting is unavailable in Kurenai."),
             };
         }

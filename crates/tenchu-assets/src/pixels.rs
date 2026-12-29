@@ -58,6 +58,38 @@ impl Image {
     }
 }
 
+/// Build one level of a straight-alpha texture. Cutouts use premultiplied
+/// color during reduction to avoid halos around transparent texels.
+/// Keep RGB independent for materials that write color at zero alpha.
+pub fn reduce_mip(pixels: &[u8], [width, height]: [u32; 2], alpha_weighted: bool) -> Vec<u8> {
+    let (w, h) = ((width / 2).max(1), (height / 2).max(1));
+    if !alpha_weighted {
+        return downsample(pixels, [width, height], [w, h]);
+    }
+    let mut out = Vec::with_capacity((w * h * 4) as usize);
+    for y in 0..h {
+        for x in 0..w {
+            let mut rgb = [0; 3];
+            let mut alpha = 0;
+            let mut count = 0;
+            for sy in y * height / h..(y + 1) * height / h {
+                for sx in x * width / w..(x + 1) * width / w {
+                    let i = ((sy * width + sx) * 4) as usize;
+                    let a = u32::from(pixels[i + 3]);
+                    for c in 0..3 {
+                        rgb[c] += u32::from(pixels[i + c]) * a;
+                    }
+                    alpha += a;
+                    count += 1;
+                }
+            }
+            out.extend(rgb.map(|v| ((v + alpha / 2) / alpha.max(1)) as u8));
+            out.push(((alpha + count / 2) / count) as u8);
+        }
+    }
+    out
+}
+
 fn downsample(pixels: &[u8], from: [u32; 2], size: [u32; 2]) -> Vec<u8> {
     let scale = [from[0] / size[0], from[1] / size[1]];
     if (0..2).all(|axis| from[axis].is_multiple_of(size[axis])) {
@@ -113,6 +145,15 @@ fn area_filter(pixels: &[u8], from: [u32; 2], size: [u32; 2]) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn transparent_texels_do_not_bleed_and_thin_mips_keep_the_last_pixel() {
+        let line = [255, 0, 0, 0, 0, 255, 0, 255, 0, 0, 255, 255];
+        for size in [[3, 1], [1, 3]] {
+            assert_eq!(reduce_mip(&line, size, true), [0, 128, 128, 170]);
+            assert_eq!(reduce_mip(&line, size, false), [85, 85, 85, 170]);
+        }
+    }
 
     #[test]
     fn direct_mip_reduction_preserves_area_coverage_and_rounding() {

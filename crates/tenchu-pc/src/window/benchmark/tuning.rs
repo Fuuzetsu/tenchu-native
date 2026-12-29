@@ -192,10 +192,20 @@ impl Tuner {
         }
     }
 
+    fn candidates(&self) -> (&'static [Change], &'static [Change]) {
+        if self.kurenai {
+            // Kurenai builds shadow volumes on the CPU and rasterizes them on the GPU.
+            (&[Change::ActorShadows], &[Change::Filtering(4)])
+        } else {
+            (CPU, GPU)
+        }
+    }
+
     pub fn label(&self) -> String {
         if self.validating {
             return "Full-duration validation".into();
         }
+        let (cpu, gpu) = self.candidates();
         self.pending.map_or_else(
             || "Modern Ultra".into(),
             |change| {
@@ -203,11 +213,7 @@ impl Tuner {
                     "{} {} / {} · {}",
                     if self.screening { "Screening" } else { "Trial" },
                     self.tried.len() + 1,
-                    if self.kurenai {
-                        2
-                    } else {
-                        GPU.len() + CPU.len() + 1
-                    },
+                    gpu.len() + cpu.len() + 1,
                     change.label()
                 )
             },
@@ -287,20 +293,18 @@ impl Tuner {
             return self.validate_selection();
         }
         let cpu_first = best.assessment.cpu > best.assessment.gpu;
-        let (first, second) = if self.kurenai {
-            // Kurenai builds shadow volumes on the CPU and rasterizes them on the GPU.
-            (&[Change::ActorShadows][..], &[][..])
-        } else if cpu_first {
+        let (cpu, gpu) = self.candidates();
+        let (first, second) = if cpu_first {
             (
-                CPU,
+                cpu,
                 if best.assessment.gpu > 0.0 || !best.assessment.gpu_measured {
-                    GPU
+                    gpu
                 } else {
                     &[][..]
                 },
             )
         } else {
-            (GPU, CPU)
+            (gpu, cpu)
         };
         for &change in first.iter().chain(second) {
             if !self.tried.contains(&change) && change.apply(graphics, &self.sample_counts) {
@@ -348,7 +352,7 @@ impl Tuner {
             note.push_str(" Offscreen selection uses CPU/GPU work, not serialized frame intervals; confirm interactive frame pacing in the game.");
         }
         if self.kurenai {
-            note.push_str(" Kurenai only tests reducing character shadows. Repeat after changing resolution or hardware.");
+            note.push_str(" Kurenai tests reducing anisotropy and disabling character shadows. Repeat after changing resolution or hardware.");
         } else {
             note.push_str(" Artwork, weather, hair/cloth, interpolation, modern water and gameplay are preserved. Re-run after changing resolution, artwork or hardware.");
         }
@@ -391,7 +395,7 @@ mod tests {
     }
 
     #[test]
-    fn kurenai_limits_auto_to_shadow_volumes_and_reverts_an_unhelpful_trial() {
+    fn kurenai_cpu_only_trial_preserves_filtering_and_reverts_unhelpful_changes() {
         let mut tuner = Tuner::new(60, false, vec![1], true);
         tuner.kurenai = true;
         let mut graphics = ultra();
@@ -402,6 +406,21 @@ mod tests {
         assert!(!tuner.advance(&mut graphics, &scenes(24., Some(10.), 26.), 4));
         assert_eq!(graphics, ultra());
         assert_eq!(tuner.selected_trial(), 0);
+    }
+
+    #[test]
+    fn kurenai_gpu_trial_reduces_anisotropy_before_shadow_volumes() {
+        let mut tuner = Tuner::new(60, true, vec![1], false);
+        tuner.kurenai = true;
+        let mut graphics = ultra();
+        let mut filtered = graphics.clone();
+        filtered.anisotropy = 4;
+        assert!(tuner.advance(&mut graphics, &scenes(5., Some(20.), 25.), 0));
+        assert_eq!(graphics, filtered);
+        assert!(tuner.label().contains("2 / 3"));
+        assert!(!tuner.advance(&mut graphics, &scenes(5., Some(10.), 15.), 4));
+        assert_eq!(graphics, filtered);
+        assert!(tuner.passed());
     }
 
     #[test]

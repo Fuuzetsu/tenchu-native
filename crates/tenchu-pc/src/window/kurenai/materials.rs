@@ -175,6 +175,16 @@ mod tests {
     #[test]
     #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
     fn kurenai_disc_animated_materials() -> Result<()> {
+        animated_materials(0)
+    }
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+    fn kurenai_disc_animated_materials_with_anisotropy() -> Result<()> {
+        animated_materials(6)
+    }
+
+    fn animated_materials(filtering: u16) -> Result<()> {
         let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
         let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
         let mut gpu = pollster::block_on(async {
@@ -193,7 +203,9 @@ mod tests {
             }
             let scene = assets.scenery(&stage)?;
             gpu.release_scene();
-            let base = gpu.upload(&scene.textures);
+            gpu.filtering = filtering;
+            gpu.mipmaps = filtering >= 2;
+            let base = gpu.upload_world(&scene.textures, &[]);
             let mut materials = Materials::new(&mut gpu, &scene, base);
             for (id, chunk) in scene.chunks.iter().enumerate() {
                 let Some(page) = chunk.animated_texture else {

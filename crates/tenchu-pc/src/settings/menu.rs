@@ -2613,16 +2613,7 @@ pub fn rows_for(
             (
                 Item::Filtering,
                 "Texture filtering",
-                [
-                    "Nearest",
-                    "Bilinear",
-                    "Trilinear",
-                    "2x aniso",
-                    "4x aniso",
-                    "8x aniso",
-                    "16x aniso",
-                ][usize::from(s.graphics.filtering())]
-                .into(),
+                runtime.filters()[usize::from(s.graphics.filtering())].into(),
                 "Mipmaps reduce shimmer; aniso keeps detail.",
             ),
             (

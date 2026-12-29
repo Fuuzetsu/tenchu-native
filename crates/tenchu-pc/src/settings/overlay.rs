@@ -959,15 +959,7 @@ fn widget(
             .iter()
             .map(|s| s.to_string())
             .collect(),
-        Item::Filtering => strings(&[
-            "Nearest",
-            "Bilinear",
-            "Trilinear",
-            "2x aniso",
-            "4x aniso",
-            "8x aniso",
-            "16x aniso",
-        ]),
+        Item::Filtering => strings(&runtime.filters()),
         Item::Weather => super::WeatherMode::ALL
             .iter()
             .map(|mode| mode.name().into())
@@ -1008,21 +1000,14 @@ fn widget(
         _ => Vec::new(),
     };
     if !choices.is_empty() {
-        let label = |value: &String| {
-            if runtime == Runtime::Darkness && item == Item::Filtering && value == "Nearest" {
-                "Xbox".to_owned()
-            } else {
-                value.clone()
-            }
-        };
         return egui::ComboBox::from_id_salt("choice")
             .width(143.0)
-            .selected_text(label(&row.value))
+            .selected_text(&row.value)
             .show_ui(ui, |ui| {
                 let current = choices.iter().position(|c| *c == row.value);
                 for (index, choice) in choices.iter().enumerate() {
                     if ui
-                        .selectable_label(current == Some(index), label(choice))
+                        .selectable_label(current == Some(index), choice)
                         .clicked()
                     {
                         edits.push(if item == Item::Preset {

@@ -1,5 +1,27 @@
 # Source provenance
 
+## Kurenai texture sampling (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/dma/packets.c sets
+GS TEX1 to 0x61. src/engine/texture_pixels.c diagnoses unsupported
+mip levels and src/model/background_water.c samples the screen at
+level zero. Read the SLPS-25384 STAGE/*.SMP model DMA DIRECT writes
+to register 0x14 in the private disc scan. Across 245 models, 3,390
+packets use 0xf6000000120 and 66 use 0x60. Both use linear magnification
+and linear minification within a level, with MXL=0. Keep that sampling
+and the original GS clamp or repeat, alpha test and RGB-only passes for
+PS2 and F8.
+
+The optional PC filters reuse the sampling choices and closeup shader
+from tenchu-rfd/src/gpu/{resources.rs,magnify.wgsl,draw.wgsl}. Moved
+the straight-alpha mip reducer from gpu/mips.rs to tenchu-assets pixels.
+Opaque AFAIL=RGB_ONLY pages instead use the existing per-channel area
+filter because color still writes at zero alpha. Only static 3D textures
+receive enhanced sampling. Authored animation copies, water, feedback,
+GS masks, HUD, text, menus and movies retain their separate samplers.
+The Gaisen demo catalog already covers distance filtering. Kurenai
+exposes it in F1 and the shared Modern presets.
+
 ## Kurenai independent attacks (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/character/enemy_chase.c

@@ -5,7 +5,7 @@ use tenchu_assets::{
     pixels::Image,
 };
 
-fn quad(z: f32, top: f32, color: [u8; 3]) -> Batch {
+pub(super) fn quad(z: f32, top: f32, color: [u8; 3]) -> Batch {
     let color = color.map(|c| f32::from(c) / 255.);
     Batch {
         texture: None,

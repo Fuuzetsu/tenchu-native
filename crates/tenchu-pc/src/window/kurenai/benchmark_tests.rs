@@ -62,6 +62,9 @@ fn kurenai_disc_benchmark_isolates_campaign_and_seeded_cancellation() -> Result<
     let size = [384, 320];
     let target = graphics.gpu.capture_target(size);
     let pixels = |g: &Graphics| crate::capture::read_pixels(&g.gpu.device, &g.gpu.queue, &target);
+    s.settings.graphics.set_filtering(4);
+    s.settings.graphics.magnification = 1;
+    graphics.options = s.options();
     let before = state(&s)?;
     s.campaign.draw(&mut graphics, &target)?;
     let normal = pixels(&graphics)?;
@@ -120,6 +123,8 @@ fn kurenai_disc_benchmark_isolates_campaign_and_seeded_cancellation() -> Result<
     s.campaign.draw(&mut graphics, &target)?;
     assert!(pixels(&graphics)? == normal);
     let report = serde_json::to_value(s.benchmarks.ui.report.take().unwrap()).unwrap();
+    assert_eq!(report["graphics"]["anisotropy"], 4);
+    assert_eq!(report["graphics"]["magnification"], 1);
     let scenes = report["scenes"].as_array().unwrap();
     assert_eq!(scenes.len(), CLIPS.len());
     for (row, (episode, layout)) in scenes.iter().zip(CLIPS) {

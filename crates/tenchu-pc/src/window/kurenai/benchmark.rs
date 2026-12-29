@@ -80,7 +80,7 @@ impl Default for Benchmarks {
     fn default() -> Self {
         let mut ui = shared::Benchmarks::new(None);
         ui.description = "Run four Kurenai camera paths with Rin and Ayame. Each frame advances the mission and mixes audio. Your campaign or randomizer stays paused.";
-        ui.optimisation = "Auto-optimise starts with Modern Ultra. If needed, it tests disabling character shadows, then validates improvements over longer runs. It saves the selected visual preset.";
+        ui.optimisation = "Auto-optimise starts with Modern Ultra. It can test 4× anisotropy and disabling character shadows, then checks improvements over longer runs. It saves the selected visual preset.";
         ui.gpu_note = "Kurenai measures the complete scene, including character shadows and screen effects. GPU time is unavailable without timestamp support.";
         Self {
             ui,

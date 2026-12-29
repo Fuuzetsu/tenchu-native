@@ -10,7 +10,6 @@ mod lighting;
 pub use lighting::{Lighting, ShadowFace};
 mod attachments;
 mod expressions;
-mod mips;
 mod models;
 mod rope;
 pub use models::ModelOptions;

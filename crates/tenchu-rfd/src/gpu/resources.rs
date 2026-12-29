@@ -256,7 +256,11 @@ impl Image {
         let mut data = std::borrow::Cow::Borrowed(pixels);
         for mip_level in 0..self.texture.mip_level_count() {
             if mip_level > 0 {
-                data = std::borrow::Cow::Owned(mips::reduce(&data, size.width, size.height));
+                data = std::borrow::Cow::Owned(tenchu_assets::pixels::reduce_mip(
+                    &data,
+                    [size.width, size.height],
+                    true,
+                ));
                 size.width = (size.width / 2).max(1);
                 size.height = (size.height / 2).max(1);
             }

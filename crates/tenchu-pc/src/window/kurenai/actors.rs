@@ -62,7 +62,7 @@ impl<S: ReadAt> Drawing<'_, S> {
                     }
                 };
                 e.insert(skin.map(|mut skin| {
-                    let base = self.gpu.upload(&skin.textures);
+                    let base = self.gpu.upload_world(&skin.textures, &[]);
                     for image in &mut skin.textures {
                         image.rgba = Vec::new();
                     }
@@ -173,7 +173,7 @@ impl<S: ReadAt> Drawing<'_, S> {
             .actors
             .characters
             .entry(id)
-            .or_insert_with(|| self.gpu.upload(&skin.textures));
+            .or_insert_with(|| self.gpu.upload_world(&skin.textures, &[]));
         let mut actor_light = light;
         actor_light.ambient = model.ambient_color;
         let start = (model.render_flags & 0x20000 != 0).then(|| self.mesh.screen_boundary());

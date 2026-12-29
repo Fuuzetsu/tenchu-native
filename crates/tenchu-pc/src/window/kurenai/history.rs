@@ -374,12 +374,16 @@ mod tests {
         s.settings.kurenai_widescreen = true;
         s.settings.sharp_text = true;
         s.settings.kurenai_hud_size = 85;
+        s.settings.graphics.set_filtering(5);
+        s.settings.graphics.magnification = 2;
         s.restore_checkpoint(snapshot.decode()?, Some(false), false)?;
+        assert_eq!((s.options().filtering, s.options().magnification), (5, 2));
         assert!(s.settings.kurenai_widescreen && s.settings.sharp_text);
         assert_eq!(s.settings.kurenai_hud_size, 85);
         s.restore_checkpoint(snapshot.decode()?, Some(true), false)?;
         assert!(!s.settings.kurenai_widescreen && !s.settings.sharp_text);
         assert_eq!(s.settings.kurenai_hud_size, 100);
+        assert_eq!((s.options().filtering, s.options().magnification), (0, 0));
 
         for _ in 0..65 {
             tick(&mut s)?;

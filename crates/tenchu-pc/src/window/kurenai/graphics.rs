@@ -10,6 +10,9 @@ mod areas;
 #[cfg(test)]
 #[path = "feedback_tests.rs"]
 mod feedback_tests;
+#[cfg(test)]
+#[path = "filter_tests.rs"]
+mod filter_tests;
 #[path = "geometry.rs"]
 mod geometry;
 #[path = "gpu.rs"]
@@ -57,6 +60,8 @@ pub(super) struct Options {
     pub fog: Option<f32>,
     pub exposure: f32,
     pub textures: bool,
+    pub filtering: u16,
+    pub magnification: u16,
     pub shading: bool,
     pub shadows: bool,
     pub debug_light: Option<Light>,
@@ -78,6 +83,8 @@ impl Default for Options {
             fog: Some(1.),
             exposure: 1.,
             textures: true,
+            filtering: 0,
+            magnification: 0,
             shading: true,
             shadows: true,
             debug_light: None,
@@ -422,10 +429,19 @@ impl Graphics {
             world.partner.as_ref().map(|p| p.data.definition.hero),
         );
         let preview = self.options.all_areas && self.options.camera.is_some();
-        if !matches!(&self.scene, Scene::Stage(s) if s.episode == world.stage.episode && s.heroes == heroes)
-        {
-            self.gpu.release_scene();
+        // Build mips only on first use. Keep their original level zero
+        // available for the F8 comparison and for GS texture-copy passes.
+        let mipmaps = self.options.filtering >= 2 || self.options.magnification != 0;
+        let new_scene = !matches!(&self.scene, Scene::Stage(s) if s.episode == world.stage.episode && s.heroes == heroes);
+        if new_scene || mipmaps && !self.gpu.mipmaps {
             let mut scene = assets.scenery(&world.stage)?;
+            if new_scene {
+                self.gpu.release_scene();
+            } else {
+                // A filter toggle shouldn't erase the previous frame used by motion blur.
+                self.gpu.release_textures();
+            }
+            self.gpu.mipmaps = mipmaps;
             let areas = preview.then(|| areas::Areas::new(&scene));
             let (stage, chunks, materials) = Mesh::scenery(&mut self.gpu, &mut scene);
             let overlay = overlay::Overlay::new(
@@ -456,6 +472,7 @@ impl Graphics {
                 actors: Actors::default(),
             }));
         }
+        self.gpu.filtering = self.options.filtering.min(6);
         let split = self.options.split(world);
         if split && let Some(local) = self.options.network_view {
             return self.draw_view(assets, world, ui, target, local.min(1), 1);
@@ -541,7 +558,7 @@ impl Graphics {
             [
                 aspect.horizontal(),
                 f32::from(self.options.sharp_text),
-                0.,
+                f32::from(self.options.magnification),
                 0.,
             ],
         ];

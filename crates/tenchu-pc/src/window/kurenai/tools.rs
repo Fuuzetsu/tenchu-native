@@ -786,6 +786,12 @@ impl Session {
             fog: g.fog.then_some(f32::from(g.fog_distance) / 100.),
             exposure: f32::from(g.exposure) / 100.,
             textures: g.textures,
+            filtering: g.filtering(),
+            magnification: if g.filtering() == 0 {
+                0
+            } else {
+                g.magnification
+            },
             shading: g.shading,
             shadows: g.lighting.shadows,
             debug_light: None,

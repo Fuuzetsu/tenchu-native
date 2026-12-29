@@ -87,7 +87,21 @@ impl Mesh {
         gpu: &mut Gpu,
         scene: &mut Scenery,
     ) -> (Self, Vec<Range<usize>>, super::materials::Materials) {
-        let base = gpu.upload(&scene.textures);
+        // PRIM.ABE=0 and AFAIL=RGB_ONLY preserve even the RGB underneath
+        // fully transparent texels. Other cutouts need alpha-aware mips.
+        let mut rgb_only = Vec::new();
+        if gpu.mipmaps {
+            rgb_only.resize(scene.textures.len(), false);
+            for batch in scene.chunks.iter().flat_map(|chunk| &chunk.batches) {
+                if !batch.translucent
+                    && matches!(batch.test, scenery::AlphaTest::RgbOnly(_))
+                    && let Some(i) = batch.texture
+                {
+                    rgb_only[i] = true;
+                }
+            }
+        }
+        let base = gpu.upload_world(&scene.textures, &rgb_only);
         let materials = super::materials::Materials::new(gpu, scene, base);
         scene.textures = Vec::new();
         let mut mesh = Self::default();

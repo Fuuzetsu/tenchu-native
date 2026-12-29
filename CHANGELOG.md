@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s **F1 → Graphics** adds texture filtering up to 16×
+  anisotropy and four close-up modes for scenery and characters.
+  Auto-optimise can lower anisotropy when the GPU limits performance.
 - Kurenai’s optional **Independent enemy attacks** in F1 lets more
   guards join a fight and removes the group delay on chain and dart
   attacks in local play.

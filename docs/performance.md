@@ -49,9 +49,10 @@ needs no window and waits for GPU completion after each frame. Use its
 phase timings for profiling. Use a windowed run to assess presentation.
 
 **Benchmark current graphics** keeps your preferences. **Auto-optimise
-graphics** measures Modern Ultra, tests disabling character shadows if
-needed and saves the selected visual preset. Kurenai skips tuning
-controls that its renderer does not use. Esc, a window size change or
+graphics** measures Modern Ultra and saves the selected visual preset.
+If needed, Kurenai tests a 4× cap on anisotropy and disabling character
+shadows. It starts with filtering when GPU work is further over budget.
+Esc, a window size change or
 loss of focus during the run cancels without applying a recommendation.
 The command supports the same presets and 30, 60 or 120 FPS targets and
 writes only the requested report.

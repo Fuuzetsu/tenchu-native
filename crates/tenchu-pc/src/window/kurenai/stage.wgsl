@@ -271,7 +271,19 @@ fn negate(color: vec3<f32>) -> vec3<f32> {
 }
 
 fn sample_color(in: Output) -> vec4<f32> {
-    let texel = textureSample(image, image_sampler, in.uv);
+    var texel = textureSample(image, image_sampler, in.uv);
+    // Only world textures have extra levels. Render targets, GS masks,
+    // particles and UI retain the source sampling at all settings.
+    if view.display.z > 0. && textureNumLevels(image) > 1u {
+        let size = vec2f(textureDimensions(image, 0));
+        let dx = dpdx(in.uv) * size;
+        let dy = dpdy(in.uv) * size;
+        let major = max(length(dx), length(dy));
+        if in.depth > 0. && major < 1. {
+            let detail = closeup(in.uv, abs(dx) + abs(dy), size, u32(view.display.z));
+            texel = mix(detail, texel, smoothstep(0.5, 1., major));
+        }
+    }
     var c = texel * in.color;
     // scFogSet uses bits 8..14 of the low depth halfword.
     if in.depth > 0. {

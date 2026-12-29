@@ -239,6 +239,12 @@ pub(crate) struct Profile {
     pub submit_ms: f32,
 }
 
+#[derive(Clone)]
+struct Material {
+    binding: w::BindGroup,
+    mipped: bool,
+}
+
 pub(crate) struct Gpu {
     pub profile: Option<Profile>,
     pub device: w::Device,
@@ -248,7 +254,11 @@ pub(crate) struct Gpu {
     global: w::BindGroup,
     clamped: w::BindGroup,
     images: w::BindGroupLayout,
-    textures: Vec<w::BindGroup>,
+    textures: Vec<Material>,
+    // Each row has repeat and clamp bindings. Trilinear, then 2x..16x.
+    filters: [[w::BindGroup; 2]; 5],
+    pub(super) filtering: u16,
+    pub(super) mipmaps: bool,
     pipelines: [w::RenderPipeline; Mode::NearDefocus as usize + 1],
     targets: Option<Targets>,
 }
@@ -282,12 +292,27 @@ impl Gpu {
             usage: w::BufferUsages::UNIFORM | w::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let sampler = |address| {
+        let anisotropy = adapter
+            .get_downlevel_capabilities()
+            .flags
+            .contains(w::DownlevelFlags::ANISOTROPIC_FILTERING);
+        let sampler = |address, level: u16| {
             device.create_sampler(&w::SamplerDescriptor {
                 address_mode_u: address,
                 address_mode_v: address,
                 mag_filter: w::FilterMode::Linear,
                 min_filter: w::FilterMode::Linear,
+                mipmap_filter: if level >= 2 {
+                    w::FilterMode::Linear
+                } else {
+                    w::FilterMode::Nearest
+                },
+                lod_max_clamp: if level >= 2 { 32. } else { 0. },
+                anisotropy_clamp: if anisotropy {
+                    1 << level.saturating_sub(2)
+                } else {
+                    1
+                },
                 ..Default::default()
             })
         };
@@ -328,8 +353,12 @@ impl Gpu {
                 ],
             })
         };
-        let global = camera_binding(sampler(w::AddressMode::Repeat));
-        let clamped = camera_binding(sampler(w::AddressMode::ClampToEdge));
+        let bindings = |level| {
+            [w::AddressMode::Repeat, w::AddressMode::ClampToEdge]
+                .map(|mode| camera_binding(sampler(mode, level)))
+        };
+        let [global, clamped] = bindings(0);
+        let filters = std::array::from_fn(|i| bindings(i as u16 + 2));
         let images = device.create_bind_group_layout(&w::BindGroupLayoutDescriptor {
             label: Some("Kurenai image layout"),
             entries: &[w::BindGroupLayoutEntry {
@@ -545,6 +574,9 @@ impl Gpu {
             camera,
             global,
             clamped,
+            filters,
+            filtering: 0,
+            mipmaps: false,
             images,
             textures: Vec::new(),
             pipelines,
@@ -572,6 +604,9 @@ impl Gpu {
             camera: self.camera.clone(),
             global: self.global.clone(),
             clamped: self.clamped.clone(),
+            filters: self.filters.clone(),
+            filtering: 0,
+            mipmaps: false,
             images: self.images.clone(),
             textures: vec![self.textures[0].clone()],
             pipelines: self.pipelines.clone(),
@@ -579,28 +614,61 @@ impl Gpu {
         }
     }
 
-    pub fn release_scene(&mut self) {
+    pub fn release_textures(&mut self) {
         self.textures.truncate(1);
+        self.filtering = 0;
+        self.mipmaps = false;
+    }
+
+    pub fn release_scene(&mut self) {
+        self.release_textures();
         if let Some(targets) = &mut self.targets {
             targets.history = None;
         }
     }
 
     pub fn upload(&mut self, images: &[Image]) -> usize {
+        self.upload_pages(images, false, &[])
+    }
+
+    pub fn upload_world(&mut self, images: &[Image], rgb_only: &[bool]) -> usize {
+        self.upload_pages(images, self.mipmaps, rgb_only)
+    }
+
+    fn upload_pages(&mut self, images: &[Image], mipmaps: bool, rgb_only: &[bool]) -> usize {
         let base = self.textures.len();
-        for image in images {
+        for (i, image) in images.iter().enumerate() {
             let [width, height] = image.size;
             if width == 0 || height == 0 {
                 self.textures.push(self.textures[0].clone());
                 continue;
             }
-            self.upload_material(image);
+            self.upload_texture(image, mipmaps, !rgb_only.get(i).copied().unwrap_or(false));
         }
         base
     }
 
     pub fn upload_material(&mut self, image: &Image) -> (usize, w::Texture) {
+        self.upload_texture(image, false, false)
+    }
+
+    fn upload_texture(
+        &mut self,
+        image: &Image,
+        mipmaps: bool,
+        alpha_weighted: bool,
+    ) -> (usize, w::Texture) {
         let [width, height] = image.size;
+        let mut data = std::borrow::Cow::Borrowed(image.rgba.as_slice());
+        let mut size = image.size;
+        let mut levels = 1;
+        while mipmaps && size != [1, 1] {
+            let start = data.len() - (size[0] * size[1] * 4) as usize;
+            let next = tenchu_assets::pixels::reduce_mip(&data[start..], size, alpha_weighted);
+            data.to_mut().extend(next);
+            size = size.map(|n| (n / 2).max(1));
+            levels += 1;
+        }
         let id = self.textures.len();
         let texture = self.device.create_texture_with_data(
             &self.queue,
@@ -612,25 +680,28 @@ impl Gpu {
                     depth_or_array_layers: 1,
                 },
                 dimension: w::TextureDimension::D2,
-                mip_level_count: 1,
+                mip_level_count: levels,
                 sample_count: 1,
                 format: w::TextureFormat::Rgba8Unorm,
                 usage: w::TextureUsages::TEXTURE_BINDING | w::TextureUsages::COPY_DST,
                 view_formats: &[],
             },
             w::util::TextureDataOrder::LayerMajor,
-            &image.rgba,
+            &data,
         );
         let view = texture.create_view(&Default::default());
-        self.textures
-            .push(self.device.create_bind_group(&w::BindGroupDescriptor {
-                label: Some("Kurenai material"),
-                layout: &self.images,
-                entries: &[w::BindGroupEntry {
-                    binding: 0,
-                    resource: w::BindingResource::TextureView(&view),
-                }],
-            }));
+        let binding = self.device.create_bind_group(&w::BindGroupDescriptor {
+            label: Some("Kurenai material"),
+            layout: &self.images,
+            entries: &[w::BindGroupEntry {
+                binding: 0,
+                resource: w::BindingResource::TextureView(&view),
+            }],
+        });
+        self.textures.push(Material {
+            binding,
+            mipped: levels > 1,
+        });
         (id, texture)
     }
 
@@ -738,7 +809,10 @@ impl Gpu {
             w::TextureFormat::Rgba8Unorm,
         );
         let id = self.textures.len();
-        self.textures.push(image.image.clone());
+        self.textures.push(Material {
+            binding: image.image.clone(),
+            mipped: false,
+        });
         (id, image)
     }
 
@@ -908,7 +982,7 @@ impl Gpu {
                 },
                 &[],
             );
-            mask.set_bind_group(1, &self.textures[batch.image], &[]);
+            mask.set_bind_group(1, &self.textures[batch.image].binding, &[]);
             mask.draw_indexed(batch.indices.clone(), 0, 0..1);
         }
     }
@@ -1359,13 +1433,25 @@ impl Gpu {
     }
 
     pub(super) fn batch(&self, pass: &mut w::RenderPass<'_>, mesh: &Mesh, range: Range<usize>) {
-        let mut clamped = false;
+        let mut bound = (false, false);
         for batch in &mesh.batches[range] {
-            if batch.clamp != clamped {
-                clamped = batch.clamp;
-                pass.set_bind_group(0, if clamped { &self.clamped } else { &self.global }, &[]);
+            let texture = &self.textures[batch.image];
+            let filtered = self.filtering >= 2
+                && texture.mipped
+                && (batch.mode as usize) < Mode::WaterMask as usize;
+            let key = (filtered, batch.clamp);
+            if bound != key {
+                let binding = if filtered {
+                    &self.filters[usize::from(self.filtering - 2)][usize::from(batch.clamp)]
+                } else if batch.clamp {
+                    &self.clamped
+                } else {
+                    &self.global
+                };
+                bound = key;
+                pass.set_bind_group(0, binding, &[]);
             }
-            pass.set_bind_group(1, &self.textures[batch.image], &[]);
+            pass.set_bind_group(1, &texture.binding, &[]);
             pass.set_pipeline(&self.pipelines[batch.mode as usize]);
             pass.draw_indexed(batch.indices.clone(), 0, 0..1);
             if batch.fringe {
@@ -1373,7 +1459,7 @@ impl Gpu {
                 pass.draw_indexed(batch.indices.clone(), 0, 0..1);
             }
         }
-        if clamped {
+        if bound != (false, false) {
             pass.set_bind_group(0, &self.global, &[]);
         }
     }

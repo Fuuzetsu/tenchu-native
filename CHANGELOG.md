@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Training guards in Kurenai can get back up after a knockdown in
+  the third lesson.
+
 - Kurenai combines scrolling clouds on the original 256×256 sky
   texture before tinting the dome in each view.
 

@@ -15,6 +15,22 @@ item with both players, duplicate buffered requests and the alert reset
 on the same tick. The selector uses the existing shared item manager,
 including its checkpointed timers and whistle number.
 
+## Kurenai enemy attack and recovery selections (2026-12-30)
+
+The supplied tenchu-kurenai-decomp 8ba3a03 src/character/
+{enemy_damage_stand_up,action_tables,enemy_selector_data,boss_motion_tables,
+enemy_motion_tables,motion_control}.c and the Japanese executable provide
+the attack callbacks and recovery rates. Tutorial lesson 3 creates guards
+with mode 54. The unchecked g_EneStandUpRate lookup at 0x34b710 extends
+into alignment bytes for modes 53 and 54. Both bytes are zero on the disc.
+Preserve the random draw before returning to patrol. An isolated tutorial
+knockdown reads mode 54 on tick 159 and resumes patrol on tick 214.
+
+Disc fixtures check the 12 selector aliases, all 158 enemy combo entries
+and the selected clips in the 215 populated attack slots from 0x32 through
+0x41 across canonical enemy definitions. These are direct action fixtures
+with fixed timer samples. They do not exercise every combat choice.
+
 ## Kurenai airborne strike pair (2026-12-30)
 
 The supplied tenchu-kurenai-decomp 8ba3a03 src/character/
@@ -3313,8 +3329,17 @@ at 0x34b630 from the verified executable. Preserve aliases, signed counts
 and 263/264 motion table lengths. The archive audit identifies five actual
 out-of-range references, (5,148..149) and (11/13/14,131), without indexing
 a missing clip. `src/motion/select.c`, `select_blend.c` and
-`src/character/sequence.c` treat those indices differently. Reachability
-and behavior of those specific selections remain unverified.
+`src/character/sequence.c` treat those indices differently.
+
+The dispatch audit of 2026-12-30 followed `src/character/item_rope_move.c`,
+`item_use_grappling_hook.c`, `enemy_patrol_neutral.c`,
+`enemy_patrol_control.c`, `enemy_behavior_incense.c` and `enemy_idle_input.c`.
+Slot 131 is a player grappling-hook transition. No enemy item choice uses
+the hook. Slots 148 and 149 are sleep and wake. Actor 5 uses guard mode 4
+without a patrol in episode IDs 15, 29 and 33, bypassing the normal guard
+incense test. Its unused test layout 18 reserve has a patrol and can
+request slot 148 if deliberately spawned on incense. That unsupported
+selection still fails explicitly. No replacement clip is assigned.
 
 ## Kurenai returning spikes and snare (2026-12-29)
 

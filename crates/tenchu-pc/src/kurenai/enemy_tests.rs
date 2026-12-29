@@ -1166,6 +1166,7 @@ fn attacking_guard(
     row.selector = id;
     row.guard_mode = match id {
         49 => 44,
+        55..=57 => id - 41,
         ..15 => id - 1,
         _ => id + 2,
     };
@@ -2217,6 +2218,8 @@ fn kurenai_disc_tail_routes() {
 
 #[path = "enemy_tests/bosses.rs"]
 mod bosses;
+#[path = "enemy_tests/motions.rs"]
+mod motions;
 #[path = "enemy_tests/paired.rs"]
 mod paired;
 #[path = "enemy_tests/particles.rs"]

@@ -79,6 +79,7 @@ fn kurenai_disc_result_mask() -> Result<()> {
             // The GS strip edge runs from 768 - slide at y=0 to
             // 512 - slide at y=224. Test the actual target pixel center.
             for (i, pixel) in frame.chunks_exact(4).enumerate() {
+                assert_eq!(pixel[3], 255, "transparent score wipe at pixel {i}");
                 let x = (i % 1024) as f64 + 0.5;
                 let y = (i / 1024) as f64 + 0.5;
                 let passes = x * 512. / 1024. < 768. - f64::from(slide) - y * 256. / 768.;
@@ -191,6 +192,7 @@ fn kurenai_disc_title_strips_and_alpha_curtain() -> Result<()> {
     );
     assert_eq!(curtain.len(), 4);
     let mask = render(&curtain)?;
+    assert!(mask.chunks_exact(4).all(|p| p[3] == 255));
     let alpha = f32::from(curtain[1].color[0][3]);
     // One titleMain music setup tick, 68 delay, ten center steps and one top step.
     assert_eq!(alpha, 120.);

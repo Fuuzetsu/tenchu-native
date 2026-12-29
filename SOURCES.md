@@ -44,7 +44,11 @@ order. In src/menu/result_normal.c the banner, shadow and reveal are on
 list zero with the bars. They precede the mask and text on list one.
 The desktop pass reuses the completed preview depth buffer for the single
 destination bit. The passing text keeps that bit set. No later results
-draw uses the low alpha bits. A Japanese rank-two fixture verifies the
+draw uses the low alpha bits. The mask therefore writes depth alone.
+The PS2 display reads RGB. Desktop presentation sets alpha to opaque
+after all GS feedback, history and sprites. This preserves the alpha
+used by ALPHA=0x54 while keeping it out of the window and F9 PNG.
+A Japanese rank-two fixture verifies the
 diagonal at all pixels on five transitions with both text filters.
 
 ## Kurenai pause requests and queued music (2026-12-30)

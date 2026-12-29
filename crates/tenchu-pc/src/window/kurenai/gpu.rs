@@ -50,6 +50,7 @@ pub(super) enum Mode {
     WeaponBrighten,
     Ripples,
     Shadow,
+    Present,
     WaterComposite,
     Camouflage,
     ScreenEffect,
@@ -80,6 +81,7 @@ impl Mode {
             | Self::WeaponCopy
             | Self::Flat
             | Self::Mask
+            | Self::Present
             | Self::ResultMask
             | Self::Line
             | Self::ScreenEffect
@@ -439,6 +441,7 @@ impl Gpu {
             Mode::WeaponBrighten,
             Mode::Ripples,
             Mode::Shadow,
+            Mode::Present,
             Mode::WaterComposite,
             Mode::Camouflage,
             Mode::ScreenEffect,
@@ -507,6 +510,7 @@ impl Gpu {
                 Mode::Ripples => "ripples",
                 Mode::WaterComposite => "water_composite",
                 Mode::Shadow => "shadow",
+                Mode::Present => "opaque_output",
                 Mode::ScreenEffect => "screen_effect",
                 Mode::Copy => "copy_frame",
                 Mode::Reduce => "reduce_frame",
@@ -521,7 +525,9 @@ impl Gpu {
             };
             // FBA=1 leaves the high alpha bit set after each passing
             // score draw. The remaining overlay never reads its low bits.
-            let mask = if matches!(mode, Mode::Mask | Mode::ResultMask) {
+            let mask = if mode == Mode::ResultMask {
+                w::ColorWrites::empty()
+            } else if matches!(mode, Mode::Mask | Mode::Present) {
                 w::ColorWrites::ALPHA
             } else if rgb || matches!(mode, Mode::TextureAdd | Mode::ResultText | Mode::Fringe) {
                 w::ColorWrites::COLOR
@@ -537,7 +543,11 @@ impl Gpu {
             }];
             device.create_render_pipeline(&w::RenderPipelineDescriptor {
                 label: Some("Kurenai textured triangles"),
-                layout: Some(if feedback_texture { &feedback } else { &layout }),
+                layout: match mode {
+                    Mode::Present => None,
+                    _ if feedback_texture => Some(&feedback),
+                    _ => Some(&layout),
+                },
                 vertex: w::VertexState {
                     module: &shader,
                     entry_point: Some(vertex),
@@ -1462,6 +1472,11 @@ impl Gpu {
             }
         }
         overlay(self, &mut pass);
+        // The GS alpha channel is working storage, including the title
+        // curtain and ability mist. The display and F9 need opaque RGB
+        // only after the last overlay, outside any feedback or history.
+        pass.set_pipeline(&self.pipelines[Mode::Present as usize]);
+        pass.draw(0..3, 0..1);
         drop(pass);
         if let Some(timer) = self.profile.as_ref().and_then(|p| p.timer.as_ref()) {
             timer.resolve(&mut encoder);

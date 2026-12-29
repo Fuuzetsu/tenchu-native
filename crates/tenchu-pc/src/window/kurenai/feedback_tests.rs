@@ -83,6 +83,7 @@ fn kurenai_feedback_samples_prior_effects_in_each_camera() -> Result<()> {
             );
         }
         let pixels = crate::capture::read_pixels(&gpu.device, &gpu.queue, &target)?;
+        assert!(pixels.chunks_exact(4).all(|p| p[3] == 255));
         for side in 0..2 {
             let channel = side ^ usize::from(swap);
             let scale = if side == 1 { 0.75 } else { 1. };
@@ -204,11 +205,30 @@ fn kurenai_actor_depth_and_rigid_rgb() -> Result<()> {
         gpu.batch(pass, &mesh, 0..mesh.batches.len());
     });
     let pixels = crate::capture::read_pixels(&gpu.device, &gpu.queue, &target)?;
+    let opaque_red = [255, 0, 0, 255];
     assert_eq!(
         &pixels[..16],
-        [blue, red, [0, 0, 255, 157], [127, 0, 128, 157]].as_flattened()
+        [blue, opaque_red, blue, [127, 0, 128, 255]].as_flattened()
     );
-    assert_eq!(&pixels[16..], [blue, red, green, green].as_flattened());
+    assert_eq!(
+        &pixels[16..],
+        [blue, opaque_red, green, green].as_flattened()
+    );
+
+    // The display forces opaque alpha. Sample the earlier destination
+    // alpha through a green masked draw over the same red and blue row.
+    mesh.rect([0., 0., 512., 224.], [0., 1., 0., 1.]);
+    mesh.batches.last_mut().unwrap().mode = gpu::Mode::Masked;
+    mesh.upload(&gpu);
+    gpu.draw(&target, &view, [0., 0., 4., 2.], true, |gpu, pass| {
+        mesh.bind(pass);
+        gpu.batch(pass, &mesh, 0..mesh.batches.len());
+    });
+    let masked = crate::capture::read_pixels(&gpu.device, &gpu.queue, &target)?;
+    assert_eq!(
+        [masked[1], masked[5], masked[9], masked[13]],
+        [255, 157, 157, 157]
+    );
     Ok(())
 }
 

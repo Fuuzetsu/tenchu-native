@@ -249,6 +249,10 @@ fn negate(color: vec3<f32>) -> vec3<f32> {
     return select(color, max(vec3(128./255.) - color, vec3(0.)), view.effect.y > 0.);
 }
 
+@fragment fn opaque_output() -> @location(0) vec4f {
+    return vec4f(1.);
+}
+
 @fragment fn copy_frame(in: Output) -> @location(0) vec4<f32> {
     return textureLoad(image, vec2<i32>(in.clip.xy), 0);
 }

@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai's in-game Options now confirms manual saves and loads in
+  the selected campaign. Empty slots, overwrite prompts and unreadable
+  saves use the Japanese card messages.
+
 - Kurenai bombs now show the floor wave, sparks, smoke, flash and
   reflected light from the original explosion.
 

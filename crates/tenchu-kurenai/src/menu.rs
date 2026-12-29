@@ -147,7 +147,6 @@ pub enum Action {
     Cutscene(u8),
     Practice,
     Save,
-    Load,
 }
 
 enum State {

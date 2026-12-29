@@ -379,19 +379,9 @@ impl Campaign {
     fn action(&mut self, action: Action, held: u16) -> Result<()> {
         match action {
             Action::Play(request, loadout) => self.start(request, *loadout)?,
-            Action::Load => {
-                if let Some(save) = self.storage.load()? {
-                    self.save = save;
-                    self.configure_audio();
-                }
-            }
             Action::Save => {
                 if self.backup.is_none() {
-                    if matches!(self.process.page(), Some(Page::Gallery(_))) {
-                        self.storage.auto_save(&mut self.save, &self.tables)?;
-                    } else {
-                        self.storage.write(&mut self.save)?;
-                    }
+                    self.storage.auto_save(&mut self.save, &self.tables)?;
                 }
             }
             Action::Narration(episode) => self.play_movie(Part::Narration(episode)),
@@ -584,6 +574,8 @@ impl Campaign {
                     timer,
                     events: &mut self.events,
                 })?;
+                self.storage
+                    .service_card(menu, &mut self.save, self.backup.is_none());
                 let s = &self.save.settings;
                 if volume != (s.effects_volume, s.music_volume, s.surround) {
                     self.configure_audio();

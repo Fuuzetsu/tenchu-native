@@ -195,6 +195,11 @@ props, collision and triggers still follow the players. Press **F8** to
 compare the normal scenery or **F2** to return to the player. The
 setting persists independently of visual presets and Return from Darkness.
 
+**F1 → General → Restore defaults** resets shared preferences for all
+games and clears the active debug tools and rewind history. It also
+resets those tools when you return from F7. Your campaigns, current
+mission and both heroes’ equipment stay intact.
+
 Open **F1 → General → Performance charts** for a rolling history of
 300 frames. On supported adapters, GPU time includes shadows, effects
 and HUD for all active views. In split-screen the chart adds both camera

@@ -16,6 +16,7 @@ struct Suspended {
     orbit: crate::navigation::Orbit,
     paused: bool,
     keyboard_first: bool,
+    reset_tools: bool,
     notice: Option<String>,
 }
 
@@ -38,6 +39,12 @@ impl Randomizer {
     }
     pub(super) fn active(&self) -> bool {
         self.previous.is_some()
+    }
+
+    pub(super) fn reset_tools_on_return(&mut self) {
+        if let Some(previous) = &mut self.previous {
+            previous.reset_tools = true;
+        }
     }
 
     pub(super) fn slot_path(&self, slot: u8) -> Option<PathBuf> {
@@ -106,6 +113,7 @@ impl Session {
                 orbit: std::mem::take(&mut self.orbit),
                 paused: self.paused,
                 keyboard_first: self.controls.keyboard_first(),
+                reset_tools: false,
                 notice: self.notice.take(),
             }));
         }
@@ -141,6 +149,9 @@ impl Session {
             self.paused = previous.paused;
             self.controls.reserve_keyboard(previous.keyboard_first);
             self.notice = previous.notice;
+            if previous.reset_tools {
+                self.reset_tools();
+            }
         }
         self.close();
     }
@@ -329,6 +340,51 @@ mod tests {
         assert_eq!(s.rewind.tick, 8);
         assert!(s.campaign.restore(practice.decode()?, true, true).is_err());
         assert!(snapshot(&s)?.bytes()? == baseline.bytes()?);
+
+        // Restore defaults in a challenge. The suspended campaign must
+        // resume with its own items and per-player reset targets intact.
+        use crate::settings::menu::Item;
+        s.sync_practice(false);
+        let skills = s.debug.kurenai.initial_skills;
+        for item in [
+            Item::GodMode,
+            Item::KurenaiPlayer,
+            Item::KurenaiSkills,
+            Item::GiveItems,
+            Item::Armor,
+        ] {
+            s.edit(Edit::Change(item, 1));
+        }
+        let loadout = |s: &Session| {
+            let w = s.campaign.world().unwrap();
+            [&w.player, &w.partner.as_ref().unwrap().player].map(|p| {
+                let c = &p.actor;
+                (c.status & 1, c.abilities, c.inventory.count(10001))
+            })
+        };
+        let gear = loadout(&s);
+        assert_ne!(skills[1], gear[1].1);
+        assert_eq!(gear[1].2, 10);
+        s.start_roll(run)?;
+        s.sync_practice(false);
+        s.edit(Edit::GameplayPreset(4));
+        assert!(s.debug.god_mode);
+        s.edit(Edit::Change(Item::Reset, 1));
+        assert!(s.randomizer.active() && s.debug.kurenai.seeded);
+        assert!(!s.debug.god_mode && !s.store.load()?.experiment.remember);
+        assert_eq!(s.campaign.world().unwrap().player.actor.life, 123.);
+        s.end_randomizer();
+        assert_eq!(s.rewind.tick, 0);
+        assert!(s.controls.keyboard_first() && s.paused);
+        assert_eq!(loadout(&s), gear);
+        assert_eq!(s.debug.kurenai.initial_skills, skills);
+        assert_eq!(
+            s.campaign.world().unwrap().mission.practice,
+            tenchu_kurenai::practice::Options::default()
+        );
+        s.edit(Edit::Change(Item::KurenaiPlayer, 1));
+        s.edit(Edit::Reset(Item::KurenaiSkills));
+        assert_eq!(loadout(&s)[1].1, skills[1]);
         assert!(!card.exists());
         std::fs::remove_dir_all(root).map_err(|e| e.to_string())
     }

@@ -560,6 +560,23 @@ impl Session {
         }
     }
 
+    pub(super) fn reset_tools(&mut self) {
+        self.cancel_pick();
+        let old = std::mem::take(&mut self.debug).kurenai;
+        // Keep per-hero reset targets even if the current loadout has
+        // already been changed in the experiment panel.
+        self.debug.kurenai.generation = old.generation;
+        self.debug.kurenai.seeded = old.seeded;
+        self.debug.kurenai.initial_armor = old.initial_armor;
+        self.debug.kurenai.initial_skills = old.initial_skills;
+        self.cinematic = Default::default();
+        self.motion = Default::default();
+        self.orbit = Default::default();
+        self.clear_history();
+        self.sync_practice(true);
+        self.reset_input();
+    }
+
     fn apply_edit(&mut self, edit: Edit) -> Result<()> {
         use Item::*;
         if let Some(error) = RUNTIME.unavailable_edit(&edit) {
@@ -570,6 +587,14 @@ impl Session {
         }
         match edit {
             Edit::Benchmark => self.open_benchmarks()?,
+            Edit::Change(Reset, _) => {
+                self.restore_death()?;
+                let defaults = settings::Settings::default();
+                self.store.write(&defaults)?;
+                self.settings = defaults;
+                self.randomizer.reset_tools_on_return();
+                self.reset_tools();
+            }
             Edit::Change(ReloadAssets, _) => self.reload_artwork(),
             Edit::Randomizer | Edit::Change(Randomizer, _) => self.toggle_randomizer()?,
             Edit::Campaign(_) if self.randomizer.active() => {

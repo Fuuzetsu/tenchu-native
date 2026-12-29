@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now supports **F1 → General → Restore defaults**. It resets
+  shared preferences and debug tools without changing mission progress
+  or either player’s equipment.
+
 - **F1 → General → Performance charts** now shows live CPU and GPU
   timing in Kurenai, including split-screen. The FPS counter also
   shows the current mission tick.

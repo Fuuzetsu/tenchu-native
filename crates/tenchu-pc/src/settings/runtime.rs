@@ -59,6 +59,9 @@ impl Runtime {
                 Item::OcclusionRadius => {
                     "Contact shading radius in millimetres. Larger values shade broader corners."
                 }
+                Item::Reset => {
+                    "Restore preferences for all games, clear rewind history and reset debug tools. Keep campaigns, missions, both heroes’ equipment and any edits to actors. This also resets tools in the session suspended by F7."
+                }
                 Item::Performance => {
                     "Chart CPU times and, where available, total GPU time for both views. Open F1 to freeze or clear the last 300 frames."
                 }
@@ -939,7 +942,7 @@ impl Runtime {
         #[cfg(not(target_arch = "wasm32"))]
         if self == Self::Kurenai {
             return match item {
-                WaitAfterDeath | LiveDeathScene | StealthCamera | Interpolation => None,
+                WaitAfterDeath | LiveDeathScene | StealthCamera | Interpolation | Reset => None,
                 Post | Filmic | Bloom | BloomThreshold | Occlusion | OcclusionRadius | Contrast
                 | Saturation | Temperature | Gamma | Vignette | Sharpen | FogTint | Haze => None,
                 CircleAction | GuardControls | BackSpecial | MusicWhilePaused => None,

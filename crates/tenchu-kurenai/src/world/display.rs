@@ -45,11 +45,18 @@ impl Display {
             _ => data.definition.model,
         };
         let mut skins = BTreeMap::new();
-        for slot in data.rigs.keys().copied().chain([player_archive]).chain(
-            story
-                .into_iter()
-                .flat_map(|s| s.cast.members.iter().map(|a| a.archive)),
-        ) {
+        for slot in data
+            .rigs
+            .keys()
+            .copied()
+            .chain([player_archive])
+            .chain((stage.episode == 16).then_some(crate::objects::Spy::RESOURCE))
+            .chain(
+                story
+                    .into_iter()
+                    .flat_map(|s| s.cast.members.iter().map(|a| a.archive)),
+            )
+        {
             if let Entry::Vacant(entry) = skins.entry(slot)
                 && let Some(skin) = assets.skin(slot)?
             {

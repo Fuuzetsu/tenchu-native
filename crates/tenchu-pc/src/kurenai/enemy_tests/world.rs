@@ -59,7 +59,10 @@ fn kurenai_disc_world_startup() {
     step(&mut w, &mut draws);
     assert_eq!(w.phase(), Phase::Running);
     assert!(w.roster.semimaru.is_some());
-    assert_eq!(w.mission.combat.targets[0].id, 0x10d);
+    let targets = &w.mission.combat.targets;
+    assert_eq!(targets[0].category, 0x2788);
+    assert_eq!(targets[0].strike.id, 55000);
+    assert_eq!(targets[1].id, 0x10d);
     assert_eq!(w.mission.combat.poses.len(), 15);
     assert_eq!(w.mission.items.items.len(), 1);
     assert_eq!(w.mission.score.enemies, 13);
@@ -99,7 +102,7 @@ fn kurenai_disc_world_startup() {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_world_combat() {
-    for (enabled, expected_draws, life) in [(true, 10799, 73.097275), (false, 10744, 72.5551)] {
+    for (enabled, expected_draws, life) in [(true, 10972, 65.038704), (false, 10788, 62.98719)] {
         let mut w = load(12);
         w.mission.tech_camera_enabled = enabled;
         let mut alert = None;
@@ -108,12 +111,12 @@ fn kurenai_disc_world_combat() {
         for tick in 1..=540 {
             w.tick(&Default::default(), Default::default(), &mut || {
                 draws += 1;
-                2
+                4
             })
             .unwrap();
             // The camera, flickering lights and alert flames share the damage RNG.
-            assert_eq!(w.camera.scripted(), enabled && (244..456).contains(&tick));
-            if tick == 456 && enabled {
+            assert_eq!(w.camera.scripted(), enabled && (220..432).contains(&tick));
+            if tick == 432 && enabled {
                 assert_eq!(
                     (w.mission.game.fade.mode, w.mission.game.fade.remaining),
                     (0x20000000, 14)

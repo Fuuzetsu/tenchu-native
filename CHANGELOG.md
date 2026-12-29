@@ -11,7 +11,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   guards, the life and detection gauges and item selection. WASD moves,
   Alt slows movement and the arrow keys operate the item selector. The
   direct launch reads the active campaign and leaves progress unchanged.
-  Doors and moving objects update collision, and wind affects clothing.
+  Doors and moving objects update collision, wind affects clothing,
+  torches can cause damage and the episode 16 informant reacts to contact.
   Audio, menus and some visual effects are in development.
 
 - `tenchu-native render-kurenai GAME.iso OUTPUT.png` renders Japanese

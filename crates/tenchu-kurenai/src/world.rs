@@ -270,6 +270,7 @@ impl World {
                     .tick(&mut display.lights, |n| m.random.integer(n, timer()));
             }
             objects.tick(stage, streaming, player, roster, m, timer);
+            objects.background(stage, roster, player.actor.position, &display.lights, m);
         }
         if !paused {
             if *phase != Phase::Player {
@@ -336,6 +337,16 @@ impl World {
                 .and_then(Story::projection)
                 .unwrap_or_else(|| camera.projection(&m.quake));
             let scene = m.game.cutscene_status & 1 != 0;
+            if let Some(spy) = objects.spy.as_deref_mut().filter(|s| s.visible) {
+                display.advance(
+                    crate::objects::Spy::RESOURCE,
+                    &mut spy.model,
+                    projection,
+                    false,
+                    &mut m.random,
+                    timer,
+                );
+            }
             if !scene || story.as_ref().is_some_and(|s| s.cast.player.visible) {
                 display.advance(
                     display.archive(player.actor.model_resource),

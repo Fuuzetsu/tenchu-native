@@ -179,6 +179,15 @@ impl Actors {
                 instance.alpha,
             )?;
         }
+        if let Some(spy) = world.objects.spy.as_deref().filter(|s| s.visible) {
+            drawing.model(
+                tenchu_kurenai::objects::Spy::RESOURCE,
+                &spy.model,
+                spy.model.translation,
+                None,
+                None,
+            )?;
+        }
         let cast = world.story.as_ref().map(|s| &s.cast);
         drawing.player(&world.player, cast.map(|c| &c.player).filter(|t| t.active))?;
         if let Some(cast) = cast {

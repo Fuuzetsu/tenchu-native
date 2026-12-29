@@ -43,6 +43,8 @@ impl Track {
         }
         if self.index == 1 {
             body.set_equipment(body.resource >= 5);
+            // Later commands on the same frame can still clear parts.
+            body.all_missions(m);
         }
         self.restoring = true;
         let arg = if m.mode == GameMode::Preview { 1 } else { arg };

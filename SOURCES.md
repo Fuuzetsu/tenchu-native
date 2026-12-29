@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai All Missions cutscene equipment (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/game/{selection,
+starting_settings}.c, src/cutscene/{character_commands,
+character_playback}.c. SetPlayerAllMissionOption runs within
+character command 0x40, before any later same-frame part masks.
+For player ID 0 taking an episode assigned to ID 1 it sets both
+bits of 0x81. The SLPS-25384 actor tracks for episode 0 cut 26
+and episode 9 cut 13 clear bits on opposite sides of this call.
+Test both and the other substitution in episode 1 cut 20 after
+the automatic All Missions skip, before the priority 101 actors.
+
 ## Kurenai lighting inspection (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/lighting/{nearest_model,

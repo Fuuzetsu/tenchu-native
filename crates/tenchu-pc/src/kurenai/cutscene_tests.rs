@@ -129,6 +129,46 @@ fn kurenai_disc_cutscene_system() {
 }
 
 #[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_cutscene_substitution_restores_equipment_in_command_order() {
+    use tenchu_kurenai::{
+        cutscene::cast::Cast,
+        player::{Player, Resources},
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    // Track 1 clears bit 0 before command 40 in episode 0, but clears
+    // bit 7 after it in episode 9. Inspect before priority 101 runs.
+    for (ep, hero, cut, parts, weapon) in [
+        (0, Hero::Rin, 26, 0x81, 0),
+        (9, Hero::Rin, 13, 0x01, 0),
+        (1, Hero::Ayame, 20, 0, 1),
+    ] {
+        let data = Resources::load(&assets, hero).unwrap();
+        let mut p = Player::new(&data, assets.stage(ep).unwrap().start).unwrap();
+        let mut m = Mission::new(i16::from(ep), 1);
+        m.mode = GameMode::AllMissions;
+        let mut d = Director::new(assets.cutscenes(ep).unwrap(), &mut m).unwrap();
+        let mut cast = Cast::load(&assets, &d.program, [0; 2]).unwrap();
+        d.scene = 0;
+        d.flags = 2;
+        d.phase = Phase::Initialize;
+        m.game.cutscene_status = 1;
+        m.game.stage_read_status = 1;
+        p.model.parts = (p.model.parts & !1) | u32::from(hero == Hero::Rin);
+        cast.start_player(&mut p, &data).unwrap();
+        for _ in 0..3 {
+            d.tick_playback(&mut m, hero, &Port::default()).unwrap();
+            cast.tick_player(&mut p, &data, &d, &mut m).unwrap();
+        }
+        assert!(cast.player.restoring);
+        assert_eq!(d.playback.actors, (cut, 0));
+        assert_eq!(p.model.parts & 0x81, parts, "episode {ep}");
+        assert_eq!(p.weapons.flags & 1, weapon);
+    }
+}
+
+#[test]
 #[ignore = "requires TENCHU_KURENAI_DISC"]
 fn kurenai_disc_cutscene_actors() {
     use tenchu_kurenai::{

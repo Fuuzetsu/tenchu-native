@@ -42,11 +42,34 @@ pub struct Performer {
 struct Body<'a> {
     id: usize,
     resource: u16,
+    player: Option<u16>,
     model: &'a mut Model,
     weapon: &'a mut u16,
 }
 
-impl Body<'_> {
+impl<'a> Body<'a> {
+    fn player(p: &'a mut Player) -> Self {
+        Self {
+            id: p.actor.id,
+            resource: p.actor.model_resource,
+            player: Some(p.actor.definition),
+            model: &mut p.model,
+            weapon: &mut p.weapons.flags,
+        }
+    }
+
+    fn all_missions(&mut self, m: &Mission) {
+        if m.mode == GameMode::AllMissions
+            && let Some(expected) = Hero::for_episode(m.episode as u8)
+            && self.player.is_some_and(|id| id != expected as u16)
+        {
+            self.set_equipment(expected == Hero::Rin);
+            if expected == Hero::Ayame {
+                self.model.parts |= 1;
+            }
+        }
+    }
+
     fn set_equipment(&mut self, weapon: bool) {
         if weapon {
             *self.weapon |= 1;
@@ -201,17 +224,7 @@ impl Cast {
                 player.model.parts = 0;
             }
         }
-        let mut body = Body {
-            id: player.actor.id,
-            resource: player.actor.model_resource,
-            model: &mut player.model,
-            weapon: &mut player.weapons.flags,
-        };
-        let restoring = track.restoring;
-        track.play(&mut body, d, m)?;
-        if !restoring && track.restoring {
-            all_missions(player, m);
-        }
+        track.play(&mut Body::player(player), d, m)?;
         if !track.active
             && let Some(warp) = track.warp
         {
@@ -236,6 +249,7 @@ impl Cast {
             let mut body = Body {
                 id: track.index,
                 resource: actor.resource,
+                player: None,
                 model: &mut actor.model,
                 weapon: &mut actor.weapon_flags,
             };
@@ -249,7 +263,7 @@ impl Cast {
             let restoring = track.restoring;
             track.play(&mut body, d, m)?;
             if !restoring && track.restoring {
-                all_missions(player, m);
+                Body::player(player).all_missions(m);
             }
             if !track.active
                 && let Some(warp) = track.warp
@@ -275,20 +289,5 @@ impl Cast {
         self.player
             .props
             .update(&player.model, m.game.cutscene_status);
-    }
-}
-
-fn all_missions(p: &mut Player, m: &Mission) {
-    if m.mode == GameMode::AllMissions
-        && let Some(expected) = Hero::for_episode(m.episode as u8)
-        && p.actor.definition != expected as u16
-    {
-        Body {
-            id: p.actor.id,
-            resource: p.actor.model_resource,
-            model: &mut p.model,
-            weapon: &mut p.weapons.flags,
-        }
-        .set_equipment(expected == Hero::Rin);
     }
 }

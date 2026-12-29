@@ -4,6 +4,8 @@ User-visible changes are collected under **Unreleased** until a version is
 tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
+- Corrected Rin’s equipment in Kurenai cutscenes when she takes
+  Ayame’s place in All Missions.
 
 - In Kurenai, **F1 → Lighting** can label stage and effect lights,
   focus the camera on the nearest source and place a movable light.

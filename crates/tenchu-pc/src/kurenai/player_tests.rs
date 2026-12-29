@@ -922,3 +922,6 @@ mod game;
 
 #[path = "swim_tests.rs"]
 mod water;
+
+#[path = "recovery_tests.rs"]
+mod items;

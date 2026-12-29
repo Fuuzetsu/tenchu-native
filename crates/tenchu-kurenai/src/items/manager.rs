@@ -1,11 +1,14 @@
 //! Item task list. The frame phase resets hit testing before the oldest
 //! task runs. Even the callbacks named "draw" can change collision state.
+mod medicine;
 use super::physics::{Body, DEEP_WATER, GROUND};
 use crate::{
     Stage,
     character::Character,
     combat::{Combat, Hit, Opponent},
     mission::{HitEvent, Mission},
+    player::Player,
+    random::Random,
 };
 use glam::Vec3;
 use tenchu_assets::Result;
@@ -49,6 +52,10 @@ enum State {
     Initialize,
     Dummy,
     Snorkel,
+    Held,
+    Release,
+    Drop,
+    DropBound,
     Bound,
     Stay,
     Water,
@@ -65,6 +72,16 @@ pub struct Item {
     pub speed: f32,
     pub alpha: f32,
     pub visible: bool,
+    pub angles: Vec3,
+    pub attached_bone: usize,
+    pub user_action: i32,
+    pub bounce_count: i16,
+    bounce_speed: f32,
+    bounce_velocity: f32,
+    drop_facing: f32,
+    direction: Vec3,
+    drag: f32,
+    gravity: f32,
     state: State,
     step: i16,
     delete_draw: bool,
@@ -85,6 +102,25 @@ impl Manager {
 
     pub fn snorkel(&mut self, owner: usize) -> Result<usize> {
         self.allocate(owner, 0x2779)
+    }
+
+    pub(crate) fn held(
+        &mut self,
+        owner: &Character,
+        items: &tenchu_assets::kurenai::items::Items,
+        code: i16,
+        bone: usize,
+    ) -> Result<usize> {
+        let world = items
+            .world
+            .get((code - tenchu_assets::kurenai::items::BASE) as usize)
+            .ok_or("Unavailable Kurenai item procedure")?;
+        let id = self.allocate(owner.id, code)?;
+        let item = self.items.last_mut().unwrap();
+        item.attached_bone = bone;
+        item.user_action = owner.action;
+        item.body.offset = world.body_offset;
+        Ok(id)
     }
 
     fn allocate(&mut self, owner: usize, code: i16) -> Result<usize> {
@@ -108,6 +144,22 @@ impl Manager {
     }
 }
 
+struct Update<'a> {
+    stage: &'a Stage,
+    owner: &'a Player,
+    combat: &'a mut Combat,
+    events: &'a mut Vec<HitEvent>,
+    random: &'a mut Random,
+    phase: &'a mut u8,
+    timer: &'a mut dyn FnMut() -> u16,
+}
+
+impl Update<'_> {
+    fn fraction(&mut self) -> f32 {
+        self.random.fraction((self.timer)())
+    }
+}
+
 impl Item {
     fn enter(&mut self, combat: &mut Combat) {
         if self.body.flags & 0x40 != 0 {
@@ -123,7 +175,9 @@ impl Item {
             ..Default::default()
         };
         target.strike.id = combat.next_id();
-        target.strike.flags = 0x22140;
+        if self.code == 0x2735 {
+            target.strike.flags = 0x22140;
+        }
         combat.targets.push(target);
         self.body.flags |= 0x40;
     }
@@ -151,14 +205,12 @@ impl Item {
         }
     }
 
-    fn update(
-        &mut self,
-        stage: &Stage,
-        owner: &Character,
-        combat: &mut Combat,
-        events: &mut Vec<HitEvent>,
-    ) {
+    fn update(&mut self, ctx: &mut Update) {
+        let owner = &ctx.owner.actor;
+        let stage = ctx.stage;
         match self.state {
+            State::Held | State::Release | State::Drop | State::DropBound => self.medicine(ctx),
+            State::Stay | State::Bound | State::Water if self.code != 0x2735 => self.medicine(ctx),
             State::Snorkel => {
                 if self.step == 0 {
                     self.body.flags |= 0x1000;
@@ -179,14 +231,14 @@ impl Item {
                 }
                 1 => {
                     self.body.radius = 200.0;
-                    self.enter(combat);
-                    events.push(HitEvent::Effect {
+                    self.enter(ctx.combat);
+                    ctx.events.push(HitEvent::Effect {
                         actor: self.id,
                         kind: 0x6d,
                         position: self.body.position,
                         angles: Vec3::NEG_Y,
                     });
-                    events.push(HitEvent::Sound(self.id, 0x3e));
+                    ctx.events.push(HitEvent::Sound(self.id, 0x3e));
                     self.frames = 90;
                     self.delete_draw = true;
                     self.step = 2;
@@ -253,7 +305,7 @@ impl Item {
 
 impl Mission {
     /// Runs after characters and weapons at task priority 10000.
-    pub fn tick_items(&mut self, stage: &Stage, player: &Character) {
+    pub fn tick_items(&mut self, stage: &Stage, player: &Player, timer: &mut impl FnMut() -> u16) {
         let manager = &mut self.items;
         for delay in &mut manager.sound_delay {
             if *delay > 0 {
@@ -277,7 +329,7 @@ impl Mission {
                     item.state = match item.code {
                         0x2735 => State::Dummy,
                         0x2779 => State::Snorkel,
-                        _ => unreachable!(),
+                        _ => State::Held,
                     };
                     item.alpha = 128.0;
                     item.body.flags = 0;
@@ -296,7 +348,15 @@ impl Mission {
                 item.body.flags |= 0x200008;
                 item.remove(&mut self.combat);
             } else {
-                item.update(stage, player, &mut self.combat, &mut self.hit_events);
+                item.update(&mut Update {
+                    stage,
+                    owner: player,
+                    phase: &mut manager.hit_phase,
+                    combat: &mut self.combat,
+                    events: &mut self.hit_events,
+                    random: &mut self.random,
+                    timer,
+                });
                 if item.delete_draw {
                     item.dummy_delete(&mut self.combat, &mut manager.hit_phase);
                 }

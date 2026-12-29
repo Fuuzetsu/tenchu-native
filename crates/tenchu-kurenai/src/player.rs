@@ -29,6 +29,8 @@ mod attachment;
 mod ceiling;
 mod crawl;
 mod hanging;
+mod item;
+pub use item::ItemUse;
 mod jump;
 mod locomotion;
 mod reaction;
@@ -45,6 +47,7 @@ pub use warp::Warp;
 
 pub struct Resources {
     pub definition: PlayerDefinition,
+    pub items: tenchu_assets::kurenai::items::Items,
     pub tables: InputTables,
     pub jumps: [Jump; 13],
     pub weapons: [Weapon; 38],
@@ -87,6 +90,7 @@ impl Resources {
         }
         Ok(Self {
             definition,
+            items: assets.items()?,
             jumps: assets.jumps()?,
             weapons: assets.weapons()?,
             rates: assets.enemy_rates()?,
@@ -161,6 +165,7 @@ pub struct Player {
     pub matched_commands: u32,
     pub weapons: Weapons,
     pub attack: Attack,
+    pub item: ItemUse,
     pub move_direction: f32,
     pub camera_dummy_height: Option<f32>,
     pub camera_action: u8,
@@ -214,6 +219,7 @@ impl Player {
             matched_commands: 0,
             weapons,
             attack: Attack::default(),
+            item: ItemUse::default(),
             camera_dummy_height: None,
             move_direction: 0.0,
             camera_action: 0,
@@ -521,9 +527,14 @@ impl Player {
             0x3b => self.search_or_whistle(data)?,
             0x3d if data.definition.hero == Hero::Ayame => self.aerial_attack(data)?,
             0x3d => self.arcana(data, combat)?,
+            0x61 => (),
             0x65 => self.substitute(data, stage, mission, timer)?,
             0x66 => self.ceiling(data)?,
             action => return Err(format!("Unimplemented Kurenai player action {action:#x}")),
+        }
+        // Selecting an item calls its first step immediately, before the sequence pass.
+        if self.actor.action == 0x61 && self.actor.death_cause != 1 {
+            self.use_item(data, mission)?;
         }
         if !crawling && !substituting {
             self.sequence(data, stage, mission, timer)?;

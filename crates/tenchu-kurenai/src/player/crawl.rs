@@ -94,6 +94,9 @@ impl Player {
             self.actor.action = 12;
             return Ok(());
         }
+        if self.try_item(data)? {
+            return Ok(());
+        }
         let held = self.input.buttons.held;
         if held & UP != 0 {
             self.add_movement(self.actor.rotation.y, 1.5);

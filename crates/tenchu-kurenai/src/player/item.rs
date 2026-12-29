@@ -1,0 +1,207 @@
+use super::{Player, Resources};
+use crate::{
+    input::TRIANGLE,
+    mission::{HitEvent, Mission},
+};
+use tenchu_assets::Result;
+
+#[derive(Debug, Default)]
+pub struct ItemUse {
+    pub code: i16,
+    pub held: Option<usize>,
+    pub side: u8,
+    pub motion: i32,
+    pub saved_motion: i32,
+    pub saved_step: i16,
+    blend: i16,
+}
+
+impl Player {
+    pub(super) fn try_item(&mut self, data: &Resources) -> Result<bool> {
+        if self.input.buttons.buffered & TRIANGLE == 0 {
+            return Ok(false);
+        }
+        let c = &mut self.actor;
+        let state = c.action_flags as u32
+            | if c.status & 8 != 0 {
+                0x100
+            } else if c.status & 0x20 != 0 {
+                0x80000
+            } else if c.status & 0x10 != 0 {
+                0x20000000
+            } else {
+                0
+            };
+        let Some(code) = c
+            .inventory
+            .player_use(&data.items, u64::from(state), |_| -1)?
+        else {
+            return Ok(false);
+        };
+        Ok(self.select_item(code))
+    }
+
+    fn select_item(&mut self, code: i16) -> bool {
+        let c = &mut self.actor;
+        match code {
+            0x2710..=0x2716
+            | 0x2718..=0x271a
+            | 0x271c
+            | 0x271f..=0x2724
+            | 0x272f..=0x2731
+            | 0x2736..=0x2738
+            | 0x273a
+            | 0x2742
+            | 0x2744..=0x2746
+            | 0x2748
+            | 0x2749
+            | 0x274b
+            | 0x274d
+            | 0x274f
+            | 0x2750
+            | 0x2761..=0x2763
+            | 0x2765..=0x2767
+            | 0x276b => (),
+            0x2739 => {
+                self.whistle_requested = true;
+                return false;
+            }
+            0x2760 => {
+                c.status |= 0x100;
+                return false;
+            }
+            _ => return false,
+        }
+        self.item.blend = if c.action_flags & 0xa == 2 {
+            c.action_flags &= !2;
+            10
+        } else {
+            0
+        };
+        if c.action_flags & 0x40000 != 0 {
+            self.item.side = 3;
+        } else if c.action_flags & 0xa0000008 == 0 {
+            self.item.side = 0;
+        }
+        self.item.code = code;
+        c.think(6);
+        c.change_action(0x61);
+        true
+    }
+
+    pub(super) fn use_item(&mut self, data: &Resources, m: &mut Mission) -> Result<()> {
+        if self.actor.step == 0 {
+            if self.actor.control_type == 0 && !matches!(self.item.code, 0x2710 | 0x273a) {
+                m.score.no_items = false;
+            }
+            self.actor.action_flags2 |= 8;
+        }
+        match self.item.code {
+            0x2711 | 0x2712 | 0x2724 | 0x2744 | 0x274f | 0x2750 => self.recovery_item(data, m),
+            code => Err(format!("Unimplemented Kurenai item {code:#x}")),
+        }
+    }
+
+    fn consume(&mut self, data: &Resources, m: &mut Mission, id: usize) -> Result<()> {
+        let code = self.item.code;
+        let item = m
+            .items
+            .item_mut(id)
+            .ok_or("Missing Kurenai recovery item")?;
+        if matches!(code, 0x274f | 0x2750) {
+            item.body.flags |= 8;
+            self.item.held = None;
+        } else {
+            item.body.flags |= 0x10000;
+        }
+        let c = &mut self.actor;
+        match code {
+            0x2724 => {
+                m.status_effect(c, 0x61);
+                m.end_poison(c);
+            }
+            0x2712 | 0x2744 => {
+                let (power, other, effect) = if code == 0x2712 {
+                    (4, 2, 0x5a)
+                } else {
+                    (2, 4, 0x5c)
+                };
+                if c.status & power == 0 {
+                    m.status_effect(c, if c.status & other != 0 { 0x5e } else { effect });
+                    c.status |= power;
+                }
+                c.power_time = 900;
+                if code == 0x2744 {
+                    c.previous_life = c.life;
+                    c.life = 1.0;
+                }
+            }
+            _ => {
+                m.status_effect(c, 0x59);
+                let amount = match code {
+                    0x274f => 30.0,
+                    0x2750 => 50.0,
+                    _ => data.definition.life,
+                };
+                c.previous_life = c.life;
+                c.life = (c.life + amount).min(c.maximum_life);
+            }
+        }
+        if !matches!(code, 0x2724 | 0x2712) {
+            if c.control_type == 0 {
+                m.player_life.current = c.life;
+                m.player_life.previous = c.previous_life;
+            } else {
+                m.hit_events.push(HitEvent::LifeGauge {
+                    actor: c.id,
+                    reset: false,
+                });
+            }
+        }
+        m.hit_events.push(HitEvent::Sound(c.id, 0x3b));
+        Ok(())
+    }
+
+    fn recovery_item(&mut self, data: &Resources, m: &mut Mission) -> Result<()> {
+        if self.actor.step == 0 {
+            self.actor.action_flags = 0x8000000;
+            self.change_motion(data, 0x75, self.item.blend)?;
+            self.item.held = Some(m.items.held(&self.actor, &data.items, self.item.code, 7)?);
+            self.actor.step = 1;
+            return Ok(());
+        }
+        // Later events in this mask can fire on the same tick as earlier ones.
+        let event = self.motion_event;
+        if self.actor.step == 1 && event & 2 != 0 {
+            if let Some(item) = self.item.held.and_then(|id| m.items.item_mut(id)) {
+                item.body.flags &= !0x8000;
+            }
+            self.actor.step = 2;
+        }
+        if self.actor.step <= 2 && event & 8 != 0 {
+            m.hit_events.push(HitEvent::Sound(self.actor.id, 0x3c));
+            self.actor.step = 3;
+        }
+        if self.actor.step <= 3 && event & 1 != 0 {
+            if let Some(id) = self.item.held {
+                self.consume(data, m, id)?;
+            }
+            self.actor.action_flags &= !0x8000000;
+            self.actor.step = 4;
+        }
+        if self.actor.step <= 4 && event & 4 != 0 {
+            if let Some(id) = self.item.held.take() {
+                m.items
+                    .item_mut(id)
+                    .ok_or("Missing Kurenai medicine bottle")?
+                    .release(&self.model);
+                m.hit_events.push(HitEvent::Sound(self.actor.id, 0x31));
+            }
+            self.actor.step = 5;
+        }
+        if self.motion_end() {
+            self.return_neutral(data, 0x17)?;
+        }
+        Ok(())
+    }
+}

@@ -137,6 +137,17 @@ impl Player {
             self.rumble(0, 1);
             return Ok(());
         }
+        if (2..100).contains(&self.actor.step)
+            && self.input.buttons.buffered & crate::input::TRIANGLE != 0
+        {
+            self.item.side = 8;
+            self.item.motion = 0xde;
+            self.item.saved_motion = 0xdd;
+            self.item.saved_step = 2;
+            if self.try_item(data)? {
+                return Ok(());
+            }
+        }
         self.climb_warning();
         Ok(())
     }

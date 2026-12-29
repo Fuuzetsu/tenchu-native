@@ -31,7 +31,7 @@ impl Character {
 }
 
 impl Mission {
-    fn status_effect(&mut self, c: &Character, kind: u16) {
+    pub(super) fn status_effect(&mut self, c: &Character, kind: u16) {
         self.hit_events.push(HitEvent::Effect {
             actor: c.id,
             kind,

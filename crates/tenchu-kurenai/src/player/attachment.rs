@@ -1,7 +1,7 @@
 use super::{Control, Player, Resources};
 use crate::{
     Stage,
-    input::{CIRCLE, CROSS, R1},
+    input::{CIRCLE, CROSS, R1, TRIANGLE},
     math::wrap,
 };
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_6, PI};
@@ -263,6 +263,16 @@ impl Player {
             self.wall.saved_step = self.wall.step;
             self.wall.step = 20;
             return Ok(());
+        }
+        if self.camera_action != self.wall.mode() && self.input.buttons.buffered & TRIANGLE != 0 {
+            let left = matches!(self.actor.motion, 0x87 | 0x89);
+            self.item.motion = if left { 0x8b } else { 0x8c };
+            self.item.side = if left { 1 } else { 2 };
+            self.item.saved_motion = self.actor.motion;
+            self.item.saved_step = 2;
+            if self.try_item(data)? {
+                return Ok(());
+            }
         }
         if self.input.level > 0
             && wrap(self.move_direction - wrap(self.actor.rotation.y)).abs() < 0.6981317

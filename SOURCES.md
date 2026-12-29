@@ -1,5 +1,23 @@
 # Source provenance
 
+## Kurenai item selection and recovery (2026-12-29)
+
+Adapted from `tenchu-kurenai-decomp` at `8ba3a03`,
+`src/character/{item_use_dispatch,item_use_recovery,item_use_recovery_types,
+item_use_support,player_neutral,player_run_input,player_squat_neutral,
+player_squat_move,player_attachment,player_ceiling_action,player_crawl_action,
+player_swim_neutral}.c`, `src/items/player_use.c` and
+`src/item/{create,initialize,held,behavior_support,detach_position,direction,
+medicine,medicine_water,physics,drop_move,drop_rest,drop_collision}.c`.
+Process selection and the first action step during the same update.
+Held bottles use the owner's bone matrix. Retain first-flight offset
+differences on interruption, both sine terms in the bounce velocity, and
+the distinct water and empty bottle timers. Disc tests cover six usable
+items, simultaneous motion bits on Rin, and interruptions. Other item
+families still need their action handlers. The owner passed to the item
+task is currently the player. Stage overrides, attachment cameras,
+breakable floors, knuckle models and rendering are pending.
+
 ## Kurenai swimming and drowning (2026-12-29)
 
 Reference tree `tenchu-kurenai-decomp` at `8ba3a03`,

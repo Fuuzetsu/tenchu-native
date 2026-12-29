@@ -68,7 +68,7 @@ impl Mission {
         self.player_life = Health {
             current: c.life,
             previous: c.life,
-            maximum: c.life,
+            maximum: c.maximum_life,
             status: 0,
         };
         c.enter_hit_list(&mut self.combat, true);

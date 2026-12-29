@@ -231,6 +231,8 @@ impl Player {
                 }
                 if jump {
                     self.actor.change_action(0x5f);
+                } else if self.try_item(data)? {
+                    return Ok(());
                 } else if held & R1 != 0 {
                     self.camera_action = 0;
                     self.change_motion(data, 0xc8, 4)?;

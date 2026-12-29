@@ -469,6 +469,7 @@ impl Player {
             0x1b => self.drop_ledge(data)?,
             0x1c => self.attached(data, control)?,
             0x1d..=0x1f | 0x31 | 0x3c | 0x48 | 0x49 => self.guard_hit(data, mission)?,
+            0x20 | 0x21 => self.death(data, mission, control.cutscene_status, timer)?,
             0x24 | 0x28 => self.light_damage(data, mission, timer)?,
             0x32 => self.jump_attack(data)?,
             0x33..=0x37 => self.melee(data, control, combat)?,

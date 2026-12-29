@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai death, drops and victory checks (2026-12-29)
+
+Reference: supplied `tenchu-kurenai-decomp` at `8ba3a03`,
+`src/character/{enemy_death,enemy_death_loop,enemy_item_check,
+enemy_master_win,item_use_magic,item_drop}.c`,
+`src/game/starting_settings.c` and the player technique camera request.
+Ported actions 0x20 and 0x21, motion and hit-list timing, enemy counts,
+death effects, corpse and drop requests, the delayed substitution check
+and win pose selection. The fixture uses both player rigs, including
+a nonprimary actor for drop checks, without simulating a live enemy.
+The substitution action, physical drops, corpse handling, technique
+camera playback and mission result transitions are separate work.
+
 ## Kurenai carried items and racks (2026-12-29)
 
 Source: supplied `tenchu-kurenai-decomp` at `8ba3a03`,

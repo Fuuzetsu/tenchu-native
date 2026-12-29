@@ -8,6 +8,8 @@ use glam::Vec3;
 use std::f32::consts::PI;
 use tenchu_assets::{Result, kurenai::sequence::Event};
 
+mod death;
+
 impl Player {
     pub(super) fn guard_hit(&mut self, data: &Resources, m: &mut Mission) -> Result<()> {
         let action = self.actor.action;

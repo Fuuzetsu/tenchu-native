@@ -910,3 +910,6 @@ fn kurenai_disc_dual_weapon_weights() {
 
 #[path = "attack_tests.rs"]
 mod attacks;
+
+#[path = "death_tests.rs"]
+mod death;

@@ -37,6 +37,7 @@ pub struct Opponent {
     pub category: i16,
     pub definition: u16,
     pub motion: i32,
+    pub action: i32,
     pub model_resource: u16,
     pub item_flags: u32,
     pub position: Vec3,

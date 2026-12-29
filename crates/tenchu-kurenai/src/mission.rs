@@ -2,7 +2,9 @@
 use crate::{combat::Combat, random::Random, score::Score};
 
 mod damage;
+mod death;
 pub use damage::{ActorResponse, HitEvent, ItemResponse};
+pub use death::Enemies;
 mod life;
 pub use life::Damage;
 
@@ -42,6 +44,9 @@ pub struct Mission {
     pub in_cutscene: bool,
     pub voice_cooldown: [i16; 12],
     pub pending_precaution: u8,
+    pub enemies: Enemies,
+    pub tech_camera_enabled: bool,
+    pub tech_camera_reserved: bool,
     pub enemy_control: u32,
     pub combat: Combat,
     pub hit_events: Vec<HitEvent>,
@@ -65,6 +70,9 @@ impl Mission {
             in_cutscene: false,
             voice_cooldown: [0; 12],
             pending_precaution: 0,
+            enemies: Enemies::default(),
+            tech_camera_enabled: true,
+            tech_camera_reserved: false,
             enemy_control: 0,
             combat: Combat::default(),
             hit_events: Vec::new(),

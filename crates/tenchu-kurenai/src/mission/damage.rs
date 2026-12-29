@@ -68,6 +68,28 @@ pub enum HitEvent {
         difficulty: i16,
     },
     Injured(usize),
+    GroundEffect {
+        kind: u16,
+        position: Vec3,
+    },
+    Drop {
+        actor: usize,
+        item: i16,
+        action: i16,
+        facing: f32,
+        points: i16,
+    },
+    DropWeapon {
+        actor: usize,
+        item: i16,
+        position: Vec3,
+    },
+    TechCamera {
+        actor: usize,
+        action: i32,
+        mode: u8,
+    },
+    Corpse(usize),
     Sound(usize, u16),
     BearDamage(usize, usize),
 }

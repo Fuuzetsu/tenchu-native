@@ -200,6 +200,27 @@ fn rotation(angles: Vec3) -> Mat4 {
 }
 
 impl Effects {
+    /// tnTaskEffectPause still rolls the framebuffer inset while motion
+    /// and lifetime counters are frozen. Both host views share that roll.
+    pub(crate) fn pause_sprites(
+        &mut self,
+        view: Projection,
+        random: &mut Random,
+        timer: &mut dyn FnMut() -> u16,
+    ) {
+        self.stage.pause_sprites(view, random, timer);
+        for task in self.tasks.iter_mut().rev() {
+            if let Task::Animation(a) = task
+                && a.kind == 89
+                && a.phase == Phase::Play
+                && a.delay == 0
+            {
+                a.frame.samples.clone_from(&a.particles);
+                render::warp(&mut a.frame.samples, view, random, timer);
+            }
+        }
+    }
+
     fn create(
         &mut self,
         kind: u16,
@@ -470,6 +491,14 @@ impl Animation {
                 // pose for both views and redraws between logic frames.
                 self.frame.origin = self.position;
                 self.frame.samples.clone_from(&self.particles);
+                if recipe.primitive == 3 {
+                    render::warp(
+                        &mut self.frame.samples,
+                        ctx.projection,
+                        ctx.random,
+                        ctx.timer,
+                    );
+                }
                 let impact = self.animate(ctx, recipe);
                 if !self.repeating {
                     self.frames -= 1;
@@ -561,7 +590,9 @@ impl Animation {
                         true
                     } else if status::attached(self.kind) || self.kind == 245 {
                         ctx.in_view(|view| render::attached_visible(view, p, self.position, recipe))
-                    } else if !matches!(recipe.primitive, 2 | 3 | 5 | 6 | 29 | 30) {
+                    } else if recipe.primitive == 3 {
+                        self.frame.samples[index].warp_divisor != 0
+                    } else if !matches!(recipe.primitive, 2 | 5 | 6 | 29 | 30) {
                         ctx.in_view(|view| view.particle_range(p.position))
                     } else {
                         ctx.in_view(|view| {

@@ -137,6 +137,28 @@ fn full_vertex(index: u32, depth: f32) -> Output {
     return full_vertex(index, 0.);
 }
 
+@vertex fn capture_plane(@builtin(vertex_index) index:u32, @builtin(instance_index) i:u32) -> Output {
+    var plane = full_vertex(index, 0.);
+    plane.uv.x = (plane.uv.x - 0.5) * view.display.x + 0.5;
+    plane.cutoff = f32(i);
+    return plane;
+}
+
+@fragment fn capture_frame(in: Output) -> @location(0) vec4f {
+    // Restrict filtering to this camera's pixel centers, including odd
+    // splits and letterboxing. TEXA supplies 0x70 on PSMCT24 reads.
+    let start = view.viewport.xy;
+    let size = view.viewport.zw;
+    let first = ceil(start - 0.5) + 0.5;
+    let last = ceil(start + size - 0.5) - 0.5;
+    let at = clamp(start + in.uv * size, first, last);
+    let rgb = textureSampleLevel(image, image_sampler, at / vec2f(textureDimensions(image)), 0.).rgb;
+    // ALPHA=0x88 multiplies the distortion copy by source alpha.
+    let alpha = 112. / 128.;
+    let reduced = floor(rgb * (255. * alpha)) / 255.;
+    return vec4f(select(rgb, reduced, in.cutoff > 0.5), alpha);
+}
+
 @vertex fn defocus_band(@builtin(vertex_index) index:u32, @builtin(instance_index) i:u32) -> Output {
     var vertex = full_vertex(index, view.defocus[i / 2u]);
     vertex.cutoff = f32(i);

@@ -152,6 +152,7 @@ fn kurenai_water_uses_both_masks_and_preserves_depth() -> Result<()> {
     });
     gpu.layers(
         gpu::Frame {
+            feedback: None,
             water: Some(gpu::Water {
                 mesh: &mesh,
                 rows: &mesh,

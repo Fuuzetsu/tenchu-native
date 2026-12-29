@@ -1915,6 +1915,9 @@ mod drops;
 #[path = "skin_tests/foot.rs"]
 mod foot;
 
+#[path = "skin_tests/impact.rs"]
+mod impact;
+
 #[path = "skin_tests/ambient.rs"]
 mod ambient;
 
@@ -1934,6 +1937,11 @@ fn kurenai_disc_stage_emitters() {
         let bank = a.environment(&stage).unwrap().effects;
         groups += bank.len();
         for group in &bank {
+            if (12..=14).contains(&group.kind) {
+                // None of the shipped stages requests the framebuffer
+                // sprite task. Its render-time inset is transient.
+                assert_eq!(group.flags & 4, 0);
+            }
             positions += group.positions.len();
             assert!(
                 group

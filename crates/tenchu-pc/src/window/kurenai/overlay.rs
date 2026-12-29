@@ -1,6 +1,6 @@
 use super::{
     geometry::{Mesh, Page},
-    gpu::Gpu,
+    gpu::{Capture, Gpu},
 };
 use glam::Vec2;
 use std::collections::HashMap;
@@ -48,11 +48,35 @@ impl Overlay {
         });
     }
 
-    pub fn effects(&self, mesh: &mut Mesh, world: &World, view: Projection, viewer: glam::Vec3) {
+    pub fn effects(
+        &self,
+        mesh: &mut Mesh,
+        world: &World,
+        view: Projection,
+        viewer: glam::Vec3,
+    ) -> Vec<(usize, Capture)> {
+        let mut captures = Vec::new();
+        let mut sampling = false;
         render::draw(world, view, viewer, |texture, blend, primitive| {
+            let active = matches!(texture, Texture::Framebuffer | Texture::Distortion { .. });
+            if sampling && !active {
+                mesh.screen_boundary();
+            }
+            sampling = active;
+            let mut frame = |source: Capture, start: bool| {
+                if start {
+                    captures.push((mesh.screen_boundary(), source));
+                }
+                Some(Page {
+                    size: source.size(),
+                    ..Page::SOLID
+                })
+            };
             let page = match texture {
                 Texture::Page(page) => self.pages.get(&page).copied(),
                 Texture::Slot(slot) => self.slots.get(&slot).copied(),
+                Texture::Framebuffer => frame(Capture::Framebuffer, true),
+                Texture::Distortion { capture } => frame(Capture::Distortion, capture),
                 Texture::Solid => Some(Page::SOLID),
             };
             if let Some(page) = page {
@@ -62,6 +86,7 @@ impl Overlay {
         for plate in world.mission.clash_plates() {
             mesh.quad(Page::SOLID, &plate);
         }
+        captures
     }
 
     pub fn background(

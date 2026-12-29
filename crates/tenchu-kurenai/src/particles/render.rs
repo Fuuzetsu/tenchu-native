@@ -10,6 +10,8 @@ mod cloth;
 pub use cloth::cloth;
 mod explosion;
 mod fireworks;
+mod framebuffer;
+pub(super) use framebuffer::warp;
 mod items;
 pub(crate) mod menu;
 mod spline;
@@ -25,6 +27,12 @@ pub(super) struct Frame {
 pub enum Texture {
     Page(usize),
     Slot(i32),
+    /// Current 512x224 frame. Read before each sprite.
+    Framebuffer,
+    /// The first visible grid cell copies the frame into a 256x224 surface.
+    Distortion {
+        capture: bool,
+    },
     Solid,
 }
 

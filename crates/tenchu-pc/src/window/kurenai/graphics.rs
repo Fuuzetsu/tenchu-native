@@ -7,6 +7,9 @@ pub(super) use aspect::Aspect;
 mod actors;
 #[path = "areas.rs"]
 mod areas;
+#[cfg(test)]
+#[path = "feedback_tests.rs"]
+mod feedback_tests;
 #[path = "geometry.rs"]
 mod geometry;
 #[path = "gpu.rs"]
@@ -331,6 +334,7 @@ impl Graphics {
         self.frame.upload(&self.gpu);
         self.gpu.layers(
             gpu::Frame {
+                feedback: None,
                 water: water.as_ref().map(|surface| gpu::Water {
                     mesh: &self.frame,
                     rows: &self.frame,
@@ -552,13 +556,15 @@ impl Graphics {
             }
             stage.overlay.cloth(&mut self.frame, world, view);
         }
-        let effects = self.frame.batches.len();
-        if draw_scene {
+        let effects = self.frame.screen_boundary();
+        let captures = if draw_scene {
             stage
                 .overlay
-                .effects(&mut self.frame, world, view, player.into());
-        }
-        let wires = self.frame.batches.len();
+                .effects(&mut self.frame, world, view, player.into())
+        } else {
+            Vec::new()
+        };
+        let wires = self.frame.screen_boundary();
         self.frame.wires(&self.wires[index]);
         if !game.hidden && self.options.hud && camera.is_none() {
             if world.show_hud {
@@ -699,6 +705,11 @@ impl Graphics {
         };
         self.gpu.layers(
             gpu::Frame {
+                feedback: (!captures.is_empty()).then_some(gpu::Feedback {
+                    mesh: &self.frame,
+                    captures: &captures,
+                    batches: effects..wires,
+                }),
                 water: (!surfaces.is_empty()).then_some(gpu::Water {
                     mesh: scenery,
                     rows: &self.frame,
@@ -733,7 +744,7 @@ impl Graphics {
             },
             |gpu, pass, visible, part| {
                 if draw_scene {
-                    if part == 0 {
+                    if part == 0 && captures.is_empty() {
                         self.frame.bind(pass);
                         gpu.batch(pass, &self.frame, effects..wires);
                     }
@@ -857,6 +868,7 @@ mod tests {
         let mut draw = |effect| {
             gpu.layers(
                 gpu::Frame {
+                    feedback: None,
                     water: None,
                     materials: None,
                     target: &target,
@@ -934,6 +946,7 @@ mod tests {
         {
             gpu.layers(
                 gpu::Frame {
+                    feedback: None,
                     water: None,
                     materials: None,
                     target: &target,
@@ -970,6 +983,7 @@ mod tests {
             for slot in 0..2 {
                 gpu.layers(
                     gpu::Frame {
+                        feedback: None,
                         water: None,
                         materials: None,
                         target: &target,

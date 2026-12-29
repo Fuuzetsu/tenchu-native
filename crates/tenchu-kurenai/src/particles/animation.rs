@@ -20,6 +20,10 @@ pub struct Particle {
     target: Vec3,
     pub color: [u8; 4],
     pub uv: [u16; 2],
+    // Only the render sample of primitive 3 uses this value. No retail
+    // SSP enables its 0x04 flag on stage bundles 12..14.
+    #[serde(skip)]
+    pub(super) warp_divisor: u8,
     picture: i32,
     picture_frame: i32,
     pub angle: f32,

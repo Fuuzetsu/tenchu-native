@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai framebuffer particles (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/particle/{create_hit,
+create_stage,task_render,task_update,draw_framebuffer,framebuffer_geometry,
+draw_distortion_mesh}.c and src/task/dispatch.c specify the draw order,
+visibility test, Timer 0 reads and 6 by 6 corner grid. The projected
+corners retain the original STQ source even when the radial displacement
+changes their screen position. src/graphics/{framebuffer_texture,
+framebuffer_write,accumulation_texture,textured_primitives}.c supply the
+two texture sizes, TEXA and accumulation blend. The PC backend copies
+from the current camera at the point of each request. The active grid
+recipes contain one particle each. None of the Japanese SSP groups 12–14
+sets the flag for task 317, so a focused emitter fixture checks its inset
+rolls and frozen counters.
+
 ## Kurenai co-op scroll projectiles and claymores (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/character/{near_target,

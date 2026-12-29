@@ -43,6 +43,7 @@ pub(super) enum Mode {
     ScreenEffect,
     Copy,
     Reduce,
+    Capture,
     NearFocus,
     FarFocus,
     FarDefocus,
@@ -65,6 +66,7 @@ impl Mode {
             | Self::ScreenEffect
             | Self::Copy
             | Self::Reduce
+            | Self::Capture
             | Self::NearFocus
             | Self::FarFocus => {
                 return None;
@@ -127,6 +129,27 @@ pub(super) struct Surface {
     pub lines: Range<u32>,
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum Capture {
+    Framebuffer,
+    Distortion,
+}
+
+impl Capture {
+    pub fn size(self) -> [u32; 2] {
+        match self {
+            Self::Framebuffer => [512, 224],
+            Self::Distortion => [256, 224],
+        }
+    }
+}
+
+pub(super) struct Feedback<'a> {
+    pub mesh: &'a Mesh,
+    pub batches: Range<usize>,
+    pub captures: &'a [(usize, Capture)],
+}
+
 pub(super) struct Water<'a> {
     pub mesh: &'a Mesh,
     pub rows: &'a Mesh,
@@ -140,6 +163,7 @@ impl Water<'_> {
 }
 
 pub(super) struct Frame<'a> {
+    pub feedback: Option<Feedback<'a>>,
     pub water: Option<Water<'a>>,
     pub materials: Option<&'a super::materials::Materials>,
     pub effect: ScreenEffect,
@@ -192,6 +216,7 @@ struct Targets {
     mask: w::BindGroup,
     screen: Option<ImageTarget>,
     water: Option<ImageTarget>,
+    captures: [Option<ImageTarget>; 2],
     scratch: Option<ImageTarget>,
     reduced: [Option<ImageTarget>; 3],
 }
@@ -211,7 +236,7 @@ pub(crate) struct Gpu {
     clamped: w::BindGroup,
     images: w::BindGroupLayout,
     textures: Vec<w::BindGroup>,
-    pipelines: [w::RenderPipeline; 42],
+    pipelines: [w::RenderPipeline; Mode::NearDefocus as usize + 1],
     targets: Option<Targets>,
 }
 
@@ -354,6 +379,7 @@ impl Gpu {
             Mode::ScreenEffect,
             Mode::Copy,
             Mode::Reduce,
+            Mode::Capture,
             Mode::NearFocus,
             Mode::FarFocus,
             Mode::FarDefocus,
@@ -369,7 +395,7 @@ impl Gpu {
             );
             let volume = matches!(mode, Mode::VolumeAdd | Mode::VolumeSubtract);
             let texture = matches!(mode, Mode::TextureCopy | Mode::TextureAdd);
-            let depth = !texture && !matches!(mode, Mode::Reduce | Mode::Ripples);
+            let depth = !texture && !matches!(mode, Mode::Reduce | Mode::Ripples | Mode::Capture);
             let feedback_texture = matches!(
                 mode,
                 Mode::ScreenEffect | Mode::WaterComposite | Mode::Ripples
@@ -381,6 +407,8 @@ impl Gpu {
                 "near_focus"
             } else if mode == Mode::FarFocus {
                 "far_focus"
+            } else if mode == Mode::Capture {
+                "capture_plane"
             } else if full {
                 "full_screen"
             } else if texture || mode == Mode::Ripples {
@@ -402,6 +430,7 @@ impl Gpu {
                 Mode::ScreenEffect => "screen_effect",
                 Mode::Copy => "copy_frame",
                 Mode::Reduce => "reduce_frame",
+                Mode::Capture => "capture_frame",
                 Mode::NearFocus | Mode::FarFocus => "apply_focus",
                 Mode::FarDefocus | Mode::NearDefocus => "defocus_shift",
                 Mode::Fringe => "fringe",
@@ -609,6 +638,7 @@ impl Gpu {
         self.layers(
             Frame {
                 materials: None,
+                feedback: None,
                 water: None,
                 effect: ScreenEffect::default(),
                 target,
@@ -664,6 +694,7 @@ impl Gpu {
             history: None,
             screen: None,
             water: None,
+            captures: Default::default(),
             scratch: None,
             reduced: Default::default(),
         }
@@ -771,6 +802,46 @@ impl Gpu {
             (x + width).ceil().min(frame.target.width() as f32) as u32 - x as u32,
             (y + height).ceil().min(frame.target.height() as f32) as u32 - y as u32,
         );
+        pass.set_bind_group(0, &self.global, &[]);
+        pass
+    }
+
+    // Pause the scene pass at the first visible primitive of each
+    // framebuffer task. All cells of its distortion grid share one image.
+    fn frame_capture<'a>(
+        &self,
+        encoder: &'a mut w::CommandEncoder,
+        frame: &Frame,
+        mesh: &Mesh,
+        batch: usize,
+        capture: Capture,
+    ) -> w::RenderPass<'a> {
+        let targets = self.targets.as_ref().unwrap();
+        let screen = targets.screen.as_ref().unwrap();
+        let image = targets.captures[capture as usize].as_ref().unwrap();
+        let mut copy = self.color_pass(encoder, image);
+        copy.set_pipeline(&self.pipelines[Mode::Capture as usize]);
+        copy.set_bind_group(1, &screen.image, &[]);
+        let i = capture as u32;
+        copy.draw(0..3, i..i + 1);
+        drop(copy);
+
+        let mut pass = self.pass(
+            encoder,
+            frame,
+            &screen.view,
+            w::LoadOp::Load,
+            w::Operations {
+                load: w::LoadOp::Load,
+                store: w::StoreOp::Store,
+            },
+        );
+        let batch = &mesh.batches[batch];
+        mesh.bind(&mut pass);
+        pass.set_pipeline(&self.pipelines[batch.mode as usize]);
+        pass.set_bind_group(0, &self.clamped, &[]);
+        pass.set_bind_group(1, &image.image, &[]);
+        pass.draw_indexed(batch.indices.clone(), 0, 0..1);
         pass.set_bind_group(0, &self.global, &[]);
         pass
     }
@@ -910,11 +981,11 @@ impl Gpu {
         let effect = frame.effect;
         let defocus = effect.defocus.iter().any(|&z| z > 0.);
         let focus = defocus || effect.focus.iter().any(Option::is_some);
-        let filtered = frame.water.is_some()
+        let preserve = frame.water.is_some() || frame.feedback.is_some() || focus;
+        let filtered = preserve
             || effect.time.is_some()
             || effect.negate
             || effect.zoom_alpha != 0
-            || focus
             || effect.effects & 1 != 0;
         if effect.time.is_some() && self.targets.as_ref().unwrap().history.is_none() {
             let images = std::array::from_fn(|_| self.screen_target(size));
@@ -952,6 +1023,19 @@ impl Gpu {
                 .is_none_or(|image| image.texture.size() != size)
             {
                 self.targets.as_mut().unwrap().water = Some(self.screen_target(size));
+            }
+        }
+        if let Some(feedback) = &frame.feedback {
+            for &(_, source) in feedback.captures {
+                if self.targets.as_ref().unwrap().captures[source as usize].is_none() {
+                    let [width, height] = source.size();
+                    let image = self.screen_target(w::Extent3d {
+                        width,
+                        height,
+                        depth_or_array_layers: 1,
+                    });
+                    self.targets.as_mut().unwrap().captures[source as usize] = Some(image);
+                }
             }
         }
         if filtered {
@@ -1026,7 +1110,7 @@ impl Gpu {
             },
             w::Operations {
                 load: w::LoadOp::Clear(0.),
-                store: if volumes.is_some() || focus || frame.water.is_some() {
+                store: if volumes.is_some() || preserve {
                     w::StoreOp::Store
                 } else {
                     w::StoreOp::Discard
@@ -1056,7 +1140,7 @@ impl Gpu {
                 w::LoadOp::Load,
                 w::Operations {
                     load: w::LoadOp::Load,
-                    store: if focus || frame.water.is_some() {
+                    store: if preserve {
                         w::StoreOp::Store
                     } else {
                         w::StoreOp::Discard
@@ -1066,6 +1150,18 @@ impl Gpu {
             pass.set_pipeline(&self.pipelines[Mode::Shadow as usize]);
             pass.set_bind_group(1, &targets.mask, &[]);
             pass.draw(0..3, 0..1);
+        }
+        if let Some(feedback) = &frame.feedback {
+            let mesh = feedback.mesh;
+            mesh.bind(&mut pass);
+            let mut next = feedback.batches.start;
+            for &(batch, source) in feedback.captures {
+                self.batch(&mut pass, mesh, next..batch);
+                drop(pass);
+                pass = self.frame_capture(&mut encoder, &frame, mesh, batch, source);
+                next = batch + 1;
+            }
+            self.batch(&mut pass, mesh, next..feedback.batches.end);
         }
         // Submit each wet model at its own position in the display list,
         // with the geometry on either side kept in its original order.

@@ -203,6 +203,23 @@ impl StageEffects {
         &self.game_over.quads
     }
 
+    pub(super) fn pause_sprites(
+        &mut self,
+        projection: super::Projection,
+        random: &mut Random,
+        timer: &mut dyn FnMut() -> u16,
+    ) {
+        for task in self
+            .emitters
+            .iter_mut()
+            .rev()
+            .filter(|task| task.visible && task.kind == 317)
+        {
+            task.samples.clone_from(&task.particles);
+            render::warp(&mut task.samples, projection, random, timer);
+        }
+    }
+
     pub fn weather_frames(&self, paused: bool) -> impl Iterator<Item = (u16, Vec3, &[Particle])> {
         self.weather.frames(paused)
     }
@@ -235,7 +252,7 @@ impl Emitter {
     fn samples(&self, paused: bool) -> &[Particle] {
         if !self.visible {
             &[]
-        } else if paused {
+        } else if paused && self.kind != 317 {
             &self.particles
         } else {
             &self.samples
@@ -282,12 +299,19 @@ impl Emitter {
         let anchor = self.anchor(&display.environment);
         let kind = self.kind;
         let r = &ctx.recipes[usize::from(kind)];
+        if r.primitive == 3 {
+            render::warp(&mut self.samples, ctx.projection, ctx.random, ctx.timer);
+        }
         for index in 0..self.particles.len() {
             let p = &mut self.particles[index];
-            let active = matches!(kind, 31 | 42 | 119 | 192)
-                || ctx.projection.particle_range(p.position)
-                    && (!matches!(r.primitive, 2 | 5 | 6)
-                        || render::attached_visible(ctx.projection, p, Vec3::ZERO, r));
+            let active = if r.primitive == 3 {
+                self.samples[index].warp_divisor != 0
+            } else {
+                matches!(kind, 31 | 42 | 119 | 192)
+                    || ctx.projection.particle_range(p.position)
+                        && (!matches!(r.primitive, 2 | 5 | 6)
+                            || render::attached_visible(ctx.projection, p, Vec3::ZERO, r))
+            };
             if !active && matches!(kind, 316 | 318 | 354) {
                 continue;
             }
@@ -368,5 +392,44 @@ impl Cycle {
             p.velocity.z += -4.;
             p.enlarge();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{player::View, projection::Projection};
+
+    #[test]
+    fn visible_framebuffer_takes_new_rolls_during_pause_without_motion() {
+        let view = Projection::player(
+            View {
+                eye: Vec3::ZERO,
+                target: Vec3::Z,
+                ..Default::default()
+            },
+            450.,
+        );
+        let mut stage = StageEffects::default();
+        stage.add(Source::Group(0), 0, 12, 4);
+        let mut p = Particle::default();
+        p.position = Vec3::Z * 450.;
+        p.size = Vec3::new(36., 64., 1.);
+        p.velocity = Vec3::Y;
+        p.life = 40;
+        stage.emitters[0].particles.push(p);
+        let mut random = Random::default();
+        stage.pause_sprites(view, &mut random, &mut || panic!("hidden emitter"));
+        stage.emitters[0].visible = true;
+        for divisor in [3, 2] {
+            stage.pause_sprites(view, &mut random, &mut || 32768);
+            let task = &stage.emitters[0];
+            let frozen = &task.samples(true)[0];
+            assert_eq!(frozen.warp_divisor, divisor);
+            assert_eq!(frozen.position, Vec3::Z * 450.);
+            assert_eq!(frozen.life, 40);
+            assert_eq!(task.particles[0].warp_divisor, 0);
+        }
+        assert_eq!(random.draw(0), 0x746b_0000);
     }
 }

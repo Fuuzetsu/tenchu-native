@@ -512,6 +512,13 @@ impl World {
             objects.tick_players(stage, streaming, (player, other), roster, m, timer);
             objects.background(stage, roster, player.actor.position, &display.lights, m);
         }
+        if !m.game.event_active && (paused || m.game.player_pauses != 0) {
+            let view = story
+                .as_ref()
+                .and_then(Story::projection)
+                .unwrap_or_else(|| camera.projection(&m.quake));
+            m.particles.pause_sprites(view, &mut m.random, timer);
+        }
         if !paused {
             if m.game.player_pauses == 0
                 && !m.game.event_active

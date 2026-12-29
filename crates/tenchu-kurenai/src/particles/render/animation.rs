@@ -75,7 +75,7 @@ impl Draw<'_> {
         {
             return;
         }
-        let (parent, samples) = if world.mission.game.paused {
+        let (parent, samples) = if world.mission.game.paused && kind != 89 {
             (task.position, &task.particles)
         } else {
             (task.frame.origin, &task.frame.samples)
@@ -107,6 +107,14 @@ impl Draw<'_> {
                 continue;
             }
             switch(&mut blend, recipe, i);
+            if recipe.primitive == 3 {
+                self.framebuffer(p, blend);
+                continue;
+            }
+            if recipe.primitive == 21 {
+                self.distort(p, if recipe.rotating { p.angle } else { 0. }, blend);
+                continue;
+            }
             if recipe.primitive == 22 {
                 self.thunder(texture, blend, p, extent);
                 continue;

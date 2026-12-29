@@ -17,6 +17,66 @@ fn timed_round(episode: u8, mode: GameMode) -> World {
     World::load(&assets, Hero::Rin, 0, m, 0, &Rack::from_save([-1; 100])).unwrap()
 }
 
+fn spawn_extra(w: &mut World) -> tenchu_assets::Result<usize> {
+    let template = w.actor_templates().next().unwrap().0;
+    let position = w.player.actor.position + Vec3::X * 160.;
+    w.spawn_actor(template, position, 0, &mut || 7)
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_spawn_elimination_setup() {
+    let mut w = load(2);
+    advance(&mut w, 3);
+    assert_eq!(w.phase(), Phase::Running);
+    assert_eq!(w.mission.game.episode_step, 1);
+    assert!(spawn_extra(&mut w).is_err());
+    advance(&mut w, 1);
+    assert_eq!(w.mission.game.episode_step, 2);
+    spawn_extra(&mut w).unwrap();
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_spawn_boss_checkpoints() {
+    let mut w = timed_round(33, GameMode::Survival);
+    advance(&mut w, 100);
+    assert_eq!(w.mission.game.episode_step, 13);
+    for _ in 0..4 {
+        spawn_extra(&mut w).unwrap();
+    }
+    assert!(spawn_extra(&mut w).is_err());
+    advance(&mut w, 140);
+    assert_eq!(w.mission.game.episode_step, 15);
+    assert!(w.mission.game.slots[1..].iter().all(|s| s.active));
+    spawn_extra(&mut w).unwrap();
+    assert_eq!(w.roster.active_count(), 6);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_spawn_survival_handoff() {
+    use tenchu_kurenai::results::RoundStatus;
+    let mut w = timed_round(33, GameMode::Survival);
+    advance(&mut w, 425);
+    assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Fighting);
+    w.edit_actor(0x100, ActorEdit::Defeat).unwrap();
+    for _ in 0..240 {
+        advance(&mut w, 1);
+        if w.mission.game.episode_step == 23 {
+            break;
+        }
+    }
+    assert_eq!(w.mission.game.episode_step, 23);
+    assert!(spawn_extra(&mut w).is_err());
+    advance(&mut w, 240);
+    let round = w.round.as_ref().unwrap();
+    assert_eq!(round.boss_index, 1);
+    assert_eq!(round.status, RoundStatus::Fighting);
+    assert_eq!(w.roster.active_count(), 1);
+    spawn_extra(&mut w).unwrap();
+}
+
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_remove_three_bosses() {

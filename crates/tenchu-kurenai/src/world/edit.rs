@@ -94,6 +94,26 @@ impl World {
         if self.roster.kill_requested || !self.actor_templates().any(|(id, _)| id == placement) {
             return Err("Choose an actor from the current mission.".into());
         }
+        let g = &self.mission.game;
+        match self.mission.episode {
+            // Elimination waits for exactly the original number of actors.
+            2 if g.episode_step <= 1 => {
+                return Err("Wait for the elimination counter to start.".into());
+            }
+            // A new boss group expects an empty roster after the bank change.
+            33 if matches!(g.episode_step, 22 | 23) => {
+                return Err("Wait for the next boss group to appear.".into());
+            }
+            // The intro records every actor in the slots after the player.
+            33 if (5..=14).contains(&g.episode_step)
+                && self.roster.active_count() >= g.slots.len() - 1 =>
+            {
+                return Err(
+                    "All boss checkpoint slots are occupied. Try again after the intro.".into(),
+                );
+            }
+            _ => (),
+        }
         let point = Start {
             position: position.into(),
             yaw: crate::math::wrap(0.017453292 * f32::from(degrees.rem_euclid(360))),

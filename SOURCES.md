@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai F1 spawn timing (2026-12-30)
+
+Checked the exact enemy count in 8ba3a030 `src/game/episode_events.c`
+and cases 14 and 23 of `src/survival/boss_control.c`. The F1 spawner
+waits through the initial elimination count and the empty-roster boss
+handoff. Before boss survival saves each enemy position it reserves the
+player's checkpoint slot. The extra capacity returns after that callback.
+SLPS-25384 fixtures exercise these boundaries and the second boss.
+
 ## Kurenai F1 actor references (2026-12-30)
 
 Reviewed 8ba3a030 `src/game/{episode_events,episode_control,battle_control,

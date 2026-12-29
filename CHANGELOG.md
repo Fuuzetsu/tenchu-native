@@ -7,7 +7,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 - Kurenai’s actor editor keeps mission and practice targets available
   while the game needs them. **Kill selected actor** can still trigger
-  their normal defeat sequence.
+  their normal defeat sequence. Spawning guards now waits for elimination
+  and boss setup to finish when extra actors would block the mission.
 
 - Kurenai now supports **High-detail heroes**, **Character surfaces**,
   **Character contours** and **Smooth model lighting**. Modern High and

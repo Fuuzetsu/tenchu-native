@@ -1,5 +1,39 @@
 # Source provenance
 
+## Kurenai disc and ground (2026-12-29)
+
+The user-supplied Japanese Kurenai decomp at `0a13a59af` is the source for
+this port. Its `config/images.json`, the original ELF program headers and
+symbol table identify SLPS-25384 and the data layout. The file-backed LOAD
+segment begins at offset 0x80 for 0x100000, as in WoH. The port checks the
+executable digest before reading its data. There is no execution of original
+code or build dependency on the decomp. Checked the earlier PS1 references
+(tenchu-decomp-glitch-research `05b3cf5a0`, tenchu-decomp `78c1d9725` and
+tenchu-viewer `677cdc1`) for these formats and found no Kurenai implementation.
+The existing ISO/ReadAt path, PS2 address mapping and signed event cells
+come from Tenchu Native `b483a3ee`. RFD's strict grid validation is retained.
+Kurenai accepts a zero floor height on single-floor grids.
+
+- `src/stage/{initialize,selectors,map*,background_read,background_stream,
+  ground_read,event_blocks,event_query}.c` and `include/stage{,_resources}.h`
+  describe the three independent stage tables, initial SMP blocks, SSP
+  event grids and K2V banks. The THIT height array is indirect here. The
+  position at `SingleStartPos` follows `src/character/player_episode.c`,
+  `player_initialize.c` and `player_initialize_data.c`. Stage row 18 is
+  null. Row 20 uses start 18. An occupied row need not be a story mission.
+- `src/stage/ground_{select,cell,vectors,vertex_query,height,line,
+  line_adaptive,sphere,trace_data}.c`, `include/{ps2_vector,stage_ground_vector}.h`
+  and `src/math/{direction,vu_vector}.c` supply the queries in
+  `tenchu-kurenai/src/ground.rs`. The height test uses the first three
+  vertices, even on the far side of the diagonal. The fourth vertex
+  participates in line checks. Height and quad queries return attributes
+  from different corners. Both line tests advance in 20-unit steps and
+  report an out-of-grid sample separately from a surface hit.
+
+Tests cover source boundaries and decoded retail data. Host f32 operations
+have not been compared bit-for-bit to the PS2 FPU and VU. These checks
+do not cover object collision, actor movement or ordinary play.
+
 ## RFD extra-mission source inventory (2026-12-26)
 
 `tenchu-rfd/src/extra/catalog.rs` uses the existing disc readers rather than

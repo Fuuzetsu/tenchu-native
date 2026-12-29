@@ -83,6 +83,10 @@ pub(super) fn load(
 
 impl Area {
     pub fn parse(data: Vec<u8>) -> Result<Self> {
+        Self::parse_grid(data, false)
+    }
+
+    pub(crate) fn parse_grid(data: Vec<u8>, allow_flat: bool) -> Result<Self> {
         let float = |at| darkness::float(&data, at);
         let width = float(0)?;
         let layer_height = float(4)?;
@@ -90,7 +94,7 @@ impl Area {
         let size = float(12)?;
         let layers = float(16)?;
         if width <= 0.0
-            || layer_height <= 0.0
+            || (layer_height <= 0.0 && !(allow_flat && layer_height == 0.0 && layers == 1.0))
             || min_z >= 0.0
             || size < 1.0
             || width / size > 2048.0
@@ -122,6 +126,9 @@ impl Area {
     }
 
     fn layer(&self, y: f32) -> usize {
+        if self.layers == 1 {
+            return 0;
+        }
         ((-y.min(0.0) / self.layer_height) as usize).min(self.layers - 1)
     }
 

@@ -10,6 +10,7 @@ license.workspace = true
 tenchu-assets.workspace = true
 tenchu-audio.workspace = true
 tenchu-core.workspace = true
+tenchu-kurenai.workspace = true
 wgpu.workspace = true
 winit.workspace = true
 egui.workspace = true

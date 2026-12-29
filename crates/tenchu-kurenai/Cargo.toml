@@ -1,0 +1,10 @@
+[package]
+name = "tenchu-kurenai"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+tenchu-assets.workspace = true
+glam.workspace = true

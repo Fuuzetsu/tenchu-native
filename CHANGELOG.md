@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- `tenchu-native audit DISC` reads the Japanese Tenchu Kurenai PS2 disc
+  (SLPS-25384) and checks episode starts, initial background file ranges,
+  ground collision and event grids. Gameplay is still in development.
+
 ## 0.84.3 — 2026-12-28
 
 - Android text fields in Return from Darkness and native Tenchu 2 now open

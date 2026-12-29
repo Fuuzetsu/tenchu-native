@@ -130,7 +130,7 @@ pub(crate) fn address(data: &[u8], address: usize, size: usize) -> Result<&[u8]>
         data,
         address
             .checked_sub(0x0fff80)
-            .ok_or("Invalid WoH executable address")?,
+            .ok_or("Invalid PS2 executable address")?,
         size,
     )
 }

@@ -3349,6 +3349,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "tenchu-kurenai"
+version = "0.84.3"
+dependencies = [
+ "glam",
+ "tenchu-assets",
+]
+
+[[package]]
 name = "tenchu-pc"
 version = "0.84.3"
 dependencies = [
@@ -3391,6 +3399,7 @@ dependencies = [
  "tenchu-assets",
  "tenchu-audio",
  "tenchu-core",
+ "tenchu-kurenai",
  "tenchu-rfd",
  "tungstenite",
  "ureq",

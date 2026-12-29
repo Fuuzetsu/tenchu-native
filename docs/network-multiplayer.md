@@ -98,10 +98,17 @@ multiplayer still follows its original menu.
 ## Tenchu Kurenai
 
 Both players need the Japanese SLPS-25384 disc. Choose an episode from
-0 to 17, layout and difficulty in the room. Player one controls the story
-hero, pause menu and story choices. Player two controls the other hero.
+0 to 17, layout and difficulty in the room. Under **Player 1**, choose
+**Story** to use the episode’s usual hero or select Rin or Ayame. Changing
+the lead to the other hero uses the All Missions cutscene skips. Player two
+takes the other hero. Player one controls pause and story choices.
 Each device shows its own camera during gameplay. Story scenes use one
 camera for both players.
+
+Either player can expand **Starting items** and adjust both bags. Each
+hero has a grappling hook and room for up to seven healing potions,
+shuriken, caltrops and colored rice in total. Starting stock is separate
+for each hero. Retry restores both bags.
 
 Host from [an active F7 run](randomizer.md#kurenai-on-the-japanese-ps2-disc)
 to share a seeded episode. Player one gets the rolled hero. Player two

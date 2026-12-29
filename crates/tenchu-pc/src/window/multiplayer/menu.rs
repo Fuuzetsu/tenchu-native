@@ -190,6 +190,61 @@ impl Multiplayer {
     }
 }
 
+fn kurenai_equipment(ui: &mut egui::Ui, configuration: &mut Configuration) {
+    use crate::{netplay::protocol::KURENAI_SUPPLIES, randomizer::Source};
+    use tenchu_assets::kurenai::player::Hero;
+    ui.horizontal_wrapped(|ui| {
+        ui.label("Player 1");
+        for (value, name) in [(0, "Story"), (1, "Rin"), (2, "Ayame")] {
+            ui.selectable_value(&mut configuration.options.character, value, name);
+        }
+    });
+    let (Ok(lead), Ok(mut bags)) = (configuration.kurenai_lead(), configuration.kurenai_bags())
+    else {
+        return;
+    };
+    if Hero::for_episode((configuration.options.mission - 1) as u8) != Some(lead) {
+        ui.weak("The other hero uses All Missions scene skips.");
+    }
+    let used = bags.each_ref().map(|bag| bag.iter().sum::<u8>());
+    egui::CollapsingHeader::new(format!(
+        "Starting items · P1 {}/7 · P2 {}/7",
+        used[0], used[1]
+    ))
+    .id_salt("kurenai-supplies")
+    .show(ui, |ui| {
+        ui.weak("Both players also carry a grappling hook.");
+        egui::Grid::new("kurenai-bags").show(ui, |ui| {
+            ui.label("");
+            ui.strong(format!("P1 {lead:?}"));
+            ui.strong(format!("P2 {:?}", lead.other()));
+            ui.end_row();
+            for (id, max) in KURENAI_SUPPLIES {
+                ui.label(Source::Kurenai.item_names()[id]);
+                for bag in &mut bags {
+                    let free = 7 - bag.iter().sum::<u8>();
+                    let limit = max.min(bag[id] + free);
+                    ui.horizontal(|ui| {
+                        let n = &mut bag[id];
+                        if ui.add_enabled(*n != 0, egui::Button::new("−")).clicked() {
+                            *n -= 1;
+                        }
+                        ui.monospace(n.to_string());
+                        if ui.add_enabled(*n < limit, egui::Button::new("+")).clicked() {
+                            *n += 1;
+                        }
+                    });
+                }
+                ui.end_row();
+            }
+        });
+        if ui.button("Clear both bags").clicked() {
+            bags = Default::default();
+        }
+        configuration.inventory.copy_from_slice(bags.as_flattened());
+    });
+}
+
 fn two_player(
     ui: &mut egui::Ui,
     title: Title,
@@ -247,6 +302,7 @@ fn two_player(
                             );
                         }
                     });
+                    kurenai_equipment(ui, configuration);
                 }
                 ui.horizontal(|ui| {
                     for (choice, name) in [

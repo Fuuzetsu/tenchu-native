@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai network rooms let you choose the lead hero and pack a
+  separate bag for each player. Retry restores both bags.
+- Kurenai corrects the title background and petals, score reveal,
+  shadows over characters and music replacement while paused.
+
 - Kurenai supports local and network co-op in F7. Preview the
   partner’s outfit and supplies, then host a room from the active
   roll to play together. Leaving restores the offline run.

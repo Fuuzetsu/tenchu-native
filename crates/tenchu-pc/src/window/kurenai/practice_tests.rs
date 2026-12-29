@@ -211,7 +211,7 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
     assert!(s.settings.experiment.kurenai_items(heroes[0]).is_none());
     let mut request = s.campaign.quick_request();
     request.mode = GameMode::AllMissions;
-    let mut room = s.campaign.for_network(request)?;
+    let mut room = s.campaign.for_network(request, Default::default())?;
     let w = room.world_mut().unwrap();
     assert_eq!(w.mission.practice, Options::default());
     for (_, c) in players(w) {

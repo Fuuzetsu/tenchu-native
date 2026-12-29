@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai network starting gear (2026-12-30)
+
+The network room is a native extension. Reuse the fresh stock from the
+supplied tenchu-kurenai-decomp 8ba3a03 game and save initializers and the
+withdrawals from src/menu/item_select_carry.c and src/items/rack.c.
+Both JP grids at EE 0x3e1310 allow 1, 3, 4 and 8 in the starting stock.
+The ordinary limits at 0x3e1050 reduce the six rice markers to five.
+Each device repeats the same item screen withdrawals with its own disc
+tables. The alternate lead follows the existing All Missions branch.
+
 ## Kurenai title perspective and sprite sampling (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/title/{control,background}.c

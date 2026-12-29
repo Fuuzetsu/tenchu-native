@@ -41,11 +41,9 @@ impl Title {
                 return Err("The randomizer must match the room's game".into());
             }
         }
-        if self == Self::Kurenai
-            && (!(1..=18).contains(&configuration.options.mission)
-                || !(1..=3).contains(&configuration.options.layout))
-        {
-            return Err("Choose a Kurenai story episode and a layout from 1 to 3.".into());
+        if self == Self::Kurenai {
+            configuration.kurenai_lead()?;
+            configuration.kurenai_bags()?;
         }
         if self == Self::Darkness {
             configuration.rfd_coop_stage()?;
@@ -93,6 +91,13 @@ pub struct Configuration {
     pub coop: tenchu_core::game::coop::Rules,
 }
 
+const GAISEN_INVENTORY: [u8; 20] = [
+    255, 10, 5, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+];
+
+/// Fresh stock intersected with the JP item screen and its normal carry limits.
+pub(crate) const KURENAI_SUPPLIES: [(usize, u8); 4] = [(1, 2), (3, 5), (4, 5), (8, 5)];
+
 impl Default for Configuration {
     fn default() -> Self {
         Self {
@@ -104,9 +109,7 @@ impl Default for Configuration {
             seed: 1,
             delay: 1,
             prediction: 12,
-            inventory: [
-                255, 10, 5, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-            ],
+            inventory: GAISEN_INVENTORY,
             simulation: Default::default(),
             coop: Default::default(),
             arena: Default::default(),
@@ -115,6 +118,44 @@ impl Default for Configuration {
 }
 
 impl Configuration {
+    pub(crate) fn kurenai_lead(&self) -> Result<tenchu_assets::kurenai::player::Hero> {
+        use tenchu_assets::kurenai::player::Hero;
+        if !(1..=18).contains(&self.options.mission) || !(1..=3).contains(&self.options.layout) {
+            return Err("Choose a Kurenai story episode and a layout from 1 to 3.".into());
+        }
+        match self.options.character {
+            0 => Hero::for_episode((self.options.mission - 1) as u8)
+                .ok_or_else(|| "Invalid Kurenai episode".into()),
+            1 => Ok(Hero::Rin),
+            2 => Ok(Hero::Ayame),
+            _ => Err("Choose Story, Rin or Ayame to lead the mission.".into()),
+        }
+    }
+
+    /// Each half of the shared inventory indexes the first ten item IDs
+    /// for one player. Earlier Kurenai rooms sent the untouched T1 default.
+    pub(crate) fn kurenai_bags(&self) -> Result<[[u8; 10]; 2]> {
+        if self.inventory == GAISEN_INVENTORY {
+            return Ok([[0; 10]; 2]);
+        }
+        let bags: [[u8; 10]; 2] = self.inventory.as_chunks::<10>().0.try_into().unwrap();
+        for bag in &bags {
+            for (id, &count) in bag.iter().enumerate() {
+                if count > 0
+                    && !KURENAI_SUPPLIES
+                        .iter()
+                        .any(|&(item, max)| id == item && count <= max)
+                {
+                    return Err("Unavailable Kurenai starting item or quantity.".into());
+                }
+            }
+            if bag.iter().sum::<u8>() > 7 {
+                return Err("Each Kurenai player can bring up to seven items.".into());
+            }
+        }
+        Ok(bags)
+    }
+
     /// RFD uses the shared mission field for a disc co-op stage ID. The
     /// original two-pad menu and expanded arena rooms keep the default.
     pub fn rfd_coop_stage(&self) -> Result<Option<u8>> {

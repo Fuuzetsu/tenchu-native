@@ -12,7 +12,7 @@ use crate::{
 use sha2::{Digest, Sha256};
 use tenchu_assets::kurenai::player::Hero;
 use tenchu_core::ai::Difficulty;
-use tenchu_kurenai::{menu::Request, save::mission_number};
+use tenchu_kurenai::{menu::Request, mission::GameMode, save::mission_number};
 
 struct Offline {
     campaign: Campaign,
@@ -32,16 +32,21 @@ pub(super) struct Network {
 fn request(config: &Configuration) -> Result<Request> {
     Title::Kurenai.validate(config)?;
     let episode = (config.options.mission - 1) as u8;
+    let hero = config.kurenai_lead()?;
     Ok(Request {
         episode,
         layout: (config.options.layout - 1) as u8,
-        hero: Hero::for_episode(episode).ok_or("Invalid Kurenai network episode")?,
+        hero,
+        mode: if Hero::for_episode(episode) == Some(hero) {
+            GameMode::Story
+        } else {
+            GameMode::AllMissions
+        },
         difficulty: match config.options.difficulty {
             Difficulty::Easy => 0,
             Difficulty::Normal => 1,
             Difficulty::Hard => 2,
         },
-        ..Default::default()
     })
 }
 
@@ -67,6 +72,7 @@ impl Session {
     pub(super) fn open_room(&mut self) {
         self.panel.open = false;
         let mut room = Multiplayer::two_player(Title::Kurenai, &self.settings);
+        room.configuration.inventory.fill(0);
         room.configuration.randomizer = self
             .campaign
             .challenge
@@ -88,6 +94,11 @@ impl Session {
         if current.episode < 18 {
             let opts = &mut room.configuration.options;
             opts.mission = usize::from(current.episode) + 1;
+            if current.mode == GameMode::AllMissions
+                && Hero::for_episode(current.episode) != Some(current.hero)
+            {
+                opts.character = current.hero as i16 + 1;
+            }
             opts.layout = usize::from(current.layout.min(2)) + 1;
             opts.difficulty = match current.difficulty {
                 0 => Difficulty::Easy,
@@ -140,7 +151,7 @@ impl Session {
                 let plan = run.kurenai(&self.campaign.randomizer_catalog()?)?;
                 self.campaign.challenge_with_players(plan, true)?
             } else {
-                self.campaign.for_network(request)?
+                self.campaign.for_network(request, config.kurenai_bags()?)?
             };
             let digest = checksum(&room, &Pads::default())?;
             Ok(((room, slot), digest))

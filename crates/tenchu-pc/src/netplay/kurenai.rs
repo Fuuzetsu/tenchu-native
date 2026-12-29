@@ -274,6 +274,24 @@ mod tests {
                 Title::Kurenai.validate(&config)?;
             }
         }
+        assert_eq!(config.kurenai_bags()?, [[0; 10]; 2]);
+        config.options.character = 3;
+        assert!(Title::Kurenai.validate(&config).is_err());
+        config.options.character = 0;
+        for (id, count) in [(0, 1), (2, 1), (3, 6), (11, 3), (18, 6), (19, 255)] {
+            config.inventory.fill(0);
+            config.inventory[id] = count;
+            assert!(Title::Kurenai.validate(&config).is_err());
+        }
+        for index in [0, 10] {
+            config.inventory.fill(0);
+            config.inventory[index + 4] = 5;
+            config.inventory[index + 8] = 2;
+            Title::Kurenai.validate(&config)?;
+            config.inventory[index + 8] += 1;
+            assert!(Title::Kurenai.validate(&config).is_err());
+        }
+        config.inventory.fill(0);
         use crate::randomizer::{Document, Run, Source};
         for (source, valid) in [
             (Source::Kurenai, true),

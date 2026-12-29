@@ -51,7 +51,7 @@ fn play_pair(seeded: bool) -> Result<()> {
     let offline = games
         .each_ref()
         .map(|s| checksum(&s.campaign, &s.pads).unwrap());
-    let config = Configuration {
+    let mut config = Configuration {
         players: 2,
         randomizer: games[0]
             .campaign
@@ -67,6 +67,15 @@ fn play_pair(seeded: bool) -> Result<()> {
         },
         ..Default::default()
     };
+    if !seeded {
+        assert_eq!(request(&config)?.hero, Hero::Ayame);
+        config.options.character = 1;
+        config.inventory.fill(0);
+        config.inventory[1] = 2;
+        config.inventory[3] = 5;
+        config.inventory[14] = 2;
+        config.inventory[18] = 5;
+    }
     let (_relay, clients) = pair(
         Title::Kurenai,
         config,
@@ -136,6 +145,20 @@ fn play_pair(seeded: bool) -> Result<()> {
                             (request.episode, request.difficulty, request.layout),
                             (0, 2, 1)
                         );
+                        assert_eq!(
+                            (request.hero, request.mode),
+                            (Hero::Rin, GameMode::AllMissions)
+                        );
+                        let w = s.campaign.world().unwrap();
+                        let p = w.partner.as_deref().unwrap();
+                        assert_eq!(p.data.definition.hero, Hero::Ayame);
+                        for (bag, ids) in [
+                            (&w.mission.selection.chosen, [10000, 10001, 10003]),
+                            (&p.selection.chosen, [10000, 10004, 10008]),
+                        ] {
+                            assert_eq!(bag.map(|item| item.item)[..3], ids);
+                            assert_eq!(bag.map(|item| item.count), [1, 2, 5, 0, 0, 0]);
+                        }
                     }
                 }
             }
@@ -181,8 +204,10 @@ fn kurenai_disc_network_exit_rewinds_during_fade_and_reloads_after_rack_return()
     use tenchu_kurenai::game::Exit;
     let s = session(0, Players::Solo)?;
     let mut peers = [
-        s.campaign.for_network(Request::default())?,
-        s.campaign.for_network(Request::default())?,
+        s.campaign
+            .for_network(Request::default(), Default::default())?,
+        s.campaign
+            .for_network(Request::default(), Default::default())?,
     ];
     let mut inputs = [Pads::default(), Pads::default()];
     for (campaign, pads) in peers.iter_mut().zip(&mut inputs) {

@@ -121,9 +121,23 @@ impl Campaign {
         Ok(game)
     }
 
-    pub(super) fn for_network(&self, request: Request) -> Result<Self> {
+    pub(super) fn for_network(&self, request: Request, bags: [[u8; 10]; 2]) -> Result<Self> {
         let mut room = Self::with_disc(Arc::clone(&self.assets), Storage::volatile(), None, true)?;
-        room.launch(request, true)?;
+        let mut lead = room.save.loadout(request.hero);
+        let mut other = room.save.loadout(request.hero.other());
+        for (bag, counts) in [&mut lead, &mut other].into_iter().zip(bags) {
+            for (id, count) in counts.into_iter().enumerate() {
+                for _ in 0..count {
+                    bag.take(
+                        &room.tables.item_menu,
+                        tenchu_assets::kurenai::items::BASE + id as i16,
+                    )
+                    .map_err(|e| format!("Cannot equip {:?} with item {id} ({e:?})", bag.hero))?;
+                }
+            }
+        }
+        lead.add_partner(&other);
+        room.launch_with_items(request, true, lead)?;
         Ok(room)
     }
 
@@ -308,6 +322,10 @@ impl Campaign {
     ) -> Result<()> {
         let mut loadout = self.save.loadout(request.hero);
         loadout.practice_costumes = costumes;
+        self.launch_with_items(request, coop, loadout)
+    }
+
+    fn launch_with_items(&mut self, request: Request, coop: bool, loadout: Loadout) -> Result<()> {
         let old = self.coop;
         self.coop = coop;
         if let Err(e) = self.start(request, loadout) {

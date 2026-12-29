@@ -416,7 +416,7 @@ impl Item {
             State::Held => self.held(ctx),
             State::Reflected | State::Release if self.code == 0x2742 => self.spread_blade(ctx),
             State::Stay if self.code == 0x2742 => self.blade_stay(ctx),
-            State::Bound | State::Stay if matches!(self.code, 0x2717 | 0x276b) => {
+            State::Bound | State::Stay if matches!(self.code, 0x2717 | 0x276b | 0x2770) => {
                 ctx.spark(self.id, 0x69, self.body.position);
                 self.body.flags |= 0x200008;
             }
@@ -447,7 +447,7 @@ impl Item {
             State::Water if self.code == 0x2746 => self.drop_stay(ctx),
             State::Reflected => self.projectile(ctx),
             State::Release | State::Bound | State::Knocked
-                if matches!(self.code, 0x2713 | 0x2717 | 0x276b) =>
+                if matches!(self.code, 0x2713 | 0x2717 | 0x276b | 0x2770) =>
             {
                 self.projectile(ctx)
             }
@@ -471,7 +471,7 @@ impl Item {
             State::Water
                 if !matches!(
                     self.code,
-                    0x2735 | 0x2714 | 0x271f | 0x2722 | 0x2738 | 0x2745 | 0x276b | 0x276f
+                    0x2735 | 0x2714 | 0x271f | 0x2722 | 0x2738 | 0x2745 | 0x276b | 0x276f | 0x2770
                 ) =>
             {
                 self.sink(ctx)

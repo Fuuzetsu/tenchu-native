@@ -6,6 +6,17 @@ use crate::math::{normalized, sin_cos, wrap};
 use std::f32::consts::{FRAC_PI_4, PI};
 
 impl Item {
+    fn arrow_arc(ctx: &mut Update, dir: Vec3, distance: f32) -> Vec3 {
+        let mut v = dir
+            * if ctx.owner.actor.status & 0x40 != 0 {
+                30.
+            } else {
+                20.
+            };
+        v.y -= 2. * ctx.fraction() + 0.001 * distance;
+        v
+    }
+
     fn arrow_launch(&mut self, ctx: &mut Update, fire: bool) {
         let drop = self.state == State::Drop;
         if !drop || fire {
@@ -28,17 +39,18 @@ impl Item {
             };
             let (s, c) = sin_cos(wrap(yaw + delta));
             Vec3::new(speed * s, y, speed * c)
+        } else if let Some((target, dir)) = self.enemy_direction(ctx) {
+            // Ordinary arrows always consume the zero-limit draw before computing their arc.
+            let bone = if fire {
+                9
+            } else {
+                ctx.integer(0) as usize + 26
+            };
+            let point = ctx.combat.poses[&target].bones[bone].w_axis.truncate();
+            Self::arrow_arc(ctx, dir, (point - self.body.position).length())
         } else if ctx.owner.camera_action == 0x25 {
             let direction = normalized(ctx.aim) * 1000.;
-            let distance = direction.length();
-            let speed = if ctx.owner.actor.status & 0x40 != 0 {
-                30.
-            } else {
-                20.
-            };
-            let mut v = normalized(direction) * speed;
-            v.y -= 2. * ctx.fraction() + 0.001 * distance;
-            v
+            Self::arrow_arc(ctx, normalized(direction), direction.length())
         } else {
             let (s, c) = sin_cos(yaw);
             Vec3::new(-20. * s, -2.5 * ctx.fraction(), -20. * c)

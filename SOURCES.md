@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai enemy bows and blowguns (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_arrow.c`,
+`em15_blowgun.c`, `src/item/{target_limit,target_move,arrow_flight,enemy_darts,blowgun_flight,blowgun,bamboo_gun_impact,definitions}.c`,
+`src/math/{direction,rotation}.c` and `include/{game_character,enemy_character}.h`.
+Preserve variant-specific action dispatch, shot delays, motion event vs
+fractional release, separate yaw rotations, bone 20 for direction and
+bones 26 or 9 for arrow distance, including the zero-limit random draw.
+Use the most recently stored character bone matrices.
+
 ## Kurenai poisoned rice pickup and consumption (2026-12-29)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/{enemy_main,item_acquire,item_acquire_checks,enemy_eat,item_use_support,poison,enemy_damage_dango}.c`,

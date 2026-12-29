@@ -1314,3 +1314,74 @@ fn kurenai_disc_guards_and_rice() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_guard_shots() {
+    use tenchu_kurenai::{input::Port, player::Control};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    for (id, action) in [
+        (16, 0x33),
+        (16, 0x34),
+        (20, 0x33),
+        (20, 0x34),
+        (37, 0x33),
+        (37, 0x34),
+    ] {
+        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, id, action);
+        p.tick(
+            &data,
+            &stage,
+            &Port::default(),
+            Control::default(),
+            &mut m,
+            &mut || 0,
+        )
+        .unwrap();
+        let mut shots = vec![];
+        for tick in 0..500 {
+            let before = roster.get(1).unwrap().unit.item.held;
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            let mut draws = 0;
+            m.tick_items_with_roster(&stage, &data, &mut p, Some(&mut roster), &mut || {
+                draws += 1;
+                0
+            });
+            let a = &roster.get(1).unwrap().unit;
+            if let Some(projectile) = before
+                && a.item.held.is_none()
+            {
+                let item = m.items.item(projectile).unwrap();
+                shots.push((tick, draws, item.code, item.body.velocity));
+            }
+            if a.actor.action != action {
+                break;
+            }
+        }
+        let c = &roster.get(1).unwrap().unit.actor;
+        assert_eq!(c.action, 1);
+        let expected: &[i32] = match (id, action) {
+            (16, 0x33) | (20, 0x34) => &[64, 108, 152],
+            (37, 0x33) => &[58, 118],
+            (37, _) => &[58],
+            _ => &[86],
+        };
+        assert!(
+            shots.iter().map(|s| s.0).eq(expected.iter().copied()),
+            "{id} {action:x} {shots:?}"
+        );
+        for (_, draws, code, v) in shots {
+            assert_eq!(
+                (draws, code),
+                if id == 37 { (0, 0x2770) } else { (2, 0x2765) }
+            );
+            assert!(v.y > 3. && v.z < -19.);
+            assert!(v.x.atan2(-v.z).abs() <= std::f32::consts::PI / 90. + 0.00001);
+        }
+    }
+}

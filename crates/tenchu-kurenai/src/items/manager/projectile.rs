@@ -59,6 +59,7 @@ impl Item {
                 if matches!(
                     self.code,
                     0x2713
+                        | 0x2770
                         | 0x2717
                         | 0x271b
                         | 0x272f
@@ -88,6 +89,31 @@ impl Item {
         }
     }
 
+    pub(super) fn enemy_direction(&self, ctx: &Update) -> Option<(usize, Vec3)> {
+        let c = &ctx.owner.actor;
+        if c.control_type == 0 {
+            return None;
+        }
+        let target = c.target?;
+        let pose = ctx.combat.poses.get(&target)?;
+        let d = self.body.position - pose.bones[20].w_axis.truncate();
+        let facing = c.rotation.y;
+        let yaw = wrap(d.x.atan2(d.z) - facing).clamp(-PI / 90., PI / 90.);
+        let horizontal = (d.x * d.x + d.z * d.z).sqrt();
+        let pitch = wrap((-d.y).atan2(horizontal)).clamp(-PI / 3., PI / 3.);
+        // The retail matrix applies the two yaw rotations separately.
+        let x = -yaw.sin() * pitch.cos();
+        let z = -yaw.cos() * pitch.cos();
+        Some((
+            target,
+            Vec3::new(
+                facing.cos() * x + facing.sin() * z,
+                pitch.sin(),
+                -facing.sin() * x + facing.cos() * z,
+            ),
+        ))
+    }
+
     fn projectile_start(&mut self, ctx: &mut Update) {
         let c = &ctx.owner.actor;
         let star = self.code == 0x2713;
@@ -102,6 +128,7 @@ impl Item {
         o.collision_flags |= 4;
         (o.strike.flags, o.strike.damage) = match self.code {
             0x2717 => (0x406000f, 1.),
+            0x2770 => (0x406000f, 10.),
             0x2713 if c.category == 3 => (0x402000c, 12.),
             _ => (0x402000c, 10.),
         };
@@ -113,6 +140,8 @@ impl Item {
             let dir = if star {
                 let (s, c) = sin_cos(ctx.owner.model.angles.y);
                 normalized(Vec3::new(-s * 8., 1., -c * 8.))
+            } else if let Some((_, dir)) = self.enemy_direction(ctx) {
+                normalized(dir)
             } else {
                 normalized(super::flight::direction(c.rotation.y))
             };
@@ -122,8 +151,8 @@ impl Item {
         let speed = if c.status & 0x40 != 0 { 36. } else { 24. };
         self.body.velocity = self.body.normal * speed;
         let steps = (target.y - p.y) / self.body.velocity.y;
-        // The samurai variant preserves NaN from a level shot.
-        self.travel = if self.code == 0x276b && steps.is_nan() {
+        // The enemy variants preserve NaN from a level shot.
+        self.travel = if matches!(self.code, 0x276b | 0x2770) && steps.is_nan() {
             steps
         } else {
             steps.min(75.)
@@ -259,7 +288,7 @@ impl Item {
         } else {
             self.state = if hit == 2 {
                 State::Water
-            } else if self.code == 0x276b && self.state == State::Release {
+            } else if matches!(self.code, 0x276b | 0x2770) && self.state == State::Release {
                 State::Stay
             } else {
                 State::Bound

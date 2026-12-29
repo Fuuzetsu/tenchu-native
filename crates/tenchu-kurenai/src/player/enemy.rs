@@ -1,6 +1,7 @@
 mod battle;
 mod grab;
 mod idle;
+mod ranged;
 mod strikes;
 use super::{Actor, Control, Resources};
 use crate::{
@@ -169,6 +170,9 @@ impl Enemy {
             0x37 if matches!(a.actor.definition, 8 | 22..=27) => a.jump(data, m, timer)?,
             0x39 if matches!(a.actor.definition, 11 | 13 | 14) => a.jump(data, m, timer)?,
             0x38 if matches!(a.actor.definition, 23 | 26) => a.roll(data, stage, control)?,
+            0x33 | 0x34 if matches!(a.actor.definition, 16 | 20 | 37) => {
+                self.ranged(roster, data, player, m, timer)?
+            }
             0x33..=0x41 => self.strike_action(roster, data, stage, player, m, timer)?,
             0x61 => a.use_item(data, stage, control, m, timer)?,
             0x59 => a.win_pose(data, m, timer)?,

@@ -84,7 +84,7 @@ impl Item {
                 self.visible = true;
                 return;
             }
-            if self.code == 0x2719 {
+            if matches!(self.code, 0x2719 | 0x2770) {
                 self.body.position = Vec3::ZERO;
                 self.angles = Vec3::ZERO;
             }

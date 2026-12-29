@@ -3,6 +3,7 @@ use crate::{projection::Projection, world::World};
 use glam::{Vec3, Vec4};
 
 mod animation;
+pub(super) use animation::attached_visible;
 mod arrow;
 mod burning;
 mod explosion;

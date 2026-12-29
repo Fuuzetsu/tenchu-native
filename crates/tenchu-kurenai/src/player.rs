@@ -913,6 +913,9 @@ impl Player {
         mission.combat.poses.insert(
             self.actor.id,
             crate::combat::Pose {
+                status: self.actor.status,
+                guard_mode: self.actor.guard.mode,
+                poisoned: self.actor.poison_flags & 3 != 0,
                 weapon_flags: self.weapons.flags,
                 height: self.actor.height,
                 body_bottom: data.character(&self.actor).bottom,

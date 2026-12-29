@@ -40,6 +40,17 @@ fn unlimited(kind: u16) -> bool {
     matches!(kind,5|10|11|34|35|61..=63|66..=81|95|102|130|166..=168|170..=173|192|197|245|253|259|260|263..=265|267|268|273|297..=301|303..=314|348|349)
 }
 
+pub(in crate::particles) fn attached_visible(
+    view: crate::projection::Projection,
+    p: &Particle,
+    origin: Vec3,
+    recipe: &Recipe,
+) -> bool {
+    view.project(p.position + origin)
+        .and_then(|point| Draw::billboard(view, point, p, recipe))
+        .is_some()
+}
+
 impl Draw<'_> {
     pub(super) fn normal(&self) -> Vec3 {
         // The W row of viewProjection is the normalized view direction.
@@ -74,7 +85,7 @@ impl Draw<'_> {
         };
         for (i, p) in samples.iter().enumerate() {
             if p.delay != 0
-                || p.life == 0
+                || p.life == 0 && !recipe.repeat
                 || !unlimited(kind) && !self.view.particle_range(p.position)
             {
                 continue;
@@ -129,7 +140,7 @@ impl Draw<'_> {
                     position
                 };
                 let center = self.project(position)?;
-                return self.billboard(center, p, r);
+                return Self::billboard(self.view, center, p, r);
             }
             4 => [
                 position - x - z,
@@ -202,8 +213,13 @@ impl Draw<'_> {
         Some(quad(self.corners(points)?, uv, extent, p.color))
     }
 
-    fn billboard(&self, projected: Vec4, p: &Particle, r: &Recipe) -> Option<Primitive> {
-        let scale = projected.w * self.view.focal_length;
+    fn billboard(
+        view: crate::projection::Projection,
+        projected: Vec4,
+        p: &Particle,
+        r: &Recipe,
+    ) -> Option<Primitive> {
+        let scale = projected.w * view.focal_length;
         let mode = r.primitive;
         let mut center = projected.with_w(1.);
         let size = p.size;
@@ -214,8 +230,8 @@ impl Draw<'_> {
             if x > 512. || y > if mode == 1 { 512. } else { 480. } {
                 return None;
             }
-            let mut a = Vec4::new(x, fixed(scale * s * size.y * self.view.scale_y), 0., 0.);
-            let b = Vec4::new(y, -fixed(scale * c * size.y * self.view.scale_y), 0., 0.);
+            let mut a = Vec4::new(x, fixed(scale * s * size.y * view.scale_y), 0., 0.);
+            let b = Vec4::new(y, -fixed(scale * c * size.y * view.scale_y), 0., 0.);
             if mode == 1 {
                 let third = center + a;
                 a.x = fixed(a.x * 0.5);
@@ -236,13 +252,10 @@ impl Draw<'_> {
                     40.
                 };
                 center.z += (depth * scale * 16.).trunc();
-                (
-                    fixed(size.x * scale),
-                    fixed(size.y * scale * self.view.scale_y),
-                )
+                (fixed(size.x * scale), fixed(size.y * scale * view.scale_y))
             } else {
-                let x = fixed(size.x * projected.w * self.view.focal_length);
-                let y = fixed(size.y * projected.w * self.view.focal_length * self.view.scale_y);
+                let x = fixed(size.x * projected.w * view.focal_length);
+                let y = fixed(size.y * projected.w * view.focal_length * view.scale_y);
                 (x, if mode == 5 { 2. * y } else { y })
             };
             if width > 512. || height > 480. {

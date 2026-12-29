@@ -10,6 +10,7 @@ mod explosion;
 mod fireworks;
 mod hit;
 pub mod render;
+mod status;
 use crate::{
     Stage,
     combat::{Combat, Hit, Opponent},
@@ -106,6 +107,7 @@ struct Step<'a> {
     stage: &'a Stage,
     blood_pool: u8,
     practice_reset: bool,
+    cutscene: bool,
     items: &'a crate::items::Manager,
     recipes: &'a [Recipe],
     ground: Ground<'a>,
@@ -279,6 +281,10 @@ impl Animation {
 
     fn initialize(&mut self, p: &mut Particle, ctx: &mut Step, index: usize) {
         p.setup(ctx, self.kind, self.position, self.rotation, false);
+        if status::pulse(self.kind) {
+            p.position = self.status_position();
+            p.previous = p.position;
+        }
         self.prepare_hit(ctx, index, p);
         if matches!(self.kind, 2 | 7 | 8 | 13 | 14)
             && let Some(pose) = self.owner.and_then(|id| ctx.combat.poses.get(&id))
@@ -290,6 +296,10 @@ impl Animation {
     fn tick(&mut self, ctx: &mut Step) -> Option<Vec3> {
         self.frame.samples.clear();
         let recipe = &ctx.recipes[usize::from(self.kind)];
+        if matches!(self.phase, Phase::Set | Phase::Play) && self.status_ended(ctx.combat) {
+            self.phase = Phase::Reset;
+            return None;
+        }
         if matches!(self.phase, Phase::Init | Phase::Play)
             && (self.item_finished(ctx)
                 || ctx
@@ -324,6 +334,7 @@ impl Animation {
                 }
                 self.frames = recipe.duration[1];
                 self.delay = match self.kind {
+                    kind if status::pulse(kind) => self.argument * 2,
                     151 | 159 => 10,
                     154 | 162 => (self.argument + 1) * 6,
                     285 | 286 => 16,
@@ -455,13 +466,16 @@ impl Animation {
         let mut impact = None;
         for index in 0..self.particles.len() {
             let p = &mut self.particles[index];
-            if p.life == 0 {
+            if p.life == 0 && !recipe.repeat {
                 continue;
             }
-            let active = matches!(self.kind, 95 | 100 | 101 | 103)
+            let active = ctx.cutscene && (status::attached(self.kind) || self.kind == 85)
+                || matches!(self.kind, 95 | 100 | 101 | 103)
                 || self.kind == 170 && index == 0
                 || p.delay == 0
-                    && if !matches!(recipe.primitive, 2 | 3 | 5 | 6 | 29 | 30) {
+                    && if status::attached(self.kind) {
+                        render::attached_visible(ctx.projection, p, self.position, recipe)
+                    } else if !matches!(recipe.primitive, 2 | 3 | 5 | 6 | 29 | 30) {
                         ctx.projection.particle_range(p.position)
                     } else {
                         ctx.projection.billboard(
@@ -593,7 +607,7 @@ impl Animation {
                 continue;
             }
             particle.life -= 1;
-            if particle.life == 0 && recipe.repeat {
+            if particle.life <= 0 && recipe.repeat {
                 particle.setup(ctx, self.kind, self.position, self.rotation, false);
             }
         }
@@ -617,6 +631,7 @@ impl Mission {
             stage,
             blood_pool: effects.blood.pool,
             practice_reset: effects.blood.practice_reset,
+            cutscene: self.game.cutscene_status & 1 != 0,
             items: &self.items,
             recipes: &data.effects,
             ground: Ground::new(stage),

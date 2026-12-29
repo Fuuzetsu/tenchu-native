@@ -37,6 +37,7 @@ pub(super) fn random_phase(kind: u16) -> bool {
     matches!(
         kind,
         59 | 84
+            | 85
             | 189
             | 190
             | 193
@@ -78,6 +79,11 @@ impl Particle {
         let r = &ctx.recipes[usize::from(kind)];
         self.sample(kind, r, restart, ctx.random, ctx.timer);
         let (position, velocity, acceleration) = (self.position, self.velocity, self.acceleration);
+        if super::status::attached(kind) {
+            self.position = transform(rotation, position.extend(1.)).truncate();
+            self.previous = self.position;
+            return;
+        }
         self.position = transform(rotation, position.extend(1.)).truncate() + origin;
         self.velocity = transform(rotation, velocity.extend(1.)).truncate();
         self.acceleration = if matches!(kind, 93 | 94 | 96..=99 | 227 |229..=231 | 236 | 290 | 294)

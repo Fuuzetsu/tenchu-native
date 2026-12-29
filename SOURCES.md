@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai status effects (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/particle/{create_hit,create_hit_task,
+task_data,task_set,task_update,task_render}.c and animation_{delay,
+position,end,special}.c define seven delayed pulse pairs, plus five
+bone pairs for the three power-up combinations and Hitoha. The position
+offset rotates by bone zero while its origin follows the selected bone.
+src/character/{options,poison}.c supply the end predicates. Poison smoke
+restarts on bone eleven. A repeating recipe with a sampled life of zero
+still draws once before register three decrements and reinitializes.
+
 ## Kurenai map, objectives and search (2026-12-30)
 
 Ported the priority 25000 task in tenchu-kurenai-decomp 8ba3a03

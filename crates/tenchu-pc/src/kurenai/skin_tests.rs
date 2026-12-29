@@ -1621,3 +1621,190 @@ fn kurenai_disc_firework_trails() {
             .any(|task| matches!(task, Task::Firework(_)))
     );
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_status_auras() {
+    use tenchu_kurenai::{
+        input::{Pad, Port, TRIANGLE},
+        items::Rack,
+        mission::{HitEvent, Mission},
+        particles::{
+            Task,
+            render::{self, Primitive, Texture},
+        },
+        player::{Control, View},
+        projection::Projection,
+        world::World,
+    };
+    let assets = assets();
+    for (code, kind, pulse, body) in [
+        (0x2712, 90, 32, 34),
+        (0x2744, 92, 257, 259),
+        (0x2712, 94, 261, 263),
+    ] {
+        let mut w = World::load(
+            &assets,
+            Hero::Ayame,
+            0,
+            Mission::new(0, 1),
+            0,
+            &Rack::from_save([-1; 100]),
+        )
+        .unwrap();
+        w.story = None;
+        w.mission.game.cutscene_status = 0;
+        w.mission.game.cutscene_mode = 0;
+        w.mission.game.hidden = false;
+        let mut port = Port::default();
+        for _ in 0..8 {
+            w.tick(&port, Control::default(), &mut || 0).unwrap();
+        }
+        w.mission.game.flags = 0;
+        if kind == 94 {
+            w.player.actor.status |= 2;
+            w.player.actor.life = 1.;
+        }
+        w.player.actor.inventory.add(code, 1);
+        let pos = w.player.actor.position;
+        let view = View {
+            eye: pos + Vec3::new(-400., -240., 0.),
+            target: pos - Vec3::Y * 80.,
+            ..Default::default()
+        };
+        let mut start = None;
+        let mut pulses = Vec::new();
+        let mut shown = 0;
+        for tick in 0..145 {
+            port.update(Pad {
+                buttons: if tick == 0 { TRIANGLE } else { 0 },
+                ..Default::default()
+            });
+            w.tick(
+                &port,
+                Control {
+                    view,
+                    ..Default::default()
+                },
+                &mut || 0,
+            )
+            .unwrap();
+            let m = &w.mission;
+            if m.hit_events
+                .iter()
+                .any(|event| matches!(event,HitEvent::Effect{kind:k,..} if *k==kind))
+            {
+                start = Some(tick);
+                assert_eq!(m.particles.tasks.iter().filter(|t| matches!(t,Task::Animation(a) if (pulse..=pulse+3).contains(&a.kind))).count(),24);
+            }
+            let Some(t) = start else {
+                continue;
+            };
+            if tick == t {
+                continue;
+            }
+            let mut anchors = Vec::new();
+            for task in &m.particles.tasks {
+                if let Task::Animation(a) = task {
+                    if a.kind == body {
+                        anchors.push(a.position);
+                        assert!(a.particles.iter().all(|p| p.position.length() < 100.));
+                    }
+                    if a.kind == pulse && tick == t + 1 {
+                        pulses.push(a.particles[0].position.y - a.position.y);
+                    }
+                }
+            }
+            let bones = &m.combat.poses[&w.player.actor.id].bones;
+            assert_eq!(
+                anchors,
+                [10, 14, 15, 18, 19].map(|index| bones[index].w_axis.truncate())
+            );
+            if tick == t + 2 {
+                render::draw(&w, Projection::player(view, 450.), pos, |page, _, prim| {
+                    if let (Texture::Page(5), Primitive::Quad(_)) = (page, prim) {
+                        shown += 1;
+                    }
+                });
+            }
+        }
+        assert_eq!(pulses, [-23., -46., -69., -92., -115., -138., -161.]);
+        assert_eq!(shown, 40);
+        w.player.actor.status = 0;
+        for _ in 0..2 {
+            w.tick(&port, Control::default(), &mut || 0).unwrap();
+        }
+        assert!(
+            !w.mission
+                .particles
+                .tasks
+                .iter()
+                .any(|task| matches!(task,Task::Animation(a) if (body..=body+1).contains(&a.kind)))
+        );
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_poison_smoke() {
+    use tenchu_kurenai::{
+        input::{Pad, Port, TRIANGLE},
+        items::Rack,
+        mission::Mission,
+        particles::Task,
+        player::Control,
+        world::World,
+    };
+    let mut w = World::load(
+        &assets(),
+        Hero::Rin,
+        0,
+        Mission::new(0, 1),
+        0,
+        &Rack::from_save([-1; 100]),
+    )
+    .unwrap();
+    w.story = None;
+    w.mission.game.cutscene_status = 0;
+    w.mission.game.cutscene_mode = 0;
+    w.mission.game.hidden = false;
+    let mut port = Port::default();
+    for _ in 0..8 {
+        w.tick(&port, Control::default(), &mut || 0).unwrap();
+    }
+    w.mission.game.flags = 0;
+    w.player.actor.inventory.add(0x2761, 1);
+    for tick in 0..92 {
+        port.update(Pad {
+            buttons: if tick == 0 { TRIANGLE } else { 0 },
+            ..Default::default()
+        });
+        if tick == 90 {
+            w.mission.end_poison(&mut w.player.actor);
+        }
+        w.tick(&port, Control::default(), &mut || 0).unwrap();
+        let smoke = w
+            .mission
+            .particles
+            .tasks
+            .iter()
+            .find_map(|task| match task {
+                Task::Animation(a) if a.kind == 85 => Some(a),
+                _ => None,
+            });
+        if tick == 91 {
+            assert!(smoke.is_none());
+        }
+        if (1..90).contains(&tick) {
+            let a = smoke.unwrap();
+            assert_eq!(
+                a.position,
+                w.mission.combat.poses[&w.player.actor.id].bones[11]
+                    .w_axis
+                    .truncate()
+            );
+            assert_eq!(a.particles.len(), 4);
+            assert!(a.particles.iter().all(|p| p.life > 0));
+        }
+    }
+}

@@ -16,6 +16,8 @@ impl Effects {
             67 => (Some(actor), &[60]),
             71 => (Some(actor), &[282, 283]),
             72 => (Some(actor), &[338, 339]),
+            96 => (Some(actor), &[85]),
+            89..=95 | 97 | 102 => return self.status(kind, actor, position, angles),
             109 => (None, &[84]),
             110 => (Some(actor), &[148]),
             111 => (Some(actor), &[149]),

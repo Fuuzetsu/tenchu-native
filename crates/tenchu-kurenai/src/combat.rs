@@ -13,6 +13,9 @@ pub mod weapon;
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Pose {
+    pub status: u16,
+    pub guard_mode: u16,
+    pub poisoned: bool,
     pub weapon_flags: u16,
     pub height: f32,
     pub body_bottom: f32,

@@ -29,7 +29,7 @@ pub struct Playback {
     pub(super) sample: usize,
     pub(super) roll_frames: u32,
     pub(super) roll_step: f32,
-    stage_silenced: bool,
+    pub(super) stage_silenced: bool,
 }
 
 impl Playback {
@@ -135,9 +135,16 @@ impl Director {
                 }
                 self.playback.roll = 0.;
                 m.game.hidden = true;
-                if !m.game.music_busy && m.game.stage_read_status == 1 {
-                    self.phase = Phase::Resume;
+                if !m.game.music_busy {
+                    self.phase = if m.game.stage_read_status == 1 {
+                        Phase::Resume
+                    } else {
+                        Phase::WaitStage
+                    };
                 }
+            }
+            Phase::WaitStage if m.game.stage_read_status == 1 => {
+                self.phase = Phase::Resume;
             }
             Phase::Resume if self.next_flags & 2 != 0 => {
                 let next = scene.definition.next as usize;

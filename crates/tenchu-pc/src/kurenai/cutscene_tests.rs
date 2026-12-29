@@ -248,6 +248,15 @@ fn kurenai_disc_cutscene_release_stops_voices_once_while_waiting_for_music() {
             );
         }
         m.game.music_busy = false;
+        if phase == Phase::ReadStage {
+            m.game.stage_read_status = 4;
+            d.tick_playback(&mut m, Hero::Ayame, &Port::default())
+                .unwrap();
+            assert_eq!(d.phase, Phase::WaitStage);
+            // Once case 2 passed, case 3 tests only the stage read.
+            m.game.music_busy = true;
+            m.game.stage_read_status = 1;
+        }
         d.tick_playback(&mut m, Hero::Ayame, &Port::default())
             .unwrap();
         assert_eq!(d.phase, next);

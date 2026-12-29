@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai cutscene and background read interlock (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/cutscene/{resources,
+read_sound,read_stage_sound}.c and src/stage/background_stream.c
+control two independent read flags. The cutscene sets its flag in
+case 0 of the read task. Scheduling a task at the end of a fade
+leaves time for BackMdlCtrlProc case 3 to start an already queued
+prefetch. When the archive is resident, CutReadBinTask also clears
+the flag within its invocation. Preserve the flag on a direct chain
+and the separate music and stage waits on release. A SLPS-25384 test
+queues STG00 event 1 for both entry modes and verifies that neither
+reader remains blocked.
+
 ## Kurenai scene music timing and museum voice banks (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/system/frame.c calls

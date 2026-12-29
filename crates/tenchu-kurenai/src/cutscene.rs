@@ -42,6 +42,7 @@ pub enum Phase {
     ReadTitle,
     PrepareMusic,
     WaitMusic,
+    WaitStage,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]

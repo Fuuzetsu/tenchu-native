@@ -27,15 +27,16 @@ impl Story {
     }
 
     pub fn reading(&self) -> bool {
-        matches!(
-            self.director.phase,
-            Phase::ReadScene
-                | Phase::ReadSound
-                | Phase::ReadVoice
-                | Phase::ReadTitle
-                | Phase::ReadStage
-                | Phase::Resume
-        )
+        // The phase names the next callback. The read bit changes only
+        // when that callback executes. CutReadBinTask finishes in one
+        // invocation with resident archives.
+        let d = &self.director;
+        match d.phase {
+            Phase::ReadScene => d.next_flags & 2 != 0,
+            Phase::ReadStage => d.playback.stage_silenced,
+            Phase::ReadVoice | Phase::ReadTitle | Phase::WaitStage | Phase::Resume => true,
+            _ => false,
+        }
     }
 
     pub fn projection(&self) -> Option<Projection> {

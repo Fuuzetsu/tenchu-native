@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fixed a Kurenai loading stall when a story fade ended during a
+  background scenery read.
+
 - Kurenai co-op now fills missing rooms when the players separate.
   Story scenes wait for music changes, and the linked scenes in
   Playhouse entry 13 keep their correct voice bank.

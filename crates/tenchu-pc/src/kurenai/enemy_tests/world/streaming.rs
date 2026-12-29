@@ -51,6 +51,39 @@ fn kurenai_disc_warp_direction_and_timing() {
 }
 
 #[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_cutscene_fade_finishes_during_dynamic_prefetch() {
+    use tenchu_kurenai::cutscene::Phase;
+
+    for mode in [1, 2] {
+        let mut w = super::story(0);
+        let m = &mut w.mission;
+        let s = w.story.as_mut().unwrap();
+        m.game.cutscene_mode = mode;
+        m.game.fade.remaining = -1;
+        s.director.phase = Phase::Fade;
+        // STG00 event 1 queues a prefetch of the resident bank-2 block.
+        let start = w.player.actor.position;
+        w.player.actor.position = Vec3::new(3150., -500., -11050.);
+        w.streaming
+            .tick(&w.stage, &w.data, &mut w.player, m, s.reading())
+            .unwrap();
+        w.player.actor.position = start;
+        assert_eq!(w.streaming.event, 1);
+        for field in 0..4 {
+            s.director
+                .tick_start(m, &mut w.roster, &w.stage, &w.player, false)
+                .unwrap();
+            w.streaming
+                .tick(&w.stage, &w.data, &mut w.player, m, s.reading())
+                .unwrap();
+            assert_eq!(m.game.stage_read_status, if field == 0 { 2 } else { 1 });
+        }
+        assert_eq!(s.director.phase, Phase::Initialize);
+    }
+}
+
+#[test]
 #[ignore = "requires TENCHU_KURENAI_DISC"]
 fn kurenai_disc_cutscene_room_changes() {
     for (ep, mask, duration) in [(7, 128, 6), (8, 128, 6), (16, 8, 5), (17, 8, 5)] {

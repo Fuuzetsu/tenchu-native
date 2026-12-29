@@ -14,7 +14,7 @@ use tenchu_assets::{
 };
 
 pub(super) struct Loader {
-    id: usize,
+    slot: super::FreeSlot,
     map: ItemMap,
     index: usize,
     rack: Rack,
@@ -55,9 +55,9 @@ impl Manager {
         {
             return Err("Invalid Kurenai placement record".into());
         }
-        let id = self.free.pop().ok_or("Kurenai item pool full")?;
+        let slot = self.free.pop().ok_or("Kurenai item pool full")?;
         self.loader = Some(Loader {
-            id,
+            slot,
             map,
             index: 0,
             rack: rack.clone(),
@@ -80,7 +80,7 @@ impl Manager {
             return;
         };
         let Some(&row) = loader.map.records.get(loader.index) else {
-            self.free.push(loader.id);
+            self.free.push(loader.slot);
             self.loader = None;
             return;
         };

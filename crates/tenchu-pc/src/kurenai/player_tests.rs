@@ -954,3 +954,6 @@ mod weapons;
 
 #[path = "arrow_tests.rs"]
 mod arrows;
+
+#[path = "tether_tests.rs"]
+mod tether;

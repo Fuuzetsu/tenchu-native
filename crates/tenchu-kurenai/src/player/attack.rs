@@ -156,6 +156,7 @@ impl Player {
                     let v = target.stage_position - self.actor.stage_position;
                     if crate::math::between(v.x, v.z, self.actor.rotation.y).abs() <= FRAC_PI_2 {
                         attack.item_aim = Some(crate::math::between(v.x, v.z, 0.0));
+                        return self.select_item(0x273a);
                     } else {
                         *slot = None;
                     }

@@ -16,7 +16,7 @@ pub(super) struct Blade {
     turn_step: f32,
     turn: f32,
     acceleration: f32,
-    start: Vec3,
+    pub(super) start: Vec3,
     check: bool,
 }
 

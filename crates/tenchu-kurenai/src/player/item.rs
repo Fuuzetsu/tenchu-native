@@ -5,6 +5,7 @@ mod place;
 mod pull;
 mod scatter;
 mod sight;
+mod tether;
 mod throw;
 mod weapons;
 use super::{Control, Player, Resources};
@@ -58,7 +59,7 @@ impl Player {
         Ok(self.select_item(code))
     }
 
-    fn select_item(&mut self, code: i16) -> bool {
+    pub(super) fn select_item(&mut self, code: i16) -> bool {
         let c = &mut self.actor;
         match code {
             0x2710..=0x2716
@@ -157,6 +158,8 @@ impl Player {
         }
         match self.item.code {
             0x2761..=0x2763 | 0x2766 | 0x2767 => self.switch_weapon(data, m),
+            0x273a => self.iron_spikes(data, m),
+            0x2748 => self.rope_snare(data, stage, control.view, m),
             0x2749 => self.bamboo_gun(data, control.view, m),
             0x2714 => self.caltrops(data, m),
             0x2730 | 0x2731 | 0x2738 => self.magic(data, m, timer),

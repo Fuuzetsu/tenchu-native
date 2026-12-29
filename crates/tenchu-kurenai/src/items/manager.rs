@@ -2,6 +2,7 @@
 //! task runs. Even the callbacks named "draw" can change collision state.
 mod hook;
 mod incense;
+mod tether;
 pub use hook::{Anchor, Rope};
 mod arrow;
 mod attachment;
@@ -19,7 +20,7 @@ mod projectile;
 mod spread;
 mod sticky;
 mod support;
-pub(crate) use projectile::sight_target;
+pub(crate) use projectile::{sight_hit, sight_target};
 mod pickup;
 mod placement;
 use super::physics::{Body, DEEP_WATER, GROUND};
@@ -37,6 +38,14 @@ use tenchu_assets::Result;
 const FIRST_ITEM: usize = 0x1000000;
 const CAPACITY: usize = 128;
 
+// GetItemTask leaves the vector at offset 0x570 intact. A tether returning
+// on its first hit reads the saved height before storing a launch point.
+#[derive(Clone, Copy)]
+struct FreeSlot {
+    id: usize,
+    work: Vec3,
+}
+
 pub struct Manager {
     pub swarms: Vec<Swarm>,
     hive_active: bool,
@@ -47,7 +56,7 @@ pub struct Manager {
     clear_arrow: bool,
     rice: lures::Rice,
     incense: [Option<usize>; 8],
-    free: Vec<usize>,
+    free: Vec<FreeSlot>,
     loader: Option<placement::Loader>,
     pub colored_rice: u8,
     pub phase: u8,
@@ -74,7 +83,13 @@ impl Default for Manager {
             rice: Default::default(),
             incense: [None; 8],
             loader: None,
-            free: (FIRST_ITEM..FIRST_ITEM + CAPACITY).rev().collect(),
+            free: (FIRST_ITEM..FIRST_ITEM + CAPACITY)
+                .rev()
+                .map(|id| FreeSlot {
+                    id,
+                    work: Vec3::ZERO,
+                })
+                .collect(),
             colored_rice: 0,
             phase: 0,
             hit_phase: 0,
@@ -103,6 +118,7 @@ enum State {
     HookFlight,
     HookWait,
     HookPull,
+    RopeReturn,
     Release,
     Falling,
     StickyFall,
@@ -228,12 +244,13 @@ impl Manager {
         {
             old.body.flags |= 8;
         }
-        let id = self.free.pop().ok_or("Kurenai item pool full")?;
+        let FreeSlot { id, work } = self.free.pop().ok_or("Kurenai item pool full")?;
         self.items.push(Item {
             id,
             owner,
             code,
             body: Body {
+                normal: work,
                 radius: 10.0,
                 ..Default::default()
             },
@@ -287,6 +304,19 @@ impl Update<'_> {
 }
 
 impl Item {
+    fn free_slot(&self) -> FreeSlot {
+        let work = if let Some(rope) = &self.rope {
+            rope.target
+        } else if self.code == 0x2747 {
+            self.direction
+        } else if self.code == 0x2742 && self.parent.is_some() {
+            self.blade.start
+        } else {
+            self.body.normal
+        };
+        FreeSlot { id: self.id, work }
+    }
+
     fn hit_phase(&self, ctx: &mut Update) -> bool {
         *ctx.phase = ctx.phase.wrapping_add(1);
         if *ctx.phase & 3 == 0 {
@@ -351,6 +381,8 @@ impl Item {
         let owner = &ctx.owner.actor;
         let stage = ctx.stage;
         match self.state {
+            State::Release if matches!(self.code, 0x273a | 0x2748) => self.tether(ctx),
+            State::RopeReturn => self.tether_return(ctx),
             State::Held if self.code == 0x2710 => self.hook(ctx),
             State::HookFlight | State::HookWait | State::HookPull => self.hook(ctx),
             State::Held if matches!(self.code, 0x2718 | 0x271f | 0x2722 | 0x2736 | 0x2745) => {
@@ -601,7 +633,7 @@ impl Mission {
                     )
                 };
                 if done {
-                    manager.free.push(manager.items.remove(i).id);
+                    manager.free.push(manager.items.remove(i).free_slot());
                 } else {
                     i += 1;
                 }
@@ -649,7 +681,7 @@ impl Mission {
                     }
                 }
             } else if item.state == State::Kill {
-                manager.free.push(item.id);
+                manager.free.push(item.free_slot());
                 manager.items.remove(i);
                 continue;
             } else if item.body.flags & 0x18 != 0

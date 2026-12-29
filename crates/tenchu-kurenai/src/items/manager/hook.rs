@@ -84,6 +84,9 @@ impl Item {
         let Some(rope) = self.rope.as_ref().filter(|_| self.visible) else {
             return Vec::new();
         };
+        if matches!(self.code, 0x273a | 0x2748) {
+            return self.tether_points(rope);
+        }
         let mut point = rope.start;
         let mut points = Vec::new();
         if rope.taut {

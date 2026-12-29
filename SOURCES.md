@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai returning spikes and snare (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/player_turn_attack.c`,
+`item_use_iron_caltrops.c`, `item_use_rope_snare.c`, `rope_snare_hit.c`,
+`damage_item.c`, `src/item/target_limit.c`, `rope_projectile*.c`,
+`grappling_hook.c`, `task_pool.c`, `held.c`, `include/game_item.h` and
+`include/rope_projectile.h`. Shared outward curve, signed return timing
+and obstruction distance including the grid remainder. The return on a
+first-tick hit can read a prior slot's target height. Preserve the work
+vector across reuse for the implemented rope, sweep and direction writes.
+The initial vector defaults to zero since the task allocation does not clear it.
+Fixtures stop at paired attack dispatch. Pause-only rope drawing is pending.
+
 ## Kurenai cannon and bamboo gun (2026-12-29)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/item_use_cannon.c`,

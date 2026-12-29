@@ -9,7 +9,12 @@ use crate::{
 };
 use std::f32::consts::{FRAC_PI_4, FRAC_PI_6, PI, TAU};
 
-pub(crate) fn sight_target(stage: &Stage, view: View, mut distance: f32) -> Vec3 {
+pub(crate) fn sight_target(stage: &Stage, view: View, distance: f32) -> Vec3 {
+    sight_hit(stage, view, distance).0
+}
+
+pub(crate) fn sight_hit(stage: &Stage, view: View, mut distance: f32) -> (Vec3, Option<f32>) {
+    let mut obstruction = None;
     let ground = Ground::new(stage);
     let step = normalized(view.target - view.eye) * ground.grid_size();
     let mut displacement = Vec3::ZERO;
@@ -18,6 +23,7 @@ pub(crate) fn sight_target(stage: &Stage, view: View, mut distance: f32) -> Vec3
         let p = view.target + displacement;
         distance -= ground.grid_size();
         if ground.height(p).y <= p.y {
+            obstruction = Some(distance);
             break;
         }
     }
@@ -28,7 +34,9 @@ pub(crate) fn sight_target(stage: &Stage, view: View, mut distance: f32) -> Vec3
     };
     q.search(&stage.groups, view.target, displacement, Search::Line)
         .line
-        .map_or(view.target + displacement, |hit| hit.position)
+        .map_or((view.target + displacement, obstruction), |hit| {
+            (hit.position, Some(hit.distance))
+        })
 }
 
 pub(super) fn orientation(v: Vec3) -> Vec3 {
@@ -42,6 +50,10 @@ pub(super) fn orientation(v: Vec3) -> Vec3 {
 impl Item {
     pub(crate) fn respond(&mut self, response: ItemResponse) {
         match response {
+            ItemResponse::ReturnSpikes => {
+                self.state = State::RopeReturn;
+                self.step = 0;
+            }
             ItemResponse::Destroy => self.body.flags |= 8,
             ItemResponse::Reflect(owner) | ItemResponse::Deflect(owner)
                 if matches!(

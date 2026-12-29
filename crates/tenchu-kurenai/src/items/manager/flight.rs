@@ -68,6 +68,13 @@ impl Item {
                 self.visible = true;
                 return;
             }
+            if matches!(self.code, 0x273a | 0x2748) {
+                self.angles = Vec3::new(-PI / 10., FRAC_PI_2, 0.);
+                self.body.position = Vec3::Y * 5.;
+                self.visible = true;
+                self.step = if self.code == 0x2748 { 13 } else { 2 };
+                return;
+            }
             if matches!(self.code, 0x2746 | 0x2749) {
                 if self.code == 0x2749 {
                     self.angles.x = PI;
@@ -95,7 +102,10 @@ impl Item {
         } else if self.step != 12
             && (self.user_action != c.action || c.action_flags2 & 0x1000000 != 0)
         {
-            if self.step == 14 {
+            if self.step == 13 {
+                ctx.owner.actor.receive_item(self.code, 1, ctx.selection);
+                self.body.flags |= 8;
+            } else if self.step == 14 {
                 self.release(&ctx.owner.model);
             } else if matches!(self.step, 2 | 3) || self.step == 8 && self.body.flags & 0x10000 != 0
             {

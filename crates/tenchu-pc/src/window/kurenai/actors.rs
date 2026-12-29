@@ -1,3 +1,6 @@
+#[path = "hook.rs"]
+mod hook;
+
 use super::{geometry::Mesh, gpu::Gpu, materials::Materials};
 use glam::{Mat4, Vec3};
 use std::collections::{HashMap, hash_map::Entry};
@@ -39,6 +42,7 @@ pub(super) struct Actors {
     pub group4: usize,
     pub camouflage: Vec<std::ops::Range<usize>>,
     objects: HashMap<Key, Option<Part>>,
+    hook: Option<hook::Head>,
     characters: HashMap<u16, usize>,
     cloth: Vec<usize>,
 }
@@ -60,6 +64,7 @@ enum Packet<'a> {
 struct Drawing<'a, S> {
     queue: Vec<((u8, u16), Packet<'a>)>,
     margin: f32,
+    grapple: Option<Key>,
     actors: &'a mut Actors,
     gpu: &'a mut Gpu,
     assets: &'a Assets<S>,
@@ -156,26 +161,36 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
                     self.world.display.highlight,
                 )
             });
-            self.model_view
-                .draw_object(&part.skin, matrix, |mut mat, mut tri| {
-                    mat.blend |= tint[3] < 1.;
-                    if tint != [1.; 4] {
-                        for vertex in &mut tri {
-                            for (channel, factor) in vertex.color.iter_mut().zip(tint) {
-                                *channel *= factor;
-                            }
+            let emit = |mut mat: skin::Material, mut tri: [skin::Vertex; 3]| {
+                mat.blend |= tint[3] < 1.;
+                if tint != [1.; 4] {
+                    for vertex in &mut tri {
+                        for (channel, factor) in vertex.color.iter_mut().zip(tint) {
+                            *channel *= factor;
                         }
                     }
-                    let mut base = part.base;
-                    if let Some(image) = blade
-                        && mat.texture == Some(1)
-                    {
-                        base = image;
-                        mat.texture = Some(0);
-                    }
-                    self.mesh
-                        .model_triangle(&self.model_view, base, light, mat, tri)
-                });
+                }
+                let mut base = part.base;
+                if let Some(image) = blade
+                    && mat.texture == Some(1)
+                {
+                    base = image;
+                    mat.texture = Some(0);
+                }
+                self.mesh
+                    .model_triangle(&self.model_view, base, light, mat, tri)
+            };
+            if self.grapple == Some(key) {
+                let head = self
+                    .actors
+                    .hook
+                    .get_or_insert_with(|| hook::Head::new(&part.skin));
+                if !head.is_empty() {
+                    head.draw(matrix, emit);
+                    return;
+                }
+            }
+            self.model_view.draw_object(&part.skin, matrix, emit);
         }
     }
 
@@ -382,6 +397,10 @@ impl Actors {
         let mut drawing = Drawing {
             queue: Vec::new(),
             margin: options.aspect(world).margin(),
+            grapple: world.data.items.world[0]
+                .legacy
+                .filter(|_| options.grapple)
+                .map(|(slot, index)| Key::Item(slot, index)),
             actors: self,
             gpu,
             assets,

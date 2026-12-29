@@ -4,7 +4,10 @@ use std::f32::consts::FRAC_PI_2;
 use tenchu_assets::kurenai::Start;
 use tenchu_kurenai::input::TRIANGLE;
 
-pub(crate) fn grappling_world(assets: &Assets<impl ReadAt>) -> tenchu_kurenai::world::World {
+pub(crate) fn grappling_world(
+    assets: &Assets<impl ReadAt>,
+    ticks: u32,
+) -> tenchu_kurenai::world::World {
     use tenchu_kurenai::{items::Rack, world::World};
     let mut w = World::load(
         assets,
@@ -25,7 +28,7 @@ pub(crate) fn grappling_world(assets: &Assets<impl ReadAt>) -> tenchu_kurenai::w
     let pos = w.player.actor.position;
     control.view.target = pos - Vec3::Y * 120.;
     control.view.eye = control.view.target + Vec3::new(-200., 120., 0.);
-    for tick in 0..90 {
+    for tick in 0..ticks {
         port.update(Pad {
             buttons: if tick < 60 { TRIANGLE } else { 0 },
             ..Default::default()
@@ -54,7 +57,7 @@ pub(crate) fn grappling_world(assets: &Assets<impl ReadAt>) -> tenchu_kurenai::w
 fn kurenai_disc_hook_pause() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
-    let mut w = grappling_world(&assets);
+    let mut w = grappling_world(&assets, 90);
     let pos = w.player.actor.position;
     let hook = &w.mission.items.items[0];
     let rope = hook.rope_points();

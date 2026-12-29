@@ -754,7 +754,7 @@ fn kurenai_disc_braided_grapple() -> Result<()> {
     use tenchu_kurenai::player::View;
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
-    let mut w = crate::kurenai::player_tests::hook::grappling_world(&assets);
+    let mut w = crate::kurenai::player_tests::hook::grappling_world(&assets, 90);
     w.story = None;
     w.mission.game.hidden = false;
     let rope = w.mission.items.items[0].rope_points();
@@ -784,5 +784,43 @@ fn kurenai_disc_braided_grapple() -> Result<()> {
         assert!(original == draw(&mut g, &assets, &w, &target, "")?);
         assert_eq!(w.mission.items.items[0].rope_points(), rope);
     }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and graphics adapter"]
+fn kurenai_disc_grapple_head() -> Result<()> {
+    use glam::Vec3;
+    use tenchu_kurenai::player::View;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut w = crate::kurenai::player_tests::hook::grappling_world(&assets, 60);
+    w.story = None;
+    w.mission.game.hidden = false;
+    let p = w.player.actor.position;
+    let head = w.item_models(p, p).find(|m| m.mounted).unwrap();
+    assert!(w.mission.items.items[0].rope_points().is_empty());
+    let center = head.matrix.w_axis.truncate();
+    let mut g = graphics()?;
+    g.options.hud = false;
+    g.options.focal = 450.;
+    g.options.camera = Some(View {
+        eye: center + Vec3::new(16., -18., 40.),
+        target: center,
+        ..Default::default()
+    });
+    let target = g.gpu.capture_target([768, 576]);
+    let original = draw(&mut g, &assets, &w, &target, "hook-original")?;
+    g.options.grapple = true;
+    let smooth = draw(&mut g, &assets, &w, &target, "hook-modern")?;
+    let pixels = original
+        .chunks_exact(4)
+        .zip(smooth.chunks_exact(4))
+        .filter(|(a, b)| a != b)
+        .count();
+    assert!(pixels > 150, "curved hook changed {pixels} pixels");
+    g.options.grapple = false;
+    assert!(original == draw(&mut g, &assets, &w, &target, "")?);
+    assert_eq!(w.item_models(p, p).find(|m| m.mounted), Some(head));
     Ok(())
 }

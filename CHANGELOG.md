@@ -9,7 +9,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   delays the event camera just as it does for player one.
 
 - In Kurenai, **F1 → Contact effects → Detailed rope / hook** draws a
-  braided rope along the game’s grapple path, including during pause.
+  smoother hook and a braided rope along the game’s grapple path. The
+  rope stays visible during pause.
   Modern High and Ultra enable it.
 
 - The Kurenai grappling hook stays in the player’s hand while aiming at a

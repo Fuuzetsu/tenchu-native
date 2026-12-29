@@ -260,6 +260,7 @@ leave damage, enemy detection and the **Bleeding** rules unchanged.
 
 In **F1 → Contact effects**, **Detailed rope / hook** draws a braided
 rope along the grappling hook’s path in flight and during the pull.
+It also rounds the hook using the disc model and its original textures.
 Modern High and Ultra enable this setting. **Modern sparks** adds flashes and hot
 trails to weapon blocks, deflections and clashes. **Spark amount** adjusts
 the number of extra sparks. Zero keeps the PS2 effects alone. Modern

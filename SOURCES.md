@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai optional hook detail (2026-12-30)
+
+SLPS-25384 WorldItem at base 0x2710 selects the hook resource (JP
+slot 78, model 0). Local disc inspection found 92 lit triangles across
+15 batches, no scissor replacement fans. Reuse the shared smooth::curve
+cubic PN triangles on local coordinates with the open-edge rules from
+visuals/smooth.rs. Limit displacement to 1.8 mm. Preserve texture UVs,
+the material for each face, the item mount, per-view visibility and
+original item lighting. Cache this visual mesh with the stage. Collision
+and shadows still use the game model. Original and F8 skip refinement.
+
 ## Kurenai co-op pursuit event (2026-12-30)
 
 Checked the supplied 8ba3a030 `src/game/episode_events.c` step 4

@@ -57,7 +57,7 @@ impl Runtime {
         if self == Self::Kurenai {
             return match item {
                 Item::GrappleDetail => {
-                    "Draw a braided rope along the grapple’s original path. The hook model, launch timing and collisions stay the same."
+                    "Draw a braided rope along the grapple’s original path and smooth the hook from your disc. Launch timing and collisions stay the same."
                 }
                 Item::Gunfire => {
                     "Add directional flashes and smoke to the bamboo gun and cannon, with impact flashes for the bamboo gun. Nearby characters catch the flash when shading is enabled."

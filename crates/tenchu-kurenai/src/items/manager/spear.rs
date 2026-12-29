@@ -1,6 +1,6 @@
 //! Create_TrapRance and TrapRance_Move. The object stays at the end
 //! of the thrust while its model oscillates around the embedded tip.
-use super::{Hit, HitEvent, Item, Manager, Update, projectile};
+use super::{Hit, Item, Manager, Update, projectile};
 use crate::math::{normalized, sin_cos, wrap};
 use glam::Vec3;
 use std::f32::consts::{FRAC_PI_2, PI};
@@ -108,7 +108,7 @@ impl Spear {
                     o.strike.flags = 0x2000c;
                     o.collision_flags |= 4;
                     o.strike.damage = 10.;
-                    ctx.events.push(HitEvent::Sound(item.id, 4));
+                    ctx.events.push(item.sound_event(4));
                     item.step = 5;
                 }
             }

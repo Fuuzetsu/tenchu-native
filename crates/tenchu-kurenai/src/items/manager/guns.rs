@@ -41,7 +41,7 @@ impl Item {
             angles: self.direction,
         });
         ctx.events
-            .push(HitEvent::Sound(self.id, if bamboo { 0x39 } else { 0x38 }));
+            .push(self.sound_event(if bamboo { 0x39 } else { 0x38 }));
         if bamboo {
             ctx.events.push(HitEvent::Noise {
                 position: self.body.position,
@@ -176,7 +176,7 @@ impl Item {
                 item: self.id,
                 kind: 0x9e,
             });
-            ctx.events.push(HitEvent::Sound(self.id, 0x39));
+            ctx.events.push(self.sound_event(0x39));
             self.body.velocity = self.direction * 24.;
         }
         self.advance_round(ctx, 1., 0.01);

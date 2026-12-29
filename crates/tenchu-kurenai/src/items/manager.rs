@@ -225,6 +225,12 @@ pub struct Item {
     draw: Draw,
 }
 
+impl Item {
+    fn sound_event(&self, id: u16) -> HitEvent {
+        HitEvent::Sound(self.id, id, self.body.position)
+    }
+}
+
 impl Manager {
     pub fn item(&self, id: usize) -> Option<&Item> {
         self.items.iter().find(|item| item.id == id)
@@ -330,9 +336,9 @@ struct Update<'a> {
 }
 
 impl Update<'_> {
-    fn spark(&mut self, id: usize, kind: u16, position: Vec3) {
+    fn spark(&mut self, item: &Item, kind: u16, position: Vec3) {
         if self.sound_delay[3] == 0 {
-            self.events.push(HitEvent::Sound(id, 0x2c));
+            self.events.push(item.sound_event(0x2c));
             self.sound_delay[3] = 10;
         }
         self.events.push(HitEvent::GroundEffect { kind, position });
@@ -457,7 +463,7 @@ impl Item {
             State::Stay | State::Bound | State::DropStay | State::DropBound
                 if self.code == 0x2768 =>
             {
-                ctx.spark(self.id, 0x69, self.body.position);
+                ctx.spark(self, 0x69, self.body.position);
                 self.body.flags |= 0x200008;
             }
             State::Reflected | State::Release if matches!(self.code, 0x2742 | 0x276e | 0x2772) => {
@@ -497,7 +503,7 @@ impl Item {
             State::Release if self.code == 0x2780 => self.paralysis_kunai(ctx),
             State::Stay if matches!(self.code, 0x2742 | 0x2772) => self.blade_stay(ctx),
             State::Bound | State::Stay if matches!(self.code, 0x2717 | 0x276b | 0x2770) => {
-                ctx.spark(self.id, 0x69, self.body.position);
+                ctx.spark(self, 0x69, self.body.position);
                 self.body.flags |= 0x200008;
             }
             State::Release | State::Bound if matches!(self.code, 0x271b | 0x272f) => {
@@ -597,7 +603,7 @@ impl Item {
                         position: self.body.position,
                         angles: Vec3::NEG_Y,
                     });
-                    ctx.events.push(HitEvent::Sound(self.id, 0x3e));
+                    ctx.events.push(self.sound_event(0x3e));
                     self.frames = 90;
                     self.draw = Draw::Dummy;
                     self.step = 2;
@@ -653,6 +659,7 @@ impl Item {
             Draw::Remote => self.remote_switch(ctx),
             Draw::Firecracker => ctx.events.push(HitEvent::LoopSound {
                 item: self.id,
+                position: self.body.position,
                 channel: 1,
             }),
         }
@@ -965,7 +972,7 @@ impl Mission {
                             position,
                             angles: Vec3::NEG_Y,
                         });
-                        self.hit_events.push(HitEvent::Sound(actor, 0x3e));
+                        self.hit_events.push(HitEvent::Sound(actor, 0x3e, position));
                         item.body.flags |= 8;
                     }
                 }

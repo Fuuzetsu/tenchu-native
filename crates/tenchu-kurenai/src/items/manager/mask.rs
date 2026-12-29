@@ -66,6 +66,7 @@ impl Item {
         }
         ctx.events.push(HitEvent::LoopSound {
             item: self.id,
+            position: self.body.position,
             channel: 1,
         });
         self.visible = true;
@@ -136,6 +137,7 @@ impl Item {
         self.visible = true;
         ctx.events.push(HitEvent::LoopSound {
             item: self.id,
+            position: self.body.position,
             channel: 0,
         });
     }

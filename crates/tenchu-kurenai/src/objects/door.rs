@@ -1,5 +1,5 @@
 //! Stage 3/4 sliding doors. The busy flag survives the final panel move.
-use super::{Frame, facing};
+use super::{Frame, Mission, facing};
 use glam::Vec3;
 use std::f32::consts::FRAC_PI_2;
 use tenchu_assets::kurenai::{collision::Group, skin::placements::Door as Placement};
@@ -182,7 +182,7 @@ impl Door {
         }
     }
 
-    fn slide(&mut self, f: &mut Frame, group: &mut Group, opening: bool) {
+    fn slide(&mut self, m: &mut Mission, group: &mut Group, opening: bool) {
         if self.flags & START != 0 {
             self.flags &= !START;
             if opening {
@@ -232,7 +232,7 @@ impl Door {
                 self.motion(p.distance, 14.);
                 self.direction = -self.direction;
             }
-            f.sound(p.start_sound, self.start);
+            m.stage_sound(p.start_sound, self.start);
         }
         if self.step != 11 {
             if opening {
@@ -274,7 +274,7 @@ impl Door {
                     p.closed.into()
                 }
             });
-            f.sound(p.end_sound, self.start);
+            m.stage_sound(p.end_sound, self.start);
         }
     }
 
@@ -308,7 +308,14 @@ impl Door {
         }
     }
 
-    pub(super) fn tick(&mut self, f: &mut Frame, groups: &mut [Group], block: u8, locks: u32) {
+    pub(super) fn tick(
+        &mut self,
+        f: &mut Frame,
+        groups: &mut [Group],
+        block: u8,
+        locks: u32,
+        m: &mut Mission,
+    ) {
         if self.data.visibility & f.mask == 0 {
             return;
         }
@@ -317,9 +324,9 @@ impl Door {
             if self.flags & (PEEK | END_PEEK) != 0 {
                 self.peek();
             } else if self.flags & OPEN != 0 {
-                self.slide(f, &mut groups[self.group], true);
+                self.slide(m, &mut groups[self.group], true);
             } else if self.flags & CLOSE != 0 && self.flags & SIDE == 0 {
-                self.slide(f, &mut groups[self.group], false);
+                self.slide(m, &mut groups[self.group], false);
             }
             if f.status & 1 != 0 {
                 return;

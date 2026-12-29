@@ -730,6 +730,57 @@ mod tests {
     }
 
     #[test]
+    fn spatial_init_uses_request_poses_and_reverses_same_priority_pitch_draws() {
+        use crate::audio::spatial::{Listener, Spatial};
+        use glam::{Mat4, Vec3};
+        let mut effects = effects();
+        effects.parameters[1].pitch_variation = 100;
+        effects.parameters[2].pitch_variation = 45;
+        let mut spatial = Spatial::default();
+        spatial.request(&mut effects, 1, Vec3::NEG_X, Some(17), false);
+        spatial.request(&mut effects, 2, Vec3::X, Some(18), true);
+        spatial.stop_loop(18, 2);
+        let listener = Listener {
+            position: Vec3::ZERO,
+            view: Mat4::IDENTITY,
+            surround: false,
+        };
+        let mut random = Random::default();
+        let mut expected = random;
+        let second = 941 + expected.integer(90, 12) - 45;
+        let first = 941 + expected.integer(200, 83) - 100;
+        let mut timers = [12, 83].into_iter();
+        let moved = |_| Some(Vec3::Z * 3000.);
+        spatial.tick(&listener, &moved, &mut effects, &mut random, &mut || {
+            timers.next().unwrap()
+        });
+        assert_eq!(random, expected);
+        assert_eq!(
+            effects.ee.pop(),
+            Some(Command::Play(2, 2, [0, 4000], second as u16))
+        );
+        assert_eq!(
+            effects.ee.pop(),
+            Some(Command::Play(1, 1, [4000, 0], first as u16))
+        );
+        assert_eq!(effects.ee.pop(), None);
+
+        // ProLogicLoopInit ignores a stop posted before the task ran. Main
+        // acts on it, then the moved single-shot goes out of audible range.
+        effects.poll();
+        spatial.tick(
+            &listener,
+            &moved,
+            &mut effects,
+            &mut random,
+            &mut || panic!(),
+        );
+        assert_eq!(effects.ee.pop(), Some(Command::Stop(2)));
+        assert_eq!(effects.ee.pop(), Some(Command::Stop(1)));
+        assert_eq!(effects.ee.pop(), None);
+    }
+
+    #[test]
     fn independent_timer_preserves_voice_zero_and_sample_loop() {
         let mut effects = effects();
         for voice in 0..=1 {

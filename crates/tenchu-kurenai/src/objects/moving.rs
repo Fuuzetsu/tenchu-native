@@ -110,9 +110,7 @@ impl Wall {
             }
             self.frame = 0;
             self.previous = 0.;
-            if w.start_sound != -1 {
-                f.sounds.push((w.start_sound, pivot));
-            }
+            m.stage_sound(w.start_sound, pivot);
             self.step = 3;
         }
         if self.step == 3 {
@@ -127,7 +125,7 @@ impl Wall {
             }
             self.frame += 1;
             if self.frame >= 45 {
-                f.sound(w.end_sound, pivot);
+                m.stage_sound(w.end_sound, pivot);
                 self.step = 4;
                 self.delay = 30;
             }
@@ -231,7 +229,7 @@ impl Trap {
             }
             self.step = 2;
             groups[self.group].flags |= 0x10;
-            f.sound(self.data.sound, self.data.position.into());
+            m.stage_sound(self.data.sound, self.data.position.into());
         }
         self.position.y =
             50. + self.data.position[1] + 1000. * (PI / 200. * f32::from(self.frame)).sin();

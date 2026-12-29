@@ -105,7 +105,9 @@ impl Frame<'_> {
     }
 
     fn sound(&mut self, id: u16) {
-        self.mission.hit_events.push(HitEvent::Sound(self.id, id));
+        self.mission
+            .hit_events
+            .push(HitEvent::Sound(self.id, id, self.object_position));
     }
 }
 

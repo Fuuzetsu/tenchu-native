@@ -168,6 +168,8 @@ fn kurenai_disc_jump() {
             };
             let launch = if running { 2 } else { 7 };
             for tick in 0..=landing + 18 {
+                let before = player.actor.position;
+                mission.hit_events.clear();
                 port.update(Pad {
                     buttons: if tick == 0 { CROSS } else { 0 },
                     left: [127, if running && tick < 37 { 254 } else { 127 }],
@@ -177,7 +179,18 @@ fn kurenai_disc_jump() {
                     .tick(data, stage, &port, control, &mut mission, &mut || 0)
                     .unwrap();
                 let c = &player.actor;
-                assert_eq!(player.sounds.contains(&79), tick == launch);
+                assert_eq!(
+                    super::audio_tests::actor_sounds(&mission, c.id).contains(&79),
+                    tick == launch
+                );
+                if tick == launch {
+                    assert!(
+                        mission
+                            .hit_events
+                            .contains(&tenchu_kurenai::mission::HitEvent::Sound(c.id, 79, before))
+                    );
+                    assert_ne!(before, c.position);
+                }
                 if tick == launch && running {
                     assert!((c.position.x - 2725.073).abs() < 0.001);
                     let y = match data.definition.hero {
@@ -216,6 +229,7 @@ fn kurenai_disc_air_actions() {
             let mut port = Port::default();
             let mut mission = Mission::new(0, 1);
             for tick in 0..=land {
+                mission.hit_events.clear();
                 port.update(Pad {
                     buttons: if tick == 0 {
                         CROSS
@@ -232,7 +246,10 @@ fn kurenai_disc_air_actions() {
                 if tick == press + 1 {
                     assert_eq!(player.actor.motion, flight);
                 }
-                assert_eq!(player.sounds.contains(&80), key == CROSS && tick == 27);
+                assert_eq!(
+                    super::audio_tests::actor_sounds(&mission, player.actor.id).contains(&80),
+                    key == CROSS && tick == 27
+                );
             }
             assert_eq!(player.actor.motion, landing_motion);
             assert_eq!(player.actor.position.y, -1508.0);
@@ -927,7 +944,8 @@ fn kurenai_disc_concealment() {
             assert_eq!(
                 mission
                     .hit_events
-                    .contains(&HitEvent::ObjectLoop { actor, sound: 18 }),
+                    .iter()
+                    .any(|e| matches!(e,HitEvent::ObjectLoop{actor:a,sound:18,..} if *a==actor)),
                 tick == 63
             );
             assert_eq!(
@@ -937,7 +955,7 @@ fn kurenai_disc_concealment() {
                 tick == 264
             );
             if tick == 63 {
-                assert!(mission.hit_events.contains(&HitEvent::Sound(actor, 62)));
+                assert!(super::audio_tests::actor_sounds(&mission, actor).contains(&62));
                 assert_eq!(mission.clash_plates().count(), 2);
             }
             if tick == 65 || tick == 85 {
@@ -988,7 +1006,7 @@ fn kurenai_disc_concealment() {
                 ),
                 373 => assert_eq!(player.actor.status_time, 0),
                 374 => {
-                    assert_eq!(player.sounds, [62]);
+                    assert_eq!(super::audio_tests::actor_sounds(&mission, actor), [62]);
                     assert!(matches!(player.effects[..], [Effect::Hit { id: 111, .. }]));
                 }
                 _ => (),

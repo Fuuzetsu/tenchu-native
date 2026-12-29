@@ -55,7 +55,7 @@ impl Item {
                         position: self.body.position,
                         angles: Vec3::NEG_Y,
                     });
-                    ctx.events.push(HitEvent::Sound(self.id, 0x4a));
+                    ctx.events.push(self.sound_event(0x4a));
                     ctx.incense_change = Some(true);
                     self.frames = 480;
                     self.step = 4;

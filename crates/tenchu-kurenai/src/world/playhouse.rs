@@ -148,6 +148,7 @@ impl Playhouse {
         timer: &mut impl FnMut() -> u16,
     ) -> Result<bool> {
         let w = &mut self.world;
+        w.sample_sound_view();
         w.mission.hit_events.clear();
         w.mission.game.requests.clear();
         if let Some(remaining) = &mut self.release {

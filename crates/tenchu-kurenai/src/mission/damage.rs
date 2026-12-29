@@ -168,10 +168,12 @@ pub enum HitEvent {
     },
     Corpse(usize),
     ForgetCorpse(usize),
-    Sound(usize, u16),
+    // The request takes a copy before later callbacks move the source.
+    Sound(usize, u16, Vec3),
     ObjectLoop {
         actor: usize,
         sound: u16,
+        position: Vec3,
     },
     StopObjectLoop {
         actor: usize,
@@ -188,6 +190,7 @@ pub enum HitEvent {
     },
     LoopSound {
         item: usize,
+        position: Vec3,
         channel: u8,
     },
     ItemEffect {
@@ -502,7 +505,7 @@ impl Mission {
                     c.damage.successive = 0;
                     c.think(6);
                     c.change_action(if flags == 0x2040 { 0x2c } else { 0x2f });
-                    self.hit_events.push(HitEvent::Sound(c.id, 0x27));
+                    self.hit_events.push(c.sound_event(0x27));
                 }
                 c.think(6);
             }

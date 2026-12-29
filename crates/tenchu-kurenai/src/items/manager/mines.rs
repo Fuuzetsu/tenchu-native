@@ -239,7 +239,7 @@ impl Item {
                     position: self.body.position,
                     angles: self.angles,
                 });
-                ctx.events.push(HitEvent::Sound(self.id, 0x3d));
+                ctx.events.push(self.sound_event(0x3d));
                 // GetAttackID is called before and again inside NinguHitEntry.
                 ctx.combat.next_id();
                 self.enter(ctx.combat);

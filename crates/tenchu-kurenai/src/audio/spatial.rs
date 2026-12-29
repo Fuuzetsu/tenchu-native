@@ -60,6 +60,7 @@ pub(super) struct Spatial {
 enum Loop {
     Item(usize),
     Object(usize),
+    Stopping,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -100,14 +101,18 @@ impl Spatial {
         looping: bool,
     ) {
         if let Some(voice) = effects.allocate() {
-            self.tasks.push(Task {
-                voice,
-                sound,
-                point,
-                object,
-                looping: object.filter(|_| looping).map(Loop::Object),
-                angle: None,
-            });
+            // _TaskMake inserts before every equal-priority task.
+            self.tasks.insert(
+                0,
+                Task {
+                    voice,
+                    sound,
+                    point,
+                    object,
+                    looping: object.filter(|_| looping).map(Loop::Object),
+                    angle: None,
+                },
+            );
         }
     }
 
@@ -121,11 +126,14 @@ impl Spatial {
         }
     }
 
-    pub fn stop_loop(&mut self, effects: &mut Effects, actor: usize, sound: u16) {
-        if let Some(index) = self.tasks.iter().position(|t| {
-            t.sound == sound && matches!(t.looping,Some(Loop::Object(id)) if id == actor)
-        }) {
-            effects.stop(self.tasks.remove(index).voice);
+    pub fn stop_loop(&mut self, actor: usize, sound: u16) {
+        if let Some(task) = self
+            .tasks
+            .iter_mut()
+            .find(|t| t.sound == sound && matches!(t.looping,Some(Loop::Object(id)) if id == actor))
+        {
+            // The stop flag is consumed by ProLogicLoopMain, never by Init.
+            task.looping = Some(Loop::Stopping);
         }
     }
 
@@ -133,14 +141,13 @@ impl Spatial {
         &mut self,
         effects: &mut Effects,
         group: usize,
-        id: usize,
+        (id, point): (usize, Vec3),
         eye: Vec3,
         positions: &impl Fn(usize) -> Option<Vec3>,
     ) {
         let Some(looping) = self.items.get_mut(group) else {
             return;
         };
-        let Some(point) = positions(id) else { return };
         if let Some(current) = looping {
             let other = positions(current.nearest).unwrap_or(current.point);
             if point.distance_squared(eye) < other.distance_squared(eye) {
@@ -150,14 +157,17 @@ impl Spatial {
         } else {
             let voice = effects.allocate().unwrap_or(0);
             if voice != 0 {
-                self.tasks.push(Task {
-                    sound: [0x3a, 0x42, 0x44, 0x45, 0x37][group],
-                    point,
-                    voice,
-                    looping: Some(Loop::Item(group)),
-                    object: None,
-                    angle: None,
-                });
+                self.tasks.insert(
+                    0,
+                    Task {
+                        sound: [0x3a, 0x42, 0x44, 0x45, 0x37][group],
+                        point,
+                        voice,
+                        looping: Some(Loop::Item(group)),
+                        object: None,
+                        angle: None,
+                    },
+                );
             }
             *looping = Some(ItemLoop {
                 voice,
@@ -192,6 +202,10 @@ impl Spatial {
             let voice = task.voice;
             let initial = task.angle.is_none();
             if !initial {
+                if matches!(task.looping, Some(Loop::Stopping)) {
+                    effects.stop(voice);
+                    return false;
+                }
                 if let Some(Loop::Item(group)) = task.looping {
                     let current = self.items[group]
                         .as_ref()

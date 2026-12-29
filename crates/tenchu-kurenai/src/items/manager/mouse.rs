@@ -8,6 +8,7 @@ impl Item {
     fn motor(&self, ctx: &mut Update, channel: u8) {
         ctx.events.push(HitEvent::LoopSound {
             item: self.id,
+            position: self.body.position,
             channel,
         });
     }
@@ -105,7 +106,7 @@ impl Item {
                     angles: Vec3::ZERO,
                 });
                 if ctx.sound_delay[0] == 0 {
-                    ctx.events.push(HitEvent::Sound(self.id, 0x3e));
+                    ctx.events.push(self.sound_event(0x3e));
                     ctx.sound_delay[0] = 10;
                 }
                 self.step = 15;

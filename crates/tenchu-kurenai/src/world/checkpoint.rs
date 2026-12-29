@@ -29,6 +29,7 @@ pub struct WorldSnapshot {
     streaming: Streaming,
     story: Option<Story>,
     camera: Camera,
+    sound_view: Option<(glam::Vec3, glam::Mat4)>,
     mission: Box<Mission>,
     player: Box<Player>,
     partner: Option<Box<PartnerSnapshot>>,
@@ -123,6 +124,7 @@ impl World {
         out.value(&self.streaming)?;
         out.value(&self.story)?;
         out.value(&self.camera)?;
+        out.value(&self.sound_view)?;
         out.value(&self.mission)?;
         out.value(&self.player)?;
         out.value(&self.partner)?;
@@ -176,6 +178,7 @@ impl World {
         self.story = state.story;
         self.streaming = state.streaming;
         self.camera = state.camera;
+        self.sound_view = state.sound_view;
         self.player = *state.player;
         self.mission = *state.mission;
         self.roster = state.roster;

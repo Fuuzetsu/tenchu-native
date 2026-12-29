@@ -160,7 +160,7 @@ impl Item {
                 self.drift += 18. * aim.y;
             }
             if self.child_index == 0 {
-                ctx.events.push(HitEvent::Sound(self.id, 0x33));
+                ctx.events.push(self.sound_event(0x33));
             }
         }
         // sweepStart aliases the retained normal at item offset 0x570.
@@ -295,7 +295,7 @@ impl Item {
                 kind: 0x67,
             });
             if self.child_index == 0 {
-                ctx.events.push(HitEvent::Sound(self.id, 0x33));
+                ctx.events.push(self.sound_event(0x33));
             }
             self.angles = super::projectile::orientation(self.body.velocity);
             self.step = 1;

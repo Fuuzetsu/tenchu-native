@@ -44,6 +44,7 @@ pub struct World {
     pub streaming: Streaming,
     pub story: Option<Story>,
     pub camera: Camera,
+    pub(crate) sound_view: Option<(glam::Vec3, glam::Mat4)>,
     pub data: Resources,
     pub mission: Mission,
     pub player: Player,
@@ -114,6 +115,7 @@ impl World {
             streaming,
             stage,
             camera: Camera::new(&player, &data.camera),
+            sound_view: None,
             data,
             mission,
             player,
@@ -191,6 +193,12 @@ impl World {
         )
     }
 
+    fn sample_sound_view(&mut self) {
+        // main2 builds glbWV before the task list moves the listener.
+        let p = self.projection();
+        self.sound_view = Some((p.eye, p.view));
+    }
+
     pub(crate) fn tick_shared(
         &mut self,
         [port, second_port]: [&Port; 2],
@@ -198,8 +206,10 @@ impl World {
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         let views = self.request_views();
+        self.sample_sound_view();
         let Self {
             camera,
+            sound_view: _,
             story,
             stage,
             display,

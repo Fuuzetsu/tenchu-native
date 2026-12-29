@@ -152,7 +152,7 @@ impl Item {
             super::flight::direction(wrap(c.rotation.y + PI / 60.))
         };
         self.body.velocity = self.direction * self.speed;
-        ctx.events.push(HitEvent::Sound(self.id, 0x33));
+        ctx.events.push(self.sound_event(0x33));
     }
 
     pub(super) fn attach_flight(&mut self, ctx: &mut Update) {
@@ -227,7 +227,7 @@ impl Item {
         }
         match self.step {
             0 => {
-                ctx.events.push(HitEvent::Sound(self.id, 0x49));
+                ctx.events.push(self.sound_event(0x49));
                 ctx.events.push(HitEvent::Noise {
                     position: target.map_or(self.body.position, |o| o.stage_position),
                     range_squared: 810000.,

@@ -259,11 +259,12 @@ impl Player {
                 return Ok(());
             }
             2 => {
-                self.sounds.push(if self.actor.action == 0x16 {
+                let id = if self.actor.action == 0x16 {
                     0x50
                 } else {
                     0x4f
-                });
+                };
+                m.hit_events.push(self.actor.sound_event(id));
                 if player {
                     self.actor.action_flags2 |= 0x100;
                 } else {

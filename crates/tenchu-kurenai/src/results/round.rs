@@ -202,7 +202,7 @@ impl Round {
                     position: c.position,
                     angles: Vec3::ZERO,
                 });
-                m.hit_events.push(HitEvent::Sound(c.id, 0x3e));
+                m.hit_events.push(HitEvent::PositionSound(0x3e, c.position));
                 *flags |= 2;
                 roster.kill_enemy(i);
             }

@@ -133,7 +133,9 @@ impl Player {
                             wrap(c.rotation.y + angle),
                         );
                     }
-                    self.sounds.push(if kind != 0 { 45 } else { 46 });
+                    mission
+                        .hit_events
+                        .push(c.sound_event(if kind != 0 { 45 } else { 46 }));
                     self.events.push(command.event);
                 }
                 Event::BehindHit => {
@@ -217,12 +219,13 @@ impl Player {
                         _ => unreachable!(),
                     };
                     if let Some(sound) = sound {
-                        self.sounds.push(sound);
+                        mission.hit_events.push(c.sound_event(sound));
                     }
                     self.events.push(command.event);
                 }
                 Event::Sound(id) => {
-                    self.sounds.push(mission.ground_sound(c, stage, id)?);
+                    let sound = mission.ground_sound(c, stage, id)?;
+                    mission.hit_events.push(c.sound_event(sound));
                     self.events.push(command.event);
                 }
                 Event::Noise {

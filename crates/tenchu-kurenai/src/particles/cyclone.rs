@@ -15,11 +15,19 @@ pub(super) struct Cyclone {
 }
 
 impl Mission {
-    pub(crate) fn conceal_effect(&mut self, actor: usize, model: &Model, position: Vec3) {
-        self.particles.conceal(actor, model, position);
-        self.hit_events.push(HitEvent::Sound(actor, 62));
-        self.hit_events
-            .push(HitEvent::ObjectLoop { actor, sound: 18 });
+    pub(crate) fn conceal_effect(
+        &mut self,
+        c: &crate::character::Character,
+        model: &Model,
+        position: Vec3,
+    ) {
+        self.particles.conceal(c.id, model, position);
+        self.hit_events.push(c.sound_event(62));
+        self.hit_events.push(HitEvent::ObjectLoop {
+            actor: c.id,
+            sound: 18,
+            position: c.position,
+        });
     }
 }
 

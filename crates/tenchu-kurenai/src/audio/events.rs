@@ -123,14 +123,16 @@ impl Audio {
     ) -> Result<()> {
         let episode = world.stage.episode;
         self.music.episode = (episode < 18).then_some(episode);
-        let projection = world.projection();
+        let (eye, view) = world.sound_view.take().unwrap_or_else(|| {
+            let p = world.projection();
+            (p.eye, p.view)
+        });
         let running = world.phase() == Phase::Running;
         let World {
             mission,
             roster,
             player,
             partner,
-            objects,
             animals,
             ..
         } = world;
@@ -145,32 +147,6 @@ impl Audio {
             return Ok(());
         }
         let paused = mission.game.paused;
-        if !paused {
-            let second = partner
-                .as_deref_mut()
-                .filter(|p| p.visible)
-                .map(|p| &mut p.player);
-            for actor in std::iter::once(&mut *player)
-                .chain(second)
-                .chain(roster.actors_mut())
-            {
-                for id in actor.sounds.drain(..) {
-                    self.spatial.request(
-                        &mut self.effects,
-                        actor_sound(actor.actor.id, id),
-                        actor.actor.position,
-                        Some(actor.actor.id),
-                        false,
-                    );
-                }
-                if actor.actor.action == 0x4a {
-                    self.spatial.mark_clash(&mut self.effects, actor.actor.id);
-                }
-            }
-            for (id, point) in objects.sounds.drain(..) {
-                self.position(id as u16, point);
-            }
-        }
         let items = &mission.items;
         let position = |id: usize| {
             if id == player.actor.id {
@@ -193,51 +169,66 @@ impl Audio {
             if let Some(point) = animals.position(id) {
                 return Some(point);
             }
-            items.item(id).map(|item| item.body.position).or_else(|| {
-                items
-                    .swarms
-                    .iter()
-                    .flat_map(|swarm| &swarm.bees)
-                    .find(|bee| bee.id == id)
-                    .map(|bee| bee.position)
-            })
+            items
+                .item(id)
+                .map(|item| item.body.position)
+                .or_else(|| {
+                    items
+                        .swarms
+                        .iter()
+                        .flat_map(|swarm| &swarm.bees)
+                        .find(|bee| bee.id == id)
+                        .map(|bee| bee.position)
+                })
+                .or_else(|| mission.combat.object(Some(id)).map(|o| o.position))
         };
         for &event in &mission.hit_events {
             match event {
-                HitEvent::Sound(actor, sound) | HitEvent::ObjectLoop { actor, sound } => {
-                    if let Some(point) = position(actor) {
-                        self.spatial.request(
-                            &mut self.effects,
-                            actor_sound(actor, sound),
-                            point,
-                            Some(actor),
-                            matches!(event, HitEvent::ObjectLoop { .. }),
-                        );
-                    }
+                HitEvent::Sound(actor, sound, point)
+                | HitEvent::ObjectLoop {
+                    actor,
+                    sound,
+                    position: point,
+                } => {
+                    self.spatial.request(
+                        &mut self.effects,
+                        actor_sound(actor, sound),
+                        point,
+                        Some(actor),
+                        matches!(event, HitEvent::ObjectLoop { .. }),
+                    );
                 }
                 HitEvent::StopObjectLoop { actor, sound } => {
-                    self.spatial
-                        .stop_loop(&mut self.effects, actor, actor_sound(actor, sound))
+                    self.spatial.stop_loop(actor, actor_sound(actor, sound))
                 }
                 HitEvent::PositionSound(id, point) => self.position(id, point),
                 HitEvent::StopSound(id) => self.effects.off(id),
-                HitEvent::LoopSound { item, channel } => {
+                HitEvent::LoopSound {
+                    item,
+                    channel,
+                    position: point,
+                } => {
                     self.spatial.item(
                         &mut self.effects,
                         channel as usize,
-                        item,
-                        projection.eye,
+                        (item, point),
+                        eye,
                         &position,
                     );
                 }
                 _ => {}
             }
         }
+        // SeEvent and ProLogic belong to task group 3. Loop_SE_Run
+        // has a pause handler, but none of these tasks update inside events.
+        if mission.game.event_active {
+            return Ok(());
+        }
         self.spatial.items(&position);
         if !paused {
             let listener = Listener {
                 position: player.actor.position + Vec3::Y * player.actor.height,
-                view: projection.view,
+                view,
                 surround: self.surround,
             };
             if running {
@@ -251,6 +242,18 @@ impl Audio {
                 &mut mission.random,
                 timer,
             );
+            let second = partner
+                .as_deref_mut()
+                .filter(|p| p.visible)
+                .map(|p| &mut p.player);
+            for actor in std::iter::once(&mut *player)
+                .chain(second)
+                .chain(roster.actors_mut())
+            {
+                if actor.actor.action == 0x4a {
+                    self.spatial.mark_clash(&mut self.effects, actor.actor.id);
+                }
+            }
         }
         Ok(())
     }

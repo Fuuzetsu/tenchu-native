@@ -77,7 +77,7 @@ impl Player {
     fn acquire(&mut self, m: &mut Mission) -> Result<()> {
         let c = &mut self.actor;
         let primary = c.control_type == 0;
-        m.hit_events.push(HitEvent::Sound(c.id, 0x51));
+        m.hit_events.push(c.sound_event(0x51));
         let item = self
             .item
             .held

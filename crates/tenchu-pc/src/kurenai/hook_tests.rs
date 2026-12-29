@@ -1,7 +1,8 @@
+use super::audio_tests::actor_sounds;
 use super::*;
 use std::f32::consts::FRAC_PI_2;
 use tenchu_assets::kurenai::Start;
-use tenchu_kurenai::{input::TRIANGLE, mission::HitEvent};
+use tenchu_kurenai::input::TRIANGLE;
 
 const COURTYARD: Start = Start {
     position: [3487.5, -1300., -1487.5],
@@ -51,7 +52,7 @@ fn kurenai_disc_hook_to_roof() {
                     60 => assert_eq!((c.motion, c.step, player.reticle), (130, 4, None)),
                     79 => {
                         assert!((player.item.grapple.anchor.point.x - 4202.7).abs() < 0.1);
-                        assert!(m.hit_events.contains(&HitEvent::Sound(c.id, 0x54)));
+                        assert!(actor_sounds(&m, c.id).contains(&0x54));
                     }
                     89 => {
                         let hook = &m.items.items[0];
@@ -71,7 +72,7 @@ fn kurenai_disc_hook_to_roof() {
                     }
                     141 if jump => {
                         assert_eq!((c.action, c.motion), (0x17, 74));
-                        assert!(m.hit_events.contains(&HitEvent::Sound(c.id, 0x55)));
+                        assert!(actor_sounds(&m, c.id).contains(&0x55));
                     }
                     t if t == catch => assert_eq!((c.action, c.step), (0x1a, 0)),
                     t if t == catch + 1 => assert_eq!(c.motion, 99),

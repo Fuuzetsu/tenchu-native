@@ -61,7 +61,7 @@ impl Player {
             if m.combat.fallen.get(&id).is_none_or(|t| t.step == 0) {
                 return Ok(());
             }
-            self.sounds.push(0x53);
+            m.hit_events.push(self.actor.sound_event(0x53));
             self.actor.step = 1;
         }
         if self.actor.step == 1 {

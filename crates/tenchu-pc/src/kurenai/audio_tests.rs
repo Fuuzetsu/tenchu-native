@@ -1,6 +1,16 @@
 use super::Assets;
 use tenchu_assets::kurenai::audio::{Bank, HALF_FRAMES};
 
+pub(super) fn actor_sounds(m: &tenchu_kurenai::mission::Mission, actor: usize) -> Vec<u16> {
+    m.hit_events
+        .iter()
+        .filter_map(|event| match *event {
+            tenchu_kurenai::mission::HitEvent::Sound(id, sound, _) if id == actor => Some(sound),
+            _ => None,
+        })
+        .collect()
+}
+
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_sound_banks_and_stream_archive() {
@@ -343,6 +353,63 @@ fn kurenai_disc_audio_world_cutscene() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_spatial_task_pause_and_retired_source() {
+    use tenchu_assets::kurenai::player::Hero;
+    use tenchu_kurenai::{
+        audio::Audio,
+        items::Rack,
+        mission::{HitEvent, Mission},
+        world::World,
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut w = World::load(
+        &assets,
+        Hero::Rin,
+        0,
+        Mission::new(0, 1),
+        0,
+        &Rack::from_save([-1; 100]),
+    )
+    .unwrap();
+    let mut audio = Audio::load(&assets).unwrap();
+    audio.begin_world(&assets, &w).unwrap();
+    audio.configure(100, 0, false);
+    w.mission.game.requests.clear();
+    w.mission.hit_events.clear();
+    // A one-shot posted just before the source object left the object list.
+    w.mission
+        .hit_events
+        .push(HitEvent::Sound(0x10000, 38, w.player.actor.position));
+    for (event, system) in [(true, false), (false, true)] {
+        w.mission.game.event_active = event;
+        w.mission.game.paused = system;
+        audio.world(&assets, &mut w, &mut || panic!()).unwrap();
+        assert!(
+            audio
+                .tick(&assets, false)
+                .unwrap()
+                .iter()
+                .all(|&s| s == [0; 2])
+        );
+        w.mission.hit_events.clear();
+    }
+    // Player-only pauses still dispatch group 3. No lookup can recover the
+    // object's position here, so the first sample must use the original pose.
+    w.mission.game.paused = false;
+    w.mission.game.player_pauses = 1;
+    audio.world(&assets, &mut w, &mut || 8723).unwrap();
+    assert!(
+        audio
+            .tick(&assets, false)
+            .unwrap()
+            .iter()
+            .any(|&s| s != [0; 2])
+    );
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_concealment_audio() {
     use tenchu_assets::kurenai::player::Hero;
     use tenchu_kurenai::{
@@ -371,9 +438,11 @@ fn kurenai_disc_concealment_audio() {
     for tick in 0..=36 {
         w.mission.hit_events.clear();
         if tick == 0 {
-            w.mission
-                .hit_events
-                .push(HitEvent::ObjectLoop { actor, sound: 18 });
+            w.mission.hit_events.push(HitEvent::ObjectLoop {
+                actor,
+                sound: 18,
+                position: w.player.actor.position,
+            });
         } else if tick == 32 {
             w.mission
                 .hit_events

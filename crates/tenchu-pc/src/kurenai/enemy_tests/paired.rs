@@ -838,11 +838,13 @@ fn kurenai_disc_clashes() {
                     );
                     assert_eq!((p.actor.offset_partner, c.offset_partner), (None, None));
                 }
-                138 => assert!(if won {
-                    p.sounds.contains(&38)
-                } else {
-                    roster.get(1).unwrap().unit.sounds.contains(&38)
-                }),
+                138 => assert!(
+                    crate::kurenai::audio_tests::actor_sounds(
+                        &m,
+                        if won { p.actor.id } else { c.id }
+                    )
+                    .contains(&38)
+                ),
                 _ if tick == end => assert_eq!(
                     actions,
                     match (follow, won) {

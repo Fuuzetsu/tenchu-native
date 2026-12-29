@@ -118,11 +118,13 @@ fn kurenai_disc_checkpoint_player_banks() -> Result<()> {
             &mut w.mission.random,
             &mut || 8723,
         )?;
-        if second {
-            w.partner.as_mut().unwrap().player.sounds.push(1001);
+        let actor = if second {
+            &w.partner.as_ref().unwrap().player.actor
         } else {
-            w.player.sounds.push(1001);
-        }
+            &w.player.actor
+        };
+        w.mission.hit_events.clear();
+        w.mission.hit_events.push(actor.sound_event(1001));
         a.world(&assets, &mut w, &mut || 8723)?;
         let mut samples = Vec::new();
         for frame in 0..16 {
@@ -225,7 +227,11 @@ fn kurenai_disc_custom_audio_preserves_the_source_timeline() -> Result<()> {
         custom.set_custom_audio(clips.clone());
         custom.begin_world(&assets, &world)?;
         world.player.actor.action = action;
-        world.player.sounds.push(sound);
+        world.mission.hit_events.clear();
+        world
+            .mission
+            .hit_events
+            .push(world.player.actor.sound_event(sound));
         custom.world(&assets, &mut world, &mut || 8723)?;
         let mut disc = Audio::load(&assets)?;
         disc.restore(&assets, audio_state(&custom)?.decode::<AudioSnapshot>()?)?;

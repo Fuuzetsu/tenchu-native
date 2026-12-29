@@ -184,7 +184,7 @@ impl Item {
         self.speed_scale = 1.;
         self.spin = 0.;
         if star {
-            ctx.events.push(HitEvent::Sound(self.id, 0x33));
+            ctx.events.push(self.sound_event(0x33));
         }
         self.step = 1;
     }
@@ -253,7 +253,7 @@ impl Item {
         if self.body.flags & 0x80000 == 0 {
             self.body.flags |= 0x80000;
             let position = self.body.position;
-            ctx.spark(self.id, kind, position);
+            ctx.spark(self, kind, position);
             ctx.events.push(HitEvent::Noise {
                 position,
                 range_squared: 1000000.,

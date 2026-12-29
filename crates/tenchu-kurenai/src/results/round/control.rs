@@ -2,8 +2,7 @@
 //! Stage archives are resident. Enemy creation and retirement still use the
 //! roster's ordered tasks, including the wait for active actors.
 use super::{
-    GameMode, HitEvent, Mission, Player, Result, Roster, Round, RoundStatus, Score, World,
-    banner::Step,
+    GameMode, Mission, Player, Result, Roster, Round, RoundStatus, Score, World, banner::Step,
 };
 use crate::{
     Stage, audio,
@@ -75,7 +74,7 @@ fn recover(m: &mut Mission, p: &mut Player) {
     c.life = (c.life + c.maximum_life).min(c.maximum_life);
     m.player_life.previous = c.previous_life;
     m.player_life.current = c.life;
-    m.hit_events.push(HitEvent::Sound(c.id, 0x3b));
+    m.hit_events.push(c.sound_event(0x3b));
 }
 
 // KillSurvivalAllEnemy returns the number of slots still occupied, including

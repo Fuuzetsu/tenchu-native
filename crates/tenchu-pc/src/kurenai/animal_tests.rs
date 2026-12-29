@@ -157,7 +157,7 @@ fn kurenai_disc_animal_reactions_and_pause() -> Result<()> {
                 tick(&mut world)?;
             }
             for event in &world.mission.hit_events {
-                if let HitEvent::Sound(_, id @ (0xd71 | 0xd72 | 0xc03 | 0xc04)) = *event {
+                if let HitEvent::Sound(_, id @ (0xd71 | 0xd72 | 0xc03 | 0xc04), _) = *event {
                     sounds.push((frame, id));
                 }
             }

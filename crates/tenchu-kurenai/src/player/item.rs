@@ -234,7 +234,7 @@ impl Player {
                 m.hit_events.push(HitEvent::enemy_life(c));
             }
         }
-        m.hit_events.push(HitEvent::Sound(c.id, 0x3b));
+        m.hit_events.push(c.sound_event(0x3b));
         Ok(())
     }
 
@@ -255,7 +255,7 @@ impl Player {
             self.actor.step = 2;
         }
         if self.actor.step <= 2 && event & 8 != 0 {
-            m.hit_events.push(HitEvent::Sound(self.actor.id, 0x3c));
+            m.hit_events.push(self.actor.sound_event(0x3c));
             self.actor.step = 3;
         }
         if self.actor.step <= 3 && event & 1 != 0 {
@@ -271,7 +271,7 @@ impl Player {
                     .item_mut(id)
                     .ok_or("Missing Kurenai medicine bottle")?
                     .release(&self.model);
-                m.hit_events.push(HitEvent::Sound(self.actor.id, 0x31));
+                m.hit_events.push(self.actor.sound_event(0x31));
             }
             self.actor.step = 5;
         }

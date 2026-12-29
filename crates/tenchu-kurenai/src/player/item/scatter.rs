@@ -14,8 +14,7 @@ impl Player {
             self.actor.step = 1;
         } else {
             if self.actor.step == 1 && self.motion_event & 1 != 0 {
-                m.hit_events
-                    .push(super::HitEvent::Sound(self.actor.id, 0x36));
+                m.hit_events.push(self.actor.sound_event(0x36));
                 if let Some(item) = self.item.held.take().and_then(|id| m.items.item_mut(id)) {
                     item.scatter_requested = true;
                     self.actor.step = 2;

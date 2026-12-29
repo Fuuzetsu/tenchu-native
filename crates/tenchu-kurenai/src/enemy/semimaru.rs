@@ -148,7 +148,7 @@ impl Enemy {
                 position: c.position,
                 angles: Vec3::NEG_Y,
             });
-            m.hit_events.push(HitEvent::Sound(c.id, 0x3e));
+            m.hit_events.push(c.sound_event(0x3e));
         }
         m.enemy_control &= !4;
         c.leave_hit_list(&mut m.combat, false);

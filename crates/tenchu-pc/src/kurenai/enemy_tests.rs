@@ -670,10 +670,22 @@ fn kurenai_disc_patrol_execution() {
                     (_, 3) => assert_eq!(m.master.talk.step, 1),
                     (_, 4) => assert_eq!(m.master.talk.step, 2),
                     (4, 186) => {
-                        assert_eq!((c.motion, e.unit.sounds.as_slice()), (144, &[3098][..]))
+                        assert_eq!(
+                            (
+                                c.motion,
+                                super::audio_tests::actor_sounds(&m, c.id).as_slice()
+                            ),
+                            (144, &[3098][..])
+                        )
                     }
                     (3, 342) => {
-                        assert_eq!((c.motion, e.unit.sounds.as_slice()), (144, &[3099][..]))
+                        assert_eq!(
+                            (
+                                c.motion,
+                                super::audio_tests::actor_sounds(&m, c.id).as_slice()
+                            ),
+                            (144, &[3099][..])
+                        )
                     }
                     (_, 200 | 670) if interrupt || tick == 670 => {
                         assert_eq!((c.motion, c.behavior_step, route.index), (8, 1, 1));
@@ -1808,7 +1820,10 @@ fn kurenai_disc_semimaru_task() {
             if called.is_some() && m.enemy_control & 4 == 0 {
                 dismissed = Some(tick);
                 assert_eq!((c.action, c.motion), (-1, -1));
-                assert_eq!(m.hit_events.contains(&HitEvent::Sound(id, 0x3e)), !hidden);
+                assert_eq!(
+                    super::audio_tests::actor_sounds(&m, id).contains(&0x3e),
+                    !hidden
+                );
                 assert!(!m.combat.targets.iter().any(|t| t.id == id));
                 break;
             }

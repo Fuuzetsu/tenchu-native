@@ -279,7 +279,6 @@ pub struct Actor {
     pub camera_action: u16,
     pub events: Vec<Event>,
     pub effects: Vec<Effect>,
-    pub sounds: Vec<u16>,
     substitution: substitution::Substitution,
     knockdown: reaction::Knockdown,
     air: jump::Air,
@@ -360,7 +359,6 @@ impl Player {
             camera_action: 0,
             events: Vec::new(),
             effects: Vec::new(),
-            sounds: Vec::new(),
             substitution: substitution::Substitution::default(),
             knockdown: reaction::Knockdown::default(),
             air: jump::Air::default(),
@@ -679,7 +677,6 @@ impl Player {
         self.effects.clear();
         self.whistle_requested = false;
         self.quake_requests = 0;
-        self.sounds.clear();
         let crawling = self.crawl.task;
         let substituting = self.substitution.task;
         if substituting {

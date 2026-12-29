@@ -265,7 +265,7 @@ impl Enemy {
                 _ => (),
             }
         } else if c.behavior_step == 90 {
-            self.talk_action(roster, data, &mut m.master.talk)?;
+            self.talk_action(roster, data, &mut m.master.talk, &mut m.hit_events)?;
         } else {
             self.patrol_wait(roster, player, m, timer)?;
         }

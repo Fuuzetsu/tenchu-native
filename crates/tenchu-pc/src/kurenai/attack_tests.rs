@@ -708,14 +708,17 @@ fn kurenai_disc_reaction_ticks() {
                     if action == 0x24 {
                         assert_eq!(player.actor.position.z - initial.z, 9.0);
                         assert_eq!(
-                            player.sounds,
+                            super::audio_tests::actor_sounds(&mission, player.actor.id),
                             [if motion == 31 { 1002 } else { 1004 }, 46, 30]
                         );
                         assert_eq!(player.actor.damage.invulnerable, 4);
                     }
                     if action == 0x1d {
                         assert_eq!(player.actor.position.z - initial.z, 7.0);
-                        assert_eq!(player.sounds, [38]);
+                        assert_eq!(
+                            super::audio_tests::actor_sounds(&mission, player.actor.id),
+                            [38]
+                        );
                     }
                     assert_eq!((player.actor.action, player.actor.motion), (action, motion));
                 }

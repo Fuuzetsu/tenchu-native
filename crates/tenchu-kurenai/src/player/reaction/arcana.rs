@@ -25,8 +25,8 @@ impl Player {
                 self.start_fixed_fall(0.77, 0.2);
                 self.actor.step = 1;
                 self.voice(data, m, 21, timer);
-                self.sounds
-                    .push(data.sounds[0][(m.random.draw(timer()) & 3) as usize]);
+                let sound = data.sounds[0][(m.random.draw(timer()) & 3) as usize];
+                m.hit_events.push(self.actor.sound_event(sound));
             }
             1 => {
                 let source = self

@@ -158,7 +158,7 @@ impl Player {
             let sound = self.actor.clash.sound_frames;
             self.actor.clash.sound_frames -= 1;
             if sound < 0 {
-                self.sounds.push(40);
+                m.hit_events.push(self.actor.sound_event(40));
                 self.actor.clash.sound_frames = (m.random.integer(8, timer()) + 70) as i16;
             }
             if target.action_flags & CLASH == 0 {
@@ -184,7 +184,7 @@ impl Player {
         }
         self.camera_action = 0;
         if self.actor.step == 4 && self.model.index >= 16 {
-            self.sounds.push(38);
+            m.hit_events.push(self.actor.sound_event(38));
             self.actor.step = 5;
         }
         if self.actor.step <= 5
@@ -257,7 +257,7 @@ impl Player {
             return Ok(());
         }
         if self.actor.step == 3 && self.model.index >= 16 {
-            self.sounds.push(38);
+            m.hit_events.push(self.actor.sound_event(38));
             self.actor.step = 4;
         }
         if self.actor.step <= 4 && self.model.index >= 28 {

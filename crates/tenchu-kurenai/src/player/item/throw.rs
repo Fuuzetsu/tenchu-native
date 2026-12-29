@@ -81,7 +81,7 @@ impl Player {
                 self.actor.step += 1;
             }
             if self.motion_event & 1 != 0 {
-                m.hit_events.push(HitEvent::Sound(self.actor.id, 0x31));
+                m.hit_events.push(self.actor.sound_event(0x31));
                 item.release(&self.model);
                 if self.actor.control_type == 0
                     && self.input.buttons.held & L1 != 0

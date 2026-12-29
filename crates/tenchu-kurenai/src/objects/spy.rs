@@ -1,4 +1,4 @@
-use super::{Assets, Frame, Mission, Stage};
+use super::{Assets, Frame, HitEvent, Mission, Stage};
 use crate::{
     combat::{Hit, Opponent},
     motion::Model,
@@ -94,7 +94,7 @@ impl Spy {
         i
     }
 
-    fn react(&mut self, f: &mut Frame, m: &mut Mission, timer: &mut impl FnMut() -> u16) {
+    fn react(&mut self, m: &mut Mission, timer: &mut impl FnMut() -> u16) {
         if self.repeats == 0 {
             let Some(o) = m.combat.object_mut(Some(ID)) else {
                 return;
@@ -102,7 +102,9 @@ impl Spy {
             if o.last_hit.take().is_none() || o.hit_confirmed == 0 {
                 return;
             }
-            f.sound(34 + m.random.integer(3, timer()), self.object.position);
+            let sound = 34 + m.random.integer(3, timer());
+            m.hit_events
+                .push(HitEvent::Sound(ID, sound as u16, self.object.position));
         } else if self.model.flags & 4 == 0 {
             return;
         }
@@ -156,7 +158,7 @@ impl Spy {
                     self.met = true;
                 }
             } else {
-                self.react(f, m, timer);
+                self.react(m, timer);
             }
         }
         // The task calls motionExecute directly, bypassing gameplay root motion.

@@ -69,6 +69,7 @@ impl Item {
             if !self.bomb_contact(ctx) {
                 ctx.events.push(HitEvent::LoopSound {
                     item: self.id,
+                    position: self.body.position,
                     channel: 1,
                 });
                 return;
@@ -100,7 +101,7 @@ impl Item {
         });
         if ctx.sound_delay[0] == 0 {
             ctx.sound_delay[0] = 10;
-            ctx.events.push(HitEvent::Sound(self.id, 0x3d));
+            ctx.events.push(self.sound_event(0x3d));
         }
         if kind != 0x76 {
             ctx.events.push(HitEvent::Effect {
@@ -130,7 +131,7 @@ impl Item {
             o.attack_filter &= !2;
             self.blast(ctx, if cannon { 0x7b } else { 0x71 }, self.body.position);
             if cannon {
-                ctx.events.push(HitEvent::Sound(self.id, 0x3d));
+                ctx.events.push(self.sound_event(0x3d));
             }
             self.frames = 20;
             self.step = 1;
@@ -156,7 +157,7 @@ impl Item {
             o.strike.flags = 0x22140;
             o.attack_filter |= 2;
             o.strike.damage = 0.;
-            ctx.events.push(HitEvent::Sound(self.id, 0x3e));
+            ctx.events.push(self.sound_event(0x3e));
             ctx.events.push(HitEvent::ItemEffect {
                 item: self.id,
                 kind: 0x6c,
@@ -168,6 +169,7 @@ impl Item {
         if (17..316).contains(&self.frames) {
             ctx.events.push(HitEvent::LoopSound {
                 item: self.id,
+                position: self.body.position,
                 channel: 2,
             });
             if self.hit_phase(ctx) {
@@ -221,7 +223,7 @@ impl Item {
                     position: self.body.position,
                     angles: Vec3::new(0., -1., 1.),
                 });
-                ctx.events.push(HitEvent::Sound(self.id, 0x43));
+                ctx.events.push(self.sound_event(0x43));
             }
             self.visible = true;
         } else if self.frames <= 0 {

@@ -63,7 +63,7 @@ impl Actor {
                 let index = usize::from(self.actor.guard.mode == 46) * 2
                     + (m.random.draw(timer()) & 1) as usize;
                 if let Some(sound) = m.voice_sound(&self.actor, data, 19, Some(index), timer) {
-                    self.sounds.push(sound);
+                    m.hit_events.push(self.actor.sound_event(sound));
                 }
             } else {
                 self.voice(data, m, 19, timer);
@@ -167,7 +167,6 @@ impl Enemy {
         let a = &mut self.unit;
         a.events.clear();
         a.effects.clear();
-        a.sounds.clear();
         if !a.abyss_check(stage, m)
             && a.actor.action_flags & 0x200 == 0
             && !m.damage_hit(

@@ -51,7 +51,7 @@ impl Player {
                     position: Some(self.actor.position),
                     direction: Some(Vec3::NEG_Y),
                 });
-                self.sounds.push(0x3e);
+                m.hit_events.push(self.actor.sound_event(0x3e));
                 self.actor.status &= !0x18;
             } else {
                 self.model.render_flags |= 0x20000;
@@ -162,7 +162,7 @@ impl Player {
                     }
                     if self.motion_event & 1 != 0 {
                         m.start_clash_flash(4, 10);
-                        m.conceal_effect(self.actor.id, &self.model, position);
+                        m.conceal_effect(&self.actor, &self.model, position);
                         self.effects.push(Effect::Fade {
                             kind: 4,
                             frames: 10,

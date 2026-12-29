@@ -552,8 +552,22 @@ mod objects {
             }
         }
 
+        fn sounds(&self) -> Vec<(u16, Vec3)> {
+            self.mission
+                .hit_events
+                .iter()
+                .filter_map(|e| match *e {
+                    HitEvent::PositionSound(sound, position) => Some((sound, position)),
+                    _ => None,
+                })
+                .collect()
+        }
+
         fn tick(&mut self, n: usize) {
             for _ in 0..n {
+                self.mission
+                    .hit_events
+                    .retain(|e| !matches!(e, HitEvent::PositionSound(..)));
                 self.objects.tick(
                     &mut self.stage,
                     &mut self.stream,
@@ -607,10 +621,10 @@ mod objects {
         t.player.actor.action_flags = 0;
         t.tick(1);
         assert!(!t.door_collision());
-        assert_eq!(t.objects.sounds, [(3153, peek)]);
+        assert_eq!(t.sounds(), [(3153, peek)]);
         t.tick(10);
         assert_eq!(t.visible(2).unwrap(), Vec3::new(13672., -2100., -1148.));
-        assert_eq!(t.objects.sounds, [(3154, peek)]);
+        assert_eq!(t.sounds(), [(3154, peek)]);
         t.tick(1);
         t.player.actor.position.x = 13460.;
         t.tick(31);
@@ -681,7 +695,7 @@ mod objects {
         t.tick(1);
         assert_ne!(t.stage.groups[floor].flags & 0x10, 0);
         assert_eq!(t.visible(15).unwrap().y, -1140.);
-        assert_eq!(t.objects.sounds[0].0, 3156);
+        assert_eq!(t.sounds()[0].0, 3156);
         t.tick(99);
         assert!(t.visible(15).is_none());
     }
@@ -718,7 +732,7 @@ mod objects {
         t.mission.combat.contacts(0);
         t.tick(1);
         assert_eq!(t.timer_reads, 7);
-        assert_eq!(t.objects.sounds, [(47, position)]);
+        assert_eq!(t.sounds(), [(47, position)]);
         assert!(
             t.objects
                 .models
@@ -769,7 +783,12 @@ mod objects {
         t.mission.combat.contacts(0);
         assert_eq!(t.mission.combat.targets[0].hit_confirmed, 1);
         t.tick(1);
-        assert_eq!(t.objects.sounds, [(34, position)]);
+        let spy = t.mission.combat.targets[0].id;
+        assert!(
+            t.mission
+                .hit_events
+                .contains(&HitEvent::Sound(spy, 34, position))
+        );
         assert!(t.objects.spy.as_ref().unwrap().model.held());
         t.tick(148);
         assert_eq!(t.objects.spy.as_ref().unwrap().model.frame, 148.);

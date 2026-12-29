@@ -149,6 +149,7 @@ impl Enemy {
         roster: &Roster,
         data: &Resources,
         event: &mut Talk,
+        events: &mut Vec<HitEvent>,
     ) -> Result<()> {
         let index = self.state.patrol.wall_attempts as usize;
         let role = event
@@ -165,7 +166,7 @@ impl Enemy {
                     .change_motion(data, if role.action == 1 { 0x90 } else { 0x106 }, 6)?;
                 if role.action == 1 {
                     event.sound = role.line(roster, index)?.sound;
-                    self.unit.sounds.push(event.sound as u16);
+                    events.push(self.unit.actor.sound_event(event.sound as u16));
                 }
             }
             3 => {

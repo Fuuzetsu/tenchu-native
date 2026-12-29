@@ -13,7 +13,7 @@ use crate::{
     Assets, Stage,
     enemy::Roster,
     math::wrap,
-    mission::{GameMode, Mission},
+    mission::{GameMode, HitEvent, Mission},
     motion::orientation,
     player::Player,
     streaming::{Streaming, direction as facing},
@@ -43,7 +43,6 @@ pub struct Objects {
     /// Current cut number for the Beniya visibility override.
     pub cut: usize,
     pub models: Vec<Instance>,
-    pub sounds: Vec<(i32, Vec3)>,
     pub spy: Option<Box<Spy>>,
     torches: Option<Torches>,
     pub cloth: crate::skin::StageCloth,
@@ -61,7 +60,6 @@ pub struct Objects {
 
 struct Frame<'a> {
     models: &'a mut Vec<Instance>,
-    sounds: &'a mut Vec<(i32, Vec3)>,
     player: &'a mut Player,
     partner: Option<(&'a mut Player, u8)>,
     partner_event: i8,
@@ -70,12 +68,16 @@ struct Frame<'a> {
     mask: u32,
 }
 
-impl Frame<'_> {
-    fn sound(&mut self, sound: i32, p: Vec3) {
+impl Mission {
+    fn stage_sound(&mut self, sound: i32, point: Vec3) {
         if sound != -1 {
-            self.sounds.push((sound, p));
+            self.hit_events
+                .push(HitEvent::PositionSound(sound as u16, point));
         }
     }
+}
+
+impl Frame<'_> {
     fn draw(&mut self, model: u32, position: Vec3, angles: Vec3) {
         self.models.push(Instance {
             model,
@@ -303,7 +305,6 @@ impl Objects {
     ) {
         self.initialize(m, timer);
         self.models.clear();
-        self.sounds.clear();
         let status = m.game.cutscene_status;
         let step = m.game.judgment;
         let position = player.actor.position.into();
@@ -339,7 +340,6 @@ impl Objects {
         });
         let mut f = Frame {
             models: &mut self.models,
-            sounds: &mut self.sounds,
             player,
             partner,
             partner_event,
@@ -368,7 +368,7 @@ impl Objects {
             trap.tick(&mut f, &mut stage.groups, roster, m);
         }
         for door in &mut self.doors {
-            door.tick(&mut f, &mut stage.groups, door_block, stream.door_locks);
+            door.tick(&mut f, &mut stage.groups, door_block, stream.door_locks, m);
         }
     }
 }

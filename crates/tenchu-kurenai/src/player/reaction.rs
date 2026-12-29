@@ -73,7 +73,7 @@ impl Player {
                         -7.0
                     };
                     if let Some(sound) = c.guard_sound() {
-                        self.sounds.push(sound);
+                        m.hit_events.push(c.sound_event(sound));
                     }
                     if c.control_type != 0 {
                         c.previous_life = c.life;
@@ -85,7 +85,7 @@ impl Player {
                 0x1f => {
                     self.model.hold(true);
                     c.command_speed = -13.0;
-                    self.sounds.push(39);
+                    m.hit_events.push(c.sound_event(39));
                 }
                 0x31 => self.model.hold(true),
                 0x49 => c.flags |= 0x200000,
@@ -179,7 +179,7 @@ impl Player {
         };
         if flags & 0x2000 == 0 {
             effect(0x36);
-            self.sounds.push(0x2e);
+            m.hit_events.push(self.actor.sound_event(0x2e));
         }
         if flags & 0x400000 != 0 {
             effect(0x3c);
@@ -210,7 +210,7 @@ impl Player {
             _ => return,
         };
         if sound != u16::MAX {
-            self.sounds.push(sound);
+            m.hit_events.push(self.actor.sound_event(sound));
         }
     }
 

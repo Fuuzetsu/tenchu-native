@@ -1,4 +1,4 @@
-use super::{HitEvent, Mission, Player, Resources};
+use super::{Mission, Player, Resources};
 use crate::{
     Stage,
     input::{R1, SQUARE, TRIANGLE},
@@ -36,7 +36,7 @@ impl Player {
         self.item.saved_motion = if water { 0xd2 } else { 0x82 };
         self.model.hold(true);
         self.change_motion(data, self.item.motion, self.item.blend)?;
-        m.hit_events.push(HitEvent::Sound(self.actor.id, 10));
+        m.hit_events.push(self.actor.sound_event(10));
         self.item.grapple.short = false;
         self.item.grapple.anchor.kind = self.item.code;
         self.action_facing = 0.;
@@ -57,7 +57,7 @@ impl Player {
             .and_then(|id| m.items.item_mut(id))
             .ok_or("Kurenai hook missing at launch")?;
         hook.launch_hook(stage, hand, origin, &mut g.anchor, g.short, g.camera_yaw);
-        m.hit_events.push(HitEvent::Sound(self.actor.id, 0x54));
+        m.hit_events.push(self.actor.sound_event(0x54));
         self.camera_dummy_height = Some(self.actor.stage_position.y);
         self.actor.step = 5;
         Ok(())

@@ -1,4 +1,4 @@
-use super::{HitEvent, Mission, Player, Resources, Stage};
+use super::{Mission, Player, Resources, Stage};
 use crate::{
     combat::Combat,
     input::{CROSS, L1, R1, SQUARE, TRIANGLE},
@@ -50,7 +50,7 @@ impl Player {
             m.items.item_mut(id).unwrap().mode = 6;
         }
         self.item.held = Some(id);
-        m.hit_events.push(HitEvent::Sound(self.actor.id, 10));
+        m.hit_events.push(self.actor.sound_event(10));
         self.actor.step = 1;
         Ok(())
     }
@@ -63,7 +63,7 @@ impl Player {
             .ok_or("Missing Kurenai tether")?;
         item.aim_point = aim;
         item.release(&self.model);
-        m.hit_events.push(HitEvent::Sound(self.actor.id, 0x54));
+        m.hit_events.push(self.actor.sound_event(0x54));
         self.actor.step += 1;
         Ok(())
     }

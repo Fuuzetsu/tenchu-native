@@ -82,7 +82,7 @@ impl Enemy {
                     if action != 0x35
                         && let Some(sound) = m.voice_sound(&a.actor, data, voice, Some(1), timer)
                     {
-                        a.sounds.push(sound);
+                        m.hit_events.push(a.actor.sound_event(sound));
                     }
                     a.load_bowgun(data, m)?;
                     a.actor.step = 2;
@@ -108,7 +108,7 @@ impl Enemy {
                         if let Some(sound) =
                             m.voice_sound(&a.actor, data, voice, Some(variant), timer)
                         {
-                            a.sounds.push(sound);
+                            m.hit_events.push(a.actor.sound_event(sound));
                         }
                         a.change_motion(data, 0x56, 0)?;
                         a.actor.step = 3;

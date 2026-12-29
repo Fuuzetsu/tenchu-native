@@ -1,4 +1,4 @@
-use super::{HitEvent, Mission, Player, Resources};
+use super::{Mission, Player, Resources};
 use tenchu_assets::Result;
 
 impl Player {
@@ -33,7 +33,7 @@ impl Player {
                 if !mouse {
                     self.item.held = None;
                 }
-                m.hit_events.push(HitEvent::Sound(self.actor.id, 0x41));
+                m.hit_events.push(self.actor.sound_event(0x41));
                 self.actor.step = 2;
             }
             2 if mouse => {

@@ -60,7 +60,7 @@ impl Item {
                 item: self.id,
                 kind: 0x77,
             });
-            ctx.events.push(HitEvent::Sound(self.id, 0x33));
+            ctx.events.push(self.sound_event(0x33));
         }
     }
 

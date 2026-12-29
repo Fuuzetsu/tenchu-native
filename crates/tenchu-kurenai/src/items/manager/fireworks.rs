@@ -41,7 +41,7 @@ impl Item {
                         .push(HitEvent::FireworkLaunch(self.effect_position));
                     ctx.combat.next_id();
                     self.firework_strike(ctx, 0x10023100, 40.);
-                    ctx.events.push(HitEvent::Sound(self.id, 0x3f));
+                    ctx.events.push(self.sound_event(0x3f));
                     self.step = 2;
                 }
             }
@@ -79,7 +79,7 @@ impl Item {
                 ctx.events
                     .push(HitEvent::FireworkBurst(self.rocket_position));
                 self.remove(ctx.combat);
-                ctx.events.push(HitEvent::Sound(self.id, 0x40));
+                ctx.events.push(self.sound_event(0x40));
                 self.step = 20;
             }
             10 | 11 => {

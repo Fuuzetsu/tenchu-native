@@ -247,6 +247,29 @@ uses the original gust rolls and blast slots, with local speed and
 acceleration for the other region. The checkpoint saves both particle
 fields and the regional motion. Each draw reads the completed tick.
 
+## Kurenai spatial sound task order and source positions (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/sound/{spatial_requests,
+spatial_initialize,spatial_update,spatial_control,events_lifecycle,
+events_update,game_voice,game_queue}.c, src/task/{lifecycle,dispatch}.c
+and src/system/frame.c. Allocate voices in request order and run the
+ProLogic tasks newest first within priority 32000. Each task keeps its
+starting point through Init, then follows a live object. Use the field's
+incoming view matrix, the updated player height and the five-degree pan
+limit. Defer loop stop to Main. System pauses and event dispatch suppress
+group 3 updates. A player-only pause leaves those updates active.
+
+Followed src/character/{enemy_sound,sequence_events}.c,
+src/animal/{sequence,chicken}.c, src/item/{manager_services,loop_sound}.c,
+src/stage/{beniya_spy,break_object,pitfall,rotating_wall,door_motion}.c and
+src/survival/enemies.c for object versus fixed sources. Pitch, move,
+pause and voice tests exercise the EE queue and the IOP mixer described
+in src/iop/{voice,timed_play,effect_timer}.c. Direct game requests still
+precede the spatial batch. Competing item loops use camera distances to
+body positions, which can differ from the legacy model's cached display
+distances. Bank reads remain synchronous. Checkpoints use kurenai-jp-9
+for the new event and listener state.
+
 ## Kurenai menu music gates and movie audio clocks (2026-12-30)
 
 Compared tenchu-kurenai-decomp 8ba3a03 src/system/frame.c,
@@ -1720,10 +1743,9 @@ src/stage/{background_stream,warp_complete}.c and
 src/cutscene/{read_sound,read_stage_sound,system_commands,character_commands,
 final_setup}.c. The four SeEvent channels use the executable's original
 candidate order, including the early terminator before emitter 42 in stage
-zero. System and cast requests preserve the source order. Object and actor
-requests are collected after the world tick, so their starting positions,
-voice allocation order across task lists and retired objects can differ from
-the EE. Disc bank reads complete synchronously. CUTMAN does not wait on RPC
+zero. System and cast requests preserve the source order. The later spatial
+sound update records the request order and position before an object can
+move or leave the world. Disc bank reads complete synchronously. CUTMAN does not wait on RPC
 completion or on each audio control step during scene changes.
 
 ## Kurenai campaign host (2026-12-29)

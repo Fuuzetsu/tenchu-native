@@ -52,7 +52,7 @@ impl Player {
                         quake: [6., 0.35, 1.],
                         horizontal_chance: 50,
                     });
-                    self.sounds.push(0x3d);
+                    m.hit_events.push(self.actor.sound_event(0x3d));
                     self.actor.step = 2;
                 }
                 if self.motion_end() {
@@ -83,7 +83,7 @@ impl Player {
                     self.actor.status |= 8;
                     self.item.frames = 30;
                 }
-                self.sounds.push(0x3e);
+                m.hit_events.push(self.actor.sound_event(0x3e));
                 self.kill_held(m);
                 self.actor.step = 2;
             }

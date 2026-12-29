@@ -114,6 +114,7 @@ impl Swarm {
                 self.find_target(combat);
                 events.push(HitEvent::LoopSound {
                     item: self.bees[0].id,
+                    position: self.bees[0].position,
                     channel: 4,
                 });
                 return;
@@ -185,6 +186,7 @@ impl Swarm {
         if active {
             events.push(HitEvent::LoopSound {
                 item: self.bees[0].id,
+                position: self.bees[0].position,
                 channel: 4,
             });
         }

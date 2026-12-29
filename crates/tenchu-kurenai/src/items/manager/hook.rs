@@ -101,7 +101,7 @@ impl Item {
                 points.push(point);
                 point += step;
             }
-        } else if rope.segments > 1 {
+        } else if self.rope.as_ref().unwrap().segments > 1 {
             let mut base = rope.start;
             let mut speed = rope.acceleration * (rope.travel / 2.);
             let mut offset = Vec2::ZERO;
@@ -207,7 +207,8 @@ impl Item {
                 // The hit test uses the previous displayed head, including its curve.
                 if self.body.position.y <= rope.target.y {
                     self.state = State::HookWait;
-                    ctx.spark(self.id, 0x62, rope.target);
+                    let target = rope.target;
+                    ctx.spark(self, 0x62, target);
                 } else {
                     rope.segments = rope.segments.wrapping_add(1);
                     self.body.position = rope.origin;
@@ -241,7 +242,7 @@ impl Item {
             }
             _ => unreachable!(),
         }
-        if rope.segments > 1 {
+        if self.rope.as_ref().unwrap().segments > 1 {
             self.frames = self.frames.wrapping_add(1);
         }
         self.visible = true;

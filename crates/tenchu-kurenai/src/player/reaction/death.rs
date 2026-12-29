@@ -167,12 +167,12 @@ impl Player {
                 position: Some(position),
                 direction: Some(self.model.rotation),
             });
-            self.sounds.push(45);
+            m.hit_events.push(c.sound_event(45));
             m.hit_events.push(HitEvent::GroundEffect {
                 kind: 55,
                 position: position.with_y(c.stage_position.y - 1.0),
             });
-            self.sounds.push(46);
+            m.hit_events.push(c.sound_event(46));
             c.action_flags2 |= 0x4000000;
         }
         c.behavior_state = 0;

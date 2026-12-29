@@ -63,12 +63,10 @@ impl Player {
                 if self.item.frames > 11 {
                     self.item.side = 3;
                     let code = if fire {
-                        m.hit_events
-                            .push(super::HitEvent::Sound(self.actor.id, 0x35));
+                        m.hit_events.push(self.actor.sound_event(0x35));
                         self.item.code
                     } else if blowgun {
-                        m.hit_events
-                            .push(super::HitEvent::Sound(self.actor.id, 0x32));
+                        m.hit_events.push(self.actor.sound_event(0x32));
                         0x2717
                     } else {
                         self.item.code
@@ -157,7 +155,7 @@ impl Player {
                 )?;
                 self.sight_item_start(data, m, self.item.code)?;
                 if fire {
-                    m.hit_events.push(super::HitEvent::Sound(self.actor.id, 10));
+                    m.hit_events.push(self.actor.sound_event(10));
                 }
                 self.item.frames = 0;
                 self.actor.step = 1;
@@ -225,10 +223,8 @@ impl Player {
                         item.body.flags |= 0x10000;
                     }
                     if !thrown && !cannon {
-                        m.hit_events.push(super::HitEvent::Sound(
-                            self.actor.id,
-                            if tube { 0x32 } else { 0x35 },
-                        ));
+                        m.hit_events
+                            .push(self.actor.sound_event(if tube { 0x32 } else { 0x35 }));
                     }
                     item.release(&self.model);
                     if !bow

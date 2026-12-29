@@ -418,7 +418,12 @@ fn kurenai_disc_coop_remote_room() {
     );
     step(&mut w, &port);
     assert_ne!(w.stage.groups[group].flags & 0x10, 0);
-    assert!(w.objects.sounds.iter().any(|s| s.0 == 3153));
+    assert!(
+        w.mission
+            .hit_events
+            .iter()
+            .any(|s| matches!(s, tenchu_kurenai::mission::HitEvent::PositionSound(3153, _)))
+    );
 }
 
 #[test]

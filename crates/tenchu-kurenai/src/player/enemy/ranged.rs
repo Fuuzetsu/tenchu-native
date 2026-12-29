@@ -1,4 +1,4 @@
-use super::{Actor, Enemy, HitEvent, Mission, Resources, Result, Roster};
+use super::{Actor, Enemy, Mission, Resources, Result, Roster};
 
 impl Actor {
     pub(super) fn prepare_shot(
@@ -79,7 +79,7 @@ impl Enemy {
                 self.look_target(roster, player, 0.1);
                 let a = &mut self.unit;
                 if a.motion_event & 1 != 0 {
-                    m.hit_events.push(HitEvent::Sound(a.actor.id, 0x35));
+                    m.hit_events.push(a.actor.sound_event(0x35));
                     a.fire_shot(m)?;
                     a.actor.step = 2;
                 }
@@ -122,7 +122,7 @@ impl Enemy {
                     a.actor.step = 5;
                 }
             } else if a.motion_event & 1 != 0 {
-                m.hit_events.push(HitEvent::Sound(a.actor.id, 0x35));
+                m.hit_events.push(a.actor.sound_event(0x35));
                 a.fire_shot(m)?;
                 a.motion_event &= !1;
                 a.actor.step = 5;
@@ -235,7 +235,7 @@ impl Enemy {
                 a.fire_shot(m)?;
                 a.item.held = held;
                 if id == 26 {
-                    m.hit_events.push(HitEvent::Sound(a.actor.id, 0x33));
+                    m.hit_events.push(a.actor.sound_event(0x33));
                 }
                 self.state.special_attack_ready = self.state.special_attack_ready.wrapping_sub(1);
                 a.actor.step += 1;

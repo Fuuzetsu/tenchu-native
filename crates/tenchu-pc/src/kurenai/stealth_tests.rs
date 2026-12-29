@@ -316,7 +316,10 @@ fn kurenai_disc_stealth_single() {
                 let mut layers = Vec::new();
                 for event in &p.events {
                     if let tenchu_assets::kurenai::sequence::Event::Hit { kind, .. } = *event {
-                        assert!(p.sounds.contains(if kind == 0 { &46 } else { &45 }));
+                        assert!(
+                            super::audio_tests::actor_sounds(&m, p.actor.id)
+                                .contains(if kind == 0 { &46 } else { &45 })
+                        );
                         if kind != 55 {
                             layers.extend(341u16..=346);
                         }

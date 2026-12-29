@@ -73,7 +73,7 @@ impl Mission {
                 }
                 c.damage.remember(source.strike.id);
                 if let Some(sound) = c.guard_sound() {
-                    self.hit_events.push(HitEvent::Sound(c.id, sound));
+                    self.hit_events.push(c.sound_event(sound));
                 }
                 c.previous_life = c.life;
                 self.hit_events.push(HitEvent::enemy_life(c));

@@ -226,13 +226,7 @@ impl Breakable {
         self.active = false;
     }
 
-    fn shatter(
-        &mut self,
-        f: &mut Frame,
-        groups: &mut [Group],
-        m: &mut Mission,
-        timer: &mut impl FnMut() -> u16,
-    ) {
+    fn shatter(&mut self, groups: &mut [Group], m: &mut Mission, timer: &mut impl FnMut() -> u16) {
         groups[self.group].flags |= 0x10;
         self.remove(m);
         let def = &self.data;
@@ -263,7 +257,7 @@ impl Breakable {
                 difficulty: 7,
             });
         }
-        f.sound(i32::from(def.break_sound), position);
+        m.stage_sound(i32::from(def.break_sound), position);
         m.game.stage_events |= self.event_mask;
     }
 
@@ -287,9 +281,9 @@ impl Breakable {
             self.cooldown = self.cooldown.saturating_sub(1);
             if self.cooldown == 0 && self.durability > 0 && self.hit(m) {
                 if self.durability <= 0 {
-                    self.shatter(f, groups, m, timer);
+                    self.shatter(groups, m, timer);
                 } else {
-                    f.sound(i32::from(self.data.hit_sound), self.object.position);
+                    m.stage_sound(i32::from(self.data.hit_sound), self.object.position);
                 }
                 self.cooldown = 60;
             }

@@ -1,5 +1,6 @@
+use super::audio_tests::actor_sounds;
 use super::*;
-use tenchu_kurenai::{input::TRIANGLE, mission::HitEvent};
+use tenchu_kurenai::input::TRIANGLE;
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
@@ -47,16 +48,10 @@ fn kurenai_disc_use_recovery() {
                 let c = &player.actor;
                 assert_eq!(c.life, if tick < consume { 35. } else { life });
                 assert_eq!(m.player_life.current, c.life);
+                assert_eq!(actor_sounds(&m, c.id).contains(&0x3c), tick == sound);
+                assert_eq!(actor_sounds(&m, c.id).contains(&0x3b), tick == consume);
                 assert_eq!(
-                    m.hit_events.contains(&HitEvent::Sound(c.id, 0x3c)),
-                    tick == sound
-                );
-                assert_eq!(
-                    m.hit_events.contains(&HitEvent::Sound(c.id, 0x3b)),
-                    tick == consume
-                );
-                assert_eq!(
-                    m.hit_events.contains(&HitEvent::Sound(c.id, 0x31)),
+                    actor_sounds(&m, c.id).contains(&0x31),
                     tick == release && !food
                 );
                 if tick == 0 {

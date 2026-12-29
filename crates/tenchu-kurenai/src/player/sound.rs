@@ -38,12 +38,16 @@ impl Player {
         timer: &mut impl FnMut() -> u16,
     ) {
         if let Some(sound) = m.voice_sound(&self.actor, data, voice, None, timer) {
-            self.sounds.push(sound);
+            m.hit_events.push(self.actor.sound_event(sound));
         }
     }
 }
 
 impl Character {
+    pub fn sound_event(&self, id: u16) -> crate::mission::HitEvent {
+        crate::mission::HitEvent::Sound(self.id, id, self.position)
+    }
+
     pub fn noise(&self, stage: &crate::Stage) -> u8 {
         let attribute = stage.attributes[self.ground_type as usize];
         if self.control_type != 0

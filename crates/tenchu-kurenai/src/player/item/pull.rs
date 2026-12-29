@@ -1,4 +1,4 @@
-use super::{HitEvent, Mission, Player, Resources};
+use super::{Mission, Player, Resources};
 use crate::{
     Stage,
     collision::player_hit_point,
@@ -69,7 +69,7 @@ impl Player {
             && player_hit_point(stage, self.actor.stage_position, 70.).is_none()
         {
             self.release_rope(data, true)?;
-            m.hit_events.push(HitEvent::Sound(self.actor.id, 0x55));
+            m.hit_events.push(self.actor.sound_event(0x55));
             return Ok(());
         }
         let target = self.item.grapple.pull_target;
@@ -143,7 +143,7 @@ impl Player {
                 let anchor = self.item.grapple.anchor.point;
                 let delta = anchor - self.actor.position;
                 self.set_yaw(between(delta.x, delta.z, 0.));
-                m.hit_events.push(HitEvent::Sound(self.actor.id, 0x56));
+                m.hit_events.push(self.actor.sound_event(0x56));
                 self.actor.action_flags2 |= 0x2000040;
                 self.change_motion(data, 0x83, 12)?;
                 self.actor.action_flags |= 4;

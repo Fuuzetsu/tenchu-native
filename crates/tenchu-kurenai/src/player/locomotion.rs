@@ -1,5 +1,5 @@
 mod evasion;
-use super::{Control, Player, Resources, Target};
+use super::{Control, Player, Resources};
 use crate::{
     input::{CIRCLE, CROSS, L1, R1, R2, SQUARE},
     math::wrap,
@@ -28,8 +28,11 @@ pub(super) fn direction_choice(angle: f32, [front, back, left, right]: [i32; 4])
 }
 
 impl Player {
-    pub(super) fn turn_to(&mut self, target: Option<Target>, limit: f32) -> Turn {
-        let Some(target) = target.filter(|_| self.input.buttons.held & R2 != 0) else {
+    pub(super) fn turn_to(&mut self, limit: f32) -> Turn {
+        let Some(target) = self
+            .lock_target
+            .filter(|_| self.actor.control_type == 0 && self.input.buttons.held & R2 != 0)
+        else {
             return Turn::Untargeted;
         };
         let offset = target.position - self.actor.stage_position;
@@ -102,7 +105,7 @@ impl Player {
         if self.input.buttons.held & R1 != 0 && !self.try_attach(stage, control, false) {
             self.crouch(data)?;
         } else {
-            self.turn_to(control.lock_target, 0.41887903);
+            self.turn_to(0.41887903);
         }
         Ok(())
     }
@@ -243,7 +246,7 @@ impl Player {
         }
         if moving {
             self.actor.change_action(if held & R2 != 0 { 2 } else { 3 });
-        } else if self.turn_to(control.lock_target, 0.41887903) == Turn::Untargeted {
+        } else if self.turn_to(0.41887903) == Turn::Untargeted {
             let mut motion = if self.actor.motion == 0xe { 0xe } else { 0 };
             if held & R2 != 0
                 && !control.view.direct
@@ -395,7 +398,7 @@ impl Player {
             self.actor.step = 1;
         }
         if self.actor.step == 1 {
-            let target = control.lock_target.map(|t| t.id);
+            let target = self.lock_target.map(|t| t.id);
             if target.is_some() && target != self.previous_target {
                 self.change_motion(data, 4, 4)?;
                 self.previous_target = target;
@@ -419,14 +422,12 @@ impl Player {
                 if self.actor.motion != motion {
                     self.change_motion(data, motion, 4)?;
                 }
-                if self.turn_to(control.lock_target, 0.017453292) == Turn::Untargeted {
+                if self.turn_to(0.017453292) == Turn::Untargeted {
                     self.manual_turn();
                 }
                 self.add_movement(self.action_facing, self.move_speed);
             }
-        } else if self.actor.step == 2
-            && self.turn_to(control.lock_target, 0.41887903) != Turn::Turning
-        {
+        } else if self.actor.step == 2 && self.turn_to(0.41887903) != Turn::Turning {
             self.actor.step = 1;
         }
         self.run_keys(data, stage, control, m, timer, true)

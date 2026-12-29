@@ -69,6 +69,7 @@ pub struct Mission {
     pub kaiden_bonus: i32,
     pub stealth_effects: u32,
     pub stealth: crate::player::Stealth,
+    pub lock_gauge: crate::player::LockGauge,
     pub shuriken_facing_y: f32,
 }
 
@@ -126,6 +127,7 @@ impl Mission {
             player_life: Health::default(),
             kaiden_bonus: 0,
             stealth_effects: 0,
+            lock_gauge: Default::default(),
             stealth: Default::default(),
             shuriken_facing_y: 0.0,
         }

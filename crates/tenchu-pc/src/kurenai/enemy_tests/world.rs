@@ -169,3 +169,41 @@ fn kurenai_disc_camera_zoom() {
     assert!(!w.camera.view().direct);
     assert_eq!(w.camera.focal_length, 450.);
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_lock_gauge() {
+    use tenchu_kurenai::input::{Pad, Port, R2};
+    let mut w = load(12);
+    let mut port = Port::default();
+    for _ in 0..540 {
+        port.update(Pad {
+            buttons: R2,
+            ..Default::default()
+        });
+        w.tick(&port, Default::default(), &mut || 7).unwrap();
+        if w.player.lock_target.is_some() {
+            break;
+        }
+    }
+    let target = w.player.lock_target.unwrap().id;
+    assert_eq!(w.mission.lock_gauge.alpha, 0);
+    port.update(Pad::default());
+    w.tick(&port, Default::default(), &mut || 7).unwrap();
+    assert!(w.player.lock_target.is_none());
+    assert_eq!(w.mission.lock_gauge.alpha, 0);
+    let enemy = &w.roster.get(target - 0x100).unwrap().unit;
+    let (life, root) = (enemy.actor.life, enemy.model.bone(0));
+    for age in 0..=32 {
+        port.update(Pad::default());
+        w.tick(&port, Default::default(), &mut || 7).unwrap();
+        let gauge = &w.mission.lock_gauge;
+        assert_eq!(
+            (gauge.target, gauge.alpha, gauge.life),
+            (Some(target), 128 - age * 4, life)
+        );
+        if age == 0 {
+            assert_eq!(gauge.matrix, root);
+        }
+    }
+}

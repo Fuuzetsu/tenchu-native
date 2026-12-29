@@ -5,7 +5,7 @@ use tenchu_kurenai::{
     combat::{Combat, Hit},
     input::{CIRCLE, CROSS, L3, Pad, Port, R1, R2, SQUARE},
     mission::Mission,
-    player::{Control, Effect, Player, Resources, Target, View, unlocked_abilities},
+    player::{Control, Effect, Player, Resources, View, unlocked_abilities},
 };
 
 fn fixture(mut test: impl FnMut(&tenchu_kurenai::Stage, &Resources, Player, Control)) {
@@ -115,14 +115,21 @@ fn kurenai_disc_guard_release() {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_lock_turn() {
-    fixture(|stage, data, mut player, mut control| {
+    fixture(|stage, data, mut player, control| {
         let mut port = Port::default();
         let mut mission = Mission::new(0, 1);
         let origin = player.actor.position;
-        control.lock_target = Some(Target {
-            id: 1,
-            position: origin - Vec3::Z * 100.0,
-        });
+        mission.master.precaution = 17;
+        mission
+            .combat
+            .targets
+            .push(tenchu_kurenai::combat::Opponent {
+                id: 1,
+                category: 1000,
+                life: 1.,
+                stage_position: origin - Vec3::Z * 100.,
+                ..Default::default()
+            });
         for tick in 0..6 {
             port.update(Pad {
                 buttons: R2,

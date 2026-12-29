@@ -121,7 +121,7 @@ impl Player {
         Ok(())
     }
 
-    fn swim_lock(&mut self, data: &Resources, control: Control) -> Result<()> {
+    fn swim_lock(&mut self, data: &Resources) -> Result<()> {
         if self.input.level == 0 || self.input.buttons.held & R1 != 0 {
             self.actor.change_action(0x5b);
             return Ok(());
@@ -135,7 +135,7 @@ impl Player {
             self.actor.step = 1;
         }
         if self.actor.step == 1 {
-            let target = control.lock_target.map(|t| t.id);
+            let target = self.lock_target.map(|t| t.id);
             let changed = target.is_some() && target != self.previous_target;
             self.previous_target = target;
             if changed {
@@ -152,14 +152,12 @@ impl Player {
                 if self.actor.motion != motion {
                     self.change_motion(data, motion, 4)?;
                 }
-                if self.turn_to(control.lock_target, 0.017453292) == Turn::Untargeted {
+                if self.turn_to(0.017453292) == Turn::Untargeted {
                     self.manual_turn();
                 }
                 self.add_movement(self.action_facing, self.move_speed);
             }
-        } else if self.actor.step == 2
-            && self.turn_to(control.lock_target, 0.41887903) != Turn::Turning
-        {
+        } else if self.actor.step == 2 && self.turn_to(0.41887903) != Turn::Turning {
             self.actor.step = 1;
         }
         if self.input.buttons.buffered & CROSS != 0 {
@@ -199,7 +197,7 @@ impl Player {
         }
         match self.actor.swim {
             Swim::Stroke => return self.swim_stroke(data),
-            Swim::Lock => return self.swim_lock(data, control),
+            Swim::Lock => return self.swim_lock(data),
             Swim::Idle => (),
         }
         let step = self.actor.step;

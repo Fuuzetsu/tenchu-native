@@ -127,6 +127,7 @@ impl World {
             }
             if *phase != Phase::Player {
                 roster.tick_stealth_event(data, player, m, false)?;
+                m.lock_gauge.tick(roster);
                 roster.init_semimaru(data, m, &mut |_| true)?;
                 roster.tick_semimaru(data, stage, player, m, timer)?;
                 let first = m.hit_events.len();

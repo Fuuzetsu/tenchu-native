@@ -29,7 +29,6 @@ impl Player {
         &mut self,
         data: &Resources,
         stage: &crate::Stage,
-        control: Control,
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
@@ -37,7 +36,7 @@ impl Player {
             self.actor.think(0);
             self.actor.action_flags2 |= 8;
             self.action_facing = self.move_direction;
-            if control.lock_target.is_some() {
+            if self.lock_target.is_some() {
                 self.change_motion(data, 4, 4)?;
                 self.actor.step = 3;
                 return Ok(());
@@ -48,7 +47,7 @@ impl Player {
             self.actor.step = 1;
         }
         if self.actor.step == 3 {
-            if self.turn_to(control.lock_target, PI / 7.5) != Turn::Turning {
+            if self.turn_to(PI / 7.5) != Turn::Turning {
                 self.actor.step = 1;
             }
             return Ok(());
@@ -61,7 +60,7 @@ impl Player {
             self.model.hold(true);
             self.actor.step = 2;
         }
-        self.turn_to(control.lock_target, PI / 30.0);
+        self.turn_to(PI / 30.0);
         let down = self.input.buttons.buffered;
         let held = self.input.buttons.held;
         if self.motion_event < 0
@@ -148,9 +147,7 @@ impl Player {
             self.actor.change_action(0x3e);
         } else if self.try_carry(stage, m) {
             return Ok(());
-        } else if !self.crouch_skill(false)
-            && self.turn_to(control.lock_target, 0.41887903) == Turn::Untargeted
-        {
+        } else if !self.crouch_skill(false) && self.turn_to(0.41887903) == Turn::Untargeted {
             let motion = if !control.view.direct && self.manual_turn().is_some() {
                 0x6c
             } else {
@@ -180,7 +177,7 @@ impl Player {
             self.crawl.check = 0;
             self.actor.step = 1;
         }
-        if self.turn_to(control.lock_target, 0.10471976) == Turn::Untargeted {
+        if self.turn_to(0.10471976) == Turn::Untargeted {
             self.manual_turn();
         }
         let stick = wrap(self.previous_stick - PI).abs();

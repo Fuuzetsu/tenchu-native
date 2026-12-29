@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai lock-on selection and gauge (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/character/{player_main,target,
+target_checks,target_angle,target_turn,player_run,player_swim_lock}.c
+and src/hud/lockon_task.c. Scan the ordered hit list after commands.
+A target at 600 units passes the distance check but cannot replace the
+sector minimum. An acquired lock is valid through 900. Priority 11
+samples the previous tick's published target and holds the last health
+through the 32-step fade. The gauge draw pass remains separate.
+
 ## Kurenai camera quakes (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/camera/{player_quake,view}.c,

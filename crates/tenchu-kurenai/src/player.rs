@@ -38,7 +38,9 @@ mod hanging;
 mod item;
 pub use item::{Grapple, ItemUse};
 mod jump;
+mod lock;
 mod locomotion;
+pub use lock::LockGauge;
 mod paralysis;
 mod pickup;
 mod reaction;
@@ -241,7 +243,6 @@ impl View {
 pub struct Control {
     pub pad: Controls,
     pub view: View,
-    pub lock_target: Option<Target>,
     pub game_flags: u32,
     pub port: u8,
     pub precaution: u8,
@@ -269,6 +270,7 @@ pub struct Actor {
     pub item: ItemUse,
     pub cord: Option<Cord>,
     pub reticle: Option<bool>,
+    pub lock_target: Option<Target>,
     pub move_direction: f32,
     pub camera_dummy_height: Option<f32>,
     pub camera_action: u16,
@@ -345,6 +347,7 @@ impl Player {
             item: ItemUse::default(),
             cord: None,
             reticle: None,
+            lock_target: None,
             camera_dummy_height: None,
             move_direction: 0.0,
             camera_action: 0,
@@ -706,6 +709,9 @@ impl Player {
         {
             self.command_check(data, port, control);
         }
+        if !crawling && !substituting {
+            self.lock_on(mission);
+        }
         if self.stealth_cancel != Some(self.actor.action) {
             self.stealth_cancel = None;
         }
@@ -721,7 +727,7 @@ impl Player {
             8 => self.squat_idle(data, stage, control, mission, timer)?,
             9 => self.squat_move(data, stage, control, mission, timer)?,
             10 | 12 => self.crawl(data, stage, control)?,
-            0xb => self.step(data, stage, control, mission, timer)?,
+            0xb => self.step(data, stage, mission, timer)?,
             0xf..=0x12 => self.roll(data, stage, control, mission, timer)?,
             0x3e => self.squat_turn(data)?,
             0x3a => self.jump(data, stage, mission, timer)?,

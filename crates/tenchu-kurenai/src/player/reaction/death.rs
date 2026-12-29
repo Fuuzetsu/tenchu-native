@@ -5,15 +5,23 @@ use crate::{
 };
 
 impl Player {
-    pub(super) fn tech_camera(&mut self, m: &mut Mission, mode: u8) {
+    pub(in crate::player) fn tech_camera(&mut self, m: &mut Mission, mode: u8) {
+        self.tech_camera_target(m, None, mode);
+    }
+
+    pub(super) fn tech_camera_target(&mut self, m: &mut Mission, target: Option<usize>, mode: u8) {
         if m.tech_camera_enabled && !m.tech_camera_reserved {
             self.actor.flags &= !0x400;
             self.model.bone10 = Default::default();
             m.hit_events.push(HitEvent::TechCamera {
                 actor: self.actor.id,
+                target,
                 action: self.actor.action,
                 mode,
             });
+            if let Some(id) = target {
+                m.actor_response(id, super::ActorResponse::TechniqueTarget);
+            }
         }
     }
 

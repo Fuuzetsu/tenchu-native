@@ -30,6 +30,7 @@ pub enum ItemResponse {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ActorResponse {
     DisguiseEnd,
+    TechniqueTarget,
     Throw,
     Counter {
         defender: usize,
@@ -90,6 +91,7 @@ pub enum HitEvent {
     },
     TechCamera {
         actor: usize,
+        target: Option<usize>,
         action: i32,
         mode: u8,
     },
@@ -239,6 +241,10 @@ impl Mission {
         use ActorResponse::*;
         match response {
             DisguiseEnd => c.disguise_time = 0,
+            TechniqueTarget => {
+                c.flags &= !0x400;
+                model.bone10 = Default::default();
+            }
             Throw => c.action_flags2 |= 0x200000000,
             Counter { defender, flags } => {
                 c.damage.source = Some(defender);

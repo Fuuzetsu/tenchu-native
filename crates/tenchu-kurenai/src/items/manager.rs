@@ -43,6 +43,8 @@ const CAPACITY: usize = 128;
 #[derive(Clone, Copy)]
 struct FreeSlot {
     id: usize,
+    code: i16,
+    owner: Option<usize>,
     work: Vec3,
 }
 
@@ -87,6 +89,8 @@ impl Default for Manager {
                 .rev()
                 .map(|id| FreeSlot {
                     id,
+                    code: 0,
+                    owner: None,
                     work: Vec3::ZERO,
                 })
                 .collect(),
@@ -207,6 +211,21 @@ impl Manager {
         self.items.iter().find(|item| item.id == id)
     }
 
+    // DelItemTask only unlinks the task. A delayed hit can still sample its
+    // category and owner until a new item reuses this slot.
+    pub(crate) fn damage_source(&self, id: usize) -> Option<Opponent> {
+        if let Some(item) = self.item(id) {
+            return Some(item.opponent());
+        }
+        let slot = self.free.iter().find(|s| s.id == id && s.code != 0)?;
+        Some(Opponent {
+            id,
+            category: slot.code,
+            owner: slot.owner,
+            ..Default::default()
+        })
+    }
+
     pub fn item_mut(&mut self, id: usize) -> Option<&mut Item> {
         self.items.iter_mut().find(|item| item.id == id)
     }
@@ -244,7 +263,7 @@ impl Manager {
         {
             old.body.flags |= 8;
         }
-        let FreeSlot { id, work } = self.free.pop().ok_or("Kurenai item pool full")?;
+        let FreeSlot { id, work, .. } = self.free.pop().ok_or("Kurenai item pool full")?;
         self.items.push(Item {
             id,
             owner,
@@ -314,7 +333,12 @@ impl Item {
         } else {
             self.body.normal
         };
-        FreeSlot { id: self.id, work }
+        FreeSlot {
+            id: self.id,
+            code: self.code,
+            owner: self.owner,
+            work,
+        }
     }
 
     fn hit_phase(&self, ctx: &mut Update) -> bool {

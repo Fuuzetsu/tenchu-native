@@ -185,3 +185,114 @@ fn kurenai_disc_enemy_activity_and_alert() {
         .unwrap();
     assert_eq!(m.score.detections, 2);
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_snare_pair() {
+    use glam::Vec3;
+    use tenchu_kurenai::{
+        combat::Hit,
+        input::{Pad, Port, TRIANGLE},
+        player::Control,
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
+    for (alert, interrupt) in [(false, false), (true, false), (true, true)] {
+        let mut layout = assets.enemy_layout(0, 0).unwrap();
+        layout.initial = 1;
+        layout.placements.remove(0);
+        layout.placements.truncate(1);
+        layout.placements[0].position = [2620., -1508., -7773., 1.];
+        data.load_enemies(&assets, &layout).unwrap();
+        let mut m = Mission::new(0, 1);
+        let mut p = Player::new(&data, stage.start).unwrap();
+        m.register_player(&mut p.actor);
+        p.actor.inventory.add(0x2748, 1);
+        let mut roster = Roster::make(layout, &mut m, &mut || 0).unwrap();
+        for _ in 0..2 {
+            roster
+                .initialize(&data, &stage, &mut m, |_| true, &mut || 0)
+                .unwrap();
+        }
+        let e = roster.get_mut(0).unwrap();
+        if alert {
+            e.unit.actor.flags |= 0x8000;
+        }
+        let mut port = Port::default();
+        let mut control = Control::default();
+        control.view.eye = p.actor.position - Vec3::Y * 100.;
+        control.view.target = control.view.eye + Vec3::new(-60., -4., -80.);
+        let mut finished = None;
+        let mut impact = None;
+        for tick in 0..720 {
+            m.combat.contacts(0);
+            m.hit_events.clear();
+            port.update(Pad {
+                buttons: if tick < 48 { TRIANGLE } else { 0 },
+                ..Default::default()
+            });
+            if interrupt && tick == 120 {
+                p.actor.change_action(1);
+            }
+            p.tick(&data, &stage, &port, control, &mut m, &mut || 0)
+                .unwrap();
+            roster.apply_responses(&mut m, 0);
+            if tick >= 65 {
+                let e = roster.get_mut(0).unwrap();
+                e.tick(&data, &stage, &mut p, &mut m, &mut || 0).unwrap();
+                let c = &e.unit.actor;
+                if c.life != 35.0 {
+                    impact.get_or_insert(tick);
+                }
+                if tick == 66 {
+                    assert_eq!((p.actor.motion, c.motion), (227, 228));
+                    assert_eq!(c.flags & 0x400, 0);
+                    let cord = e.unit.cord.as_ref().unwrap();
+                    assert_eq!(cord.points().count(), 16);
+                    assert_eq!(cord.segment, Vec3::NEG_Y * 20.);
+                    assert_eq!(p.cord.as_ref().unwrap().count, 16);
+                }
+                if tick == 120 && interrupt {
+                    assert_eq!((c.step, c.motion), (10, 229));
+                    assert!(p.cord.is_none());
+                }
+                if tick == 413 {
+                    assert!(p.cord.is_none());
+                    assert_eq!(e.unit.cord.as_ref().unwrap().points().count(), 15);
+                }
+                if c.action != 0x47 {
+                    finished = Some((tick, c.action, c.life));
+                    assert!(e.unit.cord.is_none());
+                    break;
+                }
+            }
+            m.tick_items(&stage, &data, &mut p, &mut || 0);
+            if tick == 64 {
+                let item = &m.items.items[0];
+                let o = m
+                    .combat
+                    .object_mut(Some(roster.get(0).unwrap().unit.actor.id))
+                    .unwrap();
+                o.position = item.body.position;
+                o.body = Hit::Sphere {
+                    center: o.position,
+                    radius: 10.,
+                };
+            }
+        }
+        assert_eq!(impact, (!interrupt).then_some(345));
+        assert_eq!(
+            finished,
+            Some(if interrupt {
+                (197, 1, 35.0)
+            } else if alert {
+                (536, 1, 21.0)
+            } else {
+                (475, 33, 0.0)
+            })
+        );
+        assert_eq!(m.score.stealth_types[7], i16::from(!alert));
+    }
+}

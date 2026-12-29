@@ -30,6 +30,7 @@ pub use attack::Attack;
 mod attachment;
 mod ceiling;
 mod crawl;
+mod enemy;
 mod hanging;
 mod item;
 pub use item::{Grapple, ItemUse};
@@ -37,6 +38,7 @@ mod jump;
 mod locomotion;
 mod pickup;
 mod reaction;
+pub use reaction::Cord;
 mod sequence;
 mod skills;
 mod sound;
@@ -239,6 +241,7 @@ pub struct Actor {
     lance_blends: bool,
     pub attack: Attack,
     pub item: ItemUse,
+    pub cord: Option<Cord>,
     pub reticle: Option<bool>,
     pub move_direction: f32,
     pub camera_dummy_height: Option<f32>,
@@ -310,6 +313,7 @@ impl Player {
             lance_blends: false,
             attack: Attack::default(),
             item: ItemUse::default(),
+            cord: None,
             reticle: None,
             camera_dummy_height: None,
             move_direction: 0.0,
@@ -363,6 +367,42 @@ impl Player {
         anchor: bool,
     ) -> Result<()> {
         let entry = data.motion(&self.actor, motion)?;
+        self.select_entry(data, motion, blend, anchor, entry)
+    }
+
+    fn target_motion(&mut self, data: &Resources, motion: i32, blend: i16) -> Result<()> {
+        let id = self
+            .actor
+            .damage
+            .target_motions
+            .ok_or("Missing Kurenai partner")?;
+        let definition = if id == data.definition.id {
+            &data.definition.base
+        } else {
+            data.characters
+                .values()
+                .find(|d| d.id == id)
+                .ok_or_else(|| format!("Missing Kurenai partner {id}"))?
+        };
+        let entry = definition
+            .motions
+            .get(motion as usize)
+            .copied()
+            .flatten()
+            .ok_or_else(|| format!("Missing Kurenai partner {id} motion {motion}"))?;
+        self.select_entry(data, motion, blend, self.actor.action_flags & 4 != 0, entry)?;
+        self.actor.action_flags2 |= 0x20000000;
+        Ok(())
+    }
+
+    fn select_entry(
+        &mut self,
+        data: &Resources,
+        motion: i32,
+        blend: i16,
+        anchor: bool,
+        entry: Motion,
+    ) -> Result<()> {
         let clip = data.resolve(entry)?;
         self.selected_motion = entry;
         let c = &mut self.actor;
@@ -507,6 +547,7 @@ impl Player {
         }
         let height = minimum.y - (c.position.y + c.body_offset.y);
         c.height = match c.action {
+            _ if c.control_type != 0 => height,
             0x13..=0x18 => height.min(-90.0),
             0x64 => height.min(-50.0),
             0x66 => self.model.translation.y - c.position.y,
@@ -518,9 +559,9 @@ impl Player {
                 .max((minimum.z - maximum.z).abs())
                 * 0.5
         } else if (1..8).contains(&c.behavior_state) {
-            0.6 * data.definition.radius
+            0.6 * data.character(c).radius
         } else {
-            data.definition.radius
+            data.character(c).radius
         };
         c.body_disabled = false;
     }
@@ -598,7 +639,6 @@ impl Player {
             0xe => self.swim_exit(data)?,
             0x5b | 0x5c => self.swim(data, control, mission)?,
             0x5d => self.swim_damage(data, mission, control.cutscene_status, timer)?,
-            0x5e => self.drown(data, mission, control.cutscene_status, timer)?,
             0 => self.guard(data, stage, control)?,
             1 => self.neutral(data, stage, control, combat)?,
             2 => self.lock_run(data, stage, control, combat)?,
@@ -615,21 +655,7 @@ impl Player {
             0x1a => self.hanging(data, stage)?,
             0x1b => self.drop_ledge(data, mission)?,
             0x1c => self.attached(data, control)?,
-            0x1d..=0x1f | 0x31 | 0x3c | 0x48 | 0x49 => self.guard_hit(data, mission)?,
-            0x20 | 0x21 => self.death(data, mission, control.cutscene_status, timer)?,
-            0x22 | 0x23 | 0x2a | 0x6c => {
-                self.ailment(data, stage, mission, control.cutscene_status, timer)?
-            }
-            0x25 => self.heat(data, mission, timer)?,
-            0x27 => self.freeze(data, mission, timer)?,
-            0x24 | 0x28 => self.light_damage(data, mission, timer)?,
-            0x26 | 0x2b => self.poison_damage(data, mission, control.cutscene_status, timer)?,
-            0x29 | 0x2c | 0x2d | 0x67 => {
-                self.knockback(data, mission, control.cutscene_status, timer)?
-            }
-            0x2e => self.crash(data, mission, control.cutscene_status, timer)?,
-            0x2f => self.upper(data, mission, control.cutscene_status, timer)?,
-            0x30 | 0x6b => self.pull_or_upper(data, mission, control.cutscene_status, timer)?,
+            0x46 if self.actor.definition == 0 => self.cord_attack(data, mission)?,
             0x32 => self.jump_attack(data)?,
             0x33..=0x37 => self.melee(data, control, combat)?,
             0x38 => self.conceal(data)?,
@@ -642,7 +668,7 @@ impl Player {
             0x64 => self.pull_rope(data, stage, control.view, mission)?,
             0x65 => self.substitute(data, stage, mission, timer)?,
             0x66 => self.ceiling(data)?,
-            action => return Err(format!("Unimplemented Kurenai player action {action:#x}")),
+            _ => self.reaction_action(data, stage, control, mission, timer)?,
         }
         // Selecting an item calls its first step immediately, before the sequence pass.
         if self.actor.action == 0x61 && self.actor.death_cause != 1 {
@@ -651,20 +677,7 @@ impl Player {
         if !crawling && !substituting {
             self.sequence(data, stage, mission, timer)?;
         }
-        if self.model.tick(data.resolve(self.selected_motion)?, false) {
-            self.actor.action_flags2 |= 4;
-        }
-        self.actor.position = self.model.position;
-        if self.actor.action_flags & 4 == 0 {
-            // Equipment can change between selecting the clip and looking up the sole.
-            let sole = data
-                .definition
-                .motion(self.actor.motion, self.actor.status & 0x80 != 0)?
-                .sole;
-            if sole != data.definition.model {
-                self.model.adjust_sole(&data.rigs[&sole]);
-            }
-        }
+        self.advance_motion(data)?;
         if !substituting {
             self.set_world_position(data);
             self.actor.player_bodies(&mut mission.combat, control.port);
@@ -691,6 +704,7 @@ impl Player {
             self.restore_bow(data)?;
         }
         self.weapons.update(&self.model, &data.weapons);
+        self.update_cord();
         mission.enemy_signals(first_event);
         if substituting {
             return Ok(());
@@ -702,6 +716,50 @@ impl Player {
             }
             return Ok(());
         }
+        self.check_offset();
+        self.actor.action_flags2 &= !0x100000000000;
+        Ok(())
+    }
+
+    fn reaction_action(
+        &mut self,
+        data: &Resources,
+        stage: &Stage,
+        control: Control,
+        mission: &mut crate::mission::Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
+        match self.actor.action {
+            0x1d..=0x1f | 0x31 | 0x3c | 0x48 | 0x49 => self.guard_hit(data, mission)?,
+            0x20 | 0x21 => self.death(data, mission, control.cutscene_status, timer)?,
+            0x22 | 0x23 | 0x2a | 0x6c => {
+                self.ailment(data, stage, mission, control.cutscene_status, timer)?
+            }
+            0x25 => self.heat(data, mission, timer)?,
+            0x27 => self.freeze(data, mission, timer)?,
+            0x24 | 0x28 => self.light_damage(data, mission, timer)?,
+            0x26 | 0x2b => self.poison_damage(data, mission, control.cutscene_status, timer)?,
+            0x29 | 0x2c | 0x2d | 0x67 => {
+                self.knockback(data, mission, control.cutscene_status, timer)?
+            }
+            0x2e => self.crash(data, mission, control.cutscene_status, timer)?,
+            0x2f => self.upper(data, mission, control.cutscene_status, timer)?,
+            0x30 | 0x6b => self.pull_or_upper(data, mission, control.cutscene_status, timer)?,
+            0x47 if self.actor.damage.target_motions == Some(0) => {
+                self.cord_victim(data, mission, timer)?
+            }
+            0x5e => self.drown(data, mission, control.cutscene_status, timer)?,
+            action => {
+                return Err(format!(
+                    "Unimplemented Kurenai character {} action {action:#x}",
+                    self.actor.definition
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    fn check_offset(&mut self) {
         if self.offset_state == 1 {
             if self.actor.action_flags & 0x10 == 0 {
                 self.offset_state = 0;
@@ -710,7 +768,24 @@ impl Player {
             self.offset_prohibition = 20;
             self.offset_state = self.offset_state.wrapping_add(1);
         }
-        self.actor.action_flags2 &= !0x100000000000;
+    }
+
+    fn advance_motion(&mut self, data: &Resources) -> Result<()> {
+        if self.model.tick(data.resolve(self.selected_motion)?, false) {
+            self.actor.action_flags2 |= 4;
+        }
+        self.actor.position = self.model.position;
+        if self.actor.action_flags & 4 == 0 {
+            // Equipment can change between selecting the clip and looking up the sole.
+            let sole = if self.actor.action_flags2 & 0x20000000 != 0 {
+                self.selected_motion.sole
+            } else {
+                data.motion(&self.actor, self.actor.motion)?.sole
+            };
+            if sole != data.character(&self.actor).model {
+                self.model.adjust_sole(&data.rigs[&sole]);
+            }
+        }
         Ok(())
     }
 

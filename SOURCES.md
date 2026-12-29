@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai cord attack and victim (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/damage_hit.c`
+case 13, `pl00_cord_attack.c`, `pl00_cord_victim.c`, `motion_control.c`,
+`enemy_main.c`, `enemy_activity.c`, `player_camera_requests.c`,
+`enemy_damage_stand_up.c`, `damage_modifiers.c`, `src/item/task_pool.c`,
+`kumihimo.c` and `kumihimo_draw.c`. The victim uses the attacker's motion
+and sole tables. Resolve late damage from the item slot even after unlink,
+and shorten the two display cords from opposite ends. Enemy reaction ticks
+share the player motion, status, reaction and collision code. Only modeled
+actions can run. Neutral patrol, sensing and autonomous combat are separate.
+
 ## Kurenai enemy manager and map activity (2026-12-29)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `include/enemy_control.h`,

@@ -1,0 +1,157 @@
+use super::{Actor, Control, Resources};
+use crate::{
+    Stage,
+    enemy::{Enemy, Roster},
+    mission::{HitEvent, Mission},
+};
+use tenchu_assets::Result;
+
+impl Actor {
+    fn react_to(&mut self, m: &mut Mission, response: crate::mission::ActorResponse) {
+        let c = &mut self.actor;
+        c.read_contact(&mut m.combat, c.control_type == 0);
+        m.apply_response(c, &mut self.model, response);
+        c.update_contact(&mut m.combat, c.control_type == 0);
+    }
+
+    fn win_pose(
+        &mut self,
+        data: &Resources,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
+        if self.actor.step == 0 {
+            self.actor.think(6);
+            self.camera_action = 0;
+            self.tech_camera(m, 42);
+            self.change_motion(data, 2, 0)?;
+            if self.actor.definition == 6 {
+                let index = usize::from(self.actor.guard.mode == 46) * 2
+                    + (m.random.draw(timer()) & 1) as usize;
+                if let Some(sound) = m.voice_sound(&self.actor, data, 19, Some(index), timer) {
+                    self.sounds.push(sound);
+                }
+            } else {
+                self.voice(data, m, 19, timer);
+            }
+            self.actor.step = 1;
+        } else if self.motion_end() {
+            self.neutral_motion(data, 0, 0)?;
+        }
+        Ok(())
+    }
+}
+
+impl Mission {
+    fn respond_to(&mut self, unit: &mut Actor, first: usize) {
+        for i in first..self.hit_events.len() {
+            if let HitEvent::Actor(id, response) = self.hit_events[i]
+                && unit.actor.id == id
+            {
+                unit.react_to(self, response);
+            }
+        }
+    }
+}
+
+impl Roster {
+    pub fn apply_responses(&mut self, m: &mut Mission, first: usize) {
+        for i in first..m.hit_events.len() {
+            if let HitEvent::Actor(id, response) = m.hit_events[i]
+                && let Some(slot) = id.checked_sub(0x100)
+                && let Some(e) = self.get_mut(slot)
+            {
+                e.unit.react_to(m, response);
+            }
+        }
+    }
+}
+
+impl Enemy {
+    pub fn tick(
+        &mut self,
+        data: &Resources,
+        stage: &Stage,
+        player: &mut Actor,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
+        if !self.begin_tick(data, stage, m, &player.actor) {
+            return Ok(());
+        }
+        let control = Control {
+            port: 2,
+            game_flags: m.game.flags,
+            cutscene_status: m.game.cutscene_status,
+            precaution: m.master.precaution,
+            pending_precaution: m.pending_precaution,
+            ..Default::default()
+        };
+        let first = m.hit_events.len();
+        let a = &mut self.unit;
+        a.events.clear();
+        a.effects.clear();
+        a.sounds.clear();
+        if !a.abyss_check(stage, m)
+            && a.actor.action_flags & 0x200 == 0
+            && !m.damage_hit(
+                &mut a.actor,
+                &a.model,
+                stage,
+                a.input.buttons.held,
+                &data.rates,
+                timer,
+            )
+            && !a.actor.check_paralysis(control, m.in_cutscene)
+        {
+            if a.actor.action_flags & 0x20000000 == 0 && a.actor.deep_water(stage) {
+                if a.actor.definition == 49 {
+                    m.semimaru_frames = 0;
+                } else {
+                    a.actor.change_action(0x5e);
+                }
+            } else {
+                a.check_pickup(m);
+            }
+        }
+        m.respond_to(player, first);
+        let has_pose = data.character(&a.actor).motions[2].is_some();
+        m.try_win_pose(&mut a.actor, has_pose);
+        a.move_direction = a.actor.rotation.y;
+        a.input.buttons = Default::default();
+        a.matched_commands = 0;
+        a.actor.recover();
+        a.update_status(data, m);
+        match a.actor.action {
+            0x59 => a.win_pose(data, m, timer)?,
+            0x62 => a.pickup(data, m)?,
+            _ => a.reaction_action(data, stage, control, m, timer)?,
+        }
+        a.sequence(data, stage, m, timer)?;
+        a.advance_motion(data)?;
+        a.set_world_position(data);
+        a.actor.flags &= 0xfcffefef;
+        if self.can_move(false, 1000.0) {
+            self.unit.actor.enemy_bodies(&mut m.combat);
+        }
+        let movement = self.can_move(true, 3500.0);
+        let a = &mut self.unit;
+        if a.actor.action_flags2 & 0x800 != 0 {
+            a.model.set_direction(a.actor.rotation);
+        }
+        a.falling_into_abyss(data, m, timer);
+        if movement || a.actor.action_flags2 & 0x10000000 != 0 {
+            a.resolve_movement(data, stage, control)?;
+        }
+        a.model.set_position(a.actor.position);
+        a.weapons.finish_action(&mut a.actor, &mut a.model);
+        a.model.finish_pose(true);
+        a.check_offset();
+        a.actor.update_contact(&mut m.combat, false);
+        a.store_pose(data, m);
+        a.weapons.update(&a.model, &data.weapons);
+        a.update_cord();
+        m.enemy_signals(first);
+        Ok(())
+    }
+}

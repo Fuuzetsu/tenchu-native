@@ -737,3 +737,7 @@ mod skin_tests;
 #[cfg(test)]
 #[path = "kurenai/movie_tests.rs"]
 mod movie_tests;
+
+#[cfg(test)]
+#[path = "kurenai/message_tests.rs"]
+mod message_tests;

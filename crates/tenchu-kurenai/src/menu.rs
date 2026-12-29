@@ -88,7 +88,7 @@ fn tint(alpha: f32) -> [u8; 4] {
     [128, 128, 128, alpha as u8]
 }
 
-fn sprite(page: usize, s: Sprite, at: [i16; 2], color: [u8; 4]) -> Quad {
+pub(crate) fn sprite(page: usize, s: Sprite, at: [i16; 2], color: [u8; 4]) -> Quad {
     let [x, y] = at.map(f32::from);
     let [u, v] = s.uv.map(f32::from);
     let [w, h] = s.size.map(f32::from);

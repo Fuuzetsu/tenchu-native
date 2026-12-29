@@ -107,7 +107,7 @@ impl Art {
 }
 
 impl<S: ReadAt> Assets<S> {
-    fn menu_sprites<const N: usize>(&self, addr: usize) -> Result<[Sprite; N]> {
+    pub(crate) fn menu_sprites<const N: usize>(&self, addr: usize) -> Result<[Sprite; N]> {
         let mut entries = [Sprite::default(); N];
         for (sprite, row) in entries
             .iter_mut()

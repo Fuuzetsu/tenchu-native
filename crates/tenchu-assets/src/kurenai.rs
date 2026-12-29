@@ -19,6 +19,7 @@ pub use crawl::CrawlRegion;
 pub mod input;
 pub mod items;
 pub mod menu;
+pub mod messages;
 pub mod motion;
 pub mod movie;
 pub mod patrol;

@@ -87,6 +87,7 @@ pub struct Audio {
     effects_max: u16,
     music_max: u16,
     paused: bool,
+    pending_cue: Option<u16>,
     pub surround: bool,
 }
 
@@ -101,6 +102,7 @@ impl Audio {
             effects_max: 0x3fff,
             music_max: 0x3fff,
             paused: false,
+            pending_cue: None,
             surround: false,
         })
     }
@@ -207,6 +209,11 @@ impl Audio {
         self.tick_with_flags(assets, paused, 0)
     }
 
+    /// SCP_PauseIn uses the same dedicated voice for cursor and confirmation.
+    pub fn pause_sound(&mut self, id: u16) {
+        self.pending_cue = Some(id);
+    }
+
     pub fn tick_with_flags(
         &mut self,
         assets: &Assets<impl ReadAt>,
@@ -217,8 +224,12 @@ impl Audio {
             if game_flags & 0x10 == 0 {
                 self.music.pause(paused);
             }
-            self.effects.pause(paused, self.effects_max);
+            self.effects
+                .pause(if paused { 25 } else { 26 }, self.effects_max);
             self.paused = paused;
+        }
+        if let Some(id) = self.pending_cue.take() {
+            self.effects.pause(id, self.effects_max);
         }
         self.effects.transfer();
         self.music.tick(assets, paused)?;

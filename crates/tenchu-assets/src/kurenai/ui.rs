@@ -1,5 +1,5 @@
 //! Portable draw records for Kurenai menus and in-game overlays.
-use crate::{Result, darkness, pixels::Image, u16_le};
+use crate::{Result, darkness, pixels::Image, slice, u16_le, u32_le};
 
 /// Color-only primitives do not select a texture.
 pub const SOLID: usize = usize::MAX;
@@ -52,13 +52,36 @@ impl Quad {
     }
 }
 
-/// Decode a PSMT8 K2Tx record and apply the matching SceneAlphaMode.
+// Font pages use one 16-entry palette, with the left pixel in the low
+// nibble. The GS uploads pages 34 and 35 into separate nibble lanes.
+fn font_image(data: &[u8]) -> Result<Image> {
+    let end = u32_le(data, 12)? as usize;
+    let data = slice(data, 0, end)?;
+    let size = [u32::from(u16_le(data, 16)?), u32::from(u16_le(data, 18)?)];
+    if !data.starts_with(b"K2Tx") || size != [256, 512] || u16_le(data, 28)? & 2 != 0 {
+        return Err("Unsupported Kurenai 4-bit font layout".into());
+    }
+    let packed = slice(data, u32_le(data, 4)? as usize, 256 * 512 / 2)?;
+    let palette = slice(data, u32_le(data, 8)? as usize, 16 * 4)?;
+    let mut rgba = Vec::with_capacity(256 * 512 * 4);
+    for &pair in packed {
+        for index in [pair & 15, pair >> 4] {
+            let i = usize::from(index) * 4;
+            rgba.extend_from_slice(&palette[i..i + 3]);
+            rgba.push(palette[i + 3].saturating_mul(2));
+        }
+    }
+    Ok(Image { size, rgba })
+}
+
+/// Decode an indexed K2Tx record and apply the matching SceneAlphaMode.
 /// Image represents full GS opacity (0x80) by 255.
 pub fn texture(data: &[u8], alpha: u32) -> Result<Image> {
-    if u16_le(data, 26)? != 5 {
-        return Err("Unsupported Kurenai scene texture format".into());
-    }
-    let mut image = darkness::texture::ps2(data)?;
+    let mut image = match u16_le(data, 26)? {
+        4 => font_image(data)?,
+        5 => darkness::texture::ps2(data)?,
+        _ => return Err("Unsupported Kurenai scene texture format".into()),
+    };
     if alpha != 3 {
         for pixel in image.rgba.chunks_exact_mut(4) {
             let total = u16::from(pixel[0]) + u16::from(pixel[1]) + u16::from(pixel[2]);

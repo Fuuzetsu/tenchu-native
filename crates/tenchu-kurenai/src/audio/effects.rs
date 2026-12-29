@@ -246,8 +246,7 @@ impl Effects {
         self.ee.push(Command::Master(volume));
     }
 
-    pub fn pause(&mut self, paused: bool, volume: u16) {
-        let id = if paused { 25 } else { 26 };
+    pub fn pause(&mut self, id: u16, volume: u16) {
         self.cue.key(id, &self.common, id, [volume; 2], PITCH);
     }
 

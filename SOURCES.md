@@ -1,5 +1,27 @@
 # Source provenance
 
+## Kurenai pause, mission text and subtitles (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/system/{frame,pause,loading_*}.c,
+src/pause/{actions,control,display,episode_text,menu_data,selection,texture}.c,
+src/game/{continue,continue_draw,enemy_count,episode_events}.c,
+src/graphics/{fade_control,fade_draw,sprite_texture}.c and
+src/sound/effect_control.c. The Japanese controls retain the one-tick
+resume request, menu repeat and first-port disconnect behavior. The
+soft-reset test counts nominal updates and uses the available story and
+stage read flags. EE-specific audio queue failures and hardware timer
+differences need capture comparison. The loading indicator observes stage
+read flags at the start of each update.
+
+Used src/scene/{episode,episode_tables}.c, src/texture/{info,mapping}.c,
+src/font/{debug_initialize,kanji_*,mission_text,wrappers}.c and
+src/cutscene/{initialize_playback,playback,screen_draw,system_commands}.c.
+The 22 JSTR font pages for SLPS-25384 use 4-bit linear indices in separate
+GS nibble lanes. Pause and loading sprites are permanent K2Tx buffers at
+0x313ef0 and 0x2c36f0. Text uses the Japanese glyph indices directly with
+NTSC coordinate truncation. The subtitle list updates only on display
+ticks of the scene system task, including a skip that clears both lines.
+
 ## Kurenai movie process transitions (2026-12-29)
 
 The company logos, opening, next-episode previews, narration and staff

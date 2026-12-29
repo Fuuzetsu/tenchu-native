@@ -19,6 +19,7 @@ pub struct Playback {
     pub target: Vec3,
     pub roll: f32,
     pub captions: [Option<Caption>; 2],
+    pub(crate) show_captions: bool,
     pub narration: u16,
     pub screen: Screen,
     pub wait_mask: u32,
@@ -74,6 +75,7 @@ impl Playback {
 impl Director {
     pub fn tick_playback(&mut self, m: &mut Mission, hero: Hero, port: &Port) -> Result<()> {
         let scene = &self.program.scenes[self.scene];
+        self.playback.show_captions = false;
         match self.phase {
             Phase::Initialize => {
                 self.playback = Playback {
@@ -104,6 +106,7 @@ impl Director {
                     self.phase = Phase::Finish;
                 }
                 self.system(m, hero)?;
+                self.playback.show_captions = true;
             }
             Phase::Finish => {
                 self.playback.actors.0 = self.playback.cut;

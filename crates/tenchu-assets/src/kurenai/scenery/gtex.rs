@@ -50,6 +50,27 @@ impl<S: ReadAt> Assets<S> {
                 textures.push(texture);
             }
         }
+        if episode < 18 {
+            let entry = self.disc.find("ARC/JSTR.BIN")?;
+            let archive = self.disc.file(&entry);
+            let table = self.pointer(0x2b88f0 + usize::from(episode) * 4)?;
+            for row in self.object(table, 16)? {
+                let alpha = u32_le(row, 8)?;
+                if alpha == u32::MAX {
+                    break;
+                }
+                let data = archive.read(u32_le(row, 0)?.into(), u32_le(row, 4)? as usize)?;
+                textures.push(SceneTexture::decode(&data, -1, alpha)?);
+            }
+        }
+        // Slots 200 and 201 use the executable's permanent K2Tx buffers.
+        for (slot, addr) in [(200, 0x313ef0), (201, 0x2c36f0)] {
+            textures.push(SceneTexture::decode(
+                self.table(addr, self.object(addr, 1)?.len())?,
+                slot,
+                3,
+            )?);
+        }
         Ok(textures)
     }
 }

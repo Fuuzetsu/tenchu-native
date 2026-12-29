@@ -13,6 +13,7 @@ use std::f32::consts::FRAC_PI_2;
 use tenchu_assets::kurenai::player::EnemyRates;
 
 mod classify;
+pub(crate) use classify::visible;
 mod dispatch;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -49,6 +50,7 @@ pub enum ActorResponse {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum HitEvent {
     RenewCamera(u8),
+    Skin(usize, u16),
     Actor(usize, ActorResponse),
     Item(usize, ItemResponse),
     LifeGauge {

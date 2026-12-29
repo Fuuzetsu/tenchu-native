@@ -1,5 +1,22 @@
 # Source provenance
 
+## Kurenai status effects (2026-12-29)
+
+Adapted from the user's `tenchu-kurenai-decomp` at `8ba3a03`,
+`src/character/{status,status_time,poison,damage_modifiers,
+damage_sight,player_main,motion_control}.c`, the `enemy_damage_`
+routines for poison, dango, burn, heat, freeze, blind, kurami
+and konoha and `include/enemy_damage_status.h`. At EE 0x1da610
+the airborne dango case passes an uninitialized blend register.
+The anchored path in CmnJob_ChangeMotion ignores this argument.
+The freeze counter is a signed byte, including its negative wrap.
+Skin changes follow `src/model/{skin_bind,skin_reinitialize}.c`
+and `src/motion/initialize.c` for bone parent and translation changes.
+Assume the player skin and textures are resident. Skin rendering,
+cloth release and attachment and shape work remain pending.
+Timer and strike fixtures exercise both protagonists, including
+the two stages of disguise expiry and the delayed death in water.
+
 ## Kurenai launches, knockdowns and standing up (2026-12-29)
 
 The user's `tenchu-kurenai-decomp` at `8ba3a03`,

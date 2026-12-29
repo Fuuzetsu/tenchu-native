@@ -913,3 +913,6 @@ mod attacks;
 
 #[path = "death_tests.rs"]
 mod death;
+
+#[path = "status_tests.rs"]
+mod status;

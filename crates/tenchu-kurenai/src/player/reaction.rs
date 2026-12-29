@@ -8,8 +8,10 @@ use glam::Vec3;
 use std::f32::consts::PI;
 use tenchu_assets::{Result, kurenai::sequence::Event};
 
+mod ailment;
 mod death;
 mod launch;
+mod poison;
 mod recovery;
 pub(super) use launch::Knockdown;
 

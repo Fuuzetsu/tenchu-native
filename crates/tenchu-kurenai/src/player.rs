@@ -35,6 +35,7 @@ mod reaction;
 mod sequence;
 mod skills;
 mod sound;
+mod status;
 mod substitution;
 pub use skills::{Effect, unlocked_abilities};
 
@@ -142,6 +143,7 @@ pub struct Control {
     pub pending_precaution: u8,
     pub cutscene_status: u32,
     pub stage_read_status: u32,
+    pub stage_load_paused: bool,
     pub gimmick_flags: u32,
     pub judgment: i16,
     pub primary_position: Option<Vec3>,
@@ -445,14 +447,7 @@ impl Player {
         if !crawling && !substituting {
             self.actor.guard.input(self.input.buttons);
         }
-        self.update_concealment();
-        self.actor.update_protection();
-        if self.actor.action != 0x51 {
-            self.weapons.flags &= !0x10;
-        }
-        if self.offset_prohibition > 0 {
-            self.offset_prohibition -= 1;
-        }
+        self.update_status(data, mission);
         if !crawling
             && !substituting
             && self.actor.action_flags & 0x200 == 0
@@ -464,6 +459,7 @@ impl Player {
                 &data.rates,
                 timer,
             )
+            && !self.actor.check_paralysis(control, mission.in_cutscene)
         {
             self.command_check(data, port, control);
         }
@@ -487,7 +483,13 @@ impl Player {
             0x1c => self.attached(data, control)?,
             0x1d..=0x1f | 0x31 | 0x3c | 0x48 | 0x49 => self.guard_hit(data, mission)?,
             0x20 | 0x21 => self.death(data, mission, control.cutscene_status, timer)?,
+            0x22 | 0x23 | 0x2a | 0x6c => {
+                self.ailment(data, stage, mission, control.cutscene_status, timer)?
+            }
+            0x25 => self.heat(data, mission, timer)?,
+            0x27 => self.freeze(data, mission, timer)?,
             0x24 | 0x28 => self.light_damage(data, mission, timer)?,
+            0x26 | 0x2b => self.poison_damage(data, mission, control.cutscene_status, timer)?,
             0x29 | 0x2c | 0x2d | 0x67 => {
                 self.knockback(data, mission, control.cutscene_status, timer)?
             }

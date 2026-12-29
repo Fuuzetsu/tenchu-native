@@ -3,7 +3,7 @@ use crate::{combat::Opponent, player::jump::FallEnd};
 
 #[derive(Default)]
 pub(in crate::player) struct Knockdown {
-    pub step: i16,
+    pub step: i8,
     pub launched: i32,
     pub landing: i32,
     pub down: i32,

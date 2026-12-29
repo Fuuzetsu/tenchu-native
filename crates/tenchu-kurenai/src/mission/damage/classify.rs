@@ -37,7 +37,13 @@ fn blocked(stage: &Stage, source: &Opponent, model: &Model) -> bool {
     .is_some()
 }
 
-fn visible(stage: &Stage, c: &Character, source: &Opponent, model: &Model, mine: bool) -> bool {
+pub(crate) fn visible(
+    stage: &Stage,
+    c: &Character,
+    source: &Opponent,
+    model: &Model,
+    mine: bool,
+) -> bool {
     let (eye, position) = if mine {
         (model.bone_position(1), source.position - Vec3::Y * 25.0)
     } else {

@@ -39,6 +39,7 @@ pub struct Character {
     pub status: u16,
     pub status_time: i16,
     pub status_delay: i16,
+    pub status_repeat: i16,
     pub rebound_facing: f32,
     pub drop_step: i16,
     pub drop_code: i16,

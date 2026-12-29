@@ -55,9 +55,6 @@ impl Player {
                 self.model.render_flags |= 0x20000;
             }
         }
-        if self.actor.action != 0x3b {
-            self.actor.action_flags2 &= !0x20000000000;
-        }
     }
 
     pub(super) fn crouch_skill(&mut self, moving: bool) -> bool {

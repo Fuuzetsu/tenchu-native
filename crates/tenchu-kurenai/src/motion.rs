@@ -64,6 +64,25 @@ impl Model {
         }
     }
 
+    pub(crate) fn switch_skin(&mut self, rig: &Rig) {
+        self.index = 0;
+        self.render_flags = 6;
+        self.parts = 0;
+        for (i, bone) in self.bones.iter_mut().enumerate() {
+            let source = if i >= BONES { i - 17 } else { i };
+            bone.parent = if i == 28 {
+                Some(27)
+            } else {
+                rig.parents[source]
+            };
+            bone.valid = false;
+            if !matches!(i, 1 | 4 | 6) {
+                bone.start = rig.translations[source].into();
+                bone.end = bone.start;
+            }
+        }
+    }
+
     pub fn bone(&self, index: usize) -> Mat4 {
         self.bones.get(index).unwrap_or(&self.bones[0]).world
     }

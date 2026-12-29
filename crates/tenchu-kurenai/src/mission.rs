@@ -2,6 +2,7 @@
 use crate::{combat::Combat, random::Random, score::Score};
 
 mod damage;
+pub(crate) use damage::visible;
 mod death;
 pub use damage::{ActorResponse, HitEvent, ItemResponse};
 pub use death::Enemies;

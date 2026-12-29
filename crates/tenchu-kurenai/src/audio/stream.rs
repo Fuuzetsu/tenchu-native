@@ -234,7 +234,7 @@ impl Controller {
                 );
             }
         }
-        self.choices = Choices::select(library, &key, specific.as_deref(), shortcut);
+        self.choices = Choices::select(library, &key, specific.as_deref(), shortcut, record);
     }
 
     pub fn frame(&mut self, assets: &Assets<impl ReadAt>) -> Result<[i32; 2]> {

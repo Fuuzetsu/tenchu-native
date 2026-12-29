@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai read-only variant selection during audio restores (2026-12-30)
+
+The local F1 replacement library is native host functionality. Reuse
+the last local variant of an active voice or music cue on restore. A
+fresh library with no local choice uses the first clip. Selection state,
+including the user's random generator, advances only on a new playback
+request. The shared mixer keeps its existing selection path for other
+titles. The JP checks exercise episode-specific music and repeated
+restores of a live guard effect, with a clean source timeline for comparison.
+
 ## Kurenai profile gain and checkpoint audio choices (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/menu/option_controls.c,

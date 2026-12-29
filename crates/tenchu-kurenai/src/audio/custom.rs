@@ -37,8 +37,16 @@ impl Choices {
         sound: &str,
         episode: Option<&str>,
         shortcut: Option<&str>,
+        play: bool,
     ) -> Self {
-        let mut pick = |key: &str| library.choose(key).filter(|r| !r.original);
+        let mut pick = |key: &str| {
+            if play {
+                library.choose(key)
+            } else {
+                library.current(key)
+            }
+            .filter(|r| !r.original)
+        };
         let specific = episode.and_then(&mut pick).or_else(|| pick(sound));
         let shortcut = if specific.is_none() {
             shortcut.and_then(pick)

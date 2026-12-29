@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Rewinding Kurenai no longer advances the next choice in a set
+  of custom sounds or music tracks.
+
 - A guard caught by Rin’s rope in Kurenai co-op stays attached
   to her attack when the other player comes closer.
 

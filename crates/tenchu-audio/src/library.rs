@@ -30,6 +30,30 @@ pub struct Rule {
     pub muted: bool,
 }
 
+impl Rule {
+    fn replacement(&self, index: usize) -> Replacement {
+        if self.muted {
+            Replacement {
+                clip: None,
+                gain: 0.0,
+                original: false,
+            }
+        } else if self.clips.is_empty() {
+            Replacement {
+                clip: None,
+                gain: 1.0,
+                original: true,
+            }
+        } else {
+            Replacement {
+                clip: Some(self.clips[index].clone()),
+                gain: self.gain,
+                original: false,
+            }
+        }
+    }
+}
+
 #[derive(Clone)]
 pub enum Original {
     Voice { bank: Arc<Bank>, id: i16, note: u8 },
@@ -182,24 +206,23 @@ impl Library {
         self.recent.truncate(keep);
     }
 
+    /// Restoring a playing sound reuses the latest local variant. If this
+    /// library has never played the cue, use its first clip without drawing.
+    pub fn current(&self, id: &str) -> Option<Replacement> {
+        if !self.enabled {
+            return None;
+        }
+        let rule = self.rules.get(id)?;
+        Some(rule.replacement(self.last.get(id).copied().unwrap_or_default()))
+    }
+
     pub fn choose(&mut self, id: &str) -> Option<Replacement> {
         if !self.enabled {
             return None;
         }
         let rule = self.rules.get(id)?;
-        if rule.muted {
-            return Some(Replacement {
-                clip: None,
-                gain: 0.0,
-                original: false,
-            });
-        }
-        if rule.clips.is_empty() {
-            return Some(Replacement {
-                clip: None,
-                gain: 1.0,
-                original: true,
-            });
+        if rule.muted || rule.clips.is_empty() {
+            return Some(rule.replacement(0));
         }
         let len = rule.clips.len();
         let last = self.last.get(id).copied();
@@ -223,11 +246,7 @@ impl Library {
             }
         };
         self.last.insert(id.into(), index);
-        Some(Replacement {
-            clip: Some(rule.clips[index].clone()),
-            gain: rule.gain,
-            original: false,
-        })
+        Some(rule.replacement(index))
     }
 }
 

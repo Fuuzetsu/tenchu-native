@@ -513,7 +513,7 @@ impl Voice {
         let shortcut = self
             .shortcut(clash)
             .map(|slot| [kurenai::BLOCK, kurenai::CLASH][slot]);
-        self.choices = Choices::select(library, &key, None, shortcut);
+        self.choices = Choices::select(library, &key, None, shortcut, record);
     }
 
     fn stop(&mut self) {

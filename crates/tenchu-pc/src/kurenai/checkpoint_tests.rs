@@ -562,7 +562,14 @@ fn kurenai_disc_sound_library_tracks_voices_without_recording_restores() -> Resu
         &Rack::from_save([-1; 100]),
     )?;
     install(BTreeMap::from([
-        (kurenai::episode(0), rule(12000)),
+        (
+            kurenai::episode(0),
+            Rule {
+                clips: vec![clip(12000), clip(-12000)],
+                selection: Selection::Cycle,
+                ..rule(0)
+            },
+        ),
         (kurenai::music(10), rule(10000)),
         (kurenai::MISSION.into(), rule(8000)),
     ]));
@@ -644,7 +651,16 @@ fn kurenai_disc_sound_library_tracks_voices_without_recording_restores() -> Resu
         let output = audio.tick(&assets, false)?;
         disc.tick(&assets, false)?;
         assert_eq!(output[100][0].signum(), direction);
-        assert!(audio_state(&disc)?.bytes()? == audio_state(&audio)?.bytes()?);
+        let state = audio_state(&disc)?;
+        assert!(state.bytes()? == audio_state(&audio)?.bytes()?);
+        // Rewind can rebuild this active voice many times. It must not
+        // advance a cycle or count as a new source play.
+        for _ in 0..3 {
+            audio.restore(&assets, state.decode()?)?;
+            let resumed = audio.tick(&assets, false)?;
+            assert_eq!(resumed[100][0].signum(), direction);
+        }
+        audio.restore(&assets, state.decode()?)?;
     }
     let recent = shared.lock().unwrap().recent.front().unwrap().clone();
     assert_eq!(recent.id, key);

@@ -3256,6 +3256,21 @@ pub fn rows_for(
             "16:9 shows more of the world on each side. Keeps the HUD in proportion. Title screens, movies and F8 retro view stay at 4:3.",
         ));
     }
+    if runtime == super::runtime::Runtime::Kurenai && page == Page::Camera {
+        let nav = &s.navigation;
+        entries.extend([
+            (Item::MouseSensitivity, "Orbit mouse sensitivity", format!("{}%", nav.mouse_sensitivity),
+                "Adjust mouse rotation while following an actor. Shared with the other games’ orbit cameras."),
+            (Item::StickSensitivity, "Orbit stick sensitivity", format!("{}%", nav.stick_sensitivity),
+                "Adjust how fast the right stick orbits the selected actor."),
+            (Item::StickDeadzone, "Orbit stick deadzone", format!("{}%", nav.deadzone),
+                "Ignore small stick movements when following an actor. Kurenai’s own controls retain the PS2 thresholds."),
+            (Item::InvertCameraY, "Invert vertical orbit", on(nav.invert_y),
+                "Reverse vertical mouse and right-stick movement when following an actor."),
+            (Item::RecenterOrbit, "Recenter behind actor", "Recenter".into(),
+                "Face the same direction as the actor you are following. You can also middle-click or press the right stick."),
+        ]);
+    }
     if runtime == super::runtime::Runtime::Kurenai && page == Page::Actor {
         entries.push((
             Item::ClickTeleport,

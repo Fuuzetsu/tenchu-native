@@ -775,17 +775,18 @@ impl Runtime {
                 | Vibration | VibrationIntensity | Pause | Step | Speed | CutsceneSpeed
                 | Screenshot | PhotoMode | FreeCamera | FlightSpeed | Fov | FocusPlayer
                 | FocusActor | Actor | FollowActor | FollowDistance | Overhead | SaveCamera
-                | RestoreCamera | Preset | Retro | HideCinematicBars | Fog | FogDistance
-                | Textures | Exposure | Shading | Hitboxes | Collision | CollisionOnly | Events
-                | Labels | Patrols | Trail | SoundTriggers | Sight | SightStance | Xray
-                | InspectActor | Shadows | StateSlot | SaveState | Target(0..=2)
-                | PlayerPosition | CameraPosition | ActorPosition | SnapFloor | Teleport
-                | MoveActor | KillActor | RemoveActor | PickTeleport | PickActorPosition
-                | ClickKill | ClickTeleport | LoadState | RewindHistory | RewindSpeed
-                | Randomizer | Rewind | KurenaiPlayer | KurenaiWidescreen | KurenaiHudSize
-                | SharpText | KurenaiHealth | KurenaiSkills | GodMode | Stealth | Armor
-                | GiveItems | ClearItems | Inventory(_) | RememberExperiment | RememberItems
-                | ReduceItemCounts | SightDistance | KeepEnemiesActive => None,
+                | RecenterOrbit | MouseSensitivity | StickSensitivity | StickDeadzone
+                | InvertCameraY | RestoreCamera | Preset | Retro | HideCinematicBars | Fog
+                | FogDistance | Textures | Exposure | Shading | Hitboxes | Collision
+                | CollisionOnly | Events | Labels | Patrols | Trail | SoundTriggers | Sight
+                | SightStance | Xray | InspectActor | Shadows | StateSlot | SaveState
+                | Target(0..=2) | PlayerPosition | CameraPosition | ActorPosition | SnapFloor
+                | Teleport | MoveActor | KillActor | RemoveActor | PickTeleport
+                | PickActorPosition | ClickKill | ClickTeleport | LoadState | RewindHistory
+                | RewindSpeed | Randomizer | Rewind | KurenaiPlayer | KurenaiWidescreen
+                | KurenaiHudSize | SharpText | KurenaiHealth | KurenaiSkills | GodMode
+                | Stealth | Armor | GiveItems | ClearItems | Inventory(_) | RememberExperiment
+                | RememberItems | ReduceItemCounts | SightDistance | KeepEnemiesActive => None,
                 _ => Some("This setting is unavailable in Kurenai."),
             };
         }

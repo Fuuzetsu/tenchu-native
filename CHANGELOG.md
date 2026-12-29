@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai supports remapping both sticks, including keyboard control
+  of the PS2 right stick. F1 now includes orbit camera sensitivity,
+  inversion, deadzone and recentering.
+
 - Kurenai can now finish Results while carrying the item that opens
   episode 10. In co-op, either hero can also find the Beniya spy.
 

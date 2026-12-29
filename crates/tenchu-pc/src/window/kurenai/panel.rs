@@ -45,7 +45,10 @@ impl Panel {
                 Action::Pause => Key::F3,
                 Action::QuickMenu => Key::F6,
                 Action::Back => Key::Escape,
-                Action::Recenter => return handled,
+                Action::Recenter => {
+                    session.recenter_orbit();
+                    return handled;
+                }
             };
             session.key(key, true);
             session.key(key, false);

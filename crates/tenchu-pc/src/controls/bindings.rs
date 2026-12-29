@@ -35,10 +35,14 @@ pub enum Target {
     DpadDown,
     DpadLeft,
     DpadRight,
+    LookUp,
+    LookDown,
+    LookLeft,
+    LookRight,
 }
 
 impl Target {
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 26] = [
         Self::Up,
         Self::Down,
         Self::Left,
@@ -61,13 +65,24 @@ impl Target {
         Self::DpadDown,
         Self::DpadLeft,
         Self::DpadRight,
+        Self::LookUp,
+        Self::LookDown,
+        Self::LookLeft,
+        Self::LookRight,
+    ];
+
+    pub(super) const RIGHT_STICK: [Self; 4] = [
+        Self::LookLeft,
+        Self::LookRight,
+        Self::LookDown,
+        Self::LookUp,
     ];
 
     pub fn xbox_only(self) -> bool {
         matches!(
             self,
             Self::DpadUp | Self::DpadDown | Self::DpadLeft | Self::DpadRight
-        )
+        ) || Self::RIGHT_STICK.contains(&self)
     }
 
     pub fn description(self) -> (&'static str, u32) {
@@ -97,6 +112,10 @@ impl Target {
             Self::DpadDown => ("D-pad down", 1 << 19),
             Self::DpadLeft => ("D-pad left / previous item", 1 << 20),
             Self::DpadRight => ("D-pad right / next item", 1 << 21),
+            Self::LookUp => ("Right stick up", 1 << 22),
+            Self::LookDown => ("Right stick down", 1 << 23),
+            Self::LookLeft => ("Right stick left", 1 << 24),
+            Self::LookRight => ("Right stick right", 1 << 25),
         }
     }
 
@@ -141,6 +160,18 @@ impl Target {
                 };
             }
             Self::NextStyle => return Binding::default(),
+            Self::LookUp | Self::LookDown | Self::LookLeft | Self::LookRight => {
+                let (key, axis, positive) = match self {
+                    Self::LookUp => (Home, StickAxis::RightY, true),
+                    Self::LookDown => (End, StickAxis::RightY, false),
+                    Self::LookLeft => (Delete, StickAxis::RightX, false),
+                    _ => (PageDown, StickAxis::RightX, true),
+                };
+                return Binding {
+                    keys: [Some(key), None],
+                    controller: [Some(PadInput::Stick { axis, positive }), None],
+                };
+            }
             Self::DpadUp | Self::DpadDown | Self::DpadLeft | Self::DpadRight => {
                 return Binding {
                     keys: match self {
@@ -334,7 +365,14 @@ impl Bindings {
 
     pub fn controller(&self, pressed: impl Fn(Button) -> bool, sticks: [i8; 4]) -> u32 {
         self.0.iter().fold(0, |held, (target, row)| {
-            let active = row.active(&pressed, sticks);
+            // Right-stick axes are read with their original precision.
+            // Only remapped buttons should synthesize full deflection.
+            let axes = if Target::RIGHT_STICK.contains(target) {
+                [0; 4]
+            } else {
+                sticks
+            };
+            let active = row.active(&pressed, axes);
             held | if active { target.description().1 } else { 0 }
         })
     }
@@ -345,6 +383,17 @@ impl Bindings {
     }
 
     pub(super) fn bound_movement(&self, axes: [f32; 4]) -> glam::Vec2 {
+        self.bound_stick(
+            axes,
+            [Target::Left, Target::Right, Target::Down, Target::Up],
+        )
+    }
+
+    pub(super) fn bound_stick(
+        &self,
+        axes: [f32; 4],
+        [left, right, down, up]: [Target; 4],
+    ) -> glam::Vec2 {
         let value = |target| {
             self.0
                 .get(&target)
@@ -358,10 +407,7 @@ impl Bindings {
                 })
                 .fold(0.0_f32, f32::max)
         };
-        glam::Vec2::new(
-            value(Target::Right) - value(Target::Left),
-            value(Target::Up) - value(Target::Down),
-        )
+        glam::Vec2::new(value(right) - value(left), value(up) - value(down))
     }
 
     pub fn bind_key(&mut self, target: Target, slot: usize, key: KeyCode) -> Result<()> {

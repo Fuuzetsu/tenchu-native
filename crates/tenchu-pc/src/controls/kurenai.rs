@@ -1,10 +1,10 @@
 //! PS2 digital directions operate the inventory independently of the left stick.
-use super::{Controls, WALK};
+use super::{Controls, WALK, bindings::Target};
 use tenchu_kurenai::input::{self, Pad};
 use winit::keyboard::KeyCode;
 
-pub(super) fn label(target: super::bindings::Target) -> Option<&'static str> {
-    use super::bindings::Target::*;
+pub(super) fn label(target: Target) -> Option<&'static str> {
+    use Target::*;
     Some(match target {
         Cross => "Cross",
         Circle => "Circle",
@@ -17,6 +17,7 @@ pub(super) fn label(target: super::bindings::Target) -> Option<&'static str> {
         Select => "Select",
         Walk => "Walk / L3",
         Sheathe => "R3",
+        LookUp | LookDown | LookLeft | LookRight => target.description().0,
         Bandage | NextStyle => return None,
         _ => return super::xbox::label(target),
     })
@@ -27,7 +28,6 @@ fn axis(value: f32) -> u8 {
 }
 
 fn digital(bits: u32) -> u16 {
-    use super::bindings::Target;
     [
         (Target::DpadUp, input::UP),
         (Target::DpadDown, input::DOWN),
@@ -78,7 +78,8 @@ impl Controls {
             if i != 0 && port.active.is_none() {
                 return None;
             }
-            let mut buttons = digital(port.buttons() | std::mem::take(&mut port.pending));
+            let held = port.buttons() | std::mem::take(&mut port.pending);
+            let mut buttons = digital(held);
             let raw = std::array::from_fn(|j| {
                 if port.axes_blocked[j / 2] {
                     0.
@@ -87,7 +88,7 @@ impl Controls {
                 }
             });
             let mut left = self.bindings.bound_movement(raw);
-            let mut right = glam::Vec2::new(raw[2], raw[3]);
+            let mut right = self.bindings.bound_stick(raw, Target::RIGHT_STICK);
             if i == 0 {
                 // Keyboard Walk uses the same bit as the pad's physical L3 click.
                 buttons |= (digital(keys) & !(movement | WALK)) | digital(touch);
@@ -109,6 +110,15 @@ impl Controls {
                 left.x = stick(input::LEFT, input::RIGHT, left.x);
                 left.y = stick(input::DOWN, input::UP, left.y);
             }
+            let look = if i == 0 { held | keys } else { held };
+            let [left_key, right_key, down, up] =
+                Target::RIGHT_STICK.map(|key| look & key.description().1 != 0);
+            if left_key || right_key {
+                right.x = f32::from(right_key) - f32::from(left_key);
+            }
+            if up || down {
+                right.y = f32::from(up) - f32::from(down);
+            }
             Some(Pad {
                 buttons,
                 left: [axis(left.x), axis(-left.y)],
@@ -122,6 +132,70 @@ impl Controls {
 mod tests {
     use super::*;
     use tenchu_kurenai::input::Port;
+    #[test]
+    fn keyboard_right_stick_is_independent_and_remappable() {
+        let mut c = Controls {
+            xbox: Some(Default::default()),
+            ..Default::default()
+        };
+        c.key(KeyCode::KeyW, true);
+        c.key(KeyCode::ArrowRight, true);
+        c.key(KeyCode::Home, true);
+        c.key(KeyCode::Delete, true);
+        let pad = c.kurenai_pads()[0].unwrap();
+        assert_eq!(
+            (pad.buttons, pad.left, pad.right),
+            (input::RIGHT, [127, 0], [0, 0])
+        );
+        c.key(KeyCode::PageDown, true);
+        assert_eq!(c.kurenai_pads()[0].unwrap().right, [127, 0]);
+        c.clear();
+        c.bindings
+            .bind_key(Target::LookDown, 0, KeyCode::KeyI)
+            .unwrap();
+        c.key(KeyCode::KeyI, true);
+        c.key(KeyCode::KeyI, false);
+        let mut port = Port::default();
+        port.update(c.kurenai_pads()[0].unwrap());
+        assert_eq!(port.axes, [4, 8, 4, 4]);
+        assert!(port.right_active);
+        assert_eq!(c.kurenai_pads()[0], Some(Pad::default()));
+    }
+
+    #[test]
+    fn controller_right_stick_keeps_precision_and_alternate_buttons() {
+        use super::super::{
+            backend::{Change, Event, Reading},
+            bindings::PadInput,
+        };
+        use gilrs::Button;
+        let mut c = Controls {
+            xbox: Some(Default::default()),
+            ..Default::default()
+        };
+        let ports = c.xbox.as_mut().unwrap();
+        ports.ps2 = true;
+        c.bindings
+            .bind_controller(Target::LookUp, 1, PadInput::Button(Button::South));
+        let mut reading = Reading::default();
+        reading.set_button(Button::South, true);
+        reading.axes = [0.5, 0., -0.75, -0.5];
+        ports.event(
+            &Event {
+                id: 1,
+                reading,
+                raw_reading: None,
+                description: String::new(),
+                change: Change::Button(Button::South, true),
+            },
+            &c.bindings,
+            None,
+            true,
+        );
+        let pad = c.kurenai_pads()[0].unwrap();
+        assert_eq!((pad.buttons, pad.left, pad.right), (0, [191, 127], [31, 0]));
+    }
+
     #[test]
     fn movement_and_inventory_are_separate() {
         let mut controls = Controls {

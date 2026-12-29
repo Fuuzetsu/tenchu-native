@@ -292,7 +292,7 @@ pub(super) fn label(target: Target) -> Option<&'static str> {
         Walk => "Left thumb",
         Sheathe => "Right thumb",
         Bandage => "Use bandage (optional)",
-        NextStyle => return None,
+        NextStyle | LookUp | LookDown | LookLeft | LookRight => return None,
     })
 }
 
@@ -333,10 +333,13 @@ mod tests {
     fn existing_bindings_gain_item_keys_without_overwriting_custom_keys() {
         let mut old = Bindings::default();
         old.0.retain(|target, _| !target.xbox_only());
+        old.bind_key(Target::Circle, 0, KeyCode::Home).unwrap();
         old.bind_key(Target::Square, 0, KeyCode::BracketLeft)
             .unwrap();
         let loaded = Bindings::decode(&serde_json::to_vec(&old).unwrap()).unwrap();
         assert_eq!(loaded.key(KeyCode::BracketLeft), u32::from(input::SQUARE));
+        assert_eq!(loaded.key(KeyCode::Home), u32::from(input::CIRCLE));
+        assert_eq!(loaded.key(KeyCode::End), Target::LookDown.description().1);
         assert_eq!(
             loaded.key(KeyCode::Numpad4),
             Target::DpadLeft.description().1

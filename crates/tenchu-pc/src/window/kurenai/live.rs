@@ -642,6 +642,14 @@ impl ApplicationHandler for Application {
                 Ok(())
             }
             WindowEvent::MouseInput {
+                button: winit::event::MouseButton::Middle,
+                state: ElementState::Pressed,
+                ..
+            } if session.focused && !session.menu_active() => {
+                session.recenter_orbit();
+                Ok(())
+            }
+            WindowEvent::MouseInput {
                 button:
                     button @ (winit::event::MouseButton::Left | winit::event::MouseButton::Right),
                 state,

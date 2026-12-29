@@ -36,11 +36,15 @@ The menus, voices and subtitles come from the Japanese disc.
 
 Use **F1 → General → Controls** to change bindings. In the Japanese menus,
 Circle confirms and Cross goes back. The PC tools have a separate
-confirm button preference.
+confirm button preference. The right stick drives the game camera,
+aim and wall controls. You can assign these four directions separately
+from movement and the D-pad.
 
 | Action or PS2 button | Default keyboard |
 | --- | --- |
 | Left stick | W A S D |
+| Right stick up, left, down, right | Home, Delete, End, Page Down |
+| R3 | H |
 | Walk | Hold left Alt while moving |
 | Directional buttons and inventory | Arrow keys |
 | Circle, Cross | Shift, Space |
@@ -176,7 +180,10 @@ outside the touch controls. Picks use the camera in that half of the screen.
 Use **F1 → Camera → Follow selected actor** for a third-person orbit.
 Choose an actor, then drag or use the right stick to orbit. Controls stay
 active during play. Walls and terrain can shorten the follow distance.
-Press **F2** to return to the game camera.
+Middle-click or press the right stick to recenter. The sensitivity,
+deadzone and vertical inversion settings on this page apply to the orbit
+camera and are shared with other games. The PS2 gameplay camera keeps
+its own stick response. Press **F2** to return to it.
 
 Use **F1 → Overlays** to inspect hitboxes, terrain, object collision,
 event regions and patrol paths. Cyan outlines show bodies and amber

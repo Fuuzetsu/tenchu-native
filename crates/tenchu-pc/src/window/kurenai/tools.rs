@@ -592,6 +592,12 @@ impl Session {
                 self.close();
             }
             Edit::Reset(PhotoMode) => self.debug.photo_mode = false,
+            Edit::Change(RecenterOrbit, _) => {
+                if !self.recenter_orbit() {
+                    return Err("Choose Follow selected actor first.".into());
+                }
+                self.close();
+            }
             Edit::Change(
                 item @ (FreeCamera | FlightSpeed | Fov | FocusPlayer | FocusActor | Actor
                 | FollowActor | Overhead | SaveCamera | RestoreCamera),
@@ -825,9 +831,21 @@ mod tests {
         assert!(s.debug.camera.is_none());
         assert!(orbit.position.y < center.y);
         assert!(orbit.forward().dot((center - orbit.position).normalize()) > 0.9999);
-        s.orbit.mouse(60., 0., &s.settings.navigation);
+        let yaw = s.orbit.yaw;
+        let pitch = s.orbit.pitch;
+        s.apply_edit(Edit::Change(Item::InvertCameraY, 1))?;
+        s.apply_edit(Edit::Change(Item::MouseSensitivity, 1))?;
+        assert!(s.settings.navigation.mouse_sensitivity > 100);
+        s.orbit.mouse(60., 10., &s.settings.navigation);
+        assert!(s.orbit.pitch > pitch);
         s.advance()?;
         assert_ne!(orbit.position, s.options().camera.unwrap().eye);
+        s.apply_edit(Edit::Change(Item::RecenterOrbit, 1))?;
+        s.advance()?;
+        assert_eq!(s.orbit.yaw, yaw);
+        assert_eq!(s.orbit.pitch, pitch);
+        s.apply_edit(Edit::Reset(Item::MouseSensitivity))?;
+        s.apply_edit(Edit::Reset(Item::InvertCameraY))?;
         assert_eq!(projection.eye, s.campaign.world().unwrap().projection().eye);
         s.key(Key::F2, true);
         assert!(s.options().camera.is_none());

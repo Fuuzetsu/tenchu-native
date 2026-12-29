@@ -425,6 +425,18 @@ impl Session {
         Ok(())
     }
 
+    pub(super) fn recenter_orbit(&mut self) -> bool {
+        let Some(actor) = self
+            .campaign
+            .world()
+            .and_then(|w| self.debug.followed_inspection(w))
+        else {
+            return false;
+        };
+        self.orbit.recenter(actor);
+        true
+    }
+
     pub(super) fn follow_actor(&mut self, elapsed: f32) {
         if self.debug.camera_actor.is_none() {
             return;

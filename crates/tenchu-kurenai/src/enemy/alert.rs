@@ -111,13 +111,17 @@ impl Enemy {
                 }
             };
             self.unit.voice(data, m, voice, timer);
-            self.reset_behavior(1);
-            self.state.patrol.flags &= 0x7fffffff;
-            self.unit.actor.flags &= !0x80100;
-            self.state.placement_flags |= 0x400;
+            self.resume_patrol();
             return Ok(true);
         }
         Ok(false)
+    }
+
+    pub(super) fn resume_patrol(&mut self) {
+        self.reset_behavior(1);
+        self.state.patrol.flags &= 0x7fffffff;
+        self.unit.actor.flags &= !0x80100;
+        self.state.placement_flags |= 0x400;
     }
 
     fn draw_weapon(

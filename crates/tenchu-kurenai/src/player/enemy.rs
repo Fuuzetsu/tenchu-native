@@ -1,4 +1,5 @@
 mod battle;
+mod boss;
 mod grab;
 mod idle;
 mod ranged;
@@ -160,6 +161,7 @@ impl Enemy {
         match a.actor.action {
             1..=4 => self.battle_action(roster, data, stage, player, m, timer)?,
             5..=7 => self.patrol_action(data, stage, player, m, timer)?,
+            8 if a.actor.definition == 6 => a.bs04_crouch(data)?,
             0xb..=0xe => self.battle_step(roster, data, player)?,
             0x13..=0x17 => a.jump(data, m, timer)?,
             0x19 => a.fall(data, m)?,
@@ -183,6 +185,7 @@ impl Enemy {
             0x33 | 0x34 if matches!(a.actor.definition, 16 | 20 | 37) => {
                 self.ranged(roster, data, player, m, timer)?
             }
+            0x41 if a.actor.definition == 6 => a.bs04_event(data, player, m)?,
             0x41 if matches!(a.actor.definition, 25 | 26) => {
                 self.special_throw(roster, data, player, m)?
             }

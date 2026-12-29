@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai partner loss and play stop (2026-12-29)
+
+Ported the BS04 crouch and partner loss event from tenchu-kurenai-decomp
+8ba3a03 src/character/bs04_event.c, action_tables.c, enemy_master_flags.c
+and enemy_master_main.c. The disc test exercises life loss, the lock,
+animation and camera/effect requests, normal release and early action
+replacement. A missing play-stop owner reports an error in place of the
+original invalid dereference. Camera rendering and audio remain separate.
+
 ## Kurenai Semimaru task (2026-12-29)
 
 Ported the separate companion lifecycle and shared character update from

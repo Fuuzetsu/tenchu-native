@@ -1781,3 +1781,105 @@ fn kurenai_disc_semimaru_task() {
         assert_eq!(slept, !hidden);
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_boss_partner_loss() {
+    use tenchu_kurenai::mission::HitEvent;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    for interrupt in [false, true] {
+        let mut p = Player::new(&data, stage.start).unwrap();
+        let mut m = Mission::new(0, 1);
+        m.register_player(&mut p.actor);
+        let mut layout = assets.enemy_layout(0, 0).unwrap();
+        layout.initial = 2;
+        for (row, id) in layout.placements.iter_mut().zip([7, 6]) {
+            row.selector = id;
+            row.guard_mode = id - 1;
+            row.position = (p.actor.position + glam::Vec3::Z * 350.).extend(1.).into();
+        }
+        data.load_enemies(&assets, &layout).unwrap();
+        let mut roster = Roster::make(layout, &mut m, &mut || 0).unwrap();
+        for _ in 0..2 {
+            roster
+                .initialize(&data, &stage, &mut m, |_| true, &mut || 0)
+                .unwrap();
+        }
+        let other = &mut roster.get_mut(0).unwrap().unit.actor;
+        assert!(m.lose_life(other, 10000., None, 0, &mut || 0));
+        assert_ne!(m.enemy_control & 0x10, 0);
+        let c = &mut roster.get_mut(1).unwrap().unit.actor;
+        c.flags |= 0x80008000;
+        c.behavior_state = 17;
+        c.change_action(1);
+        let mut end = None;
+        for tick in 0..600 {
+            m.hit_events.clear();
+            p.actor.action_flags2 &= !0x100000000000;
+            roster.tick_master(&data, &mut m, &p.actor).unwrap();
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            let a = &roster.get(1).unwrap().unit;
+            let c = &a.actor;
+            if tick == 0 {
+                assert_eq!(c.action, 0x41);
+                assert_eq!(m.game.flags & 1, 0);
+                continue;
+            }
+            if tick == 1 {
+                assert!(m.hit_events.iter().any(|e| matches!(
+                    e,
+                    HitEvent::TechCamera {
+                        mode: 53,
+                        action: 0x41,
+                        ..
+                    }
+                )));
+                assert!(
+                    m.hit_events
+                        .iter()
+                        .any(|e| matches!(e, HitEvent::Effect { kind: 0x66, .. }))
+                );
+                assert_eq!(m.master.play_stop, Some((c.id, 0x41)));
+            }
+            assert_eq!(
+                (
+                    m.enemy_control & 0x30,
+                    m.game.flags & 1,
+                    c.guard.mode,
+                    a.model.lod
+                ),
+                (0x20, 1, 46, 0)
+            );
+            if c.action != 0x41 {
+                assert_eq!((c.action, p.actor.action_flags2 & 0x100000000000), (1, 0));
+                end = Some(tick);
+                break;
+            }
+            assert_ne!(p.actor.action_flags2 & 0x100000000000, 0);
+            if interrupt && tick == 10 {
+                roster.get_mut(1).unwrap().unit.actor.change_action(8);
+                end = Some(tick);
+                break;
+            }
+        }
+        assert_eq!(end, Some(if interrupt { 10 } else { 472 }));
+        roster.tick_master(&data, &mut m, &p.actor).unwrap();
+        assert_eq!(
+            (
+                m.game.flags & 1,
+                m.enemy_control & 0x20,
+                roster.get(1).unwrap().unit.model.lod
+            ),
+            (0, 0, 1)
+        );
+        assert!(m.hit_events.contains(&HitEvent::StopSound(3300)));
+        roster.clear_precaution(&mut m);
+        assert_eq!(roster.get(1).unwrap().unit.actor.behavior_state, 1);
+        assert_eq!(m.master.precaution, 1);
+    }
+}

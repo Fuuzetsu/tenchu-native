@@ -28,6 +28,7 @@ pub struct Master {
     pub distance: f32,
     pub status: i16,
     pub stop: i16,
+    pub play_stop: Option<(usize, i32)>,
     pub patrol_signal: u32,
     pub(super) counters: std::collections::BTreeMap<u32, i16>,
     pub communication: u8,
@@ -180,6 +181,45 @@ impl Roster {
         }
     }
 
+    pub fn clear_precaution(&mut self, m: &mut Mission) {
+        m.master.frames = 0;
+        m.master.precaution = 1;
+        for task in self.slots.iter_mut().flatten() {
+            if let Task::Running(e) = task
+                && e.unit.actor.behavior_state != 1
+            {
+                e.resume_patrol();
+                if let Some(t) = m
+                    .combat
+                    .targets
+                    .iter_mut()
+                    .find(|t| t.id == e.unit.actor.id)
+                {
+                    t.flags &= !0x80100;
+                }
+            }
+        }
+    }
+
+    pub fn check_play_stop(&mut self, m: &mut Mission) -> Result<()> {
+        if m.enemy_control & 0x20 != 0 {
+            let (id, action) = m
+                .master
+                .play_stop
+                .ok_or("Missing Kurenai play-stop owner")?;
+            let e = self
+                .by_id_mut(id)
+                .ok_or("Missing Kurenai play-stop character")?;
+            if e.unit.actor.action != action {
+                e.unit.model.lod = 1;
+                m.enemy_control &= !0x20;
+                m.game.flags &= !1;
+                m.hit_events.push(HitEvent::StopSound(3300));
+            }
+        }
+        Ok(())
+    }
+
     /// Priority 9000 consumes last tick's high-water mark before 9100 actors run.
     pub fn tick_master(
         &mut self,
@@ -196,6 +236,8 @@ impl Roster {
                 *cooldown -= 1;
             }
         }
+        self.check_play_stop(m)?;
+        let master = &mut m.master;
         if m.semimaru_frames > 0 {
             m.semimaru_frames -= 1;
         }

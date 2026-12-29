@@ -9,7 +9,12 @@ impl Player {
         self.tech_camera_target(m, None, mode);
     }
 
-    pub(super) fn tech_camera_target(&mut self, m: &mut Mission, target: Option<usize>, mode: u8) {
+    pub(in crate::player) fn tech_camera_target(
+        &mut self,
+        m: &mut Mission,
+        target: Option<usize>,
+        mode: u8,
+    ) {
         if m.tech_camera_enabled && !m.tech_camera_reserved {
             self.actor.flags &= !0x400;
             self.model.bone10 = Default::default();

@@ -205,7 +205,7 @@ fn kurenai_disc_stealth_entry() {
             m.hit_events.contains(&HitEvent::SimpleEffect(52)),
             frames < 6
         );
-        roster.apply_responses(&mut m, 0);
+        roster.apply_responses(&data, &mut m, 0).unwrap();
         for slot in 0..count {
             let e = roster.get(slot).unwrap();
             let c = &e.unit.actor;
@@ -237,5 +237,136 @@ fn kurenai_disc_stealth_entry() {
         roster.tick_stealth_event(&data, &p, &mut m, false).unwrap();
         assert!(m.stealth.event.is_none());
         assert_eq!(m.game.shift_locks, 1);
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_stealth_single() {
+    use tenchu_kurenai::input::{CIRCLE, Pad, Port, SQUARE};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    for hero in [Hero::Ayame, Hero::Rin] {
+        for (i, (yaw, height)) in [
+            (PI, 0.),
+            (0., 0.),
+            (-FRAC_PI_2, 0.),
+            (FRAC_PI_2, 0.),
+            (0., 120.),
+            (0., 20.),
+            (0., 0.),
+            (0., 0.),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let (data, mut p, mut m, mut roster) =
+                fixture(&assets, &stage, hero, &[-Vec3::Z * 140.]);
+            let enemy = &mut roster.get_mut(0).unwrap().unit;
+            enemy.actor.rotation.y = yaw;
+            enemy.model.set_direction(enemy.actor.rotation);
+            enemy.actor.update_contact(&mut m.combat, false);
+            m.combat.poses.get_mut(&enemy.actor.id).unwrap().rotation.y = yaw;
+            p.actor.stage_position.y -= height;
+            p.actor.position = p.actor.stage_position;
+            p.model.set_position(p.actor.position);
+            if i == 4 {
+                p.actor.action_flags |= 4;
+            }
+            m.stealth.timer = 6;
+            assert!(p.start_stealth(&data, &stage, &mut m, &mut || 0));
+            roster.apply_responses(&data, &mut m, 0).unwrap();
+            let mut port = Port::default();
+            let mut active_frame = None;
+            let mut effect = false;
+            let mut done = false;
+            let mut victim_motions = Vec::new();
+            for tick in 1..=600 {
+                m.hit_events.clear();
+                m.combat.contacts(0);
+                roster.tick_stealth_event(&data, &p, &mut m, false).unwrap();
+                let buttons = match i {
+                    6 if tick == 8 => CIRCLE,
+                    7 if p.actor.drop_step == 1 => SQUARE,
+                    0..=5 if p.actor.drop_step == 1 && p.motion_event < 0 => SQUARE,
+                    _ => 0,
+                };
+                port.update(Pad {
+                    buttons,
+                    ..Default::default()
+                });
+                p.tick(&data, &stage, &port, Default::default(), &mut m, &mut || 0)
+                    .unwrap();
+                roster.apply_responses(&data, &mut m, 0).unwrap();
+                roster
+                    .tick_enemy(0, &data, &stage, &mut p, &mut m, &mut || 0)
+                    .unwrap();
+                let c = &roster.get(0).unwrap().unit.actor;
+                if victim_motions.last() != Some(&c.motion) {
+                    victim_motions.push(c.motion);
+                }
+                if tick == 1 {
+                    let technique = [0, 1, 2, 3, 5, 4, 1, 1][i];
+                    assert_eq!(p.actor.action, 0x4b + 2 * [0, 1, 2, 3, 4, 5, 1, 1][i]);
+                    assert_eq!(c.action, p.actor.action + 1);
+                    assert_eq!(p.model.lod, 0);
+                    if m.tech_camera_enabled {
+                        assert!(m.hit_events.iter().any(|e|matches!(*e,HitEvent::TechCamera{target:Some(0x100),mode,..} if mode==technique+14*u8::from(hero==Hero::Rin))));
+                    }
+                }
+                if m.hit_events.contains(&HitEvent::SimpleEffect(51)) {
+                    active_frame = Some(tick);
+                    if i < 6 {
+                        assert_eq!((c.kaiden_points, m.score.extra_stealth), (2, 5));
+                    }
+                }
+                effect |= match hero {
+                    Hero::Ayame => m
+                        .hit_events
+                        .contains(&HitEvent::Xray([2, 1, 5, 3, 6, 7, 1, 1][i])),
+                    Hero::Rin => p
+                        .events
+                        .contains(&tenchu_assets::kurenai::sequence::Event::Neate(30)),
+                };
+                if i == 6 && tick == 9 {
+                    assert_eq!((c.action, c.motion, p.actor.action), (0x21, 0x43, 0x4d));
+                }
+                if i == 6 && tick == 13 {
+                    assert_eq!((p.actor.action, m.game.shift_locks), (1, 1));
+                }
+                if p.actor.action < 0x4b
+                    && c.action == 0x21
+                    && c.step >= 1
+                    && m.stealth.event.is_none()
+                {
+                    if i == 6 {
+                        assert_eq!(tick, 14);
+                    }
+                    done = true;
+                    break;
+                }
+            }
+            assert!(done, "{hero:?} case {i}");
+            assert_eq!(m.game.shift_locks, 0);
+            assert_eq!(m.evaluation.stealth_kills, 1);
+            assert_eq!(p.actor.offset_partner, None);
+            let frames = match hero {
+                Hero::Ayame => [93, 65, 179, 116, 87, 89, 0, 65],
+                Hero::Rin => [71, 156, 62, 67, 134, 64, 0, 156],
+            };
+            assert_eq!(active_frame.unwrap_or(0), frames[i]);
+            assert_eq!(effect, i < 6);
+            if i == 7 {
+                assert_eq!((p.actor.drop_step, m.score.extra_stealth), (6, 0));
+            }
+            if i == 0 {
+                if hero == Hero::Ayame {
+                    assert_eq!(victim_motions, [157, 244, 182]);
+                } else {
+                    assert_eq!(victim_motions, [157, 244]);
+                }
+            }
+        }
     }
 }

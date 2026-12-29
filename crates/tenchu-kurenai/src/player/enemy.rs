@@ -79,14 +79,24 @@ impl Mission {
 }
 
 impl Roster {
-    pub fn apply_responses(&mut self, m: &mut Mission, first: usize) {
+    pub fn apply_responses(
+        &mut self,
+        data: &Resources,
+        m: &mut Mission,
+        first: usize,
+    ) -> Result<()> {
         for i in first..m.hit_events.len() {
             if let HitEvent::Actor(id, response) = m.hit_events[i]
                 && let Some(e) = self.by_id_mut(id)
             {
                 e.unit.react_to(m, response);
+            } else if let HitEvent::CancelStealth { actor, multiple } = m.hit_events[i]
+                && let Some(e) = self.by_id_mut(actor)
+            {
+                e.unit.cancel_victim(data, m, multiple)?;
             }
         }
+        Ok(())
     }
 }
 
@@ -210,6 +220,11 @@ impl Enemy {
             0x38 if a.actor.definition == 27 => self.special_throw(roster, data, player, m)?,
             0x33..=0x41 => self.strike_action(roster, data, stage, player, m, timer)?,
             0x61 => a.use_item(data, stage, control, m, timer)?,
+            0x4c | 0x4e | 0x50 | 0x52 | 0x54 | 0x56
+                if matches!(a.actor.damage.target_motions, Some(0 | 1)) =>
+            {
+                a.stealth_victim(data, m, player)?
+            }
             0x59 => a.win_pose(data, m, timer)?,
             0x62 => a.pickup(data, m)?,
             0x63 => self.eat(data, m, timer)?,
@@ -234,7 +249,7 @@ impl Enemy {
             let start = m.hit_events.len();
             a.resolve_movement(data, stage, control, m)?;
             m.respond_to(player, start);
-            roster.apply_responses(m, start);
+            roster.apply_responses(data, m, start)?;
         }
         a.model.set_position(a.actor.position);
         a.weapons.finish_action(&mut a.actor, &mut a.model);

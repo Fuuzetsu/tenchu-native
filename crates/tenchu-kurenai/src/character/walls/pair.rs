@@ -29,6 +29,24 @@ fn ground_hit(ground: &Ground, origin: Vec3, movement: Vec3) -> Option<Vec3> {
 }
 
 impl Character {
+    pub(crate) fn pair_with(&mut self, source: usize, target: usize) {
+        self.offset_partner = Some(if self.id == source { target } else { source });
+        self.offset_action = self.action;
+        self.damage.source = Some(source);
+        self.damage.target = Some(target);
+        self.action_flags2 |= 0x100000;
+    }
+
+    pub(crate) fn begin_pair(&mut self, m: &mut Mission, target: usize) {
+        self.end_pair(m, false);
+        self.pair_with(self.id, target);
+        if let Some(t) = m.combat.object_mut(Some(target)) {
+            t.offset_action = t.action;
+            t.action_flags2 |= 0x100000;
+        }
+        m.actor_response(target, ActorResponse::Pair { source: self.id });
+    }
+
     pub(crate) fn end_pair(&mut self, m: &mut Mission, reset_camera: bool) {
         if let Some(other) = self.offset_partner.take() {
             m.actor_response(other, ActorResponse::Unpair { reset_camera });

@@ -283,6 +283,8 @@ pub struct Actor {
     move_mode: u8,
     pub secondary_stealth_target: Option<usize>,
     pub stealth_bonus_disabled: bool,
+    stealth_effect_shown: bool,
+    stealth_cancel: Option<i32>,
     blend_frames: i16,
     previous_target: Option<usize>,
     relative_heading: f32,
@@ -357,6 +359,8 @@ impl Player {
             move_mode: 0,
             secondary_stealth_target: None,
             stealth_bonus_disabled: false,
+            stealth_effect_shown: false,
+            stealth_cancel: None,
             blend_frames: 0,
             previous_target: None,
             relative_heading: 0.0,
@@ -603,6 +607,7 @@ impl Player {
             mission.items.aim = control.view.target - control.view.eye;
         }
         self.actor.control_type = control.port;
+        self.model.lod = 1;
         self.actor
             .read_contact(&mut mission.combat, control.port == 0);
         self.events.clear();
@@ -648,6 +653,9 @@ impl Player {
         {
             self.command_check(data, port, control);
         }
+        if self.stealth_cancel != Some(self.actor.action) {
+            self.stealth_cancel = None;
+        }
         let combat = &mut mission.combat;
         match self.actor.action {
             _ if self.actor.death_cause == 1 => (),
@@ -679,6 +687,8 @@ impl Player {
             0x3b => self.search_or_whistle(data)?,
             0x3d if data.definition.hero == Hero::Ayame => self.aerial_attack(data)?,
             0x3d => self.arcana(data, combat)?,
+            _ if self.stealth_cancel.is_some() => self.cancel_stealth(data, stage, mission)?,
+            0x4b | 0x4d | 0x4f | 0x51 | 0x53 | 0x55 => self.single_stealth(data, mission)?,
             0x61 => (),
             0x62 => self.pickup(data, mission)?,
             0x64 => self.pull_rope(data, stage, control.view, mission)?,
@@ -814,6 +824,7 @@ impl Player {
                     height: self.actor.height,
                     body_bottom: data.character(&self.actor).bottom,
                     world_bounds: self.model.world_bounds,
+                    rotation: self.actor.rotation,
                     translation: self.model.translation,
                     bones: std::array::from_fn(|i| self.model.bone(i)),
                 },

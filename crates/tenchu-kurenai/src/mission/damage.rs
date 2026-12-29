@@ -29,6 +29,10 @@ pub enum ItemResponse {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ActorResponse {
+    Pair {
+        source: usize,
+    },
+    StealthPoint,
     Shift(Vec3),
     Unpair {
         reset_camera: bool,
@@ -64,6 +68,10 @@ pub enum ActorResponse {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum HitEvent {
     Xray(u8),
+    CancelStealth {
+        actor: usize,
+        multiple: bool,
+    },
     StealthTrim,
     StealthBlur(u8),
     StealthFlash,
@@ -269,6 +277,8 @@ impl Mission {
     ) {
         use ActorResponse::*;
         match response {
+            Pair { source } => c.pair_with(source, c.id),
+            StealthPoint => c.kaiden_points = c.kaiden_points.wrapping_add(1),
             Shift(step) => {
                 c.position += step;
                 c.stage_position += step;

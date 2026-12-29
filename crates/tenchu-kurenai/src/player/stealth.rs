@@ -1,6 +1,8 @@
 use super::{Player, Resources};
 mod event;
 mod search;
+mod single;
+mod victim;
 pub use event::KillEvent;
 pub use search::{SecondTarget, StealthTarget};
 
@@ -70,6 +72,7 @@ impl Player {
                 _ => unreachable!(),
             }
         };
+        self.stealth_cancel = None;
         self.stealth_shapes();
         let c = &mut self.actor;
         c.damage.target = Some(first.id);

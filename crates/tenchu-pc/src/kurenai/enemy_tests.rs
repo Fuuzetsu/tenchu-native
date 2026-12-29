@@ -238,7 +238,7 @@ fn kurenai_disc_snare_pair() {
             }
             p.tick(&data, &stage, &port, control, &mut m, &mut || 0)
                 .unwrap();
-            roster.apply_responses(&mut m, 0);
+            roster.apply_responses(&data, &mut m, 0).unwrap();
             if tick >= 65 {
                 roster
                     .tick_enemy(0, &data, &stage, &mut p, &mut m, &mut || 0)
@@ -1454,7 +1454,7 @@ fn kurenai_disc_mask_and_top() {
             });
             p.tick(&data, &stage, &port, Control::default(), &mut m, &mut || 0)
                 .unwrap();
-            roster.apply_responses(&mut m, 0);
+            roster.apply_responses(&data, &mut m, 0).unwrap();
             roster
                 .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
                 .unwrap();

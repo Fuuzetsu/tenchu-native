@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai single stealth actions (2026-12-29)
+
+Reference tenchu-kurenai-decomp 8ba3a03, src/character/action_tables.c,
+pl00_stealth.c, pl01_stealth.c, player_stealth_{single,bonus,cancel,cancel_set}.c,
+enemy_stealth_{extra,jump}.c, include/enemy_stealth_damage.h, attachment_ground.c,
+player_main.c, offset_partner.c and src/motion/game.c. Ported the six action
+pairs per player, victim table switches, fall timing, cancellation and bonus
+input phases. Camera, X-ray and negative image requests remain events. Disc
+tests exercise the action states directly on a map with one guard.
+
 ## Kurenai paired movement (2026-12-29)
 
 Reference tenchu-kurenai-decomp 8ba3a03, src/character/movement_main.c,

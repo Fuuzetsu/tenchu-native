@@ -76,14 +76,11 @@ impl Enemy {
         t.set_action(0x4e);
         t.flags |= 0x40;
         let (source, target) = (c.id, t.id);
-        for (actor, other) in [(&mut *c, target), (&mut *t, source)] {
+        c.end_pair(m, false);
+        for actor in [&mut *c, &mut *t] {
             actor.disguise_time = 0;
             actor.offset_release = 0;
-            actor.offset_partner = Some(other);
-            actor.offset_action = actor.action;
-            actor.damage.source = Some(source);
-            actor.damage.target = Some(target);
-            actor.action_flags2 |= 0x100000;
+            actor.pair_with(source, target);
         }
         t.update_contact(&mut m.combat, true);
         Ok(true)

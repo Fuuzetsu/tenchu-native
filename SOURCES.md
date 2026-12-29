@@ -1,5 +1,12 @@
 # Source provenance
 
+In the gallery, src/cutscene/{select_control,museum_read,
+museum_player_create,museum_player,character_commands}.c in read-only
+tenchu-kurenai-decomp 8ba3a03 select the costume, recreate the weapons
+for track one and toggle them with 0x50/0x51. The museum loop runs the
+same hand transforms as the player weapon task. JP scenes 1 and 13 in
+the unlock list exercise both weapon layouts and the L2 armor override.
+
 ## Kurenai offline death hold (2026-12-30)
 
 The Japanese GameCtrlContinueTask in src/game/continue.c and its caller

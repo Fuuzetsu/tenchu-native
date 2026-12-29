@@ -1,5 +1,6 @@
-use super::{Vec3, assets};
+use super::{Hero, Vec3, assets};
 use tenchu_kurenai::{
+    input::{L2, Port},
     messages,
     particles::{Animation, Task},
     save::Save,
@@ -11,6 +12,51 @@ fn layer(world: &World, kind: u16) -> Option<&Animation> {
         Task::Animation(a) if a.kind == kind => Some(a.as_ref()),
         _ => None,
     })
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_gallery_weapon_mounts() {
+    let data = assets();
+    for (hero, unlock, show, costumes) in [
+        (
+            Hero::Ayame,
+            1,
+            51,
+            &[(0, 0, 5), (1, 0, 6), (2, 0, 8), (3, 0, 9), (1, L2, 7)][..],
+        ),
+        (Hero::Rin, 13, 95, &[(0, 0, 0), (1, 0, 1), (1, L2, 2)][..]),
+    ] {
+        for &(costume, held, archive) in costumes {
+            let mut save = Save::default();
+            let progress = &mut save.game.characters[hero as usize];
+            progress.selected_costume = costume;
+            progress.stock[34 + hero as usize] = 1;
+            let mut gallery =
+                Playhouse::load(&data, &save, unlock, held, Default::default()).unwrap();
+            assert_eq!(gallery.world.display.player_archive, archive);
+            let last = if archive == 5 { 941 } else { show + 5 };
+            for tick in 0..=last {
+                assert!(!gallery.tick(&data, &Port::default(), &mut || 7).unwrap());
+                let world = &gallery.world;
+                let p = &world.player;
+                let primary = &p.weapons.primary;
+                assert_eq!(primary.matrix.w_axis.truncate(), p.model.bone_position(5));
+                let visible = (show..941).contains(&tick);
+                assert_eq!(
+                    primary.visible && world.story.as_ref().unwrap().cast.player.visible,
+                    visible
+                );
+                if hero == Hero::Ayame {
+                    let left = p.weapons.secondary.as_ref().unwrap();
+                    assert_eq!(left.matrix.w_axis.truncate(), p.model.bone_position(7));
+                    assert_eq!(left.visible, primary.visible);
+                } else {
+                    assert!(p.weapons.secondary.is_none());
+                }
+            }
+        }
+    }
 }
 
 #[test]

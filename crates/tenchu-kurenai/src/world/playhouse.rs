@@ -2,6 +2,7 @@
 use super::{Story, World};
 use crate::{
     Assets,
+    combat::weapon::Weapons,
     cutscene::Phase,
     input::{L2, Port},
     mission::{GameMode, Mission},
@@ -116,6 +117,8 @@ impl Playhouse {
         }
         d.scene = self.selection.scene;
         d.phase = Phase::ReadSound;
+        // CutReadMuseum recreates the track-one actor for each chained scene.
+        w.player.weapons = Weapons::new(w.data.definition.weapon)?;
         let m = &mut w.mission;
         m.in_cutscene = true;
         m.game.hidden = true;
@@ -206,6 +209,9 @@ impl Playhouse {
             story.cast.start_player(&mut w.player, &w.data)?;
         }
         story.cast.tick_members(&mut w.player, d, m)?;
+        w.player
+            .weapons
+            .update(&w.player.model, &w.data.weapons, m.total_count);
         story.cast.tick_objects(&w.player, &w.data, m);
         story.lights(&mut w.display.lights, &mut m.particles.stage);
         let d = &mut story.director;

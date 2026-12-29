@@ -112,6 +112,30 @@ impl<S: ReadAt> Assets<S> {
         Ok(Some(table))
     }
 
+    /// glbDogReleaseTbl has seven rows but the game indexes past it on a
+    /// failed escape. Include adjacent EE data through the last reachable roll.
+    pub fn dog_release(&self) -> Result<Vec<[i16; 4]>> {
+        let mut rows = Vec::new();
+        let mut effort = 0;
+        for index in 0..=256 {
+            let bytes = self.table(0x37a400 + index * 8, 8)?;
+            let mut row = [0; 4];
+            for (i, chance) in row.iter_mut().enumerate() {
+                *chance = crate::i16_le(bytes, i * 2)?;
+            }
+            rows.push(row);
+            // Presses accumulate. Once a column guarantees release it cannot
+            // lead to a lower effort on a later roll.
+            while effort < 4 && row[effort] >= 100 {
+                effort += 1;
+            }
+            if effort == 4 {
+                return Ok(rows);
+            }
+        }
+        Err("Unbounded Kurenai dog release table".into())
+    }
+
     pub fn guard_weights(&self, mode: u8) -> Result<Option<AttackWeights>> {
         if mode >= 53 {
             return Err(format!("Invalid Kurenai guard mode {mode}"));

@@ -509,3 +509,115 @@ fn kurenai_disc_boss_hold() {
         }
     }
 }
+
+fn begin_enemy_pair(m: &mut Mission, p: &mut Player, roster: &mut Roster, action: i32) {
+    use tenchu_kurenai::mission::ActorResponse;
+    let unit = &mut roster.get_mut(1).unwrap().unit;
+    let source = unit.actor.id;
+    let target = p.actor.id;
+    if action == 0x42 {
+        let response = |other| ActorResponse::Grapple {
+            source,
+            target,
+            other,
+            special: false,
+        };
+        m.apply_response(
+            &mut unit.actor,
+            &mut unit.model,
+            response(p.actor.definition),
+        );
+        m.apply_response(&mut p.actor, &mut p.model, response(unit.actor.definition));
+    } else {
+        m.apply_response(
+            &mut unit.actor,
+            &mut unit.model,
+            ActorResponse::Grab {
+                target,
+                action,
+                by_item: false,
+            },
+        );
+        p.actor.change_action(action + 1);
+        p.actor.damage.source = Some(source);
+        p.actor.damage.target = Some(target);
+        p.actor.damage.target_motions = Some(unit.actor.definition);
+        p.actor.damage.owner = Some(source);
+    }
+    unit.actor.update_contact(&mut m.combat, false);
+    p.actor.update_contact(&mut m.combat, true);
+    m.enemy_control = 1;
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_creature_bites() {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut stage = assets.stage(0).unwrap();
+    stage.start.yaw = 0.;
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
+    assert_eq!(data.dog_release.len(), 257);
+    for (id, action, effort, timer, release, frames, end) in [
+        (32, 0x42, false, 0, 223, 2, 338),
+        (32, 0x42, false, 65535, 1215, 18, 1330),
+        (33, 0x42, true, 65535, 347, 4, 462),
+        (34, 0x42, false, 0, 207, -2, 460),
+        (34, 0x42, true, 0, 148, -7, 401),
+        (12, 0x44, false, 0, 207, -2, 460),
+    ] {
+        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, id, 1, -60.);
+        p.actor.life = 1000.;
+        p.actor.maximum_life = 1000.;
+        begin_enemy_pair(&mut m, &mut p, &mut roster, action);
+        let mut port = Port::default();
+        let dog = matches!(id, 32 | 33);
+        for tick in 0..=end {
+            // Force the same first roll each tick, including the ninth roll
+            // that reads past the seven-row dog table on a long struggle.
+            m.random = Default::default();
+            m.combat.contacts(0);
+            m.hit_events.clear();
+            port.update(Pad {
+                buttons: if effort && tick % 2 == 0 { CIRCLE } else { 0 },
+                ..Default::default()
+            });
+            p.tick(
+                &data,
+                &stage,
+                &port,
+                Default::default(),
+                &mut m,
+                &mut || timer,
+            )
+            .unwrap();
+            roster.apply_responses(&data, &mut m, 0).unwrap();
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || timer)
+                .unwrap();
+            let c = &roster.get(1).unwrap().unit.actor;
+            match tick {
+                0 => {
+                    assert_eq!((p.actor.motion, c.motion), (187, 186));
+                    assert_eq!(p.actor.offset_partner, dog.then_some(c.id));
+                    assert_eq!(c.offset_partner, dog.then_some(p.actor.id));
+                }
+                _ if tick == release - 1 => assert_eq!(p.actor.motion, 189),
+                _ if tick == release => {
+                    assert_eq!((p.actor.motion, c.motion), (191, 190));
+                    assert_eq!(p.actor.offset_partner, dog.then_some(c.id));
+                    assert_eq!(p.actor.hold_frames, frames);
+                }
+                _ if dog && tick == release + 1 => {
+                    assert_eq!((p.actor.offset_partner, c.offset_partner), (None, None))
+                }
+                _ if !dog && tick == release + 69 => assert_eq!(p.actor.action, 0x2c),
+                _ if tick == end => {
+                    assert_eq!((p.actor.action, c.action), (1, 1));
+                    assert!(p.actor.life < 1000.);
+                }
+                _ => assert_ne!((p.actor.action, c.action), (1, 1)),
+            }
+        }
+    }
+}

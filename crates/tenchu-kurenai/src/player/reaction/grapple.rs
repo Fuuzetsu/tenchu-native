@@ -7,6 +7,7 @@ use crate::{
     player::jump::FallEnd,
 };
 mod attacker;
+mod bite;
 mod boss;
 mod guard;
 mod hold;

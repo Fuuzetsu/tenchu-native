@@ -60,6 +60,12 @@ impl Player {
             .partner(id)
             .ok_or("Missing Kurenai throw target state")?;
         let action = if c.alternate_grab { 0x46 } else { c.action };
+        if matches!(
+            (action, c.definition),
+            (0x42, 12 | 32..=34 | 49) | (0x44, 12)
+        ) {
+            return self.bite(data, m, id);
+        }
         if action == 0x44 {
             if target.definition == 9 {
                 return self.boss_strike(data, m, id, 9);
@@ -255,6 +261,11 @@ impl Player {
             .damage
             .target_motions
             .ok_or("Missing Kurenai throw motion table")?;
+        match (action, definition) {
+            (0x43, 32 | 33 | 49) => return self.dog_victim(data, m, id, timer),
+            (0x43, 12 | 34) | (0x45, 12) => return self.bear_victim(data, m, id, timer),
+            _ => (),
+        }
         if (action, definition) == (0x47, 6) {
             return self.held_by_boss(data, m, id, timer);
         }

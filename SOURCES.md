@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai dog and bear bites (2026-12-29)
+
+Reference tenchu-kurenai-decomp 8ba3a03 src/character/em11_bite.c,
+em13_bite.c, offset_partner.c, offset_life.c and movement.c. Dog escape
+rolls use the original unclamped cycle index. SLPS-25384 symbol
+glbDogReleaseTbl at 0x37a400 has seven rows. The port reads signed
+halfwords from the disc through index 256, where even the last remaining
+effort column guarantees release. This keeps the out-of-table behavior
+without unchecked host memory access. Fixtures include forced rolls through
+the ninth row index, bear holds and a strike-triggered bite.
+
 ## Kurenai paired BS04 hold (2026-12-29)
 
 Reference tenchu-kurenai-decomp 8ba3a03, src/character/bs04_hold.c,

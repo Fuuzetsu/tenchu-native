@@ -39,12 +39,17 @@ impl Character {
 
     pub(crate) fn begin_pair(&mut self, m: &mut Mission, target: usize) {
         self.end_pair(m, false);
-        self.pair_with(self.id, target);
-        if let Some(t) = m.combat.partner_mut(target) {
+        self.link_pair(m, self.id, target);
+    }
+
+    pub(crate) fn link_pair(&mut self, m: &mut Mission, source: usize, target: usize) {
+        self.pair_with(source, target);
+        let other = if self.id == source { target } else { source };
+        if let Some(t) = m.combat.partner_mut(other) {
             t.offset_action = t.action;
             t.action_flags2 |= 0x100000;
         }
-        m.actor_response(target, ActorResponse::Pair { source: self.id });
+        m.actor_response(other, ActorResponse::Pair { source, target });
     }
 
     pub(crate) fn end_pair(&mut self, m: &mut Mission, reset_camera: bool) {

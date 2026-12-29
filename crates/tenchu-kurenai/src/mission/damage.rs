@@ -45,6 +45,7 @@ pub enum ActorResponse {
     },
     Pair {
         source: usize,
+        target: usize,
     },
     StealthPoint,
     Shift(Vec3),
@@ -366,7 +367,12 @@ impl Mission {
                 c.damage.target = Some(c.id);
                 c.damage.target_motions = Some(definition);
             }
-            Pair { source } => c.pair_with(source, c.id),
+            Pair { source, target } => {
+                if c.id == source {
+                    c.end_pair(self, false);
+                }
+                c.pair_with(source, target);
+            }
             StealthPoint => c.kaiden_points = c.kaiden_points.wrapping_add(1),
             Shift(step) => {
                 c.position += step;

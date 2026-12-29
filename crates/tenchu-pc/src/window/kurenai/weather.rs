@@ -1,12 +1,15 @@
 //! Optional stage weather. The active weather tasks and wind still run
 //! on the original schedule. Neither the camera nor F1 advances the field.
-use super::{Aspect, Mesh, Projection, World};
+use super::{
+    Aspect, Mesh, Options, Projection, World,
+    gpu::{Gpu, WeatherSurface},
+};
 use crate::{
     render_mesh,
     settings::{Climate, Weather as Settings},
     visuals::{
         surfaces::{GridFace, Surfaces},
-        weather::Weather,
+        weather::{Accumulation, Weather},
     },
 };
 use glam::{Mat4, Vec3};
@@ -19,30 +22,75 @@ pub(super) const UNITS: f32 = 10.;
 pub(super) struct Atmosphere {
     shelter: Option<Surfaces>,
     weather: Weather,
+    accumulation: Accumulation,
+    surface: Option<WeatherSurface>,
+    active: bool,
+}
+
+fn cover_faces(stage: &tenchu_assets::kurenai::Stage) -> impl Iterator<Item = [Vec3; 3]> {
+    // Only fixed BOH groups can be cached across doors and object
+    // replacements. Use the projectile floor and wall mask.
+    stage
+        .groups
+        .iter()
+        .filter(|group| group.flags == 0)
+        .flat_map(|group| &group.faces)
+        .filter(|face| face.flags & 0x60000 != 0)
+        .map(|face| face.vertices.map(|p| Vec3::from(p) * UNITS))
 }
 
 fn shelter(stage: &tenchu_assets::kurenai::Stage) -> Surfaces {
-    // Only the fixed BOH groups can be cached across doors and object
-    // replacements. Use the projectile floor and wall mask.
-    let mut vertices = Vec::new();
-    for group in &stage.groups {
-        if group.flags != 0 {
-            continue;
-        }
-        for face in &group.faces {
-            if face.flags & 0x60000 == 0 {
-                continue;
+    let vertices: Vec<_> = cover_faces(stage)
+        .flat_map(|positions| {
+            GridFace {
+                positions,
+                flags: render_mesh::FOG,
             }
-            vertices.extend(
-                GridFace {
-                    positions: face.vertices.map(|p| Vec3::from(p) * UNITS),
-                    flags: render_mesh::FOG,
+            .vertices()
+        })
+        .collect();
+    Surfaces::new(&vertices)
+}
+
+fn casters(stage: &tenchu_assets::kurenai::Stage) -> Vec<[f32; 3]> {
+    let mut points: Vec<_> = cover_faces(stage).flatten().map(|v| v.to_array()).collect();
+    // In episodes 13 and 14 the separate rain bank also contains roofs.
+    // Ground::rain_height uses the A,B,C plane across the entire cell and
+    // treats a 100 cm discontinuity as a miss. Keep raised cells only.
+    if matches!(stage.episode, 13 | 14) {
+        let bank = &stage.ground[1];
+        let [width, depth] = bank.dimensions;
+        let [left, top] = bank.origin;
+        let d = bank.spacing;
+        for z in 0..depth {
+            for x in 0..width {
+                let [a, b, c] =
+                    [(x, z), (x + 1, z), (x, z + 1)].map(|(x, z)| bank.vertex(x, z).unwrap().0);
+                if a.max(b).max(c) - a.min(b).min(c) >= 100.
+                    || [(x, z), (x + 1, z), (x, z + 1)]
+                        .into_iter()
+                        .zip([a, b, c])
+                        .all(|((x, z), roof)| {
+                            stage.ground[0]
+                                .vertex(x, z)
+                                .is_some_and(|(ground, _)| roof >= ground)
+                        })
+                {
+                    continue;
                 }
-                .vertices(),
-            );
+                let x = left + x as f32 * d;
+                let z = top - z as f32 * d;
+                let tile = [
+                    [x, a, z],
+                    [x + d, b, z],
+                    [x, c, z - d],
+                    [x + d, b + c - a, z - d],
+                ];
+                points.extend([0, 1, 2, 2, 1, 3].map(|i| tile[i].map(|v| v * UNITS)));
+            }
         }
     }
-    Surfaces::new(&vertices)
+    points
 }
 
 fn rain_height(ground: &Ground<'_>, position: Vec3) -> Option<f32> {
@@ -50,7 +98,48 @@ fn rain_height(ground: &Ground<'_>, position: Vec3) -> Option<f32> {
     height.attribute.map(|_| height.y * UNITS)
 }
 
+fn climate(world: &World) -> Climate {
+    Climate {
+        stage: usize::from(world.stage.episode),
+        snow: false,
+    }
+}
+
 impl Atmosphere {
+    pub(super) fn prepare(&mut self, gpu: &Gpu, world: &World, options: &Options) {
+        self.active = false;
+        if world.mission.game.hidden || options.collision_only {
+            return;
+        }
+        let fields = world.mission.particles.stage.weather_fields();
+        let sample = self
+            .accumulation
+            .sample(fields, climate(world), &options.weather);
+        if sample.wet + sample.puddles + sample.snow <= 0. {
+            return;
+        }
+        let surface = self
+            .surface
+            .get_or_insert_with(|| WeatherSurface::new(gpu, &casters(&world.stage)));
+        // With the light grid disabled, the shelter maps use just the eye
+        // and forward direction. Keep both cameras even on a network peer.
+        let camera = |index| {
+            options.projection(world, index).view * Mat4::from_scale(Vec3::splat(1. / UNITS))
+        };
+        surface.prepare(
+            gpu,
+            camera(0),
+            options.split(world).then(|| camera(1)),
+            sample,
+            &options.weather,
+        );
+        self.active = true;
+    }
+
+    pub(super) fn surface(&self) -> Option<&WeatherSurface> {
+        self.surface.as_ref().filter(|_| self.active)
+    }
+
     pub(super) fn draw(
         &mut self,
         mesh: &mut Mesh,
@@ -60,10 +149,7 @@ impl Atmosphere {
         settings: &Settings,
     ) {
         let fields = world.mission.particles.stage.weather_fields();
-        let climate = Climate {
-            stage: usize::from(world.stage.episode),
-            snow: false,
-        };
+        let climate = climate(world);
         let settings = settings.resolved(settings.conditions(u64::from(fields / 2), climate));
         if !settings.mode.precipitates() {
             return;

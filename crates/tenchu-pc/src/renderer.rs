@@ -20,7 +20,7 @@ mod posing;
 pub(crate) mod post;
 mod shadows;
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) use shadows::darkness;
+pub(crate) use shadows::{darkness, shelter};
 mod sky;
 pub(crate) mod sun;
 pub mod timing;

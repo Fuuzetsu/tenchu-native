@@ -14,6 +14,8 @@ const EAVE_LIMIT: usize = 96;
 
 #[cfg(not(target_arch = "wasm32"))]
 mod field;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use field::Accumulation;
 mod preview;
 mod runoff;
 mod storm;

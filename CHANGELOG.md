@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now shows wet stone, sky highlights, puddles and snow buildup
+  on exposed scenery. Adjust these effects under **F1 → Weather**.
+  Split-screen and network views use the same stage weather clock.
+
 - In Kurenai, attached arrows, bells and sticky bombs stay on the guard
   when they go out of range or a player carries the body. They disappear
   when the guard leaves the mission.

@@ -556,6 +556,9 @@ impl Graphics {
         self.gpu.use_relief = relief;
         self.gpu.set_samples(self.options.samples);
         self.gpu.filtering = self.options.filtering.min(6);
+        if let Scene::Stage(stage) = &mut self.scene {
+            stage.weather.prepare(&self.gpu, world, &self.options);
+        }
         let split = self.options.split(world);
         if split && let Some(local) = self.options.network_view {
             return self.draw_view(assets, world, ui, target, local.min(1), 1);
@@ -663,7 +666,7 @@ impl Graphics {
             } else {
                 fog.color.map(|c| f32::from(c) / 255.)
             };
-        let [rx, ry, rz] = if self.gpu.use_relief {
+        let [rx, ry, rz] = if self.gpu.use_relief || stage.weather.surface().is_some() {
             // The VU clipper supplies fan vertices in GS coordinates.
             // Undo XYW projection to recover their eye-relative positions.
             let axis = |[x, y, _, w]: [f32; 4]| glam::Vec3::new(x, y, w);
@@ -974,7 +977,7 @@ impl Graphics {
                     gpu.batch(pass, &self.frame, 0..background);
                     scenery.bind(pass);
                     while let Some(i) = visible.next_if(|&i| !stage.scene.chunks[i].late()) {
-                        gpu.batch(pass, scenery, chunks[i].clone());
+                        gpu.stage_batch(pass, scenery, chunks[i].clone(), stage.weather.surface());
                     }
                     // At the group-4 marker, effectClothDisplay runs
                     // immediately before shadowListDiaplay.
@@ -991,7 +994,7 @@ impl Graphics {
                         if surfaces.get(part).is_some_and(|s| s.batches == chunks[i]) {
                             return;
                         }
-                        gpu.batch(pass, scenery, chunks[i].clone());
+                        gpu.stage_batch(pass, scenery, chunks[i].clone(), stage.weather.surface());
                     }
                 }
             },

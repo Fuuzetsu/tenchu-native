@@ -527,7 +527,11 @@ fn alpha_product(in: Output) -> vec4f {
 
 // Opaque SMP strips use the free second image binding for a height map.
 // Keep the baked vertex lighting and vary only the local surface response.
-@fragment fn surface_detail(in: Surface) -> @location(0) vec4f {
+struct Detailed {
+    color: vec4f,
+    slope: vec3f,
+}
+fn detailed(in: Surface) -> Detailed {
     let du = dpdx(in.uv);
     let dv = dpdy(in.uv);
     let bump = relief(in.uv, in.point, du, dv, view.detail.xyz, vec3f(0.), previous, image_sampler);
@@ -542,7 +546,10 @@ fn alpha_product(in: Output) -> vec4f {
     let diffuse = dot(bump.slope, delta / distance) * reach * reach * view.detail.w;
     let facing = inverseSqrt(1. + dot(bump.slope, bump.slope));
     let shading = bump.cavity * clamp(0.5 + (0.5 - diffuse) * facing, 0.5, 1.5);
-    return vec4f(color.rgb * shading * view.rate.y, color.a);
+    return Detailed(vec4f(color.rgb * shading * view.rate.y, color.a), bump.slope);
+}
+@fragment fn surface_detail(in: Surface) -> @location(0) vec4f {
+    return detailed(in).color;
 }
 
 @fragment fn main(in: Output) -> @location(0) vec4<f32> {

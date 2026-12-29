@@ -1,5 +1,36 @@
 # Source provenance
 
+## Kurenai optional wet and snow-covered scenery (2026-12-30)
+
+The PC surface pass uses the same two precipitation maps, weather shader
+and 30 Hz accumulation as the shared renderer and Return from Darkness.
+Kurenai’s camera and SMP coordinates are centimetres. Convert receivers
+and cover to millimetres, including background fans whose projected
+coordinates first need the inverse GS transform. Combine baked vertex
+lighting and optional relief with the shared wet darkening, sky glints,
+puddles, ripples and snow. The extra pass selects opaque SMP terrain.
+Original, F8, actors, menus, translucent draws and the disc water effects
+retain their existing paths. Added reflections use the shared night sky
+response. No new lamp lighting or reflected scene copies are implied.
+GLES samples a 24-bit copy of the shelter depth packed into RGB8 for
+hardware without floating-point color attachments. It still tests
+the regular full depth buffer when rendering the maps.
+
+Checked the SLPS-25384 BOH and THIT records against 8ba3a03
+src/stage/ground_cell.c. Cache fixed BOH projectile surfaces and, on
+episodes 13 and 14, the raised cells in the dedicated precipitation
+grid. The source samples the A, B, C plane across the cell and rejects
+height spans of at least 100 cm. Moving props can hide the ground but
+do not contribute to those static shelter maps.
+
+Both co-op cameras supply the outer map bounds, including on a single
+network display. Seek accumulation from the recorded field count, using
+one forecast walk for skipped 30 Hz steps. A settings change evaluates
+the new weather from stage start. Random dry spells use the original
+shared drying and melting rates. The Modern presets keep their chosen
+weather, detail level and buildup controls. Existing weather demos use
+the same controls in other games.
+
 ## Kurenai attachments outside the hit list (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03

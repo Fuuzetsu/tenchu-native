@@ -93,10 +93,28 @@ impl Runtime {
                     "Choose the direction of falling rain and snow around the map. Zero degrees points along positive Z and 90 degrees along positive X."
                 }
                 Item::WeatherQuality => {
-                    "Set the number of drops or flakes per camera. With full precipitation, Low uses 384, Medium 896 and High 1,792 before storm multipliers."
+                    "Set the particle budget and shelter map resolution. Low uses 384 particles and 256-pixel maps, Medium 896 and 512, High 1,792 and 1,024. Storms can increase particle counts."
                 }
                 Item::WeatherDistance => {
                     "Set how far optional particles can be seen in metres. Nearby drops and distant precipitation share the same budget."
+                }
+                Item::Wetness => {
+                    "Rain darkens exposed stage surfaces. Changing the mode recalculates buildup from stage start. Random dries gradually between spells. Clear and Original remove added weather immediately."
+                }
+                Item::RainReflections => {
+                    "Set the strength of sky highlights on wet surfaces and ripples in puddles. Zero keeps wet darkening without added reflections."
+                }
+                Item::PuddleCoverage => {
+                    "Set the coverage of shallow, reflective pools on nearly level exposed ground. Puddles leave collision and the stage’s original water unchanged."
+                }
+                Item::PoolingSpeed => {
+                    "Change how quickly rain builds wetness and puddles. At full rain and 1× speed, surfaces wet in about 20 seconds and pools fill over the next minute."
+                }
+                Item::SnowCover => {
+                    "Let snow build up on exposed stage surfaces and dust windward walls. Snow melts between spells in Random weather. Both cameras share one timeline."
+                }
+                Item::SnowDrift => {
+                    "Soften the edges of snow cover under shelter. Stronger drift spreads snow farther into sheltered areas. Weather detail controls the map resolution."
                 }
                 Item::RainStreaks => {
                     "Set the width and visibility of rain streaks and the brightness of splashes. Zero hides both. Lightning uses its own setting."
@@ -1027,8 +1045,10 @@ impl Runtime {
                 BloodPreset | BloodHit | BloodGround | BloodDeath | BloodAmount
                 | BloodDeathSize => None,
                 Weather | WeatherAmount | WeatherWind | WeatherHeading | WeatherQuality
-                | WeatherDistance | RainStreaks | ClearWeather | StormLightning | StormBolts
-                | StormInterval | StormThunder | ThunderStyle | RainVolume | WindVolume => None,
+                | WeatherDistance | Wetness | RainReflections | PuddleCoverage | PoolingSpeed
+                | SnowCover | SnowDrift | RainStreaks | ClearWeather | StormLightning
+                | StormBolts | StormInterval | StormThunder | ThunderStyle | RainVolume
+                | WindVolume => None,
                 WaitAfterDeath | LiveDeathScene | StealthCamera | Interpolation | Reset => None,
                 Post | Filmic | Bloom | BloomThreshold | Occlusion | OcclusionRadius | Contrast
                 | Saturation | Temperature | Gamma | Vignette | Sharpen | FogTint | Haze => None,

@@ -55,7 +55,7 @@ impl Scene<'_> {
 impl Stage {
     pub(crate) fn new(device: &wgpu::Device, gl: bool) -> Self {
         Self {
-            maps: Shadows::create(device, None, gl),
+            maps: Shadows::create(device, None, gl, false),
             last: None,
         }
     }
@@ -203,45 +203,10 @@ impl Stage {
 }
 
 fn shader(gl: bool) -> String {
-    let depth = if gl {
-        include_str!("../depth_gl.wgsl")
-    } else {
-        include_str!("../depth.wgsl")
-    };
-    let shared = include_str!("../lighting.wgsl");
-    let water = include_str!("../water.wgsl");
-    let mist = include_str!("../mist.wgsl");
-    let weather = include_str!("../weather.wgsl");
-    let gradient = include_str!("../sky_gradient.wgsl");
-    let ray = include_str!("../rain_ray.wgsl");
-    let receiver = include_str!("darkness.wgsl");
-    let bounds = include_str!("bounds_query.wgsl");
-    format!(
-        r#"
-const LIGHTING_ENABLED = true;
-const MAX_SCENE_LIGHTS = {MAX_SCENE_LIGHTS}u;
-const MAX_LIGHTS = {MAX_LIGHTS}u;
-const SHADOW_FACES = {FACES}u;
-const SHADOW_FILTER_SAMPLES = {FILTER_SAMPLES}u;
-const SHADOW_FILTER_TAPS = {ADAPTIVE_FILTER_SAMPLES}u;
-const SHADOW_FILTER_GROUP = {FILTER_GROUP_SAMPLES}u;
-const SHADOW_BOUND_TILE = {BOUNDS_TILE}u;
-const SHADOW_NEAR:f32 = {NEAR};
-const ADAPTIVE_SHADOWS = true;
-const COARSE_SHADOWS = false;
-const WEATHER_ENABLED = true;
-const RAIN_ENABLED = true;
-const FLAME_MOTION = true;
-{shared}
-{depth}
-{bounds}
-{water}
-{ray}
-{mist}
-{weather}
-{gradient}
-{receiver}
-"#
+    super::shelter::shader(
+        gl,
+        true,
+        include_str!("../water.wgsl"),
+        include_str!("darkness.wgsl"),
     )
-    .replace("@group(1)", "@group(3)")
 }

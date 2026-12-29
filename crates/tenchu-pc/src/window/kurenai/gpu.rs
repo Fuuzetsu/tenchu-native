@@ -3,10 +3,13 @@ mod edges;
 use edges::Plane;
 #[path = "paint.rs"]
 mod paint;
+#[path = "weather_surface.rs"]
+mod weather_surface;
 use super::geometry::{Mesh, Vertex};
 use crate::renderer::post::{self, kurenai::Effects};
 use std::ops::Range;
 use tenchu_assets::{Result, pixels::Image};
+pub(super) use weather_surface::WeatherSurface;
 use wgpu::{self as w, util::DeviceExt};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -311,6 +314,7 @@ pub(crate) struct Gpu {
     pub queue: w::Queue,
     pub format: w::TextureFormat,
     pub(in crate::window::kurenai) post_backend: Option<w::Backend>,
+    gl: bool,
     camera: w::Buffer,
     global: w::BindGroup,
     clamped: w::BindGroup,
@@ -436,6 +440,7 @@ impl Gpu {
         let mut gpu = Self {
             profile: None,
             post_backend: post::supported(adapter).then(|| adapter.get_info().backend),
+            gl: adapter.get_info().backend == w::Backend::Gl,
             device,
             queue,
             format,
@@ -833,6 +838,7 @@ impl Gpu {
             queue: self.queue.clone(),
             format: self.format,
             post_backend: self.post_backend,
+            gl: self.gl,
             camera: self.camera.clone(),
             global: self.global.clone(),
             clamped: self.clamped.clone(),
@@ -1905,11 +1911,21 @@ impl Gpu {
     }
 
     pub(super) fn batch(&self, pass: &mut w::RenderPass<'_>, mesh: &Mesh, range: Range<usize>) {
-        self.draw_batches(pass, mesh, range, self.scene_pipelines());
+        self.draw_batches(pass, mesh, range, self.scene_pipelines(), None);
+    }
+
+    pub(super) fn stage_batch(
+        &self,
+        pass: &mut w::RenderPass<'_>,
+        mesh: &Mesh,
+        range: Range<usize>,
+        weather: Option<&WeatherSurface>,
+    ) {
+        self.draw_batches(pass, mesh, range, self.scene_pipelines(), weather);
     }
 
     pub(super) fn overlay(&self, pass: &mut w::RenderPass<'_>, mesh: &Mesh, range: Range<usize>) {
-        self.draw_batches(pass, mesh, range, &self.pipelines);
+        self.draw_batches(pass, mesh, range, &self.pipelines, None);
     }
 
     fn primitive(
@@ -1958,6 +1974,7 @@ impl Gpu {
         mesh: &Mesh,
         range: Range<usize>,
         pipelines: &Pipelines,
+        weather: Option<&WeatherSurface>,
     ) {
         let mut bound = (false, false);
         for batch in &mesh.batches[range] {
@@ -1978,9 +1995,13 @@ impl Gpu {
                 pass.set_bind_group(0, binding, &[]);
             }
             pass.set_bind_group(1, &texture.binding, &[]);
-            if self.use_relief
-                && batch.mode == Mode::Opaque
-                && let Some(height) = &texture.height
+            let height = texture.height.as_ref().filter(|_| self.use_relief);
+            if let Some(weather) = weather.filter(|_| batch.mode == Mode::Opaque) {
+                pass.set_bind_group(2, height.unwrap_or(&texture.binding), &[]);
+                weather.bind(pass, height.is_some());
+                pass.draw_indexed(batch.indices.clone(), 0, 0..1);
+            } else if batch.mode == Mode::Opaque
+                && let Some(height) = height
             {
                 pass.set_bind_group(2, height, &[]);
                 pass.set_pipeline(&pipelines[Mode::Surface as usize]);

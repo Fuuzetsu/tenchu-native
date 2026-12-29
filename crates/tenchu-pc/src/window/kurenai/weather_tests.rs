@@ -328,6 +328,12 @@ fn kurenai_weather_settings_affect_presentation_only() {
         Item::WeatherWind,
         Item::WeatherDistance,
         Item::WeatherQuality,
+        Item::Wetness,
+        Item::RainReflections,
+        Item::PuddleCoverage,
+        Item::PoolingSpeed,
+        Item::SnowCover,
+        Item::SnowDrift,
         Item::RainStreaks,
         Item::ClearWeather,
         Item::StormInterval,
@@ -341,12 +347,7 @@ fn kurenai_weather_settings_affect_presentation_only() {
         assert!(rows.iter().any(|row| row.item == item));
         assert_ne!(runtime.help(item, "fallback"), "fallback");
     }
-    for item in [
-        Item::Wetness,
-        Item::PuddleCoverage,
-        Item::RoofRunoff,
-        Item::SnowCover,
-    ] {
+    for item in [Item::RoofRunoff, Item::Footprints, Item::RainHaze] {
         assert!(rows.iter().all(|row| row.item != item));
     }
     assert_eq!(
@@ -408,7 +409,9 @@ fn kurenai_disc_dry_bridge_weather() -> Result<()> {
     });
     g.options.samples = crate::settings::edit::supported_samples(g.gpu.sample_counts(), 4);
     let target = g.gpu.capture_target([1024, 576]);
-    let mut draw = |world: &World, weather: &Weather, tag: &str| -> Result<Vec<u8>> {
+    let mut render = |world: &World, weather: &Weather, tag: &str, detail| -> Result<Vec<u8>> {
+        g.options.surface_detail = detail;
+        g.options.surface_strength = 65;
         g.options.weather = weather.clone();
         g.draw(&assets, world, &target)?;
         if !tag.is_empty()
@@ -423,6 +426,7 @@ fn kurenai_disc_dry_bridge_weather() -> Result<()> {
         }
         capture::read_pixels(&g.gpu.device, &g.gpu.queue, &target)
     };
+    let mut draw = |world: &World, weather: &Weather, tag: &str| render(world, weather, tag, 0);
     let mut settings = Weather::default();
     let dry = draw(&w, &settings, "original")?;
     settings.mode = WeatherMode::Clear;
@@ -433,6 +437,8 @@ fn kurenai_disc_dry_bridge_weather() -> Result<()> {
     settings.amount = 100;
     settings.quality = 2;
     settings.streaks = 0;
+    settings.wetness = 0;
+    settings.puddles = 0;
     assert!(dry == draw(&w, &settings, "")?);
     settings.streaks = 100;
     settings.heading = 90;
@@ -441,6 +447,7 @@ fn kurenai_disc_dry_bridge_weather() -> Result<()> {
     settings.heading = 270;
     assert!(rain != draw(&w, &settings, "")?);
     settings.mode = WeatherMode::Snow;
+    settings.snow = 0;
     settings.wind = 0;
     let snow = draw(&w, &settings, "snow")?;
     settings.quality = 0;
@@ -456,7 +463,134 @@ fn kurenai_disc_dry_bridge_weather() -> Result<()> {
         w.tick(&Default::default(), Control::default(), &mut || 7)?;
     }
     assert!(snow != draw(&w, &settings, "")?);
+    // Twenty seconds into a dry stage, compare the optional surface effects
+    // without changing camera, packet order or particle positions.
+    for _ in 0..1050 {
+        w.tick(&Default::default(), Control::default(), &mut || 7)?;
+    }
+    w.mission.game.fade.alpha = 0.;
+    let late = checkpoint(&w)?;
+    let plain = draw(&w, &Weather::default(), "surface-dry")?;
+    let flakes = draw(&w, &settings, "surface-flakes")?;
+    settings.snow = 100;
+    let settled = draw(&w, &settings, "surface-snow")?;
+    let delta = |a: &[u8], b: &[u8]| {
+        a.chunks_exact(4)
+            .zip(b.chunks_exact(4))
+            .filter(|(a, b)| a[..3] != b[..3])
+            .count()
+    };
+    assert!(delta(&flakes, &settled) > 1000);
+    settings.mode = WeatherMode::Rain;
+    settings.wetness = 100;
+    settings.reflections = 0;
+    settings.streaks = 0;
+    let wet = draw(&w, &settings, "surface-wet")?;
+    assert!(delta(&plain, &wet) > 1000);
+    assert!(
+        wet.chunks_exact(4)
+            .zip(plain.chunks_exact(4))
+            .filter(|(a, b)| a[0] < b[0])
+            .count()
+            > 1000
+    );
+    settings.pooling = 1000;
+    settings.puddles = 100;
+    let pooled = draw(&w, &settings, "surface-puddles")?;
+    assert!(delta(&wet, &pooled) > 100);
+    settings.reflections = 100;
+    let highlights = draw(&w, &settings, "surface-reflections")?;
+    assert!(delta(&pooled, &highlights) > 1000);
+    assert!(plain == draw(&w, &Weather::default(), "")?);
+    assert!(late.bytes()? == checkpoint(&w)?.bytes()?);
     w.restore(state.decode::<WorldSnapshot>()?)?;
+    settings.mode = WeatherMode::Snow;
+    settings.snow = 0;
+    settings.streaks = 100;
     assert!(snow == draw(&w, &settings, "")?);
+    w.restore(late.decode::<WorldSnapshot>()?)?;
+    settings.snow = 100;
+    assert!(settled == draw(&w, &settings, "")?);
+    let flakes = render(&w, &settings, "surface-relief", 2)?;
+    settings.snow = 0;
+    assert!(delta(&flakes, &render(&w, &settings, "", 2)?) > 1000);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a graphics adapter"]
+fn kurenai_surface_weather_uses_directional_shelter() -> Result<()> {
+    use super::{
+        Mesh,
+        gpu::{self, Gpu, WeatherSurface},
+    };
+    use crate::{
+        settings::{Weather, WeatherMode},
+        visuals::weather::SurfaceWeather,
+    };
+    use glam::{Mat4, Vec4};
+    let mut gpu = pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .unwrap();
+        Gpu::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+    })?;
+    let roof = [
+        [-3000., 500., -1800.],
+        [0., 500., -1800.],
+        [-3000., 500., 1800.],
+        [0., 500., 1800.],
+    ];
+    let mut surface = WeatherSurface::new(&gpu, &[0, 1, 2, 2, 1, 3].map(|i| roof[i]));
+    let texture = gpu.upload(&[tenchu_assets::pixels::Image {
+        size: [1, 1],
+        rgba: vec![80, 80, 80, 255],
+    }]);
+    let mut tile = super::material_tests::quad(1., 1., [255; 3]);
+    tile.texture = Some(0);
+    for vertex in &mut tile.vertices {
+        let [x, y, _] = vertex.position;
+        vertex.position = [x * 200., 100., y * 100.];
+    }
+    let mut floor = Mesh::default();
+    floor.scenery_batch(texture, &tile, 0x44, Vec3::ZERO, true);
+    floor.upload(&gpu);
+    let target = gpu.capture_target([128, 32]);
+    let mut view = gpu::SCREEN;
+    view[..4].copy_from_slice(
+        &Mat4::from_cols(Vec4::X / 200., Vec4::Z / 200., Vec4::Y / 100., Vec4::W)
+            .to_cols_array_2d(),
+    );
+    view[5][1] = 1.;
+    let mut draw = |mode, wind| -> Result<[u8; 2]> {
+        let sample = SurfaceWeather {
+            wet: f32::from(mode == WeatherMode::Rain),
+            snow: f32::from(mode != WeatherMode::Rain),
+            ..Default::default()
+        };
+        let weather = Weather {
+            mode,
+            wind,
+            heading: 90,
+            reflections: 0,
+            quality: 2,
+            ..Default::default()
+        };
+        surface.prepare(&gpu, Mat4::IDENTITY, None, sample, &weather);
+        gpu.draw(&target, &view, [0., 0., 128., 32.], true, |gpu, pass| {
+            floor.bind(pass);
+            gpu.stage_batch(pass, &floor, 0..floor.batches.len(), Some(&surface));
+        });
+        let image = capture::read_pixels(&gpu.device, &gpu.queue, &target)?;
+        Ok([32, 96].map(|x| image[(16 * 128 + x) * 4]))
+    };
+    let rain = draw(WeatherMode::Rain, 0)?;
+    let snow = draw(WeatherMode::Snow, 0)?;
+    let blowing = draw(WeatherMode::Blizzard, 55)?;
+    assert!(rain[0] == 80 && rain[1] < 65, "{rain:?}");
+    assert!(snow[0] == 80 && snow[1] > 140, "{snow:?}");
+    assert_eq!(blowing[1], 80);
+    assert_eq!(rain, draw(WeatherMode::Rain, 0)?);
     Ok(())
 }

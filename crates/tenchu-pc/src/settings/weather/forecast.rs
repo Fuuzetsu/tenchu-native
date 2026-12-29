@@ -135,43 +135,61 @@ impl Forecast {
     // Rebuild from clear intervals, independent of render cadence, camera, particle
     // budget and gameplay RNG. A seek and a replay see the same weather.
     fn at(self, tick: u64, climate: Climate) -> Conditions {
+        self.series(tick, climate).next().unwrap()
+    }
+
+    // A direct seek to a wet surface needs a span of forecast values.
+    // Walk the rolls once rather than starting over for each 30 Hz step.
+    pub(crate) fn series(self, tick: u64, climate: Climate) -> impl Iterator<Item = Conditions> {
         let mut state = self.seed ^ (climate.stage as u32).wrapping_mul(0x9e3779b9);
-        let mut roll = |range: u32| {
+        let mut roll = move |range: u32| {
             state = state.wrapping_mul(1664525).wrapping_add(1013904223);
             ((u64::from(state) * u64::from(range)) >> 32) as u32
         };
         let interval = u64::from(self.interval.max(1)) * 30;
+        let snow = self.kind == 2 || (self.kind == 0 && climate.snow);
         let mut remaining = tick;
-        while remaining >= interval && self.chance != 0 {
-            remaining -= interval;
-            if roll(100) >= u32::from(self.chance) {
-                continue;
-            }
-            let severe = roll(100) < u32::from(self.severe);
-            let variation = roll(u32::from(self.maximum.saturating_sub(self.minimum)) + 1);
-            let duration = (u64::from(self.minimum) + u64::from(variation)) * 30;
-            if remaining < duration {
-                let snow = self.kind == 2 || (self.kind == 0 && climate.snow);
-                let mode = match (snow, severe) {
-                    (false, false) => WeatherMode::Rain,
-                    (true, false) => WeatherMode::Snow,
-                    (false, true) => WeatherMode::Rainstorm,
-                    (true, true) => WeatherMode::Blizzard,
-                };
-                let t = (remaining.min(duration - remaining) as f32
-                    / (30. * f32::from(self.fade.max(1))))
-                .min(1.);
-                return Conditions {
+        let mut spell = None;
+        std::iter::from_fn(move || {
+            let mut conditions = Conditions {
+                mode: WeatherMode::Clear,
+                strength: 0.,
+            };
+            while remaining >= interval && self.chance != 0 {
+                if spell.is_none() {
+                    if roll(100) >= u32::from(self.chance) {
+                        remaining -= interval;
+                        continue;
+                    }
+                    let severe = roll(100) < u32::from(self.severe);
+                    let variation = roll(u32::from(self.maximum.saturating_sub(self.minimum)) + 1);
+                    let duration = (u64::from(self.minimum) + u64::from(variation)) * 30;
+                    let mode = match (snow, severe) {
+                        (false, false) => WeatherMode::Rain,
+                        (true, false) => WeatherMode::Snow,
+                        (false, true) => WeatherMode::Rainstorm,
+                        (true, true) => WeatherMode::Blizzard,
+                    };
+                    spell = Some((mode, duration));
+                }
+                let (mode, duration) = spell.unwrap();
+                let age = remaining - interval;
+                if age >= duration {
+                    remaining = age - duration;
+                    spell = None;
+                    continue;
+                }
+                let t =
+                    (age.min(duration - age) as f32 / (30. * f32::from(self.fade.max(1)))).min(1.);
+                conditions = Conditions {
                     mode,
                     strength: t * t * (3. - 2. * t),
                 };
+                break;
             }
-            remaining -= duration;
-        }
-        Conditions {
-            mode: WeatherMode::Clear,
-            strength: 0.,
-        }
+            remaining = remaining.saturating_add(1);
+            Some(conditions)
+        })
     }
 }
 

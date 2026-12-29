@@ -234,8 +234,15 @@ and F8 use the disc’s cuts. Movement, detection and timing are unchanged.
 Choose **F1 → Weather** to keep the disc weather, clear precipitation,
 or try rain, snow, a storm, a blizzard or changing weather. Adjust
 amount, direction, wind strength, distance and detail. Both views follow
-the same weather clock. Buildings can block rain and snow. Adjust
-the wind, rain and thunder volumes and choose a thunder sound. The lead
+the same weather clock. Buildings can block rain and snow.
+
+Set **Surface wetness**, **Wet reflections**, **Puddle coverage** and **Pooling
+speed** for wet surfaces. Reflections add sky highlights to exposed
+ground. Use **Snow cover** and **Snow drift softness** for accumulating snow.
+These effects follow fixed roofs. Moving objects do not provide shelter.
+Changing these settings recalculates buildup from the start of the stage.
+
+Adjust the wind, rain and thunder volumes and choose a thunder sound. The lead
 camera sets the sound level in split screen. Online, each machine
 follows its own camera. Optional weather sounds stop during pause and
 rewind. The original stage sounds, mission scripts, enemy detection

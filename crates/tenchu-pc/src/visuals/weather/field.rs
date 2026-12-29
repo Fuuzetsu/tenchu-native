@@ -4,6 +4,68 @@ use super::*;
 use crate::renderer::Frustum;
 use glam::DVec3;
 
+/// Wetness and snow are stage-wide. Each 30 Hz step is counted once,
+/// irrespective of which camera rendered or whether the host skipped a draw.
+#[derive(Default)]
+pub(crate) struct Accumulation {
+    prior: Option<Settings>,
+    weather: Weather,
+}
+
+impl Accumulation {
+    pub(crate) fn sample(
+        &mut self,
+        fields: u32,
+        climate: Climate,
+        settings: &Settings,
+    ) -> SurfaceWeather {
+        if matches!(settings.mode, WeatherMode::Clear | WeatherMode::Original)
+            || settings.amount == 0
+        {
+            return SurfaceWeather::default();
+        }
+        let end = u64::from(fields / 2);
+        let weather = &mut self.weather;
+        if weather.tick.is_some_and(|tick| tick > end)
+            || weather.climate != climate
+            || self.prior.as_ref().is_none_or(|p| {
+                p.mode != settings.mode
+                    || p.amount != settings.amount
+                    || p.pooling != settings.pooling
+                    || p.forecast != settings.forecast
+            })
+        {
+            self.prior = Some(settings.clone());
+            *weather = Weather {
+                climate,
+                ..Default::default()
+            };
+        }
+        let start = weather.tick.unwrap_or(0);
+        if settings.mode == WeatherMode::Random {
+            for conditions in settings
+                .forecast
+                .series(start, climate)
+                .take((end - start) as usize)
+            {
+                weather.mode = conditions.mode;
+                weather.accumulate(&settings.resolved(conditions));
+            }
+        } else {
+            weather.mode = settings.mode;
+            for _ in start..end {
+                let previous = (weather.wet, weather.puddles, weather.snow);
+                weather.accumulate(settings);
+                if previous == (weather.wet, weather.puddles, weather.snow) {
+                    break;
+                }
+            }
+        }
+        weather.tick = Some(end);
+        weather.sample(settings, (fields & 1) as f32 * 0.5)
+    }
+}
+
 impl Weather {
     /// Reuse the shared drop sizes, speeds, splashes and soft geometry.
     /// Tile world space around the eye. Moving between two local cameras
@@ -115,6 +177,56 @@ fn landing(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn accumulated_ground_matches_shared_weather_after_skips_and_reverse_seeks() {
+        let climate = Climate {
+            stage: 13,
+            snow: false,
+        };
+        let mut settings = Settings {
+            quality: 0,
+            amount: 95,
+            ..Default::default()
+        };
+        settings.forecast.interval = 5;
+        settings.forecast.minimum = 12;
+        settings.forecast.maximum = 22;
+        settings.forecast.chance = 70;
+        settings.forecast.fade = 2;
+        let mut ground = Accumulation::default();
+        let mut reference = Weather {
+            climate,
+            ..Default::default()
+        };
+        let surfaces = Surfaces::default();
+        for (mode, kind) in [
+            (WeatherMode::Rain, 0),
+            (WeatherMode::Blizzard, 0),
+            (WeatherMode::Random, 1),
+            (WeatherMode::Random, 2),
+        ] {
+            settings.mode = mode;
+            settings.forecast.kind = kind;
+            for seconds in [0, 3, 16, 27, 82, 120, 19, 20, 120] {
+                reference.seek(seconds, 0, Vec3::ZERO, &surfaces, &settings);
+                let expected = reference.sample(&settings, 0.);
+                for offset in [0, 1, 0] {
+                    let current =
+                        ground.sample(60 * u32::from(seconds) + offset, climate, &settings);
+                    assert_eq!(
+                        (current.wet, current.snow, current.puddles),
+                        (expected.wet, expected.snow, expected.puddles),
+                        "{mode:?} at {seconds}s"
+                    );
+                }
+            }
+        }
+        settings.mode = WeatherMode::Rain;
+        let saturated = ground.sample(u32::MAX, climate, &settings);
+        assert_eq!(saturated.puddles, 0.55);
+        assert_eq!(saturated.wet, 0.7);
+    }
 
     #[test]
     fn field_uses_half_steps_and_rebuilds_each_seek() {

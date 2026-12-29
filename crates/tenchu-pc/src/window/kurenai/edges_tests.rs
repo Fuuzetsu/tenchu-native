@@ -54,7 +54,7 @@ fn kurenai_msaa_scene_edges_keep_hud_coverage() -> Result<()> {
         assert_eq!(gpu.samples(), selected);
         gpu.layers(
             gpu::Frame {
-                feedback: None,
+                lists: None,
                 water: None,
                 materials: None,
                 effect: Default::default(),

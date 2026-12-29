@@ -379,7 +379,7 @@ impl Graphics {
         self.frame.upload(&self.gpu);
         self.gpu.layers(
             gpu::Frame {
-                feedback: None,
+                lists: None,
                 water: water.as_ref().map(|surface| gpu::Water {
                     mesh: &self.frame,
                     rows: &self.frame,
@@ -635,8 +635,7 @@ impl Graphics {
         } else {
             Vec::new()
         };
-        let wires = self.frame.screen_boundary();
-        let feedback = draw_scene && (!captures.is_empty() || !stage.actors.camouflage.is_empty());
+        self.frame.screen_boundary();
         self.frame.wires(&self.wires[index]);
         if !game.hidden && self.options.hud && camera.is_none() {
             if world.show_hud {
@@ -770,12 +769,16 @@ impl Graphics {
         };
         self.gpu.layers(
             gpu::Frame {
-                feedback: feedback.then_some(gpu::Feedback {
+                lists: Some(gpu::DrawLists {
                     mesh: &self.frame,
                     captures: &captures,
                     actors: actors..cloth,
-                    camouflage: &stage.actors.camouflage,
-                    particles: effects..wires,
+                    camouflage: if draw_scene {
+                        &stage.actors.camouflage
+                    } else {
+                        &[]
+                    },
+                    sprites: effects..after_effect,
                 }),
                 water: (!surfaces.is_empty()).then_some(gpu::Water {
                     mesh: scenery,
@@ -814,11 +817,6 @@ impl Graphics {
             },
             |gpu, pass, visible, part| {
                 if draw_scene {
-                    if part == 0 && !feedback {
-                        self.frame.bind(pass);
-                        gpu.batch(pass, &self.frame, actors..cloth);
-                        gpu.batch(pass, &self.frame, effects..wires);
-                    }
                     scenery.bind(pass);
                     for i in visible.by_ref() {
                         if surfaces.get(part).is_some_and(|s| s.batches == chunks[i]) {
@@ -827,8 +825,6 @@ impl Graphics {
                         gpu.batch(pass, scenery, chunks[i].clone());
                     }
                 }
-                self.frame.bind(pass);
-                gpu.batch(pass, &self.frame, wires..after_effect);
             },
             |gpu, pass| {
                 self.frame.bind(pass);
@@ -936,7 +932,7 @@ mod tests {
         let mut draw = |effect| {
             gpu.layers(
                 gpu::Frame {
-                    feedback: None,
+                    lists: None,
                     water: None,
                     materials: None,
                     target: &target,
@@ -1014,7 +1010,7 @@ mod tests {
         {
             gpu.layers(
                 gpu::Frame {
-                    feedback: None,
+                    lists: None,
                     water: None,
                     materials: None,
                     target: &target,
@@ -1054,7 +1050,7 @@ mod tests {
             for slot in 0..2 {
                 gpu.layers(
                     gpu::Frame {
-                        feedback: None,
+                        lists: None,
                         water: None,
                         materials: None,
                         target: &target,

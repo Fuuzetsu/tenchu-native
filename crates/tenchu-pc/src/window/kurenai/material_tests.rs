@@ -114,6 +114,7 @@ fn kurenai_water_uses_both_masks_and_preserves_depth() -> Result<()> {
 }
 
 fn test_water(gpu: &mut Gpu) -> Result<()> {
+    use tenchu_kurenai::particles::render;
     let target = gpu.capture_target([192, 112]);
     let texture = gpu.upload(&[Image {
         size: [6, 1],
@@ -154,6 +155,23 @@ fn test_water(gpu: &mut Gpu) -> Result<()> {
         batches: 1..3,
         lines: mesh.water_rows(&rows, gpu::Water::STAGE),
     };
+    // Read the bottom wet row from a particle covering the dry hole.
+    // At the point of the read the red upper pixels have been displaced
+    // downwards and the tan geometry behind the hole has been drawn.
+    let sprite = mesh.screen_boundary();
+    let vertices = [[0., 48.], [64., 48.], [0., 176.], [64., 176.]].map(|[x, y]| render::Vertex {
+        position: glam::Vec4::new(1792. + x, 1936. + y, 218500000., 1.),
+        uv: [240., 180.],
+        color: [128; 4],
+    });
+    mesh.effect(
+        Page {
+            size: gpu::Capture::Framebuffer.size(),
+            ..Page::SOLID
+        },
+        render::Blend::Alpha,
+        render::Primitive::Quad(vertices),
+    );
     mesh.upload(gpu);
     gpu.draw(&target, &view, [0., 0., 64., 112.], true, |gpu, pass| {
         mesh.bind(pass);
@@ -161,7 +179,13 @@ fn test_water(gpu: &mut Gpu) -> Result<()> {
     });
     gpu.layers(
         gpu::Frame {
-            feedback: None,
+            lists: Some(gpu::DrawLists {
+                mesh: &mesh,
+                actors: 0..0,
+                camouflage: &[],
+                sprites: sprite..sprite + 1,
+                captures: &[(sprite, gpu::Capture::Framebuffer)],
+            }),
             water: Some(gpu::Water {
                 mesh: &mesh,
                 rows: &mesh,
@@ -193,15 +217,32 @@ fn test_water(gpu: &mut Gpu) -> Result<()> {
         let offset = (x + y * 192) * 4;
         &pixels[offset..offset + 3]
     };
+    if let Some(path) = std::env::var_os("TENCHU_MODEL_REVIEW") {
+        crate::capture::read_image(
+            &gpu.device,
+            &gpu.queue,
+            &target,
+            &Path::new(&path).join("kurenai-water-feedback.png"),
+        )?;
+    }
     // Untouched partner, alpha-rejected hole, two displaced source rows.
     assert_eq!(at(32, 25), [72, 81, 36]);
-    assert_eq!(at(72, 25), [72, 81, 36]);
+    assert_eq!(at(72, 12), [72, 81, 36]);
     assert_eq!(at(124, 25), [0, 0, 255]);
     assert_eq!(at(124, 90), [255, 0, 0]);
     // The near green object is dry. The top-right jitter sample hits it
     // and fails AREF=128, leaving the unperturbed red sample intact.
     assert_eq!(at(180, 90), [0, 255, 0]);
     assert_eq!(at(180, 25), [255, 0, 0]);
+    // PSMCT24 reads supply TEXA=112, leaving one eighth of the tan behind.
+    let sampled = at(72, 56);
+    assert!(
+        sampled
+            .iter()
+            .zip([232, 10, 5])
+            .all(|(c, n)| c.abs_diff(n) <= 1),
+        "{sampled:?}"
+    );
     Ok(())
 }
 

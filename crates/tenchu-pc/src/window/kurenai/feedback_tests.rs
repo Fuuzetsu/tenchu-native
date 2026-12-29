@@ -58,12 +58,12 @@ fn kurenai_feedback_samples_prior_effects_in_each_camera() -> Result<()> {
             mesh.upload(&gpu);
             gpu.layers(
                 gpu::Frame {
-                    feedback: Some(gpu::Feedback {
+                    lists: Some(gpu::DrawLists {
                         mesh: &mesh,
                         captures: &captures,
                         actors: 0..0,
                         camouflage: &[],
-                        particles: first..mesh.batches.len(),
+                        sprites: first..mesh.batches.len(),
                     }),
                     water: None,
                     materials: None,
@@ -313,11 +313,11 @@ fn test_camouflage(gpu: &mut Gpu) -> Result<()> {
     let range = start..end;
     gpu.layers(
         gpu::Frame {
-            feedback: Some(gpu::Feedback {
+            lists: Some(gpu::DrawLists {
                 mesh: &mesh,
                 actors: 0..mesh.batches.len(),
                 camouflage: std::slice::from_ref(&range),
-                particles: 0..0,
+                sprites: 0..0,
                 captures: &[],
             }),
             water: None,

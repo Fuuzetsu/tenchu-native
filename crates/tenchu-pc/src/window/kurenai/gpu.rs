@@ -174,11 +174,11 @@ impl Capture {
     }
 }
 
-pub(super) struct Feedback<'a> {
+pub(super) struct DrawLists<'a> {
     pub mesh: &'a Mesh,
     pub actors: Range<usize>,
     pub camouflage: &'a [Range<usize>],
-    pub particles: Range<usize>,
+    pub sprites: Range<usize>,
     pub captures: &'a [(usize, Capture)],
 }
 
@@ -195,7 +195,7 @@ impl Water<'_> {
 }
 
 pub(super) struct Frame<'a> {
-    pub feedback: Option<Feedback<'a>>,
+    pub lists: Option<DrawLists<'a>>,
     pub water: Option<Water<'a>>,
     pub materials: Option<&'a super::materials::Materials>,
     pub effect: ScreenEffect,
@@ -852,7 +852,7 @@ impl Gpu {
         self.layers(
             Frame {
                 materials: None,
-                feedback: None,
+                lists: None,
                 water: None,
                 effect: ScreenEffect::default(),
                 target,
@@ -1264,7 +1264,11 @@ impl Gpu {
         let effect = frame.effect;
         let defocus = effect.defocus.iter().any(|&z| z > 0.);
         let focus = defocus || effect.focus.iter().any(Option::is_some);
-        let preserve = frame.water.is_some() || frame.feedback.is_some() || focus;
+        let captures = frame
+            .lists
+            .as_ref()
+            .is_some_and(|lists| !lists.captures.is_empty() || !lists.camouflage.is_empty());
+        let preserve = frame.water.is_some() || captures || focus;
         // Resolve each camera independently before copying to the shared
         // window. Clearing the second scene must preserve the first view.
         let filtered = self.samples() > 1
@@ -1311,9 +1315,9 @@ impl Gpu {
                 self.targets.as_mut().unwrap().water = Some(self.screen_target(size));
             }
         }
-        if let Some(feedback) = &frame.feedback {
-            let optical = (!feedback.camouflage.is_empty()).then_some(Capture::Camouflage);
-            for source in feedback
+        if let Some(lists) = &frame.lists {
+            let optical = (!lists.camouflage.is_empty()).then_some(Capture::Camouflage);
+            for source in lists
                 .captures
                 .iter()
                 .map(|&(_, source)| source)
@@ -1446,25 +1450,17 @@ impl Gpu {
             }
             pass.draw(0..3, 0..1);
         }
-        if let Some(feedback) = &frame.feedback {
-            let mesh = feedback.mesh;
+        if let Some(lists) = &frame.lists {
+            let mesh = lists.mesh;
             mesh.bind(&mut pass);
-            let mut next = feedback.actors.start;
-            for actor in feedback.camouflage {
+            let mut next = lists.actors.start;
+            for actor in lists.camouflage {
                 self.batch(&mut pass, mesh, next..actor.start);
                 drop(pass);
                 pass = self.camouflage(&mut encoder, &frame, mesh, actor.clone());
                 next = actor.end;
             }
-            self.batch(&mut pass, mesh, next..feedback.actors.end);
-            let mut next = feedback.particles.start;
-            for &(batch, source) in feedback.captures {
-                self.batch(&mut pass, mesh, next..batch);
-                drop(pass);
-                pass = self.frame_capture(&mut encoder, &frame, mesh, batch, source);
-                next = batch + 1;
-            }
-            self.batch(&mut pass, mesh, next..feedback.particles.end);
+            self.batch(&mut pass, mesh, next..lists.actors.end);
         }
         // Submit each wet model at its own position in the display list,
         // with the geometry on either side kept in its original order.
@@ -1478,6 +1474,21 @@ impl Gpu {
             }
         }
         foreground(self, &mut pass, &mut remaining, part);
+        // The DMA1 tail enables path 3. Complete every VIF model, including
+        // the late backgrounds and their water copies, before GIF sprites
+        // can read or change the framebuffer.
+        if let Some(lists) = &frame.lists {
+            let mesh = lists.mesh;
+            mesh.bind(&mut pass);
+            let mut next = lists.sprites.start;
+            for &(batch, source) in lists.captures {
+                self.batch(&mut pass, mesh, next..batch);
+                drop(pass);
+                pass = self.frame_capture(&mut encoder, &frame, mesh, batch, source);
+                next = batch + 1;
+            }
+            self.batch(&mut pass, mesh, next..lists.sprites.end);
+        }
         if let Some(screen) = screen {
             drop(pass);
             if defocus {

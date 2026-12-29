@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai framebuffer sampling order (2026-12-30)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/system/frame.c,
+src/dma/{execute,priority,terminate}.c, src/graphics/{display_list,
+display_list_wrappers}.c, src/model/{list_display,background_water}.c,
+src/stage/moon_draw.c and src/particle/task_render.c. The end of
+the DMA1 chain enables the GIF path after all VIF models. Submit
+group 4 actors including camouflage before the late-stage models,
+then issue the moon and particle sprites after those models and any
+water redraws. Distortion and screen samples now see the completed
+water surface. A GPU test uses a red displaced scanline and an
+alpha-rejected hole to distinguish captures before and after the
+late background on one side of a split target.
+
 ## Kurenai co-op partner selection (2026-12-30)
 
 Read tenchu-kurenai-decomp 8ba3a03 src/character/{carry_entry,

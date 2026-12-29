@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Water distortion in Kurenai now samples the finished surface in
+  both views, before the moon and particle sprites are drawn.
+
 - Rin can finish a jumping strike against a boss without
   switching to his ground grapple.
 

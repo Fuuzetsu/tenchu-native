@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai shared sliding panels (2026-12-30)
+
+Checked tenchu-kurenai-decomp 8ba3a03 src/stage/{door_setup,
+door_trigger,door_motion,door,event_stage03}.c and the SLPS-25384
+event grid, panel and BOH data. The original tests one hero per panel.
+Evaluate that same trigger for each visible hero before advancing the
+single shared panel motion. A story lock or cutscene lock has priority.
+An open request takes precedence over peeking, and a hero holding a
+peek can keep it open when the other leaves. Equal requests use P1’s
+side. This arbitration is a co-op extension. Isolated JP tests cover
+opposite 0x21 and 0x22 event cells at the first stage 3 door, Circle
+during a shared peek from each pad, and the second door’s lock through
+the close delay and two collision transitions in episodes 7 and 8.
+
 ## Kurenai surface depth (2026-12-30)
 
 Optional host presentation. Reuse tenchu_assets::relief::mips and

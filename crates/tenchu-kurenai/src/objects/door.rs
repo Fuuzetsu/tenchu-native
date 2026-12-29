@@ -18,6 +18,25 @@ const SIDE: u16 = 0x7000;
 const BUSY: u16 = 0x8000;
 const BEGIN: u16 = BUSY | START;
 
+enum Request {
+    Close,
+    Hold,
+    Begin(u16),
+    Lock,
+}
+
+impl Request {
+    fn priority(&self) -> u8 {
+        match self {
+            Self::Close => 0,
+            Self::Hold => 1,
+            Self::Begin(flags) if flags & OPEN == 0 => 2,
+            Self::Begin(_) => 3,
+            Self::Lock => 4,
+        }
+    }
+}
+
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Door {
     #[serde(skip)]
@@ -68,97 +87,83 @@ impl Door {
         }
     }
 
-    fn trigger(&mut self, f: &Frame, block: u8, locks: u32) {
-        let p = self.data;
-        let in_reach = |pos: Vec3| pos.cmpge(p.min.into()).all() && pos.cmple(p.max.into()).all();
-        // Prefer a hero in the trigger volume, then one peeking from
-        // cover. Ties keep the first pad in control of the panel.
-        let priority = |actor: &super::Player, block: u8| {
-            let side = u32::from(block & 31);
-            let valid = side == p.front_block || side == p.back_block;
-            let direction = if side == p.front_block {
-                p.front_facing
-            } else {
-                p.back_facing
-            };
-            let near = in_reach(actor.actor.position);
-            let can_open =
-                direction == facing(actor.actor.rotation.y) || actor.actor.action_flags & 10 == 8;
-            (valid, near, near && can_open, actor.wall_state() == 3)
-        };
-        let (actor, block) = f
-            .partner
-            .as_ref()
-            .map(|(other, side)| (&**other, *side))
-            .filter(|&(other, side)| priority(other, side) > priority(f.player, block))
-            .unwrap_or((f.player, block));
+    // Evaluate the original trigger independently on each pad. A player
+    // who wants to keep peeking must not suppress an open from the other.
+    fn request(&self, player: &super::Player, block: u8, locked: bool) -> Request {
+        let p = &self.data;
         let region = u32::from(block & 31);
-        if region != p.front_block && region != p.back_block {
-            if self.flags & BUSY == 0 {
-                self.close();
-            }
-            return;
-        }
-        // A story lock overrides an open motion even while it is busy.
-        if f.status & 4 != 0 || locks & p.lock_mask != 0 {
-            self.close();
-            return;
-        }
-        let player = &actor.actor;
-        let near = in_reach(player.position);
-        if self.flags & DELAY != 0 && near {
-            self.flags = BEGIN | CLOSE;
-        }
-        if self.flags & BUSY != 0 {
-            return;
-        }
+        let busy = self.flags & BUSY != 0;
         let direction = if region == p.front_block {
             p.front_facing
-        } else {
+        } else if region == p.back_block {
             p.back_facing
+        } else {
+            return if busy { Request::Hold } else { Request::Close };
         };
-        let facing = direction == facing(player.rotation.y);
-        let pressed = actor.input.buttons.pressed & 0x20 != 0;
-        let attached = actor.wall_state() == 3;
-        let crouching = player.action_flags & 2 != 0;
-        if self.flags & PEEK != 0 {
-            let next = if near {
-                if !crouching {
-                    OPEN | FROM_PEEK
-                } else if !facing {
-                    END_PEEK
-                } else if pressed {
-                    OPEN | FROM_PEEK
-                } else {
-                    return;
-                }
-            } else if !attached {
-                END_PEEK
-            } else if pressed {
-                OPEN | FROM_PEEK
-            } else {
-                return;
-            };
-            self.flags = (self.flags & SIDE) | BEGIN | next;
-            return;
+        if locked {
+            // A story lock overrides an open motion even while it is busy.
+            return Request::Lock;
         }
+        let actor = &player.actor;
+        let near =
+            actor.position.cmpge(p.min.into()).all() && actor.position.cmple(p.max.into()).all();
+        if self.flags & DELAY != 0 && near {
+            return Request::Begin(CLOSE);
+        }
+        if busy {
+            return Request::Hold;
+        }
+
+        let facing = direction == facing(actor.rotation.y);
+        let attached = player.wall_state() == 3;
+        let crouching = actor.action_flags & 2 != 0;
+        if self.flags & PEEK != 0 {
+            let pressed = player.input.buttons.pressed & crate::input::CIRCLE != 0;
+            if (near && crouching && !facing) || (!near && !attached) {
+                return Request::Close;
+            }
+            if (near && !crouching) || pressed {
+                return Request::Begin((self.flags & SIDE) | OPEN | FROM_PEEK);
+            }
+            return Request::Hold;
+        }
+
         let side = if block & 0x20 != 0 { SIDE_A } else { SIDE_B };
         if near {
             if self.flags & CLOSED != 0 {
                 if crouching {
                     if facing {
-                        self.flags = BEGIN | side | PEEK;
+                        return Request::Begin(side | PEEK);
                     }
-                } else if player.action_flags & 8 != 0 || facing {
-                    self.flags = BEGIN | OPEN;
+                } else if actor.action_flags & 8 != 0 || facing {
+                    return Request::Begin(OPEN);
                 }
             } else if self.flags & OPEN == 0 {
-                self.flags = BEGIN | OPEN;
+                return Request::Begin(OPEN);
             }
+            Request::Hold
         } else if attached && self.flags & CLOSED != 0 && block & 0x60 != 0 {
-            self.flags = BEGIN | side | PEEK;
-        } else if !attached || self.flags & OPEN == 0 {
-            self.close();
+            Request::Begin(side | PEEK)
+        } else if attached && self.flags & OPEN != 0 {
+            Request::Hold
+        } else {
+            Request::Close
+        }
+    }
+
+    fn trigger(&mut self, f: &Frame, block: u8, locks: u32) {
+        let locked = f.status & 4 != 0 || locks & self.data.lock_mask != 0;
+        let mut request = self.request(f.player, block, locked);
+        if let Some((p, block)) = &f.partner {
+            let other = self.request(p, *block, locked);
+            if other.priority() > request.priority() {
+                request = other;
+            }
+        }
+        match request {
+            Request::Close | Request::Lock => self.close(),
+            Request::Hold => (),
+            Request::Begin(flags) => self.flags = BEGIN | flags,
         }
     }
 

@@ -789,6 +789,42 @@ mod objects {
 
     #[test]
     #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_objects_story_door() {
+        for episode in [7, 8] {
+            let point = Vec3::new(14485., -2000., -970.);
+            let mut t = Tasks::new(episode, point);
+            assert_eq!(t.stage.events[3].lookup(point.into()), 0x43);
+            t.player.actor.rotation.y = -std::f32::consts::FRAC_PI_2;
+            let door = t
+                .stage
+                .groups
+                .iter()
+                .position(|g| g.flags & 0x40 != 0 && g.object == 0 && g.index == 1)
+                .unwrap();
+            t.stream.door_locks = 1;
+            t.tick(2);
+            assert_eq!(t.stage.groups[door].flags & 0x10, 0);
+            t.stream.door_locks = 0;
+            t.tick(1);
+            assert_ne!(t.stage.groups[door].flags & 0x10, 0);
+            // Even during the opening slide, the cutscene lock overrides
+            // BUSY. Standing here must not keep restarting the close delay.
+            t.mission.game.cutscene_status = 4;
+            t.tick(61);
+            assert_ne!(t.stage.groups[door].flags & 0x10, 0);
+            t.tick(1);
+            assert_eq!(t.stage.groups[door].flags & 0x10, 0);
+            assert!(
+                t.stage.groups[door]
+                    .faces
+                    .iter()
+                    .all(|f| f.flags & 0x1000000 == 0)
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
     fn kurenai_disc_objects_wall_and_pitfall() {
         let mut t = Tasks::new(7, Vec3::new(13400., -2100., -1300.));
         t.stream.event = 40;

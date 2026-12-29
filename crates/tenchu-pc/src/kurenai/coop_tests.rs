@@ -559,6 +559,74 @@ fn kurenai_disc_coop_maps() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_door() {
+    use std::f32::consts::FRAC_PI_2;
+    use tenchu_kurenai::{
+        input::{CIRCLE, R1},
+        world::ActorEdit,
+    };
+    for (opener, peek_ticks) in [(1, 6), (0, 6), (1, 0)] {
+        let mut w = load(7, false);
+        for _ in 0..6 {
+            step(&mut w, &Port::default());
+        }
+        w.mission.game.flags = 0;
+        let door = w
+            .stage
+            .groups
+            .iter()
+            .position(|g| g.flags & 0x40 != 0 && g.object == 0 && g.index == 0)
+            .unwrap();
+        // Approach opposite faces of the first pair of sliding panels.
+        let mut pads: [Port; 2] = Default::default();
+        for (id, x) in [13640., 13730.].into_iter().enumerate() {
+            let position = Vec3::new(x, -2000., -970.);
+            assert_eq!(w.stage.events[3].lookup(position.into()), [0x21, 0x22][id]);
+            w.edit_actor(id, ActorEdit::Move(position)).unwrap();
+            let p = if id == 0 {
+                &mut w.player
+            } else {
+                &mut w.partner.as_mut().unwrap().player
+            };
+            p.actor.rotation.y = [-FRAC_PI_2, FRAC_PI_2][id];
+            p.model.set_direction(p.actor.rotation);
+            if id != opener || peek_ticks != 0 {
+                p.actor.change_action(8);
+                pads[id].update(Pad {
+                    buttons: R1,
+                    ..Default::default()
+                });
+            }
+        }
+        for _ in 0..peek_ticks {
+            w.tick_coop([&pads[0], &pads[1]], [Control::default(); 2], &mut || 7)
+                .unwrap();
+            assert_eq!(w.stage.groups[door].flags & 0x10, 0);
+        }
+        if peek_ticks != 0 {
+            let panel = w.objects.models.iter().find(|m| m.model == 2).unwrap();
+            assert!((-990. ..-987.).contains(&panel.matrix.w_axis.z));
+            pads[opener].update(Pad {
+                buttons: R1 | CIRCLE,
+                ..Default::default()
+            });
+        }
+        w.tick_coop([&pads[0], &pads[1]], [Control::default(); 2], &mut || 7)
+            .unwrap();
+        assert_ne!(w.stage.groups[door].flags & 0x10, 0);
+        assert_eq!(
+            w.mission
+                .hit_events
+                .iter()
+                .filter(|e| matches!(e, tenchu_kurenai::mission::HitEvent::PositionSound(3153, _)))
+                .count(),
+            1
+        );
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_revolving_wall() {
     use tenchu_kurenai::{input::R1, world::ActorEdit};
     for rider in [1, 0] {

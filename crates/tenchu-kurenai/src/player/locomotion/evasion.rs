@@ -1,5 +1,6 @@
 use super::{Control, Player, Resources, Turn};
 use crate::{
+    combat::Combat,
     input::{CROSS, R1, R2, SQUARE},
     math::wrap,
     player::jump::FallEnd,
@@ -24,7 +25,12 @@ fn roll_action(angle: f32) -> i32 {
 }
 
 impl Player {
-    pub(in crate::player) fn step(&mut self, data: &Resources, control: Control) -> Result<()> {
+    pub(in crate::player) fn step(
+        &mut self,
+        data: &Resources,
+        control: Control,
+        combat: &Combat,
+    ) -> Result<()> {
         if self.actor.step == 0 {
             self.think(0);
             self.actor.action_flags2 |= 8;
@@ -62,6 +68,9 @@ impl Player {
                 return self.crouch(data);
             }
             if down & SQUARE != 0 {
+                if self.down_attack(combat, control.port) {
+                    return Ok(());
+                }
                 self.actor.change_action(0x33);
                 return Ok(());
             }
@@ -97,6 +106,7 @@ impl Player {
         &mut self,
         data: &Resources,
         control: Control,
+        combat: &Combat,
     ) -> Result<()> {
         if self.actor.step == 0 {
             self.end_fixed_fall();
@@ -111,6 +121,9 @@ impl Player {
             return self.neutral_motion(data, 4, 4);
         }
         if down & SQUARE != 0 {
+            if self.down_attack(combat, control.port) {
+                return Ok(());
+            }
             self.actor.change_action(0x36);
         } else if self.input.level > 0 {
             self.actor.change_action(9);
@@ -136,6 +149,7 @@ impl Player {
         data: &Resources,
         stage: &crate::Stage,
         control: Control,
+        combat: &Combat,
     ) -> Result<()> {
         if self.input.level == 0 {
             return self.crouch(data);
@@ -187,6 +201,9 @@ impl Player {
                 self.move_direction - self.actor.rotation.y,
             )));
         } else if self.input.buttons.buffered & SQUARE != 0 {
+            if self.down_attack(combat, control.port) {
+                return Ok(());
+            }
             self.actor.action_flags &= !2;
             self.actor.change_action(0x36);
         } else if !self.crouch_skill(true) && !corridor && self.actor.motion != 0x6c {

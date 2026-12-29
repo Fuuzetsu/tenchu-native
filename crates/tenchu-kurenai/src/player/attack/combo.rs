@@ -1,0 +1,214 @@
+use super::{Combat, Control, Player, Resources};
+use crate::{
+    input::{CROSS, SQUARE},
+    math::wrap,
+    player::jump::FallEnd,
+};
+use std::f32::consts::PI;
+use tenchu_assets::{
+    Result,
+    kurenai::player::{ComboMotion, Hero},
+};
+
+#[derive(Clone, Copy, Default)]
+enum Cancel {
+    #[default]
+    None,
+    Chain(usize),
+    Step,
+    Action(usize),
+}
+
+#[derive(Default)]
+pub(super) struct Combo {
+    current: usize,
+    step: u8,
+    cancel: Cancel,
+    lance: bool,
+    pub(super) variant: usize,
+}
+
+impl Player {
+    fn attack_branch(&self, control: Control) -> bool {
+        if self.input.level <= 1 {
+            return false;
+        }
+        let relative = wrap((self.actor.rotation.y - control.view.yaw) - PI);
+        wrap((PI - self.previous_stick) - relative).abs() > 0.75 * PI
+    }
+
+    fn combo_branch(&mut self, hero: Hero, control: Control, end: f32) {
+        let key = self.input.buttons.buffered & SQUARE != 0;
+        let i = self.attack.combo.current;
+        let branch = self.attack_branch(control);
+        let unlocked = self.abilities & 1 != 0;
+        let cancel = if self.attack.combo.lance {
+            if i != 0 || !key {
+                return;
+            }
+            Cancel::Chain(1)
+        } else if hero == Hero::Rin && matches!(i, 4 | 6) {
+            return;
+        } else if hero == Hero::Rin && i == 5 {
+            if !key || self.model.frame <= end * 0.3 {
+                return;
+            }
+            Cancel::Action(0x34)
+        } else if self.matched_commands & 3 != 0 {
+            Cancel::Action(0x35)
+        } else if (i <= 1 || (i == 2 && hero == Hero::Rin))
+            && self.input.level > 0
+            && self.input.buttons.held & CROSS != 0
+        {
+            Cancel::Step
+        } else if key {
+            match (hero, i) {
+                (_, 0) => Cancel::Chain(1),
+                (Hero::Ayame, 1) if branch => {
+                    self.attack.hit_step = 0;
+                    Cancel::Chain(4)
+                }
+                (Hero::Rin, 1) if branch => Cancel::Chain(5),
+                (_, 1) => Cancel::Chain(2),
+                (Hero::Ayame, 2) if branch => Cancel::Chain(3),
+                (Hero::Rin, 2) => Cancel::Chain(if branch { 6 } else { 3 }),
+                (Hero::Ayame, 4) if unlocked => Cancel::Action(0x3d),
+                (Hero::Rin, 3) if unlocked && branch => Cancel::Chain(4),
+                _ => return,
+            }
+        } else {
+            return;
+        };
+        if let Cancel::Chain(index) = cancel {
+            self.attack.combo.variant = index;
+            self.actor.flags |= 0x20000;
+        }
+        self.attack.combo.cancel = cancel;
+    }
+
+    fn combo_motion(&self, data: &Resources) -> ComboMotion {
+        let table = if self.attack.combo.lance {
+            &data.definition.lance
+        } else {
+            &data.definition.combo
+        };
+        table[self.attack.combo.current]
+    }
+
+    fn combo_start(&mut self, data: &Resources, control: Control) -> Result<()> {
+        let lance = matches!(self.weapons.primary.kind, 19 | 25);
+        let current = if !lance && self.attack_branch(control) {
+            data.definition.combo.len() - 1
+        } else {
+            0
+        };
+        self.attack.combo = Combo {
+            current,
+            lance,
+            ..Default::default()
+        };
+        self.attack.hits = [None; 3];
+        self.think(4);
+        let motion = self.combo_motion(data);
+        self.change_motion(data, motion.id, 0)?;
+        self.actor.action_flags = 0x10;
+        self.actor.action_flags2 |= 8;
+        self.model.hold(true);
+        self.camera_action = 0;
+        self.actor.flags |= 0x30000;
+        self.attack.angle = 0.0;
+        self.attack.hit_phase = 0;
+        self.actor.step = 1;
+        Ok(())
+    }
+
+    fn combo_window(&mut self, data: &Resources, control: Control) -> Result<bool> {
+        self.combo_branch(
+            data.definition.hero,
+            control,
+            f32::from(data.clip(self.actor.motion)?.end),
+        );
+        if self.actor.action_flags & 4 == 0 && self.model.index >= self.combo_motion(data).cancel {
+            self.actor.flags &= !0x20000;
+            match self.attack.combo.cancel {
+                Cancel::Chain(index) => {
+                    self.attack.combo.current = index;
+                    let next = self.combo_motion(data);
+                    self.change_motion(data, next.id, next.blend)?;
+                    self.actor.strike.slots = [None; 2];
+                    self.weapons.flags &= !6;
+                    self.attack.combo.step = 0;
+                }
+                Cancel::Step => {
+                    self.end_fixed_fall();
+                    self.actor.change_action(0xb);
+                    return Ok(true);
+                }
+                Cancel::None => (),
+                Cancel::Action(action) => {
+                    if data.definition.actions[action] {
+                        self.actor.change_action(action as i32);
+                    }
+                    return Ok(true);
+                }
+            }
+        }
+        if self.model.index >= self.combo_motion(data).end {
+            self.attack.combo.step = 3;
+        }
+        Ok(false)
+    }
+
+    pub(in crate::player) fn combo(
+        &mut self,
+        data: &Resources,
+        control: Control,
+        combat: &Combat,
+    ) -> Result<()> {
+        if self.actor.step == 0 {
+            self.combo_start(data, control)?;
+            self.attack_search(combat);
+            self.start_fixed_fall(10.0, 0.2);
+        } else {
+            if self.attack.combo.step == 0 {
+                self.attack.combo.cancel = Cancel::None;
+                self.attack.combo.step = 1;
+            }
+            if self.attack.combo.step == 1 {
+                self.actor.flags |= 0x20000;
+                if self.model.index >= 6 {
+                    self.attack.combo.step = 2;
+                }
+            }
+            if self.attack.combo.step >= 2 {
+                if self.attack.combo.step == 2 && self.combo_window(data, control)? {
+                    return Ok(());
+                }
+                match self.fixed_fall() {
+                    FallEnd::Ground => {
+                        self.end_fixed_fall();
+                        self.actor.action_flags &= !0x10;
+                        self.model.hold(false);
+                        return self.return_neutral(data, 4);
+                    }
+                    FallEnd::Air => {
+                        self.actor.change_action(0x19);
+                        return Ok(());
+                    }
+                    FallEnd::Playing => (),
+                }
+            }
+        }
+        self.retarget(combat);
+        self.aim_attack();
+        match self.attack.hit_phase {
+            0 if self.actor.strike.active() => self.attack.hit_phase = 1,
+            1 if !self.actor.strike.active() => self.attack.hit_phase = 3,
+            _ => (),
+        }
+        if self.attack.hit_phase < 3 {
+            self.offset_prohibition = self.offset_prohibition.max(2);
+        }
+        Ok(())
+    }
+}

@@ -1,5 +1,29 @@
 # Source provenance
 
+## Kurenai ground attacks and specials (2026-12-29)
+
+The user's tenchu-kurenai-decomp `7ad678e` provides
+`src/character/{action_tables,pl00_combo,pl01_combo,player_combo_branch,
+player_combo_main,player_combo_parameters,player_attack,player_turn_attack,
+player_dash_attack,player_down_attack,player_squat_attack,player_hit_cancel,
+player_attack_search,player_attack_search_sub,player_target_search,
+attack_target_checks,target_checks,damage_angle,damage_categories,
+player_neutral,player_run_input,player_step,player_squat_neutral,
+player_squat_move,pl01_hide_run,pl00_aerial_attack,pl01_arcana,
+pl01_arcana_search}.c` and `src/math/direction.c`. Combo motion IDs,
+cancel frames, end frames and blends come from the SLPS-25384 tables at
+0x351020, 0x350fd0 and 0x351050. The combo state remembers an early
+request, lets later inputs replace it and checks the current frame
+after any chain transition. Targeting distinguishes stage and object
+positions and tests a downed target's facing only after choosing it.
+
+Isolated tests use both heroes' motion data and cover attack branching,
+step cancellation, spear timing, special moves, target order, aiming
+and the first Last Arcana input window. These tests provide opponent
+state and the chain hit flag explicitly. Attack contact, damage,
+stealth priority, equipment motion overrides and follow-up item use
+are pending. No ordinary-play comparison yet.
+
 ## Kurenai weapon tasks and attack registration (2026-12-29)
 
 Adapted from the user's tenchu-kurenai-decomp `7ad678e`,

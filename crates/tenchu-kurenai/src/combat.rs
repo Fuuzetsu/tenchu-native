@@ -9,9 +9,35 @@ pub mod weapon;
 pub struct Combat {
     pub attack_id: u16,
     pub power_up: u8,
+    pub targets: Vec<Opponent>,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Opponent {
+    pub id: usize,
+    pub category: i16,
+    pub definition: u16,
+    pub position: Vec3,
+    pub stage_position: Vec3,
+    pub radius: f32,
+    pub life: f32,
+    pub flags: u32,
+    pub action_flags: u64,
+    pub action_flags2: u64,
+}
+
+impl Opponent {
+    pub fn human(&self) -> bool {
+        matches!(self.category,100..10000|1..4)
+    }
 }
 
 impl Combat {
+    pub fn target(&self, id: Option<usize>) -> Option<&Opponent> {
+        let id = id?;
+        self.targets.iter().find(|target| target.id == id)
+    }
+
     pub fn next_id(&mut self) -> u16 {
         self.attack_id = self.attack_id.wrapping_add(1);
         if self.attack_id >= 50000 {
@@ -141,6 +167,7 @@ mod tests {
         let mut combat = Combat {
             attack_id: 49998,
             power_up: 1,
+            ..Default::default()
         };
         c.attack_on(swing(0), &mut combat, 4, 4, Some(0x200))
             .unwrap();

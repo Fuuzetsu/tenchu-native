@@ -907,3 +907,6 @@ fn kurenai_disc_dual_weapon_weights() {
         assert_eq!(c.strike.hits, [Hit::None; 2]);
     });
 }
+
+#[path = "attack_tests.rs"]
+mod attacks;

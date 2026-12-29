@@ -1,0 +1,167 @@
+//! Ground attacks, attack targeting and character-specific combo branches.
+use super::{Control, Player, Resources, jump::FallEnd};
+use crate::{
+    combat::Combat,
+    input::{SQUARE, TRIANGLE},
+};
+use std::f32::consts::FRAC_PI_2;
+use tenchu_assets::{Result, kurenai::player::Hero};
+
+mod combo;
+mod special;
+mod target;
+
+#[derive(Default)]
+pub struct Attack {
+    combo: combo::Combo,
+    pub target: Option<usize>,
+    pub angle: f32,
+    hit_step: i8,
+    hit_target: Option<usize>,
+    hit_phase: usize,
+    hits: [Option<usize>; 3],
+    pub damage_target: Option<usize>,
+    arcana_wait: f32,
+    pub item_aim: Option<f32>,
+}
+
+impl Player {
+    pub(super) fn melee(
+        &mut self,
+        data: &Resources,
+        control: Control,
+        combat: &Combat,
+    ) -> Result<()> {
+        let c = &self.actor;
+        let lance = matches!(self.weapons.primary.kind, 19 | 25);
+        if c.action == 0x33 || (c.action == 0x36 && lance) {
+            return self.combo(data, control, combat);
+        }
+        let action = c.action;
+        if c.step == 0 {
+            let (motion, blend) = match action {
+                0x34 => (94, 0),
+                0x35 => {
+                    self.attack.hits = [None; 3];
+                    self.attack.hit_phase = 0;
+                    self.attack.item_aim = None;
+                    (93, 0)
+                }
+                0x36 => {
+                    self.actor.action_flags = 2;
+                    if control.port == 0 {
+                        self.attack_search(combat);
+                    }
+                    (105, 0)
+                }
+                0x37 => {
+                    let crouching = c.action_flags & 2 != 0;
+                    self.actor.action_flags &= !2;
+                    (92, if crouching { 9 } else { 0 })
+                }
+                _ => unreachable!(),
+            };
+            self.think(9);
+            self.actor.flags |= 0x30000;
+            self.actor.action_flags |= 0x10;
+            self.actor.action_flags2 |= 8;
+            self.change_motion(data, motion, blend)?;
+            self.start_fixed_fall(10.0, 0.2);
+            self.attack.hit_step = 0;
+            self.actor.step = 1;
+            return Ok(());
+        }
+
+        let grounded = c.action_flags & 4 == 0;
+        match action {
+            0x34 if grounded && !lance && self.matched_commands & 3 != 0 => {
+                let start = if data.definition.hero == Hero::Ayame {
+                    30
+                } else {
+                    27
+                };
+                if (start..start + 13).contains(&self.model.index) {
+                    self.actor.change_action(0x35);
+                    return Ok(());
+                }
+            }
+            0x35 if grounded && self.abilities & 0x200 != 0 => {
+                if self.turn_attack(combat) {
+                    return Ok(());
+                }
+            }
+            0x36 => {
+                if self.hit_cancel(combat)
+                    && self.motion_event < 0
+                    && grounded
+                    && self.input.buttons.pressed & SQUARE != 0
+                {
+                    self.actor.change_action(0x33);
+                    return Ok(());
+                }
+                self.aim_attack();
+            }
+            _ => (),
+        }
+        match self.fixed_fall() {
+            FallEnd::Ground => {
+                self.end_fixed_fall();
+                self.actor.action_flags &= !0x10;
+                if self.actor.action_flags & 2 != 0 && control.port == 0 {
+                    self.actor.change_action(8);
+                    self.change_motion(data, 106, 0)?;
+                } else {
+                    self.return_neutral(
+                        data,
+                        match action {
+                            0x35 => 9,
+                            0x36 => 11,
+                            _ => 10,
+                        },
+                    )?;
+                }
+            }
+            FallEnd::Air => self.actor.change_action(0x19),
+            FallEnd::Playing => (),
+        }
+        Ok(())
+    }
+
+    fn turn_attack(&mut self, combat: &Combat) -> bool {
+        let attack = &mut self.attack;
+        if self.model.index < 33 {
+            if self.input.buttons.buffered & TRIANGLE != 0 {
+                attack.hit_step = 1;
+            }
+            if let Some(hit) = combat
+                .target(self.actor.strike.hit_object)
+                .filter(|t| t.human())
+            {
+                if hit.definition == 49 {
+                    return true;
+                }
+                if attack.hit_phase < 3 {
+                    // Each unequal slot appends a hit. One target can fill all three.
+                    for index in 0..3 {
+                        if attack.hits[index] != Some(hit.id) {
+                            attack.hits[attack.hit_phase] = Some(hit.id);
+                            attack.hit_phase += 1;
+                        }
+                    }
+                }
+            }
+        } else if attack.hit_step != 0 {
+            for slot in attack.hits.iter_mut().rev() {
+                if let Some(target) = combat.target(*slot).filter(|t| t.action_flags & 0x800 != 0) {
+                    let v = target.stage_position - self.actor.stage_position;
+                    if target::between(v.x, v.z, self.actor.rotation.y).abs() <= FRAC_PI_2 {
+                        attack.item_aim = Some(target::between(v.x, v.z, 0.0));
+                    } else {
+                        *slot = None;
+                    }
+                }
+            }
+        }
+        false
+    }
+}

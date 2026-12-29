@@ -36,18 +36,18 @@ impl Player {
         true
     }
 
-    fn orbit(&mut self, params: Jump) {
+    fn airborne_movement(&mut self, gravity: f32, retain_flag: bool) {
         self.air.speed = self.air.speed.max(-45.0);
         self.actor.movement.y -= self.air.speed;
-        self.air.speed -= params.gravity;
+        self.air.speed -= gravity;
         if self.actor.movement.y > 0.0 {
             self.actor.action_flags2 |= 0x40;
-            self.actor.action_flags2 &= if matches!(self.move_mode, 4 | 10..=12) {
-                !0x100
-            } else {
-                !0x110
-            };
+            self.actor.action_flags2 &= if retain_flag { !0x100 } else { !0x110 };
         }
+    }
+
+    fn orbit(&mut self, params: Jump) {
+        self.airborne_movement(params.gravity, matches!(self.move_mode, 4 | 10..=12));
         self.add_movement(self.command_angle, self.command_speed);
         self.command_speed *= params.damping;
         let steer = if matches!(self.move_mode, 5 | 7 | 8) {
@@ -529,5 +529,43 @@ impl Player {
         } else {
             FallEnd::Ground
         }
+    }
+}
+
+impl Player {
+    pub(super) fn aerial_attack(&mut self, data: &Resources) -> Result<()> {
+        let step = self.actor.step;
+        match step {
+            0 => {
+                self.think(9);
+                self.camera_action = 0;
+                self.change_motion(data, 90, 2)?;
+                self.actor.action_flags = 0;
+                self.actor.action_flags2 |= 0x18;
+                self.model.hold(true);
+                self.actor.step = 1;
+            }
+            1 if self.motion_end() => {
+                self.change_motion(data, 91, 0)?;
+                self.actor.action_flags = 0x14;
+                self.air.speed = 18.0;
+                self.air.acceleration = 1.0;
+                self.command_speed = 7.0;
+                self.command_damping = 0.97;
+                self.actor.step = 2;
+            }
+            2 if self.jump_end() => {
+                self.change_motion(data, 145, 0)?;
+                self.actor.step = 3;
+            }
+            2 => {
+                self.airborne_movement(self.air.acceleration, true);
+                self.add_movement(self.model.rotation.y, self.command_speed);
+                self.command_speed *= self.command_damping;
+            }
+            3 if self.motion_end() => self.neutral_motion(data, 0, 0)?,
+            _ => (),
+        }
+        Ok(())
     }
 }

@@ -23,6 +23,8 @@ use tenchu_assets::{
     },
 };
 
+mod attack;
+pub use attack::Attack;
 mod attachment;
 mod ceiling;
 mod crawl;
@@ -148,6 +150,7 @@ pub struct Player {
     pub status_time: i16,
     pub abilities: u32,
     pub weapons: Weapons,
+    pub attack: Attack,
     pub move_direction: f32,
     pub camera_dummy_height: Option<f32>,
     pub camera_action: u8,
@@ -205,6 +208,7 @@ impl Player {
             status_time: 0,
             abilities: 0,
             weapons,
+            attack: Attack::default(),
             camera_dummy_height: None,
             move_direction: 0.0,
             camera_action: 0,
@@ -446,13 +450,13 @@ impl Player {
         }
         match self.actor.action {
             0 => self.guard(data, stage, control)?,
-            1 => self.neutral(data, stage, control)?,
-            2 => self.lock_run(data, stage, control)?,
-            3 => self.run(data, stage, control)?,
-            8 => self.squat_idle(data, control)?,
-            9 => self.squat_move(data, stage, control)?,
+            1 => self.neutral(data, stage, control, combat)?,
+            2 => self.lock_run(data, stage, control, combat)?,
+            3 => self.run(data, stage, control, combat)?,
+            8 => self.squat_idle(data, control, combat)?,
+            9 => self.squat_move(data, stage, control, combat)?,
             10 | 12 => self.crawl(data, stage, control)?,
-            0xb => self.step(data, control)?,
+            0xb => self.step(data, control, combat)?,
             0xf..=0x12 => self.roll(data, stage, control)?,
             0x3e => self.squat_turn(data)?,
             0x13..=0x17 | 0x3a => self.jump(data)?,
@@ -462,9 +466,12 @@ impl Player {
             0x1b => self.drop_ledge(data)?,
             0x1c => self.attached(data, control)?,
             0x32 => self.jump_attack(data)?,
+            0x33..=0x37 => self.melee(data, control, combat)?,
             0x38 => self.conceal(data)?,
-            0x39 => self.hide_run(data)?,
+            0x39 => self.hide_run(data, control, combat)?,
             0x3b => self.search_or_whistle(data)?,
+            0x3d if data.definition.hero == Hero::Ayame => self.aerial_attack(data)?,
+            0x3d => self.arcana(data, control, combat)?,
             0x66 => self.ceiling(data)?,
             action => return Err(format!("Unimplemented Kurenai player action {action:#x}")),
         }

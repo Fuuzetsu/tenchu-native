@@ -1,6 +1,7 @@
 mod evasion;
 use super::{Control, Player, Resources, Target};
 use crate::{
+    combat::Combat,
     input::{CIRCLE, CROSS, L1, R1, R2, SQUARE},
     math::wrap,
 };
@@ -133,6 +134,7 @@ impl Player {
         data: &Resources,
         stage: &crate::Stage,
         control: Control,
+        combat: &Combat,
     ) -> Result<()> {
         if self.actor.step == 0 {
             self.clear_state();
@@ -220,6 +222,9 @@ impl Player {
             return Ok(());
         }
         if down & SQUARE != 0 {
+            if self.down_attack(combat, control.port) {
+                return Ok(());
+            }
             if held & R2 == 0 && self.input.level > 0 {
                 self.set_yaw(self.move_direction);
             }
@@ -248,6 +253,7 @@ impl Player {
         data: &Resources,
         stage: &crate::Stage,
         control: Control,
+        combat: &Combat,
         locked: bool,
     ) -> Result<()> {
         let held = self.input.buttons.held;
@@ -256,11 +262,17 @@ impl Player {
             self.actor.change_action(0);
         } else if held & R1 != 0 {
             if down & SQUARE != 0 {
+                if self.down_attack(combat, control.port) {
+                    return Ok(());
+                }
                 self.actor.change_action(0x36);
             } else if !self.try_attach(stage, control, false) {
                 self.crouch(data)?;
             }
         } else if down & SQUARE != 0 {
+            if self.down_attack(combat, control.port) {
+                return Ok(());
+            }
             if !locked && held & R2 == 0 && self.input.level > 0 {
                 self.set_yaw(self.move_direction);
             }
@@ -299,6 +311,7 @@ impl Player {
         data: &Resources,
         stage: &crate::Stage,
         control: Control,
+        combat: &Combat,
     ) -> Result<()> {
         if self.actor.step == 0 {
             self.think(0);
@@ -343,7 +356,7 @@ impl Player {
         if moving {
             self.add_movement(self.actor.rotation.y, self.move_speed);
         }
-        self.run_keys(data, stage, control, false)
+        self.run_keys(data, stage, control, combat, false)
     }
 
     pub(super) fn lock_run(
@@ -351,6 +364,7 @@ impl Player {
         data: &Resources,
         stage: &crate::Stage,
         control: Control,
+        combat: &Combat,
     ) -> Result<()> {
         if self.input.level == 0 {
             return self.return_neutral(data, 0);
@@ -396,6 +410,6 @@ impl Player {
         {
             self.actor.step = 1;
         }
-        self.run_keys(data, stage, control, true)
+        self.run_keys(data, stage, control, combat, true)
     }
 }

@@ -1,0 +1,291 @@
+use super::*;
+use tenchu_kurenai::combat::Opponent;
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_combos() {
+    fixture(|stage, data, _, control| {
+        let rin = data.definition.hero == Hero::Rin;
+        for (back_after, expected) in if rin {
+            [
+                (None, &[(1, 84), (19, 85), (34, 86), (54, 87), (143, 0)][..]),
+                (
+                    Some(20),
+                    &[(1, 84), (19, 85), (34, 89), (93, 94), (162, 0)][..],
+                ),
+                (
+                    Some(46),
+                    &[(1, 84), (19, 85), (34, 86), (54, 90), (157, 0)][..],
+                ),
+                (
+                    Some(65),
+                    &[(1, 84), (19, 85), (34, 86), (54, 87), (90, 88), (177, 0)][..],
+                ),
+            ]
+        } else {
+            [
+                (None, &[(1, 84), (16, 85), (40, 86), (105, 0)][..]),
+                (
+                    Some(20),
+                    &[
+                        (1, 84),
+                        (16, 85),
+                        (40, 88),
+                        (68, 90),
+                        (77, 91),
+                        (115, 145),
+                        (176, 0),
+                    ][..],
+                ),
+                (
+                    Some(46),
+                    &[(1, 84), (16, 85), (40, 86), (63, 87), (144, 0)][..],
+                ),
+                (
+                    Some(65),
+                    &[(1, 84), (16, 85), (40, 86), (66, 87), (147, 0)][..],
+                ),
+            ]
+        } {
+            let mut player = Player::new(data, stage.start).unwrap();
+            player.abilities = unlocked_abilities(data.definition.hero, 1 << 8);
+            let mut port = Port::default();
+            let mut combat = Combat::default();
+            let mut transitions = Vec::new();
+            for tick in 0..=180 {
+                let old = player.actor.motion;
+                let back = back_after.is_some_and(|start| tick > start);
+                port.update(Pad {
+                    buttons: if tick % 8 == 0 && tick < 124 {
+                        SQUARE
+                    } else {
+                        0
+                    },
+                    left: [127, if back { 0 } else { 127 }],
+                    ..Default::default()
+                });
+                player
+                    .tick(data, stage, &port, control, &mut combat)
+                    .unwrap();
+                if player.actor.motion != old {
+                    transitions.push((tick, player.actor.motion));
+                }
+                if player.actor.action == 1 {
+                    break;
+                }
+            }
+            assert_eq!(transitions, expected);
+            assert!(!player.actor.strike.active());
+            if back_after.is_none() {
+                assert_eq!(combat.attack_id, if rin { 4 } else { 3 });
+            }
+        }
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_step_cancel_and_spear_window() {
+    fixture(|stage, data, _, control| {
+        for spear in [false, true] {
+            let mut player = Player::new(data, stage.start).unwrap();
+            if spear {
+                player.weapons.equip(19).unwrap();
+            }
+            let mut port = Port::default();
+            let mut combat = Combat::default();
+            let cancel = if data.definition.hero == Hero::Rin {
+                19
+            } else {
+                16
+            };
+            for tick in 0..=35 {
+                let buttons = match tick {
+                    0 | 8 => SQUARE,
+                    10..=24 => CROSS,
+                    _ => 0,
+                };
+                let left = if tick >= 10 { [254, 127] } else { [127, 127] };
+                port.update(Pad {
+                    buttons,
+                    left,
+                    ..Default::default()
+                });
+                player
+                    .tick(data, stage, &port, control, &mut combat)
+                    .unwrap();
+                if spear {
+                    if tick >= 1 {
+                        assert_eq!(player.actor.motion, if tick < 35 { 84 } else { 85 });
+                    }
+                } else if tick == cancel {
+                    assert_eq!(player.actor.action, 0xb);
+                    assert_eq!(player.actor.action_flags2 & 0x20, 0);
+                } else if tick == cancel + 1 {
+                    assert_eq!(player.actor.motion, 103);
+                }
+            }
+        }
+    });
+}
+
+fn opponent(id: usize, position: Vec3, action_flags: u64) -> Opponent {
+    Opponent {
+        id,
+        position,
+        stage_position: position,
+        action_flags,
+        category: 1000,
+        radius: 30.0,
+        life: 100.0,
+        ..Default::default()
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_target_order() {
+    fixture(|stage, data, _, control| {
+        let mut start = stage.start;
+        start.yaw = 0.0;
+        let origin = Vec3::from(start.position);
+        let mut combat = Combat::default();
+        let mut port = Port::default();
+        port.update(Pad {
+            buttons: SQUARE,
+            ..Pad::default()
+        });
+        for reverse in [false, true] {
+            let mut player = Player::new(data, start).unwrap();
+            combat.targets = vec![
+                opponent(8, origin + Vec3::Z * 40.0, 0x10000),
+                opponent(9, origin - Vec3::Z * 40.0, 0x10000),
+            ];
+            if reverse {
+                combat.targets.reverse();
+            }
+            player
+                .tick(data, stage, &port, control, &mut combat)
+                .unwrap();
+            assert_eq!(player.actor.action, if reverse { 0x37 } else { 0x33 });
+        }
+        let mut player = Player::new(data, start).unwrap();
+        combat.targets = vec![
+            opponent(8, origin + Vec3::new(-100.0, 0.0, -100.0), 0),
+            opponent(9, origin + Vec3::new(100.0, 0.0, -100.0), 0),
+            opponent(10, origin + Vec3::new(0.0, 300.0, -10.0), 0),
+        ];
+        player
+            .tick(data, stage, &port, control, &mut combat)
+            .unwrap();
+        combat.targets[2].stage_position.y = player.actor.position.y + 300.0;
+        for _ in 0..4 {
+            port.update(Pad::default());
+            player
+                .tick(data, stage, &port, control, &mut combat)
+                .unwrap();
+        }
+        assert_eq!(player.attack.target, Some(8));
+        assert!((player.actor.rotation.y - 0.62831855).abs() < 1e-6);
+        player.actor.strike.hit_object = Some(9);
+        combat.targets[0].life = 0.0;
+        player
+            .tick(data, stage, &port, control, &mut combat)
+            .unwrap();
+        assert_eq!(player.attack.target, Some(9));
+        assert!((player.actor.rotation.y - 0.41887903).abs() < 1e-6);
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_arcana() {
+    fixture(|stage, data, _, control| {
+        if data.definition.hero != Hero::Rin {
+            return;
+        }
+        for press in [None, Some(14), Some(15), Some(25), Some(26)] {
+            let mut player = Player::new(data, stage.start).unwrap();
+            let mut combat = Combat::default();
+            let mut port = Port::default();
+            player.actor.change_action(0x3d);
+            for tick in 0..=59 {
+                port.update(Pad {
+                    buttons: if press == Some(tick - 31) { SQUARE } else { 0 },
+                    ..Default::default()
+                });
+                if tick == 57 && press.is_some() {
+                    let p = player.actor.stage_position;
+                    combat.targets = vec![
+                        opponent(1, p + Vec3::Z * 100.0, 0x400),
+                        opponent(2, p - Vec3::X * 100.0, 0),
+                    ];
+                    player.actor.action_flags2 |= 0x200000000;
+                    player.attack.damage_target = Some(1);
+                }
+                player
+                    .tick(data, stage, &port, control, &mut combat)
+                    .unwrap();
+                if tick == 31 {
+                    assert_eq!(player.actor.strike.flags, 0x281);
+                    assert!(matches!(player.actor.strike.hits[0], Hit::Box { .. }));
+                }
+            }
+            let c = &player.actor;
+            if matches!(press, Some(15 | 25)) {
+                assert_eq!(
+                    (c.step, c.motion, c.strike.id, c.strike.flags),
+                    (3, 142, 2, 0x20281)
+                );
+                assert!((c.rotation.y - std::f32::consts::FRAC_PI_2).abs() < 0.001);
+            } else if press.is_none() {
+                assert_eq!((c.step, c.motion), (7, 143));
+            } else {
+                assert_eq!(c.step, 6);
+                for _ in 0..61 {
+                    player
+                        .tick(data, stage, &port, control, &mut combat)
+                        .unwrap();
+                }
+                assert_eq!((player.actor.step, player.actor.motion), (7, 143));
+            }
+        }
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_squat_and_turn_strikes() {
+    fixture(|stage, data, _, control| {
+        for crouched in [true, false] {
+            let mut player = Player::new(data, stage.start).unwrap();
+            if !crouched {
+                player.actor.change_action(0x35);
+            }
+            player.abilities = unlocked_abilities(data.definition.hero, 2);
+            let mut port = Port::default();
+            let mut combat = Combat::default();
+            for tick in 0..=96 {
+                port.update(Pad {
+                    buttons: if crouched {
+                        R1 | if tick == 10 { SQUARE } else { 0 }
+                    } else {
+                        0
+                    },
+                    ..Default::default()
+                });
+                player
+                    .tick(data, stage, &port, control, &mut combat)
+                    .unwrap();
+                if tick == 11 {
+                    assert_eq!(player.actor.motion, if crouched { 105 } else { 93 });
+                }
+                if !crouched && player.actor.strike.active() {
+                    assert_eq!(player.actor.strike.flags & 0x3c0, 0x380);
+                }
+            }
+            assert!(combat.attack_id > 0);
+            assert_eq!(player.actor.action, if crouched { 8 } else { 1 });
+        }
+    });
+}

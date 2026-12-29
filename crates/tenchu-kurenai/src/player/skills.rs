@@ -191,7 +191,12 @@ impl Player {
         Ok(())
     }
 
-    pub(super) fn hide_run(&mut self, data: &Resources) -> Result<()> {
+    pub(super) fn hide_run(
+        &mut self,
+        data: &Resources,
+        control: super::Control,
+        combat: &crate::combat::Combat,
+    ) -> Result<()> {
         const LIMIT: f32 = 0.034906585;
         let down = self.input.buttons.buffered;
         let turn = wrap(self.move_direction - self.actor.rotation.y);
@@ -215,6 +220,9 @@ impl Player {
             }
             1 => {
                 if down & SQUARE != 0 {
+                    if self.down_attack(combat, control.port) {
+                        return Ok(());
+                    }
                     self.actor.action_flags &= !2;
                     self.actor.change_action(52);
                     return Ok(());
@@ -240,6 +248,9 @@ impl Player {
                         self.actor.change_action(if turn < 0.0 { 17 } else { 18 });
                     }
                 } else if down & SQUARE != 0 {
+                    if self.down_attack(combat, control.port) {
+                        return Ok(());
+                    }
                     self.actor.change_action(51);
                     return Ok(());
                 } else if self.motion_end() || down & R1 != 0 {

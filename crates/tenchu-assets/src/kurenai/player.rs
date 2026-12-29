@@ -40,6 +40,8 @@ pub struct PlayerDefinition {
     pub strafe: f32,
     pub turn: f32,
     pub sequence_mask: u64,
+    pub combo: Vec<ComboMotion>,
+    pub lance: Vec<ComboMotion>,
     pub actions: [bool; 109],
     pub motions: [Option<Motion>; 263],
     pub neutral_blends: [[i8; 2]; 27],
@@ -57,6 +59,20 @@ pub struct Jump {
 }
 
 impl<S: ReadAt> Assets<S> {
+    fn combo(&self, address: usize, count: usize) -> Result<Vec<ComboMotion>> {
+        self.table(address, count * 8)?
+            .chunks_exact(8)
+            .map(|row| {
+                Ok(ComboMotion {
+                    id: i32::from(crate::i16_le(row, 0)?),
+                    cancel: i32::from(crate::i16_le(row, 2)?),
+                    end: i32::from(crate::i16_le(row, 4)?),
+                    blend: crate::i16_le(row, 6)?,
+                })
+            })
+            .collect()
+    }
+
     pub fn player(&self, hero: Hero) -> Result<PlayerDefinition> {
         let address = match hero {
             Hero::Ayame => 0x34fda0,
@@ -98,6 +114,11 @@ impl<S: ReadAt> Assets<S> {
             strafe: float(data, 60)?,
             turn: float(data, 68)?,
             sequence_mask: u64::from_le_bytes(data[88..96].try_into().unwrap()),
+            combo: match hero {
+                Hero::Ayame => self.combo(0x351020, 6)?,
+                Hero::Rin => self.combo(0x350fd0, 8)?,
+            },
+            lance: self.combo(0x351050, 2)?,
             actions,
             motions,
             neutral_blends,
@@ -149,4 +170,12 @@ impl<S: ReadAt> Assets<S> {
         }
         Ok(weapons)
     }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct ComboMotion {
+    pub id: i32,
+    pub cancel: i32,
+    pub end: i32,
+    pub blend: i16,
 }

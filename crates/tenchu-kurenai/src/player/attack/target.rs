@@ -1,0 +1,144 @@
+use super::{Combat, Player};
+use crate::{combat::Opponent, math::wrap};
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_3, PI};
+
+pub(in crate::player) fn between(x: f32, z: f32, facing: f32) -> f32 {
+    let angle = if z < 0.0 {
+        (x / z).atan()
+    } else if z > 0.0 {
+        PI + (x / z).atan()
+    } else if x < -0.0 {
+        FRAC_PI_2
+    } else {
+        -FRAC_PI_2
+    };
+    wrap(angle - facing)
+}
+
+impl Player {
+    pub(super) fn attack_search(&mut self, combat: &Combat) {
+        self.attack.target = None;
+        let c = &self.actor;
+        let radius = 240.0 + c.radius;
+        let mut nearest = 0.0;
+        for target in &combat.targets {
+            if !matches!(target.category,1000..10000|1..4) {
+                continue;
+            }
+            if target.definition == 0x33 {
+                return;
+            }
+            let v = target.stage_position - c.position;
+            if v.y.abs() >= 300.0 || target.action_flags & 0x18020 != 0 {
+                continue;
+            }
+            let distance = v.x * v.x + v.z * v.z;
+            let reach = radius + target.radius;
+            if distance <= reach * reach && (self.attack.target.is_none() || nearest > distance) {
+                let angle = between(v.x, v.z, c.rotation.y);
+                if (-FRAC_PI_3..=FRAC_PI_3).contains(&angle) {
+                    self.attack.target = Some(target.id);
+                    self.attack.angle = angle;
+                    nearest = distance;
+                }
+            }
+        }
+    }
+
+    pub(super) fn retarget(&mut self, combat: &Combat) {
+        if self.actor.action_flags & 0x10 == 0 {
+            return;
+        }
+        let Some(hit) = combat
+            .target(self.actor.strike.hit_object)
+            .filter(|t| (1000..10000).contains(&t.category) && t.definition != 0x33)
+        else {
+            return;
+        };
+        let check = |t: &Opponent| {
+            let delta = t.position - self.actor.position;
+            let angle = between(delta.x, delta.z, self.actor.rotation.y);
+            (t.life >= 1.0 && angle.abs() <= 0.75 * PI).then_some((t.id, angle))
+        };
+        if let Some((id, angle)) = combat
+            .target(self.attack.target)
+            .and_then(check)
+            .or_else(|| check(hit))
+        {
+            self.attack.target = Some(id);
+            self.attack.angle = angle;
+        } else {
+            self.attack.target = None;
+        }
+    }
+
+    pub(super) fn aim_attack(&mut self) {
+        if self.attack.target.is_none() {
+            return;
+        }
+        let step = if self.attack.angle < 0.0 {
+            -0.20943952
+        } else {
+            0.20943952
+        };
+        self.attack.angle -= step;
+        if (step > 0.0 && self.attack.angle > 0.0) || (step < 0.0 && self.attack.angle < 0.0) {
+            self.turn(step);
+        }
+    }
+
+    pub(super) fn hit_cancel(&mut self, combat: &Combat) -> bool {
+        if self.attack.hit_step == 0 {
+            self.attack.hit_target = None;
+            self.attack.hit_step = 1;
+        }
+        if self.attack.hit_step == 1 {
+            if let Some(t) = combat
+                .target(self.actor.strike.hit_object)
+                .filter(|t| t.human())
+            {
+                self.attack.hit_target = Some(t.id);
+                self.attack.hit_step = 2;
+            }
+        } else if self.attack.hit_step == 2
+            && combat
+                .target(self.attack.hit_target)
+                .is_some_and(|t| t.action_flags & 0x400 != 0)
+        {
+            self.attack.hit_step = 3;
+        }
+        self.attack.hit_step == 3
+    }
+}
+
+impl Player {
+    pub(in crate::player) fn down_attack(&mut self, combat: &Combat, port: u8) -> bool {
+        if port != 0 || matches!(self.weapons.primary.kind, 19 | 25) {
+            return false;
+        }
+        let c = &self.actor;
+        let radius = 35.0 + c.radius;
+        for target in &combat.targets {
+            if !(1000..10000).contains(&target.category)
+                || target.action_flags & 0x10000 == 0
+                || target.life < 1.0
+                || target.flags & 0x4000 != 0
+            {
+                continue;
+            }
+            let v = target.position - c.position;
+            if !(-90.0..=50.0).contains(&v.y) {
+                continue;
+            }
+            let reach = radius + target.radius;
+            if v.x * v.x + v.z * v.z <= reach * reach {
+                if between(v.x, v.z, self.model.angles.y).abs() > FRAC_PI_3 {
+                    return false;
+                }
+                self.actor.change_action(0x37);
+                return true;
+            }
+        }
+        false
+    }
+}

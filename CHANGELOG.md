@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai has five savestate slots per campaign. F11 saves and F12
+  loads, then F3 resumes. Enable rewind history in F1 → Simulation
+  and press Ctrl+F12 to review play or export a clip. Imported clips
+  resume in practice mode. The original second-controller command
+  can also show the current score and time.
+
 - Boss Practice and Survival in Kurenai now retry in place, keeping
   the stage loaded and carrying pending records back to the selector.
 

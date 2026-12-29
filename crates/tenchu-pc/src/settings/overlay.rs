@@ -349,7 +349,7 @@ fn show_on_screen(
                             }
                             action_button(ui, "Save diagnostic report…", Edit::Diagnostics, runtime, &mut edits)
                                 .on_hover_text("Save settings, version, hardware, recent inputs/timings and gameplay state as readable JSON. No game assets or raw memory. Personal paths are redacted; review before sharing.");
-                            if runtime!=Runtime::Kurenai {action_button(ui, "Import rewind recording…", Edit::ImportRewind, runtime, &mut edits);}
+                            action_button(ui, "Import rewind recording…", Edit::ImportRewind, runtime, &mut edits);
                         });
                         if runtime == Runtime::Tenchu2 {
                             ui.weak("Presets are shared with Gaisen. Only available graphics apply here; disabled values are kept for Gaisen.");

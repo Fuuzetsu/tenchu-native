@@ -1,0 +1,136 @@
+//! Mission checkpoints retain the campaign in memory. A recording borrowed from
+//! another player can never replace the local campaign file.
+use super::*;
+use crate::rewind::{Recorder, Snapshot};
+use tenchu_assets::checkpoint::Capture;
+use tenchu_kurenai::checkpoint::{AudioSnapshot, WorldSnapshot};
+
+const SIGNATURE: &str = "kurenai-jp-1";
+
+#[derive(serde::Deserialize)]
+pub(in crate::window::kurenai) struct Checkpoint {
+    signature: String,
+    save: Save,
+    quick: bool,
+    coop: bool,
+    round_dirty: bool,
+    random: Random,
+    flags: u32,
+    request: Request,
+    loadout: Loadout,
+    pause: Pause,
+    result: Option<RoundResult>,
+    story_after_tutorial: bool,
+    pub(in crate::window::kurenai) pads: Pads,
+    #[serde(with = "crate::savestate::json")]
+    pub(in crate::window::kurenai) graphics: (crate::settings::Graphics, bool),
+    world: Box<WorldSnapshot>,
+    audio: Box<AudioSnapshot>,
+}
+
+impl Campaign {
+    pub(in crate::window::kurenai) fn checkpoint(
+        &self,
+        pads: &Pads,
+        settings: &crate::settings::Settings,
+        out: &mut Recorder,
+    ) -> Result<Snapshot> {
+        let Process::Game(run) = &self.process else {
+            return Err(
+                "Start a Kurenai mission or training session before saving a state.".into(),
+            );
+        };
+        out.begin();
+        out.value(SIGNATURE)?;
+        out.shared(&self.save)?;
+        out.value(&self.backup.is_some())?;
+        out.value(&self.coop)?;
+        out.value(&self.round_dirty)?;
+        out.value(&self.random)?;
+        out.value(&self.flags)?;
+        out.value(&run.request)?;
+        out.value(&run.loadout)?;
+        out.value(&run.pause)?;
+        out.value(&run.result)?;
+        out.value(&run.story_after_tutorial)?;
+        out.value(pads)?;
+        out.shared(
+            &serde_json::to_string(&(&settings.graphics, settings.retro))
+                .map_err(|e| e.to_string())?,
+        )?;
+        run.world.capture(out)?;
+        self.audio.capture(out)?;
+        out.finish()
+    }
+
+    pub(in crate::window::kurenai) fn restore(
+        &mut self,
+        state: Checkpoint,
+        imported: bool,
+        rewind: bool,
+    ) -> Result<()> {
+        let Checkpoint {
+            signature,
+            save,
+            quick,
+            coop,
+            round_dirty,
+            random,
+            flags,
+            request,
+            loadout,
+            pause,
+            result,
+            story_after_tutorial,
+            world,
+            audio,
+            ..
+        } = state;
+        if signature != SIGNATURE || request.hero != loadout.hero || request.layout > 2 {
+            return Err("Incompatible Kurenai state.".into());
+        }
+        if rewind
+            && let Process::Game(run) = &mut self.process
+            && run.request == request
+            && world.compatible(&run.world)
+        {
+            run.world.restore(*world)?;
+            self.audio.restore(&self.assets, *audio)?;
+            run.loadout = loadout;
+            run.pause = pause;
+            run.result = result;
+            run.story_after_tutorial = story_after_tutorial;
+        } else {
+            let mut loaded = self.load_world(request, &loadout, &save, coop)?;
+            loaded.restore(*world)?;
+            let mut sound = Audio::load(&self.assets)?;
+            sound.restore(&self.assets, *audio)?;
+            self.audio = sound;
+            self.process = Process::Game(Box::new(Run {
+                request,
+                loadout,
+                world: loaded,
+                pause,
+                result,
+                story_after_tutorial,
+            }));
+        }
+        if quick || imported {
+            self.backup
+                .get_or_insert_with(|| Box::new(self.save.clone()));
+        } else {
+            self.backup = None;
+        }
+        self.save = save;
+        self.coop = coop;
+        self.round_dirty = round_dirty;
+        self.random = random;
+        self.flags = flags;
+        self.events.clear();
+        self.disconnected = false;
+        self.art = None;
+        self.movie = None;
+        self.playhouse = None;
+        Ok(())
+    }
+}

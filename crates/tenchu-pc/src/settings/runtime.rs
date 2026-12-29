@@ -28,6 +28,15 @@ impl Runtime {
         if self == Self::Kurenai {
             return match item {
                 Item::Step => "Advance one 60 Hz update, then remain paused.",
+                Item::Rewind => {
+                    "Ctrl+F12 plays backward at 60 updates per second. F3 resumes at the selected point and discards later frames."
+                }
+                Item::LoadState => {
+                    "Restore the current Kurenai campaign's selected slot and pause. F3 resumes play."
+                }
+                Item::SaveState => {
+                    "Save this mission, including both players, audio and effects. The campaign progress file stays unchanged."
+                }
                 Item::MenuButtons => {
                     "Choose confirm and back in Tenchu Native tools. The Japanese game itself uses Circle to confirm."
                 }
@@ -678,7 +687,8 @@ impl Runtime {
                 | Screenshot | PhotoMode | FreeCamera | FlightSpeed | Fov | FocusPlayer
                 | FocusActor | Actor | Overhead | SaveCamera | RestoreCamera | Preset | Retro
                 | HideCinematicBars | Fog | FogDistance | Textures | Exposure | Shading
-                | Shadows => None,
+                | Shadows | StateSlot | SaveState | LoadState | RewindHistory | RewindSpeed
+                | Rewind => None,
                 _ => Some("This setting is unavailable in Kurenai."),
             };
         }
@@ -1127,6 +1137,13 @@ impl Runtime {
             && !matches!(
                 edit,
                 Edit::Preset(_)
+                    | Edit::SeekRewind(_)
+                    | Edit::ResumeRewind
+                    | Edit::SelectRewind(_)
+                    | Edit::PlayRewindForward
+                    | Edit::RecordedVisuals(_)
+                    | Edit::ExportRewind
+                    | Edit::ImportRewind
                     | Edit::PresetLibrary
                     | Edit::Controls
                     | Edit::Campaign(_)

@@ -27,6 +27,10 @@ use tenchu_kurenai::{
     world::{Playhouse, World},
 };
 
+#[path = "checkpoint.rs"]
+mod checkpoint;
+pub(super) use checkpoint::Checkpoint;
+
 pub(super) type Disc = Assets<DiscSource>;
 
 struct Run {
@@ -65,6 +69,7 @@ pub(super) struct Campaign {
     playhouse: Option<Box<Playhouse>>,
     pub disconnected: bool,
     round_dirty: bool,
+    pub generation: u64,
     art: Option<Art>,
     tables: Tables,
     inputs: InputTables,
@@ -101,6 +106,7 @@ impl Campaign {
             playhouse: None,
             disconnected: false,
             round_dirty: false,
+            generation: 0,
             random: Random::default(),
             flags: 0,
             events: Vec::new(),
@@ -139,11 +145,38 @@ impl Campaign {
         Ok(())
     }
 
-    fn start(&mut self, request: Request, loadout: Loadout) -> Result<()> {
+    fn load_world(
+        &self,
+        request: Request,
+        loadout: &Loadout,
+        save: &Save,
+        coop: bool,
+    ) -> Result<World> {
         let mut m = Mission::new(request.episode.into(), request.difficulty);
         m.mode = request.mode;
         m.random = self.random;
-        let mut world = loadout.load_world(&self.assets, request.layout, m, &self.save)?;
+        let mut world = loadout.load_world(&self.assets, request.layout, m, save)?;
+        if coop
+            && matches!(
+                request.mode,
+                tenchu_kurenai::mission::GameMode::Story
+                    | tenchu_kurenai::mission::GameMode::AllMissions
+            )
+        {
+            let id = usize::from(request.hero == Hero::Ayame);
+            let saved = &save.game.characters[id];
+            world.enable_coop(&self.assets, save.game.costumes()[id])?;
+            let partner = world.partner.as_deref_mut().unwrap();
+            partner.player.actor.abilities = tenchu_kurenai::player::unlocked_abilities(
+                partner.data.definition.hero,
+                saved.unlocks,
+            );
+        }
+        Ok(world)
+    }
+
+    fn start(&mut self, request: Request, loadout: Loadout) -> Result<()> {
+        let mut world = self.load_world(request, &loadout, &self.save, self.coop)?;
         let mut story_after_tutorial = false;
         if let Some(tutorial) = &mut world.tutorial {
             tutorial.configure(&self.save.game);
@@ -152,23 +185,8 @@ impl Campaign {
                 _ => self.process.page() == Some(Page::Missions),
             };
         }
-        if self.coop
-            && matches!(
-                request.mode,
-                tenchu_kurenai::mission::GameMode::Story
-                    | tenchu_kurenai::mission::GameMode::AllMissions
-            )
-        {
-            let id = usize::from(request.hero == Hero::Ayame);
-            let saved = &self.save.game.characters[id];
-            world.enable_coop(&self.assets, self.save.game.costumes()[id])?;
-            let partner = world.partner.as_deref_mut().unwrap();
-            partner.player.actor.abilities = tenchu_kurenai::player::unlocked_abilities(
-                partner.data.definition.hero,
-                saved.unlocks,
-            );
-        }
         self.audio.begin_world(&self.assets, &world)?;
+        self.generation = self.generation.wrapping_add(1);
         self.process = Process::Game(Box::new(Run {
             request,
             loadout,
@@ -327,7 +345,7 @@ impl Campaign {
         }
     }
 
-    pub fn read(&self, pads: &mut Pads, samples: [Option<tenchu_kurenai::input::Pad>; 2]) {
+    pub fn read(&mut self, pads: &mut Pads, samples: [Option<tenchu_kurenai::input::Pad>; 2]) {
         let context = match &self.process {
             Process::Game(run) => {
                 let m = &run.world.mission;
@@ -337,6 +355,8 @@ impl Campaign {
                     || run.world.streaming.load_pause
                 {
                     None
+                } else if !run.world.gameplay() {
+                    Some(Context::Other)
                 } else if g.paused {
                     Some(Context::Paused)
                 } else {
@@ -351,6 +371,9 @@ impl Campaign {
             }),
         };
         pads.read(samples, context, &self.inputs);
+        if let Process::Game(run) = &mut self.process {
+            run.world.read_score_display(pads.show_score);
+        }
     }
 
     fn action(&mut self, action: Action, held: u16) -> Result<()> {
@@ -413,6 +436,7 @@ impl Campaign {
             return Err("No active Kurenai round".into());
         };
         run.world.restart_round(from_pause)?;
+        self.generation = self.generation.wrapping_add(1);
         run.world.mission.game.paused = false;
         run.pause = Pause::default();
         run.result = None;

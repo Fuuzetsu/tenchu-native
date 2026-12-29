@@ -71,7 +71,7 @@ impl Session {
         self.reset_input();
     }
 
-    fn close(&mut self) {
+    pub(super) fn close(&mut self) {
         self.panel.open = false;
         self.panel.campaigns.open = false;
         self.presets.open = false;
@@ -147,8 +147,9 @@ impl Session {
             (Key::F8, true) => self.edit(Edit::Change(Item::Retro, 1)),
             (Key::F9, true) => self.capture = true,
             (Key::F10, true) => self.edit(Edit::Change(Item::PhotoMode, 1)),
-            (Key::F11, true) => self.edit(Edit::Change(Item::Fullscreen, 1)),
-            (Key::F12, true) => self.capture = true,
+            (Key::F11, true) => self.edit(Edit::Change(Item::SaveState, 1)),
+            (Key::F12, true) if self.control => self.edit(Edit::Change(Item::Rewind, 1)),
+            (Key::F12, true) => self.edit(Edit::Change(Item::LoadState, 1)),
             _ => {
                 self.controls.key(key, pressed);
             }
@@ -181,6 +182,8 @@ impl Session {
                 };
                 match result {
                     Ok(()) => {
+                        self.clear_history();
+                        self.pads = Default::default();
                         if row < 5 {
                             self.controls.reserve_keyboard(players == Players::Keyboard);
                         }
@@ -429,6 +432,8 @@ impl Session {
             }
             Edit::Campaign(id) => {
                 self.campaign.switch(&mut self.panel.campaigns, id)?;
+                self.clear_history();
+                self.pads = Default::default();
                 self.paused = false;
                 self.debug.return_camera();
                 self.debug.photo_mode = false;
@@ -444,6 +449,22 @@ impl Session {
                 });
                 return self.apply_edit(Edit::Preset(list[index].0));
             }
+            Edit::Change(StateSlot, delta) => {
+                self.debug.state_slot =
+                    (i32::from(self.debug.state_slot) + delta).rem_euclid(5) as u8;
+            }
+            Edit::Reset(StateSlot) => self.debug.state_slot = 0,
+            Edit::Change(item @ (SaveState | LoadState), _) => {
+                self.state_slot(item == SaveState)?
+            }
+            Edit::Change(Rewind, _)
+            | Edit::ResumeRewind
+            | Edit::PlayRewindForward
+            | Edit::SeekRewind(_)
+            | Edit::SelectRewind(_)
+            | Edit::RecordedVisuals(_)
+            | Edit::ImportRewind
+            | Edit::ExportRewind => self.rewind_action(edit)?,
             Edit::Change(Pause, _) => {
                 self.paused = !self.paused;
                 self.close();

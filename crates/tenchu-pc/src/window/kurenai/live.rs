@@ -1,4 +1,6 @@
 //! Native window and 60 Hz pad sampling for Kurenai.
+#[path = "history.rs"]
+mod history;
 #[path = "panel.rs"]
 mod panel;
 #[path = "tools.rs"]
@@ -33,6 +35,8 @@ use winit::{
 
 struct Session {
     campaign: Campaign,
+    rewind: crate::window::rewind::native::Rewind<Session>,
+    control: bool,
     audio: Option<Pcm>,
     controls: Controls,
     pads: Pads,
@@ -87,6 +91,8 @@ impl Session {
     ) -> Self {
         Self {
             campaign,
+            rewind: Default::default(),
+            control: false,
             audio,
             controls: Controls::kurenai(players == Players::Keyboard),
             pads: Default::default(),
@@ -112,7 +118,6 @@ impl Session {
     fn reset_input(&mut self) {
         self.debug.looking = false;
         self.controls.clear();
-        self.pads = Pads::default();
         self.clock.discard_host_backlog();
         self.last = Instant::now();
     }
@@ -199,7 +204,8 @@ impl Session {
         if blocked || self.paused || self.debug.photo_mode {
             self.controls.xbox_feedback([[0; 2]; 4], [0.; 4]);
         }
-        if (blocked || self.debug.photo_mode) && !step {
+        if self.preview(elapsed, step) || (blocked || self.debug.photo_mode || self.paused) && !step
+        {
             self.clock.discard_host_backlog();
             return Ok(());
         }
@@ -242,15 +248,17 @@ impl Session {
             if self.pads.ports[0].digital.pressed != 0 {
                 self.notice = None;
             }
-            if self.paused && !step {
-                continue;
-            }
             // TIMER0_MODE=0x83. The source resets COUNT at frame entry.
             // Host elapsed HSync periods cannot reproduce the EE cycle trace.
             let start = Instant::now();
+            let previous = self.campaign.generation;
             let samples = self.campaign.tick(&mut self.pads.ports, &mut || {
                 (start.elapsed().as_nanos() * 15734 / 1_000_000_000) as u16
             })?;
+            if previous != self.campaign.generation {
+                self.clear_history();
+            }
+            self.record_state();
             let mut motors = [[0; 2]; 4];
             for (dst, port) in motors.iter_mut().zip(&self.pads.ports) {
                 let [small, large] = port.vibration.motors;
@@ -485,7 +493,14 @@ impl ApplicationHandler for Application {
             }
             WindowEvent::Focused(focus) => {
                 session.focused = focus;
+                if !focus {
+                    session.control = false;
+                }
                 session.reset_input();
+                Ok(())
+            }
+            WindowEvent::ModifiersChanged(modifiers) => {
+                session.control = modifiers.state().control_key();
                 Ok(())
             }
             WindowEvent::KeyboardInput { event, .. } if !event.repeat => {

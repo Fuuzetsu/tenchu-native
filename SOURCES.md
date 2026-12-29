@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai desktop state slots and timeline (2026-12-29)
+
+The PC host wraps each portable world and audio checkpoint in a campaign
+record, including both PS2 pad histories, the current save, loadout, pause
+state, timed result and visual settings. Uses the existing Tenchu Native
+savestate envelope and history recorder. The desktop timeline, file
+dialogs and restore/branch controls are shared with Return from Darkness.
+The history retains up to 60 updates per second for the Japanese Kurenai
+executable. Import always enters an isolated practice session. Timer 0
+samples on future live ticks remain host measurements.
+
 ## Kurenai active world and mixer snapshots (2026-12-29)
 
 The native checkpoint format uses tenchu-assets::checkpoint::Capture

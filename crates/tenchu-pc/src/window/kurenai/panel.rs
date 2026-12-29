@@ -37,8 +37,10 @@ impl Panel {
         self.context.run(input, |ctx| {
             if session.launcher.is_some() {
                 session.launcher_ui(ctx);
-            } else if session.panel.open {
-                session.navigation(ctx);
+            } else if session.panel.open || session.rewind.preview {
+                if session.panel.open {
+                    session.navigation(ctx);
+                }
                 let edits = settings::overlay::show(
                     ctx,
                     &mut session.panel,
@@ -60,9 +62,6 @@ impl Panel {
                     session.edit(settings::overlay::Edit::Preset(choice));
                 }
                 session.controls.show_bindings(ctx);
-                if !session.panel.open {
-                    session.reset_input();
-                }
             } else if !session.debug.photo_mode {
                 if session.settings.show_fps {
                     egui::Area::new("kurenai-fps".into())

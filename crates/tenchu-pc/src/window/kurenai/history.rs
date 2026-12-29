@@ -1,0 +1,268 @@
+use super::{Duration, Result, Session};
+use crate::{
+    debug::Debug,
+    rewind::{Recorder, Snapshot, recording::Input},
+    savestate,
+    settings::{Settings, menu::Item, overlay::Edit},
+    storage,
+    window::{kurenai::campaign::Checkpoint, rewind::native},
+};
+use std::path::Path;
+
+impl native::Target for Session {
+    const EXECUTABLE: &'static str = tenchu_assets::kurenai::EXECUTABLE;
+    const NAME: &'static str = "Kurenai";
+
+    fn settings(&mut self) -> &mut Settings {
+        &mut self.settings
+    }
+    fn debug(&mut self) -> &mut Debug {
+        &mut self.debug
+    }
+    fn restore_frame(&mut self, snapshot: &Snapshot, recorded: bool, imported: bool) -> Result<()> {
+        self.restore_checkpoint(snapshot.decode()?, Some(recorded), imported)
+    }
+    fn report(&self) -> Result<Vec<u8>> {
+        self.report()
+    }
+    fn resume(&mut self) {
+        self.paused = false;
+        self.close();
+    }
+    fn notice(&mut self, text: String) {
+        self.notify(text)
+    }
+    fn reset_input(&mut self) {
+        self.reset_input()
+    }
+}
+
+impl Session {
+    fn notify(&mut self, text: String) {
+        if self.panel.open {
+            self.panel.notice = text;
+        } else {
+            self.notice = Some(text);
+        }
+    }
+
+    fn restore_checkpoint(
+        &mut self,
+        mut checkpoint: Checkpoint,
+        recorded: Option<bool>,
+        imported: bool,
+    ) -> Result<()> {
+        let pads = std::mem::take(&mut checkpoint.pads);
+        let visuals = recorded
+            .filter(|&v| v)
+            .map(|_| std::mem::take(&mut checkpoint.graphics));
+        self.campaign
+            .restore(checkpoint, imported, recorded.is_some())?;
+        if let Some((graphics, retro)) = visuals {
+            self.settings.graphics = graphics;
+            self.settings.retro = retro;
+        }
+        self.pads = pads;
+        self.paused = true;
+        self.debug.frame_step = false;
+        self.debug.photo_mode = false;
+        self.debug.return_camera();
+        self.reset_input();
+        Ok(())
+    }
+
+    fn state_file(&mut self, path: &Path, save: bool) -> Result<()> {
+        if save {
+            let snapshot =
+                self.campaign
+                    .checkpoint(&self.pads, &self.settings, &mut Recorder::default())?;
+            storage::atomic_write(path, &savestate::encode_payload(&snapshot.bytes()?)?)?;
+        } else {
+            let state = savestate::decode(&savestate::read(path)?)?;
+            self.restore_checkpoint(state, None, false)?;
+            self.clear_history();
+        }
+        Ok(())
+    }
+
+    pub(super) fn state_slot(&mut self, save: bool) -> Result<()> {
+        let slot = self.debug.state_slot + 1;
+        let path = crate::campaign_saves::state_directory(crate::campaign_saves::Game::Kurenai)?
+            .join(format!("kurenai-jp-slot-{slot}.tstate"));
+        self.state_file(&path, save)?;
+        self.reset_input();
+        self.notify(if save {
+            format!("Saved state {slot}")
+        } else {
+            format!("Loaded state {slot} · F3 to resume")
+        });
+        Ok(())
+    }
+
+    pub(super) fn clear_history(&mut self) {
+        self.rewind = Default::default();
+        self.rewind.sync(&mut self.debug);
+    }
+
+    pub(super) fn record_state(&mut self) {
+        let seconds = self.settings.rewind_seconds;
+        if seconds == 0 || self.campaign.world().is_none() {
+            if !self.rewind.history.entries.is_empty() {
+                self.clear_history();
+            }
+            return;
+        }
+        let r = &mut self.rewind;
+        let frame = self
+            .campaign
+            .checkpoint(&self.pads, &self.settings, &mut r.history.recorder);
+        r.tick += 1;
+        let input = Input::view(&self.debug);
+        if let Err(e) = frame.and_then(|s| r.history.push(r.tick, seconds, s, Some(input))) {
+            self.clear_history();
+            self.settings.rewind_seconds = 0;
+            self.notify(format!("Rewind disabled. {e}"));
+        } else {
+            r.sync(&mut self.debug);
+        }
+    }
+
+    pub(super) fn rewind_action(&mut self, edit: Edit) -> Result<()> {
+        let mut rewind = std::mem::take(&mut self.rewind);
+        let close = matches!(
+            edit,
+            Edit::Change(Item::Rewind, _) | Edit::PlayRewindForward | Edit::ImportRewind
+        );
+        let result = rewind.action(self, edit);
+        if result.is_err() {
+            rewind.stop();
+        } else if close && rewind.preview {
+            self.close();
+        }
+        rewind.sync(&mut self.debug);
+        self.rewind = rewind;
+        self.reset_input();
+        result
+    }
+
+    pub(super) fn preview(&mut self, elapsed: Duration, step: bool) -> bool {
+        if !self.rewind.preview {
+            return false;
+        }
+        if !self.paused || step {
+            if let Err(e) = self.rewind.branch() {
+                self.notify(e);
+                self.paused = true;
+                return true;
+            }
+            self.rewind.sync(&mut self.debug);
+            return false;
+        }
+        if self.rewind.playing
+            && !self.menu_active()
+            && (self.focused || !self.settings.pause_on_defocus)
+        {
+            let mut r = std::mem::take(&mut self.rewind);
+            if let Err(e) = r.advance(self, elapsed) {
+                r.stop();
+                self.notify(e);
+            }
+            r.sync(&mut self.debug);
+            self.rewind = r;
+        }
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{Campaign, Disc, Players, Storage, Store};
+    use super::*;
+    use tenchu_assets::kurenai::EXECUTABLE;
+    use tenchu_kurenai::input::{L1, Pad};
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_state_and_rewind() -> Result<()> {
+        let root = std::env::temp_dir().join(format!("tenchu-krn-history-{}", std::process::id()));
+        std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let disc = Disc::open(crate::source::open_disc(path.as_ref())?)?;
+        let file = root.join(tenchu_kurenai::save::CARD_FILE);
+        let c = Campaign::open(disc, Storage::at(file.clone()), Some((3, 0)), true)?;
+        let mut s = Session::with_campaign(
+            c,
+            Settings::default(),
+            Store {
+                path: root.join("settings.json"),
+            },
+            Players::Keyboard,
+            None,
+            crate::settings::library::Manager::new(root.join("presets.json")),
+        );
+        let state = root.join("roundtrip.tstate");
+        let bytes = |s: &Session| {
+            s.campaign
+                .checkpoint(&s.pads, &s.settings, &mut Recorder::default())?
+                .bytes()
+        };
+        let tick = |s: &mut Session| {
+            s.campaign.read(
+                &mut s.pads,
+                [
+                    Some(Pad::default()),
+                    Some(Pad {
+                        buttons: L1,
+                        ..Default::default()
+                    }),
+                ],
+            );
+            s.campaign.tick(&mut s.pads.ports, &mut || 7)
+        };
+        s.settings.rewind_seconds = 2;
+        s.settings.rewind_speed = 100;
+        for _ in 0..90 {
+            tick(&mut s)?;
+        }
+        s.state_file(&state, true)?;
+        let start = bytes(&s)?;
+        let pcm = tick(&mut s)?;
+        let next = bytes(&s)?;
+        s.campaign.main_menu()?;
+        s.state_file(&state, false)?;
+        assert!(s.paused && s.campaign.world().unwrap().partner.is_some());
+        assert!(bytes(&s)? == start);
+        assert!(tick(&mut s)? == pcm);
+        assert_eq!(s.pads.ports[1].digital.pressed & L1, 0);
+        assert!(bytes(&s)? == next);
+
+        for _ in 0..65 {
+            tick(&mut s)?;
+            s.record_state();
+        }
+        let duration = s.debug.rewind.ok_or("Missing Kurenai timeline")?;
+        assert_eq!((duration.rate, duration.start, duration.end), (60, 1, 65));
+        let selection = [30, 35];
+        let recording = s.rewind.history.export_for(
+            selection,
+            String::from_utf8(s.report()?).unwrap(),
+            EXECUTABLE,
+        )?;
+        s.rewind_action(Edit::SeekRewind(30))?;
+        let selected = bytes(&s)?;
+        s.rewind_action(Edit::PlayRewindForward)?;
+        assert!(s.preview(Duration::from_millis(100), false));
+        assert_eq!(s.rewind.tick, 36);
+        s.rewind_action(Edit::ResumeRewind)?;
+        assert_eq!(s.debug.rewind.unwrap().end, 36);
+        s.campaign.main_menu()?;
+        s.clear_history();
+        let mut incoming = native::Rewind::default();
+        incoming.load(&mut s, &recording)?;
+        assert!(s.paused && incoming.preview);
+        assert!(bytes(&s)? == selected);
+        assert_eq!(s.campaign.diagnostic()["quick"], true);
+        assert!(!file.exists());
+        std::fs::remove_dir_all(root).map_err(|e| e.to_string())
+    }
+}

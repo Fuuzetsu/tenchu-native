@@ -68,11 +68,17 @@ Ayame can let go to drop or press Square to kick.
 
 ## Local co-op
 
-Select two players in F6 or append one of these options when starting the game.
+For a campaign with saves, open **F6** or **Quick**, set **Players**, then
+choose **Go to title with selected players**. Start Story or All Missions
+from the game menu. This choice lasts for the session. **Launch practice
+mission** starts the selected episode without writing progress. **Retry
+current mission** keeps the current players.
+
+You can also set the players at startup.
 
 | Option | Player one | Player two |
 | --- | --- | --- |
-| `--coop` | Keyboard | First controller |
+| `--coop` | Keyboard or touch | First controller |
 | `--two-pads` | First controller | Second controller |
 
 Rin and Ayame play the same mission with separate cameras and HUDs.

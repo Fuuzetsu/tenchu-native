@@ -234,7 +234,8 @@ impl Session {
                     Ok(()) => {
                         self.clear_history();
                         self.pads = Default::default();
-                        if row < 5 {
+                        if row != 5 {
+                            self.campaign.coop = players != Players::Solo;
                             self.controls.reserve_keyboard(players == Players::Keyboard);
                         }
                         self.cancel_pick();
@@ -277,7 +278,8 @@ impl Session {
             .resizable(false)
             .show(ctx, |ui| {
                 ui.set_min_width(360.);
-                ui.label("Quick launches leave campaign progress unchanged.");
+                ui.label("Launch a practice mission or choose players for Story.");
+                ui.weak("Practice leaves campaign progress unchanged.");
                 ui.separator();
                 egui::Grid::new("launch-fields")
                     .min_row_height(33.)
@@ -302,7 +304,7 @@ impl Session {
                                 "Players",
                                 match launcher.players {
                                     Players::Solo => "Single player",
-                                    Players::Keyboard => "Keyboard + pad",
+                                    Players::Keyboard => "Keys / touch + pad",
                                     Players::Controllers => "Two controllers",
                                 }
                                 .to_string(),
@@ -331,9 +333,9 @@ impl Session {
                     });
                 ui.separator();
                 for (i, name) in [
-                    (4, "Launch mission"),
+                    (4, "Launch practice mission"),
                     (5, "Retry current mission"),
-                    (6, "Return to title"),
+                    (6, "Go to title with selected players"),
                 ] {
                     if ui
                         .add_enabled(
@@ -881,6 +883,33 @@ mod tests {
         let r = s.campaign.quick_request();
         assert_eq!((r.episode, r.layout), (4, 1));
         assert!(!s.paused && !s.menu_active());
+        // Switching to Story with two players restores the offline save
+        // without starting the selected practice episode.
+        s.key(Key::F6, true);
+        for _ in 0..3 {
+            s.navigate(Action::Down);
+        }
+        s.navigate(Action::Right);
+        for _ in 0..3 {
+            s.navigate(Action::Down);
+        }
+        s.navigate(Action::Confirm);
+        assert!(s.campaign.at_title() && s.campaign.coop);
+        assert!(s.controls.keyboard_first() && s.campaign.world().is_none());
+        s.key(Key::F6, true);
+        assert!(matches!(
+            s.launcher.as_ref().unwrap().players,
+            Players::Keyboard
+        ));
+        s.navigate(Action::Confirm);
+        assert!(s.campaign.world().unwrap().partner.is_some());
+        s.key(Key::F6, true);
+        for _ in 0..3 {
+            s.navigate(Action::Down);
+        }
+        s.navigate(Action::Left);
+        s.navigate(Action::Back);
+        assert!(s.campaign.coop && s.controls.keyboard_first());
         s.campaign.main_menu()?;
         assert!(!file.exists());
         std::fs::remove_dir_all(root).map_err(|e| e.to_string())

@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Choose local Kurenai Story co-op from F6 or the Quick button on
+  touchscreen devices. The campaign uses the usual save slot.
+
 - Kurenai supports remapping both sticks, including keyboard control
   of the PS2 right stick. F1 now includes orbit camera sensitivity,
   inversion, deadzone and recentering.

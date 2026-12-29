@@ -34,6 +34,8 @@ pub(super) enum Mode {
     Darken,
     Mask,
     Masked,
+    TextureCopy,
+    TextureAdd,
     Shadow,
     ScreenEffect,
     Copy,
@@ -50,6 +52,7 @@ impl Mode {
         let (src_factor, dst_factor, operation) = match self {
             Self::Opaque
             | Self::RgbOpaque
+            | Self::TextureCopy
             | Self::Flat
             | Self::Mask
             | Self::Line
@@ -61,7 +64,7 @@ impl Mode {
                 return None;
             }
             Self::Masked => (F::DstAlpha, F::OneMinusDstAlpha, Op::Add),
-            Self::VolumeAdd => (F::One, F::One, Op::Add),
+            Self::VolumeAdd | Self::TextureAdd => (F::One, F::One, Op::Add),
             Self::VolumeSubtract => (F::One, F::One, Op::ReverseSubtract),
             Self::Add
             | Self::FrameAdd
@@ -114,6 +117,7 @@ pub(super) const SCREEN: Uniforms = {
 };
 
 pub(super) struct Frame<'a> {
+    pub materials: Option<&'a super::materials::Materials>,
     pub effect: ScreenEffect,
     pub target: &'a w::Texture,
     pub view: &'a Uniforms,
@@ -121,8 +125,8 @@ pub(super) struct Frame<'a> {
     pub clear: bool,
 }
 
-struct ImageTarget {
-    texture: w::Texture,
+pub(super) struct ImageTarget {
+    pub(super) texture: w::Texture,
     view: w::TextureView,
     image: w::BindGroup,
 }
@@ -182,7 +186,7 @@ pub(crate) struct Gpu {
     clamped: w::BindGroup,
     images: w::BindGroupLayout,
     textures: Vec<w::BindGroup>,
-    pipelines: [w::RenderPipeline; 37],
+    pipelines: [w::RenderPipeline; 39],
     targets: Option<Targets>,
 }
 
@@ -316,6 +320,8 @@ impl Gpu {
             Mode::Darken,
             Mode::Mask,
             Mode::Masked,
+            Mode::TextureCopy,
+            Mode::TextureAdd,
             Mode::Shadow,
             Mode::ScreenEffect,
             Mode::Copy,
@@ -334,6 +340,7 @@ impl Gpu {
                 Mode::FrameAlpha | Mode::FrameAdd | Mode::FrameBrighten | Mode::FrameSubtract
             );
             let volume = matches!(mode, Mode::VolumeAdd | Mode::VolumeSubtract);
+            let texture = matches!(mode, Mode::TextureCopy | Mode::TextureAdd);
             let full = mode as usize >= Mode::Shadow as usize;
             let vertex = if matches!(mode, Mode::FarDefocus | Mode::NearDefocus) {
                 "defocus_band"
@@ -343,6 +350,8 @@ impl Gpu {
                 "far_focus"
             } else if full {
                 "full_screen"
+            } else if texture {
+                "material_sprite"
             } else if overlay {
                 "screen"
             } else if projected {
@@ -351,6 +360,8 @@ impl Gpu {
                 "world"
             };
             let fragment = match mode {
+                Mode::TextureCopy => "material_copy",
+                Mode::TextureAdd => "material_add",
                 Mode::Shadow => "shadow",
                 Mode::ScreenEffect => "screen_effect",
                 Mode::Copy => "copy_frame",
@@ -365,7 +376,7 @@ impl Gpu {
             };
             let mask = if mode == Mode::Mask {
                 w::ColorWrites::ALPHA
-            } else if rgb {
+            } else if rgb || mode == Mode::TextureAdd {
                 w::ColorWrites::COLOR
             } else {
                 w::ColorWrites::ALL
@@ -396,6 +407,8 @@ impl Gpu {
                     targets: &[Some(w::ColorTargetState {
                         format: if volume {
                             w::TextureFormat::R8Unorm
+                        } else if texture {
+                            w::TextureFormat::Rgba8Unorm
                         } else {
                             format
                         },
@@ -413,7 +426,7 @@ impl Gpu {
                     cull_mode: (mode == Mode::Weapon).then_some(w::Face::Back),
                     ..Default::default()
                 },
-                depth_stencil: (mode != Mode::Reduce).then_some(w::DepthStencilState {
+                depth_stencil: (!texture && mode != Mode::Reduce).then_some(w::DepthStencilState {
                     format: w::TextureFormat::Depth32Float,
                     depth_write_enabled: !overlay
                         && !projected
@@ -563,6 +576,7 @@ impl Gpu {
     ) {
         self.layers(
             Frame {
+                materials: None,
                 effect: ScreenEffect::default(),
                 target,
                 view,
@@ -622,13 +636,31 @@ impl Gpu {
     }
 
     fn screen_target(&self, size: w::Extent3d) -> ImageTarget {
+        self.image_target(size, self.format)
+    }
+
+    pub(super) fn material_target(&mut self, [width, height]: [u32; 2]) -> (usize, ImageTarget) {
+        let image = self.image_target(
+            w::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            w::TextureFormat::Rgba8Unorm,
+        );
+        let id = self.textures.len();
+        self.textures.push(image.image.clone());
+        (id, image)
+    }
+
+    fn image_target(&self, size: w::Extent3d, format: w::TextureFormat) -> ImageTarget {
         let texture = self.device.create_texture(&w::TextureDescriptor {
             label: Some("Kurenai screen effects"),
             size,
             dimension: w::TextureDimension::D2,
             mip_level_count: 1,
             sample_count: 1,
-            format: self.format,
+            format,
             usage: w::TextureUsages::RENDER_ATTACHMENT
                 | w::TextureUsages::TEXTURE_BINDING
                 | w::TextureUsages::COPY_SRC
@@ -649,6 +681,27 @@ impl Gpu {
             view,
             image: bind,
         }
+    }
+
+    pub(super) fn color_pass<'a>(
+        &self,
+        encoder: &'a mut w::CommandEncoder,
+        image: &ImageTarget,
+    ) -> w::RenderPass<'a> {
+        let mut pass = encoder.begin_render_pass(&w::RenderPassDescriptor {
+            label: Some("Kurenai accumulation"),
+            color_attachments: &[Some(w::RenderPassColorAttachment {
+                view: &image.view,
+                resolve_target: None,
+                ops: w::Operations {
+                    load: w::LoadOp::Clear(w::Color::BLACK),
+                    store: w::StoreOp::Store,
+                },
+            })],
+            ..Default::default()
+        });
+        pass.set_bind_group(0, &self.global, &[]);
+        pass
     }
 
     fn pass<'a>(
@@ -834,6 +887,9 @@ impl Gpu {
         if let Some(timer) = self.profile.as_mut().and_then(|p| p.timer.as_mut()) {
             timer.begin(&self.device, &mut encoder);
         }
+        if let Some(materials) = frame.materials {
+            materials.encode(self, &mut encoder);
+        }
         let output = frame.target.create_view(&Default::default());
         let screen = targets.screen.as_ref().filter(|_| filtered);
         let color = screen.map_or(&output, |s| &s.view);
@@ -914,20 +970,8 @@ impl Gpu {
             {
                 let Some(plane) = plane else { continue };
                 let reduced = targets.reduced[plane.level].as_ref().unwrap();
-                let mut down = encoder.begin_render_pass(&w::RenderPassDescriptor {
-                    label: Some("Kurenai focus reduction"),
-                    color_attachments: &[Some(w::RenderPassColorAttachment {
-                        view: &reduced.view,
-                        resolve_target: None,
-                        ops: w::Operations {
-                            load: w::LoadOp::Clear(w::Color::BLACK),
-                            store: w::StoreOp::Store,
-                        },
-                    })],
-                    ..Default::default()
-                });
+                let mut down = self.color_pass(&mut encoder, reduced);
                 down.set_pipeline(&self.pipelines[Mode::Reduce as usize]);
-                down.set_bind_group(0, &self.global, &[]);
                 down.set_bind_group(1, image, &[]);
                 down.draw(0..3, 0..1);
                 drop(down);

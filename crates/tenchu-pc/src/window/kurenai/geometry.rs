@@ -82,12 +82,16 @@ impl Mesh {
         }
     }
 
-    pub fn scenery(gpu: &mut Gpu, scene: &mut Scenery) -> (Self, Vec<Range<usize>>) {
+    pub fn scenery(
+        gpu: &mut Gpu,
+        scene: &mut Scenery,
+    ) -> (Self, Vec<Range<usize>>, super::materials::Materials) {
         let base = gpu.upload(&scene.textures);
+        let materials = super::materials::Materials::new(gpu, scene, base);
         scene.textures = Vec::new();
         let mut mesh = Self::default();
         let mut ranges = Vec::new();
-        for chunk in &mut scene.chunks {
+        for (index, chunk) in scene.chunks.iter_mut().enumerate() {
             let start = mesh.batches.len();
             for batch in std::mem::take(&mut chunk.batches) {
                 mesh.scenery_batch(
@@ -98,12 +102,17 @@ impl Mesh {
                     !(8..=11).contains(&chunk.material),
                 );
             }
+            if let Some(target) = materials.texture(index) {
+                for batch in &mut mesh.batches[start..] {
+                    batch.image = target;
+                }
+            }
             ranges.push(start..mesh.batches.len());
         }
         mesh.upload(gpu);
         mesh.vertices = Vec::new();
         mesh.indices = Vec::new();
-        (mesh, ranges)
+        (mesh, ranges, materials)
     }
 
     pub fn scenery_batch(
@@ -368,9 +377,12 @@ impl Mesh {
     }
 
     pub fn quad(&mut self, page: Page, q: &Quad) {
+        self.quad_mode(page, q, Mode::screen(q.blend.register()));
+    }
+
+    pub fn quad_mode(&mut self, page: Page, q: &Quad, mode: Mode) {
         let first = self.vertices.len() as u32;
         let start = self.indices.len() as u32;
-        let mode = Mode::screen(q.blend.register());
         let fill =
             q.page == tenchu_assets::kurenai::ui::SOLID && q.xy[0][0] == 0. && q.xy[1][0] == 512.;
         for i in 0..4 {

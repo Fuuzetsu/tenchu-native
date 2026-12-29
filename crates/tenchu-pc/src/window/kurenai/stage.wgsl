@@ -66,6 +66,30 @@ struct Output {
     return c;
 }
 
+@vertex fn material_sprite(in: Vertex) -> Output {
+    return Output(vec4(in.position.xy, 1., 1.), in.uv, in.color, 0., 0.);
+}
+
+// _make_bgtexanim selects TEX1 nearest on a repeating power-of-two atlas.
+fn material_pixel(uv: vec2f) -> vec4f {
+    let size = vec2i(textureDimensions(image));
+    let point = vec2i(floor(uv * vec2f(size))) & (size - vec2i(1));
+    return textureLoad(image, point, 0);
+}
+
+@fragment fn material_copy(in: Output) -> @location(0) vec4f {
+    return material_pixel(in.uv) * in.color;
+}
+
+@fragment fn material_add(in: Output) -> @location(0) vec4f {
+    // PSMCT24 keeps the existing alpha. Both the source modulation and
+    // the GS addition use 0x80 as unity and drop fractional bits.
+    let bytes = vec4u(round(material_pixel(in.uv) * 255.));
+    let alpha = u32(f32((bytes.a + 1u) >> 1u) * in.color.a);
+    let rgb = (bytes.rgb * alpha) >> vec3u(7);
+    return vec4f(vec3f(rgb) / 255., 0.);
+}
+
 fn full_vertex(index: u32, depth: f32) -> Output {
     let points = array(vec2(-1.,-1.), vec2(3.,-1.), vec2(-1.,3.));
     let position = points[index];

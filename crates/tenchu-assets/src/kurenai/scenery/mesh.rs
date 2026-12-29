@@ -23,6 +23,8 @@ pub struct Chunk {
     pub alpha: u8,
     pub pattern: [u32; 2],
     pub speed: f32,
+    /// Non-banked page that the background animation renders into.
+    pub animated_texture: Option<usize>,
     pub batches: Vec<Batch>,
 }
 
@@ -182,6 +184,11 @@ impl Chunk {
             },
             pattern: model.pattern,
             speed: model.speed,
+            animated_texture: if (8..=15).contains(&model.material) {
+                batches.first().and_then(|b| b.texture)
+            } else {
+                None
+            },
             batches,
         }
     }

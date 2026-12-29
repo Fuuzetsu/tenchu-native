@@ -99,7 +99,7 @@ impl Animation {
     /// Destination and UV endpoints are texture pixels. Both scroll layers
     /// require a repeating sampler, with the second added at half opacity.
     pub fn quads(self, chunk: &Chunk, size: [u32; 2]) -> Vec<Quad> {
-        let Some(page) = chunk.batches.first().and_then(|batch| batch.texture) else {
+        let Some(page) = chunk.animated_texture else {
             return Vec::new();
         };
         let [w, h] = size.map(|n| n as i32);

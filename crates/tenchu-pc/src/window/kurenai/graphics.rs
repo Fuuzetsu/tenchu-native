@@ -15,6 +15,8 @@ mod lettering_tests;
 #[cfg(test)]
 #[path = "material_tests.rs"]
 mod material_tests;
+#[path = "materials.rs"]
+mod materials;
 #[path = "overlay.rs"]
 mod overlay;
 use actors::Actors;
@@ -121,6 +123,7 @@ struct Stage {
     heroes: (Hero, Option<Hero>),
     scene: Scenery,
     chunks: Vec<Range<usize>>,
+    materials: materials::Materials,
     stage: Mesh,
     actors: Actors,
     overlay: overlay::Overlay,
@@ -356,7 +359,7 @@ impl Graphics {
         {
             self.gpu.release_scene();
             let mut scene = assets.scenery(&world.stage)?;
-            let (stage, chunks) = Mesh::scenery(&mut self.gpu, &mut scene);
+            let (stage, chunks, materials) = Mesh::scenery(&mut self.gpu, &mut scene);
             let overlay = overlay::Overlay::new(
                 &mut self.gpu,
                 assets.scene_textures_for(world.stage.episode, heroes.0, heroes.1)?,
@@ -379,6 +382,7 @@ impl Graphics {
                 overlay,
                 scene,
                 chunks,
+                materials,
                 stage,
                 actors: Actors::default(),
             }));
@@ -418,9 +422,18 @@ impl Graphics {
         let camera = self.options.camera.filter(|_| index == 0);
         let view = self.options.projection(world, index);
         let draw_scene = !game.hidden && !self.options.collision_only;
-        let visible = stage
+        let visible: Vec<_> = stage
             .scene
-            .visible_mask(&world.streaming.resident, world.background_mask(player));
+            .visible_mask(&world.streaming.resident, world.background_mask(player))
+            .collect();
+        if draw_scene {
+            stage.materials.prepare(
+                &self.gpu,
+                &stage.scene,
+                &world.streaming.animations,
+                &visible,
+            );
+        }
         let fog = world.display.fog.current;
         let aspect = self.options.aspect(world);
         let [x, y, z, w] = aspect.clip(view.matrix);
@@ -597,6 +610,7 @@ impl Graphics {
         };
         self.gpu.layers(
             gpu::Frame {
+                materials: draw_scene.then_some(&stage.materials),
                 effect,
                 target,
                 view: &uniforms,
@@ -609,7 +623,7 @@ impl Graphics {
             },
             (draw_scene && self.options.shadows).then_some(&stage.actors.shadows),
             |gpu, pass| {
-                let mut visible = visible.peekable();
+                let mut visible = visible.into_iter().peekable();
                 if draw_scene {
                     self.frame.bind(pass);
                     gpu.batch(pass, &self.frame, 0..background);
@@ -743,6 +757,7 @@ mod tests {
         let mut draw = |effect| {
             gpu.layers(
                 gpu::Frame {
+                    materials: None,
                     target: &target,
                     view: &view,
                     rect: [0., 0., 512., 224.],
@@ -818,6 +833,7 @@ mod tests {
         {
             gpu.layers(
                 gpu::Frame {
+                    materials: None,
                     target: &target,
                     view: &gpu::SCREEN,
                     rect: [slot as f32 * 512., 0., 512., 224.],
@@ -852,6 +868,7 @@ mod tests {
             for slot in 0..2 {
                 gpu.layers(
                     gpu::Frame {
+                        materials: None,
                         target: &target,
                         view: &gpu::SCREEN,
                         rect: [slot as f32 * 512., 0., 512., 224.],

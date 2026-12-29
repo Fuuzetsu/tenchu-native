@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai SMP accumulation textures (2026-12-30)
+
+Uses the _make_bgtexanim packet endpoints ported from
+tenchu-kurenai-decomp 8ba3a03 src/model/background_texture_animation.c,
+the TEX1 selection there and the two FRAME formats selected in
+src/graphics/framebuffer_write.c. The second layer keeps the existing
+alpha in the 24-bit target and adds color using the GS fixed-point
+scale. Reversing waves begin with a black, full-alpha clear. The PC
+renderer uses one destination per animated material so a retained
+draw can reuse the game tick’s frame and phase.
+
 ## Kurenai Android session (2026-12-30)
 
 The Android launcher uses the same SLPS-25384 title art, pad and save

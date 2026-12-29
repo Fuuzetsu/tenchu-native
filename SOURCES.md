@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai stage wind (2026-12-29)
+
+The stage wind task uses tenchu-kurenai-decomp 8ba3a03
+src/stage/{wind_create,wind_data,wind_parameters,wind_task,wind_blast,
+wind_query,regional_wind,display}.c. The three SLPS-25384 wind tables at
+0x351230, 0x3513b0 and 0x351490 have 19, 11 and 7 identical rows.
+Selector 39 reads the following data. Its zero interval and negative
+horizontal limit can affect the initial gust before the stage 7 region
+callback. Map procedure slot 5 selects the two regional callbacks at
+0x17b940 and 0x231330. The eight blast slots share the existing item
+explosion events.
+
 ## Kurenai moving stage objects (2026-12-29)
 
 Kurenai's independent prop tasks use tenchu-kurenai-decomp 8ba3a03

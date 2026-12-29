@@ -17,6 +17,8 @@ pub struct Pose {
     pub body_bottom: f32,
     pub world_bounds: [Vec3; 2],
     pub rotation: Vec3,
+    pub facing: f32,
+    pub grab_delay: i16,
     pub translation: Vec3,
     pub bones: [glam::Mat4; BONES],
 }

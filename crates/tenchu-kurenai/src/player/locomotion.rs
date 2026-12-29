@@ -198,6 +198,9 @@ impl Player {
         }
         let held = self.input.buttons.held;
         let down = self.input.buttons.buffered;
+        if self.try_grab(data, stage, m, timer)? {
+            return Ok(());
+        }
         if held & CIRCLE != 0 && data.definition.actions[0] {
             self.actor.change_action(0);
             return Ok(());
@@ -267,6 +270,9 @@ impl Player {
     ) -> Result<()> {
         let held = self.input.buttons.held;
         let down = self.input.buttons.buffered;
+        if self.try_grab(data, stage, m, timer)? {
+            return Ok(());
+        }
         if held & CIRCLE != 0 && data.definition.actions[0] {
             self.actor.change_action(0);
         } else if held & R1 != 0 {

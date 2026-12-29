@@ -2081,3 +2081,6 @@ fn kurenai_disc_tail_routes() {
         assert!(m.game.special_end);
     }
 }
+
+#[path = "enemy_tests/paired.rs"]
+mod paired;

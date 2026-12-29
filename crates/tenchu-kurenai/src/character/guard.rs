@@ -80,10 +80,10 @@ impl Character {
         }
     }
 
-    pub(crate) fn ready_to_guard(&self) -> bool {
-        (self.action as u32) < 5
-            || matches!(self.motion, 0x49 | 0x4b | 0x4d | 0x4f)
-            || matches!(self.motion, 0x65..=0x68) && (9000..10000).contains(&self.category)
+    pub(crate) fn ready_to_guard(action: i32, motion: i32, category: i16) -> bool {
+        (action as u32) < 5
+            || matches!(motion, 0x49 | 0x4b | 0x4d | 0x4f)
+            || matches!(motion, 0x65..=0x68) && (9000..10000).contains(&category)
     }
 
     fn enemy_guard(
@@ -115,16 +115,7 @@ impl Character {
                 _ => (),
             }
         }
-        let Some(episode) = u8::try_from(mission.episode)
-            .ok()
-            .and_then(|id| tenchu_assets::kurenai::episode_index(id).ok())
-        else {
-            return false;
-        };
-        let Some(level) = rates.level.get(mission.difficulty as usize) else {
-            return false;
-        };
-        let Some(rate) = rates.episode.get(episode) else {
+        let Some([level, rate]) = mission.reaction_rates(rates) else {
             return false;
         };
         chance += level.guard * (self.guard.rate + rate.guard);
@@ -179,7 +170,7 @@ impl Character {
                 return 9;
             }
         }
-        if !self.ready_to_guard() {
+        if !Self::ready_to_guard(self.action, self.motion, self.category) {
             return 0;
         }
         let blocking = held & CIRCLE != 0;

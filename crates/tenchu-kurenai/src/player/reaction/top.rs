@@ -1,36 +1,6 @@
-use super::{ActorResponse, HitEvent, Mission, Player, Resources, Result};
+use super::{HitEvent, Mission, Player, Resources, Result};
 
 impl Player {
-    pub(in crate::player) fn hold_damage(
-        &mut self,
-        m: &mut Mission,
-        damage: f32,
-        timer: &mut impl FnMut() -> u16,
-    ) {
-        let c = &mut self.actor;
-        let Some(source) = m.combat.object_mut(c.damage.source) else {
-            return;
-        };
-        source.strike.flags = 1;
-        source.strike.damage = damage;
-        let source = *source;
-        m.actor_response(source.id, ActorResponse::HoldDamage(damage));
-        m.lose_life(c, c.armored_damage(&source), Some(&source), 0, timer);
-        if c.control_type == 0 {
-            m.hit_events.push(HitEvent::Rumble {
-                port: 0,
-                small: 1,
-                large: 100,
-                frames: 30,
-            });
-        } else {
-            m.hit_events.push(HitEvent::LifeGauge {
-                actor: c.id,
-                reset: false,
-            });
-        }
-    }
-
     pub(in crate::player) fn top_hold(
         &mut self,
         data: &Resources,
@@ -79,7 +49,7 @@ impl Player {
                         m.hit_events.push(HitEvent::Xray(0));
                     }
                     self.actor.damage.source = self.actor.damage.owner;
-                    self.hold_damage(m, 1000., timer);
+                    self.actor.hold_damage(m, 1000., timer);
                     self.change_motion(data, 0x15, 0)?;
                     self.actor.change_action(0x21);
                 }

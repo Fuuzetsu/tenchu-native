@@ -73,6 +73,9 @@ impl Player {
         }
         if self.model.index >= 23 {
             self.actor.action_flags2 &= !8;
+            if self.try_grab(data, stage, m, timer)? {
+                return Ok(());
+            }
             if held & R1 != 0 {
                 return self.crouch(data);
             }

@@ -29,6 +29,13 @@ pub enum ItemResponse {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ActorResponse {
+    GrabLock(bool),
+    Grapple {
+        source: usize,
+        target: usize,
+        other: u16,
+        special: bool,
+    },
     Carry {
         source: usize,
         definition: u16,
@@ -283,6 +290,39 @@ impl Mission {
     ) {
         use ActorResponse::*;
         match response {
+            GrabLock(fixed) => {
+                if fixed {
+                    c.flags |= 0x800000;
+                } else {
+                    c.flags &= !0x800000;
+                }
+            }
+            Grapple {
+                source,
+                target,
+                other,
+                special,
+            } => {
+                let attacker = c.id == source;
+                c.think(6);
+                c.flags = (c.flags | 0x40) & !0x400;
+                model.bone10 = Default::default();
+                c.action_flags = 0x2000;
+                c.damage.source = Some(source);
+                c.damage.target = Some(target);
+                c.offset_release = i8::from(attacker);
+                if special || !attacker {
+                    c.damage.owner = Some(source);
+                }
+                if special == attacker {
+                    c.set_action(if special { 0x44 } else { 0x43 });
+                    c.damage.target_motions = Some(other);
+                    c.action_flags2 |= 0x800020;
+                } else {
+                    c.change_action(if special { 0x45 } else { 0x42 });
+                    c.action_flags2 &= !0x20;
+                }
+            }
             Carry { source, definition } => {
                 c.set_action(0x41);
                 c.damage.source = Some(source);
@@ -452,6 +492,38 @@ impl Mission {
         c.poison_duration = 0;
         if c.control_type == 0 {
             self.player_life.status &= !0x20;
+        }
+    }
+}
+
+impl Character {
+    pub(crate) fn hold_damage(
+        &mut self,
+        m: &mut Mission,
+        damage: f32,
+        timer: &mut impl FnMut() -> u16,
+    ) {
+        let c = self;
+        let Some(source) = m.combat.object_mut(c.damage.source) else {
+            return;
+        };
+        source.strike.flags = 1;
+        source.strike.damage = damage;
+        let source = *source;
+        m.actor_response(source.id, ActorResponse::HoldDamage(damage));
+        m.lose_life(c, c.armored_damage(&source), Some(&source), 0, timer);
+        if c.control_type == 0 {
+            m.hit_events.push(HitEvent::Rumble {
+                port: 0,
+                small: 1,
+                large: 100,
+                frames: 30,
+            });
+        } else {
+            m.hit_events.push(HitEvent::LifeGauge {
+                actor: c.id,
+                reset: false,
+            });
         }
     }
 }

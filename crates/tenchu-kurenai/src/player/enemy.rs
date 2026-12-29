@@ -249,9 +249,9 @@ impl Enemy {
             _ => a.reaction_action(data, stage, control, m, timer)?,
         }
         let a = &mut self.unit;
+        a.sequence(data, stage, m, timer)?;
         m.respond_to(player, action_events);
         roster.apply_responses(data, m, action_events)?;
-        a.sequence(data, stage, m, timer)?;
         a.advance_motion(data)?;
         a.set_world_position(data);
         a.actor.flags &= 0xfcffefef;

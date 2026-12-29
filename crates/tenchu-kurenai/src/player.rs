@@ -840,6 +840,8 @@ impl Player {
                 body_bottom: data.character(&self.actor).bottom,
                 world_bounds: self.model.world_bounds,
                 rotation: self.actor.rotation,
+                facing: self.model.angles.y,
+                grab_delay: self.offset_prohibition,
                 translation: self.model.translation,
                 bones: std::array::from_fn(|i| self.model.bone(i)),
             },

@@ -122,6 +122,9 @@ impl Player {
                     });
                     self.events.push(command.event);
                 }
+                Event::EndOffset => c.end_pair(mission, false),
+                Event::OffsetRelease(mode) => c.offset_release = mode,
+                Event::OffsetDamage(amount) => c.hold_damage(mission, amount as f32, timer),
                 Event::Nop => (),
                 other => self.events.push(other),
             }

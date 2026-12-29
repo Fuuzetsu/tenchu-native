@@ -79,6 +79,18 @@ impl Mission {
         c.enter_hit_list(&mut self.combat, true);
     }
 
+    pub(crate) fn reaction_rates(
+        &self,
+        rates: &tenchu_assets::kurenai::player::EnemyRates,
+    ) -> Option<[tenchu_assets::kurenai::player::ReactionRates; 2]> {
+        let episode =
+            tenchu_assets::kurenai::episode_index(u8::try_from(self.episode).ok()?).ok()?;
+        Some([
+            *rates.level.get(self.difficulty as usize)?,
+            *rates.episode.get(episode)?,
+        ])
+    }
+
     pub fn new(episode: i16, difficulty: i16) -> Self {
         Self {
             game: crate::game::GameControl::default(),

@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai grab selection and paired sequence events (2026-12-29)
+
+Reference tenchu-kurenai-decomp 8ba3a03, src/character/input_checks.c,
+offset_{checks,selection,entry,life}.c, player_neutral.c, player_run_input.c,
+player_step.c, attachment_assassination.c, damage_categories.c and
+sequence_events.c commands 8, 11 and 49. Player and enemy selection share
+the geometry, restrictions and assignments. Retained early candidate flag
+writes. The unusual survival reversal branch leaves two C locals unassigned
+for player-controlled enemy categories. Rust reports that condition explicitly.
+It does not occur in the regular hero fixtures.
+
 ## Kurenai body carrying (2026-12-29)
 
 Reference tenchu-kurenai-decomp 8ba3a03, src/character/player_create.c,

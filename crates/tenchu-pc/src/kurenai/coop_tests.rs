@@ -43,6 +43,57 @@ fn step(w: &mut World, port: &Port) {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_alert_and_talk() {
+    let mut w = load(0, false);
+    let pad = Port::default();
+    for _ in 0..12 {
+        step(&mut w, &pad);
+    }
+    let lead = w.player.actor.stage_position;
+    let second = w.partner.as_ref().unwrap().player.actor.stage_position;
+    let radius = w.roster.layout.talk.as_ref().unwrap().range;
+    let midpoint = second + (second - lead).normalize() * (radius - 1.);
+    assert!(midpoint.distance(lead) > radius);
+    let master = &mut w.mission.master;
+    master.talk.step = 1;
+    master.talk.midpoint = midpoint;
+    master.precaution = 12;
+    master.frames = 600;
+    w.player.actor.status |= 0x20;
+    w.player.actor.disguise_time = 120;
+    // Observe the master before individual guard tasks can renew the alert.
+    w.roster
+        .tick_master(
+            &w.data,
+            &mut w.mission,
+            &w.player.actor,
+            Some(&w.partner.as_ref().unwrap().player.actor),
+        )
+        .unwrap();
+    assert_eq!(w.mission.master.frames, 599);
+    w.mission.master.talk.step = 1;
+    step(&mut w, &pad);
+    assert_eq!(w.mission.master.talk.step, 2);
+    assert_eq!(w.mission.master.precaution, 12);
+    let remaining = w.mission.master.frames;
+    assert!(remaining > 0);
+    w.mission.master.talk.step = 100;
+    w.player.actor.status &= !0x20;
+    let p = &mut w.partner.as_mut().unwrap().player.actor;
+    p.status |= 0x20;
+    p.disguise_time = 120;
+    step(&mut w, &pad);
+    assert_eq!(w.mission.master.frames, remaining - 1);
+    w.player.actor.status |= 0x20;
+    step(&mut w, &pad);
+    assert_eq!(
+        (w.mission.master.precaution, w.mission.master.frames),
+        (1, 0)
+    );
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_actor_edit() {
     use tenchu_kurenai::world::ActorEdit;
     let mut w = load(1, false);

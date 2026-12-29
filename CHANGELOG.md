@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Either Kurenai hero can open a shared sliding door and start a
+  nearby guard conversation. Hiding one hero no longer clears the
+  shared alert while the other is visible.
+
 - Kurenai adds **Surface depth** and **Depth strength** to F1 Graphics.
   Modern High shades grain and seams. Modern Ultra adds parallax on
   nearby surfaces. Auto-optimisation can disable the effect.

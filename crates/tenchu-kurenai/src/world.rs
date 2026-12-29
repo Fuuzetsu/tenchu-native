@@ -629,7 +629,11 @@ impl World {
             }
             if *phase != Phase::Player && m.game.player_pauses == 0 {
                 if !m.game.event_active {
-                    roster.tick_master(data, m, &player.actor)?;
+                    let other = partner
+                        .as_deref()
+                        .filter(|p| p.separate_view(m))
+                        .map(|p| &p.player.actor);
+                    roster.tick_master(data, m, &player.actor, other)?;
                     if let Some(p) = partner.as_deref_mut() {
                         p.enemy_distance = 2000.;
                     }

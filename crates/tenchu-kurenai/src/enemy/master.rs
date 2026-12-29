@@ -231,6 +231,7 @@ impl Roster {
         data: &Resources,
         m: &mut Mission,
         player: &Character,
+        partner: Option<&Character>,
     ) -> Result<()> {
         let timing = m.timing(data)?;
         let hidden_for_practice = m.ignore_player();
@@ -247,7 +248,7 @@ impl Roster {
         if m.semimaru_frames > 0 {
             m.semimaru_frames -= 1;
         }
-        master.talk.tick(self, player, &mut m.hit_events)?;
+        master.talk.tick(self, player, partner, &mut m.hit_events)?;
         if master.communication_frames > 0 {
             master.communication_frames -= 1;
             if master.communication_frames == 0 {
@@ -278,7 +279,10 @@ impl Roster {
                 if master.grace > 0 {
                     master.grace -= 1;
                 }
-                let hidden = hidden_for_practice || matches!(player.invisibility(), 1 | 2);
+                // The master clears detection flags for the entire roster.
+                let concealed = |actor: &Character| matches!(actor.invisibility(), 1 | 2);
+                let hidden =
+                    hidden_for_practice || concealed(player) && partner.is_none_or(concealed);
                 let whistle = m.items.whistle & 0x8000 != 0;
                 if !cut && (hidden || whistle) {
                     if !hidden {

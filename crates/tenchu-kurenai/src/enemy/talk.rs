@@ -58,6 +58,7 @@ impl Talk {
         &mut self,
         roster: &Roster,
         player: &Character,
+        partner: Option<&Character>,
         events: &mut Vec<HitEvent>,
     ) -> Result<()> {
         match self.step {
@@ -75,9 +76,11 @@ impl Talk {
                     .talk
                     .as_ref()
                     .ok_or("Missing Kurenai conversation")?;
-                if (self.midpoint - player.stage_position).length_squared()
-                    < script.range * script.range
-                {
+                let in_range = |actor: &Character| {
+                    (self.midpoint - actor.stage_position).length_squared()
+                        < script.range * script.range
+                };
+                if in_range(player) || partner.is_some_and(in_range) {
                     self.step = 2;
                 }
             }

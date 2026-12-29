@@ -169,22 +169,22 @@ fn kurenai_disc_enemy_activity_and_alert() {
     }
     assert_eq!(m.score.detections, 1);
     assert_eq!(m.master.frames, 600);
-    roster.tick_master(&data, &mut m, &p.actor).unwrap();
+    roster.tick_master(&data, &mut m, &p.actor, None).unwrap();
     assert_eq!(
         (m.master.grace, m.master.previous, m.pending_precaution),
         (14, 17, 1)
     );
     m.pending_precaution = 12;
-    roster.tick_master(&data, &mut m, &p.actor).unwrap();
+    roster.tick_master(&data, &mut m, &p.actor, None).unwrap();
     assert_eq!(
         (m.master.precaution, m.master.frames, m.master.level),
         (12, 960, 5)
     );
     p.actor.status = 0x38;
-    roster.tick_master(&data, &mut m, &p.actor).unwrap();
+    roster.tick_master(&data, &mut m, &p.actor, None).unwrap();
     assert_eq!((m.master.precaution, m.master.frames), (12, 959));
     p.actor.status = 0x20;
-    roster.tick_master(&data, &mut m, &p.actor).unwrap();
+    roster.tick_master(&data, &mut m, &p.actor, None).unwrap();
     assert_eq!((m.master.precaution, m.master.status), (1, 2));
     m.alert(&data, &mut roster.get_mut(1).unwrap().unit.actor, 17, 0)
         .unwrap();
@@ -648,7 +648,7 @@ fn kurenai_disc_patrol_execution() {
             }
             m.combat.contacts(0);
             m.hit_events.clear();
-            roster.tick_master(&data, &mut m, &p.actor).unwrap();
+            roster.tick_master(&data, &mut m, &p.actor, None).unwrap();
             if interrupt && tick == 200 {
                 assert!(
                     m.hit_events
@@ -849,7 +849,7 @@ fn kurenai_disc_guard_confirmation() {
             m.total_count = 15 + tick;
             m.combat.contacts(0);
             m.hit_events.clear();
-            roster.tick_master(&data, &mut m, &p.actor).unwrap();
+            roster.tick_master(&data, &mut m, &p.actor, None).unwrap();
             roster
                 .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
                 .unwrap();
@@ -1887,7 +1887,7 @@ fn kurenai_disc_semimaru_task() {
                 .unwrap();
             p.tick(&data, &stage, &port, control, &mut m, &mut || 0)
                 .unwrap();
-            roster.tick_master(&data, &mut m, &p.actor).unwrap();
+            roster.tick_master(&data, &mut m, &p.actor, None).unwrap();
             m.tick_items_with_roster(&stage, &data, &mut p, Some(&mut roster), &mut || 0)
                 .unwrap();
             let e = roster.semimaru.as_mut().unwrap();
@@ -1974,7 +1974,7 @@ fn kurenai_disc_boss_partner_loss() {
         for tick in 0..600 {
             m.hit_events.clear();
             p.actor.action_flags2 &= !0x100000000000;
-            roster.tick_master(&data, &mut m, &p.actor).unwrap();
+            roster.tick_master(&data, &mut m, &p.actor, None).unwrap();
             roster
                 .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
                 .unwrap();
@@ -2023,7 +2023,7 @@ fn kurenai_disc_boss_partner_loss() {
             }
         }
         assert_eq!(end, Some(if interrupt { 10 } else { 472 }));
-        roster.tick_master(&data, &mut m, &p.actor).unwrap();
+        roster.tick_master(&data, &mut m, &p.actor, None).unwrap();
         assert_eq!(
             (
                 m.game.flags & 1,

@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai partner alert and conversation tests (2026-12-30)
+
+Use src/character/{enemy_master_main,enemy_talk_run,warp_checks}.c at
+8ba3a03. Retain the single master and its two talk roles. A conversation
+uses the same strict distance test for either active hero. Clear the
+whole roster for invisibility only if all participating heroes meet
+the original check. This is a co-op extension. The cutscene, whistle
+and practice paths keep the original precedence.
+
 ## Kurenai shared sliding panels (2026-12-30)
 
 Checked tenchu-kurenai-decomp 8ba3a03 src/stage/{door_setup,

@@ -111,6 +111,7 @@ fn emit_mesh(
     palette: usize,
     flags: u32,
     blend: Option<(&Mesh, f32)>,
+    view: Option<(&ModelView, Mat4)>,
     emit: &mut impl FnMut(Material, [Vertex; 3]),
 ) {
     let mut vertices = [Vertex::default(); 72];
@@ -151,6 +152,13 @@ fn emit_mesh(
                 v.color = [r, g, b, 1.];
             }
         }
+        let suppressed = if material.scissor
+            && let Some((view, projection)) = view
+        {
+            view.fans(batch, &vertices, projection, material, emit)
+        } else {
+            [false; 72]
+        };
         let vertex = |i: usize| {
             let corner = batch.corners[i];
             Vertex {
@@ -160,11 +168,13 @@ fn emit_mesh(
         };
         if batch.primitive & 7 == 3 {
             for i in (2..batch.corners.len()).step_by(3) {
-                emit(material, [vertex(i - 2), vertex(i - 1), vertex(i)]);
+                if !suppressed[i] {
+                    emit(material, [vertex(i - 2), vertex(i - 1), vertex(i)]);
+                }
             }
         } else {
-            for i in 2..batch.corners.len() {
-                if !batch.corners[i].skip {
+            for (i, corner) in batch.corners.iter().enumerate().skip(2) {
+                if !corner.skip && !suppressed[i] {
                     let a = i - 2 + (i & 1);
                     let b = i - 1 - (i & 1);
                     emit(material, [vertex(a), vertex(b), vertex(i)]);
@@ -292,7 +302,15 @@ pub fn draw(
         palette = 0;
     }
     let mut submit = |mesh: &Mesh, bones: &Matrices, blend: Option<(&Mesh, f32)>| {
-        emit_mesh(mesh, bones, palette, model.render_flags, blend, &mut emit)
+        emit_mesh(
+            mesh,
+            bones,
+            palette,
+            model.render_flags,
+            blend,
+            None,
+            &mut emit,
+        )
     };
     submit(&level.mesh, &bones, None);
     if lod < 2 && model.render_flags & 0x10 == 0 {
@@ -359,9 +377,18 @@ pub fn prop_matrix(prop: &Prop, owner: &Model) -> Option<Mat4> {
 }
 
 /// Rigid legacy models use the owning task's world matrix directly.
-pub fn draw_weapon(skin: &Skin, matrix: Mat4, mut emit: impl FnMut(Material, [Vertex; 3])) {
+pub fn draw_weapon(skin: &Skin, matrix: Mat4, emit: impl FnMut(Material, [Vertex; 3])) {
+    draw_object(skin, matrix, None, emit);
+}
+
+fn draw_object(
+    skin: &Skin,
+    matrix: Mat4,
+    view: Option<(&ModelView, Mat4)>,
+    mut emit: impl FnMut(Material, [Vertex; 3]),
+) {
     if let Geometry::Object { mesh, flags, .. } = &skin.geometry {
-        emit_mesh(mesh, &[matrix], 0, u32::from(*flags), None, &mut emit);
+        emit_mesh(mesh, &[matrix], 0, u32::from(*flags), None, view, &mut emit);
     }
 }
 

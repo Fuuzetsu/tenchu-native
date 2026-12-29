@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai clipped legacy fans (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/vu/legacy.vsm VCTGS_S_LOOP,
+SCISSOR, CLIP_INTER_ZP, INTERPOLATE and DrawScissorPolygon define the
+suppression bits and replacement fan sequence. Homogeneous Z is cut
+first. The projected X and Y cuts interpolate STQ and the untruncated
+colors loaded from SSP and CMDL. src/model/{vu1_fog,vu1_packets,
+vu1_environment}.c supplies the slot-50 depth range, one-pixel inset
+and 0x25d tag. Carry world position times reciprocal W through the
+screen cuts so the resulting vertices use the regular host projection.
+
 ## Kurenai action-bound hand shapes (2026-12-30)
 
 The supplied tenchu-kurenai-decomp 8ba3a03 src/character/

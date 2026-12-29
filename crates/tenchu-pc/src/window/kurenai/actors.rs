@@ -156,25 +156,26 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
                     self.world.display.highlight,
                 )
             });
-            skin::draw_weapon(&part.skin, matrix, |mut mat, mut tri| {
-                mat.blend |= tint[3] < 1.;
-                if tint != [1.; 4] {
-                    for vertex in &mut tri {
-                        for (channel, factor) in vertex.color.iter_mut().zip(tint) {
-                            *channel *= factor;
+            self.model_view
+                .draw_object(&part.skin, matrix, |mut mat, mut tri| {
+                    mat.blend |= tint[3] < 1.;
+                    if tint != [1.; 4] {
+                        for vertex in &mut tri {
+                            for (channel, factor) in vertex.color.iter_mut().zip(tint) {
+                                *channel *= factor;
+                            }
                         }
                     }
-                }
-                let mut base = part.base;
-                if let Some(image) = blade
-                    && mat.texture == Some(1)
-                {
-                    base = image;
-                    mat.texture = Some(0);
-                }
-                self.mesh
-                    .model_triangle(&self.model_view, base, light, mat, tri)
-            });
+                    let mut base = part.base;
+                    if let Some(image) = blade
+                        && mat.texture == Some(1)
+                    {
+                        base = image;
+                        mat.texture = Some(0);
+                    }
+                    self.mesh
+                        .model_triangle(&self.model_view, base, light, mat, tri)
+                });
         }
     }
 

@@ -322,6 +322,36 @@ fn kurenai_disc_stage_placements() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_stage_prop_clipping() {
+    use tenchu_kurenai::{player::View, projection::Projection, skin::ModelView};
+    let assets = assets();
+    let barrel = assets.prop_skin(0, 10, true).unwrap().unwrap();
+    let view = Projection::player(
+        View {
+            target: Vec3::Z,
+            ..Default::default()
+        },
+        450.,
+    );
+    let model = ModelView::new(&view, 230_000_000.);
+    for (z, expected) in [(90., [60, 0]), (44., [52, 14]), (32., [36, 27])] {
+        let matrix = Mat4::from_translation(Vec3::new(0., 45., z)) * Mat4::from_rotation_y(0.2);
+        let mut counts = [0; 2];
+        model.draw_object(&barrel, matrix, |m, t| {
+            check(&barrel, m, t);
+            assert!(m.scissor);
+            let fan = m.primitive == 0x25d;
+            if fan {
+                assert!(m.blend && !m.cull);
+            }
+            counts[usize::from(fan)] += 1;
+        });
+        assert_eq!(counts, expected);
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_stage_and_cutscene_models() {
     let assets = assets();
     let mut count = [0; 2];

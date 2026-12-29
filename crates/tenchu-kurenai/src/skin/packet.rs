@@ -1,4 +1,5 @@
 //! VU1 packet decisions use the GS coordinate range before viewport clipping.
+mod scissor;
 use super::{Material, Vertex};
 use crate::{motion::transform, projection::Projection};
 use glam::{Mat4, Vec3, Vec4};
@@ -25,6 +26,7 @@ impl Vertex {
 /// and reciprocal from the current camera's vu1ScissorCode packet.
 pub struct ModelView {
     matrix: Mat4,
+    far_depth: f32,
     scale: Vec3,
     inverse: Vec3,
 }
@@ -35,9 +37,21 @@ impl ModelView {
         let scale = Vec3::new(2048., 2048., z_max * 0.25);
         Self {
             matrix: view.model_matrix(depth),
+            far_depth: depth * 0.5 - 125.,
             scale,
             inverse: scale.recip(),
         }
+    }
+
+    /// Submit rigid geometry including replacement fans in the current view.
+    pub fn draw_object(
+        &self,
+        skin: &tenchu_assets::kurenai::skin::Skin,
+        matrix: Mat4,
+        emit: impl FnMut(Material, [Vertex; 3]),
+    ) {
+        let projection = crate::motion::product(self.matrix, matrix);
+        super::draw_object(skin, matrix, Some((self, projection)), emit);
     }
 
     /// FCAND combines the last three clip masks. A single failed vertex

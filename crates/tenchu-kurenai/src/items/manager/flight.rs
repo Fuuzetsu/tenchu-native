@@ -39,8 +39,13 @@ impl Item {
         let c = &ctx.owner.actor;
         if self.step == 0 {
             self.body.flags |= 0x1000;
+            if self.code == 0x2714 {
+                self.body.flags |= 0x8000;
+                self.step = 12;
+                return;
+            }
             if self.code == 0x2742 {
-                self.angles.y = wrap(self.blade.index as f32 * (-PI / 16.) - PI / 4.);
+                self.angles.y = wrap(self.child_index as f32 * (-PI / 16.) - PI / 4.);
                 self.step = 2;
                 self.visible = true;
                 return;
@@ -51,7 +56,9 @@ impl Item {
                 self.body.position = Vec3::Y * 5.;
             }
             self.step = 1;
-        } else if self.user_action != c.action || c.action_flags2 & 0x1000000 != 0 {
+        } else if self.step != 12
+            && (self.user_action != c.action || c.action_flags2 & 0x1000000 != 0)
+        {
             if self.step == 2 {
                 self.body.flags |= 8;
             } else {
@@ -212,6 +219,7 @@ impl Item {
         let dropping = matches!(self.state, State::Drop | State::DropBound);
         if self.step == 0 {
             match self.state {
+                State::Release if self.code == 0x2714 => self.caltrop_start(ctx),
                 State::Release if self.bottle() => {
                     self.direction = direction(wrap(ctx.owner.actor.rotation.y - 2.7925267));
                     self.speed = 7.;
@@ -229,7 +237,7 @@ impl Item {
                     self.speed *= 0.6;
                 }
                 _ => {
-                    if self.code == 0x2723 {
+                    if matches!(self.code, 0x2714 | 0x2723) {
                         self.body.flags &= !0x200;
                     } else {
                         self.allow_owner(ctx);
@@ -245,12 +253,21 @@ impl Item {
                 }
             }
             self.step += 1;
+        } else if self.code == 0x2714 && self.state == State::Release && self.step == 1 {
+            if self.child_index == 0 {
+                self.frames += 1;
+            }
+            if self.child_index != 0 || self.frames > 11 {
+                self.step = 2;
+            }
         }
         if self.code == 0x2719 && !dropping {
             self.rice_contact(ctx);
         }
         let c = &ctx.owner.actor;
-        let origin = if self.code == 0x274b && !dropping {
+        let origin = if self.code == 0x2714 {
+            ctx.owner.model.translation
+        } else if self.code == 0x274b && !dropping {
             c.position
         } else {
             c.stage_position

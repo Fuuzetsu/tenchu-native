@@ -12,7 +12,6 @@ use tenchu_assets::kurenai::items::Items;
 
 #[derive(Default, Debug)]
 pub(super) struct Blade {
-    pub index: u8,
     shared_id: u16,
     turn_step: f32,
     turn: f32,
@@ -51,7 +50,7 @@ impl Manager {
                 return false;
             };
             self.items[index].children.push(id);
-            self.item_mut(id).unwrap().blade.index = count as u8;
+            self.item_mut(id).unwrap().child_index = count as u8;
             return false;
         }
         if parent.body.flags & 0x4000 == 0 {
@@ -139,7 +138,7 @@ impl Item {
             self.drift += 18. * aim.y;
         }
         self.blade.start = self.body.position;
-        if self.blade.index == 0 {
+        if self.child_index == 0 {
             ctx.events.push(HitEvent::Sound(self.id, 0x33));
         }
         self.step = 1;
@@ -223,7 +222,7 @@ impl Item {
         }
         if self.step < 4 {
             self.step += 1;
-            if ctx.total_count & 1 != 0 && self.blade.index % 4 != 3 {
+            if ctx.total_count & 1 != 0 && self.child_index % 4 != 3 {
                 return;
             }
         }

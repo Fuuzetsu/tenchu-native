@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai caltrops (2026-12-29)
+
+Reference: user-provided tenchu-kurenai-decomp 8ba3a03, src/character/
+item_use_scatter.c and src/item/{caltrop,caltrop_manager,delete,held,
+create,hit_registration}.c. Four separately identified spikes spawn on
+alternate ticks. Their enclosing attack cylinder is recalculated when
+membership changes. The combat pass already looks up each individual
+spike after that test. Both player rigs exercise a miss inside the bounds,
+one hit and removal, recalculation and full task-list cleanup.
+
 ## Kurenai spread shuriken (2026-12-29)
 
 Reference: user-provided tenchu-kurenai-decomp 8ba3a03, src/character/

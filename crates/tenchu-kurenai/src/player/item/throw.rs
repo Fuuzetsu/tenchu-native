@@ -43,7 +43,7 @@ impl Player {
         Ok(())
     }
 
-    fn finish_throw(&mut self, data: &Resources) -> Result<()> {
+    pub(super) fn finish_throw(&mut self, data: &Resources) -> Result<()> {
         match self.item.side {
             1 | 2 => {
                 self.actor.action_flags2 &= !8;

@@ -940,3 +940,6 @@ mod mines;
 
 #[path = "projectile_tests.rs"]
 mod projectiles;
+
+#[path = "caltrop_tests.rs"]
+mod caltrops;

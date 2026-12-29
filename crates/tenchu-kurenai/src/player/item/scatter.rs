@@ -3,6 +3,31 @@ use crate::{input::L1, math::normalized};
 use tenchu_assets::Result;
 
 impl Player {
+    pub(super) fn caltrops(&mut self, data: &Resources, m: &mut Mission) -> Result<()> {
+        if self.actor.step == 0 {
+            if self.actor.action_flags & 0x80000008 == 0 {
+                self.item.motion = 0x77;
+                self.item.side = 0;
+            }
+            self.item.held = Some(m.scatter_caltrops(&self.actor, &data.items, self.item.side)?);
+            self.change_motion(data, self.item.motion, self.item.blend)?;
+            self.actor.step = 1;
+        } else {
+            if self.actor.step == 1 && self.motion_event & 1 != 0 {
+                m.hit_events
+                    .push(super::HitEvent::Sound(self.actor.id, 0x36));
+                if let Some(item) = self.item.held.take().and_then(|id| m.items.item_mut(id)) {
+                    item.scatter_requested = true;
+                    self.actor.step = 2;
+                }
+            }
+            if self.motion_end() && matches!(self.item.side, 0 | 1 | 2 | 8) {
+                self.finish_throw(data)?;
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn spread_throw(
         &mut self,
         data: &Resources,

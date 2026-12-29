@@ -3,6 +3,7 @@
 mod hook;
 pub use hook::{Anchor, Rope};
 mod bombs;
+mod caltrops;
 mod fireworks;
 mod flight;
 mod lures;
@@ -87,6 +88,7 @@ enum State {
     Knocked,
     Reflected,
     Spread,
+    Caltrops,
     Explosion,
     Bound,
     Stay,
@@ -124,6 +126,12 @@ pub struct Item {
     pub spin: f32,
     blade: spread::Blade,
     children: Vec<usize>,
+    pub child_index: u8,
+    parent: Option<usize>,
+    pub(crate) scatter_requested: bool,
+    settled: bool,
+    live: usize,
+    cluster_height: f32,
     arc_phase: f32,
     drift: f32,
     speed_scale: f32,
@@ -323,13 +331,14 @@ impl Item {
             State::Bound if self.code != 0x2735 => self.flight(ctx),
             State::Stay if matches!(self.code, 0x2715 | 0x2720 | 0x2723) => self.bomb_stay(ctx),
             State::Stay if matches!(self.code, 0x2718 | 0x2722) => self.ground_item(ctx),
+            State::Stay if self.code == 0x2714 => self.caltrop_stay(ctx),
             State::Stay if self.code == 0x2736 => self.mouse(ctx),
             State::Stay if self.code == 0x2745 => self.fireworks(ctx),
             State::Stay if self.code == 0x271f => self.claymore(ctx),
             State::Stay if self.code == 0x2719 => self.rice_stay(ctx),
             State::Stay if self.code == 0x274b => self.bone_stay(ctx),
             State::Stay if self.code != 0x2735 => self.bottle_stay(ctx),
-            State::Water if !matches!(self.code, 0x2735 | 0x271f | 0x2722 | 0x2745) => {
+            State::Water if !matches!(self.code, 0x2735 | 0x2714 | 0x271f | 0x2722 | 0x2745) => {
                 self.sink(ctx)
             }
             State::DropStay => self.drop_stay(ctx),
@@ -391,7 +400,9 @@ impl Item {
                 self.body.flags |= 8;
                 self.step = 1;
             }
-            State::Spread | State::Initialize | State::MapInit | State::Kill => unreachable!(),
+            State::Caltrops | State::Spread | State::Initialize | State::MapInit | State::Kill => {
+                unreachable!()
+            }
         }
         match self.draw {
             Draw::None => (),
@@ -476,8 +487,21 @@ impl Mission {
         manager.place(data, &self.selection, &mut self.random, timer);
         let mut i = 0;
         while i < manager.items.len() {
-            if manager.items[i].state == State::Spread {
-                if manager.spread_tick(i, player, &data.items, &mut self.random, timer) {
+            let state = manager.items[i].state;
+            if matches!(state, State::Spread | State::Caltrops) {
+                let done = if state == State::Spread {
+                    manager.spread_tick(i, player, &data.items, &mut self.random, timer)
+                } else {
+                    manager.caltrop_tick(
+                        i,
+                        player,
+                        &data.items,
+                        &mut self.combat,
+                        &mut self.random,
+                        timer,
+                    )
+                };
+                if done {
                     manager.free.push(manager.items.remove(i).id);
                 } else {
                     i += 1;
@@ -532,7 +556,9 @@ impl Mission {
                 if item.code == 0x2736 {
                     item.body.flags |= 0x10000;
                 }
-                if item.code == 0x2719 {
+                if item.code == 0x2714 && item.body.flags & 0x40 == 0 {
+                    manager.unlink_child(i, &mut self.combat);
+                } else if item.code == 0x2719 {
                     item.remove_rice(&mut self.combat, &mut manager.rice);
                 } else {
                     item.remove(&mut self.combat);

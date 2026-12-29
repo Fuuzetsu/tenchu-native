@@ -1,5 +1,24 @@
 # Source provenance
 
+## Kurenai movie return callbacks and narration unlock (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/system/frame.c, src/process/
+{movie,movie_data,narration,interludes,transition,title,selection,result}.c,
+src/menu/{extras_movie,next_time,item_select_create,item_select_main,
+result_create}.c, src/title/request.c, src/episode/staff_roll.c and
+src/sound/game_volume.c. Store the narration unlock on the glbMPEGReq
+field. Resume the current task on the field that returns from MPEG.
+Follow the Japanese logo table terminator, volume reset, credits
+scene read, interlude stop and exit callbacks. The destination process
+sets up its screen one field before creating the menu task.
+
+The common sound bank stays resident. A read polled on the submission
+field can complete immediately. Explicit callbacks still occupy
+separate fields, including the Gallery movie delay before loop 9.
+JP fixtures cover a delayed narration request, skipped movies, both
+Story endings and the co-op item selector's first music request.
+Optical latencies and ordinary gameplay timings remain unverified.
+
 ## Kurenai network starting gear (2026-12-30)
 
 The network room is a native extension. Reuse the fresh stock from the

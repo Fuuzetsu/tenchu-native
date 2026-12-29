@@ -15,7 +15,7 @@ fn assets() -> Result<Arc<Disc>> {
     )?)?))
 }
 
-fn skip_movie(c: &mut Campaign, expected: Part) -> Result<()> {
+pub(super) fn skip_movie(c: &mut Campaign, expected: Part) -> Result<()> {
     let mut ports = [Port::default(), Port::default()];
     for _ in 0..64 {
         let sequence = c.movie.as_ref().unwrap();
@@ -23,6 +23,22 @@ fn skip_movie(c: &mut Campaign, expected: Part) -> Result<()> {
         if sequence.movie.as_ref().is_some_and(|m| m.frame() >= 10) {
             ports[0].digital.held = START;
             c.tick(&mut ports, &mut || 7)?;
+            // The movie has relinquished the display, but the process
+            // still owns its pending sound data and exit callbacks.
+            let fields = match expected {
+                Part::Gallery(_) => 0,
+                Part::Company | Part::Publisher => 1,
+                Part::Title | Part::Introduction(_) | Part::Preview(_) => 3,
+                Part::Narration(_) => 4,
+                Part::StaffRoll => 6,
+            };
+            ports[0] = Port::default();
+            for _ in 0..fields {
+                let returning = c.movie.as_ref().unwrap();
+                assert_eq!(returning.part, expected);
+                assert!(returning.movie.is_none());
+                c.tick(&mut ports, &mut || 7)?;
+            }
             assert_ne!(c.movie.as_ref().map(|m| m.part), Some(expected));
             return Ok(());
         }
@@ -357,6 +373,21 @@ fn gallery_credits(c: &mut Campaign) -> Result<()> {
         }
     }
     skip_movie(c, Part::Gallery(55))?;
+    for _ in 0..15 {
+        c.tick(&mut ports, &mut || 7)?;
+        assert!(c.events.is_empty());
+    }
+    c.tick(&mut ports, &mut || 7)?;
+    assert_eq!(
+        c.events,
+        [
+            menu::Event::MaxMusicVolume,
+            menu::Event::Music {
+                id: 9,
+                repeat: true
+            }
+        ]
+    );
     ports[0].digital.pressed = CROSS;
     for _ in 0..160 {
         c.tick(&mut ports, &mut || 7)?;
@@ -435,7 +466,19 @@ fn kurenai_disc_coop_item_pages_retry_state_and_returns() -> Result<()> {
         }
         Ok(())
     };
-    step(&mut c, 0, 0, 10)?;
+    // The partner selector is inactive through narration and the lead
+    // selector's initial scene read. iselMain requests music on step 12.
+    step(&mut c, 1, CIRCLE, 5)?;
+    assert!(c.events.is_empty());
+    step(&mut c, 1, CIRCLE, 1)?;
+    assert_eq!(
+        c.events,
+        [menu::Event::Music {
+            id: 4,
+            repeat: true
+        }]
+    );
+    step(&mut c, 0, 0, 4)?;
     step(&mut c, 0, CIRCLE, 1)?;
     step(&mut c, 0, START, 80)?;
     assert_eq!(c.process.page(), Some(Page::Items));

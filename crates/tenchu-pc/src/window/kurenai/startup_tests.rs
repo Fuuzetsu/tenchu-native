@@ -48,6 +48,9 @@ fn kurenai_disc_startup_before_company_logo() -> Result<()> {
     advance(&mut empty, 3, 0, &[11])?;
     empty.tick(&mut ports, &mut || 0)?;
     assert_eq!(empty.movie.as_ref().unwrap().part, Part::Company);
+    story_tests::skip_movie(&mut empty, Part::Company)?;
+    story_tests::skip_movie(&mut empty, Part::Title)?;
+    assert!(empty.at_title());
     assert!(empty.storage.load()?.is_none());
 
     let slot = Storage::volatile();

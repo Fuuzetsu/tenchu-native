@@ -45,6 +45,7 @@ pub enum Event {
     StopVoice,
     Sound(u16, u8),
     Vibration(i16, i16, i32),
+    MaxMusicVolume,
 }
 
 pub struct Tick<'a> {

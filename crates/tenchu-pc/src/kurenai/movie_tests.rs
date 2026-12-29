@@ -77,7 +77,7 @@ fn kurenai_disc_movie_stream_handoff() {
         audio::{Audio, Event, Music, Status},
         movie::{Part, Sequence},
         random::Random,
-        save::Save,
+        save::{Save, mission_number},
     };
 
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
@@ -112,6 +112,15 @@ fn kurenai_disc_movie_stream_handoff() {
                 idle += 1;
             } else {
                 waiting += 1;
+            }
+            // The request and unlock are posted one field before the
+            // decoder starts, even if a pending fade delayed the request.
+            if let Part::Narration(episode) = part {
+                let slot = usize::from(mission_number(episode));
+                assert_eq!(
+                    save.game.movies[slot],
+                    if idle == expected { 0 } else { -1 }
+                );
             }
         }
         assert_eq!(sequence.movie.as_ref().unwrap().frame(), 0);

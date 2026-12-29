@@ -145,10 +145,29 @@ impl Part {
     }
 }
 
+// main2 continues its current field after StrMovieClose. Each remaining
+// callback, including the process exit, occupies another game field.
+enum ReturnStep {
+    CheckLogoList,
+    ReadSound,
+    RestoreVolume,
+    ReadResults,
+    WaitResults,
+    StopMusic,
+    Exit,
+    SetupMenu,
+}
+
+struct Handoff {
+    step: ReturnStep,
+    next: Option<Part>,
+}
+
 pub struct Sequence {
     pub part: Part,
     delay: u8,
     pub movie: Option<Box<Movie>>,
+    handoff: Option<Handoff>,
     finished: bool,
 }
 
@@ -158,12 +177,77 @@ impl Sequence {
             part,
             delay: part.delay(),
             movie: None,
+            handoff: None,
             finished: false,
         }
     }
 
     pub fn finished(&self) -> bool {
         self.finished
+    }
+
+    fn advance(&mut self, next: Option<Part>) {
+        if let Some(part) = next {
+            *self = Self::new(part);
+        } else {
+            self.finished = true;
+        }
+    }
+
+    fn close(&mut self, skipped: bool, save: &mut crate::save::Save) {
+        use ReturnStep::*;
+        self.movie = None;
+        let next = self.part.next(skipped);
+        let step = match self.part {
+            Part::Company if skipped => Exit,
+            Part::Publisher if !skipped => CheckLogoList,
+            Part::Publisher => Exit,
+            // Title and Introduction submit the common sound bank on
+            // this field. Narration case 4 first switches to case 10.
+            Part::Title | Part::Introduction(_) => RestoreVolume,
+            Part::Narration(_) if next.is_none() => ReadSound,
+            Part::Preview(episode) => {
+                save.game.preview(episode);
+                RestoreVolume
+            }
+            Part::StaffRoll => {
+                save.game.staff_roll();
+                RestoreVolume
+            }
+            // The next logo and introduction continue the same process.
+            // Gallery runs its own return timer in extraMovie.
+            _ => return self.advance(next),
+        };
+        self.handoff = Some(Handoff { step, next });
+    }
+
+    fn resume(&mut self, mut handoff: Handoff, audio: &mut Audio) {
+        use ReturnStep::*;
+        handoff.step = match handoff.step {
+            CheckLogoList => Exit,
+            ReadSound => RestoreVolume,
+            RestoreVolume => {
+                // The common bank remains resident. nexttimeMain and
+                // staffRollMain poll it in the field that submits the read.
+                audio.restore_music_volume();
+                match self.part {
+                    Part::Preview(_) => StopMusic,
+                    Part::StaffRoll => ReadResults,
+                    _ => Exit,
+                }
+            }
+            ReadResults => WaitResults,
+            WaitResults => StopMusic,
+            StopMusic => {
+                audio.music(Music::Stop);
+                Exit
+            }
+            // ProcessTitle, ProcessItemSelect and ProcessResult set up
+            // the screen one field before creating their menu task.
+            Exit if handoff.next.is_none() => SetupMenu,
+            Exit | SetupMenu => return self.advance(handoff.next),
+        };
+        self.handoff = Some(handoff);
     }
 
     pub fn tick(
@@ -175,6 +259,10 @@ impl Sequence {
     ) -> Result<[[i16; 2]; FRAMES]> {
         if self.finished {
             return Ok([[0; 2]; FRAMES]);
+        }
+        if let Some(handoff) = self.handoff.take() {
+            self.resume(handoff, audio);
+            return audio.tick(assets, false);
         }
         if self.delay != 0 {
             // ProcessNarration issues its own stop. The preview and
@@ -193,6 +281,12 @@ impl Sequence {
             };
             if !poll || audio.music_status() == Status::Idle {
                 self.delay -= 1;
+                // ProcessNarration stores the unlock with glbMPEGReq.
+                if self.delay == 0
+                    && let Part::Narration(episode) = self.part
+                {
+                    save.game.narration(episode);
+                }
             }
             return audio.tick(assets, false);
         }
@@ -202,9 +296,6 @@ impl Sequence {
                 self.part.number(),
                 save.settings.music_volume,
             )?));
-            if let Part::Narration(episode) = self.part {
-                save.game.narration(episode);
-            }
         }
         let movie = self.movie.as_mut().unwrap();
         let pcm = movie.tick(assets, held)?;
@@ -212,23 +303,8 @@ impl Sequence {
             audio.movie_field();
             return Ok(pcm);
         }
-        let next = self.part.next(movie.skipped());
-        if !matches!(self.part, Part::Company | Part::Publisher)
-            && !matches!(next, Some(Part::Introduction(_)))
-        {
-            audio.restore_music_volume();
-        }
-        match self.part {
-            Part::Preview(episode) => save.game.preview(episode),
-            Part::StaffRoll => save.game.staff_roll(),
-            _ => (),
-        }
-        if let Some(part) = next {
-            *self = Self::new(part);
-        } else {
-            self.finished = true;
-            self.movie = None;
-        }
+        let skipped = movie.skipped();
+        self.close(skipped, save);
         audio.tick(assets, false)
     }
 }

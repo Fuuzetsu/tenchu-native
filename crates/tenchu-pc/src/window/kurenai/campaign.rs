@@ -1022,17 +1022,7 @@ mod tests {
         let narration = usize::from(mission_number(1));
         assert_eq!(c.save.game.movies[narration], -1);
         for expected in [Part::Preview(1), Part::Narration(1)] {
-            p[0].digital.held = 0;
-            for _ in 0..64 {
-                c.tick(&mut p, &mut || 7).unwrap();
-                let sequence = c.movie.as_ref().unwrap();
-                assert_eq!(sequence.part, expected);
-                if sequence.movie.as_ref().is_some_and(|m| m.frame() >= 10) {
-                    break;
-                }
-            }
-            p[0].digital.held = START;
-            c.tick(&mut p, &mut || 7).unwrap();
+            story_tests::skip_movie(&mut c, expected).unwrap();
             assert_eq!(c.process.page(), Some(Page::Items));
         }
         assert!(c.movie.is_none());

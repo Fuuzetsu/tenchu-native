@@ -65,6 +65,8 @@ impl From<menu::Event> for Event {
             } else {
                 Music::Once(id)
             })
+        } else if let Menu::MaxMusicVolume = request {
+            Self::MusicGain([0x3fff; 2])
         } else if let Menu::StopMusic = request {
             Self::Music(Music::Stop)
         } else if let Menu::PlayerBank(number) = request {

@@ -164,13 +164,16 @@ impl Gallery {
             301 | 302 if self.media.delay > 0 => self.media.delay -= 1,
             301 => {
                 self.step = 302;
-                self.media.delay = 15;
+                // The field returning from MPEG already runs case 302
+                // once. Fourteen further decrements precede the read.
+                self.media.delay = 14;
                 return Some(Exit::Host(Action::Movie(
                     tick.tables.movie_codes[self.media.index],
                 )));
             }
             302 => self.step = 303,
             303 => {
+                tick.events.push(Event::MaxMusicVolume);
                 music(tick);
                 self.step = 304;
             }

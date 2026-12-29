@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now draws blade sweeps and curved attack trails. In co-op
+  each camera follows the fog, blur and focus of its own area.
+
 - Fixed a Kurenai loading stall when a story fade ended during a
   background scenery read.
 
@@ -17,7 +20,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 - In Kurenai, **F1 → Vibration** now adjusts ten effects individually.
   Mid-mission states and rewind clips include the current and queued
-  pulses. Earlier Kurenai development states and clips are incompatible.
+  pulses, weapon trails and both camera effects. Earlier Kurenai
+  development states and clips are incompatible.
   Regular campaign saves still load.
 
 - Kurenai's optical camouflage now shows the scenery behind the

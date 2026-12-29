@@ -265,7 +265,7 @@ impl Cast {
         for actor in self.members.iter_mut().rev() {
             if let Some(weapons) = &mut actor.weapons {
                 weapons.flags = actor.weapon_flags;
-                weapons.update(&actor.model, &data.weapons);
+                weapons.update(&actor.model, &data.weapons, m.total_count);
             }
             actor
                 .track

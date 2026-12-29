@@ -1119,7 +1119,7 @@ fn kurenai_disc_dual_weapon_weights() {
         let c = &mut player.actor;
         player.model.scale = 0.5;
         let w = &mut player.weapons;
-        w.update(&player.model, &data.weapons);
+        w.update(&player.model, &data.weapons, 0);
         for event in &data.clip(82).unwrap().sequence.as_ref().unwrap().commands {
             if let Event::AttackOn(attack) = event.event
                 && attack.damage == 8

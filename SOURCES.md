@@ -1,5 +1,34 @@
 # Source provenance
 
+## Kurenai weapon trails and blade texture (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/character/{weapon_create,
+weapon_modelled,weapon_pause,weapon_texture,weapon_trail,
+weapon_trail_crossed,weapon_trail_layered,weapon_trail_strip,
+weapon_trail_pause,weapon_trail_quad}.c and src/math/effect_spline.c
+specify the two transformed endpoints, signed history counts, spline
+sampling, projected clipping and layers using GTEX.BIN page 4.
+src/model/{list_display,vu1_texture}.c and src/item/knuckle_initialize.c
+distinguish the page 20 blade override from item attachments. The disc
+supplies CHARA.BIN entry 77, texture 1. src/graphics/{framebuffer_write,
+textured_primitives,quads}.c supply the UV increments and GS blend 0x49,
+whose destination-only color equation still consumes the four random
+corner shades from the display callback.
+
+## Kurenai partner camera fog (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/game/direct.c calls
+scEffectSetBlurColorGame for the active camera. src/stage/shade_query.c
+chooses the background color at the camera eye or the cutscene override.
+src/graphics/{fog_game,fog_blend}.c select an episode preset and blend
+its fog, blur and defocus values over 60 ticks, ignoring new regions
+while the timer runs.
+
+Local and network co-op reuse that logic for the second camera. The
+shared story camera supplies the same blend to both players during a
+scene. Partner checkpoints include the timer and interpolation channels.
+GPU rendering samples the selected state without driving it.
+
 ## Kurenai cutscene and background read interlock (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/cutscene/{resources,

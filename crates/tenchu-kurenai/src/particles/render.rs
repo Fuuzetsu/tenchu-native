@@ -16,6 +16,7 @@ mod items;
 pub(crate) mod menu;
 mod spline;
 mod thunder;
+mod weapons;
 
 #[derive(Default, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct Frame {
@@ -111,6 +112,7 @@ pub fn draw(
         view,
         emit: &mut emit,
     };
+    draw.weapons(world);
     for (kind, origin, samples) in world
         .mission
         .particles

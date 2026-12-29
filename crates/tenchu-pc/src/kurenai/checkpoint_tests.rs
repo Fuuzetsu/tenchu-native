@@ -1,4 +1,6 @@
 use super::Assets;
+#[path = "checkpoint_tests/weapons.rs"]
+mod weapons;
 use crate::rewind::{Recorder, Snapshot};
 use tenchu_assets::{
     Result,
@@ -239,6 +241,88 @@ fn kurenai_disc_custom_audio_preserves_the_source_timeline() -> Result<()> {
         custom.set_custom_audio(Default::default());
         assert!(custom.tick(&assets, false)? == disc.tick(&assets, false)?);
     }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_checkpoint_partner_fog() -> Result<()> {
+    use tenchu_kurenai::{player::Control, world::ActorEdit};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut w = World::load(
+        &assets,
+        Hero::Rin,
+        0,
+        Mission::new(0, 1),
+        0,
+        &Rack::from_save([-1; 100]),
+    )?;
+    w.enable_coop(&assets, 0)?;
+    w.story = None;
+    w.mission.game.cutscene_status = 0;
+    w.mission.game.cutscene_mode = 0;
+    w.mission.game.hidden = false;
+    let step = |w: &mut World| {
+        w.tick_coop(
+            [&Port::default(), &Port::default()],
+            [Control::default(); 2],
+            &mut || 7,
+        )
+    };
+    for _ in 0..12 {
+        step(&mut w)?;
+    }
+    let inner = glam::Vec3::new(4000., -1000., -10500.);
+    let outer = w.display.fog.current;
+    let target = w.display.environment.fog(inner.into(), None);
+    assert_ne!(target, outer);
+    let p = w.partner.as_ref().unwrap();
+    let camera = tenchu_kurenai::camera::Camera::new(&p.player, &p.data.camera);
+    let point = inner + (p.player.actor.stage_position - camera.view().eye);
+    w.edit_actor(1, ActorEdit::Move(point))?;
+    let p = w.partner.as_ref().unwrap();
+    assert_eq!(
+        w.display.environment.fog(p.camera.view().eye.into(), None),
+        target
+    );
+    let partner_fog = |w: &World| w.partner.as_ref().unwrap().fog.current;
+    step(&mut w)?;
+    assert_eq!(w.display.fog.current, outer);
+    assert_eq!(partner_fog(&w).rate, 70);
+    for _ in 1..23 {
+        step(&mut w)?;
+    }
+    let mid = partner_fog(&w);
+    assert_ne!(mid, outer);
+    assert_ne!(mid, target);
+    w.mission.game.paused = true;
+    for _ in 0..4 {
+        step(&mut w)?;
+    }
+    assert_eq!(partner_fog(&w), mid);
+    w.mission.game.paused = false;
+    let state = world_state(&w)?;
+    for _ in 23..60 {
+        step(&mut w)?;
+    }
+    assert_eq!(partner_fog(&w), target);
+    assert_eq!(w.display.fog.current, outer);
+    let end = world_state(&w)?;
+    w.restore(state.decode::<WorldSnapshot>()?)?;
+    assert_eq!(partner_fog(&w), mid);
+    for _ in 23..60 {
+        step(&mut w)?;
+    }
+    compare(&w, &end, 0, 60)?;
+    w.mission.game.cutscene_status = 1;
+    step(&mut w)?;
+    assert!(!w.partner.as_ref().unwrap().visible);
+    assert_eq!(partner_fog(&w), w.display.fog.current);
+    w.mission.game.cutscene_status = 0;
+    step(&mut w)?;
+    assert!(w.partner.as_ref().unwrap().visible);
+    assert_eq!(partner_fog(&w), w.display.fog.current);
     Ok(())
 }
 

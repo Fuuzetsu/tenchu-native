@@ -3,7 +3,7 @@ use super::{Blend, Draw, Texture, quad};
 use crate::{math::normalized, particles::Particle};
 use glam::Vec3;
 
-fn sample([a, b, c, d]: [Vec3; 4], t: f32) -> Vec3 {
+pub(super) fn sample([a, b, c, d]: [Vec3; 4], t: f32) -> Vec3 {
     let s = t * t;
     let cube = t * s;
     let sixth = 1. / 6.;

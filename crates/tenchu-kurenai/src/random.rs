@@ -3,6 +3,9 @@
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Random {
     seed: u32,
+    // wtexcnt follows this four-draw stream across menu, mission and
+    // results handoffs. A pause uses the fixed 96 tint without a draw.
+    weapon_x: i16,
 }
 
 impl Random {
@@ -29,7 +32,15 @@ impl Random {
     // modelListDisplay rolls all four corners before inspecting the first
     // request. This includes frames that only have 2D menu sprites.
     pub(crate) fn weapon_highlights(&mut self, timer: &mut dyn FnMut() -> u16) -> [u8; 4] {
+        self.weapon_x = self.weapon_x.wrapping_sub(4);
+        if self.weapon_x < -20 {
+            self.weapon_x = 290;
+        }
         std::array::from_fn(|_| 90 + self.integer(38, timer()) as u8)
+    }
+
+    pub fn weapon_x(self) -> i16 {
+        self.weapon_x
     }
 }
 
@@ -67,5 +78,24 @@ mod tests {
         let f = khaos(&mut seed);
         assert_eq!(seed, 0x7fff_f4ec);
         assert!(f > 0.99999 && f < 1.0);
+    }
+
+    #[test]
+    fn sweep_wraps_after_five_initial_draws_and_then_every_78_lists() {
+        let mut rng = Random::default();
+        let mut draws = 0;
+        for tick in 1..=84 {
+            rng.weapon_highlights(&mut || {
+                draws += 1;
+                7
+            });
+            match tick {
+                5 => assert_eq!(rng.weapon_x(), -20),
+                6 | 84 => assert_eq!(rng.weapon_x(), 290),
+                83 => assert_eq!(rng.weapon_x(), -18),
+                _ => (),
+            }
+        }
+        assert_eq!(draws, 336);
     }
 }

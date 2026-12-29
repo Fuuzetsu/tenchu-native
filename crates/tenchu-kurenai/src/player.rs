@@ -634,7 +634,7 @@ impl Player {
         self.tick_actor(data, stage, port, control, mission, timer)?;
         self.check_bow(data)?;
         self.weapons
-            .update_owner(&self.actor, &self.model, &data.weapons);
+            .update_owner(&self.actor, &self.model, &data.weapons, mission.total_count);
         self.update_cord();
         Ok(())
     }

@@ -226,6 +226,10 @@ impl World {
                 .and_then(Story::projection)
                 .map_or_else(|| camera.view().eye, |p| p.eye);
             display.fog.select(&display.environment, eye.into(), bg);
+            if let Some(p) = partner.as_deref_mut().filter(|p| p.separate_view(m)) {
+                p.fog
+                    .select(&display.environment, p.camera.view().eye.into(), None);
+            }
         }
         m.hit_events.clear();
         m.game.requests.clear();
@@ -545,13 +549,17 @@ impl World {
                         &p.player.actor,
                         &p.player.model,
                         &p.data.weapons,
+                        m.total_count,
                     );
                 }
                 m.tick_swarms(timer);
                 for actor in roster.actors_mut().chain(std::iter::once(&mut *player)) {
-                    actor
-                        .weapons
-                        .update_owner(&actor.actor, &actor.model, &data.weapons);
+                    actor.weapons.update_owner(
+                        &actor.actor,
+                        &actor.model,
+                        &data.weapons,
+                        m.total_count,
+                    );
                 }
                 if let Some(story) = story {
                     story.cast.tick_objects(player, data, m);
@@ -698,13 +706,16 @@ impl World {
             phase,
             ..
         } = self;
-        let partner = partner.as_deref_mut();
+        let mut partner = partner.as_deref_mut();
         let paused = m.game.paused;
         m.tick_clash_flash(paused || m.game.player_pauses != 0, m.game.shutdown());
         if let Some(story) = story {
             let screen = &mut story.director.playback.screen;
             if std::mem::take(&mut screen.stage_fog) {
                 display.fog = crate::scenery::FogState::new(&display.environment);
+                if let Some(p) = partner.as_deref_mut() {
+                    p.fog = display.fog;
+                }
             }
             if let Some(alpha) = screen.blur.take() {
                 display.fog.current.blur[3] = alpha;
@@ -713,6 +724,15 @@ impl World {
         }
         if !paused {
             display.fog.advance();
+        }
+        if let Some(p) = partner.as_deref_mut() {
+            if !p.separate_view(m) {
+                // The authored scene has just one camera. Carry its current
+                // blend through the partner's rejoin beside the story hero.
+                p.fog = display.fog;
+            } else if !paused {
+                p.fog.advance();
+            }
         }
         let alpha = m.game.fade.tick(paused);
         display.wind.events(&m.hit_events);

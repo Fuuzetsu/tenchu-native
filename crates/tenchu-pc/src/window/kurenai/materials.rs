@@ -10,6 +10,9 @@ use tenchu_assets::kurenai::{
     ui::{Blend, SOLID},
 };
 use tenchu_kurenai::scenery::Animations;
+#[path = "blade.rs"]
+mod blade;
+use blade::Blade;
 
 struct Surface {
     source: Page,
@@ -19,6 +22,7 @@ struct Surface {
 }
 
 pub(super) struct Materials {
+    blade: Option<Blade>,
     surfaces: Vec<Option<Surface>>,
     mesh: Mesh,
     pending: Vec<(usize, Range<usize>)>,
@@ -46,6 +50,7 @@ impl Materials {
             })
             .collect();
         Self {
+            blade: None,
             surfaces,
             mesh: Mesh::default(),
             pending: Vec::new(),
@@ -56,6 +61,14 @@ impl Materials {
         self.surfaces[chunk].as_ref().map(|s| s.index)
     }
 
+    /// The first weapon task builds the shared page, even when the
+    /// following blade belongs to a different actor.
+    pub fn weapon(&mut self, gpu: &mut Gpu, image: usize, x: i16, highlight: [u8; 4]) -> usize {
+        let blade = self.blade.get_or_insert_with(|| Blade::new(gpu));
+        blade.prepare(gpu, image, x, highlight);
+        blade.index
+    }
+
     pub fn prepare(
         &mut self,
         gpu: &Gpu,
@@ -64,6 +77,9 @@ impl Materials {
         resident: &Residency,
         visible: &[usize],
     ) {
+        if let Some(blade) = &mut self.blade {
+            blade.pending = false;
+        }
         self.pending.clear();
         self.mesh.clear();
         for &index in visible {
@@ -107,6 +123,9 @@ impl Materials {
     }
 
     pub fn encode(&self, gpu: &Gpu, encoder: &mut wgpu::CommandEncoder) {
+        if let Some(blade) = self.blade.as_ref().filter(|blade| blade.pending) {
+            blade.encode(gpu, encoder);
+        }
         for (index, range) in &self.pending {
             let destination = &self.surfaces[*index].as_ref().unwrap().destination;
             let mut pass = gpu.color_pass(encoder, destination);

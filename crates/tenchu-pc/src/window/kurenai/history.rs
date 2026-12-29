@@ -313,7 +313,14 @@ mod tests {
         s.panel.spawn_yaw = 90;
         s.debug.selected_actor = 0;
         s.actor_tool(Item::ActorPosition)?;
+        // The east side of the spawn is above the floor probe in episode 3.
         s.debug.target[0] += 180;
+        assert_eq!(
+            s.actor_tool(Item::SpawnActor).unwrap_err(),
+            "No floor below the destination."
+        );
+        assert_eq!(s.debug.selected_actor, 0);
+        s.debug.target[0] -= 360;
         s.actor_tool(Item::SpawnActor)?;
         let spawned = s.debug.selected_actor;
         let slot = spawned - 0x100;

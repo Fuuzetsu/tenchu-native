@@ -1,5 +1,6 @@
 //! Weapon transforms update at task priority 9300, after the player at 100.
 //! Hit registration therefore uses the preceding pair of transforms.
+mod trail;
 use super::{Hit, Strike};
 use crate::{
     character::Character,
@@ -41,6 +42,7 @@ pub struct Mount {
     pub previous: Segment,
     pub radius: f32,
     pub visible: bool,
+    trail: Option<trail::Trail>,
 }
 
 impl Mount {
@@ -65,10 +67,11 @@ impl Mount {
             previous: Segment::default(),
             radius: 0.0,
             visible: false,
+            trail: None,
         }
     }
 
-    fn update(&mut self, model: &Model, definition: &Weapon, flags: u16) {
+    fn update(&mut self, model: &Model, definition: &Weapon, flags: u16, total_count: u32) {
         self.previous = self.current;
         self.radius = definition.radius;
         let parent = model.mount_matrix(self.bone);
@@ -86,6 +89,12 @@ impl Mount {
         self.visible = modelled
             && (flags & 1 != 0 || flags & 8 == 0 && definition.flags & 0x80000000 != 0)
             && !(flags & 0x10 != 0 && self.hand == 2);
+        if modelled {
+            let on = self.tracing(flags);
+            self.trail
+                .get_or_insert_with(|| trail::Trail::new(definition))
+                .tick(self.current, on, total_count);
+        }
     }
 }
 
@@ -195,8 +204,9 @@ impl Weapons {
         actor: &Character,
         model: &Model,
         definitions: &[Weapon; 38],
+        total_count: u32,
     ) {
-        self.update(model, definitions);
+        self.update(model, definitions, total_count);
         self.knuckles = if actor.action_flags2 & 0x1000000 != 0 {
             Knuckles::Off
         } else {
@@ -217,11 +227,20 @@ impl Weapons {
         })
     }
 
-    pub fn update(&mut self, model: &Model, definitions: &[Weapon; 38]) {
-        self.primary
-            .update(model, &definitions[self.primary.kind as usize], self.flags);
+    pub fn update(&mut self, model: &Model, definitions: &[Weapon; 38], total_count: u32) {
+        self.primary.update(
+            model,
+            &definitions[self.primary.kind as usize],
+            self.flags,
+            total_count,
+        );
         if let Some(mount) = &mut self.secondary {
-            mount.update(model, &definitions[mount.kind as usize], self.flags);
+            mount.update(
+                model,
+                &definitions[mount.kind as usize],
+                self.flags,
+                total_count,
+            );
         }
     }
 
@@ -287,4 +306,28 @@ impl Weapons {
             };
         }
     }
+}
+
+/// weaponTexMake copies TEX0 page 20 to a 256-square accumulation
+/// texture. The incoming four shades are still rolled even though GS
+/// ALPHA 0x49 adds the destination times source alpha to itself.
+pub fn weapon_texture(x: i16, shades: [u8; 4]) -> [tenchu_assets::kurenai::ui::Quad; 2] {
+    use tenchu_assets::kurenai::ui::{Blend, Quad, SOLID};
+    let x = f32::from(x);
+    let copy = Quad::rect(
+        20,
+        [0., 0., 256., 256.],
+        [0., 0., 255., 255.],
+        [128; 4],
+        Blend::Opaque,
+    );
+    let mut band = Quad::rect(
+        SOLID,
+        [x, 0., x + 12., 255.],
+        [0.; 4],
+        [128; 4],
+        Blend::Custom(0x49),
+    );
+    band.color = shades.map(|v| [v, v, v, 128]);
+    [copy, band]
 }

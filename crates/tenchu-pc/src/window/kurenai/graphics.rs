@@ -90,9 +90,10 @@ pub(super) struct WireVertex {
 
 impl Options {
     pub fn split(&self, world: &World) -> bool {
-        world.partner.as_ref().is_some_and(|p| p.visible)
-            && world.mission.game.cutscene_status & 1 == 0
-            && !world.mission.in_cutscene
+        world
+            .partner
+            .as_ref()
+            .is_some_and(|p| p.separate_view(&world.mission))
     }
 
     pub fn projection(&self, world: &World, index: usize) -> Projection {
@@ -465,10 +466,8 @@ impl Graphics {
             unreachable!()
         };
         let game = &world.mission.game;
-        let player = world
-            .partner
-            .as_deref()
-            .filter(|_| index == 1)
+        let partner = world.partner.as_deref().filter(|_| index == 1);
+        let player = partner
             .map_or(&world.player, |p| &p.player)
             .actor
             .position
@@ -509,7 +508,7 @@ impl Graphics {
                 &visible,
             );
         }
-        let fog = world.display.fog.current;
+        let fog = partner.map_or(world.display.fog.current, |p| p.fog.current);
         let aspect = self.options.aspect(world);
         let [x, y, z, w] = aspect.clip(view.matrix);
         let [r, g, b] = fog.color.map(|c| f32::from(c) / 255.);
@@ -545,7 +544,7 @@ impl Graphics {
                 &mut self.gpu,
                 assets,
                 world,
-                &mut self.frame,
+                (&mut self.frame, &mut stage.materials),
                 (view, player.into()),
                 self.options.shadows,
             )?;
@@ -647,11 +646,7 @@ impl Graphics {
             }
         }
         self.frame.upload(&self.gpu);
-        let stealth = world
-            .partner
-            .as_deref()
-            .filter(|_| index == 1)
-            .map_or(&world.mission.stealth, |p| &p.stealth);
+        let stealth = partner.map_or(&world.mission.stealth, |p| &p.stealth);
         let effect = if game.event_active || game.hidden {
             gpu::ScreenEffect::default()
         } else {
@@ -683,11 +678,7 @@ impl Graphics {
                 {
                     [0.; 4]
                 } else {
-                    let subject = world
-                        .partner
-                        .as_ref()
-                        .filter(|_| index == 1)
-                        .map_or(&world.camera, |p| &p.camera);
+                    let subject = partner.map_or(&world.camera, |p| &p.camera);
                     view.defocus(subject.view(), fog, world.gameplay())
                 },
                 focus: std::array::from_fn(|i| {

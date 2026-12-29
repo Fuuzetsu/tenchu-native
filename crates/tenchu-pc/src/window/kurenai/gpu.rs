@@ -38,6 +38,8 @@ pub(super) enum Mode {
     Masked,
     TextureCopy,
     TextureAdd,
+    WeaponCopy,
+    WeaponBrighten,
     Ripples,
     Shadow,
     WaterComposite,
@@ -64,6 +66,7 @@ impl Mode {
             | Self::Ripples
             | Self::WaterComposite
             | Self::TextureCopy
+            | Self::WeaponCopy
             | Self::Flat
             | Self::Mask
             | Self::Line
@@ -84,7 +87,9 @@ impl Mode {
             | Self::Glow
             | Self::EffectAdd
             | Self::LineAdd => (F::SrcAlpha, F::One, Op::Add),
-            Self::Brighten | Self::FrameBrighten => (F::Dst, F::SrcAlpha, Op::Add),
+            Self::Brighten | Self::FrameBrighten | Self::WeaponBrighten => {
+                (F::Dst, F::SrcAlpha, Op::Add)
+            }
             Self::Subtract
             | Self::FrameSubtract
             | Self::Darken
@@ -382,6 +387,8 @@ impl Gpu {
             Mode::Masked,
             Mode::TextureCopy,
             Mode::TextureAdd,
+            Mode::WeaponCopy,
+            Mode::WeaponBrighten,
             Mode::Ripples,
             Mode::Shadow,
             Mode::WaterComposite,
@@ -404,7 +411,10 @@ impl Gpu {
                 Mode::FrameAlpha | Mode::FrameAdd | Mode::FrameBrighten | Mode::FrameSubtract
             );
             let volume = matches!(mode, Mode::VolumeAdd | Mode::VolumeSubtract);
-            let texture = matches!(mode, Mode::TextureCopy | Mode::TextureAdd);
+            let texture = matches!(
+                mode,
+                Mode::TextureCopy | Mode::TextureAdd | Mode::WeaponCopy | Mode::WeaponBrighten
+            );
             let depth = !texture && !matches!(mode, Mode::Reduce | Mode::Ripples | Mode::Capture);
             let feedback_texture = matches!(
                 mode,
@@ -433,6 +443,7 @@ impl Gpu {
             let fragment = match mode {
                 Mode::TextureCopy => "material_copy",
                 Mode::TextureAdd => "material_add",
+                Mode::WeaponCopy => "main",
                 Mode::WaterMask => "water_mask",
                 Mode::CamouflageMask => "camouflage_mask",
                 Mode::Camouflage => "camouflage",
@@ -446,7 +457,7 @@ impl Gpu {
                 Mode::NearFocus | Mode::FarFocus => "apply_focus",
                 Mode::FarDefocus | Mode::NearDefocus => "defocus_shift",
                 Mode::Fringe => "fringe",
-                Mode::Brighten | Mode::FrameBrighten => "brighten",
+                Mode::Brighten | Mode::FrameBrighten | Mode::WeaponBrighten => "brighten",
                 _ if rgb => "rgb_only",
                 _ if overlay => "ui",
                 _ => "main",

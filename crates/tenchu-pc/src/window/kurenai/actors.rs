@@ -1,4 +1,4 @@
-use super::{geometry::Mesh, gpu::Gpu};
+use super::{geometry::Mesh, gpu::Gpu, materials::Materials};
 use glam::{Mat4, Vec3};
 use std::collections::{HashMap, hash_map::Entry};
 use tenchu_assets::{
@@ -16,6 +16,7 @@ use tenchu_kurenai::{
 #[derive(Hash, PartialEq, Eq, Clone, Copy)]
 enum Key {
     Weapon(u16),
+    Knuckle,
     Item(u16, u16),
     Prop(u32, bool),
 }
@@ -43,6 +44,7 @@ struct Drawing<'a, S> {
     lights: &'a [Light],
     view: Projection,
     mesh: &'a mut Mesh,
+    materials: &'a mut Materials,
 }
 
 impl<S: ReadAt> Drawing<'_, S> {
@@ -53,6 +55,7 @@ impl<S: ReadAt> Drawing<'_, S> {
                 let skin = match key {
                     Key::Item(slot, index) => self.assets.legacy_skin(slot, index)?,
                     Key::Weapon(kind) => self.assets.weapon_skin(kind)?,
+                    Key::Knuckle => self.assets.weapon_skin(3)?,
                     Key::Prop(id, stage) => {
                         self.assets.prop_skin(self.world.stage.episode, id, stage)?
                     }
@@ -78,6 +81,16 @@ impl<S: ReadAt> Drawing<'_, S> {
     ) -> Result<()> {
         self.part(key)?;
         if let Some(part) = &self.actors.objects[&key] {
+            let blade = (part.skin.texture_slots > 1
+                && matches!(key,Key::Weapon(kind) if kind!=13))
+            .then(|| {
+                self.materials.weapon(
+                    self.gpu,
+                    part.base + 1,
+                    self.world.mission.random.weapon_x(),
+                    self.world.display.highlight,
+                )
+            });
             skin::draw_weapon(&part.skin, matrix, |mut mat, mut tri| {
                 mat.blend |= tint[3] < 1.;
                 if tint != [1.; 4] {
@@ -87,7 +100,14 @@ impl<S: ReadAt> Drawing<'_, S> {
                         }
                     }
                 }
-                self.mesh.triangle(part.base, light, mat, tri)
+                let mut base = part.base;
+                if let Some(image) = blade
+                    && mat.texture == Some(1)
+                {
+                    base = image;
+                    mat.texture = Some(0);
+                }
+                self.mesh.triangle(base, light, mat, tri)
             });
         }
         Ok(())
@@ -176,7 +196,7 @@ impl<S: ReadAt> Drawing<'_, S> {
             }
             if let Some(pair) = weapons.knuckles(model, self.world.mission.game.cutscene_status) {
                 for matrix in pair {
-                    self.rigid(Key::Weapon(3), matrix, &light, [1.; 4])?;
+                    self.rigid(Key::Knuckle, matrix, &light, [1.; 4])?;
                 }
             }
         }
@@ -200,7 +220,7 @@ impl Actors {
         gpu: &mut Gpu,
         assets: &Assets<impl ReadAt>,
         world: &World,
-        mesh: &mut Mesh,
+        (mesh, materials): (&mut Mesh, &mut Materials),
         (view, viewer): (Projection, Vec3),
         shadows: bool,
     ) -> Result<()> {
@@ -223,6 +243,7 @@ impl Actors {
             lights,
             view,
             mesh,
+            materials,
         };
         for instance in &world.objects.models {
             let origin = instance.matrix.w_axis.truncate().to_array();

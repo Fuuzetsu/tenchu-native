@@ -14,6 +14,7 @@ use crate::{
     mission::{Health, Mission},
     player::{Control, LockGauge, Player, Resources, Stealth, Warp, unlocked_abilities},
     projection::Projection,
+    scenery::FogState,
     streaming::Streaming,
     world::{Phase, World},
 };
@@ -33,6 +34,7 @@ pub struct Partner {
     pub data: Resources,
     pub camera: Camera,
     pub quake: Quake,
+    pub fog: FogState,
     pub hud: Hud,
     pub player_life: Health,
     pub stealth: Stealth,
@@ -54,6 +56,7 @@ pub(crate) struct PartnerSnapshot {
     player: Player,
     camera: Camera,
     quake: Quake,
+    fog: FogState,
     hud: crate::hud::HudSnapshot,
     player_life: Health,
     stealth: Stealth,
@@ -69,10 +72,15 @@ pub(crate) struct PartnerSnapshot {
 }
 
 impl Partner {
+    pub fn separate_view(&self, mission: &Mission) -> bool {
+        self.visible && mission.game.cutscene_status & 1 == 0 && !mission.in_cutscene
+    }
+
     pub(crate) fn restore(&mut self, state: PartnerSnapshot) {
         self.player = state.player;
         self.camera = state.camera;
         self.quake = state.quake;
+        self.fog = state.fog;
         self.hud.restore(state.hud);
         self.player_life = state.player_life;
         self.stealth = state.stealth;
@@ -177,6 +185,7 @@ impl World {
             archive,
             visible: true,
             quake: Default::default(),
+            fog: self.display.fog,
             player_life: Default::default(),
             stealth: Default::default(),
             lock_gauge: Default::default(),

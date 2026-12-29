@@ -157,6 +157,21 @@ fn kurenai_disc_partner_remote_scenery() -> Result<()> {
     // P1 now needs the starting room after their banks were evicted.
     let swapped = render(&w, None, "swapped")?;
     assert!(split == swapped);
+    let p = w.partner.as_mut().unwrap();
+    for _ in 0..60 {
+        p.fog
+            .tick(&w.display.environment, [4000., -1000., -10500.], None);
+    }
+    let indoor = render(&w, None, "fog")?;
+    let mut changed = 0;
+    for (a, b) in split
+        .chunks_exact(768 * 4)
+        .zip(indoor.chunks_exact(768 * 4))
+    {
+        assert_eq!(&a[..384 * 4], &b[..384 * 4]);
+        changed += a.iter().zip(b).filter(|(x, y)| x != y).count();
+    }
+    assert!(changed > 1000, "{changed} changed channels");
     assert_eq!(w.streaming.resident, loaded);
     assert_eq!(w.mission.random, random);
     Ok(())

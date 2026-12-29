@@ -107,3 +107,150 @@ fn kurenai_disc_boss_continue() {
     assert_eq!(w.mission.score.continues, 1);
     assert!(!w.mission.game.slots[1].active);
 }
+
+fn advance(w: &mut World) {
+    w.tick(&Default::default(), Default::default(), &mut || 7)
+        .unwrap();
+}
+
+fn start_battle(episode: u8) -> World {
+    let mut w = running(episode);
+    assert_eq!(w.mission.game.episode_step, 2, "episode {episode}");
+    let slot = w.mission.game.targets[0].unwrap();
+    assert!(w.roster.get(slot).unwrap().state.sleep);
+    w.mission.game.cutscene_status = 4;
+    w.mission.game.flags &= !9;
+    w.mission.enemy_control &= !1;
+    w.mission.game.judgment = if episode == 16 { 3 } else { 2 };
+    advance(&mut w);
+    assert!(!w.roster.get(slot).unwrap().state.sleep);
+    assert_eq!(w.mission.game.battle_step, 2);
+    assert!(w.mission.game.slots[1].active);
+    w
+}
+
+fn boss(w: &mut World, n: usize) -> &mut tenchu_kurenai::character::Character {
+    let slot = w.mission.game.targets[n].unwrap();
+    &mut w.roster.get_mut(slot).unwrap().unit.actor
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_battle_ends() {
+    let mut w = start_battle(0);
+    assert_eq!(w.mission.boss_status[0], 0);
+    boss(&mut w, 0).life = 30.;
+    advance(&mut w);
+    assert_eq!(w.mission.game.stage_events, 0);
+    w.mission.game.shift_locks = 1;
+    boss(&mut w, 0).life = 29.;
+    advance(&mut w);
+    assert_eq!(w.mission.game.stage_events, 0);
+    w.mission.game.shift_locks = 0;
+    advance(&mut w);
+    assert_eq!(w.mission.game.stage_events, 1);
+    w.mission.game.cutscene_status = 0;
+    advance(&mut w);
+    assert_eq!(w.mission.game.episode_step, 5);
+    assert_ne!(boss(&mut w, 0).action_flags2 & 0x800000000, 0);
+
+    for id in [13, 14] {
+        let mut w = start_battle(id);
+        assert_eq!(w.mission.boss_status[7], 0);
+        assert!(w.mission.game.slots[2].active);
+        boss(&mut w, 0).action_flags |= 0x20;
+        advance(&mut w);
+        assert_eq!(w.mission.game.stage_events, 0);
+        boss(&mut w, 1).action_flags |= 0x20;
+        advance(&mut w);
+        assert_eq!(w.mission.game.stage_events, 1);
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_timed_battle() {
+    for defeated in [true, false] {
+        let mut w = start_battle(15);
+        let g = &mut w.mission.game;
+        assert_eq!((g.mode_timer.tenths, g.mode_timer.frames), (600, 1));
+        g.paused = true;
+        g.mode_timer.tenths = 1;
+        g.mode_timer.frames = 5;
+        advance(&mut w);
+        assert_eq!(w.mission.game.mode_timer.frames, 5);
+        w.mission.game.paused = false;
+        if defeated {
+            boss(&mut w, 0).life = 0.;
+        }
+        advance(&mut w);
+        assert_eq!(w.mission.game.mode_timer.tenths, 0);
+        assert_eq!(w.mission.game.episode_step, if defeated { 5 } else { 50 });
+        if defeated {
+            boss(&mut w, 0).action_flags |= 0x20;
+        }
+        advance(&mut w);
+        assert_eq!(w.mission.game.stage_events, if defeated { 2 } else { 1 });
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_battle_branches() {
+    for episode in [7, 8] {
+        let mut w = start_battle(episode);
+        assert!(!w.mission.game.slots[2].active);
+        boss(&mut w, 0).life = 29.;
+        advance(&mut w);
+        assert_eq!(w.mission.game.stage_events, 1);
+        w.mission.game.cutscene_status = 0;
+        w.mission.game.judgment = if episode == 7 { 4 } else { 6 };
+        advance(&mut w);
+        assert!(!w.mission.game.slots[1].active);
+        if episode == 7 {
+            assert_eq!(w.mission.game.episode_step, 6);
+            w.mission.game.cutscene_status = 4;
+            advance(&mut w);
+            assert!(w.mission.game.slots[2].active);
+            assert_eq!(w.mission.game.battle_step, 6);
+            boss(&mut w, 1).action_flags |= 0x20;
+            advance(&mut w);
+            assert_eq!(w.mission.game.stage_events, 3);
+            w.mission.game.cutscene_status = 0;
+            advance(&mut w);
+        }
+        assert_eq!(w.mission.game.episode_step, 50);
+        w.mission.game.judgment = 7;
+        advance(&mut w);
+        assert_eq!(
+            (w.mission.game.episode_step, w.mission.game.fade.remaining),
+            (51, 14)
+        );
+        for _ in 0..15 {
+            advance(&mut w);
+        }
+        assert_eq!(w.mission.game.screen, Screen::Playing);
+        advance(&mut w);
+        assert_eq!(w.mission.game.screen, Screen::Leaving(Exit::Results));
+    }
+    for episode in [16, 17] {
+        let mut w = start_battle(episode);
+        assert_eq!(w.mission.boss_status[9], 0);
+        boss(&mut w, 0).action_flags |= 0x20;
+        advance(&mut w);
+        assert_eq!(w.mission.game.stage_events, 2);
+        w.mission.game.cutscene_status = 0;
+        advance(&mut w);
+        assert_eq!(w.mission.game.episode_step, 6);
+        w.mission.game.judgment += 1;
+        advance(&mut w);
+        assert_eq!(w.mission.boss_status[10], 0);
+        assert_eq!(w.mission.game.battle_step, 6);
+        assert!(!w.mission.game.slots[1].active);
+        assert!(w.mission.game.slots[2].active);
+        boss(&mut w, 1).action_flags |= 0x20;
+        advance(&mut w);
+        assert_eq!(w.mission.game.stage_events, 6);
+        assert_eq!(w.mission.game.episode_step, 10);
+    }
+}

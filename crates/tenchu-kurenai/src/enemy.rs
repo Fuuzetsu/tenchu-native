@@ -46,6 +46,7 @@ pub struct Enemy {
 pub struct State {
     pub placement: usize,
     pub sleep: bool,
+    pub removal_flags: u16,
     pub active_hold: i16,
     pub buttons: u32,
     /// Original stack byte when a hazard probe cannot resolve the terrain.

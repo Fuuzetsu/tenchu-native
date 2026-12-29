@@ -9,8 +9,10 @@ use tenchu_assets::{Result, kurenai::Start};
 
 mod clash;
 pub use clash::ClashFlash;
+mod episode;
 mod fade;
 mod progression;
+pub use episode::ModeTimer;
 pub use fade::Fade;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,6 +33,7 @@ pub enum Screen {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Request {
+    LoopMusic(u8),
     FadeMusic,
     GameOverMusic,
     ResumeMusic,
@@ -70,6 +73,14 @@ pub struct GameControl {
     pub flags: u32,
     pub paused: bool,
     pub cutscene_status: u32,
+    pub player_pauses: i16,
+    pub hidden: bool,
+    pub stage_events: u32,
+    pub stage_read_status: u32,
+    pub targets: [Option<usize>; 6],
+    pub mode_timer: ModeTimer,
+    search_step: usize,
+    boss_effects: u8,
     pub shift_locks: u32,
     pub timer_stopped: bool,
     pub skip_exit_fade: bool,
@@ -101,6 +112,14 @@ impl Default for GameControl {
             flags: 0,
             paused: false,
             cutscene_status: 0,
+            player_pauses: 0,
+            hidden: false,
+            stage_events: 0,
+            stage_read_status: 0,
+            targets: [None; 6],
+            mode_timer: ModeTimer::default(),
+            search_step: 0,
+            boss_effects: 0,
             shift_locks: 0,
             timer_stopped: false,
             skip_exit_fade: false,

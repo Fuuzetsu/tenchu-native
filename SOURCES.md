@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai story battles and mode timer (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/game/{control,control_task,
+battle_control,checkpoints,episode_data,episode_control,episode_events}.c,
+src/character/{cutscene_control,warp_checks,enemy_body_effect,
+enemy_checks}.c and src/survival/state.c. Search model resources in slot
+order. Preserve setup fallthrough, checkpoint masks, first activation
+effects and the saved battle step. Episode 16 tests life before timeout
+on the last tick. The optional second encounter and the final two
+routes use their own judgment values. Music and effect requests are
+outputs for presentation. Boss status is mission state pending save I/O.
+
 ## Kurenai branching routes and boss checkpoints (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/episode/progression.c,

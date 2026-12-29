@@ -16,6 +16,7 @@ use tenchu_kurenai::{
 #[derive(Hash, PartialEq, Eq, Clone, Copy)]
 enum Key {
     Weapon(u16),
+    Item(u16, u16),
     Prop(u32, bool),
 }
 
@@ -47,6 +48,7 @@ impl<S: ReadAt> Drawing<'_, S> {
             Entry::Occupied(e) => e.into_mut(),
             Entry::Vacant(e) => {
                 let skin = match key {
+                    Key::Item(slot, index) => self.assets.legacy_skin(slot, index)?,
                     Key::Weapon(kind) => self.assets.weapon_skin(kind)?,
                     Key::Prop(id, stage) => {
                         self.assets.prop_skin(self.world.stage.episode, id, stage)?
@@ -64,14 +66,22 @@ impl<S: ReadAt> Drawing<'_, S> {
         .as_ref())
     }
 
-    fn rigid(&mut self, key: Key, matrix: Mat4, light: &ModelLighting, alpha: f32) -> Result<()> {
+    fn rigid(
+        &mut self,
+        key: Key,
+        matrix: Mat4,
+        light: &ModelLighting,
+        tint: [f32; 4],
+    ) -> Result<()> {
         self.part(key)?;
         if let Some(part) = &self.actors.objects[&key] {
             skin::draw_weapon(&part.skin, matrix, |mut mat, mut tri| {
-                if alpha < 1. {
-                    mat.blend = true;
+                mat.blend |= tint[3] < 1.;
+                if tint != [1.; 4] {
                     for vertex in &mut tri {
-                        vertex.color[3] *= alpha;
+                        for (channel, factor) in vertex.color.iter_mut().zip(tint) {
+                            *channel *= factor;
+                        }
                     }
                 }
                 self.mesh.triangle(part.base, light, mat, tri)
@@ -101,7 +111,7 @@ impl<S: ReadAt> Drawing<'_, S> {
             {
                 let def = prop.definition;
                 if let Some(matrix) = skin::prop_matrix(prop, model) {
-                    self.rigid(Key::Prop(def.model, def.stage), matrix, &light, 1.)?;
+                    self.rigid(Key::Prop(def.model, def.stage), matrix, &light, [1.; 4])?;
                 }
             }
             if !track.visible {
@@ -131,7 +141,7 @@ impl<S: ReadAt> Drawing<'_, S> {
         if let Some(weapons) = weapons {
             for mount in std::iter::once(&weapons.primary).chain(&weapons.secondary) {
                 if mount.visible {
-                    self.rigid(Key::Weapon(mount.kind), mount.matrix, &light, 1.)?;
+                    self.rigid(Key::Weapon(mount.kind), mount.matrix, &light, [1.; 4])?;
                 }
             }
         }
@@ -157,6 +167,7 @@ impl Actors {
         world: &World,
         mesh: &mut Mesh,
         view: Projection,
+        viewer: Vec3,
     ) -> Result<()> {
         let environment = &world.display.environment;
         let lights = &world.display.lights;
@@ -177,7 +188,17 @@ impl Actors {
                 Key::Prop(instance.model, true),
                 instance.matrix,
                 &light,
-                instance.alpha,
+                [1., 1., 1., instance.alpha],
+            )?;
+        }
+        for item in world.item_models(view.eye, viewer) {
+            let origin = item.matrix.w_axis.truncate().to_array();
+            let light = environment.model_lighting(origin, origin, lights);
+            drawing.rigid(
+                Key::Item(item.slot, item.index),
+                item.matrix,
+                &light,
+                item.color,
             )?;
         }
         if let Some(spy) = world.objects.spy.as_deref().filter(|s| s.visible) {

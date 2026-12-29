@@ -249,9 +249,14 @@ impl Graphics {
         }
         let background = self.frame.batches.len();
         if !game.hidden {
-            stage
-                .actors
-                .draw(&mut self.gpu, assets, world, &mut self.frame, view)?;
+            stage.actors.draw(
+                &mut self.gpu,
+                assets,
+                world,
+                &mut self.frame,
+                view,
+                player.into(),
+            )?;
         }
         let overlay = self.frame.batches.len();
         if !game.hidden && world.show_hud {

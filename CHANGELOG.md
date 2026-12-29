@@ -22,7 +22,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   sounds. Press P for Start, Shift for Circle and
   Space for Cross. WASD moves, Alt slows movement and arrows select
   items. Doors and moving objects update collision, torches cause
-  damage and the episode 16 informant reacts to contact.
+  damage and the episode 16 informant reacts to contact. The stage
+  renderer includes pickups and thrown items, with their disc models.
   Use `--episode 0..17` and `--layout 1..3` for a direct launch
   that leaves the campaign unchanged. Movies, extra modes and some
   graphics and audio are still in development.

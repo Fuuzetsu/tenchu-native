@@ -18,6 +18,7 @@ pub mod items;
 pub mod math;
 pub mod menu;
 pub mod messages;
+mod minimap;
 pub mod mission;
 pub mod motion;
 pub mod movie;

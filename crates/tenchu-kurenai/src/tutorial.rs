@@ -28,6 +28,7 @@ pub(crate) struct Tick<'a> {
     pub streaming: &'a mut Streaming,
     pub port: &'a Port,
     pub hud: &'a mut Hud,
+    pub map: Option<&'a mut crate::minimap::Map>,
     pub projection: Projection,
 }
 
@@ -190,6 +191,10 @@ impl Tutorial {
 
     pub fn quads(&self) -> &[Quad] {
         &self.quads
+    }
+
+    pub(crate) fn map_visible(&self) -> bool {
+        self.status & PLAY != 0 && self.lesson == 7
     }
 
     pub(crate) fn show_hud(&self) -> bool {
@@ -433,6 +438,9 @@ impl Tutorial {
                 if shift && self.status & REPLACING == 0 && tick.port.digital.pressed & START != 0 {
                     m.game.sound(Event::Voice(23, 2));
                     m.game.fade.start(15, 0x40000000, 0);
+                    if let Some(map) = tick.map.as_deref_mut() {
+                        map.close();
+                    }
                     m.map_control(true);
                     self.state = 3;
                 } else {

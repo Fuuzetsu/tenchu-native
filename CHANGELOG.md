@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Press Select (M or Tab) to open the Kurenai mission map. Each player
+  can track objectives, colored rice and nearby search targets independently.
+- Kurenai displays technique names for each hero, burning characters
+  react to water, and launched fireworks light the scene.
+
 - Host or join Kurenai story co-op from F1 → General → Network
   multiplayer. Each player has a full-screen view. Room sessions keep
   offline campaigns and saves separate.

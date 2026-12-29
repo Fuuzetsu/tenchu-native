@@ -220,3 +220,48 @@ fn kurenai_disc_coop_remote_room() {
     assert_ne!(w.stage.groups[group].flags & 0x10, 0);
     assert!(w.objects.sounds.iter().any(|s| s.0 == 3153));
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_maps() {
+    use tenchu_assets::kurenai::ui::RELOADED;
+    use tenchu_kurenai::input::SELECT;
+    let mut w = load(0, false);
+    let mut partner = Port::default();
+    for _ in 0..8 {
+        step(&mut w, &partner);
+    }
+    assert!(w.minimap_quads(1).is_empty());
+    let press = Pad {
+        buttons: SELECT,
+        ..Default::default()
+    };
+    partner.update(press);
+    step(&mut w, &partner);
+    assert!(w.minimap_quads(0).is_empty());
+    for _ in 0..32 {
+        partner.update(Pad::default());
+        step(&mut w, &partner);
+    }
+    let quads = w.minimap_quads(1);
+    assert_eq!(quads[0].page, RELOADED + 2);
+    assert_eq!(quads[0].xy[0], [64., 56.]);
+    assert_eq!(quads[0].color[0], [128, 128, 128, 64]);
+    assert_eq!(quads.last().unwrap().color[0], [128, 32, 32, 128]);
+    w.mission.game.paused = true;
+    step(&mut w, &partner);
+    let paused = w.minimap_quads(1);
+    assert_eq!(paused[0].color[0][3], 32);
+    assert_eq!(paused.last().unwrap().xy, quads.last().unwrap().xy);
+    step(&mut w, &partner);
+    assert_eq!(paused, w.minimap_quads(1));
+    w.mission.game.paused = false;
+    partner.update(press);
+    step(&mut w, &partner);
+    for _ in 0..33 {
+        partner.update(Pad::default());
+        step(&mut w, &partner);
+    }
+    assert!(w.minimap_quads(1).is_empty());
+    assert!(w.minimap_quads(0).is_empty());
+}

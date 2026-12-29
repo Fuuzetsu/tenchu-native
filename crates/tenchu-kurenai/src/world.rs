@@ -365,6 +365,9 @@ impl World {
             .requests
             .contains(&crate::game::Request::ClearBattleEffects)
         {
+            for map in display.maps.iter_mut().flatten() {
+                map.close();
+            }
             display.hud.reset_enemies();
             if let Some(p) = partner.as_deref_mut() {
                 p.hud.reset_enemies();
@@ -389,6 +392,7 @@ impl World {
                         streaming,
                         port,
                         hud: &mut display.hud,
+                        map: display.maps[0].as_deref_mut(),
                     },
                     timer,
                 )?;
@@ -512,6 +516,7 @@ impl World {
         if let Some(p) = partner {
             p.hud.queue(m, roster);
         }
+        self.tick_maps();
         self.finish_display(timer);
         Ok(())
     }

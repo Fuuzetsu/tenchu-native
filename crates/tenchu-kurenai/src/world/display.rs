@@ -21,6 +21,9 @@ use tenchu_assets::{
 #[derive(serde::Serialize)]
 pub struct Display {
     pub hud: Hud,
+    #[serde(skip)]
+    pub(crate) map_layout: Option<tenchu_assets::kurenai::minimap::Layout>,
+    pub(crate) maps: [Option<Box<crate::minimap::Map>>; 2],
     pub wind: Wind,
     pub highlight: [u8; 4],
     #[serde(skip)]
@@ -38,6 +41,7 @@ pub struct Display {
 #[derive(serde::Deserialize)]
 pub(crate) struct DisplaySnapshot {
     hud: crate::hud::HudSnapshot,
+    maps: [Option<Box<crate::minimap::Map>>; 2],
     wind: Wind,
     highlight: [u8; 4],
     sky: SkyState,
@@ -49,6 +53,7 @@ pub(crate) struct DisplaySnapshot {
 impl Display {
     pub(crate) fn restore(&mut self, state: DisplaySnapshot) {
         self.hud.restore(state.hud);
+        self.maps = state.maps;
         self.wind = state.wind;
         self.highlight = state.highlight;
         self.sky = state.sky;
@@ -97,6 +102,8 @@ impl Display {
         }
         Ok(Self {
             hud: Hud::load(assets, life)?,
+            map_layout: assets.minimap(stage.episode)?,
+            maps: Default::default(),
             wind: Wind::new(stage.episode),
             highlight: [96; 4],
             skins,

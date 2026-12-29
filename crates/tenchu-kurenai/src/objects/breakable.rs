@@ -38,6 +38,15 @@ pub(super) struct Marker {
     turned: bool,
 }
 
+impl super::Objects {
+    pub(crate) fn remaining_markers(&self) -> impl Iterator<Item = [f32; 2]> + '_ {
+        self.markers
+            .iter()
+            .filter(|marker| !marker.complete)
+            .map(|marker| [marker.row.position[0], marker.row.position[2]])
+    }
+}
+
 impl Marker {
     pub(super) fn new(row: placements::Placement, index: usize, m: &mut Mission) -> Self {
         let object = collider(0x2100000 + index, row.position.into(), 30., -80.);

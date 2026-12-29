@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai map, objectives and search (2026-12-30)
+
+Ported the priority 25000 task in tenchu-kurenai-decomp 8ba3a03
+src/minimap/{task,control,create,draw,area_alpha,enemy_search,item_search,
+position,goal,background}.c and src/stage/{minimap_callbacks,player_queries}.c.
+The event block, height and mission step choose a background and goals.
+The cursor and radar use the preceding transform, as in the source.
+Marker distances use GetDistance2 in src/math/vu_vector.c, cursor yaw
+uses src/math/rotation.c and ring motion uses the shared k2sinf table.
+The source has a single player. Native co-op runs a separate task per
+local view, sharing the stage and roster. Both tasks are checkpointed.
+
 ## Kurenai technique names and player textures (2026-12-30)
 
 Used the same Kurenai decomp revision and disc as the save work below.

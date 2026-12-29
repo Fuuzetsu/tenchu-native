@@ -443,8 +443,13 @@ impl Graphics {
                 .effects(&mut self.frame, world, view, player.into());
         }
         let overlay = self.frame.batches.len();
-        if !game.hidden && world.show_hud && self.options.hud && camera.is_none() {
-            stage.overlay.hud(&mut self.frame, world, index);
+        if !game.hidden && self.options.hud && camera.is_none() {
+            if world.show_hud {
+                stage.overlay.hud(&mut self.frame, world, index);
+            }
+            stage
+                .overlay
+                .quads(&mut self.frame, world.minimap_quads(index));
         }
         if self.options.curtains
             && let Some(story) = &world.story

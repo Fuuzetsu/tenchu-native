@@ -92,6 +92,7 @@ pub struct Settings {
     pub circle_action: tenchu_core::input::CircleAction,
     pub walking: Walking,
     pub rfd_walking: Walking,
+    pub kurenai_walking: Walking,
     pub rfd_back_special: bool,
     pub rfd_camera_relative: bool,
     pub rfd_align_aim: bool,
@@ -223,6 +224,7 @@ impl Default for Settings {
             circle_action: Default::default(),
             walking: Walking::default(),
             rfd_walking: Walking::default(),
+            kurenai_walking: Walking::default(),
             rfd_back_special: false,
             rfd_camera_relative: false,
             rfd_align_aim: true,
@@ -429,6 +431,7 @@ impl Settings {
         self.rfd_stealth_heads = self.rfd_stealth_heads.map(|chance| chance.min(100));
         self.walking.validate();
         self.rfd_walking.validate();
+        self.kurenai_walking.validate();
         self.sheathing.validate();
         self.rewind_seconds = self.rewind_seconds.min(30);
         self.rewind_speed = self.rewind_speed.clamp(25, 800);

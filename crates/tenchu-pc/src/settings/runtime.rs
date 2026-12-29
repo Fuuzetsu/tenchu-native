@@ -39,6 +39,7 @@ impl Runtime {
                 Page::Actor,
                 Page::Simulation,
                 Page::Experiment,
+                Page::Movement,
                 Page::Bleeding,
                 Page::Vibration,
             ]
@@ -50,6 +51,12 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Kurenai {
             return match item {
+                Item::AnalogWalking => {
+                    "Adjust free movement without changing attacks, lock-on, swimming or grabs. Hold Walk (Left Alt or left stick click by default) to walk at any tilt. Off restores the PS2 threshold."
+                }
+                Item::WalkThreshold => {
+                    "How far to move either axis beyond the PS2 dead zone to start running. Lower values start running sooner. The original slowdown delay still applies."
+                }
                 Item::Bleeding => {
                     "Enemy attacks, shuriken and darts can cause a wound. Each hero has separate supplies and a countdown. Pausing and story scenes stop blood loss. Repeated hits refresh the duration. This setting is saved separately for Kurenai."
                 }
@@ -885,9 +892,10 @@ impl Runtime {
                 | ReduceItemCounts | SightDistance | KeepEnemiesActive | MultiTargetAttacks
                 | QuickShurikenDodge | StrictCorpseSight | DetectionDamage
                 | DetectionDamageLimit | AttackAssist | IndependentAttacks | Filtering
-                | Bleeding | BleedingDetails | BleedChance | BleedSeconds | BleedDamage
-                | BandageLoadout | Bandages | UseBandage | MedicineBleeding | Magnification
-                | Antialiasing | ResetTweaks | GameplayPreset | AssetPack | ReloadAssets => None,
+                | AnalogWalking | WalkThreshold | Bleeding | BleedingDetails | BleedChance
+                | BleedSeconds | BleedDamage | BandageLoadout | Bandages | UseBandage
+                | MedicineBleeding | Magnification | Antialiasing | ResetTweaks
+                | GameplayPreset | AssetPack | ReloadAssets => None,
                 _ => Some("This setting is unavailable in Kurenai."),
             };
         }

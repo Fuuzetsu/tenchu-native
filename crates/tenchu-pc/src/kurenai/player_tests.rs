@@ -1225,3 +1225,42 @@ mod arrows;
 
 #[path = "tether_tests.rs"]
 mod tether;
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_walk_threshold_preserves_action_input() {
+    use tenchu_kurenai::input::L3;
+    fixture(|stage, data, _, control| {
+        for (cutoff, y, button, speed) in [
+            (None, 203, 0, 6.5),
+            (Some(75), 233, 0, 3.5),
+            (Some(75), 234, 0, 6.5),
+            (Some(25), 190, 0, 6.5),
+            (Some(25), 255, L3, 3.5),
+        ] {
+            let mut actor = Player::new(data, stage.start).unwrap();
+            let mut port = Port::default();
+            let mut m = Mission::new(0, 1);
+            m.practice.walk_threshold = cutoff;
+            for tick in 0..5 {
+                port.update(Pad {
+                    left: [127, y],
+                    buttons: button,
+                    ..Default::default()
+                });
+                let p = actor.actor.position;
+                actor
+                    .tick(data, stage, &port, control, &mut m, &mut || 0)
+                    .unwrap();
+                assert_eq!(actor.input.level, if y > 202 { 2 } else { 1 });
+                if tick >= 2 {
+                    let distance = (actor.actor.position - p).with_y(0.).length();
+                    assert!(
+                        (distance - speed).abs() < 0.001,
+                        "threshold {cutoff:?}, y {y}, step {distance}"
+                    );
+                }
+            }
+        }
+    });
+}

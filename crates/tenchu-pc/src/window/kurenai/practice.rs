@@ -207,6 +207,7 @@ impl Session {
             d.kurenai.strict_corpse_sight = false;
             d.kurenai.damage_escalation = Default::default();
             d.kurenai.bleeding = Default::default();
+            d.kurenai.walking = Default::default();
         } else {
             self.settings.keep_enemies_active = preset.active;
             self.settings.kurenai_multi_target_attacks = false;
@@ -216,6 +217,7 @@ impl Session {
             self.settings.kurenai_strict_corpse_sight = false;
             self.settings.kurenai_damage_escalation = Default::default();
             self.settings.kurenai_bleeding = Default::default();
+            self.settings.kurenai_walking = Default::default();
             self.settings.sight_percent = preset.sight;
             self.settings.cutscene_speed = preset.cutscene_speed(&self.settings);
             self.settings
@@ -261,6 +263,8 @@ impl Session {
                 | IndependentAttacks
                 | QuickShurikenDodge
                 | StrictCorpseSight
+                | AnalogWalking
+                | WalkThreshold
                 | Bleeding
                 | BleedingDetails
                 | BleedChance
@@ -319,6 +323,14 @@ impl Session {
                     (_, false) => &mut self.settings.kurenai_strict_corpse_sight,
                 };
                 *value = !reset && !*value;
+            }
+            AnalogWalking | WalkThreshold => {
+                let walking = if seeded {
+                    &mut self.debug.kurenai.walking
+                } else {
+                    &mut self.settings.kurenai_walking
+                };
+                item.change_walking(walking, delta, reset);
             }
             Bleeding | MedicineBleeding | BleedChance | BleedSeconds | BleedDamage
             | BandageLoadout => {
@@ -445,6 +457,8 @@ impl Session {
                 }
             }
         }
+        // Capture the edited bag before reapplying any held supply counts.
+        self.refresh_equipment();
         if !seeded {
             self.settings
                 .experiment
@@ -455,7 +469,9 @@ impl Session {
             && saved.remember_items
             && !saved.reduce_item_counts;
         self.apply_practice(restore);
-        self.refresh_equipment();
+        if restore || item == Bleeding {
+            self.refresh_equipment();
+        }
         if !seeded
             && (previous != saved
                 || matches!(
@@ -468,6 +484,8 @@ impl Session {
                         | StrictCorpseSight
                         | DetectionDamage
                         | DetectionDamageLimit
+                        | AnalogWalking
+                        | WalkThreshold
                         | Bleeding
                         | MedicineBleeding
                         | BleedChance

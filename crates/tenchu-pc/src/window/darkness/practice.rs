@@ -469,16 +469,8 @@ impl Practice {
             }
             AlignAim => settings.rfd_align_aim = reset || !settings.rfd_align_aim,
             BackSpecial => settings.rfd_back_special = !reset && !settings.rfd_back_special,
-            AnalogWalking => settings.rfd_walking.enabled = !reset && !settings.rfd_walking.enabled,
-            WalkThreshold => {
-                let slider = item.slider().unwrap();
-                let threshold = &mut settings.rfd_walking.threshold;
-                *threshold = if reset {
-                    crate::settings::Walking::default().threshold
-                } else {
-                    (i32::from(*threshold) + step * slider.step).clamp(slider.min, slider.max)
-                        as u16
-                };
+            AnalogWalking | WalkThreshold => {
+                item.change_walking(&mut settings.rfd_walking, step, reset);
             }
             ClickTeleport => {
                 debug.click_teleport = !reset && !debug.click_teleport;

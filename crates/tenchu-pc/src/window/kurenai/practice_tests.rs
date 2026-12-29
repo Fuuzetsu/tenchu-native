@@ -90,6 +90,12 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
         .iter()
         .any(|r| r.item == MultiTargetAttacks)
     );
+    assert!(Runtime::Kurenai.pages().contains(&Page::Movement));
+    change(&mut s, AnalogWalking, 1)?;
+    change(&mut s, WalkThreshold, -2)?;
+    let saved = s.store.load()?;
+    assert_eq!(saved.kurenai_walking.threshold, 55);
+    assert!(!saved.walking.enabled && !saved.rfd_walking.enabled);
     for item in [
         GodMode,
         Stealth,
@@ -115,6 +121,7 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
             keep_active: true,
             multi_target: true,
             attack_assist: true,
+            walk_threshold: Some(55),
             independent_attacks: true,
             quick_shuriken_dodge: true,
             strict_corpse_sight: true,

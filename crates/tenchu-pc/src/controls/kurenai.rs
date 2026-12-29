@@ -51,6 +51,14 @@ impl Controls {
         controls
     }
 
+    pub(crate) fn kurenai_keyboard_walk(&self) -> bool {
+        self.pending_keys as u16 & WALK != 0
+            || self
+                .keys
+                .iter()
+                .any(|&key| self.bindings.key(key) as u16 & WALK != 0)
+    }
+
     pub(crate) fn kurenai_pads(&mut self) -> [Option<Pad>; 2] {
         let keys = self
             .keys

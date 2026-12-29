@@ -320,6 +320,7 @@ impl Session {
             } else {
                 self.controls.xbox_bandages()
             });
+            let walk = !neutral && self.controls.kurenai_keyboard_walk();
             let samples = if neutral {
                 [
                     Some(Default::default()),
@@ -329,6 +330,7 @@ impl Session {
                 self.controls.kurenai_pads()
             };
             self.campaign.read(&mut self.pads, samples);
+            self.pads.ports[0].walk_modifier |= walk;
             if self.campaign.at_title() && !self.paused {
                 let pressed = self.pads.ports[0].menu_repeat;
                 if pressed & tenchu_kurenai::input::LEFT != 0 {

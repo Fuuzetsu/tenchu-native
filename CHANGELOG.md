@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai adds a walking threshold under **F1 → Movement**.
+  Hold Walk to slow down without changing combat inputs.
+
 - Kurenai now allocates voices and positional effects before stealth
   cues and samples pitch changes before weapon highlights.
 

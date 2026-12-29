@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai optional free movement threshold (2026-12-30)
+
+The supplied tenchu-kurenai-decomp 8ba3a03 src/pad/update.c
+computes the largest deflection from 127, with strict thresholds 40 and
+75. Only the optional gait comparison in src/character/player_run.c
+uses a replacement cutoff over the remaining 88 units. Leave the
+analog level and pad bits available to all attack, grab, lock-on and
+swimming code. Use the existing shared Walking slider, with a separate
+Kurenai preference. The normal motion change, speed and slowdown fields
+are unchanged on both sides of the threshold.
+
 ## Kurenai gameplay voice allocation and pitch timing (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/system/frame.c,

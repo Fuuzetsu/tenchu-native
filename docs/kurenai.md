@@ -290,6 +290,13 @@ still determines the attacker's reaction. Each target checks damage
 separately. This option starts off and is saved separately for Kurenai.
 Seeded runs use a temporary setting. Network rooms use the original rule.
 
+**F1 → Movement → Analog / modifier walking** adjusts how far you
+tilt the left stick to run. Hold Walk (Left Alt or left stick click)
+to walk at any tilt. The threshold applies only to free movement.
+Lock-on, attacks, grabs and swimming keep the PS2 stick levels.
+Switch it off to restore the original threshold. F7 uses temporary
+settings, and network rooms always use the original cutoff.
+
 **F1 → Bleeding** optionally adds wounds from enemy attacks, shuriken
 and darts. A red drop marks a wound. Enable **Detailed bleeding status**
 to see seconds remaining. Set the duration to zero for wounds that last

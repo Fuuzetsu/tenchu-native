@@ -92,6 +92,21 @@ pub struct Slider {
 
 impl Item {
     #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn change_walking(self, walking: &mut super::Walking, step: i32, reset: bool) {
+        if self == Item::AnalogWalking {
+            walking.enabled = !reset && !walking.enabled;
+        } else {
+            let slider = self.slider().unwrap();
+            walking.threshold = if reset {
+                super::Walking::default().threshold
+            } else {
+                (i32::from(walking.threshold) + step * slider.step).clamp(slider.min, slider.max)
+                    as u16
+            };
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn change_bleeding(
         self,
         settings: &mut tenchu_core::game::bleeding::Settings,

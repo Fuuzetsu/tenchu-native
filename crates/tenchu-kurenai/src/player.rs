@@ -730,7 +730,7 @@ impl Player {
             0 => self.guard(data, stage, control)?,
             1 => self.neutral(data, stage, control, mission, timer)?,
             2 => self.lock_run(data, stage, control, mission, timer)?,
-            3 => self.run(data, stage, control, mission, timer)?,
+            3 => self.run(data, stage, port, control, mission, timer)?,
             8 => self.squat_idle(data, stage, control, mission, timer)?,
             9 => self.squat_move(data, stage, control, mission, timer)?,
             10 | 12 => self.crawl(data, stage, control)?,

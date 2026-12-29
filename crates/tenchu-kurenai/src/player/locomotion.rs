@@ -312,8 +312,8 @@ impl Player {
         Ok(())
     }
 
-    fn run_mode(&mut self, data: &Resources) -> Result<()> {
-        self.move_mode = self.input.level;
+    fn run_mode(&mut self, data: &Resources, gait: u8) -> Result<()> {
+        self.move_mode = gait;
         let motion = if self.move_mode == 2 {
             self.move_speed = data.definition.run;
             self.camera_action = 2;
@@ -330,15 +330,17 @@ impl Player {
         &mut self,
         data: &Resources,
         stage: &crate::Stage,
+        port: &crate::input::Port,
         control: Control,
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
+        let gait = port.gait(self.input.level, m.practice.walk_threshold);
         if self.actor.step == 0 {
             self.actor.think(0);
             self.blend_frames = 100;
             self.aligned = false;
-            self.run_mode(data)?;
+            self.run_mode(data, gait)?;
             self.model.hold(false);
             self.actor.step = 1;
         }
@@ -354,14 +356,14 @@ impl Player {
         }
         let moving = matches!(self.actor.step, 3 | 4);
         if moving {
-            if self.move_mode == self.input.level {
+            if self.move_mode == gait {
                 self.blend_frames = 0;
-            } else if self.input.level == 2 {
-                self.run_mode(data)?;
+            } else if gait == 2 {
+                self.run_mode(data, gait)?;
             } else {
                 self.blend_frames = self.blend_frames.wrapping_add(1);
                 if self.blend_frames > 6 {
-                    self.run_mode(data)?;
+                    self.run_mode(data, gait)?;
                 }
             }
         }

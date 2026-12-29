@@ -170,6 +170,12 @@ pub struct Port {
     pub menu_repeat: u16,
     pub axes: [u8; 4],
     pub level: u8,
+    // Rebuilt on every port read. Only the optional free-movement
+    // threshold uses travel before quantization.
+    #[serde(skip)]
+    travel: u8,
+    #[serde(skip)]
+    pub walk_modifier: bool,
     pub right_active: bool,
     pub angle: f32,
     pub vibration: Vibration,
@@ -190,6 +196,8 @@ impl Default for Port {
             menu_repeat: 0,
             axes: [4; 4],
             level: 0,
+            travel: 0,
+            walk_modifier: false,
             right_active: false,
             angle: 0.,
             vibration: Vibration::default(),
@@ -224,6 +232,8 @@ impl Port {
         let x = f32::from(lx) - 127.0;
         let y = f32::from(ly) - 127.0;
         let magnitude = x.abs().max(y.abs());
+        self.travel = magnitude as u8;
+        self.walk_modifier = pad.buttons & L3 != 0;
         self.angle = if magnitude > 40.0 { x.atan2(y) } else { TAU };
         self.level = u8::from(magnitude > 40.0) + u8::from(magnitude > 75.0);
         self.right_active = self.axes[..2].iter().any(|a| !(2..=6).contains(a));
@@ -264,6 +274,14 @@ impl Port {
         result
     }
 
+    pub(crate) fn gait(&self, level: u8, threshold: Option<u16>) -> u8 {
+        let Some(percent) = threshold.filter(|_| level != 0) else {
+            return level;
+        };
+        let travel = u16::from(self.travel.saturating_sub(40));
+        1 + u8::from(!self.walk_modifier && travel * 100 > 88 * percent.clamp(25, 95))
+    }
+
     pub fn disconnect(&mut self) {
         // PadDataClear retains both press rings and the repeat counters.
         self.digital = Buttons::default();
@@ -271,6 +289,8 @@ impl Port {
         self.released = 0;
         self.menu_repeat = 0;
         self.level = 0;
+        self.travel = 0;
+        self.walk_modifier = false;
         self.angle = 0.0;
         self.right_active = false;
         self.axes = [4; 4];

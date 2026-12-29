@@ -67,6 +67,14 @@ pub fn current(settings: &Settings, debug: &Debug) -> Option<usize> {
     current_for(Runtime::Gaisen, settings, debug)
 }
 
+pub(crate) fn kurenai_walking(settings: &Settings, debug: &Debug) -> super::Walking {
+    if debug.kurenai.seeded {
+        debug.kurenai.walking
+    } else {
+        settings.kurenai_walking
+    }
+}
+
 pub(crate) fn kurenai_bleeding(
     settings: &Settings,
     debug: &Debug,
@@ -83,7 +91,9 @@ pub(crate) fn kurenai_options(
     debug: &Debug,
 ) -> tenchu_kurenai::practice::Options {
     let k = &debug.kurenai;
+    let walking = kurenai_walking(settings, debug);
     tenchu_kurenai::practice::Options {
+        walk_threshold: walking.enabled.then_some(walking.threshold),
         god_mode: debug.god_mode,
         stealth: debug.stealth,
         sight_percent: debug.sight_percent,
@@ -134,6 +144,7 @@ pub fn current_for(runtime: Runtime, settings: &Settings, debug: &Debug) -> Opti
             Runtime::Kurenai => {
                 let opts = kurenai_options(settings, debug);
                 opts.keep_active == p.active
+                    && opts.walk_threshold.is_none()
                     && !kurenai_bleeding(settings, debug).enabled
                     && !opts.damage_escalation.enabled()
                     && !opts.strict_corpse_sight

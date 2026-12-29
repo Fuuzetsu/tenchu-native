@@ -540,7 +540,13 @@ pub fn rows_for(
         s.dismemberment
     };
     let sheath = if xbox { s.rfd_sheathing } else { s.sheathing };
-    let walking = if xbox { s.rfd_walking } else { s.walking };
+    let walking = if xbox {
+        s.rfd_walking
+    } else if runtime == super::runtime::Runtime::Kurenai {
+        super::gameplay::kurenai_walking(s, d)
+    } else {
+        s.walking
+    };
     let gameplay = || {
         let preset =
             super::gameplay::current_for(runtime, s, d).map(|i| &super::gameplay::PRESETS[i]);

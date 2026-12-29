@@ -268,37 +268,44 @@ impl Gpu {
                 self.textures.push(self.textures[0].clone());
                 continue;
             }
-            let texture = self.device.create_texture_with_data(
-                &self.queue,
-                &w::TextureDescriptor {
-                    label: Some("Kurenai material"),
-                    size: w::Extent3d {
-                        width,
-                        height,
-                        depth_or_array_layers: 1,
-                    },
-                    dimension: w::TextureDimension::D2,
-                    mip_level_count: 1,
-                    sample_count: 1,
-                    format: w::TextureFormat::Rgba8Unorm,
-                    usage: w::TextureUsages::TEXTURE_BINDING,
-                    view_formats: &[],
-                },
-                w::util::TextureDataOrder::LayerMajor,
-                &image.rgba,
-            );
-            let view = texture.create_view(&Default::default());
-            self.textures
-                .push(self.device.create_bind_group(&w::BindGroupDescriptor {
-                    label: Some("Kurenai material"),
-                    layout: &self.images,
-                    entries: &[w::BindGroupEntry {
-                        binding: 0,
-                        resource: w::BindingResource::TextureView(&view),
-                    }],
-                }));
+            self.upload_material(image);
         }
         base
+    }
+
+    pub fn upload_material(&mut self, image: &Image) -> (usize, w::Texture) {
+        let [width, height] = image.size;
+        let id = self.textures.len();
+        let texture = self.device.create_texture_with_data(
+            &self.queue,
+            &w::TextureDescriptor {
+                label: Some("Kurenai material"),
+                size: w::Extent3d {
+                    width,
+                    height,
+                    depth_or_array_layers: 1,
+                },
+                dimension: w::TextureDimension::D2,
+                mip_level_count: 1,
+                sample_count: 1,
+                format: w::TextureFormat::Rgba8Unorm,
+                usage: w::TextureUsages::TEXTURE_BINDING | w::TextureUsages::COPY_DST,
+                view_formats: &[],
+            },
+            w::util::TextureDataOrder::LayerMajor,
+            &image.rgba,
+        );
+        let view = texture.create_view(&Default::default());
+        self.textures
+            .push(self.device.create_bind_group(&w::BindGroupDescriptor {
+                label: Some("Kurenai material"),
+                layout: &self.images,
+                entries: &[w::BindGroupEntry {
+                    binding: 0,
+                    resource: w::BindingResource::TextureView(&view),
+                }],
+            }));
+        (id, texture)
     }
 
     pub fn capture_target(&self, [width, height]: [u32; 2]) -> w::Texture {

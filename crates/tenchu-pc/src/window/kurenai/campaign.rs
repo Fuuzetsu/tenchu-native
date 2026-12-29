@@ -17,7 +17,8 @@ use tenchu_kurenai::{
     game::{Exit, Screen},
     input::{Context, Pads, Port, START},
     menu::{self, Action, Menu, Request, Tick},
-    mission::Mission,
+    mission::{GameMode, Mission},
+    movie::{Part, Sequence},
     player::Control,
     random::Random,
     results::{Destination, Results},
@@ -56,6 +57,7 @@ pub(super) struct Campaign {
     backup: Option<Box<Save>>,
     pub(super) coop: bool,
     process: Process,
+    movie: Option<Sequence>,
     art: Option<Art>,
     tables: Tables,
     inputs: InputTables,
@@ -88,6 +90,7 @@ impl Campaign {
             save,
             process: Process::Menu(Box::new(Menu::title(false))),
             art: None,
+            movie: None,
             random: Random::default(),
             flags: 0,
             events: Vec::new(),
@@ -154,6 +157,7 @@ impl Campaign {
             world,
         }));
         self.art = None;
+        self.movie = None;
         Ok(())
     }
 
@@ -186,7 +190,21 @@ impl Campaign {
         Ok(())
     }
 
+    pub fn intro(&mut self) {
+        self.play_movie(Part::Company);
+    }
+
+    fn play_movie(&mut self, part: Part) {
+        self.audio.music(Music::Stop);
+        self.movie = Some(Sequence::new(part));
+    }
+
+    pub fn playing_movie(&self) -> bool {
+        self.movie.is_some()
+    }
+
     pub fn main_menu(&mut self) -> Result<()> {
+        self.movie = None;
         self.audio.end_world();
         self.audio.music(Music::Stop);
         self.process = Process::Menu(Box::new(Menu::title(false)));
@@ -213,11 +231,14 @@ impl Campaign {
     }
 
     pub fn at_title(&self) -> bool {
-        self.process.page() == Some(Page::Title)
+        self.movie.is_none() && self.process.page() == Some(Page::Title)
     }
 
     pub fn diagnostic(&self) -> serde_json::Value {
         use serde_json::json;
+        if let Some(sequence) = &self.movie {
+            return json!({"movie":sequence.part.number(),"frame":sequence.movie.as_ref().map(|m|m.frame())});
+        }
         match &self.process {
             Process::Menu(m) => json!({"page": format!("{:?}",m.screen())}),
             Process::Results(r, _) => {
@@ -239,6 +260,9 @@ impl Campaign {
 
     pub fn caption(&self) -> String {
         let title = "Tenchu Native · Kurenai";
+        if self.movie.is_some() {
+            return format!("{title} · Movie · Start to skip");
+        }
         match &self.process {
             Process::Menu(_) => title.into(),
             Process::Results(..) => format!("{title} · Results"),
@@ -301,8 +325,13 @@ impl Campaign {
                     self.configure_audio();
                 }
             }
-            Action::Save => self.storage.write(&mut self.save)?,
-            Action::Narration(_) | Action::TitleMovie => self.audio.music(Music::Stop),
+            Action::Save => {
+                if self.backup.is_none() {
+                    self.storage.write(&mut self.save)?;
+                }
+            }
+            Action::Narration(episode) => self.play_movie(Part::Narration(episode)),
+            Action::TitleMovie => self.play_movie(Part::Title),
             Action::Tutorial | Action::Practice | Action::Gallery => (),
         }
         Ok(())
@@ -324,6 +353,9 @@ impl Campaign {
                     run.loadout.clone(),
                     &mut self.save,
                 )?;
+                if results.mode == GameMode::Story && results.next_episode == 100 {
+                    self.play_movie(Part::StaffRoll);
+                }
                 Process::Results(Box::new(results), costume)
             }
             Exit::ItemSelect => {
@@ -335,6 +367,7 @@ impl Campaign {
                 if self.backup.is_none() {
                     self.storage.auto_save(&mut self.save, &self.tables)?;
                 }
+                self.play_movie(Part::Title);
                 Process::Menu(Box::new(Menu::title(false)))
             }
         };
@@ -360,13 +393,16 @@ impl Campaign {
             Destination::NextEpisode(episode) => {
                 request.episode = episode;
                 request.hero = hero(episode)?;
-                self.save.game.narration(episode);
+                self.play_movie(Part::Preview(episode));
                 Process::Menu(Box::new(Menu::items(request, &self.save)))
             }
             Destination::ItemSelect => Process::Menu(Box::new(Menu::items(request, &self.save))),
             Destination::MissionSelect => Process::Menu(Box::new(Menu::missions(request))),
             Destination::PlayerSelect => Process::Menu(Box::new(Menu::players(request))),
-            Destination::TitleMovie => Process::Menu(Box::new(Menu::title(false))),
+            Destination::TitleMovie => {
+                self.play_movie(Part::Title);
+                Process::Menu(Box::new(Menu::title(false)))
+            }
         };
         Ok(())
     }
@@ -376,6 +412,13 @@ impl Campaign {
         [port, second]: &mut [Port; 2],
         timer: &mut impl FnMut() -> u16,
     ) -> Result<[[i16; 2]; audio::FRAMES]> {
+        if let Some(sequence) = &mut self.movie {
+            let pcm = sequence.tick(&self.assets, port.digital.held, &mut self.save)?;
+            if sequence.finished() {
+                self.movie = None;
+            }
+            return Ok(pcm);
+        }
         let mut paused = false;
         let mut flags = 0;
         match &mut self.process {
@@ -445,6 +488,10 @@ impl Campaign {
     }
 
     pub fn draw(&self, graphics: &mut Graphics, target: &wgpu::Texture) -> Result<()> {
+        if let Some(sequence) = &self.movie {
+            graphics.movie(sequence, target);
+            return Ok(());
+        }
         match &self.process {
             Process::Game(run) => graphics.draw(&self.assets, &run.world, target),
             Process::Menu(menu) => {
@@ -521,6 +568,28 @@ mod tests {
             }
         }
         assert_eq!(c.process.page(), Some(Page::Items));
+        assert_eq!(c.movie.as_ref().unwrap().part, Part::Preview(1));
+        // resultScoreSet unlocks the preview before auto-save. Narration
+        // is unlocked separately by the subsequent movie process.
+        assert_eq!(c.save.game.movies[13], 0);
+        let narration = usize::from(mission_number(1));
+        assert_eq!(c.save.game.movies[narration], -1);
+        for expected in [Part::Preview(1), Part::Narration(1)] {
+            p[0].digital.held = 0;
+            for _ in 0..64 {
+                c.tick(&mut p, &mut || 7).unwrap();
+                let sequence = c.movie.as_ref().unwrap();
+                assert_eq!(sequence.part, expected);
+                if sequence.movie.as_ref().is_some_and(|m| m.frame() >= 10) {
+                    break;
+                }
+            }
+            p[0].digital.held = START;
+            c.tick(&mut p, &mut || 7).unwrap();
+            assert_eq!(c.process.page(), Some(Page::Items));
+        }
+        assert!(c.movie.is_none());
+        assert_eq!(c.save.game.movies[narration], 0);
         let before = std::fs::read(&file).unwrap();
         let progress = Save::decode(&before).unwrap().game;
         assert_eq!(progress.missions[0].available, 1);

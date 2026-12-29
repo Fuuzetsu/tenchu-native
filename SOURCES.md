@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai movie process transitions (2026-12-29)
+
+The company logos, opening, next-episode previews, narration and staff
+roll use the supplied tenchu-kurenai-decomp 8ba3a03 process/movie.c,
+movie_data.c, narration.c, interludes.c, game.c and result.c plus
+menu/next_time.c and episode/staff_roll.c. Movie rectangles use
+movie/display.c and movie/playback.c. The host suspends other processes
+and mixes the decoded stream in place of ordinary game sound. The idle
+poll is assumed ready and device-specific read and GS delays are not
+reproduced. F6 and the game switcher can enter the title directly.
+
 ## Kurenai animated particle draws (2026-12-29)
 
 tenchu-kurenai-decomp 8ba3a03 src/particle/task_{render,update}.c draws

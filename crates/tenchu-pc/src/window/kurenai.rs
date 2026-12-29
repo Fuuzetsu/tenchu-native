@@ -23,7 +23,10 @@ pub(crate) fn run_with_loop(
     launch: Launch,
     events: winit::event_loop::EventLoop<()>,
 ) -> Result<()> {
-    let app = Application::new(assets, launch)?;
+    let mut app = Application::new(assets, launch)?;
+    if launch.quick.is_none() {
+        app.intro();
+    }
     crate::startup::remember(path, crate::startup::Destination::Kurenai);
     super::desktop::Current::Kurenai(Box::new(app)).run(events)
 }

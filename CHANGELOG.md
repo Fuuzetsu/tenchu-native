@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai plays the company logos, opening movie, episode previews,
+  narration and credits from disc. Press Start to skip. Grappling
+  ropes, item shadows, explosions and spell effects now appear in
+  the game view.
+
 - Kurenai now supports F1 settings, controls and campaign files. Use F2
   for a free camera, F3 to pause, F4 to step one tick and F6 to launch
   or retry a mission. F8 compares retro graphics, F9 saves a screenshot
@@ -31,7 +36,7 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   damage and the episode 16 informant reacts to contact. The stage
   renderer includes pickups and thrown items, with their disc models.
   Use `--episode 0..17` and `--layout 1..3` for a direct launch
-  that leaves the campaign unchanged. Movies, extra modes and some
+  that leaves the campaign unchanged. Extra modes and some
   graphics and audio are still in development.
 
 - `tenchu-native render-kurenai GAME.iso OUTPUT.png` renders Japanese

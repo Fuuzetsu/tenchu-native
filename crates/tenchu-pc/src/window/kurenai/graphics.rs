@@ -66,6 +66,7 @@ enum Scene {
     Empty,
     Stage(Box<Stage>),
     Menu(Box<Pages>),
+    Movie(usize, wgpu::Texture),
 }
 
 struct Stage {
@@ -120,6 +121,67 @@ impl Graphics {
             scene: Scene::Empty,
             frame: Mesh::default(),
         })
+    }
+
+    pub fn movie(&mut self, sequence: &tenchu_kurenai::movie::Sequence, target: &wgpu::Texture) {
+        self.frame.clear();
+        if let Some(movie) = sequence.movie.as_deref()
+            && let Some(image) = movie.image()
+        {
+            let [width, height] = image.size;
+            let index = match &self.scene {
+                Scene::Movie(id, texture)
+                    if texture.width() == width && texture.height() == height =>
+                {
+                    self.gpu.queue.write_texture(
+                        texture.as_image_copy(),
+                        &image.rgba,
+                        wgpu::TexelCopyBufferLayout {
+                            offset: 0,
+                            bytes_per_row: Some(width * 4),
+                            rows_per_image: Some(height),
+                        },
+                        texture.size(),
+                    );
+                    *id
+                }
+                _ => {
+                    self.gpu.release_scene();
+                    let (id, texture) = self.gpu.upload_material(image);
+                    self.scene = Scene::Movie(id, texture);
+                    id
+                }
+            };
+            let [w, h] = movie.display_size().map(f32::from);
+            let quad = Quad::rect(
+                0,
+                [0., 0., 512., 224.],
+                [0.5, 0.5, w + 0.5, h + 0.5],
+                [128; 4],
+                tenchu_assets::kurenai::ui::Blend::Opaque,
+            );
+            self.frame.quad(
+                Page {
+                    image: index,
+                    size: image.size,
+                    origin: [0; 2],
+                },
+                &quad,
+            );
+            self.frame.upload(&self.gpu);
+        }
+        self.gpu.draw(
+            target,
+            &[[0.; 4]; 6],
+            viewport(target, 0, 1),
+            true,
+            |gpu, pass| {
+                if !self.frame.batches.is_empty() {
+                    self.frame.bind(pass);
+                    gpu.batch(pass, &self.frame, 0..self.frame.batches.len());
+                }
+            },
+        );
     }
 
     pub fn menu(
@@ -456,6 +518,22 @@ mod tests {
                 .unwrap()
         });
         let target = graphics.gpu.capture_target([320, 240]);
+        let mut clip =
+            tenchu_kurenai::movie::Sequence::new(tenchu_kurenai::movie::Part::Gallery(1));
+        let mut clip_save = Save::default();
+        graphics.movie(&clip, &target);
+        for _ in 0..61 {
+            clip.tick(&assets, 0, &mut clip_save).unwrap();
+        }
+        let picture = || clip.movie.as_ref().unwrap().frame();
+        let mut render_clip = || {
+            graphics.movie(&clip, &target);
+            crate::capture::read_pixels(&graphics.gpu.device, &graphics.gpu.queue, &target).unwrap()
+        };
+        let first = render_clip();
+        assert!(first.chunks_exact(4).any(|p| p[0] > 64));
+        assert_eq!(first, render_clip());
+        assert_eq!(picture(), 30);
         let mut draw = |world: &World| {
             graphics.draw(&assets, world, &target).unwrap();
             crate::capture::read_pixels(&graphics.gpu.device, &graphics.gpu.queue, &target).unwrap()

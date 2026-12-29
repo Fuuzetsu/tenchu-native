@@ -132,7 +132,9 @@ impl Session {
     }
 
     fn speed(&self) -> u16 {
-        if self.campaign.world().is_some_and(|w| w.mission.in_cutscene) {
+        if self.campaign.playing_movie()
+            || self.campaign.world().is_some_and(|w| w.mission.in_cutscene)
+        {
             if self.controls.held(KeyCode::Backspace) {
                 0
             } else {
@@ -542,6 +544,9 @@ impl Application {
             view: None,
             error: None,
         })
+    }
+    pub(super) fn intro(&mut self) {
+        self.session.campaign.intro();
     }
     pub(in crate::window) fn destination(&mut self) -> Option<Destination> {
         self.session.destination.take()

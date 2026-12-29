@@ -22,6 +22,7 @@ pub struct Particle {
     material_frame: i32,
     material_duration: i32,
     pub life: i32,
+    pub(super) delay: u16,
 }
 
 fn sample(range: &Range, axis: usize, r: f32) -> f32 {
@@ -50,7 +51,11 @@ impl Particle {
         }
         self.position = transform(rotation, position.extend(1.)).truncate() + origin;
         self.velocity = transform(rotation, velocity.extend(1.)).truncate();
-        self.acceleration = transform(rotation, acceleration.extend(1.)).truncate();
+        self.acceleration = if matches!(kind, 93 | 94 | 96..=99 | 227 | 236) {
+            acceleration
+        } else {
+            transform(rotation, acceleration.extend(1.)).truncate()
+        };
         if r.rotating && kind != 179 {
             // Literal double constants in tnEffectSetAnimPos.
             #[allow(clippy::approx_constant)]
@@ -80,7 +85,10 @@ impl Particle {
             self.life = duration;
             self.uv = r.texture.uv;
             self.picture = ctx.integer(r.texture.pictures);
-            if matches!(kind, 174 | 176 | 177) {
+            if matches!(kind, 93 | 94 | 99) {
+                self.position.y = ctx.ground.height(self.position).y - 1.5;
+            }
+            if matches!(kind, 174 | 176 | 177 | 236) {
                 self.material_frame = ctx.integer(self.material_duration);
             }
         }

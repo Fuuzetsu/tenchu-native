@@ -1,6 +1,7 @@
 //! Particle tasks with gameplay callbacks run at 23000, followed by
 //! their projectile hit tasks at 23001. Equal priority runs newest first.
 mod animation;
+mod boss;
 use crate::{
     Stage,
     combat::{Combat, Hit, Opponent},
@@ -36,7 +37,8 @@ pub struct Task {
     hit: Option<usize>,
     phase: Phase,
     frames: i32,
-    hit_frames: i32,
+    bone_index: i32,
+    hit_height: f32,
     landed: bool,
 }
 
@@ -90,30 +92,40 @@ impl Effects {
             phase: Phase::Init,
             hit: None,
             frames: 0,
-            hit_frames: 0,
+            bone_index: -1,
+            hit_height: 0.,
             landed: false,
         });
         self.tasks.last_mut().unwrap()
     }
 
-    fn add_hit(&mut self, combat: &mut Combat, position: Vec3, ground: bool) {
+    fn add_hit(&mut self, combat: &mut Combat, position: Vec3) {
+        let task = self.tasks.last_mut().unwrap();
+        let player = combat.players[0].map(|p| p.id);
+        let (category, flags, damage, radius, height, owner) = match task.kind {
+            174 => (0x2738, 0x2604a, 15., 10., -20., player),
+            270 => (0x2738, 0x2604a, 50., 40., -100., player),
+            227 => (10125, 0x22140, 0., 60., 0., task.owner),
+            _ => unreachable!(),
+        };
         let id = 0x3000000 + self.next_id;
         self.next_id = (self.next_id + 1) & 0xffffff;
         let mut o = Opponent {
             id,
             position,
-            radius: if ground { 40. } else { 10. },
-            category: 0x2738,
+            radius,
+            category,
             collision_flags: 4,
             attack_filter: 2,
-            owner: combat.players[0].map(|p| p.id),
+            owner,
             ..Default::default()
         };
-        o.strike.flags = 0x2604a;
-        o.strike.damage = if ground { 50. } else { 15. };
+        o.strike.flags = flags;
+        o.strike.damage = damage;
         o.strike.id = combat.next_id();
         combat.targets.push(o);
-        self.tasks.last_mut().unwrap().hit = Some(id);
+        task.hit = Some(id);
+        task.hit_height = height;
     }
 
     pub(crate) fn fire_scroll(
@@ -130,15 +142,15 @@ impl Effects {
             for kind in [177, 176, 174] {
                 self.create(kind, Some(owner), position, angles).velocity = velocity;
             }
-            self.add_hit(combat, position, false);
+            self.add_hit(combat, position);
         }
         self.create(179, Some(owner), position, Vec3::NEG_Y);
     }
 
     fn impact(&mut self, combat: &mut Combat, position: Vec3) {
         self.create(269, None, position, Vec3::ZERO);
-        self.create(270, None, position, Vec3::ZERO).hit_frames = 8;
-        self.add_hit(combat, position - Vec3::Y * 50., true);
+        self.create(270, None, position, Vec3::ZERO).bone_index = 8;
+        self.add_hit(combat, position - Vec3::Y * 50.);
         self.create(271, None, position, Vec3::ZERO);
         self.create(272, None, position, Vec3::ZERO);
     }
@@ -159,7 +171,7 @@ impl Task {
             center: o.position,
             offset: Vec3::ZERO,
             radius: o.radius,
-            height: if self.kind == 174 { -20. } else { -100. },
+            height: self.hit_height,
         };
     }
 
@@ -177,8 +189,14 @@ impl Task {
         match self.phase {
             Phase::Init => self.phase = Phase::Set,
             Phase::Set => {
-                for _ in 0..recipe.count.min(16) {
+                if self.bone_index >= 0 && self.kind != 270 {
+                    self.bone_origin(ctx.combat);
+                }
+                for index in 0..recipe.count.min(16) {
                     let mut particle = Particle::default();
+                    if self.kind == 227 {
+                        particle.delay = (index / 2) as u16;
+                    }
                     particle.setup(ctx, self.kind, self.position, self.rotation, false);
                     self.particles.push(particle);
                 }
@@ -186,6 +204,27 @@ impl Task {
                 self.phase = Phase::Play;
             }
             Phase::Play => {
+                if self.kind == 227 {
+                    for i in 0..self.particles.len() {
+                        if self.particles[i].delay != 0 {
+                            self.particles[i].delay -= 1;
+                            if self.particles[i].delay == 0 {
+                                self.bone_origin(ctx.combat);
+                                self.particles[i].setup(
+                                    ctx,
+                                    self.kind,
+                                    self.position,
+                                    self.rotation,
+                                    false,
+                                );
+                                self.frames = recipe.duration[1];
+                            }
+                        }
+                    }
+                }
+                if self.kind == 236 {
+                    self.bone_origin(ctx.combat);
+                }
                 let impact = self.animate(ctx, recipe);
                 self.frames -= 1;
                 if self.frames <= 0 {
@@ -205,35 +244,69 @@ impl Task {
 }
 
 impl Task {
+    fn move_hit(&mut self, ctx: &mut Step) {
+        let Some(id) = self.hit else { return };
+        let combat = &mut ctx.combat;
+        match self.kind {
+            174 => {
+                if let Some(o) = combat.object_mut(Some(id)) {
+                    o.position = self.position + Vec3::Y * 10.;
+                }
+                return;
+            }
+            227 => {
+                let rotation = self
+                    .owner
+                    .and_then(|id| combat.poses.get(&id))
+                    .map_or(self.rotation, |p| orientation(p.angles, Vec3::ZERO));
+                if let Some(o) = combat.object_mut(Some(id)) {
+                    o.position = boss::sand_center(self.position, rotation);
+                }
+                if self.bone_index > 20 {
+                    self.hit_height -= 7.;
+                }
+            }
+            270 => (),
+            _ => unreachable!(),
+        }
+        self.bone_index -= 1;
+        if self.bone_index < 0 {
+            self.delete_hit(combat);
+        }
+    }
+
     fn animate(&mut self, ctx: &mut Step, recipe: &Recipe) -> Option<Vec3> {
         let mut impact = None;
-        for (index, p) in self.particles.iter_mut().enumerate() {
+        for index in 0..self.particles.len() {
+            let p = &mut self.particles[index];
             if p.life == 0 {
                 continue;
             }
-            let active = ctx.projection.billboard(
-                p.position,
-                p.size.truncate(),
-                recipe.rotating.then_some(p.angle),
-            );
+            let active = p.delay == 0
+                && if matches!(recipe.primitive, 24 | 28) {
+                    ctx.projection.particle_range(p.position)
+                } else {
+                    ctx.projection.billboard(
+                        p.position,
+                        p.size.truncate(),
+                        recipe.rotating.then_some(p.angle),
+                    )
+                };
             if active {
                 p.play(self.kind, recipe, ctx.wind);
-                if index == 0
-                    && let Some(o) = ctx.combat.object_mut(self.hit)
-                {
-                    match self.kind {
-                        174 => o.position = self.position + Vec3::Y * 10.,
-                        270 => {
-                            self.hit_frames -= 1;
-                            if self.hit_frames < 0 {
-                                let id = self.hit.take().unwrap();
-                                ctx.combat.targets.retain(|o| o.id != id);
-                            }
-                        }
-                        _ => (),
-                    }
+                if index == 0 {
+                    self.move_hit(ctx);
                 }
+                let p = &mut self.particles[index];
                 match self.kind {
+                    236 => {
+                        if p.material_ended() {
+                            p.setup(ctx, self.kind, self.position, self.rotation, true);
+                        }
+                        p.velocity *= 0.95;
+                    }
+                    227 => p.velocity *= 0.95,
+                    96 | 97 => p.velocity *= 0.98,
                     174 | 176 | 177 => {
                         let mut restart = index != 0;
                         if index == 0 {
@@ -255,10 +328,6 @@ impl Task {
                             p.setup(ctx, self.kind, self.position, self.rotation, true);
                         }
                         p.velocity *= 0.95;
-                        let fraction = p.life as f32 / recipe.duration[0] as f32;
-                        if fraction < 0.2 {
-                            p.color[3] = (f32::from(p.color[3]) * (fraction / 0.2)) as u8;
-                        }
                     }
                     180 => p.velocity *= 0.9,
                     269 | 271 => {
@@ -269,8 +338,14 @@ impl Task {
                     }
                     _ => (),
                 }
+                if matches!(self.kind, 93 | 94 | 99 | 174 | 176 | 177) {
+                    let fraction = p.life as f32 / recipe.duration[0] as f32;
+                    if fraction < 0.2 {
+                        p.color[3] = (f32::from(p.color[3]) * (fraction / 0.2)) as u8;
+                    }
+                }
             }
-            p.life -= 1;
+            self.particles[index].life -= 1;
         }
         impact
     }
@@ -294,13 +369,19 @@ impl Mission {
             timer,
             combat: &mut self.combat,
         };
-        for index in (0..effects.tasks.len()).rev() {
-            if let Some(position) = effects.tasks[index].tick(&mut ctx) {
-                effects.impact(ctx.combat, position);
-                self.hit_events.push(HitEvent::GroundEffect {
-                    kind: 127,
-                    position,
-                });
+        let count = effects.tasks.len();
+        for floor in [true, false] {
+            for index in (0..count).rev() {
+                if effects.tasks[index].floor_layer() != floor {
+                    continue;
+                }
+                if let Some(position) = effects.tasks[index].tick(&mut ctx) {
+                    effects.impact(ctx.combat, position);
+                    self.hit_events.push(HitEvent::GroundEffect {
+                        kind: 127,
+                        position,
+                    });
+                }
             }
         }
         effects.tasks.retain(|task| task.phase != Phase::Done);

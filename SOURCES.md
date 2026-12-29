@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai boss sequence particles and sand hit (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/character/sequence_events.c,
+effect_hit_projectile*.c, src/motion/bone_queries.c, include/effect_task.h
+and src/particle/{create_hit,create_bone_task,task_set,task_update,
+task_render,animation_delay,animation_position,animation_end,
+animation_repeat,animation_special}.c. Command 38 selects boss effects
+157, 164 and 166 here. The second 227 task owns category 10125.
+The countdown aliases the bone number, so delayed particle setup
+resolves the root for an index above 29. The floor layers at priority
+20000 initialize before tasks at 23000. Visibility uses game projection.
+
 ## Kurenai shared action routing (2026-12-29)
 
 Checked the SLPS-25384 nonzero action pointers for 44 distinct

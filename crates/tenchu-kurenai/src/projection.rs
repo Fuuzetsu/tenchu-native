@@ -79,9 +79,12 @@ impl Projection {
         Some(projected)
     }
 
+    pub(crate) fn particle_range(&self, p: Vec3) -> bool {
+        (p - self.eye).length() <= 2000. + 2. * (self.focal_length - 450.)
+    }
+
     pub fn billboard(&self, p: Vec3, size: Vec2, rotation: Option<f32>) -> bool {
-        let reach = 2000. + 2. * (self.focal_length - 450.);
-        if (p - self.eye).length() > reach {
+        if !self.particle_range(p) {
             return false;
         }
         let Some(point) = self.project(p) else {

@@ -733,7 +733,7 @@ impl Player {
         }
         if !substituting {
             self.falling_into_abyss(data, mission, timer);
-            self.resolve_movement(data, stage, control, mission)?;
+            self.resolve_movement(data, stage, control, mission, 0)?;
         }
         self.model.set_position(self.actor.position);
         if !crawling && !substituting && self.actor.action_flags2 & 0x100000000000 == 0 {
@@ -904,6 +904,7 @@ impl Player {
         stage: &Stage,
         control: Control,
         mission: &mut crate::mission::Mission,
+        placement: usize,
     ) -> Result<()> {
         if self.actor.action_flags2 & 0x10000000 != 0 {
             self.actor.action_flags |= 1;
@@ -914,6 +915,7 @@ impl Player {
             }
             self.actor.move_to_floor(
                 stage,
+                mission.total_count.wrapping_add(placement as u32),
                 Some((&mut self.model, mission, &mut self.camera_action)),
             );
             if self.actor.action_flags & 0x80000044 == 4 {

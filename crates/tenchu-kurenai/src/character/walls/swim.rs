@@ -2,6 +2,68 @@ use super::{Character, Corrections, Ground, Query, Search, Vec3};
 use crate::Stage;
 
 impl Character {
+    pub(super) fn water_edge(&mut self, stage: &Stage, ground: &Ground) {
+        let check_floor = match tenchu_assets::kurenai::stage_number(stage.episode) {
+            Some(2..=4 | 6) => true,
+            Some(0 | 1 | 50) => false,
+            _ => return,
+        };
+        if self.action_flags & 0x4000e240 != 0 {
+            return;
+        }
+        let axes = if self.movement.x.abs() >= self.movement.z.abs() {
+            [0, 2]
+        } else {
+            [2, 0]
+        };
+        let mut attribute = self.edge_attribute_fallback;
+        let mut blocked = [false; 3];
+        let mut origin = self.previous_stage_position;
+        for axis in axes {
+            let step = self.movement[axis];
+            if step != 0. {
+                let mut probe = origin;
+                probe[axis] += step + if step > 0. { 30. } else { -30. };
+                if let Some(quad) = ground.quad(probe) {
+                    attribute = quad.attribute as u8;
+                }
+                blocked[axis] = stage.attributes[usize::from(attribute)] == 15;
+                origin[axis] += step;
+            }
+        }
+        if !blocked[0] && !blocked[2] {
+            return;
+        }
+        if check_floor {
+            let landing = self.previous_stage_position + self.movement - Vec3::Y * 90.;
+            let query = Query {
+                mask: 0x20080,
+                exclude: 0,
+                player: true,
+            };
+            if query
+                .search(
+                    &stage.groups,
+                    landing,
+                    Vec3::Y * 180.,
+                    Search::Nearest {
+                        radius: self.radius,
+                    },
+                )
+                .line
+                .is_some()
+            {
+                return;
+            }
+        }
+        for axis in axes {
+            if blocked[axis] {
+                self.movement[axis] = 0.;
+            }
+        }
+        self.action_flags2 |= 0x200000000000;
+    }
+
     pub fn deep_water(&self, stage: &Stage) -> bool {
         if stage.attributes[self.ground_type as usize] != 15 {
             return false;

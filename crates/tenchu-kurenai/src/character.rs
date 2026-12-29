@@ -103,6 +103,8 @@ pub struct Character {
     pub swim: crate::player::Swim,
     /// Initial stack byte if both the swim lookahead and map height miss.
     pub swim_attribute_fallback: u8,
+    /// Initial stack byte if the first enemy water-edge probe misses.
+    pub edge_attribute_fallback: u8,
     pub action_flags: u64,
     pub action_flags2: u64,
     pub flags: u32,
@@ -191,6 +193,7 @@ impl Character {
     pub(crate) fn move_to_floor(
         &mut self,
         stage: &Stage,
+        floor_tick: u32,
         actor: Option<(
             &mut crate::motion::Model,
             &mut crate::mission::Mission,
@@ -201,20 +204,27 @@ impl Character {
         self.action_flags2 &= !0x21e000000000;
         self.stage_position = self.position + self.body_offset;
         let ground = Ground::new(stage);
-        if let Some((model, m, camera)) = actor {
+        let mission = if let Some((model, m, camera)) = actor {
             if !self.paired_move(stage, &ground, model.translation, m, camera) {
                 self.normal_move(stage, &ground, Some(model));
             }
+            Some(m)
         } else {
             self.normal_move(stage, &ground, None);
-        }
+            None
+        };
         if self.action_flags & 0x80000004 == 0 {
-            self.floor_on_ground(&stage.groups, &ground);
+            self.floor_on_ground(&stage.groups, &ground, floor_tick);
+            if self.action_flags & 4 != 0
+                && let Some(m) = mission
+            {
+                self.end_pair(m, false);
+            }
         }
     }
 
     pub fn move_on_ground(&mut self, stage: &Stage) {
-        self.move_to_floor(stage, None);
+        self.move_to_floor(stage, 0, None);
         self.position = self.stage_position - self.body_offset;
     }
 }

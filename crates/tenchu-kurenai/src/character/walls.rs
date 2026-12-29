@@ -129,17 +129,20 @@ impl Character {
                 model.map_or(self.position, |m| m.translation),
             );
             false
-        } else if self.action == 9 {
+        } else if self.action == 9 && self.control_type == 0 {
             self.squat_walls(groups, ground);
             false
         } else {
             let sky_hit = if self.action == 0x1a && self.ledge.flags & 4 != 0 {
                 self.hanging_move(stage, model.map_or(self.position, |m| m.translation));
                 false
-            } else if self.action_flags & 0x44 == 4 {
+            } else if self.action_flags & 0x44 == 4 && self.category != 0x13ec {
                 self.sky_move(groups, self.previous_stage_position)
             } else {
                 self.ground_move(groups, self.previous_stage_position);
+                if self.control_type != 0 {
+                    self.water_edge(stage, ground);
+                }
                 false
             };
             self.extra_walls(ground, self.previous_stage_position);
@@ -149,6 +152,8 @@ impl Character {
     }
 
     fn ground_move(&mut self, groups: &[Group], mut probe: Vec3) {
+        let enemy = self.control_type != 0;
+        let previous_y = probe.y;
         let horizontal = self.movement.with_y(0.0);
         let (distance, direction, fast) = if horizontal == Vec3::ZERO {
             let (s, c) = sin_cos(self.rotation.y);
@@ -167,10 +172,15 @@ impl Character {
             exclude: 0,
             player: false,
         };
+        let ahead = if enemy && self.action_flags & 0x30e410 == 0 {
+            50.
+        } else {
+            0.
+        };
         let hits = query.search(
             groups,
             probe,
-            direction * distance,
+            direction * (ahead + distance),
             Search::Many {
                 radius: self.radius,
                 capacity: 16,
@@ -181,16 +191,35 @@ impl Character {
         }
         let mut extrema = Corrections::default();
         extrema.add(self.movement);
-        let destination = self.stage_position + self.movement;
+        let mut destination = self.stage_position + self.movement;
         let mut touched = false;
         if let Some(contact) = hits.line {
-            if contact.surface(groups).flags & 0x20 != 0 {
+            let face = contact.surface(groups);
+            if enemy {
+                self.flags |= 0x10;
+            }
+            if face.flags & 0x20 != 0
+                || enemy
+                    && face
+                        .vertices
+                        .iter()
+                        .filter(|v| previous_y - v[1] > 340.)
+                        .count()
+                        >= 2
+            {
                 self.flags |= 0x1000;
             }
             let normal = contact.normal(groups);
             self.wall_normal += normal;
-            extrema.add(normal * (distance - contact.distance));
-            touched = true;
+            if !enemy || distance >= contact.distance {
+                let step = normal * (distance - contact.distance);
+                if enemy {
+                    destination.x += step.x;
+                    destination.z += step.z;
+                }
+                extrema.add(step);
+                touched = true;
+            }
         }
         for contact in hits.contacts {
             let distance = if contact.distance < self.radius {

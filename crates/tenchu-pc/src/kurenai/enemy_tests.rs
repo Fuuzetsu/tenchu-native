@@ -1406,7 +1406,12 @@ fn kurenai_disc_guard_shots() {
                 (draws, code),
                 if id == 37 { (0, 0x2770) } else { (2, 0x2765) }
             );
-            assert!(v.y > 3. && v.z < -19.);
+            let velocity = match (id, action) {
+                (37, _) => glam::Vec3::new(-0.788932, 4.744363, -23.513159),
+                (16, 0x33) | (20, 0x34) => glam::Vec3::new(-0.548852, 5.291471, -19.216377),
+                _ => glam::Vec3::new(-0.662189, 6.082508, -18.962616),
+            };
+            assert!(v.abs_diff_eq(velocity, 0.0001));
             assert!(v.x.atan2(-v.z).abs() <= std::f32::consts::PI / 90. + 0.00001);
         }
     }

@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai enemy floor and wall probes (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/character/{movement_main,
+collision_normal,collision_floor_dispatch,collision_enemy_floor,
+ground_wall_dispatch,ground_enemy_move,ground_deep_water,offset_partner}.c,
+include/enemy_character.h and src/stage/ground_vertex_query.c.
+Stationary floor refresh uses the placement number and total count.
+The enemy line query can see 50 units past the collision radius. Only
+the nearer hits adjust movement. The two water probes share a stack
+attribute. A failed second lookup retains the first result. An initial
+miss uses Character.edge_attribute_fallback (zero until verified).
+
 ## Kurenai arrow explosions (2026-12-29)
 
 Adapted tenchu-kurenai-decomp 8ba3a03 include/arrow_explosion.h,

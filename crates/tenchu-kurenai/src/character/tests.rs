@@ -34,9 +34,7 @@ fn standing(heights: [f32; 4]) -> (Character, Stage) {
     )
 }
 
-#[test]
-fn floor_keeps_terrain_contact_when_object_controls_height() {
-    let (mut c, mut stage) = standing([0.0; 4]);
+fn add_platform(stage: &mut Stage) {
     let mut group = wall(-8.0);
     let face = &mut group.faces[0];
     face.flags = 0x205a0;
@@ -48,6 +46,12 @@ fn floor_keeps_terrain_contact_when_object_controls_height() {
     group.maximum = [210.0, -8.0, -110.0];
     group.faces.truncate(1);
     stage.groups.push(group);
+}
+
+#[test]
+fn floor_keeps_terrain_contact_when_object_controls_height() {
+    let (mut c, mut stage) = standing([0.0; 4]);
+    add_platform(&mut stage);
     c.move_on_ground(&stage);
     assert_eq!(c.ground_type, 5);
     assert_eq!(c.action_flags2 & 0x4000, 0);
@@ -296,5 +300,74 @@ fn pair_wall_push_and_obstruction_use_different_origins() {
         );
         assert_eq!((c.stage_position.z, mode), (z, camera));
         assert_eq!(m.hit_events, [HitEvent::Actor(101, response)]);
+    }
+}
+
+#[test]
+fn stationary_enemy_refreshes_a_moving_floor_one_tick_before_sight() {
+    let (mut c, mut stage) = standing([0.; 4]);
+    add_platform(&mut stage);
+    c.control_type = 1;
+    c.action_flags2 = 0x4000;
+    c.move_to_floor(&stage, 14, None);
+    assert_eq!(c.stage_position.y, 0.);
+    c.move_to_floor(&stage, 15, None);
+    assert_eq!(c.stage_position.y, -8.);
+    assert_eq!(c.action_flags2 & 0x4000, 0);
+    c.move_to_floor(&stage, 31, None);
+    assert_eq!(c.stage_position.y, 0.);
+    c.movement.x = 1.;
+    c.move_to_floor(&stage, 32, None);
+    assert_eq!(c.stage_position.y, -8.);
+}
+
+#[test]
+fn enemy_reads_a_tall_wall_before_reaching_it() {
+    let (mut c, mut stage) = standing([0.; 4]);
+    add_wall(&mut stage, -170.);
+    let face = &mut stage.groups[0].faces[0];
+    face.flags &= !0x20;
+    for v in &mut face.vertices[..2] {
+        v[1] = -341.;
+    }
+    c.control_type = 1;
+    c.movement.z = 4.;
+    c.move_on_ground(&stage);
+    assert_eq!(c.flags & 0x1010, 0x1010);
+    assert!(c.wall_normal.abs_diff_eq(-Vec3::Z, 0.000001));
+    assert_eq!(c.movement.z, 4.);
+    c.flags = 0;
+    c.action_flags |= 0x10;
+    c.previous_stage_position = c.position;
+    c.move_on_ground(&stage);
+    assert_eq!(c.flags & 0x1010, 0);
+    assert_eq!(c.wall_normal, Vec3::ZERO);
+}
+
+#[test]
+fn enemy_stops_at_deep_water_except_on_supported_bridges() {
+    for (episode, bridge, blocked) in [
+        (0, true, true),
+        (5, false, true),
+        (5, true, false),
+        (15, false, false),
+    ] {
+        let (mut c, mut stage) = standing([0.; 4]);
+        stage.episode = episode;
+        if bridge {
+            add_platform(&mut stage);
+        }
+        stage.attributes[8] = 15;
+        c.control_type = 1;
+        c.position.x = 78.;
+        c.previous_stage_position = c.position;
+        c.movement.x = 2.;
+        c.move_on_ground(&stage);
+        assert_eq!(
+            c.action_flags2 & 0x200000000000 != 0,
+            blocked,
+            "{episode} {bridge}"
+        );
+        assert_eq!(c.position.x, if blocked { 78. } else { 80. });
     }
 }

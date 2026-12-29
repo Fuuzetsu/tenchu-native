@@ -7,7 +7,16 @@ use glam::Vec3;
 use tenchu_assets::kurenai::collision::Group;
 
 impl Character {
-    pub(super) fn floor_on_ground(&mut self, groups: &[Group], ground: &Ground) {
+    pub(super) fn floor_on_ground(&mut self, groups: &[Group], ground: &Ground, floor_tick: u32) {
+        let enemy = self.control_type != 0;
+        if enemy
+            && self.offset_partner.is_none()
+            && self.movement == Vec3::ZERO
+            && self.action_flags2 & 0x200000000000 == 0
+            && (self.action_flags2 & 0x4000 == 0 || floor_tick & 15 != 15)
+        {
+            return;
+        }
         let mut position = self.stage_position;
         position.y -= 90.0;
         let query = Query {
@@ -62,9 +71,9 @@ impl Character {
                     for (index, axis) in [0, 2].into_iter().enumerate() {
                         let current = &mut self.wall_push[index];
                         let push = normal[axis] * 12.0;
-                        if *current > 0.0 && push > 0.0 {
+                        if !enemy && *current > 0.0 && push > 0.0 {
                             *current = current.max(push);
-                        } else if *current < 0.0 && push < 0.0 {
+                        } else if !enemy && *current < 0.0 && push < 0.0 {
                             *current = current.min(push);
                         } else {
                             *current += push;

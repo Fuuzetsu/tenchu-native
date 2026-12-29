@@ -306,7 +306,7 @@ impl Enemy {
         a.falling_into_abyss(data, m, timer);
         if movement || a.actor.action_flags2 & 0x10000000 != 0 {
             let start = m.hit_events.len();
-            a.resolve_movement(data, stage, control, m)?;
+            a.resolve_movement(data, stage, control, m, self.state.placement)?;
             m.respond_to(player, start);
             roster.apply_responses(data, m, start)?;
         }

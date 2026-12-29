@@ -428,3 +428,97 @@ fn kurenai_disc_result_panels_and_replay_records() {
         assert_eq!(save.game.characters[1].points, 99999);
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_frontend_textures_and_title() {
+    use tenchu_assets::kurenai::{menu::Screen, player::Hero, ui::SOLID};
+    use tenchu_kurenai::{
+        input::{CIRCLE, DOWN, Port, START},
+        menu::{Choice, Event, Tick, Title},
+        random::Random,
+    };
+    let assets = disc();
+    let t = assets.save_tables().unwrap();
+    for screen in [
+        Screen::Options,
+        Screen::Players,
+        Screen::Missions,
+        Screen::Items,
+    ] {
+        let art = assets.menu_art(screen).unwrap();
+        assert!(!art.pages.is_empty());
+    }
+    for hero in [Hero::Ayame, Hero::Rin] {
+        for (rank, costume) in [(0, 0), (1, 0), (2, 1), (3, 2), (4, 0)] {
+            let art = assets
+                .menu_art(Screen::Results {
+                    hero,
+                    rank,
+                    costume,
+                })
+                .unwrap();
+            assert_eq!(art.pages[art.extra(5)].size, [512, 448]);
+        }
+        for id in 0..15 {
+            let art = assets.menu_art(Screen::Abilities { hero, id }).unwrap();
+            assert_eq!(art.pages[art.extra(0)].size, [256, 256]);
+        }
+    }
+    let art = assets.menu_art(Screen::Title).unwrap();
+    assert_eq!(art.pages[art.page(28)].size, [512, 512]);
+    let mut save = Save::default();
+    let mut rng = Random::default();
+    let mut events = Vec::new();
+    let mut flags = 0;
+    let mut port = Port::default();
+    let mut title = Title::new(false);
+    let mut calls = 0;
+    let mut tick = |title: &mut Title, port: &Port, events: &mut Vec<Event>| {
+        title.tick(&mut Tick {
+            save: &mut save,
+            tables: &t,
+            art: &art,
+            port,
+            flags: &mut flags,
+            random: &mut rng,
+            timer: &mut || {
+                calls += 1;
+                7
+            },
+            events,
+        })
+    };
+    for _ in 0..430 {
+        assert_eq!(tick(&mut title, &port, &mut events), None);
+    }
+    assert_eq!(
+        events,
+        [
+            Event::Music {
+                id: 0,
+                repeat: false
+            },
+            Event::Sound(19, 2),
+            Event::Sound(20, 2)
+        ]
+    );
+    port.menu_repeat = START;
+    tick(&mut title, &port, &mut events);
+    port.menu_repeat = DOWN;
+    port.digital.pressed = CIRCLE;
+    tick(&mut title, &port, &mut events);
+    assert!(events.contains(&Event::Sound(24, 2)));
+    tick(&mut title, &port, &mut events);
+    let result = (0..40).find_map(|_| tick(&mut title, &port, &mut events));
+    assert_eq!(result, Some(Choice::Tutorial));
+    assert_eq!(calls, 120 * 12 + 400 * 9);
+    let mut quads = Vec::new();
+    title.draw(&mut quads, &save, &art);
+    assert!(
+        quads
+            .iter()
+            .all(|q| (q.page == SOLID || q.page < art.pages.len())
+                && q.xy.iter().flatten().all(|v| v.is_finite()))
+    );
+}

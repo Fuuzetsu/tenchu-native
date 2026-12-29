@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai menu textures and title (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/scene/{menu_loaders,texture_stream,
+texture_memory,menu_texture_tables,character_menus,result,paths}.c and
+src/title/{request,control,menu,menu_draw,menu_art,background,
+background_art,petals,blood,particle_motion,petal_draw,blood_draw}.c.
+Resolve the K2Tx directories from SLPS-25384 and load GTEX, OPTION,
+PLSEL, MISSSEL, ISEL and RESULTS from the mounted disc. Retain individual
+images for the extra texture slots. Read title placement data and strip
+speeds from the executable. The portable menu advances strip movement,
+blends, five-row alpha interpolation, Start behavior and timeout
+independently of drawing. Sound requests assume resident banks and a
+playing title track on the tick after its start request. Screen-space
+overlay quads retain the projected corners of the perspective strips.
+
 ## Kurenai post-mission results (2026-12-29)
 
 Ported tenchu-kurenai-decomp 8ba3a03 src/game/direct.c,

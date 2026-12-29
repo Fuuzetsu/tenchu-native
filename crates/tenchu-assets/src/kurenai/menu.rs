@@ -1,0 +1,158 @@
+//! Scene texture directories for the Japanese title, selectors and results.
+use super::{Assets, player::Hero, ui};
+use crate::{ReadAt, Result, darkness::float, i16_le, pixels::Image, u16_le, u32_le};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Screen {
+    Title,
+    Options,
+    Players,
+    Missions,
+    Items,
+    Results { hero: Hero, rank: u8, costume: u8 },
+    Abilities { hero: Hero, id: u8 },
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Sprite {
+    pub uv: [i16; 2],
+    pub size: [i16; 2],
+    pub pos: [i16; 2],
+}
+
+impl Sprite {
+    fn decode(row: &[u8]) -> Result<Self> {
+        Ok(Self {
+            uv: [i16_le(row, 0)?, i16_le(row, 2)?],
+            size: [i16_le(row, 4)?, i16_le(row, 6)?],
+            pos: [i16_le(row, 8)?, i16_le(row, 10)?],
+        })
+    }
+}
+
+pub struct Art {
+    pub screen: Screen,
+    pub pages: Vec<Image>,
+    pub title: [Sprite; 13],
+    pub glyphs: [Sprite; 5],
+    pub scroll: [f32; 14],
+    mapping: [Option<usize>; 64],
+    extra: Vec<usize>,
+}
+
+impl Art {
+    /// Physical images are retained across uploads to the same GS page.
+    pub fn page(&self, page: usize) -> usize {
+        self.mapping[page].expect("Kurenai menu page is not resident")
+    }
+
+    pub fn extra(&self, index: usize) -> usize {
+        self.extra[index]
+    }
+
+    fn read(&mut self, assets: &Assets<impl ReadAt>, archive: &str, addr: usize) -> Result<()> {
+        let entry = assets.disc.find(archive)?;
+        let file = assets.disc.file(&entry);
+        for row in assets.object(addr, 16)? {
+            let mode = u32_le(row, 8)?;
+            if mode == u32::MAX {
+                return Ok(());
+            }
+            let offset = u32_le(row, 0)?;
+            let size = u32_le(row, 4)?;
+            let bytes = file.read(u64::from(offset), size as usize)?;
+            let index = self.pages.len();
+            if u32_le(row, 12)? as i32 == -2 {
+                self.extra.push(index);
+            } else {
+                let page = u16_le(&bytes, 24)? as usize;
+                *self
+                    .mapping
+                    .get_mut(page)
+                    .ok_or("Kurenai menu page out of range")? = Some(index);
+            }
+            self.pages.push(ui::texture(&bytes, mode)?);
+        }
+        Err("Unterminated Kurenai menu texture directory".into())
+    }
+}
+
+impl<S: ReadAt> Assets<S> {
+    fn menu_sprites<const N: usize>(&self, addr: usize) -> Result<[Sprite; N]> {
+        let mut entries = [Sprite::default(); N];
+        for (sprite, row) in entries
+            .iter_mut()
+            .zip(self.table(addr, N * 12)?.chunks_exact(12))
+        {
+            *sprite = Sprite::decode(row)?;
+        }
+        Ok(entries)
+    }
+
+    pub fn menu_art(&self, screen: Screen) -> Result<Art> {
+        let mut scroll = [0.; 14];
+        let row = self.table(0x2c3670, 56)?;
+        for (i, value) in scroll.iter_mut().enumerate() {
+            *value = float(row, i * 4)?;
+        }
+        let mut art = Art {
+            screen,
+            pages: Vec::new(),
+            title: self.menu_sprites(0x2c35d0)?,
+            glyphs: self.menu_sprites(0x2c36b0)?,
+            scroll,
+            mapping: [None; 64],
+            extra: Vec::new(),
+        };
+        const GRAPHICS: &str = "ARC/GTEX.BIN";
+        const RESULTS: &str = "ARC/RESULTS.BIN";
+        match screen {
+            Screen::Title => art.read(self, GRAPHICS, 0x2b5ee0)?,
+            Screen::Options => art.read(self, "ARC/OPTION.BIN", 0x2b8940)?,
+            Screen::Players => {
+                art.read(self, GRAPHICS, 0x2b6db0)?;
+                art.read(self, "ARC/PLSEL.BIN", 0x2b6df0)?;
+            }
+            Screen::Missions => art.read(self, "ARC/MISSSEL.BIN", 0x2b6e20)?,
+            Screen::Items => {
+                art.read(self, GRAPHICS, 0x2b5af0)?;
+                art.read(self, "ARC/ISEL.BIN", 0x2b6f50)?;
+            }
+            Screen::Results {
+                hero,
+                rank,
+                costume,
+            } => {
+                let h = hero as usize;
+                art.read(self, GRAPHICS, 0x2b5af0)?;
+                match rank {
+                    0 => art.read(self, RESULTS, 0x2b75a0 + h * 176)?,
+                    4 => art.read(self, RESULTS, 0x2b7010 + h * 240)?,
+                    1..=3 if costume < 5 => {
+                        art.read(self, RESULTS, [0x2b71f0, 0x2b7380][h])?;
+                        art.read(
+                            self,
+                            RESULTS,
+                            self.pointer(0x2b7570 + (h * 5 + costume as usize) * 4)?,
+                        )?;
+                    }
+                    _ => return Err("Invalid Kurenai result scene".into()),
+                }
+            }
+            Screen::Abilities { hero, id } if id < 15 => {
+                // Extra pages from the initial scene remain resident as
+                // individual explanations are loaded over it.
+                art.read(self, RESULTS, self.pointer(0x2b7c90 + hero as usize * 4)?)?;
+                if id != 0 {
+                    art.read(
+                        self,
+                        RESULTS,
+                        self.pointer(0x2b7c90 + id as usize * 8 + hero as usize * 4)?,
+                    )?;
+                }
+            }
+            Screen::Abilities { .. } => return Err("Invalid Kurenai ability scene".into()),
+        }
+        Ok(art)
+    }
+}

@@ -16,6 +16,7 @@ pub mod effects;
 pub use crawl::CrawlRegion;
 pub mod input;
 pub mod items;
+pub mod menu;
 pub mod motion;
 pub mod patrol;
 mod pitfall;

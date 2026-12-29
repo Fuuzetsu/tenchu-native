@@ -240,8 +240,10 @@ fn kurenai_disc_snare_pair() {
                 .unwrap();
             roster.apply_responses(&mut m, 0);
             if tick >= 65 {
-                let e = roster.get_mut(0).unwrap();
-                e.tick(&data, &stage, &mut p, &mut m, &mut || 0).unwrap();
+                roster
+                    .tick_enemy(0, &data, &stage, &mut p, &mut m, &mut || 0)
+                    .unwrap();
+                let e = roster.get(0).unwrap();
                 let c = &e.unit.actor;
                 if c.life != 35.0 {
                     impact.get_or_insert(tick);
@@ -295,4 +297,115 @@ fn kurenai_disc_snare_pair() {
         );
         assert_eq!(m.score.stealth_types[7], i16::from(!alert));
     }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_enemy_sight() {
+    use glam::Vec3;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut layout = assets.enemy_layout(0, 0).unwrap();
+    layout.initial = 2;
+    let mut p = Player::new(&data, stage.start).unwrap();
+    let mut m = Mission::new(0, 1);
+    m.register_player(&mut p.actor);
+    layout.placements[1].position = (p.actor.position + Vec3::Z * 200.).extend(1.).to_array();
+    layout.placements[1].yaw_degrees = 0;
+    data.load_enemies(&assets, &layout).unwrap();
+    let mut roster = Roster::make(layout, &mut m, &mut || 0).unwrap();
+    for _ in 0..2 {
+        roster
+            .initialize(&data, &stage, &mut m, |_| true, &mut || 0)
+            .unwrap();
+    }
+    let mut group = assets.enemy_layout(0, 0).unwrap();
+    group.initial = 3;
+    group.placements[2].position = (p.actor.position + Vec3::Z * 100.).extend(1.).to_array();
+    let mut separate = Mission::new(0, 1);
+    let mut others = Roster::make(group, &mut separate, &mut || 0).unwrap();
+    for _ in 0..2 {
+        others
+            .initialize(&data, &stage, &mut separate, |_| true, &mut || 0)
+            .unwrap();
+    }
+    let e = roster.get_mut(1).unwrap();
+    m.total_count = 14;
+    e.select_target(&others, &data, &stage, &m, &p);
+    assert_eq!(e.unit.actor.target_distance, 10000000.);
+    m.total_count = 15;
+    e.select_target(&others, &data, &stage, &m, &p);
+    assert_ne!(e.unit.actor.flags & 0x80000000, 0);
+    assert_eq!(
+        e.unit.actor.target_distance,
+        (40000. + (0.3 * p.actor.height).powi(2)).sqrt()
+    );
+    e.unit.model.set_direction(Vec3::Y * std::f32::consts::PI);
+    assert!(e.sees_player(&data, &stage, &m, &p));
+    e.unit.actor.flags &= !0x80000000;
+    assert!(!e.sees_player(&data, &stage, &m, &p));
+    m.master.precaution = 17;
+    assert!(e.sees_player(&data, &stage, &m, &p));
+    p.actor.status = 0x20;
+    assert!(!e.sees_player(&data, &stage, &m, &p));
+    assert_ne!(e.unit.actor.flags & 0x8000000, 0);
+    m.game.cutscene_status = 4;
+    assert!(e.sees_player(&data, &stage, &m, &p));
+    assert_eq!(e.unit.actor.flags & 0x8000000, 0);
+    m.game.fade.alpha = 127.5;
+    assert!(!e.sees_player(&data, &stage, &m, &p));
+    m.game.fade.alpha = 0.;
+    e.unit.actor.flags |= 0x200;
+    assert!(!e.sees_player(&data, &stage, &m, &p));
+
+    let other_id = others.get(2).unwrap().unit.actor.id;
+    assert_eq!(e.nearest(&others, &stage, &p, 10.), other_id);
+    assert_eq!(e.unit.actor.target_distance, 100.);
+    assert_eq!(e.nearest(&others, &stage, &p, 9.), p.actor.id);
+    let candidate = &mut others.get_mut(2).unwrap().unit;
+    candidate.actor.stage_position = e.unit.actor.stage_position + Vec3::Y * 900.;
+    candidate.actor.behavior_state = 7;
+
+    assert_eq!(e.nearest(&others, &stage, &p, 1.), other_id);
+    assert_eq!(e.unit.actor.target_distance, 900.);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_tail_failure() {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(3).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let layout = assets.enemy_layout(3, 0).unwrap();
+    data.load_enemies(&assets, &layout).unwrap();
+    let mut m = Mission::new(3, 1);
+    let mut roster = Roster::make(layout, &mut m, &mut || 0).unwrap();
+    for _ in 0..2 {
+        roster
+            .initialize(&data, &stage, &mut m, |_| true, &mut || 0)
+            .unwrap();
+    }
+    let mut p = Player::new(&data, stage.start).unwrap();
+    let e = roster.get_mut(0).unwrap();
+    m.game.judgment = 1;
+    p.actor.stage_position = e.unit.actor.stage_position + glam::Vec3::X * 1200.;
+    e.check_tailing(&mut m, &p.actor);
+    assert_eq!(e.state.out_of_range, 0);
+    m.enemy_control &= !0x40;
+    for _ in 0..301 {
+        e.check_tailing(&mut m, &p.actor);
+    }
+    assert!(!m.game.special_end);
+    e.check_tailing(&mut m, &p.actor);
+    assert!(m.game.special_end);
+    m.game.special_end = false;
+    p.actor.stage_position.x -= 1.;
+    e.unit.actor.life -= 1.;
+    e.unit.actor.poison_flags = 3;
+    e.check_tailing(&mut m, &p.actor);
+    assert!(m.game.special_end);
+    assert_eq!((e.state.out_of_range, e.unit.actor.poison_flags), (0, 0));
 }

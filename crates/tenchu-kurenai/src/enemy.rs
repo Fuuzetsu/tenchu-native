@@ -11,6 +11,7 @@ use tenchu_assets::{Result, kurenai::patrol::Layout};
 mod activity;
 mod initialize;
 mod master;
+mod sight;
 use initialize::Pending;
 pub use master::{Master, Noise};
 
@@ -32,6 +33,7 @@ pub struct State {
     pub route: usize,
     pub player_distance: f32,
     pub escape_state: i8,
+    pub out_of_range: i16,
     pub special_attack_ready: i8,
     pub ignore_rice: bool,
     pub reserved_1780: u16,
@@ -138,6 +140,29 @@ impl Roster {
             Task::Running(enemy) => Some(enemy),
             _ => None,
         }
+    }
+
+    pub fn tick_enemy(
+        &mut self,
+        slot: usize,
+        data: &Resources,
+        stage: &Stage,
+        player: &mut Actor,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
+        let Some(entry) = self.slots.get_mut(slot) else {
+            return Err(format!("Invalid Kurenai enemy slot {slot}"));
+        };
+        if !matches!(entry, Some(Task::Running(_))) {
+            return Ok(());
+        }
+        let Some(Task::Running(mut enemy)) = entry.take() else {
+            unreachable!()
+        };
+        let result = enemy.tick(self, data, stage, player, m, timer);
+        self.slots[slot] = Some(Task::Running(enemy));
+        result
     }
 
     pub fn initialize(

@@ -25,6 +25,7 @@ pub struct Master {
     pub sender: Option<usize>,
     pub distance: f32,
     pub status: i16,
+    pub stop: i16,
     pub communication: u8,
     pub communication_frames: i16,
     pub communication_sender: Option<usize>,

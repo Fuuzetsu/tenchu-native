@@ -68,8 +68,9 @@ impl Roster {
 }
 
 impl Enemy {
-    pub fn tick(
+    pub(crate) fn tick(
         &mut self,
+        roster: &Roster,
         data: &Resources,
         stage: &Stage,
         player: &mut Actor,
@@ -87,6 +88,7 @@ impl Enemy {
             pending_precaution: m.pending_precaution,
             ..Default::default()
         };
+        self.check_tailing(m, &player.actor);
         let first = m.hit_events.len();
         let a = &mut self.unit;
         a.events.clear();
@@ -118,6 +120,8 @@ impl Enemy {
         let has_pose = data.character(&a.actor).motions[2].is_some();
         m.try_win_pose(&mut a.actor, has_pose);
         a.move_direction = a.actor.rotation.y;
+        self.select_target(roster, data, stage, m, player);
+        let a = &mut self.unit;
         a.input.buttons = Default::default();
         a.matched_commands = 0;
         a.actor.recover();
@@ -134,6 +138,7 @@ impl Enemy {
         if self.can_move(false, 1000.0) {
             self.unit.actor.enemy_bodies(&mut m.combat);
         }
+        self.look_at_target(roster, m, player);
         let movement = self.can_move(true, 3500.0);
         let a = &mut self.unit;
         if a.actor.action_flags2 & 0x800 != 0 {

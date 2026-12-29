@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai target perception (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_main.c`,
+`enemy_target_select.c`, `enemy_visibility.c`, `enemy_near_target.c`,
+`enemy_look_face.c`, `enemy_look_target_range_check.c`, `bs00_patrol_setup.c`,
+`warp_checks.c`, `src/graphics/fade_draw.c`, and
+`src/math/{direction,orientation,vu_vector}.c`. Keep the staggered
+16-tick phase, prior lock, horizontal and vertical angle comparisons,
+posture and disguise masks, terrain and BOH eye check and the ally
+search's linear distance versus squared range. The guard-mode 45
+distance and injury check raises the special-end flag. Scripted
+judgment transitions and actual mission ending remain separate.
+
 ## Kurenai cord attack and victim (2026-12-29)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/damage_hit.c`

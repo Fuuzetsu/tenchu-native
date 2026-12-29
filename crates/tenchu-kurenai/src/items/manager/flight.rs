@@ -39,6 +39,19 @@ impl Item {
         let c = &ctx.owner.actor;
         if self.step == 0 {
             self.body.flags |= 0x1000;
+            if self.code == 0x2716 {
+                self.body.position = Vec3::Z * 25.;
+                self.step = 8;
+                self.visible = true;
+                return;
+            }
+            if matches!(self.code, 0x2717 | 0x276b) {
+                if self.code == 0x2717 {
+                    self.body.flags |= 0x8000;
+                }
+                self.step = 3;
+                return;
+            }
             if self.code == 0x2714 {
                 self.body.flags |= 0x8000;
                 self.step = 12;
@@ -59,13 +72,13 @@ impl Item {
         } else if self.step != 12
             && (self.user_action != c.action || c.action_flags2 & 0x1000000 != 0)
         {
-            if self.step == 2 {
+            if matches!(self.step, 2 | 3) || self.step == 8 && self.body.flags & 0x10000 != 0 {
                 self.body.flags |= 8;
             } else {
                 self.interrupt(ctx);
             }
         }
-        self.visible = self.body.flags & 0x8000 == 0;
+        self.visible = self.step != 3 && self.body.flags & 0x8000 == 0;
     }
 
     pub(super) fn interrupt(&mut self, ctx: &mut Update) {
@@ -97,8 +110,10 @@ impl Item {
             }
         } else if hit & GROUND != 0 {
             if dropping
-                && (matches!(self.code, 0x2713 | 0x2718 | 0x2720 | 0x2736 | 0x274b)
-                    || matches!(self.code, 0x2715 | 0x2723) && self.body.flags & 0x400 != 0)
+                && (matches!(
+                    self.code,
+                    0x2713 | 0x2716 | 0x2717 | 0x2718 | 0x2720 | 0x2736 | 0x274b
+                ) || matches!(self.code, 0x2715 | 0x2723) && self.body.flags & 0x400 != 0)
             {
                 State::DropStay
             } else {
@@ -328,8 +343,8 @@ impl Item {
             } else {
                 self.body.velocity.y *= 0.002;
             }
-            if matches!(self.code, 0x2713 | 0x2742) {
-                if self.code == 0x2742 {
+            if matches!(self.code, 0x2713 | 0x2716 | 0x2717 | 0x2742) {
+                if self.code != 0x2713 {
                     self.direction = normalized(self.direction);
                 }
                 self.drag *= 0.2;
@@ -350,7 +365,7 @@ impl Item {
         self.body.velocity.x = self.direction.x * self.speed;
         self.body.velocity.z = self.direction.z * self.speed;
         if self.body.velocity.y
-            < if matches!(self.code, 0x2713 | 0x2742) {
+            < if matches!(self.code, 0x2713 | 0x2716 | 0x2717 | 0x2742) {
                 1.
             } else {
                 2.

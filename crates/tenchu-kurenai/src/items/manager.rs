@@ -9,9 +9,9 @@ mod flight;
 mod lures;
 mod mines;
 mod mouse;
-mod shuriken;
+mod projectile;
 mod spread;
-pub(crate) use shuriken::sight_target;
+pub(crate) use projectile::sight_target;
 mod pickup;
 mod placement;
 use super::physics::{Body, DEEP_WATER, GROUND};
@@ -322,9 +322,15 @@ impl Item {
             State::Held => self.held(ctx),
             State::Reflected | State::Release if self.code == 0x2742 => self.spread_blade(ctx),
             State::Stay if self.code == 0x2742 => self.blade_stay(ctx),
-            State::Reflected => self.shuriken(ctx),
-            State::Release | State::Bound | State::Knocked if self.code == 0x2713 => {
-                self.shuriken(ctx)
+            State::Bound | State::Stay if matches!(self.code, 0x2717 | 0x276b) => {
+                ctx.spark(self.id, 0x69, self.body.position);
+                self.body.flags |= 0x200008;
+            }
+            State::Reflected => self.projectile(ctx),
+            State::Release | State::Bound | State::Knocked
+                if matches!(self.code, 0x2713 | 0x2717 | 0x276b) =>
+            {
+                self.projectile(ctx)
             }
             State::Stay if self.code == 0x2713 => self.shuriken_stay(ctx),
             State::Release | State::Drop | State::DropBound | State::Knocked => self.flight(ctx),
@@ -338,7 +344,12 @@ impl Item {
             State::Stay if self.code == 0x2719 => self.rice_stay(ctx),
             State::Stay if self.code == 0x274b => self.bone_stay(ctx),
             State::Stay if self.code != 0x2735 => self.bottle_stay(ctx),
-            State::Water if !matches!(self.code, 0x2735 | 0x2714 | 0x271f | 0x2722 | 0x2745) => {
+            State::Water
+                if !matches!(
+                    self.code,
+                    0x2735 | 0x2714 | 0x271f | 0x2722 | 0x2745 | 0x276b
+                ) =>
+            {
                 self.sink(ctx)
             }
             State::DropStay => self.drop_stay(ctx),

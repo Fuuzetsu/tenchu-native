@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai blowgun and samurai projectiles (2026-12-29)
+
+Reference: user-provided tenchu-kurenai-decomp 8ba3a03, src/character/
+item_use_{aimed_throw,blowgun}.c, src/item/{held,blowgun,blowgun_collision,
+blowgun_flight,enemy_darts,definitions,target_move}.c and
+include/projectile_flight.h. Darts delay speed decay until after the
+first half-wave. The samurai check preserves NaN for a horizontal shot.
+The tube and dart have distinct task and interruption states. Standing,
+crawl, cancel and level-shot tests use the supplied SLPS-25384 data.
+Nonplayer targeting and sight camera control are pending.
+
 ## Kurenai caltrops (2026-12-29)
 
 Reference: user-provided tenchu-kurenai-decomp 8ba3a03, src/character/

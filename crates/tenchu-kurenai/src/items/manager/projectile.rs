@@ -44,7 +44,7 @@ impl Item {
         match response {
             ItemResponse::Destroy => self.body.flags |= 8,
             ItemResponse::Reflect(owner) | ItemResponse::Deflect(owner)
-                if matches!(self.code, 0x2713 | 0x2742) =>
+                if matches!(self.code, 0x2713 | 0x2717 | 0x276b | 0x2742) =>
             {
                 self.owner = Some(owner);
                 self.state = if self.code == 0x2742 || matches!(response, ItemResponse::Reflect(_))
@@ -59,28 +59,46 @@ impl Item {
         }
     }
 
-    fn shuriken_start(&mut self, ctx: &mut Update) {
+    fn projectile_start(&mut self, ctx: &mut Update) {
         let c = &ctx.owner.actor;
-        self.body.radius = 10.;
-        ctx.combat.next_id();
+        let star = self.code == 0x2713;
+        self.body.radius = if star { 10. } else { 15. };
+        if star {
+            ctx.combat.next_id();
+        } else {
+            self.angles = c.rotation;
+        }
         self.enter(ctx.combat);
         let o = ctx.combat.object_mut(Some(self.id)).unwrap();
-        o.strike.flags = 0x402000c;
         o.collision_flags |= 4;
-        o.strike.damage = if c.category == 3 { 12. } else { 10. };
+        (o.strike.flags, o.strike.damage) = match self.code {
+            0x2717 => (0x406000f, 1.),
+            0x2713 if c.category == 3 => (0x402000c, 12.),
+            _ => (0x402000c, 10.),
+        };
         o.attack_filter |= 2;
         let p = self.body.position;
         let (target, dir) = if let Some(target) = self.aim_point {
             (target, normalized(target - p))
         } else {
-            let (s, c) = sin_cos(ctx.owner.model.angles.y);
-            let dir = normalized(Vec3::new(-s * 8., 1., -c * 8.));
+            let dir = if star {
+                let (s, c) = sin_cos(ctx.owner.model.angles.y);
+                normalized(Vec3::new(-s * 8., 1., -c * 8.))
+            } else {
+                normalized(super::flight::direction(c.rotation.y))
+            };
             (p + dir * 1000., dir)
         };
         self.body.normal = normalized(dir);
         let speed = if c.status & 0x40 != 0 { 36. } else { 24. };
         self.body.velocity = self.body.normal * speed;
-        self.travel = ((target.y - p.y) / self.body.velocity.y).min(75.);
+        let steps = (target.y - p.y) / self.body.velocity.y;
+        // The samurai variant preserves NaN from a level shot.
+        self.travel = if self.code == 0x276b && steps.is_nan() {
+            steps
+        } else {
+            steps.min(75.)
+        };
         ctx.events.push(HitEvent::ItemEffect {
             item: self.id,
             kind: 0x67,
@@ -90,7 +108,9 @@ impl Item {
         self.drift = -0.8;
         self.speed_scale = 1.;
         self.spin = 0.;
-        ctx.events.push(HitEvent::Sound(self.id, 0x33));
+        if star {
+            ctx.events.push(HitEvent::Sound(self.id, 0x33));
+        }
         self.step = 1;
     }
 
@@ -105,10 +125,12 @@ impl Item {
                 self.step = 2;
             }
         }
-        self.drift += 0.06;
-        self.speed_scale = (self.speed_scale - 0.00005).max(0.);
-        drift += self.drift;
-        self.body.velocity *= self.speed_scale;
+        if self.code == 0x2713 || self.step == 2 {
+            self.drift += if self.code == 0x2713 { 0.06 } else { 0.1 };
+            self.speed_scale = (self.speed_scale - 0.00005).max(0.);
+            drift += self.drift;
+            self.body.velocity *= self.speed_scale;
+        }
         let mut movement = self.body.velocity;
         if self.body.flags & 0x100 != 0 || self.state == State::Reflected {
             movement.y = (movement.y + drift).min(45.);
@@ -176,7 +198,32 @@ impl Item {
         self.step = 1;
     }
 
-    pub(super) fn shuriken(&mut self, ctx: &mut Update) {
+    pub(super) fn dart_advance(&mut self, ctx: &mut Update, movement: Vec3) {
+        let hit = super::spread::dart_sweep(
+            ctx.stage,
+            &mut self.body.position,
+            self.body.radius,
+            movement,
+        );
+        if hit == 0 {
+            ctx.combat.object_mut(Some(self.id)).unwrap().strike.hits[0] = Hit::Sphere {
+                center: self.body.position,
+                radius: 15.,
+            };
+        } else {
+            self.state = if hit == 2 {
+                State::Water
+            } else if self.code == 0x276b && self.state == State::Release {
+                State::Stay
+            } else {
+                State::Bound
+            };
+            self.step = 0;
+        }
+        self.visible = true;
+    }
+
+    pub(super) fn projectile(&mut self, ctx: &mut Update) {
         let flying = matches!(self.state, State::Release | State::Reflected);
         let radius = if self.state == State::Release {
             5.
@@ -185,7 +232,7 @@ impl Item {
         };
         if self.step == 0 {
             match self.state {
-                State::Release => self.shuriken_start(ctx),
+                State::Release => self.projectile_start(ctx),
                 State::Reflected => {
                     self.body.velocity.x *= -1.;
                     self.body.velocity.z *= -1.;
@@ -199,6 +246,10 @@ impl Item {
         } else {
             self.body.velocity
         };
+        if self.code != 0x2713 {
+            self.dart_advance(ctx, movement);
+            return;
+        }
         self.projectile_hit(ctx.stage, movement);
         if flying {
             self.angles = orientation(self.body.velocity);

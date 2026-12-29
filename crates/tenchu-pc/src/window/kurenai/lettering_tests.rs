@@ -106,6 +106,7 @@ fn kurenai_disc_lettering() -> Result<()> {
     for _ in 0..240 {
         title.tick(&mut Tick {
             save: &mut save,
+            music: tenchu_kurenai::audio::Status::Playing,
             tables: &tables,
             art: &art,
             port: &Default::default(),

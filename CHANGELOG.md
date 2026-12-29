@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai title and gallery menus now follow the music transitions.
+  Movies finish pending audio changes so old sounds do not return
+  when playback ends.
 - Defeating distant guards with F1 now lets their deaths count
   toward Kurenai objectives after you leave the room.
 - Kurenai now checks character visibility against both gameplay

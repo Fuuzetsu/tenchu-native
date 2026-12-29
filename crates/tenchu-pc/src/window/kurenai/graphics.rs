@@ -1210,9 +1210,10 @@ mod tests {
         let mut clip =
             tenchu_kurenai::movie::Sequence::new(tenchu_kurenai::movie::Part::Gallery(1));
         let mut clip_save = Save::default();
+        let mut audio = tenchu_kurenai::audio::Audio::load(&assets).unwrap();
         graphics.movie(&clip, &target);
         for _ in 0..61 {
-            clip.tick(&assets, 0, &mut clip_save).unwrap();
+            clip.tick(&assets, 0, &mut clip_save, &mut audio).unwrap();
         }
         let picture = || clip.movie.as_ref().unwrap().frame();
         let mut render_clip = || {
@@ -1231,6 +1232,7 @@ mod tests {
             selector
                 .tick(&mut tenchu_kurenai::menu::Tick {
                     save: &mut clip_save,
+                    music: audio.music_status(),
                     tables: &tables,
                     art: &art,
                     port: &Default::default(),

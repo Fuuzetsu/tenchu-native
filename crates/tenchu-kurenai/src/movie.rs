@@ -1,9 +1,9 @@
 //! The game suspends its normal task loop for StrMovieOpenNum. Two fields
 //! present one decoded picture. PCM runs on the same nominal 48 kHz clock
-//! as game sound, without mixing the suspended effects into the stream.
+//! as game sound. The IOP voice clocks keep running while tasks are suspended.
 use crate::{
     Assets,
-    audio::{FRAMES, config_volume},
+    audio::{Audio, FRAMES, Music, Status, config_volume},
     input::START,
 };
 use tenchu_assets::{ReadAt, Result, kurenai::movie::Stream, pixels::Image};
@@ -121,14 +121,14 @@ impl Part {
     }
 
     fn delay(self) -> u8 {
-        // Count the process updates before glbMPEGReq is issued, assuming
-        // the sound driver is idle on the first status poll.
+        // Include the field that sets glbMPEGReq. main2 checks it at
+        // the beginning of the following field, before dispatching tasks.
         match self {
-            Self::Company => 31,
+            Self::Company => 32,
             Self::Publisher => 1,
-            Self::Title => 19,
+            Self::Title => 20,
             Self::Preview(_) | Self::StaffRoll => 4,
-            Self::Narration(_) => 28,
+            Self::Narration(_) => 29,
             Self::Introduction(_) => 13,
             Self::Gallery(_) => 0,
         }
@@ -171,10 +171,30 @@ impl Sequence {
         assets: &Assets<impl ReadAt>,
         held: u16,
         save: &mut crate::save::Save,
+        audio: &mut Audio,
     ) -> Result<[[i16; 2]; FRAMES]> {
-        if self.finished || self.delay != 0 {
-            self.delay = self.delay.saturating_sub(1);
+        if self.finished {
             return Ok([[0; 2]; FRAMES]);
+        }
+        if self.delay != 0 {
+            // ProcessNarration issues its own stop. The preview and
+            // credits tasks run the same field that creates them.
+            match (self.part, self.delay) {
+                (Part::Narration(_), 29) | (Part::Preview(_) | Part::StaffRoll, 3) => {
+                    audio.music(Music::Stop);
+                }
+                _ => (),
+            }
+            let poll = match self.part {
+                Part::Company => self.delay > 1,
+                Part::Title | Part::Preview(_) | Part::StaffRoll => self.delay == 2,
+                Part::Narration(_) => self.delay == 11,
+                _ => false,
+            };
+            if !poll || audio.music_status() == Status::Idle {
+                self.delay -= 1;
+            }
+            return audio.tick(assets, false);
         }
         if self.movie.is_none() {
             self.movie = Some(Box::new(Movie::open(
@@ -188,20 +208,28 @@ impl Sequence {
         }
         let movie = self.movie.as_mut().unwrap();
         let pcm = movie.tick(assets, held)?;
-        if movie.finished() {
-            match self.part {
-                Part::Preview(episode) => save.game.preview(episode),
-                Part::StaffRoll => save.game.staff_roll(),
-                _ => (),
-            }
-            if let Some(part) = self.part.next(movie.skipped()) {
-                *self = Self::new(part);
-            } else {
-                self.finished = true;
-                self.movie = None;
-            }
+        if !movie.finished() {
+            audio.movie_field();
+            return Ok(pcm);
         }
-        Ok(pcm)
+        let next = self.part.next(movie.skipped());
+        if !matches!(self.part, Part::Company | Part::Publisher)
+            && !matches!(next, Some(Part::Introduction(_)))
+        {
+            audio.restore_music_volume();
+        }
+        match self.part {
+            Part::Preview(episode) => save.game.preview(episode),
+            Part::StaffRoll => save.game.staff_roll(),
+            _ => (),
+        }
+        if let Some(part) = next {
+            *self = Self::new(part);
+        } else {
+            self.finished = true;
+            self.movie = None;
+        }
+        audio.tick(assets, false)
     }
 }
 

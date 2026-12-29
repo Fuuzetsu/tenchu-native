@@ -675,9 +675,11 @@ fn kurenai_disc_frontend_textures_and_title() {
     let mut flags = 0;
     let mut port = Port::default();
     let mut title = Title::new(false);
+    let music = std::cell::Cell::new(tenchu_kurenai::audio::Status::Idle);
     let mut calls = 0;
     let mut tick = |title: &mut Title, port: &Port, events: &mut Vec<Event>| {
         title.tick(&mut Tick {
+            music: music.get(),
             save: &mut save,
             tables: &t,
             art: &art,
@@ -691,7 +693,17 @@ fn kurenai_disc_frontend_textures_and_title() {
             events,
         })
     };
-    for _ in 0..430 {
+    port.menu_repeat = START;
+    tick(&mut title, &port, &mut events);
+    music.set(tenchu_kurenai::audio::Status::Ready);
+    for _ in 0..3 {
+        tick(&mut title, &port, &mut events);
+    }
+    assert_eq!(events.len(), 1);
+    assert_eq!(title.fade.alpha, 128.);
+    port.menu_repeat = 0;
+    music.set(tenchu_kurenai::audio::Status::Playing);
+    for _ in 0..429 {
         assert_eq!(tick(&mut title, &port, &mut events), None);
     }
     assert_eq!(
@@ -757,6 +769,7 @@ fn kurenai_disc_first_options_to_story_loadout() {
         port.menu_repeat = buttons;
         let action = menu
             .tick(&mut Tick {
+                music: tenchu_kurenai::audio::Status::Playing,
                 save: &mut save,
                 tables: &tables,
                 art,
@@ -879,6 +892,7 @@ fn kurenai_disc_player_switch_and_camera() {
         port.digital.pressed = buttons;
         port.menu_repeat = buttons;
         menu.tick(&mut Tick {
+            music: tenchu_kurenai::audio::Status::Playing,
             save: &mut save,
             tables: &tables,
             art: &art,
@@ -1279,6 +1293,7 @@ fn kurenai_disc_round_selector_records_locks_and_reentry() {
             let mut events = Vec::new();
             let action = menu
                 .tick(&mut Tick {
+                    music: tenchu_kurenai::audio::Status::Playing,
                     save: &mut save,
                     tables: &tables,
                     art: &art,
@@ -1389,6 +1404,7 @@ fn kurenai_disc_gallery_pages_preserve_transitions_and_save_flags() {
     assert_eq!(art.pages.len(), 19);
     let mut menu = Menu::gallery(false);
     let mut save = Save::default();
+    let music = std::cell::Cell::new(audio::Status::Playing);
     let mut tick = |menu: &mut Menu, save: &mut Save, key, frames| {
         let mut events = Vec::new();
         let mut action = None;
@@ -1403,6 +1419,7 @@ fn kurenai_disc_gallery_pages_preserve_transitions_and_save_flags() {
             let next = menu
                 .tick(&mut Tick {
                     save,
+                    music: music.get(),
                     tables: &tables,
                     art: &art,
                     port: &port,
@@ -1535,10 +1552,19 @@ fn kurenai_disc_gallery_pages_preserve_transitions_and_save_flags() {
     tick(&mut menu, &mut save, DOWN | CIRCLE, 66);
     assert_eq!(menu.screen(), Screen::Gallery(GalleryPage::Movies));
     let (action, events, _) = tick(&mut menu, &mut save, CIRCLE, 53);
-    assert!(matches!(action, Some(Action::Movie(1))));
+    assert!(action.is_none());
     assert_eq!(save.game.movies[0], 1);
     assert_eq!(events, [Event::Sound(22, 2), Event::StopMusic]);
+    music.set(audio::Status::Idle);
+    assert!(tick(&mut menu, &mut save, 0, 20).0.is_none());
+    assert!(matches!(
+        tick(&mut menu, &mut save, 0, 1).0,
+        Some(Action::Movie(1))
+    ));
     tick(&mut menu, &mut save, 0, 86);
+    assert!(tick(&mut menu, &mut save, CROSS, 1).1.is_empty());
+    music.set(audio::Status::Playing);
+    tick(&mut menu, &mut save, 0, 68);
     assert!(matches!(
         tick(&mut menu, &mut save, CROSS, 108).0,
         Some(Action::Save)
@@ -1931,6 +1957,7 @@ fn kurenai_disc_manual_card_prompts_protect_the_campaign() {
             };
             let action = menu
                 .tick(&mut Tick {
+                    music: tenchu_kurenai::audio::Status::Playing,
                     save,
                     tables: &tables,
                     art,

@@ -193,6 +193,25 @@ uses the original gust rolls and blast slots, with local speed and
 acceleration for the other region. The checkpoint saves both particle
 fields and the regional motion. Each draw reads the completed tick.
 
+## Kurenai menu music gates and movie audio clocks (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 src/system/frame.c,
+src/task/{lifecycle,dispatch}.c, src/title/control.c, src/menu/
+{extras_movie,next_time}.c, src/process/{initialize,movie,narration,
+interludes}.c, src/episode/{staff_roll,staff_roll_create}.c,
+src/sound/{game_bgm,background_control}.c and src/iop/effect_timer.c.
+Use the current stream status for the title, Extras and movie transitions,
+including the company logo counter. Process the request field before
+entering MPEG on the next field. Credits and NextTime create their
+priority 15000 tasks after the process and stop the stream in the same
+field. Narration issues its own stop before the 17-field wait.
+
+The IOP voice timers continue during MPEG. Suspend game-side queue
+transfers and voice polls until control returns from the movie player.
+Keep the existing movie PCM output and synchronous bank re-entry. The
+fixtures cover incoming fades, stopping loops for credits and previews,
+menu input gates and a menu cue ending before a skipped movie returns.
+
 ## Kurenai queued HP and lock-on display (2026-12-30)
 
 Compared tenchu-kurenai-decomp 8ba3a03 src/character/{damage_work,
@@ -1503,9 +1522,9 @@ roll use the supplied tenchu-kurenai-decomp 8ba3a03 process/movie.c,
 movie_data.c, narration.c, interludes.c, game.c and result.c plus
 menu/next_time.c and episode/staff_roll.c. Movie rectangles use
 movie/display.c and movie/playback.c. The host suspends other processes
-and mixes the decoded stream in place of ordinary game sound. The idle
-poll is assumed ready and device-specific read and GS delays are not
-reproduced. F6 and the game switcher can enter the title directly.
+and mixes the decoded stream in place of ordinary game sound. Device
+read and GS delays remain unmodeled. F6 and the game switcher can enter
+the title directly.
 
 ## Kurenai animated particle draws (2026-12-29)
 

@@ -160,6 +160,7 @@ impl Gallery {
                 self.step = 301;
                 self.media.delay = 20;
             }
+            301 if tick.music != crate::audio::Status::Idle => (),
             301 | 302 if self.media.delay > 0 => self.media.delay -= 1,
             301 => {
                 self.step = 302;
@@ -173,7 +174,7 @@ impl Gallery {
                 music(tick);
                 self.step = 304;
             }
-            304 => self.step = 1,
+            304 if tick.music == crate::audio::Status::Playing => self.step = 1,
             _ => (),
         }
         None

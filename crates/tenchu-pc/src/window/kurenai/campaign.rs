@@ -342,7 +342,10 @@ impl Campaign {
     }
 
     fn play_movie(&mut self, part: Part) {
-        self.audio.music(Music::Stop);
+        // A direct intro request can interrupt the title's queued music.
+        if matches!(part, Part::Company | Part::Title) {
+            self.audio.music(Music::Stop);
+        }
         self.movie = Some(Sequence::new(part));
     }
 
@@ -682,7 +685,12 @@ impl Campaign {
         timer: &mut impl FnMut() -> u16,
     ) -> Result<[[i16; 2]; audio::FRAMES]> {
         if let Some(sequence) = &mut self.movie {
-            let pcm = sequence.tick(&self.assets, port.digital.held, &mut self.save)?;
+            let pcm = sequence.tick(
+                &self.assets,
+                port.digital.held,
+                &mut self.save,
+                &mut self.audio,
+            )?;
             if sequence.finished() {
                 self.movie = None;
             }
@@ -741,6 +749,7 @@ impl Campaign {
                 let page = menu.screen();
                 let action = menu.tick(&mut Tick {
                     save: &mut self.save,
+                    music: self.audio.music_status(),
                     tables: &self.tables,
                     art: self.art.as_ref().unwrap(),
                     port,

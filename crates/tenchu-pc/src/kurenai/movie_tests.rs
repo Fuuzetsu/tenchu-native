@@ -69,3 +69,83 @@ fn kurenai_disc_movie_narration_stripes_and_predicted_pictures() {
     let tgs = Movie::open(&assets, 56, 0).unwrap();
     assert_eq!(tgs.image().unwrap().size, [640, 448]);
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_movie_stream_handoff() {
+    use tenchu_kurenai::{
+        audio::{Audio, Event, Music, Status},
+        movie::{Part, Sequence},
+        random::Random,
+        save::Save,
+    };
+
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut audio = Audio::load(&assets).unwrap();
+    let mut save = Save::default();
+    save.settings.music_volume = 0;
+    for (part, expected, fade) in [
+        (Part::StaffRoll, 2, false),
+        (Part::Preview(1), 2, false),
+        (Part::Narration(1), 11, true),
+    ] {
+        audio.music(Music::Loop(55));
+        for _ in 0..3 {
+            audio.tick(&assets, false).unwrap();
+        }
+        assert_eq!(audio.music_status(), Status::Playing);
+        if fade {
+            audio.music(Music::Fade);
+        }
+        let mut sequence = Sequence::new(part);
+        let mut idle = 0;
+        let mut waiting = 0;
+        for _ in 0..220 {
+            let ready = audio.music_status() == Status::Idle;
+            sequence.tick(&assets, 0, &mut save, &mut audio).unwrap();
+            if sequence.movie.is_some() {
+                assert!(ready && !audio.music_busy());
+                break;
+            }
+            if ready {
+                idle += 1;
+            } else {
+                waiting += 1;
+            }
+        }
+        assert_eq!(sequence.movie.as_ref().unwrap().frame(), 0);
+        assert_eq!(idle, expected);
+        assert!(waiting > if fade { 18 } else { 2 });
+    }
+
+    // The MPEG loop suspends the EE polls. A short menu cue still ends on
+    // the IOP clock, so skipping the movie cannot replay the rest of it.
+    let mut gallery = Sequence::new(Part::Gallery(1));
+    audio
+        .event(
+            &assets,
+            Event::Voice(21, 2),
+            &mut Random::default(),
+            &mut || 0,
+        )
+        .unwrap();
+    for _ in 0..2 {
+        audio.tick(&assets, false).unwrap();
+    }
+    assert!(audio.voice_in_use(2));
+    for _ in 0..30 {
+        assert_eq!(
+            gallery.tick(&assets, 0, &mut save, &mut audio).unwrap(),
+            [[0; 2]; 800]
+        );
+    }
+    assert!(audio.voice_in_use(2));
+    assert_eq!(
+        gallery.tick(&assets, START, &mut save, &mut audio).unwrap(),
+        [[0; 2]; 800]
+    );
+    assert!(gallery.finished());
+    audio.tick(&assets, false).unwrap();
+    assert!(!audio.voice_in_use(2));
+}

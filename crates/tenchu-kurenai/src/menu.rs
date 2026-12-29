@@ -49,6 +49,7 @@ pub enum Event {
 
 pub struct Tick<'a> {
     pub save: &'a mut Save,
+    pub music: crate::audio::Status,
     pub tables: &'a Tables,
     pub art: &'a Art,
     pub port: &'a Port,

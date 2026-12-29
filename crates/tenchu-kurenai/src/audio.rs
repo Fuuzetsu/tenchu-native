@@ -251,6 +251,19 @@ impl Audio {
         Ok(out)
     }
 
+    /// MPEG owns PCM output and suspends the EE task loop, including
+    /// K2SE_CommandTrans and the voice status poll. Existing SPU2 voices
+    /// continue aging, so old menu sounds cannot resume after the movie.
+    pub(crate) fn movie_field(&mut self) {
+        for _ in 0..FRAMES {
+            self.effects.frame(self.paused);
+        }
+    }
+
+    pub(crate) fn restore_music_volume(&mut self) {
+        self.music.volume([self.music_max; 2]);
+    }
+
     /// Advance only the audio timers. The normal game loop uses tick.
     pub fn mix(&mut self, assets: &Assets<impl ReadAt>, output: &mut [[i16; 2]]) -> Result<()> {
         for frame in output {

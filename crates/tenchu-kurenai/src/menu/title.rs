@@ -245,6 +245,10 @@ impl Title {
             self.fade.alpha = 128.;
             return None;
         }
+        // titleMain load step 99 gates the background and input together.
+        if self.step == 0 && tick.music != crate::audio::Status::Playing {
+            return None;
+        }
         self.animate(tick);
         self.elapsed = self.elapsed.wrapping_add(1);
         let input = tick.port.menu_repeat;

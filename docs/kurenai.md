@@ -157,7 +157,10 @@ controls are unavailable in network rooms.
 Use **F1 → Teleport / actor** during offline play. Set the destination
 in centimetres or copy an actor or free camera position. Lower Y values
 are higher. Floor snapping starts a metre above the destination.
-**Teleport player** moves player one. **Move selected here** works for
+**Teleport player** moves player one. If a jump skips the trigger that
+loads scenery at your destination, the tool loads the required block.
+Wait for any active room transition to finish before moving there.
+**Move selected here** works for
 either local player or an active enemy. Defeating a guard runs the game's
 death sequence. Removing one retires the task. Both can change objectives.
 Use F6 to experiment without saving campaign progress.

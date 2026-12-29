@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai F1 teleports now load missing scenery when player one jumps
+  past a stage loading trigger. Stage textures also scroll and animate.
+
 - The Android preview can import a Japanese Tenchu Kurenai ISO and
   launch the game with touch controls. Kurenai also supports per-episode
   music choices and improved handling of transparent scenery.

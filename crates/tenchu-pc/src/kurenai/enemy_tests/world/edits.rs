@@ -52,3 +52,35 @@ fn kurenai_disc_actor_edits() {
     assert_eq!(w.mission.enemies.dead, before + 1);
     assert!(w.edit_actor(usize::MAX, ActorEdit::Remove).is_err());
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_teleports_across_prefetch_strips() {
+    // Each destination is behind a dynamic-load strip on a different map.
+    for (ep, position, bank, block) in [
+        (0, [6850., -500., -4350.], 3, 5),
+        (5, [7950., 0., -3250.], 0, 6),
+        (9, [4950., -500., -1450.], 0, 4),
+        (13, [6050., -500., -6450.], 0, 5),
+    ] {
+        let mut w = load(ep);
+        for _ in 0..15 {
+            w.tick(&Default::default(), Default::default(), &mut || 4)
+                .unwrap();
+        }
+        assert_ne!(w.streaming.resident.block(bank), Some(block), "{ep}");
+        let start = w.player.actor.position;
+        let edit = ActorEdit::Move(Vec3::from(position));
+        w.edit_actor(w.player.actor.id, edit).unwrap();
+        assert_eq!(w.player.actor.position.to_array(), position);
+        assert_ne!(w.player.actor.position, start);
+        for _ in 0..3 {
+            w.streaming
+                .tick(&w.stage, &w.data, &mut w.player, &mut w.mission, false)
+                .unwrap();
+            assert!(w.streaming.event >= 100, "{ep}");
+            assert_eq!(w.streaming.resident.block(bank), Some(block), "{ep}");
+            assert!(!w.streaming.load_pause && !w.mission.game.paused, "{ep}");
+        }
+    }
+}

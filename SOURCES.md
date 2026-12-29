@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai debug teleport and prefetch (2026-12-30)
+
+Kurenai-decomp 8ba3a03 src/stage/{display,dynamic_loading,background_stream}.c.
+MapManDispTask supplies event zero during a pause. AgeDynLoadingCompCheck
+can only release a completion wait on events 100 and above. F1 can bypass
+the grid cells that would have requested those blocks during movement.
+For primary actor teleports only, apply the target cell’s completion pair
+through the existing SMP bank loader and reset its model animations before
+the next map tick. Preserve normal movement, including the source pause
+logic. Verified Japanese grid 1 placements across the four affected maps.
+
 ## Kurenai SMP accumulation textures (2026-12-30)
 
 Uses the _make_bgtexanim packet endpoints ported from

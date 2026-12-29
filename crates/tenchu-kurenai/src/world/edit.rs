@@ -66,7 +66,9 @@ impl World {
             return Err("The destination is outside the current stage.".into());
         }
         if self.player.actor.id == id {
-            return move_player(&mut self.player, &self.data, &mut self.camera, m, edit);
+            let point = destination(&self.player.actor, edit)?;
+            self.streaming.teleport(&self.stage, point.position)?;
+            return move_player(&mut self.player, &self.data, &mut self.camera, m, point);
         }
         if let Some(p) = self
             .partner
@@ -74,7 +76,8 @@ impl World {
             .filter(|p| p.visible && p.player.actor.id == id)
         {
             return p.selected(m, |p, m| {
-                move_player(&mut p.player, &p.data, &mut p.camera, m, edit)
+                let point = destination(&p.player.actor, edit)?;
+                move_player(&mut p.player, &p.data, &mut p.camera, m, point)
             });
         }
         let slot = id.checked_sub(0x100).ok_or("Select a mission enemy.")?;
@@ -91,8 +94,8 @@ impl World {
                 }
                 self.roster.kill_enemy(slot);
             }
-            ActorEdit::Move(position) => {
-                let point = destination(actor, position)?;
+            ActorEdit::Move(_) => {
+                let point = destination(actor, edit)?;
                 enemy.warp(&self.data, m, point)?;
                 enemy.unit.store_pose(&self.data, m);
             }
@@ -117,7 +120,10 @@ fn check_live(actor: &Character) -> Result<()> {
     Ok(())
 }
 
-fn destination(actor: &Character, position: Vec3) -> Result<Start> {
+fn destination(actor: &Character, edit: ActorEdit) -> Result<Start> {
+    let ActorEdit::Move(position) = edit else {
+        return Err("Select a mission enemy.".into());
+    };
     check_live(actor)?;
     Ok(Start {
         position: position.into(),
@@ -130,12 +136,8 @@ fn move_player(
     data: &Resources,
     camera: &mut Camera,
     m: &mut Mission,
-    edit: ActorEdit,
+    point: Start,
 ) -> Result<()> {
-    let ActorEdit::Move(position) = edit else {
-        return Err("Select a mission enemy.".into());
-    };
-    let point = destination(&player.actor, position)?;
     player.warp(data, m, point, Warp::Neutral)?;
     player.store_pose(data, m);
     *camera = Camera::new(player, &data.camera);

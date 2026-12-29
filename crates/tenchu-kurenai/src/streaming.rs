@@ -188,22 +188,71 @@ impl Streaming {
         }
     }
 
+    fn completion(&self, event: i8) -> Result<Option<[u8; 2]>> {
+        if event < 100 || self.plan.completion.is_empty() {
+            return Ok(None);
+        }
+        self.plan
+            .completion
+            .get((event - 100) as usize)
+            .copied()
+            .map(Some)
+            .ok_or_else(|| format!("Invalid Kurenai completion event {event}"))
+    }
+
+    fn dynamic_index(&self, block: u8) -> Result<usize> {
+        self.plan
+            .dynamic
+            .iter()
+            .position(|b| b.block == u16::from(block))
+            .ok_or_else(|| format!("Missing Kurenai completion block {block}"))
+    }
+
+    // A tool warp can skip the prefetch strip before a completion cell.
+    // Populate its bank before the next MapManDispTask. Normal traversal
+    // retains the original queue, including the paused event of zero.
+    pub(crate) fn teleport(&mut self, stage: &Stage, position: [f32; 3]) -> Result<()> {
+        if stage.episode >= 18 {
+            return Ok(());
+        }
+        let event = stage
+            .events
+            .get(1)
+            .map_or(0, |grid| grid.lookup(position) as i8);
+        let Some([model, block]) = self.completion(event)? else {
+            return Ok(());
+        };
+        if self.pending.is_some()
+            || self.current.is_some_and(|r| {
+                !matches!(r.load, Load::Dynamic(_)) || !matches!(self.step, Step::Next)
+            })
+        {
+            return Err("Wait for the current stage load before teleporting here.".into());
+        }
+        let entry = self.plan.dynamic[self.dynamic_index(block)?];
+        self.queue.clear();
+        if self.resident.block(model) != Some(u16::from(block))
+            && self.resident.load(
+                &self.layout,
+                entry.bank,
+                entry.file,
+                entry.block,
+                entry.evictions,
+            )
+        {
+            for model in self.layout.entries(entry.file) {
+                self.animations.install(model);
+            }
+        }
+        Ok(())
+    }
+
     fn dynamic(&mut self, m: &mut Mission) -> Result<()> {
-        if self.event >= 100 && !self.plan.completion.is_empty() {
-            let &[model, block] = self
-                .plan
-                .completion
-                .get((self.event - 100) as usize)
-                .ok_or_else(|| format!("Invalid Kurenai completion event {}", self.event))?;
+        if let Some([model, block]) = self.completion(self.event)? {
             let g = &mut m.game;
             if self.resident.block(model) != Some(block.into()) {
                 if !self.load_pause {
-                    let index = self
-                        .plan
-                        .dynamic
-                        .iter()
-                        .position(|b| b.block == u16::from(block))
-                        .ok_or_else(|| format!("Missing Kurenai completion block {block}"))?;
+                    let index = self.dynamic_index(block)?;
                     self.load_pause = true;
                     g.paused = true;
                     g.fade.start(15, 0xc0000000, 0);

@@ -11,6 +11,7 @@ mod gtex;
 mod landscape;
 mod lighting;
 mod mesh;
+mod moon;
 mod shade;
 mod sky;
 
@@ -21,6 +22,7 @@ pub use gtex::SceneTexture;
 pub use landscape::{Landscape, LandscapeQuad};
 pub use lighting::{Darkness, Light, Material, ModelLighting};
 pub use mesh::{AlphaTest, Batch, Chunk, Scenery, Vertex, Visibility};
+pub use moon::Moon;
 pub use sky::Sky;
 
 const SLOTS: usize = 24;

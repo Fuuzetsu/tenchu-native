@@ -122,7 +122,16 @@ impl Playhouse {
         m.game.stage_events = 0;
         m.game.cutscene_status = 0x30;
         w.show_hud = false;
-        w.objects.mask = self.selection.areas;
+        w.objects.areas = [self.selection.areas; 2];
+        w.objects.moon_areas = w.objects.areas;
+        let ep = self.selection.episode;
+        if matches!(ep, 16 | 17) {
+            assets.change_sky(
+                &mut w.display.environment,
+                ep,
+                usize::from(self.selection.scene < 4),
+            )?;
+        }
         w.display.lights.clear();
         m.particles
             .stage

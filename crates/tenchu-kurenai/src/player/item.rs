@@ -231,10 +231,7 @@ impl Player {
                 m.player_life.current = c.life;
                 m.player_life.previous = c.previous_life;
             } else {
-                m.hit_events.push(HitEvent::LifeGauge {
-                    actor: c.id,
-                    reset: false,
-                });
+                m.hit_events.push(HitEvent::enemy_life(c));
             }
         }
         m.hit_events.push(HitEvent::Sound(c.id, 0x3b));

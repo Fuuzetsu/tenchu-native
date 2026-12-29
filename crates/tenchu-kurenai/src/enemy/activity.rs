@@ -47,6 +47,13 @@ impl Enemy {
         visible
     }
 
+    pub(crate) fn sense_distance(&self, distance: f32, nearest: &mut f32) {
+        let c = &self.unit.actor;
+        if !c.companion() && c.life >= 1. && !self.state.sleep && *nearest > distance {
+            *nearest = distance;
+        }
+    }
+
     pub fn begin_tick(
         &mut self,
         data: &Resources,
@@ -63,11 +70,12 @@ impl Enemy {
         if m.game.cutscene_status & 1 != 0 {
             return false;
         }
-        if !c.companion() && c.life >= 1.0 && !self.state.sleep && m.master.distance > distance {
-            m.master.distance = distance;
-        }
+        self.sense_distance(distance, &mut m.master.distance);
         let visible = m.practice.keep_active
-            || stage.object_visible(player.position.into(), c.stage_position.into());
+            || stage.object_visible(
+                player.position.into(),
+                self.unit.actor.stage_position.into(),
+            );
         if !self.active(data, m, visible) {
             return false;
         }

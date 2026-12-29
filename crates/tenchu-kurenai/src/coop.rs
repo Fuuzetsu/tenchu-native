@@ -37,6 +37,7 @@ pub struct Partner {
     pub fog: FogState,
     pub hud: Hud,
     pub player_life: Health,
+    pub(crate) enemy_distance: f32,
     pub stealth: Stealth,
     pub lock_gauge: LockGauge,
     pub selection: Selection,
@@ -59,6 +60,7 @@ pub(crate) struct PartnerSnapshot {
     fog: FogState,
     hud: crate::hud::HudSnapshot,
     player_life: Health,
+    enemy_distance: f32,
     stealth: Stealth,
     lock_gauge: LockGauge,
     selection: Selection,
@@ -83,6 +85,7 @@ impl Partner {
         self.fog = state.fog;
         self.hud.restore(state.hud);
         self.player_life = state.player_life;
+        self.enemy_distance = state.enemy_distance;
         self.stealth = state.stealth;
         self.lock_gauge = state.lock_gauge;
         self.selection = state.selection;
@@ -187,6 +190,7 @@ impl World {
             quake: Default::default(),
             fog: self.display.fog,
             player_life: Default::default(),
+            enemy_distance: 0.,
             stealth: Default::default(),
             lock_gauge: Default::default(),
             selection: Selection {
@@ -247,19 +251,14 @@ impl Partner {
         }
     }
 
-    pub fn hud_quads(&self, roster: &Roster, projection: &Projection) -> Vec<Quad> {
-        self.placed_hud(roster, projection, Default::default())
+    pub fn hud_quads(&self) -> Vec<Quad> {
+        self.placed_hud(Default::default())
     }
 
-    pub fn placed_hud(
-        &self,
-        roster: &Roster,
-        projection: &Projection,
-        layout: crate::hud::Layout,
-    ) -> Vec<Quad> {
+    pub fn placed_hud(&self, layout: crate::hud::Layout) -> Vec<Quad> {
         if self.visible && !self.stealth.hide_hud() {
             self.hud
-                .quads_with_lock(&self.lock_gauge, &self.player, roster, projection, layout)
+                .quads_with_lock(&self.lock_gauge, &self.player, layout)
         } else {
             Vec::new()
         }
@@ -271,6 +270,7 @@ impl Partner {
         m.combat.players.swap(0, 1);
         swap(&mut self.selection, &mut m.selection);
         swap(&mut self.player_life, &mut m.player_life);
+        swap(&mut self.enemy_distance, &mut m.master.distance);
         swap(&mut self.lock_gauge, &mut m.lock_gauge);
         swap(&mut self.stealth, &mut m.stealth);
         swap(&mut self.stealth_effects, &mut m.stealth_effects);
@@ -317,7 +317,7 @@ impl Partner {
         self.selected(m, |p, m| {
             p.hud
                 .tick_items(m, &mut p.player, &p.data.items, show, port.repeat)?;
-            m.lock_gauge.tick(roster);
+            p.hud.tick_lock(m, roster, &p.camera);
             p.hud.tick(m, show, timer);
             Ok(())
         })
@@ -456,10 +456,23 @@ impl Enemy {
         &mut self,
         stage: &Stage,
         lead: &Player,
-        p: &Partner,
-        m: &Mission,
+        p: &mut Partner,
+        m: &mut Mission,
     ) -> bool {
         let other = self.pick_player(stage, lead, p, m);
+        // Enemy::begin_tick samples the pursued hero. Sample the other
+        // camera here, at the same point before the enemy moves.
+        if self.state.retire_step.is_none() && m.game.cutscene_status & 1 == 0 {
+            let (player, nearest) = if other {
+                (&lead.actor, &mut m.master.distance)
+            } else {
+                (&p.player.actor, &mut p.enemy_distance)
+            };
+            self.sense_distance(
+                (self.unit.actor.position - player.position).length(),
+                nearest,
+            );
+        }
         let c = &mut self.unit.actor;
         if c.target == Some(PARTNER) || c.target == Some(lead.actor.id) {
             c.target = Some(if other { PARTNER } else { lead.actor.id });

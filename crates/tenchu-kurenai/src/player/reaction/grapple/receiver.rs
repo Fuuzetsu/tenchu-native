@@ -112,10 +112,7 @@ impl Player {
                 m.actor_response(id, ActorResponse::ClearThrow);
             }
             self.actor.hold_damage(m, damage, timer);
-            m.hit_events.push(HitEvent::LifeGauge {
-                actor: self.actor.id,
-                reset: false,
-            });
+            m.hit_events.push(HitEvent::enemy_life(&self.actor));
             self.motion_event &= !0x40;
         }
         if matches!(self.fixed_fall(), FallEnd::Ground) {
@@ -149,10 +146,7 @@ impl Player {
                     let source = m.combat.partner(id).copied();
                     m.lose_life(&mut self.actor, 10., source.as_ref(), 0, timer);
                     if self.actor.control_type != 0 {
-                        m.hit_events.push(HitEvent::LifeGauge {
-                            actor: self.actor.id,
-                            reset: false,
-                        });
+                        m.hit_events.push(HitEvent::enemy_life(&self.actor));
                     }
                     self.actor.step = 2;
                 }

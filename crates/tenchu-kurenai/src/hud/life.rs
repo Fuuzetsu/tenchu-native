@@ -1,6 +1,5 @@
-use super::{HudData, Projection, Quad, Roster, number, sprite};
-use crate::{character::Character, mission::Health, motion::product, player::LockGauge};
-use glam::Vec4;
+use super::{HudData, Quad, number, sprite};
+use crate::{mission::Health, player::LockGauge};
 
 const FLASH: [u8; 4] = [255, 169, 39, 128];
 const DARK: [u8; 4] = [0, 0, 0, 128];
@@ -216,21 +215,24 @@ pub(super) struct Enemies {
 }
 
 impl Enemies {
-    pub(super) fn request(&mut self, id: u16, actor: &Character, reset: bool) {
+    pub(super) fn request(
+        &mut self,
+        id: u16,
+        maximum: f32,
+        life: f32,
+        previous: f32,
+        poison: bool,
+    ) {
         if self.requested.len() >= 10 {
             return;
         }
-        let alive = actor.life >= 1.;
+        let alive = life >= 1.;
         let bar = Bar {
             id,
-            current: if alive { actor.life as i32 as u16 } else { 0 },
-            previous: if reset {
-                actor.life
-            } else {
-                actor.previous_life
-            } as i32 as u16,
-            maximum: actor.maximum_life as i32 as u16,
-            poison: actor.poison_flags & 3 != 0,
+            current: if alive { life as i32 as u16 } else { 0 },
+            previous: previous as i32 as u16,
+            maximum: maximum as i32 as u16,
+            poison,
             duration: if alive { 360 } else { 180 },
             delay: 40,
             alpha: 128,
@@ -319,33 +321,14 @@ impl Enemies {
     }
 }
 
-pub(super) fn lock(
-    data: &HudData,
-    gauge: &LockGauge,
-    roster: &Roster,
-    projection: &Projection,
-    layout: super::Layout,
-    output: &mut Vec<Quad>,
-) {
-    let Some(enemy) = gauge
-        .target
-        .and_then(|id| roster.get(id.checked_sub(0x100)?))
-    else {
+pub(super) fn lock(gauge: &LockGauge, layout: super::Layout, output: &mut Vec<Quad>) {
+    let Some([x, y]) = gauge.screen else {
         return;
     };
     if gauge.alpha == 0 || gauge.maximum_life <= 0. {
         return;
     }
-    let projection = Projection {
-        matrix: product(projection.matrix, gauge.matrix),
-        ..*projection
-    };
-    let Some(p) = projection.project(Vec4::from(data.lock_point).truncate()) else {
-        return;
-    };
     let first = output.len();
-    let x = (p.x * 16.) as i32 - 0x7000;
-    let y = (p.y * 16.) as i32 - 0x7900;
     output.push(sprite(
         2,
         [x - 300, y - 20, x + 330, y + 60].map(|n| n as f32 / 16.),
@@ -353,7 +336,7 @@ pub(super) fn lock(
         [128, 128, 128, gauge.alpha],
     ));
     let width = (546. / gauge.maximum_life * gauge.life) as i32;
-    let color = if enemy.unit.actor.poison_flags & 3 != 0 {
+    let color = if gauge.poisoned {
         [0, 32, 0, gauge.alpha]
     } else {
         [96, 0, 0, gauge.alpha]
@@ -404,30 +387,21 @@ mod tests {
     #[test]
     fn enemy_bars_preserve_an_old_trail_but_only_look_at_five_requests() {
         let mut bars = Enemies::default();
-        let mut enemy = Character {
-            life: 52.,
-            maximum_life: 100.,
-            previous_life: 80.,
-            ..Default::default()
-        };
-        bars.request(8, &enemy, false);
+        bars.request(8, 100., 52., 80., false);
         bars.tick(true);
-        enemy.previous_life = 52.;
-        enemy.life = 27.;
-        bars.request(8, &enemy, false);
+        bars.request(8, 100., 27., 52., false);
         bars.tick(false);
         assert_eq!(bars.visible[0].previous, 80);
         assert_eq!(bars.visible[0].duration, 360);
         for id in (3..=8).rev() {
-            bars.request(id, &enemy, false);
+            bars.request(id, 100., 27., 52., false);
         }
         bars.tick(true);
         assert_eq!(
             bars.visible.iter().map(|b| b.id).collect::<Vec<_>>(),
             [3, 4, 5, 6, 7]
         );
-        enemy.life = 0.9;
-        bars.request(4, &enemy, true);
+        bars.request(4, 100., 0.9, 0.9, false);
         bars.tick(true);
         assert_eq!(bars.visible[0].previous, 0);
         assert_eq!(bars.visible[0].duration, 179);

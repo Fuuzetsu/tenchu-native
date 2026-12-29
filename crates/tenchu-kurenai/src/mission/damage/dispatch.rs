@@ -76,10 +76,7 @@ impl Mission {
                     self.hit_events.push(HitEvent::Sound(c.id, sound));
                 }
                 c.previous_life = c.life;
-                self.hit_events.push(HitEvent::LifeGauge {
-                    actor: c.id,
-                    reset: false,
-                });
+                self.hit_events.push(HitEvent::enemy_life(c));
                 let deflect = matches!(guard, 11 | 14);
                 if deflect {
                     self.item_response(source.id, ItemResponse::Deflect(c.id));
@@ -199,10 +196,7 @@ impl Mission {
                 if source.strike.flags & 0x40000 != 0 {
                     self.poison(c, model, 20, 0, 2, source.owner.or(Some(source.id)));
                 }
-                self.hit_events.push(HitEvent::LifeGauge {
-                    actor: c.id,
-                    reset: false,
-                });
+                self.hit_events.push(HitEvent::enemy_life(c));
                 return false;
             }
             22 => {

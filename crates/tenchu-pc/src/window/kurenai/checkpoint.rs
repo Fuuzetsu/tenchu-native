@@ -5,7 +5,7 @@ use crate::rewind::{Recorder, Snapshot};
 use tenchu_assets::checkpoint::Capture;
 use tenchu_kurenai::checkpoint::{AudioSnapshot, WorldSnapshot};
 
-const SIGNATURE: &str = "kurenai-jp-6";
+const SIGNATURE: &str = "kurenai-jp-7";
 
 #[derive(serde::Deserialize)]
 pub(in crate::window::kurenai) struct Checkpoint {

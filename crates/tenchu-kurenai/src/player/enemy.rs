@@ -104,6 +104,15 @@ impl Roster {
                     e.state.placement_flags |= 0x400;
                 }
                 e.unit.react_to(m, response);
+            } else if let HitEvent::LifeGauge {
+                actor,
+                life,
+                previous: None,
+                ..
+            } = m.hit_events[i]
+                && let Some(e) = self.by_id_mut(actor)
+            {
+                e.unit.actor.previous_life = life;
             } else if let HitEvent::EnemyMotion(id, motion) = m.hit_events[i]
                 && let Some(e) = self.by_id_mut(id)
             {

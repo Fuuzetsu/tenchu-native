@@ -21,10 +21,7 @@ impl Player {
         if c.control_type == 0 {
             m.player_life.status = (m.player_life.status & !0x10) | 0x20;
         } else {
-            m.hit_events.push(HitEvent::LifeGauge {
-                actor: c.id,
-                reset: false,
-            });
+            m.hit_events.push(HitEvent::enemy_life(c));
         }
         let (motion, voice, blend) = if !rice && c.action_flags & 0x20000000 != 0 {
             c.action_flags = 0x22000400;

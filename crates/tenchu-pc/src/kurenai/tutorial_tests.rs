@@ -225,7 +225,7 @@ fn kurenai_disc_tutorial_areas_and_progress() {
             let sensor = |w: &World, u| {
                 w.display
                     .hud
-                    .quads(&w.mission, &w.player, &w.roster, &w.projection())
+                    .quads(&w.mission, &w.player)
                     .iter()
                     .any(|q| q.page == 2 && q.uv[0] == [u, 192.5])
             };

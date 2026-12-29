@@ -44,6 +44,8 @@ impl Master {
         Self {
             precaution: 1,
             previous: 1,
+            distance: 2000.,
+            status: 2,
             grace: 15,
             ..Default::default()
         }

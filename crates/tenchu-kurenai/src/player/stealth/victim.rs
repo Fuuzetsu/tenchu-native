@@ -15,10 +15,7 @@ impl Player {
 
     pub(super) fn refresh_damage(&mut self, m: &mut Mission) {
         if self.motion_event & 1 != 0 {
-            m.hit_events.push(HitEvent::LifeGauge {
-                actor: self.actor.id,
-                reset: false,
-            });
+            m.hit_events.push(HitEvent::enemy_life(&self.actor));
             self.motion_event &= !1;
         }
     }

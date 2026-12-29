@@ -1,5 +1,34 @@
 # Source provenance
 
+## Kurenai sky tasks (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/stage/{create_callbacks,create_data,
+moon,moon_draw,task,display}.c supply the Japanese SLPS-25384 resident positions,
+area checks, page numbers, fixed-point sprite extents and priority before map
+visibility. src/task/lifecycle.c and src/graphics/display_list.c describe equal
+priority insertion and GIF ordering after the VIF pass.
+src/cutscene/select_loading.c and src/stage/sky_control.c switch both backdrop
+tables for the early Beniya gallery cuts. GTEX image data and placement vectors
+are read from the user's disc.
+
+## Kurenai sensor ranges and opening HUD (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 src/game/{create,direct,system,
+starting_settings}.c, src/task/{dispatch,lifecycle}.c, src/hud/{cockpit,
+player_life_task,player_life_control,sensor_control,sensor_numbers}.c,
+src/character/{player_lifecycle,player_initialize,enemy_master_main,
+enemy_main}.c, src/items/select_task.c and src/cutscene/read_sound.c.
+The new priority 10 through 13 tasks run in the field that releases
+player_init step 6. The first visible HP sample is zero and the gauge
+fills from there. Silent scene openings suppress the initial fill.
+
+For optional native co-op, compare each eligible enemy against both
+players before movement. Use each camera's preceding nearest distance
+with the shared alarm state. Keep the AI's pursuit distance on its
+chosen target. Scene bank changes clear both sets of bars. Added one
+distance to the partner snapshot. The activation and remote-room tests
+use isolated Japanese disc fixtures.
+
 ## Kurenai practice cast and equipment (2026-12-30)
 
 The F6 hero override runs the existing All Missions setup, including
@@ -54,6 +83,24 @@ the first such draw. They consume no gameplay samples. The regional wind
 uses the original gust rolls and blast slots, with local speed and
 acceleration for the other region. The checkpoint saves both particle
 fields and the regional motion. Each draw reads the completed tick.
+
+## Kurenai queued HP and lock-on display (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 src/character/{damage_work,
+enemy_damage_helpers,target,target_checks}.c, src/hud/{enemy_life_queue,
+enemy_life_control,lockon_task,lockon_draw}.c, src/camera/player_lifecycle.c
+and src/math/vu_projection.c. Damage callbacks capture HP and poison
+before the next actor runs. When the player takes a hit, DamageWork also
+copies the attacker's life into previousLife. The placement index and
+maximum are stable for the lifetime of the enemy slot.
+
+The priority 11 lock gauge samples the previous root bone, poison
+and view-projection matrix before either enemy movement or the priority
+12000 camera. Store the resulting fixed-point anchor. Both players use
+the same timing, and display scaling leaves the anchor in place. Added
+the sampled values to delayed hit events and lock-gauge checkpoints.
+The Japanese counter and lock fixtures check same-field updates, target
+release, the 32-field decay and widened display placement.
 
 ## Kurenai gallery room reads and cut visibility (2026-12-30)
 
@@ -1649,10 +1696,9 @@ alert glyphs, per-hit life trails, score timing while hidden and item
 cursor delay. The shrinking-item comparison uses a six-bit index against
 a full item ID, and pickup X accumulates across sprites. The original
 full inventory message leaves Z and flags uninitialized. The overlay
-uses ordinary alpha blending for it. LifeGauge requests use actor
-values when the host drains hit events, so later same-tick damage and
-already retired actors can affect the captured values. PS2 clipping
-and blended output need comparison against gameplay captures.
+uses ordinary alpha blending for it. A retired slot can no longer
+supply a placement number for that field's queue. PS2 clipping and
+blended output need comparison against gameplay captures.
 
 ## Kurenai secondary skeletons and cloth (2026-12-29)
 

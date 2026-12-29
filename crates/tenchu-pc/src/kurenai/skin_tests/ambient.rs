@@ -3,6 +3,74 @@ use tenchu_kurenai::{items::Rack, mission::Mission, particles::render, world::Wo
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_stage_moons() -> tenchu_assets::Result<()> {
+    use glam::Vec3;
+    use tenchu_kurenai::{mission::GameMode, player::View, save::Save, world::Playhouse};
+
+    let data = assets();
+    let sprites = |w: &World, eye: Vec3, dir: Vec3| {
+        let mut out = Vec::new();
+        let camera = View {
+            eye,
+            target: eye + dir,
+            ..Default::default()
+        };
+        w.moons(0, Some(camera), |page, quad| {
+            let render::Primitive::Quad(corners) = quad else {
+                unreachable!()
+            };
+            out.push((page, corners));
+        });
+        out
+    };
+    let mut m = Mission::new(3, 1);
+    m.mode = GameMode::Direct;
+    let mut w = World::load(&data, Hero::Ayame, 0, m, 0, &Rack::from_save([-1; 100]))?;
+    let dir = Vec3::new(-8400., -4100., 3200.);
+    for _ in 0..3 {
+        w.tick(&Default::default(), Default::default(), &mut || 7)?;
+    }
+    // The map manager's first visibility update reaches priority 49 a field later.
+    assert!(sprites(&w, Vec3::ZERO, dir).is_empty());
+    w.tick(&Default::default(), Default::default(), &mut || 7)?;
+    let first = sprites(&w, Vec3::ZERO, dir);
+    assert_eq!(first.len(), 1);
+    let (page, quad) = first[0];
+    assert_eq!(page, 32);
+    assert_eq!(quad[0].uv, [0.; 2]);
+    assert_eq!(quad[3].uv, [255.; 2]);
+    let size = quad[3].position - quad[0].position;
+    assert_eq!([size.x, size.y], [91., 45.5]);
+    assert!(sprites(&w, Vec3::ZERO, -dir).is_empty());
+    let moved = sprites(&w, Vec3::new(1024., 0., 0.), dir);
+    for (a, b) in quad.iter().zip(moved[0].1) {
+        assert!((a.position - b.position).abs().max_element() <= 1. / 16.);
+    }
+
+    for (unlock, page, direction) in [
+        (8, 31, Vec3::new(13140., -17067., 8888.)),
+        (9, 32, Vec3::new(20417., -15832., 6636.)),
+    ] {
+        let w = Playhouse::load(&data, &Save::default(), unlock, 0, Default::default())?.world;
+        assert_eq!(w.display.environment.moons.len(), 2);
+        let a = sprites(&w, Vec3::ZERO, direction);
+        let b = sprites(&w, Vec3::Y * 500., direction);
+        assert_eq!(a.len(), 1);
+        assert_eq!(a[0].0, page);
+        assert_ne!(a[0].1[0].position.y, b[0].1[0].position.y);
+    }
+    for (unlock, enabled) in [(30, false), (31, false), (39, true), (40, true)] {
+        let w = Playhouse::load(&data, &Save::default(), unlock, 0, Default::default())?.world;
+        let env = &w.display.environment;
+        assert_eq!(env.sky.is_some(), enabled);
+        assert_eq!(env.landscape.is_some(), enabled);
+        assert_eq!(env.moons[0].uv_end, 127.);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_stage_particles() {
     let data = assets();
     // Each tuple counts the SSP draws and the second light callback batch

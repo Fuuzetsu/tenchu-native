@@ -569,6 +569,8 @@ impl Graphics {
         }
         let effects = self.frame.screen_boundary();
         let captures = if draw_scene {
+            // The moon is the first regular GIF sprite after the VIF pass.
+            stage.overlay.moons(&mut self.frame, world, index, camera);
             stage
                 .overlay
                 .effects(&mut self.frame, world, view, player.into(), index)
@@ -1288,5 +1290,33 @@ mod tests {
             );
         }
         assert!(rows.filter(|row| row[..320 * 4] != row[320 * 4..]).count() > 150);
+
+        // Look along the episode-three moon vector above the rooftops.
+        // Repeated captures must leave its task and the random stream alone.
+        let eye = glam::Vec3::new(0., -5000., 0.);
+        graphics.options.camera = Some(tenchu_kurenai::player::View {
+            eye,
+            target: eye + glam::Vec3::new(-8400., -4100., 3200.),
+            ..Default::default()
+        });
+        graphics.options.focal = 450.;
+        let target = graphics.gpu.capture_target([321, 241]);
+        let seed = world.mission.random;
+        let mut sky = |world: &World| {
+            graphics.draw(&assets, world, &target).unwrap();
+            crate::capture::read_pixels(&graphics.gpu.device, &graphics.gpu.queue, &target).unwrap()
+        };
+        let moon = sky(&world);
+        let tasks = std::mem::take(&mut world.display.environment.moons);
+        let clouds = sky(&world);
+        let changed = moon
+            .chunks_exact(4)
+            .zip(clouds.chunks_exact(4))
+            .filter(|(a, b)| a != b)
+            .count();
+        assert!(changed > 500, "{changed} moon pixels");
+        world.display.environment.moons = tasks;
+        assert_eq!(sky(&world), moon);
+        assert_eq!(world.mission.random, seed);
     }
 }

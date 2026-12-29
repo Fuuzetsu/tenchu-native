@@ -47,7 +47,8 @@ pub struct Objects {
     pub spy: Option<Box<Spy>>,
     torches: Option<Torches>,
     pub cloth: crate::skin::StageCloth,
-    pub(crate) mask: u32,
+    pub(crate) areas: [u32; 2],
+    pub(crate) moon_areas: [u32; 2],
     drifting: Vec<usize>,
     doors: Vec<Door>,
     walls: Vec<Wall>,
@@ -306,10 +307,13 @@ impl Objects {
         let status = m.game.cutscene_status;
         let step = m.game.judgment;
         let position = player.actor.position.into();
-        let mut mask = stream
+        // BgMoon (priority 49) precedes MapManDispTask (priority 200).
+        self.moon_areas = self.areas;
+        let mask = stream
             .layout
             .visibility(stage, position, status, step, self.cut)
             .areas;
+        self.areas = [mask; 2];
         let block = stage
             .events
             .first()
@@ -324,7 +328,7 @@ impl Objects {
                     .get(1)
                     .map_or(0, |grid| grid.lookup(position) as i8);
             }
-            mask |= stream
+            self.areas[1] = stream
                 .layout
                 .visibility(stage, position, status, step, self.cut)
                 .areas;
@@ -340,10 +344,9 @@ impl Objects {
             partner,
             partner_event,
             status,
-            mask,
+            mask: self.areas[0] | self.areas[1],
             paused: m.game.paused || m.game.player_pauses != 0,
         };
-        self.mask = mask;
         if let Some(spy) = &mut self.spy {
             spy.tick(&mut f, stage, m, timer);
         }

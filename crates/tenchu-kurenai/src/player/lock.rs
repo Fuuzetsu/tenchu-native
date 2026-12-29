@@ -6,8 +6,10 @@ use crate::{
     input::R2,
     math::{between, wrap},
     mission::Mission,
+    motion::product,
+    projection::Projection,
 };
-use glam::Mat4;
+use glam::{Mat4, Vec4};
 use std::f32::consts::FRAC_PI_3;
 
 pub(super) fn check(actor: &Character, target: &Opponent, maximum: f32) -> Option<f32> {
@@ -76,24 +78,38 @@ pub struct LockGauge {
     pub maximum_life: f32,
     pub matrix: Mat4,
     pub alpha: u8,
+    pub(crate) screen: Option<[i32; 2]>,
+    pub(crate) poisoned: bool,
     pending: Option<usize>,
 }
 
 impl LockGauge {
     /// The HUD at priority 11 sees the ID written by the previous player update.
-    pub(crate) fn tick(&mut self, roster: &Roster) {
-        let pending = self.pending.take();
-        if self.disabled {
-            self.target = None;
-            self.alpha = 0;
-            return;
+    pub(crate) fn tick(
+        &mut self,
+        roster: &Roster,
+        paused: bool,
+        point: [f32; 4],
+        camera: impl FnOnce() -> Projection,
+    ) {
+        self.screen = None;
+        let pending = if paused { None } else { self.pending.take() };
+        if !paused {
+            if self.disabled {
+                self.target = None;
+                self.alpha = 0;
+                return;
+            }
+            if let Some(id) = pending {
+                self.target = Some(id);
+                self.alpha = 128;
+            } else if self.alpha > 0 {
+                self.alpha -= 4;
+            } else {
+                return;
+            }
         }
-        if let Some(id) = pending {
-            self.target = Some(id);
-            self.alpha = 128;
-        } else if self.alpha > 0 {
-            self.alpha -= 4;
-        } else {
+        if self.target.is_none() {
             return;
         }
         let Some(enemy) = self
@@ -108,7 +124,16 @@ impl LockGauge {
             self.life = enemy.unit.actor.life;
             self.maximum_life = enemy.unit.actor.maximum_life;
         }
-        self.matrix = enemy.unit.model.bone(0);
+        if !paused {
+            self.matrix = enemy.unit.model.bone(0);
+        }
+        self.poisoned = enemy.unit.actor.poison_flags & 3 != 0;
+        // The gauge precedes both the enemy and the priority 12000 camera.
+        let mut view = camera();
+        view.matrix = product(view.matrix, self.matrix);
+        self.screen = view
+            .project(Vec4::from(point).truncate())
+            .map(|p| [(p.x * 16.) as i32 - 0x7000, (p.y * 16.) as i32 - 0x7900]);
     }
 }
 

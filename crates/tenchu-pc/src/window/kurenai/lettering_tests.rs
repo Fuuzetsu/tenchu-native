@@ -135,12 +135,7 @@ fn kurenai_disc_lettering() -> Result<()> {
     for _ in 0..20 {
         pause.tick(&mut world, &Default::default(), true);
     }
-    let mut quads = world.display.hud.quads(
-        &world.mission,
-        &world.player,
-        &world.roster,
-        &world.projection(),
-    );
+    let mut quads = world.display.hud.quads(&world.mission, &world.player);
     let messages = assets.messages(world.stage.episode)?;
     quads.extend(messages::quads(&world, &messages, &pause, true));
     let changes = compare(&mut g, "pause", &quads, |g, target| {

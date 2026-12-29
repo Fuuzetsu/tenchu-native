@@ -73,7 +73,12 @@ fn quantize(p: Vec4) -> Vec4 {
     Vec4::new(fixed(p.x), fixed(p.y), p.z.trunc(), p.w)
 }
 
-fn quad(positions: [Vec4; 4], uv: [f32; 2], extent: [f32; 2], color: [u8; 4]) -> Primitive {
+pub(crate) fn quad(
+    positions: [Vec4; 4],
+    uv: [f32; 2],
+    extent: [f32; 2],
+    color: [u8; 4],
+) -> Primitive {
     Primitive::Quad(vertices(positions, uv, extent, color))
 }
 

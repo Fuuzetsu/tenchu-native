@@ -83,6 +83,8 @@ pub struct Mission {
 
 impl Mission {
     pub fn register_player(&mut self, c: &mut crate::character::Character) {
+        self.master.distance = 2000.;
+        self.master.status = 2;
         self.player_life = Health {
             current: c.life,
             previous: c.life,

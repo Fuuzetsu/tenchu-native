@@ -1,5 +1,6 @@
 use super::{
-    Assets, Darkness, EffectGroup, Fog, Landscape, Light, Material, ModelLighting, Sky, Stage,
+    Assets, Darkness, EffectGroup, Fog, Landscape, Light, Material, ModelLighting, Moon, Sky,
+    Stage,
     lighting::Lighting,
     shade::{Background, Shades},
 };
@@ -26,6 +27,7 @@ impl BackgroundCloth {
 
 pub struct Environment {
     pub sky: Option<Sky>,
+    pub moons: Vec<Moon>,
     pub cloth: Vec<BackgroundCloth>,
     pub landscape: Option<Landscape>,
     pub effects: Vec<EffectGroup>,
@@ -149,10 +151,11 @@ impl<S: ReadAt> Assets<S> {
         // lightInitialize disables all volumes. The retail lightSetTable
         // has no darkness entries, and SetStgLightData installs lights only.
         Ok(Environment {
-            sky: self.sky(episode)?,
+            sky: self.sky(episode, 0)?,
+            moons: self.moons(episode)?,
             cloth,
             effects: self.stage_effects(episode, lights)?,
-            landscape: self.landscape(episode)?,
+            landscape: self.landscape(episode, 0)?,
             lighting,
             shades,
             darkness: Vec::new(),

@@ -127,11 +127,8 @@ fn kurenai_disc_coop_startup() {
         assert!(p.player.model.matrix.is_finite());
         assert!(w.projection_for(1).matrix.is_finite());
         let seed = w.mission.random;
-        let hud = p.hud_quads(&w.roster, &w.projection_for(1));
-        assert_eq!(
-            hud.len(),
-            p.hud_quads(&w.roster, &w.projection_for(1)).len()
-        );
+        let hud = p.hud_quads();
+        assert_eq!(hud.len(), p.hud_quads().len());
         assert_eq!(seed, w.mission.random);
     }
 }
@@ -225,6 +222,66 @@ fn place_partner(w: &mut World, position: Vec3, yaw: f32) {
     unit.model.set_position(position);
     unit.model.set_direction(unit.actor.rotation);
     unit.actor.update_contact(&mut w.mission.combat, true);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_remote_sensor() {
+    let mut w = load(0, false);
+    let port = Port::default();
+    for _ in 0..12 {
+        step(&mut w, &port);
+    }
+    let lead = w.player.actor.position;
+    let slot = (0..w.roster.slot_count())
+        .find(|&slot| {
+            w.roster.get(slot).is_some_and(|enemy| {
+                let p = enemy.unit.actor.position;
+                !enemy.state.sleep
+                    && enemy.unit.actor.life > 0.
+                    && p.distance(lead) > 2200.
+                    && !w.stage.object_visible(lead.into(), p.into())
+                    && w.stage.object_visible(p.into(), p.into())
+            })
+        })
+        .unwrap();
+    for i in 0..w.roster.slot_count() {
+        if let Some(enemy) = w.roster.get_mut(i) {
+            enemy.state.sleep = i != slot;
+        }
+    }
+    let position = w.roster.get(slot).unwrap().unit.actor.position;
+    place_partner(&mut w, position, 0.);
+    step(&mut w, &port);
+    let distance = w.roster.get(slot).unwrap().state.player_distance;
+    assert!(distance < 200.);
+    assert_eq!(w.mission.master.distance, 2000.);
+    // The next sensor task sees the preceding 9100 enemy sample even
+    // after the player is moved. The game still shares the alert state.
+    place_partner(&mut w, lead, 0.);
+    w.mission.master.status = 8;
+    step(&mut w, &port);
+    let lead = w.display.hud.quads(&w.mission, &w.player);
+    let second = w.partner.as_ref().unwrap().hud_quads();
+    assert!(!lead.iter().any(|q| q.uv[0] == [96.5, 192.5]));
+    assert!(second.iter().any(|q| q.uv[0] == [96.5, 192.5]));
+    let pulses = w
+        .mission
+        .hit_events
+        .iter()
+        .filter_map(|event| match event {
+            tenchu_kurenai::mission::HitEvent::Rumble {
+                pulse: tenchu_kurenai::input::Pulse::Alert,
+                port,
+                ..
+            } => Some(*port),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(pulses, [1]);
+    step(&mut w, &port);
+    let second = w.partner.as_ref().unwrap().hud_quads();
+    assert!(!second.iter().any(|q| q.uv[0] == [96.5, 192.5]));
 }
 
 #[test]

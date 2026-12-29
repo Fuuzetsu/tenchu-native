@@ -77,10 +77,7 @@ impl Player {
                     }
                     if c.control_type != 0 {
                         c.previous_life = c.life;
-                        m.hit_events.push(HitEvent::LifeGauge {
-                            actor: c.id,
-                            reset: false,
-                        });
+                        m.hit_events.push(HitEvent::enemy_life(c));
                     }
                     c.flags |= 0x20;
                     self.impact(m, false);
@@ -260,10 +257,7 @@ impl Player {
             self.change_motion(data, motion, blend)?;
         }
         if self.actor.control_type != 0 {
-            m.hit_events.push(HitEvent::LifeGauge {
-                actor: self.actor.id,
-                reset: false,
-            });
+            m.hit_events.push(HitEvent::enemy_life(&self.actor));
         }
         if voice >= 0 {
             self.voice(data, m, voice as usize, timer);

@@ -120,7 +120,10 @@ pub enum HitEvent {
     Item(usize, ItemResponse),
     LifeGauge {
         actor: usize,
-        reset: bool,
+        life: f32,
+        /// DamageWork resets the attacker's previous life to the current value.
+        previous: Option<f32>,
+        poison: bool,
     },
     Shape(usize),
     Effect {
@@ -206,6 +209,17 @@ pub enum HitEvent {
         horizontal_chance: i16,
     },
     BearDamage(usize, usize),
+}
+
+impl HitEvent {
+    pub(crate) fn enemy_life(c: &Character) -> Self {
+        Self::LifeGauge {
+            actor: c.id,
+            life: c.life,
+            previous: Some(c.previous_life),
+            poison: c.poison_flags & 3 != 0,
+        }
+    }
 }
 
 impl Character {
@@ -334,7 +348,13 @@ impl Mission {
         {
             self.hit_events.push(HitEvent::LifeGauge {
                 actor: owner.id,
-                reset: true,
+                life: owner.life,
+                previous: None,
+                poison: self
+                    .combat
+                    .poses
+                    .get(&owner.id)
+                    .is_some_and(|pose| pose.poisoned),
             });
         }
         self.hit_events.push(HitEvent::Shape(c.id));
@@ -610,10 +630,7 @@ impl Character {
                 frames: 30,
             });
         } else {
-            m.hit_events.push(HitEvent::LifeGauge {
-                actor: c.id,
-                reset: false,
-            });
+            m.hit_events.push(HitEvent::enemy_life(c));
         }
     }
 }

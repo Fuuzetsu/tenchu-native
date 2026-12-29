@@ -267,14 +267,7 @@ impl World {
                         m.game.fade.remaining = -1;
                     }
                     objects.initialize(m, timer);
-                    m.register_player(&mut player.actor);
-                    player.store_pose(data, m);
-                    if let Some(p) = partner.as_deref_mut() {
-                        p.register(m);
-                    }
-                    if stage.episode >= 21 {
-                        m.game.flags |= 1;
-                    }
+                    m.master.status = 2;
                 }
                 Phase::Enemies => {
                     if player.actor.model_resource < 5 {
@@ -311,22 +304,37 @@ impl World {
                     p.stealth
                         .tick_early(&mut m.game, second_port, second_control.pad.mapping);
                 }
-                if m.game.player_pauses == 0 {
-                    display
-                        .hud
-                        .tick_items(m, player, &data.items, *show_hud, port.repeat)?;
-                    m.lock_gauge.tick(roster);
-                    if let Some(tutorial) = tutorial {
-                        tutorial.sensor(m);
-                    }
-                    display.hud.tick(m, *show_hud, timer);
-                    if let Some(p) = partner.as_deref_mut() {
-                        p.tick_hud(m, roster, *show_hud, second_port, timer)?;
-                    }
-                    if let Some(sky) = &display.environment.sky {
-                        display.sky.tick(sky);
-                    }
+            }
+            if m.game.player_pauses == 0 && !m.game.event_active {
+                display
+                    .hud
+                    .tick_items(m, player, &data.items, *show_hud, port.repeat)?;
+                display.hud.tick_lock(m, roster, camera);
+                if let Some(tutorial) = tutorial {
+                    tutorial.sensor(m);
                 }
+                display.hud.tick(m, *show_hud, timer);
+                if let Some(p) = partner.as_deref_mut() {
+                    p.tick_hud(m, roster, *show_hud, second_port, timer)?;
+                }
+                if *phase != Phase::Player
+                    && let Some(sky) = &display.environment.sky
+                {
+                    display.sky.tick(sky);
+                }
+            }
+            if *phase == Phase::Player {
+                // player_init step 6 follows the new priority 10–13 tasks.
+                // The first visible HP tick saw zero, then the bar fills.
+                m.register_player(&mut player.actor);
+                player.store_pose(data, m);
+                if let Some(p) = partner.as_deref_mut() {
+                    p.register(m);
+                }
+                if stage.episode >= 21 {
+                    m.game.flags |= 1;
+                }
+            } else if !m.game.event_active {
                 if let Some(story) = story {
                     let read = story.director.phase == crate::cutscene::Phase::ReadSound;
                     story.tick(
@@ -341,6 +349,9 @@ impl World {
                         display.lights.clear();
                         m.particles.stage.clear_lights();
                         display.hud.reset_enemies();
+                        if let Some(p) = partner.as_deref_mut() {
+                            p.hud.reset_enemies();
+                        }
                     }
                 }
                 if m.game.player_pauses == 0 {
@@ -544,6 +555,9 @@ impl World {
             if *phase != Phase::Player && m.game.player_pauses == 0 {
                 if !m.game.event_active {
                     roster.tick_master(data, m, &player.actor)?;
+                    if let Some(p) = partner.as_deref_mut() {
+                        p.enemy_distance = 2000.;
+                    }
                 }
                 roster.tick_all(data, stage, player, partner.as_deref_mut(), m, timer)?;
             }
@@ -760,7 +774,7 @@ impl World {
         let areas = if models_hidden || m.game.shutdown() || m.game.event_active {
             0
         } else {
-            objects.mask
+            objects.areas[0] | objects.areas[1]
         };
         objects
             .cloth

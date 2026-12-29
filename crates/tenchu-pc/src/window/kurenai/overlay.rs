@@ -2,7 +2,6 @@ use super::{
     geometry::{Mesh, Page},
     gpu::{Capture, Gpu},
 };
-use glam::Vec2;
 use std::collections::HashMap;
 use tenchu_assets::kurenai::{hud::HudData, scenery::SceneTexture, ui::SOLID};
 use tenchu_kurenai::{
@@ -90,6 +89,14 @@ impl Overlay {
         captures
     }
 
+    pub fn moons(&self, mesh: &mut Mesh, world: &World, index: usize, free: Option<View>) {
+        world.moons(index, free, |page, sprite| {
+            if let Some(&page) = self.pages.get(&page) {
+                mesh.effect(page, render::Blend::Alpha, sprite);
+            }
+        });
+    }
+
     pub fn background(
         &self,
         mesh: &mut Mesh,
@@ -99,28 +106,8 @@ impl Overlay {
         aspect: super::Aspect,
     ) {
         let partner = world.partner.as_deref().filter(|_| index == 1);
-        let (camera, quake, player) = partner
-            .map_or((&world.camera, &world.mission.quake, &world.player), |p| {
-                (&p.camera, &p.quake, &p.player)
-            });
-        let (view, center, roll) = if let Some(v) = free {
-            (v, Vec2::splat(2048.), 0.)
-        } else if let Some(story) = world.story.as_ref().filter(|s| s.projection().is_some()) {
-            let play = &story.director.playback;
-            let dir = play.target - play.eye;
-            (
-                View {
-                    eye: play.eye,
-                    target: play.target,
-                    yaw: dir.x.atan2(dir.z),
-                    direct: false,
-                },
-                Vec2::splat(2048.),
-                play.roll,
-            )
-        } else {
-            (camera.view(), quake.center, quake.roll)
-        };
+        let player = partner.map_or(&world.player, |p| &p.player);
+        let (view, center, roll) = world.sky_camera(index, free);
         let environment = &world.display.environment;
         if let Some(sky) = &environment.sky
             && let Some(&page) = self.slots.get(&0)
@@ -158,17 +145,13 @@ impl Overlay {
         index: usize,
         layout: tenchu_kurenai::hud::Layout,
     ) {
-        let projection = world.projection_for(index);
         let quads = if let Some(partner) = world.partner.as_deref().filter(|_| index == 1) {
-            partner.placed_hud(&world.roster, &projection, layout)
+            partner.placed_hud(layout)
         } else {
-            world.display.hud.placed(
-                &world.mission,
-                &world.player,
-                &world.roster,
-                &projection,
-                layout,
-            )
+            world
+                .display
+                .hud
+                .placed(&world.mission, &world.player, layout)
         };
         self.quads(mesh, quads);
     }

@@ -122,10 +122,7 @@ impl Player {
         });
         c.damage.owner = c.damage.source;
         m.lose_life(c, 20.0, source.as_ref(), 0, timer);
-        m.hit_events.push(HitEvent::LifeGauge {
-            actor: c.id,
-            reset: false,
-        });
+        m.hit_events.push(HitEvent::enemy_life(c));
         c.action_flags2 |= 0x40;
         c.step = 2;
     }

@@ -190,10 +190,7 @@ impl Enemy {
         let source = c.id;
         let target = player.actor.id;
         c.previous_life = c.life;
-        m.hit_events.push(HitEvent::LifeGauge {
-            actor: source,
-            reset: false,
-        });
+        m.hit_events.push(HitEvent::enemy_life(c));
         let response = |other| ActorResponse::Grapple {
             source,
             target,

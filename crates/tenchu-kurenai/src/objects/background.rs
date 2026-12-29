@@ -105,7 +105,7 @@ impl Objects {
             return;
         }
         if let Some(torches) = &mut self.torches {
-            torches.update(lights, self.mask, m);
+            torches.update(lights, self.areas[0] | self.areas[1], m);
         }
         if !matches!(stage.episode, 7 | 8 | 25) || m.mode == GameMode::Preview {
             return;

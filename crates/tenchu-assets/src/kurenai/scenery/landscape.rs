@@ -108,8 +108,9 @@ impl Landscape {
 }
 
 impl<S: ReadAt> Assets<S> {
-    pub(super) fn landscape(&self, episode: u8) -> Result<Option<Landscape>> {
-        let Some(index) = self.sky_pattern(episode, [0x3534e0, 0x353540, 0x353570])? else {
+    pub(super) fn landscape(&self, episode: u8, pattern: usize) -> Result<Option<Landscape>> {
+        let Some(index) = self.sky_pattern(episode, [0x3534e0, 0x353540, 0x353570], pattern)?
+        else {
             return Ok(None);
         };
         let row = self

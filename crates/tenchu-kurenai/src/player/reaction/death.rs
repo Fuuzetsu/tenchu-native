@@ -98,10 +98,7 @@ impl Player {
         self.actor.target_distance = 10000000.0;
         self.model.render_flags |= 0x80080;
         if self.actor.control_type != 0 {
-            m.hit_events.push(HitEvent::LifeGauge {
-                actor: self.actor.id,
-                reset: false,
-            });
+            m.hit_events.push(HitEvent::enemy_life(&self.actor));
         } else {
             self.tech_camera(m, camera);
             self.actor.action_flags2 |= 0x800000;

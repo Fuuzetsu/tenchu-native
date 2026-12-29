@@ -389,11 +389,9 @@ fn kurenai_disc_scenery_sky() {
 fn kurenai_disc_scenery_cockpit() {
     use tenchu_assets::kurenai::{hud::HudData, player::Hero};
     use tenchu_kurenai::{
-        enemy::Roster,
         hud::Hud,
         mission::Mission,
         player::{Player, Resources},
-        projection::Projection,
     };
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
@@ -409,8 +407,6 @@ fn kurenai_disc_scenery_cockpit() {
     let resources = Resources::load(&assets, Hero::Ayame).unwrap();
     let mut player = Player::new(&resources, assets.stage(0).unwrap().start).unwrap();
     let mut m = Mission::new(0, 0);
-    let roster = Roster::make(assets.enemy_layout(0, 0).unwrap(), &mut m, &mut || 7).unwrap();
-    let projection = Projection::default();
     m.player_life.maximum = 100.;
     m.player_life.current = 100.;
     m.master.distance = 180.;
@@ -424,7 +420,7 @@ fn kurenai_disc_scenery_cockpit() {
     }
     assert_eq!(player.actor.inventory.selected, 1);
     assert_eq!(player.actor.inventory.slots[1].radius, 24);
-    let draw = hud.quads(&m, &player, &roster, &projection);
+    let draw = hud.quads(&m, &player);
     assert_eq!(draw[1].xy[0], [413., 184.]);
     assert_eq!(draw[1].uv[3], [95., 31.]);
     assert!(draw.iter().any(|q| q.page == 2 && q.xy[0] == [16., 181.]));
@@ -439,12 +435,12 @@ fn kurenai_disc_scenery_cockpit() {
     hud.tick_items(&mut m, &mut player, &resources.items, true, 0x2000)
         .unwrap();
     hud.tick(&mut m, true, &mut || panic!("paused"));
-    assert_eq!(hud.quads(&m, &player, &roster, &projection), draw);
+    assert_eq!(hud.quads(&m, &player), draw);
     m.game.paused = false;
     m.game.cutscene_status = 1;
     hud.tick_items(&mut m, &mut player, &resources.items, true, 0)
         .unwrap();
     hud.tick(&mut m, true, &mut || panic!("fire waits a tick"));
-    assert!(hud.quads(&m, &player, &roster, &projection).is_empty());
+    assert!(hud.quads(&m, &player).is_empty());
     assert!(!m.score.undetected);
 }

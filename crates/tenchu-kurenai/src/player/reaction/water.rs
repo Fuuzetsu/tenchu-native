@@ -117,10 +117,7 @@ impl Player {
                 if !primary {
                     if c.flags & 0x800 == 0 {
                         m.mark_dead(c);
-                        m.hit_events.push(HitEvent::LifeGauge {
-                            actor: c.id,
-                            reset: false,
-                        });
+                        m.hit_events.push(HitEvent::enemy_life(c));
                     }
                     m.accident(c);
                 } else {

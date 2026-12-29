@@ -4,6 +4,7 @@ use tenchu_assets::kurenai::scenery::{Environment, Fog, Light};
 
 mod animation;
 pub use animation::{Animation, Animations, WaterRow, frame_water};
+mod moon;
 mod sky;
 pub use sky::{SkyState, project_sky};
 

@@ -2,10 +2,10 @@
 //! Rebuilding the draw list has no effect on timers, inputs, score or RNG.
 use crate::{
     Assets,
+    camera::Camera,
     enemy::Roster,
     mission::{HitEvent, Mission},
     player::Player,
-    projection::Projection,
 };
 use tenchu_assets::{
     ReadAt, Result,
@@ -87,7 +87,8 @@ impl Hud {
 }
 
 fn visible(m: &Mission, show: bool) -> bool {
-    show && m.game.cutscene_status & 1 == 0
+    // The 0x30 startup read has glbInfoDispCtrl set until CUTMAN resumes play.
+    show && m.game.cutscene_status & 0x31 == 0 && !m.stealth.hide_hud()
 }
 
 impl Hud {
@@ -107,11 +108,23 @@ impl Hud {
     /// Call after damage handling, before the next tick clears hit_events.
     pub fn queue(&mut self, m: &Mission, roster: &Roster) {
         for &event in &m.hit_events {
-            if let HitEvent::LifeGauge { actor, reset } = event
+            if let HitEvent::LifeGauge {
+                actor,
+                life,
+                previous,
+                poison,
+            } = event
                 && let Some(enemy) = actor.checked_sub(0x100).and_then(|id| roster.get(id))
             {
-                self.enemies
-                    .request(enemy.state.placement as u16, &enemy.unit.actor, reset);
+                // Placement and maximum are constant for a running enemy.
+                // Damage and poison may have changed since the request.
+                self.enemies.request(
+                    enemy.state.placement as u16,
+                    enemy.unit.actor.maximum_life,
+                    life,
+                    previous.unwrap_or(life),
+                    poison,
+                );
             }
         }
     }
@@ -137,6 +150,13 @@ impl Hud {
         self.items.tick(m, player, items, visible(m, show), repeat)
     }
 
+    pub(crate) fn tick_lock(&self, m: &mut Mission, roster: &Roster, camera: &Camera) {
+        let paused = m.game.paused || m.game.player_pauses != 0;
+        m.lock_gauge.tick(roster, paused, self.data.lock_point, || {
+            camera.projection(&m.quake)
+        });
+    }
+
     pub fn tick(&mut self, m: &mut Mission, show: bool, timer: &mut impl FnMut() -> u16) {
         self.visible = visible(m, show);
         if m.game.paused {
@@ -150,36 +170,21 @@ impl Hud {
         self.sensor.tick(m, self.visible, timer);
     }
 
-    pub fn quads(
-        &self,
-        m: &Mission,
-        player: &Player,
-        roster: &Roster,
-        projection: &Projection,
-    ) -> Vec<Quad> {
-        self.placed(m, player, roster, projection, Layout::default())
+    pub fn quads(&self, m: &Mission, player: &Player) -> Vec<Quad> {
+        self.placed(m, player, Layout::default())
     }
 
-    pub fn placed(
-        &self,
-        m: &Mission,
-        player: &Player,
-        roster: &Roster,
-        projection: &Projection,
-        layout: Layout,
-    ) -> Vec<Quad> {
+    pub fn placed(&self, m: &Mission, player: &Player, layout: Layout) -> Vec<Quad> {
         if m.stealth.hide_hud() {
             return Vec::new();
         }
-        self.quads_with_lock(&m.lock_gauge, player, roster, projection, layout)
+        self.quads_with_lock(&m.lock_gauge, player, layout)
     }
 
     pub(crate) fn quads_with_lock(
         &self,
         gauge: &crate::player::LockGauge,
         player: &Player,
-        roster: &Roster,
-        projection: &Projection,
         layout: Layout,
     ) -> Vec<Quad> {
         let mut output = Vec::new();
@@ -206,7 +211,7 @@ impl Hud {
             ));
         }
         layout.place(&mut output[frame..], [0., 224.], -layout.margin);
-        life::lock(&self.data, gauge, roster, projection, layout, &mut output);
+        life::lock(gauge, layout, &mut output);
         let bars = output.len();
         self.enemies.draw(&self.data, &mut output);
         // Up to five consecutive enemy bars share the same row.

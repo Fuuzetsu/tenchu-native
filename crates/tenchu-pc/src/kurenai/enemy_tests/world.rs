@@ -37,6 +37,55 @@ fn story(episode: u8) -> World {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_world_cockpit_activation() {
+    let mut w = load(0);
+    let field = |w: &mut World| {
+        w.tick(&Default::default(), Default::default(), &mut || 7)
+            .unwrap();
+        w.display.hud.quads(&w.mission, &w.player)
+    };
+    // Priority 10 creates the sensor and life tasks before player_init
+    // supplies HP and resets its provisional 0-distance enemy reading.
+    let first = field(&mut w);
+    assert_eq!(w.mission.player_life.current, 100.);
+    assert_eq!(w.mission.master.distance, 2000.);
+    assert!(
+        first
+            .iter()
+            .any(|q| q.xy[0] == [138., 200.] && q.color[0][3] == 120)
+    );
+    assert!(first.iter().any(|q| q.uv[0] == [0.5, 192.5]));
+    assert!(!first.iter().any(|q| q.xy[0] == [75., 193.]));
+    for age in 1..=100 {
+        let quads = field(&mut w);
+        let bar = quads.iter().find(|q| q.xy[0] == [75., 193.]).unwrap();
+        assert_eq!(bar.xy[1][0], 75. + (age as f32 * 0.704).trunc().max(1.));
+        assert_eq!(quads.iter().any(|q| q.xy[0] == [16., 181.]), age >= 2);
+        if age == 1 {
+            assert!(!quads.iter().any(|q| q.uv[0] == [0.5, 192.5]));
+            assert!(
+                quads
+                    .iter()
+                    .any(|q| q.xy[0] == [43., 201.] && q.color[0][3] == 112)
+            );
+        }
+    }
+    // An opening that needs the CUTMAN bank suppresses the whole startup animation.
+    let mut w = story(1);
+    assert!(field(&mut w).is_empty());
+    assert!(field(&mut w).is_empty());
+    w.story = None;
+    w.mission.game.cutscene_status = 0;
+    w.mission.game.hidden = false;
+    assert!(
+        field(&mut w)
+            .iter()
+            .any(|q| q.xy[0] == [75., 193.] && q.xy[1][0] == 145.)
+    );
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_world_startup() {
     let mut w = load(0);
     let mut draws = 0;
@@ -241,6 +290,53 @@ fn kurenai_disc_camera_zoom() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_enemy_bar_request() {
+    use tenchu_kurenai::mission::ActorResponse;
+    let mut w = load(12);
+    for _ in 0..12 {
+        w.tick(&Default::default(), Default::default(), &mut || 7)
+            .unwrap();
+    }
+    let id = w
+        .mission
+        .combat
+        .targets
+        .iter()
+        .find(|o| (1000..10000).contains(&o.category) && o.life >= 1.)
+        .unwrap()
+        .id;
+    let slot = id - 0x100;
+    w.roster.get_mut(slot).unwrap().unit.actor.previous_life = 1.;
+    w.mission.combat.poses.get_mut(&id).unwrap().poisoned = true;
+    w.mission.hit_events.clear();
+    w.mission.apply_response(
+        &mut w.player.actor,
+        &mut w.player.model,
+        ActorResponse::Counter {
+            defender: id,
+            flags: 0x2040,
+        },
+    );
+    w.roster
+        .apply_responses(&w.data, &mut w.mission, 0)
+        .unwrap();
+    let c = &mut w.roster.get_mut(slot).unwrap().unit.actor;
+    assert_eq!(c.previous_life, c.life);
+    let width = (71. / c.maximum_life * c.life.trunc()).trunc();
+    // Later actor writes cannot turn the queued green hit into a KO.
+    c.life = 0.;
+    c.poison_flags = 0;
+    let hud = &mut w.display.hud;
+    hud.queue(&w.mission, &w.roster);
+    hud.tick(&mut w.mission, true, &mut || 7);
+    let quads = hud.quads(&w.mission, &w.player);
+    let bar = quads.iter().find(|q| q.uv[0] == [6., 116.]).unwrap();
+    assert_eq!(bar.color[0], [0, 240, 0, 128]);
+    assert_eq!(bar.xy[1][0] - bar.xy[0][0], width);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_lock_gauge() {
     use tenchu_kurenai::input::{Pad, Port, R2};
     let mut w = load(12);
@@ -263,7 +359,13 @@ fn kurenai_disc_lock_gauge() {
     assert_eq!(w.mission.lock_gauge.alpha, 0);
     let enemy = &w.roster.get(target - 0x100).unwrap().unit;
     let (life, root) = (enemy.actor.life, enemy.model.bone(0));
+    let mut seen = false;
     for age in 0..=32 {
+        let mut view = w.projection();
+        let unit = &w.roster.get(target - 0x100).unwrap().unit;
+        let poison = unit.actor.poison_flags & 3 != 0;
+        view.matrix *= unit.model.bone(0);
+        let marker = view.project(glam::Vec3::new(0., -180., 0.));
         port.update(Pad::default());
         w.tick(&port, Default::default(), &mut || 7).unwrap();
         let gauge = &w.mission.lock_gauge;
@@ -274,7 +376,30 @@ fn kurenai_disc_lock_gauge() {
         if age == 0 {
             assert_eq!(gauge.matrix, root);
         }
+        let quads = w.display.hud.quads(&w.mission, &w.player);
+        let index = quads.iter().position(|q| q.uv[0] == [32., 64.]);
+        if let Some(point) = marker.filter(|_| age != 32) {
+            let index = index.unwrap();
+            seen = true;
+            let x = ((point.x * 16.) as i32 - 0x7000) as f32 / 16.;
+            let y = ((point.y * 16.) as i32 - 0x7900) as f32 / 16.;
+            assert_eq!(quads[index].xy[0], [x - 18.75, y - 1.25]);
+            assert_eq!(quads[index + 1].color[0][1], if poison { 32 } else { 0 });
+            let layout = tenchu_kurenai::hud::Layout {
+                margin: 96.,
+                scale: 1.5,
+            };
+            let wide = w.display.hud.placed(&w.mission, &w.player, layout);
+            assert_eq!(wide[index].xy[0], [x - 28.125, y - 1.875]);
+            let c = &mut w.roster.get_mut(target - 0x100).unwrap().unit.actor;
+            c.poison_flags ^= 2;
+            assert_eq!(quads, w.display.hud.quads(&w.mission, &w.player));
+            c.poison_flags ^= 2;
+        } else {
+            assert!(index.is_none());
+        }
     }
+    assert!(seen);
 }
 
 fn camera_step(w: &mut World) -> usize {
@@ -467,10 +592,7 @@ fn kurenai_disc_kaiden_display() {
             sounds.push(tick);
         }
         if matches!(tick, 2 | 3 | 32 | 33 | 62 | 63 | 250 | 390) {
-            let quads = w
-                .display
-                .hud
-                .quads(&w.mission, &w.player, &w.roster, &w.projection_for(0));
+            let quads = w.display.hud.quads(&w.mission, &w.player);
             let digits = quads
                 .iter()
                 .filter(|q| q.page == 0 && q.uv[0][1] == 228.5)

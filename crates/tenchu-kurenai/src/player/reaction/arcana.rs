@@ -52,10 +52,7 @@ impl Player {
                     self.change_motion(data, 35 - choice, 4)?;
                     self.actor.step = 5;
                 }
-                m.hit_events.push(HitEvent::LifeGauge {
-                    actor: self.actor.id,
-                    reset: false,
-                });
+                m.hit_events.push(HitEvent::enemy_life(&self.actor));
                 self.voice(data, m, 22, timer);
                 self.start_fixed_fall(0.77, 0.2);
                 self.actor.flags &= !0x40;

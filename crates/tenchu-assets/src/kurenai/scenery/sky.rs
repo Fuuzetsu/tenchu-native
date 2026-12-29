@@ -120,18 +120,38 @@ impl Sky {
 }
 
 impl<S: ReadAt> Assets<S> {
-    pub(super) fn sky_pattern(&self, episode: u8, bases: [usize; 3]) -> Result<Option<usize>> {
+    pub fn change_sky(
+        &self,
+        scene: &mut super::Environment,
+        episode: u8,
+        pattern: usize,
+    ) -> Result<()> {
+        scene.sky = self.sky(episode, pattern)?;
+        scene.landscape = self.landscape(episode, pattern)?;
+        Ok(())
+    }
+
+    pub(super) fn sky_pattern(
+        &self,
+        episode: u8,
+        bases: [usize; 3],
+        pattern: usize,
+    ) -> Result<Option<usize>> {
         let (base, index) = match episode {
             0..=20 => (bases[0], episode),
             21..=31 => (bases[1], episode - 21),
             _ => (bases[2], episode - 32),
         };
-        let pattern = self.table(base + usize::from(index) * 4, 4)?[0];
+        let &pattern = self
+            .table(base + usize::from(index) * 4, 4)?
+            .get(pattern)
+            .ok_or("Invalid Kurenai sky pattern")?;
         Ok((pattern != u8::MAX).then_some(usize::from(pattern)))
     }
 
-    pub(super) fn sky(&self, episode: u8) -> Result<Option<Sky>> {
-        let Some(index) = self.sky_pattern(episode, [0x352e00, 0x352e60, 0x352e90])? else {
+    pub(super) fn sky(&self, episode: u8, pattern: usize) -> Result<Option<Sky>> {
+        let Some(index) = self.sky_pattern(episode, [0x352e00, 0x352e60, 0x352e90], pattern)?
+        else {
             return Ok(None);
         };
         let row = self

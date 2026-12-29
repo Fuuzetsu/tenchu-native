@@ -5,6 +5,13 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Restored Kurenai’s moon and corrected the skies in early Beniya
+  gallery scenes.
+- Fixed the opening health gauge in Kurenai and the two co-op
+  proximity indicators. Enemy health bars and lock-on markers now
+  reflect health, poison and camera position at the time of the update.
+  Older development states and rewind clips are incompatible.
+  Campaign saves still load.
 - Kurenai’s F6 launcher can start a practice mission with either
   hero and separate outfits for Rin and Ayame.
 

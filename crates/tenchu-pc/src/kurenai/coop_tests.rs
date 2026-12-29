@@ -773,6 +773,97 @@ fn kurenai_disc_coop_remote_fire_scroll() {
     assert!(flight && blast, "flight {flight}, ground hit {blast}");
 }
 
+fn active_guard(w: &World) -> (usize, u16, f32) {
+    w.actor_templates()
+        .find_map(|(i, d)| {
+            ((1000..5100).contains(&d.category)
+                && w.roster.get(i).is_some()
+                && !w.roster.layout.placements[i].routes.is_empty())
+            .then_some((i, d.model, d.life))
+        })
+        .unwrap()
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_carry() {
+    use tenchu_kurenai::{
+        input::{CIRCLE, R1},
+        world::ActorEdit,
+    };
+    let mut w = load(0, false);
+    for _ in 0..12 {
+        step(&mut w, &Port::default());
+    }
+    let (placement, _, _) = active_guard(&w);
+    let pos = w.player.actor.position + Vec3::new(200., 0., -60.);
+    let id = w.spawn_actor(placement, pos, 0, &mut || 7).unwrap();
+    let slot = id - 0x100;
+    w.edit_actor(id, ActorEdit::Defeat).unwrap();
+    for _ in 0..360 {
+        step(&mut w, &Port::default());
+        if w.roster.get(slot).unwrap().unit.actor.action_flags2 & 0x40000000 != 0 {
+            break;
+        }
+    }
+
+    // Player 2 lifts it first despite the previous target. After the
+    // drop both players request the same body on the same field.
+    for owner in [1, 0] {
+        let body = &mut w.roster.get_mut(slot).unwrap().unit.actor;
+        body.target = Some(1 - owner);
+        for (p, z) in [
+            (&mut w.player, 16.),
+            (&mut w.partner.as_mut().unwrap().player, -30.),
+        ] {
+            p.actor.position = body.position + Vec3::Z * z;
+            p.actor.stage_position = p.actor.position;
+            p.model.set_position(p.actor.position);
+            p.actor.change_action(8);
+            p.actor.update_contact(&mut w.mission.combat, true);
+        }
+        let mut controls = [Port::default(), Port::default()];
+        for t in 0..196 {
+            for (i, port) in controls.iter_mut().enumerate() {
+                port.update(Pad {
+                    buttons: if t < 87 && (owner == 0 || i == owner) {
+                        R1 | CIRCLE
+                    } else {
+                        R1
+                    },
+                    ..Default::default()
+                });
+            }
+            let [a, b] = &controls;
+            w.tick_coop([a, b], [Control::default(); 2], &mut || 7)
+                .unwrap();
+            let body = &w.roster.get(slot).unwrap().unit.actor;
+            let heroes = [&w.player.actor, &w.partner.as_ref().unwrap().player.actor];
+            match t {
+                0 => {
+                    assert_eq!((body.damage.source, body.motion), (Some(owner), 0xd4));
+                    assert_eq!(body.damage.target_motions, Some(heroes[owner].definition));
+                    assert_eq!(heroes[owner].action, 0x40);
+                    assert_eq!(heroes[1 - owner].action, 8);
+                    assert!(w.mission.combat.corpses.ids().next().is_none());
+                    assert!(w.edit_actor(id, ActorEdit::Remove).is_err());
+                    assert!(w.edit_actor(owner, ActorEdit::Move(pos)).is_err());
+                }
+                66 => {
+                    assert_eq!(body.offset_partner, Some(owner));
+                    assert_eq!(heroes[owner].offset_partner, Some(id));
+                    assert_eq!((heroes[owner].motion, body.motion), (0xd9, 0xda));
+                }
+                88 => assert_eq!(body.motion, 0xd6),
+                _ => {}
+            }
+        }
+        assert_eq!(w.mission.combat.corpses.ids().collect::<Vec<_>>(), [id]);
+        assert_eq!(w.roster.get(slot).unwrap().unit.actor.offset_partner, None);
+    }
+    w.edit_actor(id, ActorEdit::Remove).unwrap();
+}
+
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_place_guard() {
@@ -782,15 +873,7 @@ fn kurenai_disc_coop_place_guard() {
     for _ in 0..12 {
         step(&mut w, &idle);
     }
-    let (source, model, health) = w
-        .actor_templates()
-        .find_map(|(i, d)| {
-            ((1000..5100).contains(&d.category)
-                && w.roster.get(i).is_some()
-                && !w.roster.layout.placements[i].routes.is_empty())
-            .then_some((i, d.model, d.life))
-        })
-        .unwrap();
+    let (source, model, health) = active_guard(&w);
     let original = w.roster.get(source).unwrap().unit.actor.id;
     let pos = w.player.actor.position - Vec3::Z * 180.;
     let before = (w.roster.active_count(), w.mission.enemies.alive);

@@ -136,7 +136,7 @@ impl World {
         let actor = &mut enemy.unit.actor;
         match edit {
             ActorEdit::Remove => {
-                if actor.life >= 1. {
+                if actor.life >= 1. || (actor.action == 0x41 && actor.step < 6) {
                     check_live(actor)?;
                 }
                 self.roster.kill_enemy(slot);
@@ -161,6 +161,8 @@ impl World {
 fn check_live(actor: &Character) -> Result<()> {
     if actor.life < 1.
         || actor.offset_partner.is_some()
+        || actor.control_type == 0 && matches!(actor.action, 0x40 | 0x68)
+        || actor.action == 0x69 && actor.step < 2
         || matches!(actor.action, 0x42..=0x47 | 0x4a | 0x4d | 0x4e)
     {
         return Err("Choose a living actor outside a paired action.".into());

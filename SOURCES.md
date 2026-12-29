@@ -1,5 +1,21 @@
 # Source provenance
 
+## Kurenai co-op partner selection (2026-12-30)
+
+Read tenchu-kurenai-decomp 8ba3a03 src/character/{carry_entry,
+player_carry_carrier,player_carry_corpse,pl00_aerial_pair,
+enemy_offset_receiver,enemy_clash_enemy,enemy_assassinate,
+pl00_paralysis}.c. These tasks retain the original damageSource,
+damageTarget and targetMotions. The optional second player uses the
+same tasks. Select that player's context before the first receiver
+tick, even when a different player was the last AI target. The first
+carry claim writes action 0x41 and step zero immediately. The corpse
+list is updated by a later task and becomes available again at step
+six. Do not let a second player replace this pending claim or a
+practice edit remove the partner during pickup. The two-input JP
+fixture exercises pickup, return to the corpse list, simultaneous
+claims and a second drop.
+
 ## Kurenai whistle calls and enemy alert (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/character/{pl00_whistle,

@@ -17,7 +17,10 @@ impl Player {
             let (Some(body), Some(pose)) = (m.combat.fallen.get(id), m.combat.poses.get(id)) else {
                 return false;
             };
-            if !body.human()
+            // A prior player can have claimed it this field. The corpse
+            // task removes it from the registry later and re-enters at step 6.
+            if (body.action == 0x41 && body.step == 0)
+                || !body.human()
                 || matches!(body.category, 5100..9000 | 9300)
                 || body.action_flags2 & 0x40000000 == 0
                 || body.action_flags & 0x20000000 != 0

@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op, paired moves keep the correct hero even when a
+  guard was following the other player. Only one hero can pick up
+  the same body at a time.
+
 - Training guards in Kurenai can get back up after a knockdown in
   the third lesson.
 

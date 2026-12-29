@@ -405,7 +405,21 @@ impl Enemy {
             return false;
         }
         let heroes = [lead.actor.id, p.player.actor.id];
-        for id in [actor.hold_partner, actor.offset_partner]
+        // The damage pointers already identify the partner on the first
+        // field, before either callback has installed an offset link.
+        // Airborne pairs and double kills can run without a link at all.
+        let paired = match actor.action {
+            0x41 if actor.life < 1. => actor.damage.source,
+            0x42..=0x47 | 0x4a | 0x4c..=0x4e | 0x50 | 0x52 | 0x54 | 0x56 | 0x58 | 0x5a | 0x69 => {
+                if actor.damage.source == Some(actor.id) {
+                    actor.damage.target
+                } else {
+                    actor.damage.source
+                }
+            }
+            _ => None,
+        };
+        for id in [paired, actor.hold_partner, actor.offset_partner]
             .into_iter()
             .flatten()
         {

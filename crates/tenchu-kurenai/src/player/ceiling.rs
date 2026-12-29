@@ -157,6 +157,9 @@ impl Player {
             self.item.saved_motion = 0xdd;
             self.item.saved_step = 2;
             if self.try_item(data, mission, timer)? {
+                // The zero-frame item blend shares ceilingWarningStep.
+                // The suspended timer and stamina survive the throw.
+                self.warning.step = 0;
                 return Ok(());
             }
         }

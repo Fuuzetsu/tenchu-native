@@ -3,6 +3,67 @@ use tenchu_kurenai::{input::TRIANGLE, mission::HitEvent};
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_ceiling_throw_warning() {
+    fixture(|stage, data, _, control| {
+        if data.definition.hero != Hero::Ayame {
+            return;
+        }
+        let mut start = stage.start;
+        start.position = [1561.1769, -1454.2395, -6334.8433];
+        start.yaw = 0.0;
+        for code in [0x2714, 0x2715, 0x2719, 0x2723, 0x2737] {
+            let mut player = Player::new(data, start).unwrap();
+            let mut mission = Mission::new(0, 1);
+            mission.register_player(&mut player.actor);
+            player.actor.inventory.add(code, 1);
+            player.actor.abilities = unlocked_abilities(data.definition.hero, 4);
+            let mut port = Port::default();
+            let mut warnings = Vec::new();
+            for tick in 0..=1346 {
+                port.update(Pad {
+                    buttons: match tick {
+                        0 => CROSS,
+                        1..=2 => 0,
+                        875 => R1 | TRIANGLE,
+                        _ => R1,
+                    },
+                    ..Default::default()
+                });
+                player
+                    .tick(data, stage, &port, control, &mut mission, &mut || 0)
+                    .unwrap();
+                mission.tick_items(stage, data, &mut player, &mut || 0);
+                let c = &player.actor;
+                match tick {
+                    875 => assert_eq!((c.action, c.motion), (0x61, 0xde)),
+                    942 => assert_eq!((c.action, c.step, c.motion), (0x66, 2, 0xdd)),
+                    1289 => assert_eq!((c.step, player.climb_stamina), (20, -5)),
+                    1346 => assert_eq!((c.action, player.climb_stamina), (8, 6000)),
+                    _ => (),
+                }
+                if (875..=942).contains(&tick) {
+                    assert_eq!(player.climb_stamina, 1730);
+                }
+                if (943..960).contains(&tick) {
+                    assert_eq!(player.quake_requests, 0);
+                }
+                for event in &player.events {
+                    if let Event::Vibration { large, frames, .. } = event {
+                        warnings.push((tick, *large, *frames, player.quake_requests));
+                    }
+                }
+            }
+            assert_eq!(
+                &warnings[..3],
+                &[(862, 50, 30, 1), (960, 50, 30, 1), (990, 65, 30, 2)]
+            );
+            assert_eq!(warnings.last(), Some(&(1289, 0, 1, 0)));
+        }
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_wall_throw_camera() {
     use std::f32::consts::{FRAC_PI_2, PI};
     use tenchu_kurenai::{camera::Camera, items::Rack, world::World};

@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s ceiling-grip warning resumes at the correct stamina level
+  after throwing an item.
+
 - Kurenai supports right-button mouse drag for the follow camera and
   aiming. Enable **Mouse camera** in **F1 → Movement**.
 

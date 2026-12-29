@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai ceiling grip after an item throw (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03 `include/game_character.h`,
+`src/character/{player_ceiling_action,item_use_dispatch,item_use_throw,
+item_use_throw_types,item_use_scatter}.c` and the JP item flags at
+`0x3506b0`. The ceiling warning phase and item blend duration use the
+same short. Selecting a throw clears the phase. On return to the ceiling
+the previous countdown resumes with the first warning strength. The
+stage 0 fixture checks all five permitted items during low stamina,
+including the resumed camera quakes, grip release and landing.
+
 ## Kurenai optional mouse camera (2026-12-30)
 
 Direct display checks against the JP follow and aim tables at

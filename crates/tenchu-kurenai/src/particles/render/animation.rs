@@ -69,6 +69,7 @@ impl Draw<'_> {
     pub(super) fn animation(&mut self, world: &World, task: &Animation) {
         let kind = task.kind;
         if task.delay != 0
+            || matches!(kind, 5 | 10 | 11)
             || (world.mission.game.cutscene_status & 1 != 0
                 && matches!(kind, 34 | 35 | 85 | 259 | 260 | 263 | 264 | 348 | 349))
         {

@@ -1918,6 +1918,9 @@ mod foot;
 #[path = "skin_tests/ambient.rs"]
 mod ambient;
 
+#[path = "skin_tests/scene.rs"]
+mod scene;
+
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_stage_emitters() {

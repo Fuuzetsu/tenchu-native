@@ -39,6 +39,7 @@ impl Track {
         self.lights = [0, 0, 1, 0, 0];
         if matches!(m.episode, 13 | 14) && d.scene == 0 && body.resource == 14 {
             self.cues.push(Cue::KillSpark);
+            m.particles.kill_spark = true;
         }
         if self.index == 1 {
             body.set_equipment(body.resource >= 5);
@@ -120,6 +121,8 @@ impl Track {
                             Vec3::from([w[0], w[1], w[2]].map(f32::from_bits))
                         };
                         let bone = if op == 0x16 { 0 } else { (arg >> 16) as u8 };
+                        m.particles
+                            .scene_effect(m.episode, self.index, body.model, slot, bone, position);
                         self.cues.push(Cue::Effect {
                             kind: slot,
                             bone,

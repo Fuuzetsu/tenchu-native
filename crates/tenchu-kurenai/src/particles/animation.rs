@@ -44,6 +44,16 @@ pub(super) fn random_phase(kind: u16) -> bool {
             | 193
             | 205
             | 216
+            | 350
+            | 351
+            | 248
+            | 249
+            | 352
+            | 353
+            | 251
+            | 247
+            | 337
+            | 218
             | 6
             | 7
             | 8
@@ -105,22 +115,26 @@ impl Particle {
         let r = &ctx.recipes[usize::from(kind)];
         self.sample(kind, r, restart, ctx.random, ctx.timer);
         let (position, velocity, acceleration) = (self.position, self.velocity, self.acceleration);
-        if super::status::attached(kind) {
+        if super::status::attached(kind) || kind == 245 {
             self.position = transform(rotation, position.extend(1.)).truncate();
             self.previous = self.position;
             return;
         }
         self.position = transform(rotation, position.extend(1.)).truncate() + origin;
-        self.velocity = transform(rotation, velocity.extend(1.)).truncate();
+        self.velocity = if matches!(kind, 350 | 351) {
+            velocity
+        } else {
+            transform(rotation, velocity.extend(1.)).truncate()
+        };
         self.acceleration = if matches!(
             kind, 93 | 94 | 96..=99 | 165 | 227 | 229..=231 | 236 | 290 | 291 | 294 |
-            321..=324 | 329 | 330 | 332..=336 | 341..=346
+            321..=324 | 329 | 330 | 332..=336 | 341..=346|237|246|252|350..=353
         ) {
             acceleration
         } else {
             transform(rotation, acceleration.extend(1.)).truncate()
         };
-        if !restart && matches!(kind, 93 | 94 | 99 | 239 | 240 | 290) {
+        if !restart && matches!(kind, 93 | 94 | 99 | 239 | 240 | 249 | 290) {
             self.position.y = ctx.ground.height(self.position).y - 1.5;
         }
         if !restart && kind == 83 {
@@ -266,7 +280,7 @@ impl Particle {
         }
         if matches!(
             kind,
-            4 | 24 | 25 | 30 | 43 | 53 | 113 | 123 | 131..=137 | 141 | 146 | 147 | 193 | 202..=204 | 214 | 226 | 315 | 316 | 318 | 320 | 354
+            4 | 24 | 25 | 30 | 43 | 53 | 113 | 123 | 131..=137 | 141 | 146 | 147 | 193 | 202..=204 | 214 | 226 | 315 | 316 | 318 | 320 | 354|219|245
         ) && self.material_ended()
         {
             self.material_frame = 0;

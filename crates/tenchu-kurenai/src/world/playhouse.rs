@@ -212,7 +212,11 @@ impl Playhouse {
             &w.stage,
             &w.data,
             view,
-            Some((&w.display, &w.player)),
+            Some(crate::particles::Scene {
+                display: &w.display,
+                player: &w.player,
+                cast: w.story.as_ref().map(|s| &s.cast),
+            }),
             timer,
         );
         w.finish_display(timer);

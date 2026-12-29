@@ -104,6 +104,8 @@ pub fn prompts_for(world: &World, data: &Messages, index: usize) -> Vec<Quad> {
         _ => None,
     }
     .filter(|_| !g.event_active);
+    m.particles
+        .scene_quads(&world.data.effects, g.paused, &mut out);
     if let Some(s) = stealth {
         s.draw_stealth(m.episode, index, g.paused, &mut out);
     }

@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai cutscene particle cues (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/cutscene/{character_commands,
+stage_effects}.c map each stage and actor slot to the corresponding
+src/particle/create_cutscene.c call. Followed create_bone_task.c,
+create_hit_task.c, task_{create,set,update,render}.c and
+animation_{delay,position,end,special,setup}.c for attachment, delay,
+drift and expiry. Reused the screen particle projection for the three
+priority-15011 layers. Exercised the 42 Japanese gallery selections and
+checked live player and cast bone attachments, spark teardown, delayed
+smoke and the layered screen effect in episodes 1, 13 and 16.
+
 ## Kurenai episode loading (2026-12-30)
 
 tenchu-kurenai-decomp 8ba3a03 src/scene/episode.c, episode_tables.c,

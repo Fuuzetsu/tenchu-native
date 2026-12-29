@@ -13,6 +13,8 @@ mod fireworks;
 mod foot;
 mod hit;
 pub mod render;
+mod scene;
+pub(crate) use scene::Scene;
 pub(crate) mod screen;
 mod scrolls;
 mod sequence;
@@ -46,6 +48,7 @@ pub struct Effects {
     pub stage: StageEffects,
     pub lights: Vec<Light>,
     pub no_blood: bool,
+    pub(crate) kill_spark: bool,
     blood: blood::Blood,
     cloths: Vec<cloth::Cloth>,
     cyclone: cyclone::Cyclone,
@@ -67,6 +70,7 @@ pub enum Task {
 impl Task {
     fn priority(&self) -> u16 {
         match self {
+            Self::Animation(a) if matches!(a.kind, 5 | 10 | 11) => 15011,
             Self::Animation(a) if a.floor_layer() => 20000,
             Self::Explosion(a)
                 if matches!(
@@ -84,6 +88,7 @@ impl Task {
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct Animation {
+    track: u8,
     argument: u8,
     direction: Vec3,
     firecracker: Option<(Vec3, u32)>,
@@ -101,7 +106,7 @@ pub struct Animation {
     frames: i32,
     bone_index: i32,
     hit_height: f32,
-    delay: u8,
+    delay: u16,
     landed: bool,
 }
 
@@ -115,6 +120,8 @@ enum Phase {
 }
 
 struct Step<'a> {
+    scene: Option<Scene<'a>>,
+    kill_spark: bool,
     cyclone: cyclone::Cyclone,
     events: &'a mut Vec<HitEvent>,
     lights: Vec<Light>,
@@ -187,6 +194,7 @@ impl Effects {
         angles: Vec3,
     ) -> &mut Animation {
         self.tasks.push(Task::Animation(Box::new(Animation {
+            track: 0,
             argument: 0,
             direction: angles,
             firecracker: None,
@@ -309,9 +317,9 @@ impl Animation {
             p.color[..3].copy_from_slice(&rgb);
         }
         if matches!(self.kind, 2 | 7 | 8 | 13 | 14)
-            && let Some(pose) = self.owner.and_then(|id| ctx.combat.poses.get(&id))
+            && let Some(anchor) = self.anchor(ctx, 20)
         {
-            p.spray(self.kind, pose.bones[20].w_axis.truncate());
+            p.spray(self.kind, anchor.w_axis.truncate());
         }
     }
 
@@ -348,16 +356,11 @@ impl Animation {
                 if self.bone_index >= 0
                     && !matches!(self.kind, 4 | 215 | 216 | 270 | 292 | 325..=328 | 331)
                 {
-                    self.bone_origin(ctx.combat);
+                    self.bone_origin(ctx);
                 }
                 for index in 0..recipe.count.min(16) {
                     let mut particle = Particle::default();
-                    if matches!(self.kind, 2 | 227 | 341 | 342) {
-                        particle.delay = (index / 2) as u16;
-                    }
-                    if self.kind == 232 {
-                        particle.delay = (index * 20) as u16;
-                    }
+                    particle.delay = self.phase_delay(ctx, index);
                     self.initialize(&mut particle, ctx, index);
                     self.particles.push(particle);
                 }
@@ -365,11 +368,15 @@ impl Animation {
                     self.frames = recipe.duration[1];
                 }
                 self.delay = match self.kind {
-                    kind if status::pulse(kind) => self.argument * 2,
+                    kind if status::pulse(kind) => u16::from(self.argument) * 2,
                     151 | 159 => 10,
-                    254 => self.argument * 20,
-                    255 => self.argument * 10,
-                    154 | 162 => (self.argument + 1) * 6,
+                    254 => u16::from(self.argument) * 20,
+                    255 => u16::from(self.argument) * 10,
+                    154 | 162 => (u16::from(self.argument) + 1) * 6,
+                    5 => 25,
+                    11 | 247 | 337 => 20,
+                    218 => 50,
+                    219 => 590,
                     285 | 286 => 16,
                     287 => 13,
                     290 => 24,
@@ -387,6 +394,7 @@ impl Animation {
                     return None;
                 }
                 if (self.kind == 281 && self.argument == ctx.blood_pool)
+                    || (self.kind == 237 && ctx.kill_spark)
                     || (matches!(self.kind, 126 | 127 | 281) && ctx.practice_reset)
                 {
                     self.phase = Phase::Reset;
@@ -405,13 +413,26 @@ impl Animation {
                 if self.delay != 0 {
                     return None;
                 }
-                if matches!(self.kind, 2 | 227 | 232 | 341 | 342) {
+                if self.particles.iter().any(|p| p.delay != 0) {
                     for i in 0..self.particles.len() {
                         if self.particles[i].delay != 0 {
                             self.particles[i].delay -= 1;
                             if self.particles[i].delay == 0 {
-                                if matches!(self.kind, 227 | 341 | 342) {
-                                    self.bone_origin(ctx.combat);
+                                // Type zero is the expired slot. A late phase still
+                                // initializes its zero recipe and replaces maxDuration.
+                                if self.particles[i].life == 0 {
+                                    self.particles[i].sample(
+                                        0,
+                                        &ctx.recipes[0],
+                                        false,
+                                        ctx.random,
+                                        ctx.timer,
+                                    );
+                                    self.frames = 0;
+                                    continue;
+                                }
+                                if self.bone_index >= 0 {
+                                    self.bone_origin(ctx);
                                 }
                                 let mut particle = Particle::default();
                                 self.initialize(&mut particle, ctx, i);
@@ -423,9 +444,9 @@ impl Animation {
                 }
                 if matches!(
                     self.kind,
-                    6 | 7 | 8 | 20 | 23 | 105..=107 | 236 | 284 | 285 | 287 | 294
+                    6 | 7 | 8 | 20 | 23 | 105..=107 | 236 | 245 | 284 | 285 | 287 | 294
                 ) {
-                    self.bone_origin(ctx.combat);
+                    self.bone_origin(ctx);
                 }
                 // tnTaskEffectPause runs before tnEffectMove. Retain that
                 // pose for both views and redraws between logic frames.
@@ -504,10 +525,23 @@ impl Animation {
                 continue;
             }
             let active = ctx.cutscene && (status::attached(self.kind) || self.kind == 85)
-                || matches!(self.kind, 95 | 100 | 101 | 103)
+                || matches!(
+                    self.kind,
+                    95 | 100 | 101 | 103 | 218 | 219 | 247 | 251 | 337 | 350 | 351
+                )
                 || self.kind == 170 && index == 0
                 || p.delay == 0
-                    && if status::attached(self.kind) {
+                    && if matches!(self.kind, 5 | 10) {
+                        screen::rotated(
+                            p,
+                            recipe,
+                            usize::from(recipe.environment),
+                            tenchu_assets::kurenai::ui::Blend::Alpha,
+                        )
+                        .is_some()
+                    } else if self.kind == 11 {
+                        true
+                    } else if status::attached(self.kind) || self.kind == 245 {
                         render::attached_visible(ctx.projection, p, self.position, recipe)
                     } else if !matches!(recipe.primitive, 2 | 3 | 5 | 6 | 29 | 30) {
                         ctx.projection.particle_range(p.position)
@@ -528,6 +562,10 @@ impl Animation {
                     ctx.animate_light(self.kind, p, recipe);
                     self.move_hit(ctx);
                     self.drift();
+                    if matches!(self.kind, 218 | 247 | 251 | 337) {
+                        self.velocity *= 0.9966;
+                        self.position += self.velocity;
+                    }
                     if matches!(self.kind, 12 | 215 | 228 | 242 | 325..=328 | 331)
                         || self.kind == 285
                             && recipe.duration[1] - self.particles[0].life <= recipe.count as i32
@@ -583,26 +621,29 @@ impl Animation {
                     272 => p.size.y = p.size.x,
                     _ => (),
                 }
-                if animation::random_phase(self.kind)
+                if (animation::random_phase(self.kind) || self.kind == 217)
                     && !matches!(self.kind, 174 | 176 | 177)
                     && p.material_ended()
                 {
-                    if matches!(self.kind, 216 | 293 | 343 | 344) {
-                        self.bone_origin(ctx.combat);
+                    if matches!(
+                        self.kind,
+                        216 | 217 | 248 | 249 | 293 | 343 | 344 | 350 | 351
+                    ) {
+                        self.bone_origin(ctx);
                     }
                     self.particles[index].setup(ctx, self.kind, self.position, self.rotation, true);
                 }
                 let p = &mut self.particles[index];
                 match self.kind {
                     6 | 20 => p.velocity *= p.life as f32 * 0.2 / recipe.duration[0] as f32 + 0.8,
-                    7 | 8 | 343 | 344 => p.velocity *= 0.8,
-                    23 | 105 => {
+                    7 | 8 | 11 | 343 | 344 => p.velocity *= 0.8,
+                    23 | 105 | 352 | 353 => {
                         let fraction = p.life as f32 / recipe.duration[0] as f32;
                         p.size.x *= fraction * 0.8;
                         p.size.y *= fraction;
                     }
-                    2 | 13 | 14 | 294 | 341 | 342 | 345 | 346 => p.velocity *= 0.965,
-                    180 | 208 | 239 | 240 | 286 | 290 | 292 | 340 => p.velocity *= 0.9,
+                    2 | 13 | 14 | 128 | 129 | 294 | 341 | 342 | 345 | 346 => p.velocity *= 0.965,
+                    180 | 208 | 219 | 239 | 240 | 250 | 286 | 290 | 292 | 340 => p.velocity *= 0.9,
                     82
                     | 84
                     | 95
@@ -619,11 +660,19 @@ impl Animation {
                     | 225
                     | 227
                     | 232
-                    | 236 => p.velocity *= 0.95,
+                    | 236
+                    | 217
+                    | 218
+                    | 246
+                    | 252
+                    | 347 => p.velocity *= 0.95,
                     4
                     | 96
                     | 97
                     | 163
+                    | 110
+                    | 111
+                    | 233
                     | 175
                     | 178
                     | 254
@@ -668,6 +717,7 @@ impl Animation {
                         | 295
                         | 296
                         | 340
+                        | 247..=249 | 251 | 337
                 ) {
                     let fraction = p.life as f32 / recipe.duration[0] as f32;
                     if fraction < 0.2 {
@@ -681,7 +731,10 @@ impl Animation {
             }
             particle.life -= 1;
             if particle.life <= 0 && recipe.repeat {
-                particle.setup(ctx, self.kind, self.position, self.rotation, false);
+                if self.kind == 237 {
+                    self.bone_origin(ctx);
+                }
+                self.particles[index].setup(ctx, self.kind, self.position, self.rotation, false);
             }
         }
         impact
@@ -704,12 +757,14 @@ impl Mission {
         stage: &Stage,
         data: &Resources,
         projection: Projection,
-        scene: Option<(&crate::world::Display, &crate::player::Player)>,
+        scene: Option<Scene<'_>>,
         timer: &mut impl FnMut() -> u16,
     ) {
         let effects = &mut self.particles;
         effects.lights.clear();
         let mut ctx = Step {
+            scene,
+            kill_spark: effects.kill_spark,
             lights: std::mem::take(&mut effects.lights),
             fade: &mut self.game.fade,
             cyclone: effects.cyclone,
@@ -727,13 +782,8 @@ impl Mission {
             timer,
             combat: &mut self.combat,
         };
-        effects.stage.tick(
-            &self.game.requests,
-            &mut ctx,
-            scene.map(|(display, _)| display),
-        );
         let count = effects.tasks.len();
-        for priority in [20000, 23000, 23001] {
+        for priority in [15011, 20000, 23000, 23001] {
             if priority == 23000 {
                 effects.cloths.retain_mut(|c| c.tick(stage, ctx.combat));
             }
@@ -773,10 +823,18 @@ impl Mission {
                     });
                 }
             }
+            if priority == 15011 {
+                effects
+                    .stage
+                    .tick(&self.game.requests, &mut ctx, scene.map(|s| s.display));
+            }
             if priority == 23000
-                && let Some((display, player)) = scene
+                && let Some(scene) = scene
             {
-                effects.stage.weather.tick(&mut ctx, display, player);
+                effects
+                    .stage
+                    .weather
+                    .tick(&mut ctx, scene.display, scene.player);
             }
         }
         effects.tasks.retain(|task| match task {

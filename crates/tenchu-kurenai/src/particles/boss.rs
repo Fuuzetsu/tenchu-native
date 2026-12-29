@@ -1,4 +1,4 @@
-use super::{Animation, Combat, Effects, Mat4, Mission, Vec3, orientation};
+use super::{Animation, Effects, Mat4, Mission, Step, Vec3, orientation};
 use crate::motion::{Model, transform};
 
 fn sand_surface(episode: i16, p: Vec3) -> Option<[u16; 2]> {
@@ -108,33 +108,40 @@ impl Animation {
         matches!(self.kind, 90 | 93 | 94 | 99 | 126 | 127 | 281)
     }
 
-    pub(super) fn bone_origin(&mut self, combat: &Combat) {
-        if matches!(self.kind, 341..=346) && self.bone_index == 0 {
+    pub(super) fn anchor(&self, ctx: &Step, index: usize) -> Option<Mat4> {
+        if let Some(model) = ctx.scene.as_ref().and_then(|s| s.model(self.track)) {
+            return Some(model.bone(index));
+        }
+        // The projectile countdown shares the bone slot. Values above 29 select the root.
+        let pose = ctx.combat.poses.get(&self.owner?)?;
+        Some(*pose.bones.get(index).unwrap_or(&pose.bones[0]))
+    }
+
+    pub(super) fn bone_origin(&mut self, ctx: &Step) {
+        if self.bone_index < 0 || matches!(self.kind, 341..=346) && self.bone_index == 0 {
             return;
         }
-        let Some(pose) = self.owner.and_then(|id| combat.poses.get(&id)) else {
+        let Some(bone) = self.anchor(ctx, self.bone_index as usize) else {
             return;
         };
-        // The projectile countdown shares the bone slot. Values above 29 select the root.
-        let bone = pose
-            .bones
-            .get(self.bone_index as usize)
-            .unwrap_or(&pose.bones[0]);
         self.position = bone.w_axis.truncate();
-        if matches!(self.kind, 7 | 8 | 216 | 341..=346) {
+        if matches!(self.kind, 7 | 8 | 216 | 245 | 341..=346 | 352 | 353) {
             return;
         }
         self.rotation = match self.kind {
-            229..=231 => Mat4 {
+            229..=231 | 252 => Mat4 {
                 w_axis: glam::Vec4::W,
-                ..pose.bones[7]
+                ..self.anchor(ctx, 7).unwrap_or(bone)
             },
-            236 | 237 | 294 => Mat4 {
+            236 | 237 | 246 | 294 | 350 | 351 => Mat4 {
                 w_axis: glam::Vec4::W,
-                ..*bone
+                ..bone
             },
-            6 | 20 | 23 | 105..=107 | 238 | 284..=287 | 293 => Mat4::IDENTITY,
-            _ => orientation(pose.angles, Vec3::ZERO),
+            6 | 20 | 23 | 105..=107 | 217 | 238 | 248 | 249 | 284..=287 | 293 => Mat4::IDENTITY,
+            _ => self
+                .owner
+                .and_then(|id| ctx.combat.poses.get(&id))
+                .map_or(Mat4::IDENTITY, |pose| orientation(pose.angles, Vec3::ZERO)),
         };
     }
 }

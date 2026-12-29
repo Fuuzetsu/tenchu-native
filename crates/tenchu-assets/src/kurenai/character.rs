@@ -1,0 +1,178 @@
+//! CharacterDefinition and the Japanese enemyParametor selector.
+use super::Assets;
+use crate::{ReadAt, Result, darkness::float, u16_le, u32_le};
+
+pub const SELECTORS: u16 = 58;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Motion {
+    pub id: u16,
+    pub resource: u16,
+    pub sole: u16,
+}
+
+#[derive(Debug)]
+pub struct Definition {
+    pub id: u16,
+    pub palette: i8,
+    pub model: u16,
+    pub weapon: u16,
+    pub category: i16,
+    pub collision_class: i8,
+    pub cling_duration: i16,
+    pub guard_duration: i16,
+    pub guard_rate: f32,
+    pub radius: f32,
+    pub bottom: f32,
+    pub life: f32,
+    pub voices: Option<[[u16; 4]; 33]>,
+    pub run: f32,
+    pub walk: f32,
+    pub backpedal: f32,
+    pub strafe: f32,
+    pub turn: f32,
+    pub sequence_mask: u64,
+    pub actions: [bool; 109],
+    pub motions: Box<[Option<Motion>]>,
+    pub neutral_blends: [[i8; 2]; 27],
+    pub lock_run: f32,
+    pub sight_range: f32,
+    pub vertical_sight: f32,
+    pub horizontal_sight: f32,
+    pub offset_reach: f32,
+    pub escape_rate: f32,
+    pub reversal_rate: f32,
+    pub weights: Option<AttackWeights>,
+    pub attack_actions: Option<[i8; 18]>,
+    pub ranges: [f32; 3],
+    pub kill_range: f32,
+}
+
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub struct Choices {
+    pub count: i16,
+    pub weights: [i8; 18],
+}
+
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub struct AttackWeights {
+    pub tactic: [Choices; 3],
+    pub movement: [Choices; 3],
+    pub attack: [Choices; 3],
+}
+
+impl<S: ReadAt> Assets<S> {
+    pub(super) fn motion_table(
+        &self,
+        address: usize,
+        count: usize,
+    ) -> Result<Box<[Option<Motion>]>> {
+        let mut motions = vec![None; count].into_boxed_slice();
+        let entries = self.table(address, motions.len() * 6)?;
+        for (slot, row) in motions.iter_mut().zip(entries.chunks_exact(6)) {
+            let id = u16_le(row, 0)?;
+            if id != u16::MAX {
+                *slot = Some(Motion {
+                    id,
+                    resource: u16_le(row, 2)?,
+                    sole: u16_le(row, 4)?,
+                });
+            }
+        }
+        Ok(motions)
+    }
+
+    pub(super) fn blends(&self, address: usize) -> Result<[[i8; 2]; 27]> {
+        let mut neutral_blends = [[0; 2]; 27];
+        let entries = self.table(address, neutral_blends.len() * 2)?;
+        for (slot, row) in neutral_blends.iter_mut().zip(entries.chunks_exact(2)) {
+            *slot = [row[0] as i8, row[1] as i8];
+        }
+        Ok(neutral_blends)
+    }
+
+    fn attack_weights(&self, address: usize) -> Result<Option<AttackWeights>> {
+        if address == 0 {
+            return Ok(None);
+        }
+        let mut table = AttackWeights::default();
+        let entries = table
+            .tactic
+            .iter_mut()
+            .chain(&mut table.movement)
+            .chain(&mut table.attack);
+        for (entry, row) in entries.zip(self.table(address, 180)?.chunks_exact(20)) {
+            entry.count = crate::i16_le(row, 0)?;
+            for (weight, byte) in entry.weights.iter_mut().zip(&row[2..]) {
+                *weight = *byte as i8;
+            }
+        }
+        Ok(Some(table))
+    }
+
+    pub fn guard_weights(&self, mode: u8) -> Result<Option<AttackWeights>> {
+        if mode >= 53 {
+            return Err(format!("Invalid Kurenai guard mode {mode}"));
+        }
+        self.attack_weights(self.pointer(0x34b630 + usize::from(mode) * 4)?)
+    }
+
+    pub fn character(&self, selector: u16) -> Result<Definition> {
+        if selector >= SELECTORS {
+            return Err(format!("Invalid Kurenai character selector {selector}"));
+        }
+        let address = self.pointer(0x34aaf0 + usize::from(selector) * 4)?;
+        let data = self.table(address, 128)?;
+        let mut actions = [false; 109];
+        let entries = self.table(self.pointer(address + 16)?, actions.len() * 4)?;
+        for (i, present) in actions.iter_mut().enumerate() {
+            *present = u32_le(entries, i * 4)? != 0;
+        }
+        let id = u16_le(data, 0)?;
+        let choices = self.pointer(address + 108)?;
+        Ok(Definition {
+            id,
+            palette: data[8] as i8,
+            actions,
+            motions: self
+                .motion_table(self.pointer(address + 24)?, if id < 2 { 263 } else { 264 })?,
+            neutral_blends: self.blends(self.pointer(address + 28)?)?,
+            lock_run: float(data, 64)?,
+            sight_range: float(data, 72)?,
+            vertical_sight: float(data, 76)?,
+            horizontal_sight: float(data, 80)?,
+            offset_reach: float(data, 84)?,
+            escape_rate: float(data, 100)?,
+            reversal_rate: float(data, 104)?,
+            weights: self.attack_weights(self.pointer(address + 20)?)?,
+            attack_actions: if choices == 0 {
+                None
+            } else {
+                Some(
+                    <[u8; 18]>::try_from(self.table(choices, 18)?)
+                        .unwrap()
+                        .map(|v| v as i8),
+                )
+            },
+            ranges: [float(data, 112)?, float(data, 116)?, float(data, 120)?],
+            kill_range: float(data, 124)?,
+            model: u16_le(data, 2)?,
+            weapon: u16_le(data, 6)?,
+            category: crate::i16_le(data, 4)?,
+            collision_class: data[9] as i8,
+            cling_duration: crate::i16_le(data, 10)?,
+            guard_duration: crate::i16_le(data, 12)?,
+            guard_rate: float(data, 96)?,
+            radius: float(data, 36)?,
+            bottom: float(data, 40)?,
+            life: float(data, 44)?,
+            voices: self.voices(self.pointer(address + 32)?)?,
+            run: float(data, 48)?,
+            walk: float(data, 52)?,
+            backpedal: float(data, 56)?,
+            strafe: float(data, 60)?,
+            turn: float(data, 68)?,
+            sequence_mask: u64::from_le_bytes(data[88..96].try_into().unwrap()),
+        })
+    }
+}

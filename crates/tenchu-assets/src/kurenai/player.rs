@@ -1,4 +1,5 @@
-use super::Assets;
+pub use super::character::Motion;
+use super::{Assets, character::Definition};
 use crate::{ReadAt, Result, darkness::float, u16_le, u32_le};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,40 +20,22 @@ impl Hero {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Motion {
-    pub id: u16,
-    pub resource: u16,
-    pub sole: u16,
-}
-
 #[derive(Debug)]
 pub struct PlayerDefinition {
     pub hero: Hero,
-    pub model: u16,
-    pub weapon: u16,
-    pub category: i16,
-    pub collision_class: i8,
-    pub cling_duration: i16,
-    pub guard_duration: i16,
-    pub guard_rate: f32,
-    pub radius: f32,
-    pub bottom: f32,
-    pub life: f32,
-    pub voices: Option<[[u16; 4]; 33]>,
-    pub run: f32,
-    pub walk: f32,
-    pub backpedal: f32,
-    pub strafe: f32,
-    pub turn: f32,
-    pub sequence_mask: u64,
+    pub base: Definition,
     pub combo: Vec<ComboMotion>,
     pub lance: Vec<ComboMotion>,
-    pub actions: [bool; 109],
-    pub motions: [Option<Motion>; 263],
-    pub lance_motions: [Option<Motion>; 263],
+    pub lance_motions: Box<[Option<Motion>]>,
     pub lance_blends: [[i8; 2]; 27],
-    pub neutral_blends: [[i8; 2]; 27],
+}
+
+impl std::ops::Deref for PlayerDefinition {
+    type Target = Definition;
+
+    fn deref(&self) -> &Definition {
+        &self.base
+    }
 }
 
 impl PlayerDefinition {
@@ -70,7 +53,10 @@ impl PlayerDefinition {
     }
 
     pub fn all_motions(&self) -> impl Iterator<Item = &Motion> {
-        self.motions.iter().chain(&self.lance_motions).flatten()
+        self.motions
+            .iter()
+            .chain(self.lance_motions.iter())
+            .flatten()
     }
 }
 
@@ -109,73 +95,22 @@ impl<S: ReadAt> Assets<S> {
             .collect()
     }
 
-    fn player_motions(&self, address: usize) -> Result<[Option<Motion>; 263]> {
-        let mut motions = [None; 263];
-        let entries = self.table(address, motions.len() * 6)?;
-        for (slot, row) in motions.iter_mut().zip(entries.chunks_exact(6)) {
-            let id = u16_le(row, 0)?;
-            if id != u16::MAX {
-                *slot = Some(Motion {
-                    id,
-                    resource: u16_le(row, 2)?,
-                    sole: u16_le(row, 4)?,
-                });
-            }
-        }
-        Ok(motions)
-    }
-
-    fn blends(&self, address: usize) -> Result<[[i8; 2]; 27]> {
-        let mut neutral_blends = [[0; 2]; 27];
-        let entries = self.table(address, neutral_blends.len() * 2)?;
-        for (slot, row) in neutral_blends.iter_mut().zip(entries.chunks_exact(2)) {
-            *slot = [row[0] as i8, row[1] as i8];
-        }
-        Ok(neutral_blends)
-    }
-
     pub fn player(&self, hero: Hero) -> Result<PlayerDefinition> {
-        let address = match hero {
-            Hero::Ayame => 0x34fda0,
-            Hero::Rin => 0x347110,
-        };
-        let data = self.table(address, 128)?;
-        let mut actions = [false; 109];
-        let entries = self.table(self.pointer(address + 16)?, actions.len() * 4)?;
-        for (i, present) in actions.iter_mut().enumerate() {
-            *present = u32_le(entries, i * 4)? != 0;
-        }
         Ok(PlayerDefinition {
             hero,
-            model: u16_le(data, 2)?,
-            weapon: u16_le(data, 6)?,
-            category: crate::i16_le(data, 4)?,
-            collision_class: data[9] as i8,
-            cling_duration: crate::i16_le(data, 10)?,
-            guard_duration: crate::i16_le(data, 12)?,
-            guard_rate: float(data, 96)?,
-            radius: float(data, 36)?,
-            bottom: float(data, 40)?,
-            life: float(data, 44)?,
-            voices: self.voices(self.pointer(address + 32)?)?,
-            run: float(data, 48)?,
-            walk: float(data, 52)?,
-            backpedal: float(data, 56)?,
-            strafe: float(data, 60)?,
-            turn: float(data, 68)?,
-            sequence_mask: u64::from_le_bytes(data[88..96].try_into().unwrap()),
+            base: self.character(hero as u16)?,
             combo: match hero {
                 Hero::Ayame => self.combo(0x351020, 6)?,
                 Hero::Rin => self.combo(0x350fd0, 8)?,
             },
             lance: self.combo(0x351050, 2)?,
-            actions,
-            motions: self.player_motions(self.pointer(address + 24)?)?,
-            neutral_blends: self.blends(self.pointer(address + 28)?)?,
-            lance_motions: self.player_motions(match hero {
-                Hero::Ayame => 0x34f490,
-                Hero::Rin => 0x346990,
-            })?,
+            lance_motions: self.motion_table(
+                match hero {
+                    Hero::Ayame => 0x34f490,
+                    Hero::Rin => 0x346990,
+                },
+                263,
+            )?,
             lance_blends: self.blends(0x34fb00)?,
         })
     }
@@ -286,7 +221,7 @@ impl<S: ReadAt> Assets<S> {
         ])
     }
 
-    fn voices(&self, address: usize) -> Result<Option<[[u16; 4]; 33]>> {
+    pub(super) fn voices(&self, address: usize) -> Result<Option<[[u16; 4]; 33]>> {
         if address == 0 {
             return Ok(None);
         }

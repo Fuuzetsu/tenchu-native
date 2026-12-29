@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai character definitions (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `include/game_character.h`,
+`include/enemy_decision.h`, `src/character/character_definitions.c`,
+`enemy_selector_data.c`, `enemy_attack_weights.c` and the motion and
+action tables. Read 58 pointers at 0x34aaf0 and 53 guard-mode pointers
+at 0x34b630 from the verified executable. Preserve aliases, signed counts
+and 263/264 motion table lengths. The archive audit identifies five actual
+out-of-range references, (5,148..149) and (11/13/14,131), without indexing
+a missing clip. `src/motion/select.c`, `select_blend.c` and
+`src/character/sequence.c` treat those indices differently. Reachability
+and behavior of those specific selections remain unverified.
+
 ## Kurenai returning spikes and snare (2026-12-29)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/player_turn_attack.c`,

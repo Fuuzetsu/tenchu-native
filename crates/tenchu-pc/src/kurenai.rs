@@ -1,7 +1,11 @@
 use tenchu_assets::{
     ReadAt, Result,
     disc::Disc,
-    kurenai::{motion::SLOTS, player::Hero},
+    kurenai::{
+        character::{Motion, SELECTORS},
+        motion::SLOTS,
+        player::Hero,
+    },
 };
 use tenchu_kurenai::{Assets, ground::Ground};
 
@@ -11,18 +15,24 @@ struct ArchiveCounts {
     clips: usize,
     sequences: usize,
     commands: usize,
+    definitions: usize,
+    actor_motions: usize,
+    unresolved: Vec<(u16, usize, Motion)>,
 }
 
 fn check_archive(assets: &Assets<impl ReadAt>) -> Result<ArchiveCounts> {
     let mut counts = ArchiveCounts::default();
+    let mut models = [false; SLOTS as usize];
     let mut lengths = [0; SLOTS as usize];
     for slot in 0..SLOTS {
-        counts.rigs += assets
+        let rigs = assets
             .rigs(slot)
             .map_err(|error| format!("Character model {slot}: {error}"))?
             .iter()
             .flatten()
             .count();
+        models[slot as usize] = rigs != 0;
+        counts.rigs += rigs;
         if let Some(bank) = assets
             .motions(slot)
             .map_err(|error| format!("Motion bank {slot}: {error}"))?
@@ -35,14 +45,48 @@ fn check_archive(assets: &Assets<impl ReadAt>) -> Result<ArchiveCounts> {
             }
         }
     }
+    let has_model = |id: u16| models.get(id as usize).copied().unwrap_or(false);
+    let has_clip = |motion: Motion| {
+        motion.id >= 2
+            && lengths
+                .get(motion.resource as usize)
+                .is_some_and(|&n| usize::from(motion.id) - 2 < n)
+    };
     for hero in [Hero::Ayame, Hero::Rin] {
-        for motion in assets.player(hero)?.all_motions() {
-            if motion.id < 2
-                || lengths
-                    .get(motion.resource as usize)
-                    .is_none_or(|&n| usize::from(motion.id) - 2 >= n)
-            {
+        for &motion in assets.player(hero)?.all_motions() {
+            if !has_clip(motion) || !has_model(motion.sole) {
                 return Err(format!("Invalid {hero:?} motion {motion:?}"));
+            }
+        }
+    }
+    for selector in 0..SELECTORS {
+        let actor = assets.character(selector)?;
+        if actor.id != selector {
+            continue;
+        }
+        counts.definitions += 1;
+        if !has_model(actor.model) {
+            return Err(format!(
+                "Missing model {} for Kurenai character {selector}",
+                actor.model
+            ));
+        }
+        if selector < 2 {
+            continue;
+        }
+        for (index, &entry) in actor.motions.iter().enumerate() {
+            let Some(motion) = entry else {
+                continue;
+            };
+            counts.actor_motions += 1;
+            if !has_model(motion.sole) {
+                return Err(format!(
+                    "Missing Kurenai sole model {} for character {selector}",
+                    motion.sole
+                ));
+            }
+            if !has_clip(motion) {
+                counts.unresolved.push((selector, index, motion));
             }
         }
     }
@@ -65,6 +109,16 @@ pub fn audit(disc: Disc<impl ReadAt>) -> Result<()> {
         "Character slots contain {} rigs, {} motion entries, {} sequences, {} timed commands",
         archive.rigs, archive.clips, archive.sequences, archive.commands
     );
+    println!(
+        "{} character definitions, {} non-player motion references",
+        archive.definitions, archive.actor_motions
+    );
+    for (id, index, motion) in &archive.unresolved {
+        println!(
+            "Character {id} motion {index} refers to unavailable clip {} in bank {}",
+            motion.id, motion.resource
+        );
+    }
     for hero in [Hero::Ayame, Hero::Rin] {
         let data = assets.player(hero)?;
         println!(
@@ -197,6 +251,34 @@ mod tests {
     }
     #[test]
     #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_character_selectors() {
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+        for id in 0..SELECTORS {
+            let d = assets.character(id).unwrap();
+            assert_eq!(d.id, if matches!(id,42..=48|50..=54) { 15 } else { id });
+            assert_eq!(d.motions.len(), if id < 2 { 263 } else { 264 });
+            assert_eq!(d.weights.is_some(), id >= 2);
+            assert_eq!(d.attack_actions.is_some(), id >= 2);
+        }
+        assert!(assets.character(58).is_err());
+        let bs00 = assets.character(2).unwrap();
+        assert_eq!(
+            (bs00.model, bs00.weapon, bs00.life, bs00.kill_range),
+            (10, 15, 150., 340.)
+        );
+        assert_eq!(bs00.ranges, [150., 360., 500.]);
+        assert_eq!(assets.guard_weights(1).unwrap(), bs00.weights);
+        assert_eq!(
+            assets.guard_weights(12).unwrap(),
+            assets.character(11).unwrap().weights
+        );
+        assert_eq!(assets.guard_weights(0).unwrap(), None);
+        assert!(assets.guard_weights(53).is_err());
+    }
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
     fn kurenai_disc_motion_banks() {
         use tenchu_assets::kurenai::sequence::Event;
         let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
@@ -205,6 +287,22 @@ mod tests {
         assert_eq!(
             (counts.rigs, counts.clips, counts.sequences, counts.commands),
             (129, 1841, 1808, 9289)
+        );
+        assert_eq!((counts.definitions, counts.actor_motions), (46, 8028));
+        let missing = counts
+            .unresolved
+            .iter()
+            .map(|(id, index, m)| (*id, *index, m.resource, m.id))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            missing,
+            [
+                (5, 148, 23, 24),
+                (5, 149, 23, 24),
+                (11, 131, 71, 54),
+                (13, 131, 71, 54),
+                (14, 131, 71, 54)
+            ]
         );
         for (hero, end, footstep, root) in [
             (Hero::Ayame, 30, 9, [0, -2898, -126, 32]),

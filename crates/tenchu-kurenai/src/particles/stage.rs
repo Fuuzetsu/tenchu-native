@@ -206,6 +206,7 @@ impl StageEffects {
     pub(super) fn pause_sprites(
         &mut self,
         projection: super::Projection,
+        other: Option<super::Projection>,
         random: &mut Random,
         timer: &mut dyn FnMut() -> u16,
     ) {
@@ -216,7 +217,7 @@ impl StageEffects {
             .filter(|task| task.visible && task.kind == 317)
         {
             task.samples.clone_from(&task.particles);
-            render::warp(&mut task.samples, projection, random, timer);
+            render::warp(&mut task.samples, projection, other, random, timer);
         }
     }
 
@@ -300,7 +301,13 @@ impl Emitter {
         let kind = self.kind;
         let r = &ctx.recipes[usize::from(kind)];
         if r.primitive == 3 {
-            render::warp(&mut self.samples, ctx.projection, ctx.random, ctx.timer);
+            render::warp(
+                &mut self.samples,
+                ctx.projection,
+                ctx.scene.and_then(|s| s.partner_view),
+                ctx.random,
+                ctx.timer,
+            );
         }
         for index in 0..self.particles.len() {
             let p = &mut self.particles[index];
@@ -308,9 +315,11 @@ impl Emitter {
                 self.samples[index].warp_divisor != 0
             } else {
                 matches!(kind, 31 | 42 | 119 | 192)
-                    || ctx.projection.particle_range(p.position)
-                        && (!matches!(r.primitive, 2 | 5 | 6)
-                            || render::attached_visible(ctx.projection, p, Vec3::ZERO, r))
+                    || ctx.in_view(|view| {
+                        view.particle_range(p.position)
+                            && (!matches!(r.primitive, 2 | 5 | 6)
+                                || render::attached_visible(view, p, Vec3::ZERO, r))
+                    })
             };
             if !active && matches!(kind, 316 | 318 | 354) {
                 continue;
@@ -419,10 +428,19 @@ mod tests {
         p.life = 40;
         stage.emitters[0].particles.push(p);
         let mut random = Random::default();
-        stage.pause_sprites(view, &mut random, &mut || panic!("hidden emitter"));
+        stage.pause_sprites(view, None, &mut random, &mut || panic!("hidden emitter"));
         stage.emitters[0].visible = true;
-        for divisor in [3, 2] {
-            stage.pause_sprites(view, &mut random, &mut || 32768);
+        let away = Projection::player(
+            View {
+                eye: Vec3::ZERO,
+                target: Vec3::NEG_Z,
+                ..Default::default()
+            },
+            450.,
+        );
+        stage.pause_sprites(away, None, &mut random, &mut || panic!("behind the camera"));
+        for (first, divisor) in [(away, 3), (view, 2)] {
+            stage.pause_sprites(first, Some(view), &mut random, &mut || 32768);
             let task = &stage.emitters[0];
             let frozen = &task.samples(true)[0];
             assert_eq!(frozen.warp_divisor, divisor);

@@ -517,7 +517,8 @@ impl World {
                 .as_ref()
                 .and_then(Story::projection)
                 .unwrap_or_else(|| camera.projection(&m.quake));
-            m.particles.pause_sprites(view, &mut m.random, timer);
+            let other = partner.as_deref().and_then(|p| p.projection(m));
+            m.particles.pause_sprites(view, other, &mut m.random, timer);
         }
         if !paused {
             if m.game.player_pauses == 0
@@ -638,10 +639,7 @@ impl World {
                 let scene = crate::particles::Scene {
                     display,
                     player,
-                    partner_view: partner
-                        .as_deref()
-                        .filter(|p| p.visible && m.game.cutscene_status & 1 == 0)
-                        .map(|p| p.camera.projection(&p.quake)),
+                    partner_view: partner.as_deref().and_then(|p| p.projection(m)),
                     cast: story.as_ref().map(|s| &s.cast),
                 };
                 m.run_particles(stage, data, projection, Some(scene), timer);

@@ -65,14 +65,16 @@ impl Sprite {
 pub(in crate::particles) fn warp(
     samples: &mut [Particle],
     view: Projection,
+    other: Option<Projection>,
     random: &mut crate::random::Random,
     timer: &mut dyn FnMut() -> u16,
 ) {
     for p in samples {
         p.warp_divisor = if p.life > 0
             && p.delay == 0
-            && view.particle_range(p.position)
-            && Sprite::project(view, p).is_some()
+            && std::iter::once(view)
+                .chain(other)
+                .any(|v| v.particle_range(p.position) && Sprite::project(v, p).is_some())
         {
             (random.integer(3, timer()) + 2) as u8
         } else {
@@ -208,7 +210,7 @@ mod tests {
         let mut samples = [off, delayed, p, wide];
         let mut rng = Random::default();
         let mut draws = 0;
-        warp(&mut samples, view, &mut rng, &mut || {
+        warp(&mut samples, view, None, &mut rng, &mut || {
             draws += 1;
             0
         });

@@ -202,9 +202,10 @@ impl World {
         if let Some(p) = self
             .partner
             .as_ref()
-            .filter(|p| index == 1 && p.visible && self.mission.game.cutscene_status & 1 == 0)
+            .filter(|_| index == 1)
+            .and_then(|p| p.projection(&self.mission))
         {
-            p.camera.projection(&p.quake)
+            p
         } else {
             self.projection()
         }
@@ -224,6 +225,11 @@ impl World {
 }
 
 impl Partner {
+    pub(crate) fn projection(&self, m: &Mission) -> Option<Projection> {
+        (self.visible && m.game.cutscene_status & 1 == 0)
+            .then(|| self.camera.projection(&self.quake))
+    }
+
     pub fn archive(&self) -> u16 {
         if self.player.actor.model_resource == self.data.definition.model {
             self.archive

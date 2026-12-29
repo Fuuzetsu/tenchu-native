@@ -200,7 +200,7 @@ impl Firework {
                     s.size *= 1.0459;
                     s.alpha *= 0.9767;
                 }
-                if ctx.projection.project(self.origin).is_some() {
+                if ctx.in_view(|view| view.project(self.origin).is_some()) {
                     ctx.light(self.origin, [128. / 256. * (0.3 * self.alpha); 3], 800.);
                 }
             }

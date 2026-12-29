@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai split-screen effect timing (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/particle/{task_render,
+task_update,task_set,animation_special}.c. Extend the visibility checks
+for shared stage and framebuffer particles and firework lighting to both
+live game cameras. The first view that sees a sprite enables its single
+random draw. Paused particles use the same test without consuming their
+motion or duration. No extra view is used for Playhouse or shared scenes.
+
 ## Kurenai controller feedback controls (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/pad/{vibration,update}.c,

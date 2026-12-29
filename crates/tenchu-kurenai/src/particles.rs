@@ -205,10 +205,11 @@ impl Effects {
     pub(crate) fn pause_sprites(
         &mut self,
         view: Projection,
+        other: Option<Projection>,
         random: &mut Random,
         timer: &mut dyn FnMut() -> u16,
     ) {
-        self.stage.pause_sprites(view, random, timer);
+        self.stage.pause_sprites(view, other, random, timer);
         for task in self.tasks.iter_mut().rev() {
             if let Task::Animation(a) = task
                 && a.kind == 89
@@ -216,7 +217,7 @@ impl Effects {
                 && a.delay == 0
             {
                 a.frame.samples.clone_from(&a.particles);
-                render::warp(&mut a.frame.samples, view, random, timer);
+                render::warp(&mut a.frame.samples, view, other, random, timer);
             }
         }
     }
@@ -495,6 +496,7 @@ impl Animation {
                     render::warp(
                         &mut self.frame.samples,
                         ctx.projection,
+                        ctx.scene.and_then(|s| s.partner_view),
                         ctx.random,
                         ctx.timer,
                     );

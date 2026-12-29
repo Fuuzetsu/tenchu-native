@@ -133,7 +133,7 @@ impl Animation {
                 w_axis: glam::Vec4::W,
                 ..*bone
             },
-            6 | 20 | 23 | 105..=107 | 238 | 284..=287 => Mat4::IDENTITY,
+            6 | 20 | 23 | 105..=107 | 238 | 284..=287 | 293 => Mat4::IDENTITY,
             _ => orientation(pose.angles, Vec3::ZERO),
         };
     }

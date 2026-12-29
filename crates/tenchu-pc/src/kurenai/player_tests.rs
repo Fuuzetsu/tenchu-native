@@ -860,7 +860,18 @@ fn kurenai_disc_concealment() {
         let mut port = Port::default();
         let mut mission = Mission::new(0, 1);
         player.actor.abilities = unlocked_abilities(Hero::Ayame, 1 << 12);
+        use tenchu_kurenai::{mission::HitEvent, particles::Task, projection::Projection};
+        let projection = Projection::player(
+            View {
+                eye: player.actor.position + Vec3::new(0., -110., 500.),
+                target: player.actor.position,
+                ..Default::default()
+            },
+            450.,
+        );
+        let mut total = 0;
         for tick in 0..=374 {
+            mission.hit_events.clear();
             let buttons = match tick {
                 9 => R1 | L3,
                 0..=99 => R1,
@@ -875,6 +886,49 @@ fn kurenai_disc_concealment() {
                 .tick(data, stage, &port, control, &mut mission, &mut || 0)
                 .unwrap();
             mission.tick_area_hits(&player.actor, false);
+            mission.tick_particles(stage, data, projection, &mut || {
+                total += 1;
+                0
+            });
+            mission.tick_clash_flash(false, false);
+            let actor = player.actor.id;
+            assert_eq!(
+                mission
+                    .hit_events
+                    .contains(&HitEvent::ObjectLoop { actor, sound: 18 }),
+                tick == 63
+            );
+            assert_eq!(
+                mission
+                    .hit_events
+                    .contains(&HitEvent::StopObjectLoop { actor, sound: 18 }),
+                tick == 264
+            );
+            if tick == 63 {
+                assert!(mission.hit_events.contains(&HitEvent::Sound(actor, 62)));
+                assert_eq!(mission.clash_plates().count(), 2);
+            }
+            if tick == 65 || tick == 85 {
+                // 32 bone puffs with random phase and 68 other rotating particles.
+                assert_eq!(total, 32 * 20 + 68 * 19);
+                let alpha: Vec<_> = mission
+                    .particles
+                    .tasks
+                    .iter()
+                    .filter_map(|task| match task {
+                        Task::Animation(a) if matches!(a.kind, 254 | 255) => {
+                            Some(a.particles[0].color[3])
+                        }
+                        _ => None,
+                    })
+                    .collect();
+                let expected = if tick == 65 {
+                    [9, 254, 0, 0, 0, 0]
+                } else {
+                    [8, 239, 9, 246, 0, 253]
+                };
+                assert_eq!(alpha, expected);
+            }
             let field = mission.combat.targets.iter().find(|o| o.category == 0x2789);
             assert_eq!(field.is_some(), (63..373).contains(&tick));
             if let Some(field) = field {

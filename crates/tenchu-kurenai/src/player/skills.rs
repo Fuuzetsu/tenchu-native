@@ -161,6 +161,8 @@ impl Player {
                         self.motion_event &= !4;
                     }
                     if self.motion_event & 1 != 0 {
+                        m.start_clash_flash(4, 10);
+                        m.conceal_effect(self.actor.id, &self.model, position);
                         self.effects.push(Effect::Fade {
                             kind: 4,
                             frames: 10,

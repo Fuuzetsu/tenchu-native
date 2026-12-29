@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai concealment particles, object loops and flashes (2026-12-30)
+
+Used `src/character/{pl00_concealment,player_clash_effect,enemy_clash_player,
+enemy_damage_crash,item_use_substitution,item_use_magic}.c`, and the
+`src/particle/{create_hit,create_hit_task,animation_delay,animation_end,
+animation_position,animation_special,task_update,task_reset}.c` callbacks.
+All six visible cyclone layers update a shared position and velocity.
+Sound 18 follows `src/sound/{spatial_requests,spatial_initialize,
+spatial_update,spatial_control,game_voice}.c`, reserving one voice for
+the lifetime of the first 254 layer. The additive plates retain original
+creation, hold and fade ordering across multiple concurrent tasks.
+
 ## Kurenai gameplay depth blur (2026-12-30)
 
 tenchu-kurenai-decomp 8ba3a03 src/camera/{depth,view}.c computes the

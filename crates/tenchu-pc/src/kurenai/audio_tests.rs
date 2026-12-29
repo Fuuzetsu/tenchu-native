@@ -309,3 +309,55 @@ fn kurenai_disc_audio_world_cutscene() {
     assert!(spoke && heard);
     audio.end_world();
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_concealment_audio() {
+    use tenchu_assets::kurenai::player::Hero;
+    use tenchu_kurenai::{
+        audio::Audio,
+        items::Rack,
+        mission::{HitEvent, Mission},
+        world::World,
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut w = World::load(
+        &assets,
+        Hero::Ayame,
+        0,
+        Mission::new(0, 1),
+        0,
+        &Rack::from_save([-1; 100]),
+    )
+    .unwrap();
+    let mut audio = Audio::load(&assets).unwrap();
+    audio.begin_world(&assets, &w).unwrap();
+    audio.configure(100, 0, false);
+    let actor = w.player.actor.id;
+    w.mission.game.requests.clear();
+    let mut heard = false;
+    for tick in 0..=36 {
+        w.mission.hit_events.clear();
+        if tick == 0 {
+            w.mission
+                .hit_events
+                .push(HitEvent::ObjectLoop { actor, sound: 18 });
+        } else if tick == 32 {
+            w.mission
+                .hit_events
+                .push(HitEvent::StopObjectLoop { actor, sound: 18 });
+        }
+        audio.world(&assets, &mut w, &mut || 0).unwrap();
+        heard |= audio
+            .tick(&assets, false)
+            .unwrap()
+            .iter()
+            .any(|&f| f != [0; 2]);
+        if tick == 31 {
+            assert!(audio.voice_in_use(1));
+        }
+    }
+    assert!(heard);
+    assert!(!audio.voice_in_use(1));
+}

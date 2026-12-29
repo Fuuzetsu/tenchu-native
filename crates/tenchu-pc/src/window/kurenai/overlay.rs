@@ -59,6 +59,9 @@ impl Overlay {
                 mesh.effect(page, blend, primitive);
             }
         });
+        for plate in world.mission.clash_plates() {
+            mesh.quad(Page::SOLID, &plate);
+        }
     }
 
     pub fn background(&self, mesh: &mut Mesh, world: &World, index: usize, free: Option<View>) {

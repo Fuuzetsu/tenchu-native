@@ -91,7 +91,8 @@ impl Audio {
     }
 
     pub fn position(&mut self, id: u16, point: Vec3) {
-        self.spatial.request(&mut self.effects, id, point, None);
+        self.spatial
+            .request(&mut self.effects, id, point, None, false);
     }
 
     /// Call after World::tick and before Audio::tick. Scene commands,
@@ -108,6 +109,7 @@ impl Audio {
             mission,
             roster,
             player,
+            partner,
             objects,
             animals,
             ..
@@ -127,6 +129,7 @@ impl Audio {
                         id,
                         actor.actor.position,
                         Some(actor.actor.id),
+                        false,
                     );
                 }
             }
@@ -138,6 +141,12 @@ impl Audio {
         let position = |id: usize| {
             if id == player.actor.id {
                 return Some(player.actor.position);
+            }
+            if let Some(p) = partner
+                .as_ref()
+                .filter(|p| p.visible && p.player.actor.id == id)
+            {
+                return Some(p.player.actor.position);
             }
             if let Some(other) = &roster.semimaru
                 && other.unit.actor.id == id
@@ -161,11 +170,19 @@ impl Audio {
         };
         for &event in &mission.hit_events {
             match event {
-                HitEvent::Sound(object, id) => {
-                    if let Some(point) = position(object) {
-                        self.spatial
-                            .request(&mut self.effects, id, point, Some(object));
+                HitEvent::Sound(actor, sound) | HitEvent::ObjectLoop { actor, sound } => {
+                    if let Some(point) = position(actor) {
+                        self.spatial.request(
+                            &mut self.effects,
+                            sound,
+                            point,
+                            Some(actor),
+                            matches!(event, HitEvent::ObjectLoop { .. }),
+                        );
                     }
+                }
+                HitEvent::StopObjectLoop { actor, sound } => {
+                    self.spatial.stop_loop(&mut self.effects, actor, sound)
                 }
                 HitEvent::PositionSound(id, point) => self.position(id, point),
                 HitEvent::StopSound(id) => self.effects.off(id),

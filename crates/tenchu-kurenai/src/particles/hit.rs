@@ -105,6 +105,7 @@ impl Animation {
                     particle.velocity += self.direction;
                 }
             }
+            254 | 255 => particle.color[3] = 0,
             232 => {
                 particle.color[3] = 0;
                 particle.acceleration.y *=

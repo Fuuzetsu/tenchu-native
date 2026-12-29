@@ -130,6 +130,7 @@ impl Player {
                 }
             }
             5 | 6 => {
+                m.start_clash_flash(0, 10);
                 self.effects.push(Effect::Fade {
                     kind: 0,
                     frames: 10,

@@ -6,6 +6,7 @@ mod blood;
 mod boss;
 mod burning;
 mod cloth;
+mod cyclone;
 mod emit;
 mod explosion;
 mod fireworks;
@@ -46,6 +47,7 @@ pub struct Effects {
     pub no_blood: bool,
     blood: blood::Blood,
     cloths: Vec<cloth::Cloth>,
+    cyclone: cyclone::Cyclone,
     pub tasks: Vec<Task>,
     pub wind: Vec3,
     pub paralysis: u8,
@@ -112,6 +114,8 @@ enum Phase {
 }
 
 struct Step<'a> {
+    cyclone: cyclone::Cyclone,
+    events: &'a mut Vec<HitEvent>,
     lights: Vec<Light>,
     fade: &'a mut crate::game::Fade,
     stage: &'a Stage,
@@ -336,7 +340,7 @@ impl Animation {
                 {
                     self.rotation = orientation(pose.angles, Vec3::ZERO);
                 }
-                if self.bone_index >= 0 && !matches!(self.kind, 4 | 270 | 325..=328 | 331) {
+                if self.bone_index >= 0 && !matches!(self.kind, 4 | 270 | 292 | 325..=328 | 331) {
                     self.bone_origin(ctx.combat);
                 }
                 for index in 0..recipe.count.min(16) {
@@ -354,6 +358,8 @@ impl Animation {
                 self.delay = match self.kind {
                     kind if status::pulse(kind) => self.argument * 2,
                     151 | 159 => 10,
+                    254 => self.argument * 20,
+                    255 => self.argument * 10,
                     154 | 162 => (self.argument + 1) * 6,
                     285 | 286 => 16,
                     287 => 13,
@@ -421,13 +427,13 @@ impl Animation {
                     self.frames -= 1;
                 }
                 if self.frames <= 0 {
-                    self.delete_hit(ctx.combat);
+                    self.delete(ctx);
                     self.phase = Phase::Reset;
                 }
                 return impact;
             }
             Phase::Reset => {
-                self.delete_hit(ctx.combat);
+                self.delete(ctx);
                 self.phase = Phase::Done;
             }
             Phase::Done => unreachable!(),
@@ -529,6 +535,7 @@ impl Animation {
                 let p = &mut self.particles[index];
                 match self.kind {
                     4 | 207 | 225 => p.wander(ctx),
+                    254 | 255 => ctx.cyclone.update(p, index),
                     7 | 8 => {
                         p.position =
                             self.position + crate::math::normalized(p.position - self.position)
@@ -567,7 +574,7 @@ impl Animation {
                     && !matches!(self.kind, 174 | 176 | 177)
                     && p.material_ended()
                 {
-                    if matches!(self.kind, 343 | 344) {
+                    if matches!(self.kind, 293 | 343 | 344) {
                         self.bone_origin(ctx.combat);
                     }
                     self.particles[index].setup(ctx, self.kind, self.position, self.rotation, true);
@@ -582,7 +589,7 @@ impl Animation {
                         p.size.y *= fraction;
                     }
                     2 | 13 | 14 | 294 | 341 | 342 | 345 | 346 => p.velocity *= 0.965,
-                    180 | 208 | 239 | 240 | 286 | 290 | 340 => p.velocity *= 0.9,
+                    180 | 208 | 239 | 240 | 286 | 290 | 292 | 340 => p.velocity *= 0.9,
                     82
                     | 84
                     | 95
@@ -600,9 +607,19 @@ impl Animation {
                     | 227
                     | 232
                     | 236 => p.velocity *= 0.95,
-                    4 | 96 | 97 | 163 | 175 | 178 | 274..=278 | 291 | 295 | 296 => {
-                        p.velocity *= 0.98
-                    }
+                    4
+                    | 96
+                    | 97
+                    | 163
+                    | 175
+                    | 178
+                    | 254
+                    | 255
+                    | 274..=278
+                    | 291
+                    | 293
+                    | 295
+                    | 296 => p.velocity *= 0.98,
                     _ => (),
                 }
                 if matches!(
@@ -616,6 +633,7 @@ impl Animation {
                         | 208
                         | 224
                         | 225
+                        | 293
                         | 294
                         | 82
                         | 93
@@ -681,6 +699,8 @@ impl Mission {
         let mut ctx = Step {
             lights: std::mem::take(&mut effects.lights),
             fade: &mut self.game.fade,
+            cyclone: effects.cyclone,
+            events: &mut self.hit_events,
             stage,
             blood_pool: effects.blood.pool,
             practice_reset: effects.blood.practice_reset,
@@ -730,7 +750,7 @@ impl Mission {
                 };
                 if let Some(position) = impact {
                     effects.impact(ctx.combat, position);
-                    self.hit_events.push(HitEvent::GroundEffect {
+                    ctx.events.push(HitEvent::GroundEffect {
                         kind: 127,
                         position,
                     });
@@ -750,5 +770,6 @@ impl Mission {
             }
         }
         effects.lights = ctx.lights;
+        effects.cyclone = ctx.cyclone;
     }
 }

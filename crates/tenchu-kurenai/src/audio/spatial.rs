@@ -56,13 +56,19 @@ pub(super) struct Spatial {
     items: [Option<ItemLoop>; 5],
 }
 
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
+enum Loop {
+    Item(usize),
+    Object(usize),
+}
+
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Task {
     sound: u16,
     voice: u8,
     point: Vec3,
     object: Option<usize>,
-    group: Option<usize>,
+    looping: Option<Loop>,
     angle: Option<f32>,
 }
 
@@ -76,11 +82,9 @@ struct ItemLoop {
 
 impl Spatial {
     pub(super) fn validate(&self) -> super::Result<()> {
-        if self
-            .tasks
-            .iter()
-            .any(|t| t.voice >= 24 || t.group.is_some_and(|i| i >= self.items.len()))
-            || self.items.iter().flatten().any(|item| item.voice >= 24)
+        if self.tasks.iter().any(|t| {
+            t.voice >= 24 || matches!(t.looping,Some(Loop::Item(i)) if i >= self.items.len())
+        }) || self.items.iter().flatten().any(|item| item.voice >= 24)
         {
             return Err("Invalid Kurenai spatial channel".into());
         }
@@ -93,6 +97,7 @@ impl Spatial {
         sound: u16,
         point: Vec3,
         object: Option<usize>,
+        looping: bool,
     ) {
         if let Some(voice) = effects.allocate() {
             self.tasks.push(Task {
@@ -100,9 +105,17 @@ impl Spatial {
                 sound,
                 point,
                 object,
-                group: None,
+                looping: object.filter(|_| looping).map(Loop::Object),
                 angle: None,
             });
+        }
+    }
+
+    pub fn stop_loop(&mut self, effects: &mut Effects, actor: usize, sound: u16) {
+        if let Some(index) = self.tasks.iter().position(|t| {
+            t.sound == sound && matches!(t.looping,Some(Loop::Object(id)) if id == actor)
+        }) {
+            effects.stop(self.tasks.remove(index).voice);
         }
     }
 
@@ -131,7 +144,7 @@ impl Spatial {
                     sound: [0x3a, 0x42, 0x44, 0x45, 0x37][group],
                     point,
                     voice,
-                    group: Some(group),
+                    looping: Some(Loop::Item(group)),
                     object: None,
                     angle: None,
                 });
@@ -169,7 +182,7 @@ impl Spatial {
             let voice = task.voice;
             let initial = task.angle.is_none();
             if !initial {
-                if let Some(group) = task.group {
+                if let Some(Loop::Item(group)) = task.looping {
                     let current = self.items[group]
                         .as_ref()
                         .filter(|item| item.voice == voice);
@@ -178,7 +191,7 @@ impl Spatial {
                         return false;
                     };
                     task.point = item.point;
-                } else if !effects.in_use(voice) {
+                } else if task.looping.is_none() && !effects.in_use(voice) {
                     return false;
                 } else if let Some(id) = task.object {
                     if let Some(position) = positions(id) {
@@ -194,7 +207,7 @@ impl Spatial {
             let volume = 16383. - 8. * distance;
             // ProLogicLoopInit/Main retain the original signed falloff even
             // when a non-looping object would have gone out of range.
-            if task.group.is_none() && volume < 1. {
+            if task.looping.is_none() && volume < 1. {
                 if initial {
                     effects.release_temporary(voice);
                 } else {
@@ -204,7 +217,7 @@ impl Spatial {
             }
             let gain = listener.gain(angle, volume);
             if initial {
-                if task.group.is_some() {
+                if task.looping.is_some() {
                     effects.reserve(voice, true);
                 }
                 effects.play(task.sound, voice, gain, random, timer);
@@ -217,7 +230,7 @@ impl Spatial {
 
     pub fn kill(&mut self, effects: &mut Effects) {
         for task in self.tasks.drain(..) {
-            if task.group.is_some() {
+            if task.looping.is_some() {
                 effects.stop(task.voice);
             }
         }

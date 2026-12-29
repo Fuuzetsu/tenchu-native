@@ -164,6 +164,14 @@ pub enum HitEvent {
     Corpse(usize),
     ForgetCorpse(usize),
     Sound(usize, u16),
+    ObjectLoop {
+        actor: usize,
+        sound: u16,
+    },
+    StopObjectLoop {
+        actor: usize,
+        sound: u16,
+    },
     PositionSound(u16, Vec3),
     StopSound(u16),
     SimpleEffect(u16),

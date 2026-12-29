@@ -4,6 +4,7 @@ pub use tenchu_assets::kurenai::{Assets, Stage};
 pub mod character;
 pub mod collision;
 pub mod combat;
+pub mod enemy;
 pub mod game;
 pub mod ground;
 pub mod input;

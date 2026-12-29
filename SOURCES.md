@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai enemy creation (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_creation.c`,
+`enemy_initialize.c`, `enemy_master_lifecycle.c`, `enemy_checks.c`,
+`enemy_utility_items.c`, `hit_entry.c`, `weapon.c`, `options.c`,
+`src/items/carry_counts.c` and `src/task/lifecycle.c`. The verified
+executable supplies secret item counts at 0x34caa0. Preserve random
+draws before filtering, later additions, the explicit model-ready gate,
+the extra tick before contact, and zero-count inventory entries. Actor
+IDs use a separate slot range from item tasks. Face shapes, lights,
+shadows, and real model streaming still require presentation integration.
+
 ## Kurenai actor placements and patrols (2026-12-29)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `include/enemy_lifecycle.h`,

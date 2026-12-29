@@ -1,7 +1,7 @@
 //! Character state shared by action processing and stage collision.
 use crate::{Stage, collision::Hits, ground::Ground};
 use glam::{Vec2, Vec3};
-use tenchu_assets::kurenai::{Start, player::PlayerDefinition};
+use tenchu_assets::kurenai::{Start, character::Definition, player::PlayerDefinition};
 
 mod attachment;
 mod bodies;
@@ -66,6 +66,7 @@ pub struct Character {
     pub inventory: crate::items::Inventory,
     pub category: i16,
     pub definition: u16,
+    pub selector: Option<u8>,
     pub collision_class: i8,
     pub last_hit: Option<usize>,
     pub hit_confirmed: u8,
@@ -97,7 +98,6 @@ pub struct Character {
 
 impl Character {
     pub fn player(start: Start, definition: &PlayerDefinition) -> Self {
-        let position = start.position.into();
         let mut inventory = crate::items::Inventory::default();
         inventory.equipped = match definition.hero {
             tenchu_assets::kurenai::player::Hero::Ayame => 0x2762,
@@ -105,6 +105,16 @@ impl Character {
         };
         Self {
             inventory,
+            action: 1,
+            action_flags2: 0x1003,
+            flags: 0x8000,
+            ..Self::at(start, definition)
+        }
+    }
+
+    pub(crate) fn at(start: Start, definition: &Definition) -> Self {
+        let position = start.position.into();
+        Self {
             position,
             stage_position: position,
             previous_stage_position: position,
@@ -121,14 +131,11 @@ impl Character {
             maximum_life: definition.life,
             model_resource: definition.model,
             category: definition.category,
-            definition: definition.hero as u16,
+            definition: definition.id,
             collision_class: definition.collision_class,
             radius: definition.radius,
             body_radius: definition.radius,
             height: -definition.bottom,
-            action: 1,
-            action_flags2: 0x1003,
-            flags: 0x8000,
             ..Self::default()
         }
     }

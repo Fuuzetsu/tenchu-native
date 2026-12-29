@@ -188,7 +188,7 @@ impl Player {
                 return Ok(());
             }
             if !primary && m.episode < 18 && self.actor.flags & 0x400000 == 0 {
-                let item = match data.definition.weapon {
+                let item = match data.character(&self.actor).weapon {
                     20 => Some(10085),
                     19 => Some(10086),
                     25 => Some(10087),

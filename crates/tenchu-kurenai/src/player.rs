@@ -16,8 +16,10 @@ use tenchu_assets::{
     ReadAt, Result,
     kurenai::{
         Start,
+        character::Definition,
         input::InputTables,
         motion::{Bank, Clip, Rig},
+        patrol::Layout,
         player::{EnemyRates, Hero, Jump, Motion, PlayerDefinition, Weapon},
         sequence::Event,
     },
@@ -56,7 +58,8 @@ pub struct Resources {
     pub rates: EnemyRates,
     pub sounds: [[u16; 4]; 23],
     disguises: [[u16; 4]; 41],
-    rigs: BTreeMap<u16, Rig>,
+    pub(crate) rigs: BTreeMap<u16, Rig>,
+    pub(crate) characters: BTreeMap<u8, Definition>,
     banks: BTreeMap<u16, Bank>,
 }
 
@@ -65,33 +68,19 @@ impl Resources {
         let definition = assets.player(hero)?;
         let tables = assets.input_tables()?;
         let disguises = assets.disguises()?;
-        let mut rigs = BTreeMap::new();
         let mut banks = BTreeMap::new();
         for entry in definition.all_motions() {
-            if let Entry::Vacant(slot) = banks.entry(entry.resource) {
-                slot.insert(
-                    assets
-                        .motions(entry.resource)?
-                        .ok_or("Missing Kurenai motion bank")?,
-                );
-            }
-            if banks[&entry.resource].clip(entry.id).is_none() {
+            let bank = Self::load_bank(assets, &mut banks, entry)?;
+            if bank.clip(entry.id).is_none() {
                 return Err(format!("Missing {hero:?} motion {entry:?}"));
             }
         }
+        let mut rigs = BTreeMap::new();
         for id in std::iter::once(definition.model)
             .chain(disguises.into_iter().flatten())
             .chain(definition.all_motions().map(|m| m.sole))
         {
-            if let Entry::Vacant(slot) = rigs.entry(id) {
-                let rig = assets
-                    .rigs(id)?
-                    .into_iter()
-                    .flatten()
-                    .next()
-                    .ok_or_else(|| format!("Missing Kurenai rig {id}"))?;
-                slot.insert(rig);
-            }
+            Self::load_rig(assets, &mut rigs, id)?;
         }
         Ok(Self {
             definition,
@@ -103,16 +92,86 @@ impl Resources {
             sounds: assets.enemy_sounds()?,
             tables,
             disguises,
+            characters: BTreeMap::new(),
             rigs,
             banks,
         })
+    }
+
+    fn load_rig(
+        assets: &Assets<impl ReadAt>,
+        rigs: &mut BTreeMap<u16, Rig>,
+        id: u16,
+    ) -> Result<()> {
+        if let Entry::Vacant(slot) = rigs.entry(id) {
+            let rig = assets
+                .rigs(id)?
+                .into_iter()
+                .flatten()
+                .next()
+                .ok_or_else(|| format!("Missing Kurenai rig {id}"))?;
+            slot.insert(rig);
+        }
+        Ok(())
+    }
+
+    fn load_bank<'a>(
+        assets: &Assets<impl ReadAt>,
+        banks: &'a mut BTreeMap<u16, Bank>,
+        motion: &Motion,
+    ) -> Result<&'a Bank> {
+        Ok(match banks.entry(motion.resource) {
+            Entry::Occupied(slot) => slot.into_mut(),
+            Entry::Vacant(slot) => slot.insert(
+                assets
+                    .motions(motion.resource)?
+                    .ok_or("Missing Kurenai motion bank")?,
+            ),
+        })
+    }
+
+    pub fn load_enemies(&mut self, assets: &Assets<impl ReadAt>, layout: &Layout) -> Result<()> {
+        for row in &layout.placements {
+            if row.guard_mode == 0 {
+                continue;
+            }
+            if let Entry::Vacant(slot) = self.characters.entry(row.selector) {
+                let def = assets.character(u16::from(row.selector))?;
+                Self::load_rig(assets, &mut self.rigs, def.model)?;
+                for entry in def.motions.iter().flatten() {
+                    Self::load_bank(assets, &mut self.banks, entry)?;
+                    Self::load_rig(assets, &mut self.rigs, entry.sole)?;
+                }
+                slot.insert(def);
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn character(&self, c: &Character) -> &Definition {
+        match c.selector {
+            Some(selector) => &self.characters[&selector],
+            None => &self.definition,
+        }
+    }
+
+    pub(crate) fn motion(&self, c: &Character, motion: i32) -> Result<Motion> {
+        if c.selector.is_none() {
+            return self.definition.motion(motion, c.status & 0x80 != 0);
+        }
+        self.character(c)
+            .motions
+            .get(motion as usize)
+            .copied()
+            .flatten()
+            .ok_or_else(|| format!("Unavailable character {} motion {motion:#x}", c.definition))
     }
 
     pub fn clip(&self, motion: i32) -> Result<&Clip> {
         self.resolve(self.definition.motion(motion, false)?)
     }
 
-    fn resolve(&self, entry: Motion) -> Result<&Clip> {
+    pub(crate) fn resolve(&self, entry: Motion) -> Result<&Clip> {
         self.banks[&entry.resource]
             .clip(entry.id)
             .ok_or("Missing Kurenai motion".into())
@@ -161,7 +220,9 @@ pub struct Control {
     pub primary_position: Option<Vec3>,
 }
 
-pub struct Player {
+pub use Actor as Player;
+
+pub struct Actor {
     pub actor: Character,
     pub model: Model,
     pub input: PlayerInput,
@@ -218,14 +279,28 @@ impl Player {
         weapons.event(Event::Weapon(def.hero == Hero::Rin), &actor, &mut model);
         weapons.restore = u16::from(def.hero == Hero::Ayame);
         weapons.attach(&actor);
-        Ok(Self {
+        Ok(Self::from_parts(
+            actor,
+            model,
+            weapons,
+            def.motion(0, false)?,
+        ))
+    }
+
+    pub(crate) fn from_parts(
+        actor: Character,
+        model: Model,
+        weapons: Weapons,
+        selected_motion: Motion,
+    ) -> Self {
+        Self {
             actor,
             model,
             input: PlayerInput::default(),
             history: CommandHistory::default(),
             matched_commands: 0,
             weapons,
-            selected_motion: def.motion(0, false)?,
+            selected_motion,
             lance_blends: false,
             attack: Attack::default(),
             item: ItemUse::default(),
@@ -261,10 +336,15 @@ impl Player {
             relative_heading: 0.0,
             offset_prohibition: 0,
             offset_state: 0,
-        })
+        }
     }
 
-    fn change_motion(&mut self, data: &Resources, motion: i32, blend: i16) -> Result<()> {
+    pub(crate) fn change_motion(
+        &mut self,
+        data: &Resources,
+        motion: i32,
+        blend: i16,
+    ) -> Result<()> {
         let anchor = self.actor.action_flags & 0x44 == 4;
         self.select_motion(data, motion, blend, anchor)
     }
@@ -276,9 +356,7 @@ impl Player {
         blend: i16,
         anchor: bool,
     ) -> Result<()> {
-        let entry = data
-            .definition
-            .motion(motion, self.actor.status & 0x80 != 0)?;
+        let entry = data.motion(&self.actor, motion)?;
         let clip = data.resolve(entry)?;
         self.selected_motion = entry;
         let c = &mut self.actor;
@@ -597,17 +675,7 @@ impl Player {
         }
         self.actor
             .update_contact(&mut mission.combat, control.port == 0);
-        if self.actor.action_flags2 & 0x1000 == 0 {
-            mission.combat.poses.insert(
-                self.actor.id,
-                crate::combat::Pose {
-                    height: self.actor.height,
-                    body_bottom: data.definition.bottom,
-                    translation: self.model.translation,
-                    bones: std::array::from_fn(|i| self.model.bone(i)),
-                },
-            );
-        }
+        self.store_pose(data, mission);
         if self.item.bow && self.actor.action != 0x61 {
             self.restore_bow(data)?;
         }
@@ -632,6 +700,20 @@ impl Player {
         }
         self.actor.action_flags2 &= !0x100000000000;
         Ok(())
+    }
+
+    pub(crate) fn store_pose(&self, data: &Resources, mission: &mut crate::mission::Mission) {
+        if self.actor.action_flags2 & 0x1000 == 0 {
+            mission.combat.poses.insert(
+                self.actor.id,
+                crate::combat::Pose {
+                    height: self.actor.height,
+                    body_bottom: data.character(&self.actor).bottom,
+                    translation: self.model.translation,
+                    bones: std::array::from_fn(|i| self.model.bone(i)),
+                },
+            );
+        }
     }
 
     fn resolve_movement(

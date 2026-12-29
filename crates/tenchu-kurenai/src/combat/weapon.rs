@@ -145,7 +145,9 @@ impl Weapons {
             Event::Weapon(true) => {
                 self.flags |= 1;
                 self.restore &= !2;
-                if actor.status & 0x80 == 0 {
+                if !matches!(actor.definition, 16 | 17 | 20 | 21 | 23 | 26)
+                    && (actor.definition > 1 || actor.status & 0x80 == 0)
+                {
                     model.parts &= !0x80;
                 }
                 self.attach(actor);

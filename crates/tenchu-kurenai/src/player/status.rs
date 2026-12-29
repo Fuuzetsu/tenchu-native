@@ -90,7 +90,7 @@ impl Player {
                     self.model.render_flags |= 0x1000;
                 }
                 -1 => {
-                    let model = data.definition.model;
+                    let model = data.character(c).model;
                     self.model.switch_skin(&data.rigs[&model]);
                     c.model_resource = model;
                     m.hit_events.push(HitEvent::Skin(c.id, model));

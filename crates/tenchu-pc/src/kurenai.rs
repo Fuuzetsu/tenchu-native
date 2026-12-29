@@ -586,3 +586,7 @@ mod player_tests;
 #[cfg(test)]
 #[path = "kurenai/item_tests.rs"]
 mod item_tests;
+
+#[cfg(test)]
+#[path = "kurenai/enemy_tests.rs"]
+mod enemy_tests;

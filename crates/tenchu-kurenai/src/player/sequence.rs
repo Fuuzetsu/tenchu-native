@@ -28,7 +28,7 @@ impl Player {
         for command in self.model.commands(clip, &mut c.action_flags2) {
             if command
                 .mask
-                .is_some_and(|m| data.definition.sequence_mask & m == 0)
+                .is_some_and(|m| data.character(c).sequence_mask & m == 0)
             {
                 continue;
             }

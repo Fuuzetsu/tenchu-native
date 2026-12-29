@@ -14,7 +14,7 @@ impl Mission {
         if self.in_cutscene {
             return None;
         }
-        let voices = data.definition.voices.as_ref()?;
+        let voices = data.character(c).voices.as_ref()?;
         if let Some(cooldown) = self.voice_cooldown.get_mut(voice) {
             if *cooldown > 0 {
                 return None;

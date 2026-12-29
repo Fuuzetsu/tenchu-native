@@ -426,12 +426,12 @@ impl Player {
         end
     }
 
-    fn set_yaw(&mut self, yaw: f32) {
+    pub(crate) fn set_yaw(&mut self, yaw: f32) {
         self.actor.rotation.y = yaw;
         self.actor.action_flags2 |= 0x800;
     }
 
-    fn turn(&mut self, step: f32) {
+    pub(crate) fn turn(&mut self, step: f32) {
         self.set_yaw(wrap(self.actor.rotation.y + step));
     }
 

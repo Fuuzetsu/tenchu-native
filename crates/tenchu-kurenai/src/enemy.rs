@@ -11,8 +11,10 @@ use tenchu_assets::{Result, kurenai::patrol::Layout};
 mod activity;
 mod initialize;
 mod master;
+mod navigation;
 mod patrol;
 mod sight;
+mod walking;
 use initialize::Pending;
 pub use master::{Master, Noise};
 pub use patrol::Patrol;
@@ -28,6 +30,8 @@ pub struct State {
     pub sleep: bool,
     pub active_hold: i16,
     pub buttons: u32,
+    /// Original stack byte when a hazard probe cannot resolve the terrain.
+    pub danger_attribute_fallback: u8,
     pub selected_item: i16,
     pub group: u16,
     pub noise_group: u16,

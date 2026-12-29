@@ -532,3 +532,55 @@ fn kurenai_disc_patrol_branches() {
         assert_eq!(p.index, expected);
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_guard_obstacles() {
+    use glam::Vec3;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut layout = assets.enemy_layout(0, 0).unwrap();
+    layout.initial = 2;
+    layout.placements[1].yaw_degrees = 90;
+    data.load_enemies(&assets, &layout).unwrap();
+    let mut p = Player::new(&data, stage.start).unwrap();
+    let mut m = Mission::new(0, 1);
+    m.register_player(&mut p.actor);
+    let mut roster = Roster::make(layout, &mut m, &mut || 0).unwrap();
+    for _ in 0..2 {
+        roster
+            .initialize(&data, &stage, &mut m, |_| true, &mut || 0)
+            .unwrap();
+    }
+    let layout = assets.enemy_layout(0, 0).unwrap();
+    let row = &layout.placements[1];
+    let e = roster.get_mut(1).unwrap();
+    e.start_command(row, &mut m, &mut || 0).unwrap();
+    assert_eq!(e.state.patrol.command, 5);
+    let turn = 0.08726646;
+    let mut walk = |e: &mut tenchu_kurenai::enemy::Enemy| {
+        e.walk_to_goal(&stage, row, turn, &mut m, &mut || 0)
+            .unwrap()
+    };
+    e.unit.actor.flags |= 0x1000;
+    e.unit.actor.action_flags2 |= 0x400;
+    e.unit.actor.wall_normal = Vec3::X;
+    assert!(!walk(e));
+    assert_eq!((e.state.buttons, e.state.patrol.wall_step), (0x1000, 10));
+    e.unit.actor.action_flags2 &= !0x400;
+    let yaw = e.unit.actor.rotation.y;
+    assert!(walk(e));
+    assert_eq!((e.state.patrol.wall_step, e.state.patrol.probe), (11, 17));
+    assert!(((e.unit.actor.rotation.y - yaw).abs() - turn * 1.66).abs() < 1e-6);
+    e.unit.actor.footstep_count = 21;
+    assert!(!walk(e));
+    assert_eq!(
+        (e.unit.actor.footstep_count, e.unit.actor.behavior_step),
+        (0, 80)
+    );
+    e.unit.actor.stage_position = Vec3::new(10462.5, -919., -8962.5);
+    assert!(e.danger(&stage, &m, 0., 200.));
+    assert!(!e.jump_wall(&stage, &m, 0.));
+}

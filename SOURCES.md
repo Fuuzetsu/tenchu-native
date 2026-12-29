@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai guard navigation (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_patrol_control.c`,
+`enemy_patrol_steps.c`, `enemy_danger_zone.c`, `enemy_jump_wall.c`,
+`enemy_ground_probe.c`, `enemy_escape_wall.c`, `enemy_wall_action.c`,
+`enemy_look_angle.c` and `src/stage/pitfall_regions.c`. Keep the delta
+returned by a missed ground-height ray, horizontal displacement of the
+second jump ray and the two turns during the wall probe. If terrain
+leaves the hazard attribute unwritten, the local byte is an explicit
+input on the guard state, initialized to zero pending runtime traces.
+
 ## Kurenai patrol script setup (2026-12-29)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `include/enemy_patrol.h`,

@@ -259,6 +259,7 @@ fn kurenai_pack_exports_only_personal_targets_and_shortcuts() -> Result<()> {
     use tenchu_audio::library::kurenai;
     let mut editor = Editor::default();
     editor.set_kurenai("private/source.iso".into());
+    editor.kurenai.as_mut().unwrap().shared_weather = true;
     editor.kurenai_shortcuts([
         (kurenai::BLOCK, &Some(asset(1900))),
         (kurenai::CLASH, &None),
@@ -348,18 +349,52 @@ fn kurenai_library_import_keeps_other_games_and_previews_episode_variants() -> R
         serde_json::to_value(&original.entries).unwrap()
     );
     let ctx = egui::Context::default();
-    let mut visible = String::new();
-    for _ in 0..3 {
-        visible = labels(ctx.run(Default::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
-                editor.show(ui, false);
-            });
-        }));
-    }
+    let draw = |editor: &mut Editor| {
+        let mut visible = String::new();
+        for _ in 0..3 {
+            visible = labels(ctx.run(Default::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    editor.show(ui, false);
+                });
+            }));
+        }
+        visible
+    };
+    let visible = draw(&mut editor);
     assert!(visible.contains("Episode 18 music"));
     assert!(visible.contains("Episode variant"));
     assert!(!visible.contains("Rain under the roof"));
     assert!(!visible.contains("Actions only"));
+    assert!(visible.contains("Show shared weather"));
+
+    let mut mixer = tenchu_audio::Mixer::new(48000);
+    mixer.set_library(runtime());
+    mixer.ambience(tenchu_audio::Ambience {
+        rain: 1.,
+        wind: 1.,
+        exposure: 1.,
+    });
+    editor.kurenai.as_mut().unwrap().shared_weather = true;
+    editor.query = "weather".into();
+    editor.selected = Some("generated:rain".into());
+    editor.refresh_selection();
+    let visible = draw(&mut editor);
+    assert!(visible.contains("Rain under the roof"));
+    assert!(visible.contains("Wind"));
+    assert!(visible.contains("apply to all games"));
+    editor.action(Event::Original, Some(&output))?;
+    let Command::Clip(original, _, _, true) = commands.try_recv().unwrap() else {
+        panic!("Missing original rain preview")
+    };
+    assert!(original.frames.iter().any(|s| *s != [0, 0]));
+    editor.action(Event::Variant(0), Some(&output))?;
+    assert!(matches!(
+        commands.try_recv().unwrap(),
+        Command::ReplacementPreview(_, 0.7, false)
+    ));
+    editor.kurenai.as_mut().unwrap().shared_weather = false;
+    assert!(!draw(&mut editor).contains("Rain under the roof"));
+    assert!(editor.selected.is_none() && editor.original.is_none());
     let before = read(&UserFile::SoundLibrary.path()?, STORE_BYTES).unwrap();
     assert!(
         editor

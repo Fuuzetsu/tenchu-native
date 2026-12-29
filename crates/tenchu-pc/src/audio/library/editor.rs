@@ -159,10 +159,26 @@ impl Editor {
                     .desired_width(300.0),
             );
             ui.checkbox(&mut self.configured_only, "Configured only");
-            if !kurenai && self.shortcuts.is_empty() {
+            if let Some(mode) = &mut self.kurenai {
+                ui.checkbox(&mut mode.shared_weather, "Show shared weather")
+                    .on_hover_text("Include rain, wind and thunder used by all games. These sounds stay out of Kurenai exports.");
+            } else if self.shortcuts.is_empty() {
                 ui.checkbox(&mut self.action_only, "Actions only");
             }
         });
+        let weather = self
+            .kurenai
+            .as_ref()
+            .is_some_and(|mode| mode.shared_weather);
+        let visible = |id: &str| {
+            id.starts_with("kurenai:") == kurenai || weather && id.starts_with("generated:")
+        };
+        if kurenai && self.selected.as_deref().is_some_and(|id| !visible(id)) {
+            self.selected = None;
+            self.original = None;
+            self.refresh_selection();
+            events.push(Event::Stop);
+        }
         let recent: Vec<Recent> = if shortcuts_only {
             self.shortcuts.clone()
         } else {
@@ -171,7 +187,7 @@ impl Editor {
                 .unwrap()
                 .recent
                 .iter()
-                .filter(|r| r.id.starts_with("kurenai:") == kurenai)
+                .filter(|r| visible(&r.id))
                 .cloned()
                 .collect()
         };
@@ -184,14 +200,14 @@ impl Editor {
             .collect();
         if !shortcuts_only {
             for id in self.effective.keys() {
-                if id.starts_with("kurenai:") == kurenai
-                    && !rows.iter().any(|(key, _, _)| key == id)
-                {
+                if visible(id) && !rows.iter().any(|(key, _, _)| key == id) {
                     rows.push((
                         id.clone(),
                         tenchu_audio::library::context_source(id).map_or_else(
                             || {
-                                if kurenai {
+                                if weather && id.starts_with("generated:") {
+                                    "Shared weather".into()
+                                } else if kurenai {
                                     kurenai::saved_name(id)
                                 } else {
                                     "Saved shared recording".into()
@@ -222,7 +238,8 @@ impl Editor {
                     .filter(|e| !e.label.is_empty())
                     .map_or(name.as_str(), |e| e.label.as_str());
                 let filenames = entry.map(|e| e.variants.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(" ")).unwrap_or_default();
-                let search = format!("{label} {name} {id} {filenames}").to_lowercase();
+                let scope = if weather && id.starts_with("generated:") { " · shared weather" } else { "" };
+                let search = format!("{label} {name} {id} {filenames}{scope}").to_lowercase();
                 if !search.contains(&query) {
                     continue;
                 }
@@ -236,7 +253,7 @@ impl Editor {
                 let count = recent.filter(|r| r.count != 0).map_or(String::new(), |r| format!(" · ×{}", r.count));
                 if ui.selectable_label(
                     self.selected.as_ref() == Some(&id),
-                    format!("{label}{badge}{count} · {short}")
+                    format!("{label}{badge}{count}{scope} · {short}")
                 ).on_hover_text(&id).clicked() {
                     self.selected = Some(id);
                     self.original = recent.map(|r| r.original.clone());
@@ -252,6 +269,8 @@ impl Editor {
             if id.starts_with("kurenai:episode:") {
                 ui.strong(kurenai::saved_name(&id));
                 ui.small("Replaces the regular mission loops in this episode. Boss and final battle cues keep their own settings.");
+            } else if weather && id.starts_with("generated:") {
+                ui.small("Changes to this weather sound apply to all games. Kurenai exports exclude shared weather.");
             } else if kurenai {
                 ui.small("A recording rule overrides its shortcut. Episode music rules take priority over individual cues.");
             } else if id.starts_with("rfd:music:") {

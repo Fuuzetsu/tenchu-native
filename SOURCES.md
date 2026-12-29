@@ -31,6 +31,13 @@ pause, mute and restore, leaving native pause cues and previews alone.
 Resuming restarts the loops and only future thunder cues. The PC mixer
 does not save individual ambience samples or resume thunder mid-roll.
 
+The Kurenai custom audio editor can opt in to the same generated rain,
+wind and thunder IDs as the other games. A shared row can use the same
+original preview, variants and mute controls. The editor labels its
+cross-game scope, hides the rows by default, and keeps shared assets
+out of Kurenai pack exports even when those rows are visible.
+
+
 ## Kurenai co-op placement near scenery (2026-12-30)
 
 The optional second hero uses the Japanese stage's BOH geometry and

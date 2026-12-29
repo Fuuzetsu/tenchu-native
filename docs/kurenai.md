@@ -299,7 +299,10 @@ Under **F1 → General → Custom audio**, preview a local recording for
 blocking, blade clashes or the mission, boss and finale music. You can also
 choose a track from a connected disc for mission music. Changes affect
 playback only. The game keeps its original audio cues and timing. Reset
-a shortcut to hear the original again.
+a shortcut to hear the original again. In **Recent sounds**, turn on
+**Show shared weather** to preview or replace rain, wind or thunder.
+Those replacements apply to every game. Kurenai audio pack exports
+leave them out.
 
 Choose a **Gameplay preset** under **F1 → Simulation**. **Living world**
 keeps distant enemies active. **Keen guards** also increases sight range

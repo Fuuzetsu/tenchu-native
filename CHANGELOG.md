@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai’s custom audio editor, **Show shared weather** makes rain,
+  wind and thunder available for replacement across games. Kurenai-only
+  exports keep these shared sounds separate.
+
 - After a co-op clash ends, Kurenai can finish the recovery animation
   even if F1 removes the opponent before the hero returns to neutral.
 

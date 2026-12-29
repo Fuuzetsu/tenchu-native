@@ -10,6 +10,7 @@ pub(super) struct Kurenai {
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) path: PathBuf,
     personal: BTreeMap<String, Entry>,
+    pub(super) shared_weather: bool,
 }
 
 impl Editor {
@@ -18,6 +19,7 @@ impl Editor {
         self.kurenai = Some(Kurenai {
             path,
             personal: BTreeMap::new(),
+            shared_weather: false,
         });
         self.action_only = false;
     }

@@ -128,6 +128,7 @@ impl Options {
 pub(super) struct Graphics {
     pub wires: [Vec<WireVertex>; 2],
     pub options: Options,
+    pub artwork: Option<std::sync::Arc<super::artwork::Images>>,
     pub(super) gpu: Gpu,
     scene: Scene,
     frame: Mesh,
@@ -181,13 +182,17 @@ impl Graphics {
     }
 
     pub fn benchmark(&self) -> Self {
-        Self::with_gpu(self.gpu.benchmark())
+        Self {
+            artwork: self.artwork.clone(),
+            ..Self::with_gpu(self.gpu.benchmark())
+        }
     }
 
     fn with_gpu(gpu: Gpu) -> Self {
         Self {
             gpu,
             options: Options::default(),
+            artwork: None,
             wires: Default::default(),
             scene: Scene::Empty,
             frame: Mesh::default(),
@@ -433,7 +438,8 @@ impl Graphics {
         // available for the F8 comparison and for GS texture-copy passes.
         let mipmaps = self.options.filtering >= 2 || self.options.magnification != 0;
         let new_scene = !matches!(&self.scene, Scene::Stage(s) if s.episode == world.stage.episode && s.heroes == heroes);
-        if new_scene || mipmaps && !self.gpu.mipmaps {
+        let different_art = self.gpu.select_artwork(self.artwork.as_ref());
+        if new_scene || different_art || mipmaps && !self.gpu.mipmaps {
             let mut scene = assets.scenery(&world.stage)?;
             if new_scene {
                 self.gpu.release_scene();
@@ -442,6 +448,7 @@ impl Graphics {
                 self.gpu.release_textures();
             }
             self.gpu.mipmaps = mipmaps;
+            self.gpu.set_artwork(self.artwork.clone());
             let areas = preview.then(|| areas::Areas::new(&scene));
             let (stage, chunks, materials) = Mesh::scenery(&mut self.gpu, &mut scene);
             let overlay = overlay::Overlay::new(
@@ -839,6 +846,7 @@ pub(crate) fn render(
             .ok_or("No graphics adapter")?;
         Graphics::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
     })?;
+    graphics.artwork = super::artwork::Library::configured(&crate::settings::Settings::default());
     let image = graphics
         .gpu
         .capture_target(if coop { [2048, 768] } else { [1024, 768] });

@@ -1,3 +1,5 @@
+mod artwork;
+pub(crate) use artwork::export as export_artwork;
 mod campaign;
 mod graphics;
 mod live;

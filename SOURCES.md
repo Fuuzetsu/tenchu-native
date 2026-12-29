@@ -1,5 +1,25 @@
 # Source provenance
 
+## Kurenai local replacement artwork (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/scene/character_list.c,
+src/game/costume.c and src/cutscene/create_character.c resolve the
+player model archives. src/model/{character_archive,texture_mapping,
+skin_initialize}.c give the CHARA.BIN layout and K2Tx palette and
+alpha preparation. Use the resolved archive number and original RGBA
+data after the existing JP skin and SMP decoders. In SLPS-25384 the
+17 backgrounds contain 3,390 static texture slots and the eight playable
+costume archives have 32 pages. They share 1,759 distinct decoded IDs.
+
+The desktop exporter shares visuals/export.rs with the RFD command.
+Use tenchu-assets pixels::image_id, the version-one pack.json texture
+mapping, checked local folder and archive paths, PNG decoder and pixel
+limits already in visuals/pack. Discovery is local only. Keep the last
+successful pack on a reload error. Source GPU bindings stay available
+for the F8 comparison and unmatched textures. The draw pass selects the
+bindings independently of animation, gameplay, networking and snapshots.
+The export, screenshots and any local substitutions remain private.
+
 ## Kurenai character requests (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/system/frame.c, src/camera/view.c,

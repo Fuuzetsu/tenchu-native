@@ -54,6 +54,7 @@ use winit::{
 struct Session {
     campaign: Campaign,
     benchmarks: benchmark::Benchmarks,
+    artwork: super::artwork::Library,
     rewind: crate::window::rewind::native::Rewind<Session>,
     control: bool,
     multiplayer: crate::window::multiplayer::Multiplayer,
@@ -102,14 +103,23 @@ impl Session {
         let audio = Pcm::new()
             .inspect_err(|e| eprintln!("Audio unavailable. {e}"))
             .ok();
-        Ok(Self::with_campaign(
+        let mut session = Self::with_campaign(
             campaign,
             settings,
             store,
             launch.players,
             audio,
             crate::settings::library::Manager::new(crate::storage::UserFile::Presets.path()?),
-        ))
+        );
+        session.reload_artwork();
+        Ok(session)
+    }
+
+    fn reload_artwork(&mut self) {
+        self.panel.artwork_status = self.artwork.reload().unwrap_or_else(|e| {
+            self.notice = Some(e.clone());
+            e
+        });
     }
 
     fn with_campaign(
@@ -123,6 +133,7 @@ impl Session {
         Self {
             campaign,
             benchmarks: Default::default(),
+            artwork: Default::default(),
             rewind: Default::default(),
             control: false,
             multiplayer: Default::default(),
@@ -495,6 +506,7 @@ impl View {
         };
         let output = self.panel.run(session, &self.window, &mut self.graphics);
         self.graphics.options = session.options();
+        self.graphics.artwork = session.artwork.active(&session.settings);
         session.campaign.draw(&mut self.graphics, &frame.texture)?;
         let capture = std::mem::take(&mut session.capture).then(|| {
             self.graphics

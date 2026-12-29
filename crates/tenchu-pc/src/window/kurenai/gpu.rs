@@ -1,3 +1,5 @@
+#[path = "paint.rs"]
+mod paint;
 use super::geometry::{Mesh, Vertex};
 use std::ops::Range;
 use tenchu_assets::{Result, pixels::Image};
@@ -255,6 +257,7 @@ pub(crate) struct Gpu {
     clamped: w::BindGroup,
     images: w::BindGroupLayout,
     textures: Vec<Material>,
+    paint: Option<paint::Cache>,
     // Each row has repeat and clamp bindings. Trilinear, then 2x..16x.
     filters: [[w::BindGroup; 2]; 5],
     pub(super) filtering: u16,
@@ -577,6 +580,7 @@ impl Gpu {
             filters,
             filtering: 0,
             mipmaps: false,
+            paint: None,
             images,
             textures: Vec::new(),
             pipelines,
@@ -607,6 +611,7 @@ impl Gpu {
             filters: self.filters.clone(),
             filtering: 0,
             mipmaps: false,
+            paint: None,
             images: self.images.clone(),
             textures: vec![self.textures[0].clone()],
             pipelines: self.pipelines.clone(),
@@ -616,6 +621,7 @@ impl Gpu {
 
     pub fn release_textures(&mut self) {
         self.textures.truncate(1);
+        self.paint = None;
         self.filtering = 0;
         self.mipmaps = false;
     }
@@ -643,21 +649,26 @@ impl Gpu {
                 self.textures.push(self.textures[0].clone());
                 continue;
             }
-            self.upload_texture(image, mipmaps, !rgb_only.get(i).copied().unwrap_or(false));
+            let (material, _) =
+                self.create_material(image, mipmaps, !rgb_only.get(i).copied().unwrap_or(false));
+            self.textures.push(material);
         }
         base
     }
 
     pub fn upload_material(&mut self, image: &Image) -> (usize, w::Texture) {
-        self.upload_texture(image, false, false)
+        let id = self.textures.len();
+        let (material, texture) = self.create_material(image, false, false);
+        self.textures.push(material);
+        (id, texture)
     }
 
-    fn upload_texture(
-        &mut self,
+    fn create_material(
+        &self,
         image: &Image,
         mipmaps: bool,
         alpha_weighted: bool,
-    ) -> (usize, w::Texture) {
+    ) -> (Material, w::Texture) {
         let [width, height] = image.size;
         let mut data = std::borrow::Cow::Borrowed(image.rgba.as_slice());
         let mut size = image.size;
@@ -669,7 +680,6 @@ impl Gpu {
             size = size.map(|n| (n / 2).max(1));
             levels += 1;
         }
-        let id = self.textures.len();
         let texture = self.device.create_texture_with_data(
             &self.queue,
             &w::TextureDescriptor {
@@ -698,11 +708,13 @@ impl Gpu {
                 resource: w::BindingResource::TextureView(&view),
             }],
         });
-        self.textures.push(Material {
-            binding,
-            mipped: levels > 1,
-        });
-        (id, texture)
+        (
+            Material {
+                binding,
+                mipped: levels > 1,
+            },
+            texture,
+        )
     }
 
     pub fn capture_target(&self, [width, height]: [u32; 2]) -> w::Texture {
@@ -982,7 +994,7 @@ impl Gpu {
                 },
                 &[],
             );
-            mask.set_bind_group(1, &self.textures[batch.image].binding, &[]);
+            mask.set_bind_group(1, &self.material(batch.image).binding, &[]);
             mask.draw_indexed(batch.indices.clone(), 0, 0..1);
         }
     }
@@ -1435,7 +1447,7 @@ impl Gpu {
     pub(super) fn batch(&self, pass: &mut w::RenderPass<'_>, mesh: &Mesh, range: Range<usize>) {
         let mut bound = (false, false);
         for batch in &mesh.batches[range] {
-            let texture = &self.textures[batch.image];
+            let texture = self.material(batch.image);
             let filtered = self.filtering >= 2
                 && texture.mipped
                 && (batch.mode as usize) < Mode::WaterMask as usize;

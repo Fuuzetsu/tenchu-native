@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai supports local replacement textures for scenery and both
+  heroes under **F1 → Visual assets**. Use `export-kurenai-artwork`
+  to create a catalog from your Japanese disc.
 - Kurenai title and gallery menus now follow the music transitions.
   Movies finish pending audio changes so old sounds do not return
   when playback ends.

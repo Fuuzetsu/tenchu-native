@@ -169,7 +169,7 @@ impl<S: ReadAt> Drawing<'_, S> {
             .actors
             .characters
             .entry(id)
-            .or_insert_with(|| self.gpu.upload_world(&skin.textures, &[]));
+            .or_insert_with(|| self.gpu.upload_actor(id, &skin.textures));
         let mut actor_light = light;
         actor_light.ambient = model.ambient_color;
         let start = (model.render_flags & 0x20000 != 0).then(|| self.mesh.screen_boundary());

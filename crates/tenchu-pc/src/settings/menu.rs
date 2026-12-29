@@ -3373,7 +3373,8 @@ pub fn rows_for(
         .into_iter()
         .filter(|(item, _, _, _)| {
             if runtime == super::runtime::Runtime::Kurenai {
-                return runtime.unavailable(*item).is_none();
+                return !(page == Page::Assets && *item == Item::SharpText)
+                    && runtime.unavailable(*item).is_none();
             }
             runtime != super::runtime::Runtime::Darkness
                 || !matches!(page, Page::PersistentEffects | Page::Movement)

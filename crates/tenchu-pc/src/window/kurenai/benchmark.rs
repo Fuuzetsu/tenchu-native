@@ -132,6 +132,10 @@ impl Benchmarks {
         let Some(options) = self.ui.pending.take() else {
             return;
         };
+        let artwork = graphics.artwork.as_ref().map_or_else(
+            || ARTWORK.to_owned(),
+            |art| format!("{ARTWORK} + {} local replacements", art.textures.len()),
+        );
         let mut run = shared::Run::new(
             (),
             options,
@@ -141,11 +145,11 @@ impl Benchmarks {
             adapter,
             size,
             graphics.gpu.format,
-            ARTWORK.into(),
+            artwork.clone(),
             CLIPS.len(),
         );
         run.kurenai();
-        run.artwork = ARTWORK.into();
+        run.artwork = artwork;
         self.graphics = Some(Box::new(graphics.benchmark()));
         self.ui.run = Some(run);
         self.ui.open = false;
@@ -314,6 +318,7 @@ impl View {
             self.config.present_mode = wgpu::PresentMode::AutoNoVsync;
             self.resize();
         }
+        self.graphics.artwork = session.artwork.active(&session.settings);
         session.benchmarks.start(
             &session.settings,
             &self.graphics,
@@ -370,7 +375,7 @@ pub(crate) fn command(assets: super::Disc, options: shared::Options) -> Result<(
         let size = options.size.unwrap_or([1024, 768]);
         let mut benchmark = Benchmarks::default();
         benchmark.ui.pending = Some(options);
-        let (graphics, adapter) = pollster::block_on(async {
+        let (mut graphics, adapter) = pollster::block_on(async {
             let adapter = wgpu::Instance::default()
                 .request_adapter(&Default::default())
                 .await
@@ -378,6 +383,7 @@ pub(crate) fn command(assets: super::Disc, options: shared::Options) -> Result<(
             let graphics = Graphics::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await?;
             Ok::<_, String>((graphics, adapter.get_info()))
         })?;
+        graphics.artwork = super::super::artwork::Library::configured(&settings);
         let measured = benchmark.offscreen(&campaign, &settings, &graphics, &adapter, size);
         if benchmark.ui.run.is_some() {
             benchmark.finish(measured.as_ref().err().cloned()).export?;
@@ -395,6 +401,7 @@ pub(crate) fn command(assets: super::Disc, options: shared::Options) -> Result<(
         None,
         crate::settings::library::Manager::new(crate::storage::UserFile::Presets.path()?),
     );
+    session.reload_artwork();
     session.benchmarks.ui.pending = Some(options);
     let app = super::Application {
         session,

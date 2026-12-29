@@ -4,23 +4,28 @@ use crate::online::artwork::Artwork;
 
 const GAISEN: (&str, &str) = ("hd", "tenchu-hd.tar.zst");
 const TENCHU2: (&str, &str) = ("hd-tenchu2", "tenchu2-hd.tar.zst");
+const KURENAI: (&str, &str) = ("hd-kurenai", "tenchu-kurenai-hd.tar.zst");
 const RFD: (&str, &str) = ("hd-rfd", "tenchu-rfd-hd.tar.zst");
 
 pub fn configured_root() -> Option<PathBuf> {
-    configured("TENCHU_ASSET_PACK", GAISEN, Artwork::Gaisen)
+    configured("TENCHU_ASSET_PACK", GAISEN, Some(Artwork::Gaisen))
 }
 pub fn configured_tenchu2_root() -> Option<PathBuf> {
-    configured("TENCHU2_ASSET_PACK", TENCHU2, Artwork::Tenchu2)
+    configured("TENCHU2_ASSET_PACK", TENCHU2, Some(Artwork::Tenchu2))
 }
 pub fn configured_rfd_root() -> Option<PathBuf> {
-    configured("TENCHU_RFD_ASSET_PACK", RFD, Artwork::Darkness)
+    configured("TENCHU_RFD_ASSET_PACK", RFD, Some(Artwork::Darkness))
 }
 
-fn configured(variable: &str, names: (&str, &str), artwork: Artwork) -> Option<PathBuf> {
+pub fn configured_kurenai_root() -> Option<PathBuf> {
+    configured("TENCHU_KURENAI_ASSET_PACK", KURENAI, None)
+}
+
+fn configured(variable: &str, names: (&str, &str), artwork: Option<Artwork>) -> Option<PathBuf> {
     if let Some(path) = std::env::var_os(variable) {
         return (!path.is_empty()).then(|| PathBuf::from(path));
     }
-    if let Some(path) = artwork.installed() {
+    if let Some(path) = artwork.and_then(|pack| pack.installed()) {
         return Some(path);
     }
     let executable = std::env::current_exe().ok();
@@ -140,6 +145,17 @@ mod tests {
                 RFD
             ),
             Some(rfd)
+        );
+        assert!(discover(None, Some(&cwd), KURENAI).is_none());
+        let folder = cwd.join("assets/hd-kurenai");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("pack.json"), "{}").unwrap();
+        assert_eq!(discover(None, Some(&cwd), KURENAI), Some(folder));
+        let archive = root.join("download/tenchu-kurenai-hd.tar.zst");
+        fs::write(&archive, []).unwrap();
+        assert_eq!(
+            discover(None, archive.parent(), KURENAI),
+            Some(archive.clone())
         );
         fs::remove_dir_all(root).unwrap();
     }

@@ -31,6 +31,8 @@ pub mod weapons;
 pub mod weather;
 
 #[cfg(not(target_arch = "wasm32"))]
+pub(crate) use export::export_artwork;
+#[cfg(not(target_arch = "wasm32"))]
 pub use export::interface::export as export_interface;
 #[cfg(not(target_arch = "wasm32"))]
 pub use export::{export, export_rfd};

@@ -559,6 +559,7 @@ impl Session {
         }
         match edit {
             Edit::Benchmark => self.open_benchmarks()?,
+            Edit::Change(ReloadAssets, _) => self.reload_artwork(),
             Edit::Randomizer | Edit::Change(Randomizer, _) => self.toggle_randomizer()?,
             Edit::Multiplayer | Edit::Campaign(_) if self.randomizer.active() => {
                 return Err(

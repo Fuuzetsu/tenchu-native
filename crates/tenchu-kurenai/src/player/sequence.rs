@@ -109,6 +109,19 @@ impl Player {
                     self.sounds.push(mission.ground_sound(c, stage, id)?);
                     self.events.push(command.event);
                 }
+                Event::Noise {
+                    distance,
+                    kind,
+                    difficulty,
+                } => {
+                    mission.hit_events.push(crate::mission::HitEvent::Noise {
+                        position: c.stage_position,
+                        range_squared: distance as f32 * distance as f32,
+                        kind,
+                        difficulty,
+                    });
+                    self.events.push(command.event);
+                }
                 Event::Nop => (),
                 other => self.events.push(other),
             }

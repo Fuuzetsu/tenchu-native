@@ -146,6 +146,7 @@ impl Player {
         c.target_distance = 10000000.0;
         self.model.render_flags |= 0x80080;
         if matches!(c.category, 1000..9000 | 100) {
+            m.combat.corpses.enter(c.id);
             m.hit_events.push(HitEvent::Corpse(c.id));
         }
         c.status_delay = 60;

@@ -1,0 +1,301 @@
+use super::{Roster, Task};
+use crate::{
+    character::Character,
+    mission::{HitEvent, Mission},
+    player::Resources,
+};
+use glam::Vec3;
+use tenchu_assets::{Result, kurenai::patrol::Timing};
+
+#[derive(Default, Clone, Copy, Debug)]
+pub struct Noise {
+    pub position: Vec3,
+    pub range_squared: f32,
+    pub kind: i16,
+    pub frames: i16,
+}
+
+#[derive(Default)]
+pub struct Master {
+    pub precaution: u8,
+    pub previous: u8,
+    pub frames: i16,
+    pub grace: i16,
+    pub level: i16,
+    pub sender: Option<usize>,
+    pub distance: f32,
+    pub status: i16,
+    pub communication: u8,
+    pub communication_frames: i16,
+    pub communication_sender: Option<usize>,
+    pub noise_disabled: [bool; 4],
+    pub noises: [Noise; 4],
+    write: usize,
+}
+
+impl Master {
+    pub(super) fn new() -> Self {
+        Self {
+            precaution: 1,
+            previous: 1,
+            grace: 15,
+            ..Default::default()
+        }
+    }
+
+    pub fn noise_at(&self, position: Vec3, group: u16) -> Option<Noise> {
+        if *self.noise_disabled.get(usize::from(group))? {
+            return None;
+        }
+        self.noises
+            .iter()
+            .find(|n| {
+                let delta = position - n.position;
+                n.kind != 0 && n.range_squared >= (delta.x * delta.x + delta.z * delta.z).abs()
+            })
+            .copied()
+    }
+
+    fn age_noise(&mut self) {
+        for noise in &mut self.noises {
+            if noise.frames > 0 {
+                noise.frames -= 1;
+            } else if noise.frames == 0 {
+                noise.kind = 0;
+                noise.frames = -1;
+                self.write = self.write.saturating_sub(1);
+            }
+        }
+    }
+
+    fn reset(&mut self) {
+        self.precaution = 1;
+        self.frames = 0;
+        self.level = -1;
+        self.grace = 15;
+    }
+}
+
+impl Character {
+    pub fn invisibility(&self) -> u8 {
+        if self.action_flags & 0x100 != 0 {
+            2
+        } else if self.status & 0x10 != 0 {
+            3
+        } else if self.status & 8 != 0 {
+            2
+        } else {
+            u8::from(self.status & 0x20 != 0)
+        }
+    }
+}
+
+impl Mission {
+    pub(crate) fn enemy_signals(&mut self, first: usize) {
+        let master = &mut self.master;
+        for &event in &self.hit_events[first..] {
+            match event {
+                HitEvent::Noise {
+                    position,
+                    range_squared,
+                    kind,
+                    difficulty,
+                } if difficulty & 1i16.wrapping_shl(self.difficulty as u32) != 0 => {
+                    master.noises[master.write] = Noise {
+                        position,
+                        range_squared,
+                        kind,
+                        frames: 5,
+                    };
+                    master.write = (master.write + 1) % 4;
+                }
+                HitEvent::Communication {
+                    sender,
+                    kind,
+                    frames,
+                } => {
+                    master.communication_sender = Some(sender);
+                    master.communication = kind;
+                    master.communication_frames = frames;
+                }
+                _ => (),
+            }
+        }
+    }
+
+    fn timing(&self, data: &Resources) -> Result<Timing> {
+        data.timing
+            .get(self.difficulty as usize)
+            .copied()
+            .ok_or_else(|| format!("Invalid Kurenai difficulty {}", self.difficulty))
+    }
+
+    pub fn alert(
+        &mut self,
+        data: &Resources,
+        c: &mut Character,
+        message: u8,
+        level: i16,
+    ) -> Result<()> {
+        let timing = self.timing(data)?;
+        let master = &mut self.master;
+        if master.precaution <= message {
+            master.precaution = message;
+            master.level = master.level.max(level);
+            master.sender = Some(c.id);
+            self.enemy_control &= !2;
+        }
+        if (0..=5).contains(&master.level) {
+            master.frames = timing.alert[master.level as usize / 2];
+        }
+        self.pending_precaution = self.pending_precaution.max(message);
+        let cut = self.game.cutscene_status;
+        if message == 17
+            && cut & 4 == 0
+            && (1000..5100).contains(&c.category)
+            && c.flags & 0x100000 == 0
+        {
+            self.score.detection(cut);
+            c.flags |= 0x100000;
+        }
+        Ok(())
+    }
+}
+
+impl Roster {
+    fn clear_detections(&mut self, m: &mut Mission) {
+        for slot in self.slots.iter_mut().flatten() {
+            if let Task::Running(enemy) = slot {
+                let c = &mut enemy.unit.actor;
+                c.flags &= !0x100000;
+                if let Some(t) = m.combat.targets.iter_mut().find(|t| t.id == c.id) {
+                    t.flags &= !0x100000;
+                }
+            }
+        }
+    }
+
+    /// Priority 9000 consumes last tick's high-water mark before 9100 actors run.
+    pub fn tick_master(
+        &mut self,
+        data: &Resources,
+        m: &mut Mission,
+        player: &Character,
+    ) -> Result<()> {
+        let timing = m.timing(data)?;
+        let master = &mut m.master;
+        master.distance = 2000.0;
+        master.status = 2;
+        for cooldown in &mut m.voice_cooldown {
+            if *cooldown > 0 {
+                *cooldown -= 1;
+            }
+        }
+        if m.semimaru_frames > 0 {
+            m.semimaru_frames -= 1;
+        }
+        if master.communication_frames > 0 {
+            master.communication_frames -= 1;
+            if master.communication_frames == 0 {
+                master.communication = 0;
+            }
+        }
+        let cut = m.game.cutscene_status & 4 != 0;
+        if cut {
+            if master.precaution < 8 {
+                master.precaution = 13;
+                master.grace = 0;
+            }
+            m.enemy_control &= !2;
+            master.frames = 6;
+        }
+        let pending = m.pending_precaution;
+        let mut clear = false;
+        match master.precaution {
+            7 => {
+                if pending < 7 {
+                    master.precaution = pending;
+                    master.frames = 0;
+                    master.level = -1;
+                }
+                master.status = 8;
+            }
+            8..=16 => {
+                if master.grace > 0 {
+                    master.grace -= 1;
+                }
+                let hidden = matches!(player.invisibility(), 1 | 2);
+                let whistle = m.items.whistle & 0x8000 != 0;
+                if !cut && (hidden || whistle) {
+                    if !hidden {
+                        m.enemy_control |= 2;
+                    }
+                    master.reset();
+                    clear = true;
+                } else {
+                    master.frames = master.frames.wrapping_sub(1);
+                    if master.frames <= 0 || m.enemies.alive == 0 {
+                        master.reset();
+                        clear = true;
+                    }
+                    master.status = 4;
+                }
+            }
+            17 => {
+                if master.grace > 0 {
+                    master.grace -= 1;
+                }
+                if pending != 17 {
+                    if pending > 7 {
+                        master.frames = timing.alert[2];
+                        master.level = 5;
+                        master.grace = 15;
+                    } else if cut {
+                        master.frames = 0;
+                        master.level = -1;
+                        master.grace = 15;
+                    }
+                    master.precaution = pending;
+                }
+                master.status = 16;
+            }
+            _ => (),
+        }
+        master.age_noise();
+        master.previous = pending;
+        m.pending_precaution = 1;
+        if clear {
+            self.clear_detections(m);
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn noise_uses_slot_order_and_horizontal_distance_through_zero_frame() {
+        let mut m = Mission::new(0, 1);
+        for (kind, difficulty) in [(1, 5), (2, 7), (3, 2)] {
+            m.hit_events.push(HitEvent::Noise {
+                position: Vec3::new(3.0, 1000.0, 4.0),
+                range_squared: 25.0,
+                kind,
+                difficulty,
+            });
+        }
+        m.enemy_signals(0);
+        for _ in 0..5 {
+            m.master.age_noise();
+        }
+        let first = m.master.noise_at(Vec3::ZERO, 0).unwrap();
+        assert_eq!((first.kind, first.frames), (2, 0));
+        assert!(m.master.noise_at(Vec3::NEG_X, 0).is_none());
+        m.master.noise_disabled[1] = true;
+        assert!(m.master.noise_at(Vec3::ZERO, 1).is_none());
+        m.master.age_noise();
+        assert!(m.master.noise_at(Vec3::ZERO, 0).is_none());
+    }
+}

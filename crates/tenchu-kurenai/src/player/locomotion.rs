@@ -48,7 +48,7 @@ impl Player {
         let blends = if self.lance_blends {
             data.definition.lance_blends[transition]
         } else {
-            data.definition.neutral_blends[transition]
+            data.character(&self.actor).neutral_blends[transition]
         };
         self.neutral_motion(data, blends[0].into(), blends[1].into())
     }

@@ -7,33 +7,7 @@ use crate::{
 };
 use std::f32::consts::{FRAC_PI_2, PI};
 
-#[derive(Default)]
-pub(super) struct Rice {
-    slots: [Option<usize>; 30],
-    count: i16,
-}
-
-impl Rice {
-    fn enter(&mut self, id: usize) -> bool {
-        let Some(slot) = self.slots.get_mut(self.count as usize) else {
-            return false;
-        };
-        *slot = Some(id);
-        self.count += 1;
-        true
-    }
-
-    fn delete(&mut self, id: usize) {
-        // The final slot is only cleared if the scan itself finds a match there.
-        for i in 0..self.slots.len() {
-            if self.slots[i] == Some(id) {
-                self.slots[i] = None;
-                self.count -= 1;
-                self.slots.copy_within(i + 1.., i);
-            }
-        }
-    }
-}
+pub(super) type Rice = crate::combat::Registry<30>;
 
 impl Manager {
     pub fn visible_rice(
@@ -48,13 +22,7 @@ impl Manager {
         }
         let mut closest = 1000000.;
         let mut position = None;
-        for &id in self
-            .rice
-            .slots
-            .iter()
-            .take(self.rice.count.max(0) as usize)
-            .flatten()
-        {
+        for id in self.rice.ids() {
             let Some(item) = self.item(id) else { continue };
             let p = item.body.position;
             let delta = actor.position - p;
@@ -216,25 +184,5 @@ impl Item {
             }
             self.stationary(ctx);
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn rice_capacity_and_stale_final_slot() {
-        let mut list = Rice::default();
-        for id in 0..30 {
-            assert!(list.enter(id));
-        }
-        assert!(!list.enter(30));
-        list.delete(3);
-        assert_eq!(list.slots[3], Some(4));
-        assert_eq!(list.slots[28..], [Some(29), Some(29)]);
-        list.delete(29);
-        assert_eq!(list.count, 27);
-        assert_eq!(list.slots[29], None);
     }
 }

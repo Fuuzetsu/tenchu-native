@@ -121,3 +121,67 @@ fn kurenai_disc_enemy_population() {
     }
     assert_eq!((total, dead, falling), (1067, 2, 126));
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_enemy_activity_and_alert() {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let layout = assets.enemy_layout(0, 0).unwrap();
+    data.load_enemies(&assets, &layout).unwrap();
+    let mut m = Mission::new(0, 1);
+    let mut p = Player::new(&data, stage.start).unwrap();
+    m.register_player(&mut p.actor);
+    let mut roster = Roster::make(layout, &mut m, &mut || 0).unwrap();
+    for _ in 0..2 {
+        roster
+            .initialize(&data, &stage, &mut m, |_| true, &mut || 0)
+            .unwrap();
+    }
+    let e = roster.get_mut(1).unwrap();
+    let id = e.unit.actor.id;
+    stage.object_visibility.fill(u32::MAX);
+    assert!(e.begin_tick(&data, &stage, &mut m, &p.actor));
+    stage.object_visibility.fill(0);
+    for _ in 0..10 {
+        assert!(e.begin_tick(&data, &stage, &mut m, &p.actor));
+    }
+    assert!(!e.begin_tick(&data, &stage, &mut m, &p.actor));
+    assert!(m.combat.object(Some(id)).is_none());
+    assert!(!m.combat.poses.contains_key(&id));
+    stage.object_visibility.fill(u32::MAX);
+    assert!(e.begin_tick(&data, &stage, &mut m, &p.actor));
+    assert_eq!(m.combat.targets.last().unwrap().id, id);
+    assert!(m.combat.poses.contains_key(&id));
+    e.state.sleep = true;
+    assert!(!e.begin_tick(&data, &stage, &mut m, &p.actor));
+    e.state.sleep = false;
+    assert!(e.begin_tick(&data, &stage, &mut m, &p.actor));
+    for _ in 0..2 {
+        m.alert(&data, &mut e.unit.actor, 17, 3).unwrap();
+    }
+    assert_eq!(m.score.detections, 1);
+    assert_eq!(m.master.frames, 600);
+    roster.tick_master(&data, &mut m, &p.actor).unwrap();
+    assert_eq!(
+        (m.master.grace, m.master.previous, m.pending_precaution),
+        (14, 17, 1)
+    );
+    m.pending_precaution = 12;
+    roster.tick_master(&data, &mut m, &p.actor).unwrap();
+    assert_eq!(
+        (m.master.precaution, m.master.frames, m.master.level),
+        (12, 960, 5)
+    );
+    p.actor.status = 0x38;
+    roster.tick_master(&data, &mut m, &p.actor).unwrap();
+    assert_eq!((m.master.precaution, m.master.frames), (12, 959));
+    p.actor.status = 0x20;
+    roster.tick_master(&data, &mut m, &p.actor).unwrap();
+    assert_eq!((m.master.precaution, m.master.status), (1, 2));
+    m.alert(&data, &mut roster.get_mut(1).unwrap().unit.actor, 17, 0)
+        .unwrap();
+    assert_eq!(m.score.detections, 2);
+}

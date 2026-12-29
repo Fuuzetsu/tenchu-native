@@ -56,6 +56,7 @@ pub struct Resources {
     pub jumps: [Jump; 13],
     pub weapons: [Weapon; 38],
     pub rates: EnemyRates,
+    pub timing: [tenchu_assets::kurenai::patrol::Timing; 3],
     pub sounds: [[u16; 4]; 23],
     disguises: [[u16; 4]; 41],
     pub(crate) rigs: BTreeMap<u16, Rig>,
@@ -89,6 +90,11 @@ impl Resources {
             jumps: assets.jumps()?,
             weapons: assets.weapons()?,
             rates: assets.enemy_rates()?,
+            timing: [
+                assets.enemy_timing(0)?,
+                assets.enemy_timing(1)?,
+                assets.enemy_timing(2)?,
+            ],
             sounds: assets.enemy_sounds()?,
             tables,
             disguises,
@@ -528,6 +534,11 @@ impl Player {
         mission: &mut crate::mission::Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
+        let first_event = mission.hit_events.len();
+        if mission.master.precaution != 0 {
+            control.precaution = mission.master.precaution;
+            control.pending_precaution = mission.pending_precaution;
+        }
         control.game_flags |= mission.game.flags;
         control.cutscene_status |= mission.game.cutscene_status;
         if control.port == 0 {
@@ -600,9 +611,9 @@ impl Player {
             0x3e => self.squat_turn(data)?,
             0x13..=0x17 | 0x3a | 0x5f | 0x60 => self.jump(data)?,
             0x18 => self.triangle_jump(data, stage)?,
-            0x19 => self.fall(data)?,
+            0x19 => self.fall(data, mission)?,
             0x1a => self.hanging(data, stage)?,
-            0x1b => self.drop_ledge(data)?,
+            0x1b => self.drop_ledge(data, mission)?,
             0x1c => self.attached(data, control)?,
             0x1d..=0x1f | 0x31 | 0x3c | 0x48 | 0x49 => self.guard_hit(data, mission)?,
             0x20 | 0x21 => self.death(data, mission, control.cutscene_status, timer)?,
@@ -680,6 +691,7 @@ impl Player {
             self.restore_bow(data)?;
         }
         self.weapons.update(&self.model, &data.weapons);
+        mission.enemy_signals(first_event);
         if substituting {
             return Ok(());
         }

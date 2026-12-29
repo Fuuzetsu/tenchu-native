@@ -1,0 +1,102 @@
+use super::{Enemy, Roster};
+use crate::{Stage, character::Character, mission::Mission, player::Resources};
+use glam::Vec3;
+
+impl Enemy {
+    pub fn can_move(&self, include_alert: bool, distance: f32) -> bool {
+        self.state.noise_group != 0
+            || (include_alert && self.unit.actor.behavior_state != 1)
+            || self.state.player_distance <= distance
+    }
+
+    fn active(&mut self, data: &Resources, m: &mut Mission, visible: bool) -> bool {
+        let state = &mut self.state;
+        let c = &mut self.unit.actor;
+        let visible = if state.sleep || c.flags & 0x10000000 != 0 {
+            state.active_hold = 0;
+            false
+        } else if visible {
+            state.active_hold = 10;
+            true
+        } else if state.active_hold > 0 {
+            state.active_hold -= 1;
+            true
+        } else {
+            false
+        };
+        if visible {
+            if c.flags & 0x4000 != 0 {
+                if c.flags & 0x2000 != 0 {
+                    c.enter_hit_list(&mut m.combat, false);
+                } else if c.behavior_state == 0 && c.category < 9000 {
+                    m.combat.corpses.enter(c.id);
+                }
+                c.flags &= !0x6000;
+                c.update_contact(&mut m.combat, false);
+                self.unit.store_pose(data, m);
+            }
+        } else if c.flags & 0x4000 == 0 {
+            c.flags |= 0x4000;
+            if c.action_flags2 & 0x1000 == 0 {
+                c.leave_hit_list(&mut m.combat, false);
+                c.flags |= 0x2000;
+            } else if c.behavior_state == 0 && c.category < 9000 {
+                m.combat.corpses.delete(c.id);
+            }
+        }
+        visible
+    }
+
+    pub fn begin_tick(
+        &mut self,
+        data: &Resources,
+        stage: &Stage,
+        m: &mut Mission,
+        player: &Character,
+    ) -> bool {
+        let c = &mut self.unit.actor;
+        let distance = (c.position - player.position).length();
+        self.state.player_distance = distance;
+        if player.action_flags & 0x10 == 0 {
+            c.flags &= !0x20;
+        }
+        if m.game.cutscene_status & 1 != 0 {
+            return false;
+        }
+        if c.life >= 1.0 && !self.state.sleep && m.master.distance > distance {
+            m.master.distance = distance;
+        }
+        let visible = stage.object_visible(player.position.into(), c.stage_position.into());
+        if !self.active(data, m, visible) {
+            return false;
+        }
+        let c = &mut self.unit.actor;
+        m.pending_precaution = m.pending_precaution.max(c.behavior_state as u8);
+        c.read_contact(&mut m.combat, false);
+        c.action_flags2 &= !0x800;
+        c.previous_stage_position = c.stage_position;
+        c.movement = Vec3::ZERO;
+        c.rotation = self.unit.model.rotation;
+        true
+    }
+
+    pub fn noise(&self, m: &Mission) -> Option<super::Noise> {
+        m.master
+            .noise_at(self.unit.actor.stage_position, self.state.noise_group)
+    }
+}
+
+impl Roster {
+    pub fn corpses_in_range<'a>(
+        &'a self,
+        m: &'a Mission,
+        origin: Vec3,
+        range_squared: f32,
+    ) -> impl Iterator<Item = (&'a Enemy, f32)> + 'a {
+        m.combat.corpses.ids().filter_map(move |id| {
+            let enemy = self.get(id.checked_sub(0x100)?)?;
+            let square = (enemy.unit.actor.position - origin).length_squared();
+            (square <= range_squared).then_some((enemy, square))
+        })
+    }
+}

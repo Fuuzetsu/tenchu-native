@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai enemy manager and map activity (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `include/enemy_control.h`,
+`src/character/enemy_master_{main,message,flags}.c`, `enemy_utility_state.c`,
+`enemy_activity.c`, `enemy_noise.c`, `stealth_checks.c`, `sequence_events.c`,
+`player_fall.c`, `src/stage/{display,shade_query}.c` and
+`src/item/object_registry.c`. Read the three timing rows at 0x34d340.
+Gameplay uses map block visibility and a ten-tick hold, independent
+of render submission. Preserve the final-slot registry shift, ordered
+four-slot noise search, group masks, alert expiry and score gates.
+Talk events and the play-stop owner still need to join the manager tick.
+
 ## Kurenai enemy creation (2026-12-29)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_creation.c`,

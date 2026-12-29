@@ -238,7 +238,11 @@ impl Player {
         Ok(())
     }
 
-    pub(super) fn fall(&mut self, data: &Resources) -> Result<()> {
+    pub(super) fn fall(
+        &mut self,
+        data: &Resources,
+        mission: &mut crate::mission::Mission,
+    ) -> Result<()> {
         match self.actor.step {
             0 => {
                 self.actor.think(2);
@@ -268,6 +272,12 @@ impl Player {
                     {
                         self.change_motion(data, 0x46, 0)?;
                         self.actor.action_flags |= 0x800000;
+                        mission.hit_events.push(crate::mission::HitEvent::Noise {
+                            position: self.model.translation,
+                            range_squared: 1000000.0,
+                            kind: 2,
+                            difficulty: 4,
+                        });
                         self.events.extend([
                             Event::Vibration {
                                 player_only: false,

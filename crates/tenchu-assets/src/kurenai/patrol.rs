@@ -60,7 +60,26 @@ impl Command {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct Timing {
+    pub alert: [i16; 3],
+    pub wait: i16,
+    pub confirm: i16,
+}
+
 impl<S: ReadAt> Assets<S> {
+    pub fn enemy_timing(&self, level: u8) -> Result<Timing> {
+        if level > 2 {
+            return Err(format!("Invalid Kurenai difficulty {level}"));
+        }
+        let row = self.table(0x34d340 + usize::from(level) * 10, 10)?;
+        Ok(Timing {
+            alert: [i16_le(row, 0)?, i16_le(row, 2)?, i16_le(row, 4)?],
+            wait: i16_le(row, 6)?,
+            confirm: i16_le(row, 8)?,
+        })
+    }
+
     fn routes(&self, address: usize) -> Result<Vec<Vec<Command>>> {
         let mut routes = Vec::new();
         if address != 0 {

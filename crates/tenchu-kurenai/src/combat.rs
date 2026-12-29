@@ -6,6 +6,8 @@ use tenchu_assets::kurenai::motion::BONES;
 use tenchu_assets::{Result, kurenai::sequence::Attack};
 
 mod contacts;
+mod registry;
+pub use registry::Registry;
 mod shapes;
 pub mod weapon;
 
@@ -25,6 +27,7 @@ pub struct Combat {
     pub players: [Option<Opponent>; 2],
     pub breakables: Vec<Opponent>,
     pub spikes: Vec<Opponent>,
+    pub corpses: Registry<64>,
     range: [f32; 2],
 }
 
@@ -38,6 +41,7 @@ impl Default for Combat {
             poses: BTreeMap::new(),
             breakables: Vec::new(),
             spikes: Vec::new(),
+            corpses: Default::default(),
             range: [300.0, 200.0],
         }
     }

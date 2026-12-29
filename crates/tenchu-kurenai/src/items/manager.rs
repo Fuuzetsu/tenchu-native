@@ -594,6 +594,7 @@ impl Mission {
         player: &mut Player,
         timer: &mut impl FnMut() -> u16,
     ) {
+        let first_event = self.hit_events.len();
         let manager = &mut self.items;
         manager.tick_swarms(
             &mut self.combat,
@@ -772,5 +773,6 @@ impl Mission {
         if manager.delete_timer > 0 {
             manager.delete_timer -= 1;
         }
+        self.enemy_signals(first_event);
     }
 }

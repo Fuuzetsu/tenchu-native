@@ -205,11 +205,15 @@ impl Player {
         Ok(())
     }
 
-    pub(super) fn drop_ledge(&mut self, data: &Resources) -> Result<()> {
+    pub(super) fn drop_ledge(
+        &mut self,
+        data: &Resources,
+        mission: &mut crate::mission::Mission,
+    ) -> Result<()> {
         if self.actor.step == 0 {
             self.actor.action_flags &= !0x40;
         }
-        self.fall(data)?;
+        self.fall(data, mission)?;
         self.actor.action_flags2 |= 0x10;
         Ok(())
     }

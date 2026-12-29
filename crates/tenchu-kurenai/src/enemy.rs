@@ -8,8 +8,11 @@ use crate::{
 use glam::Vec3;
 use tenchu_assets::{Result, kurenai::patrol::Layout};
 
+mod activity;
 mod initialize;
+mod master;
 use initialize::Pending;
+pub use master::{Master, Noise};
 
 pub struct Enemy {
     pub unit: Actor,
@@ -19,6 +22,8 @@ pub struct Enemy {
 #[derive(Default)]
 pub struct State {
     pub placement: usize,
+    pub sleep: bool,
+    pub active_hold: i16,
     pub group: u16,
     pub noise_group: u16,
     pub placement_flags: u32,
@@ -61,6 +66,7 @@ impl Roster {
             ));
         }
         mission.enemies = Default::default();
+        mission.master = Master::new();
         mission.voice_cooldown.fill(0);
         mission.enemy_control = 0;
         mission.pending_precaution = 1;

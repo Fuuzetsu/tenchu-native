@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op the overhead bowgun volley now follows the boss’s
+  target when the bolts begin to fall. The four surrounding shots
+  stay centered on that spot even if the boss switches targets.
+
 - In Kurenai, reflecting an incoming shot now credits the defender
   immediately. A successful deflection no longer opens the shooter’s
   life gauge as if the player had taken damage.

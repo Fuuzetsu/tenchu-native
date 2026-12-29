@@ -75,7 +75,16 @@ impl Item {
                 self.body.position += self.body.velocity;
             } else {
                 self.body.velocity = Vec3::Y * 20.;
-                let (position, yaw) = ctx.primary;
+                // BowGunComesDown reads the current player after the ascent.
+                // In co-op this is the hero the shooter is pursuing now.
+                let (position, yaw) = ctx.combat.players[1]
+                    .as_ref()
+                    .filter(|p| ctx.owner.actor.target == Some(p.id))
+                    .and_then(|p| {
+                        let pose = ctx.combat.poses.get(&p.id)?;
+                        Some((p.stage_position, pose.object_yaw))
+                    })
+                    .unwrap_or(ctx.primary);
                 self.body.position = position + straight(yaw, 20.);
                 self.body.position.y -= 900.;
                 self.child_index = 0;

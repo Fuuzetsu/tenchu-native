@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai co-op overhead bowgun volley (2026-12-30)
+
+At 8ba3a03, src/character/bs05_bowgun.c and src/item/bowgun.c
+BowGunComesDown select the centre after a 60-field ascent using
+glbPlayer stagePosition and the object's animated rotation. The four
+children surround this fixed point. In co-op use the current player
+selected by the shooter's AI at that instant. A missing partner or
+an unrelated target retains the single-player branch. SLPS-25384
+episode 13 exercises both selections and changes target after centring.
+
 ## Kurenai reflected projectile ownership (2026-12-30)
 
 The Japanese 8ba3a030 `src/item/behavior_support.c` functions

@@ -1311,6 +1311,67 @@ fn kurenai_disc_coop_carry() {
     w.edit_actor(id, ActorEdit::Remove).unwrap();
 }
 
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_overhead_bolts() {
+    use tenchu_kurenai::{math::sin_cos, mission::HitEvent, world::ActorEdit};
+
+    for selected in [0, 1] {
+        let mut w = load(13, false);
+        let idle = Port::default();
+        for _ in 0..12 {
+            step(&mut w, &idle);
+        }
+        w.mission.game.flags = 0;
+        let arena = w.roster.get(1).unwrap().unit.actor.stage_position;
+        for hero in 0..2 {
+            let x = if hero == selected { 150. } else { 605. };
+            let point = w.floor_below(arena + Vec3::new(x, -180., -160.)).unwrap();
+            w.edit_actor(hero, ActorEdit::Move(point)).unwrap();
+        }
+        let id = w.spawn_actor(1, arena, 180, &mut || 7).unwrap();
+        let c = &mut w.roster.get_mut(id - 0x100).unwrap().unit.actor;
+        c.flags |= 0x80008000;
+        c.target = Some(selected);
+        c.behavior_state = 17;
+        c.change_action(0x38);
+        w.mission.enemy_control |= 1;
+        for _ in 0..85 {
+            step(&mut w, &idle);
+        }
+        assert_eq!(
+            w.roster.get(id - 0x100).unwrap().unit.actor.target,
+            Some(selected)
+        );
+        assert!(w.mission.hit_events.iter().any(|e| matches!(
+            e, HitEvent::Communication {sender, kind: 6, frames: 20} if *sender == id
+        )));
+        let hero = [&w.player, &w.partner.as_ref().unwrap().player][selected];
+        let (s, c) = sin_cos(hero.model.rotation.y);
+        let center = hero.actor.stage_position - Vec3::new(20. * s, 900., 20. * c);
+        let bolts = |world: &World| {
+            world
+                .mission
+                .items
+                .items
+                .iter()
+                .filter(|i| i.owner == Some(id) && i.code == 0x276d)
+                .map(|i| i.body.position)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(bolts(&w), [center]);
+        // Once the ascent ends the four new bolts share the same centre.
+        w.roster.get_mut(id - 0x100).unwrap().unit.actor.target = Some(1 - selected);
+        for (i, axis) in [Vec3::Z, Vec3::NEG_Z, Vec3::X, Vec3::NEG_X]
+            .into_iter()
+            .enumerate()
+        {
+            step(&mut w, &idle);
+            assert_eq!(bolts(&w)[i + 1], center + axis * 60.);
+        }
+    }
+}
+
 fn paired_combat(clash: bool, initiators: [bool; 2]) -> (World, usize, [Port; 2]) {
     use tenchu_assets::kurenai::sequence::Attack;
     use tenchu_kurenai::input::CIRCLE;

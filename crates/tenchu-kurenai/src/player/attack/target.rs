@@ -1,19 +1,6 @@
 use super::{Combat, Player};
-use crate::{combat::Opponent, math::wrap};
-use std::f32::consts::{FRAC_PI_2, FRAC_PI_3, PI};
-
-pub(in crate::player) fn between(x: f32, z: f32, facing: f32) -> f32 {
-    let angle = if z < 0.0 {
-        (x / z).atan()
-    } else if z > 0.0 {
-        PI + (x / z).atan()
-    } else if x < -0.0 {
-        FRAC_PI_2
-    } else {
-        -FRAC_PI_2
-    };
-    wrap(angle - facing)
-}
+use crate::{combat::Opponent, math::between};
+use std::f32::consts::{FRAC_PI_3, PI};
 
 impl Player {
     pub(super) fn attack_search(&mut self, combat: &Combat) {

@@ -48,8 +48,8 @@ impl Player {
 
     fn orbit(&mut self, params: Jump) {
         self.airborne_movement(params.gravity, matches!(self.move_mode, 4 | 10..=12));
-        self.add_movement(self.command_angle, self.command_speed);
-        self.command_speed *= params.damping;
+        self.add_movement(self.actor.command_angle, self.actor.command_speed);
+        self.actor.command_speed *= params.damping;
         let steer = if matches!(self.move_mode, 5 | 7 | 8) {
             4.5
         } else {
@@ -58,7 +58,7 @@ impl Player {
         if self.input.level > 0 {
             self.add_movement(self.move_direction, steer * params.damping);
         } else if self.move_mode != 0 {
-            self.add_movement(self.command_angle, steer * params.damping);
+            self.add_movement(self.actor.command_angle, steer * params.damping);
         }
     }
 
@@ -179,10 +179,10 @@ impl Player {
             self.model.hold(true);
             self.actor.action_flags = 4;
             self.air.speed = params.initial_speed;
-            self.command_speed = params.horizontal_speed;
-            self.command_angle = self.actor.rotation.y;
-            if self.command_speed >= 3.6 {
-                self.command_speed -= 3.6;
+            self.actor.command_speed = params.horizontal_speed;
+            self.actor.command_angle = self.actor.rotation.y;
+            if self.actor.command_speed >= 3.6 {
+                self.actor.command_speed -= 3.6;
             }
             self.actor.step = if matches!(self.move_mode, 0 | 7 | 10) {
                 1
@@ -253,7 +253,7 @@ impl Player {
                 self.actor.action_flags = 4;
                 self.air.jump = None;
                 self.air.speed = 7.7;
-                self.command_speed = 0.0;
+                self.actor.command_speed = 0.0;
                 self.camera_action = 6;
                 self.air.start_height = self.actor.stage_position.y;
                 self.air.steer_delay = 10;
@@ -349,9 +349,9 @@ impl Player {
                 let params = data.jumps[5];
                 self.air.jump = Some(params);
                 self.air.speed = params.initial_speed;
-                self.command_speed = 4.5 + params.horizontal_speed;
+                self.actor.command_speed = 4.5 + params.horizontal_speed;
                 self.triangle_clearance(stage, data.definition.hero);
-                self.command_angle = self.relative_heading;
+                self.actor.command_angle = self.relative_heading;
                 self.actor.step = 1;
             }
             1 => {
@@ -550,8 +550,8 @@ impl Player {
                 self.actor.action_flags = 0x14;
                 self.air.speed = 18.0;
                 self.air.acceleration = 1.0;
-                self.command_speed = 7.0;
-                self.command_damping = 0.97;
+                self.actor.command_speed = 7.0;
+                self.actor.command_damping = 0.97;
                 self.actor.step = 2;
             }
             2 if self.jump_end() => {
@@ -560,8 +560,8 @@ impl Player {
             }
             2 => {
                 self.airborne_movement(self.air.acceleration, true);
-                self.add_movement(self.model.rotation.y, self.command_speed);
-                self.command_speed *= self.command_damping;
+                self.add_movement(self.model.rotation.y, self.actor.command_speed);
+                self.actor.command_speed *= self.actor.command_damping;
             }
             3 if self.motion_end() => self.neutral_motion(data, 0, 0)?,
             _ => (),

@@ -7,6 +7,9 @@ use glam::Vec3;
 
 impl Character {
     fn body(&self, position: Vec3) -> Hit {
+        if self.body_disabled {
+            return Hit::None;
+        }
         Hit::Cylinder {
             center: position,
             offset: self.body_offset,
@@ -65,6 +68,8 @@ impl Character {
         };
         object.category = self.category;
         object.definition = self.definition;
+        object.motion = self.motion;
+        object.model_resource = self.model_resource;
         object.position = self.position;
         object.stage_position = self.stage_position;
         object.radius = self.radius;

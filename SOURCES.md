@@ -1,5 +1,21 @@
 # Source provenance
 
+## Kurenai contact damage dispatch (2026-12-29)
+
+Adapted from the user's `tenchu-kurenai-decomp` at `8ba3a03`,
+`src/character/{damage_hit,damage_work,damage_item,damage_sight,damage_transition,
+guard_transition,death_dispatch,player_death,human_death,dog_death,bear_death,
+attachment_eyes,attachment_assassination,attack_ids,damage_modifiers,poison,
+enemy_damage_helpers}.c`, `src/math/{direction,distance}.c` and
+`src/collision/background_results.c`. The damage check selects the action and
+records its source, owner and target. Paired writes and item, sound, gauge,
+shape and effect requests use object IDs. The bear sound request retains the
+source ID because the retail caller supplies a pointer in the bone register.
+Only mode 1 of the assassination obstruction test is used here. The stationary
+target fixture uses a player rig and an explicit Timer 0 sample of zero.
+Live task scheduling, reaction playback, item tasks and presentation remain
+separate work.
+
 ## Kurenai guard decisions (2026-12-29)
 
 Reference: supplied `tenchu-kurenai-decomp` at `8ba3a03`,

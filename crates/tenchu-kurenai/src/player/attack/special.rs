@@ -32,8 +32,8 @@ impl Player {
         if combo {
             c.action_flags2 &= !0x200000000;
         }
-        self.command_speed = 80.0;
-        self.command_damping = 0.82;
+        c.command_speed = 80.0;
+        c.command_damping = 0.82;
         c.time = 0;
         c.step = 3;
         let attack = Attack {
@@ -85,8 +85,8 @@ impl Player {
             }
             3 => {
                 if (10..=20).contains(&self.model.index) {
-                    self.add_movement(self.actor.rotation.y, self.command_speed.min(45.0));
-                    self.command_speed *= self.command_damping;
+                    self.add_movement(self.actor.rotation.y, self.actor.command_speed.min(45.0));
+                    self.actor.command_speed *= self.actor.command_damping;
                 }
                 if self.input.buttons.held & SQUARE != 0 && self.actor.time == 0 {
                     let end = END[self.air.steer_delay as usize];

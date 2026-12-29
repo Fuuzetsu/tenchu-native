@@ -8,6 +8,17 @@ use glam::Vec3;
 
 #[derive(Debug, Default)]
 pub struct Damage {
+    pub source: Option<usize>,
+    pub target: Option<usize>,
+    pub owner: Option<usize>,
+    pub target_motions: Option<u16>,
+    pub position: Vec3,
+    pub angle: f32,
+    pub flags: u32,
+    pub category: i16,
+    pub successive: i16,
+    pub repeated_item_hits: i8,
+    pub return_blend: u8,
     pub last_source: Option<usize>,
     pub last_category: i16,
     pub invulnerable: i16,

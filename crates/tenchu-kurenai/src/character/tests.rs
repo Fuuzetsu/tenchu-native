@@ -161,3 +161,26 @@ fn crouch_stops_at_a_drop_only_beyond_the_clearance_limit() {
         assert_eq!(c.movement.x, expected);
     }
 }
+
+#[test]
+fn sight_samples_the_highest_corner_at_whole_grid_steps() {
+    use crate::collision::enemy_eyes;
+    let (_, stage) = standing([0.0, 0.0, 0.0, -5.0]);
+    let from = Vec3::new(90.0, -4.0, -210.0);
+    assert!(enemy_eyes(&stage, from, 19.99 * Vec3::X, !0x10, 0x10));
+    assert!(!enemy_eyes(&stage, from, 20.0 * Vec3::X, !0x10, 0x10));
+    assert!(enemy_eyes(
+        &stage,
+        from - Vec3::Y,
+        20.0 * Vec3::X,
+        !0x10,
+        0x10
+    ));
+    assert!(!enemy_eyes(
+        &stage,
+        from - Vec3::Y,
+        40.0 * Vec3::X,
+        !0x10,
+        0x10
+    ));
+}

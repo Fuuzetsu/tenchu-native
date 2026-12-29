@@ -208,8 +208,8 @@ impl Player {
                 self.camera_action = 3;
                 self.change_motion(data, 9, 4)?;
                 self.model.hold(false);
-                self.command_speed = 18.0;
-                self.command_damping = 0.98;
+                self.actor.command_speed = 18.0;
+                self.actor.command_damping = 0.98;
                 self.air.steer_delay = 30;
                 self.effects.push(Effect::Hit {
                     id: 73,
@@ -232,8 +232,8 @@ impl Player {
                 if self.air.steer_delay < 0 || down & CIRCLE != 0 {
                     self.change_motion(data, 10, 2)?;
                     self.model.hold(true);
-                    self.command_speed = 13.0;
-                    self.command_damping = 0.93;
+                    self.actor.command_speed = 13.0;
+                    self.actor.command_damping = 0.93;
                     self.actor.step = 2;
                 } else if turn.abs() <= 0.75 * PI {
                     if down & CROSS != 0 && turn.abs() >= LIMIT {
@@ -262,8 +262,8 @@ impl Player {
             }
             _ => (),
         }
-        self.add_movement(self.actor.rotation.y, self.command_speed);
-        self.command_speed *= self.command_damping;
+        self.add_movement(self.actor.rotation.y, self.actor.command_speed);
+        self.actor.command_speed *= self.actor.command_damping;
         Ok(())
     }
 }

@@ -1,6 +1,8 @@
 //! State shared by the mission's character and collision tasks.
 use crate::{combat::Combat, random::Random, score::Score};
 
+mod damage;
+pub use damage::{ActorResponse, HitEvent, ItemResponse};
 mod life;
 pub use life::Damage;
 
@@ -26,6 +28,8 @@ pub struct Mission {
     pub pending_precaution: u8,
     pub enemy_control: u32,
     pub combat: Combat,
+    pub hit_events: Vec<HitEvent>,
+    pub semimaru_frames: i16,
     pub random: Random,
     pub score: Score,
     pub evaluation: Evaluation,
@@ -44,6 +48,8 @@ impl Mission {
             pending_precaution: 0,
             enemy_control: 0,
             combat: Combat::default(),
+            hit_events: Vec::new(),
+            semimaru_frames: 0,
             random: Random::default(),
             score: Score::default(),
             evaluation: Evaluation::default(),

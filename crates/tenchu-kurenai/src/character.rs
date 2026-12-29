@@ -23,6 +23,10 @@ pub struct Character {
     pub previous_stage_position: Vec3,
     pub rotation: Vec3,
     pub movement: Vec3,
+    pub command_move: Option<i32>,
+    pub command_angle: f32,
+    pub command_speed: f32,
+    pub command_damping: f32,
     pub body_offset: Vec3,
     pub radius: f32,
     pub height: f32,
@@ -36,6 +40,10 @@ pub struct Character {
     pub status_time: i16,
     pub abilities: u32,
     pub poison_flags: u8,
+    pub poison_owner: Option<usize>,
+    pub poison_duration: i16,
+    pub poison_interval: i16,
+    pub power_time: i16,
     pub disguise_time: i16,
     pub behavior_state: u16,
     pub kaiden_points: i16,
@@ -49,6 +57,7 @@ pub struct Character {
     pub hit_confirmed: u8,
     pub collision_flags: u16,
     pub ledge: Ledge,
+    pub body_disabled: bool,
     pub body_radius: f32,
     pub attachment: Attachment,
     pub action: i32,
@@ -97,6 +106,13 @@ impl Character {
             flags: 0x8000,
             ..Self::default()
         }
+    }
+
+    pub fn command_move_on(&mut self, speed: f32, damping: f32, angle: f32) {
+        self.command_move = Some(self.motion);
+        self.command_speed = speed;
+        self.command_damping = damping;
+        self.command_angle = angle;
     }
 
     pub fn think(&mut self, state: u8) {

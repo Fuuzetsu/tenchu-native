@@ -71,12 +71,13 @@ impl Player {
         match self.crawl_region(stage, control).0 {
             1 => return false,
             region @ 3..=6 => {
-                self.command_angle = [FRAC_PI_2, -FRAC_PI_2, 0.0, PI][usize::from(region - 3)];
-                self.command_speed = 2.0;
+                self.actor.command_angle =
+                    [FRAC_PI_2, -FRAC_PI_2, 0.0, PI][usize::from(region - 3)];
+                self.actor.command_speed = 2.0;
             }
             _ => {
-                self.command_angle = self.actor.rotation.y;
-                self.command_speed = 0.0;
+                self.actor.command_angle = self.actor.rotation.y;
+                self.actor.command_speed = 0.0;
             }
         }
         true
@@ -166,7 +167,7 @@ impl Player {
             }
             12 | 13 => {
                 if self.actor.step == 12 {
-                    self.command_speed = 2.0;
+                    self.actor.command_speed = 2.0;
                     self.actor.step = 13;
                 }
                 self.crawl_motion(data, stage, control)?;
@@ -180,7 +181,7 @@ impl Player {
                     self.crawl.rise = 0.0;
                 }
                 if self.actor.step == 15 {
-                    self.add_movement(self.command_angle, self.command_speed);
+                    self.add_movement(self.actor.command_angle, self.actor.command_speed);
                     self.crawl.rise += 2.0;
                     if self.crawl.rise > self.actor.radius {
                         self.actor.step = 16;

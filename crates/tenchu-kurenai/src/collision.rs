@@ -246,5 +246,36 @@ impl Query {
     }
 }
 
+pub fn enemy_eyes(
+    stage: &crate::Stage,
+    origin: Vec3,
+    direction: Vec3,
+    mask: u32,
+    exclude: u32,
+) -> bool {
+    let ground = crate::ground::Ground::new(stage);
+    let spacing = ground.grid_size();
+    let count = (direction.length() / spacing) as i32;
+    let step = normalized(direction) * spacing;
+    let mut probe = origin + step;
+    for _ in 0..count {
+        let Some(cell) = ground.quad(probe) else {
+            return false;
+        };
+        if cell.vertices.iter().any(|corner| corner.y < probe.y) {
+            return false;
+        }
+        probe += step;
+    }
+    Query {
+        mask,
+        exclude,
+        player: false,
+    }
+    .search(&stage.groups, origin, direction, Search::Eyes)
+    .line
+    .is_none()
+}
+
 #[cfg(test)]
 mod tests;

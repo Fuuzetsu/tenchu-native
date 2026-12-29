@@ -36,6 +36,9 @@ pub struct Opponent {
     pub id: usize,
     pub category: i16,
     pub definition: u16,
+    pub motion: i32,
+    pub model_resource: u16,
+    pub item_flags: u32,
     pub position: Vec3,
     pub stage_position: Vec3,
     pub radius: f32,
@@ -79,6 +82,17 @@ impl Combat {
             .chain(&self.targets)
             .chain(&self.breakables)
             .chain(&self.spikes)
+            .find(|o| o.id == id)
+    }
+
+    pub fn object_mut(&mut self, id: Option<usize>) -> Option<&mut Opponent> {
+        let id = id?;
+        self.players
+            .iter_mut()
+            .flatten()
+            .chain(&mut self.targets)
+            .chain(&mut self.breakables)
+            .chain(&mut self.spikes)
             .find(|o| o.id == id)
     }
 

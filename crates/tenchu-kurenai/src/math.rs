@@ -1,5 +1,5 @@
 use glam::Vec3;
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use std::sync::LazyLock;
 
 pub fn wrap(mut angle: f32) -> f32 {
@@ -10,6 +10,19 @@ pub fn wrap(mut angle: f32) -> f32 {
         angle += TAU;
     }
     angle
+}
+
+pub(crate) fn between(x: f32, z: f32, facing: f32) -> f32 {
+    let angle = if z < 0.0 {
+        (x / z).atan()
+    } else if z > 0.0 {
+        PI + (x / z).atan()
+    } else if x < -0.0 {
+        FRAC_PI_2
+    } else {
+        -FRAC_PI_2
+    };
+    wrap(angle - facing)
 }
 
 // k2sin_make walks the circle by accumulated additions, including its drift.

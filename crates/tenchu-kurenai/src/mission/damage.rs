@@ -1,0 +1,279 @@
+//! HitCheckAll only records contacts. Each character task takes its own
+//! pending hit after status recovery, before changing actions from input.
+use super::Mission;
+use crate::{
+    Stage,
+    character::Character,
+    combat::Opponent,
+    math::{between, sin_cos, wrap},
+    motion::Model,
+};
+use glam::Vec3;
+use std::f32::consts::FRAC_PI_2;
+use tenchu_assets::kurenai::player::EnemyRates;
+
+mod classify;
+mod dispatch;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ItemResponse {
+    Destroy,
+    ReturnSpikes,
+    Burn,
+    Reflect(usize),
+    Deflect(usize),
+    Omen(usize),
+    Koma(usize),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ActorResponse {
+    DisguiseEnd,
+    Throw,
+    Counter {
+        defender: usize,
+        flags: u32,
+    },
+    Caught {
+        defender: usize,
+        definition: u16,
+    },
+    Grab {
+        target: usize,
+        action: i32,
+        by_item: bool,
+    },
+    Slow,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum HitEvent {
+    Actor(usize, ActorResponse),
+    Item(usize, ItemResponse),
+    LifeGauge {
+        actor: usize,
+        reset: bool,
+    },
+    Shape(usize),
+    Effect {
+        actor: usize,
+        kind: u16,
+        position: Vec3,
+        angles: Vec3,
+    },
+    Sound(usize, u16),
+    BearDamage(usize, usize),
+}
+
+impl Character {
+    fn face_source(&mut self, source: &Opponent) {
+        let delta = self.stage_position - source.position;
+        self.rotation.y = wrap(delta.x.atan2(delta.z));
+        self.action_flags2 |= 0x800;
+    }
+
+    fn respond(&mut self, action: i32) {
+        self.change_action(action);
+        self.think(6);
+    }
+
+    pub fn guard_sound(&self) -> Option<u16> {
+        match self.damage.flags & 0x3f {
+            1 | 2 => Some(0x26),
+            3..=9 => Some(0x29),
+            _ => None,
+        }
+    }
+}
+
+impl Mission {
+    pub(super) fn actor_response(&mut self, id: usize, response: ActorResponse) {
+        self.hit_events.push(HitEvent::Actor(id, response));
+    }
+
+    fn item_response(&mut self, id: usize, response: ItemResponse) {
+        self.hit_events.push(HitEvent::Item(id, response));
+    }
+
+    fn consume(&mut self, source: &Opponent) {
+        use ItemResponse::*;
+        let action = match source.category {
+            0x2713 | 0x2717 | 0x2714 | 0x2742 | 0x276c..=0x276e | 0x2748 | 0x2770 => Destroy,
+            0x273a => ReturnSpikes,
+            0x276a => Burn,
+            _ => return,
+        };
+        self.item_response(source.id, action);
+    }
+
+    fn effect(&mut self, c: &Character, model: &Model, kind: u16, bone: usize, offset: f32) {
+        let mut position = model.bone_position(bone);
+        if offset != 0.0 {
+            let (sin, cos) = sin_cos(c.rotation.y);
+            position.x -= offset * sin;
+            position.z -= offset * cos;
+        }
+        self.hit_events.push(HitEvent::Effect {
+            actor: c.id,
+            kind,
+            position,
+            angles: model.angles,
+        });
+    }
+
+    fn damage_work(&mut self, c: &mut Character, source: &Opponent, reverse: bool) {
+        let pos = if source.category == 0x271f {
+            source.effect_position
+        } else {
+            source.position
+        };
+        let delta = pos - c.stage_position;
+        let d = &mut c.damage;
+        d.position = pos;
+        d.angle = wrap(between(delta.x, delta.z, c.rotation.y));
+        if (-FRAC_PI_2..=FRAC_PI_2).contains(&d.angle) {
+            c.flags |= 0x40000000;
+        } else {
+            c.flags &= !0x40000000;
+        }
+        d.flags = source.strike.flags;
+        d.category = source.category;
+        if reverse {
+            d.source = Some(c.id);
+            d.target = Some(source.id);
+            d.owner = d.source;
+        } else {
+            d.source = Some(source.id);
+            d.target = Some(c.id);
+            d.owner = source.owner.or(d.source);
+        }
+        c.action_flags2 |= 8;
+        if c.control_type == 0
+            && let Some(owner) = self.combat.object(d.owner)
+            && (1000..10000).contains(&owner.category)
+        {
+            self.hit_events.push(HitEvent::LifeGauge {
+                actor: owner.id,
+                reset: true,
+            });
+        }
+        self.hit_events.push(HitEvent::Shape(c.id));
+    }
+
+    /// Apply the paired write to the other actor before the next task.
+    pub fn apply_response(
+        &mut self,
+        c: &mut Character,
+        model: &mut Model,
+        response: ActorResponse,
+    ) {
+        use ActorResponse::*;
+        match response {
+            DisguiseEnd => c.disguise_time = 0,
+            Throw => c.action_flags2 |= 0x200000000,
+            Counter { defender, flags } => {
+                c.damage.source = Some(defender);
+                c.damage.target = Some(c.id);
+                c.damage.owner = Some(defender);
+                if flags == 0 {
+                    c.change_action(0x1f);
+                } else if let Some(source) = self.combat.object(Some(defender)).copied() {
+                    c.previous_life = c.life;
+                    self.damage_work(c, &source, false);
+                    c.rotation.x = 0.0;
+                    c.damage.successive = 0;
+                    c.think(6);
+                    c.change_action(if flags == 0x2040 { 0x2c } else { 0x2f });
+                    self.hit_events.push(HitEvent::Sound(c.id, 0x27));
+                }
+                c.think(6);
+            }
+            Caught {
+                defender,
+                definition,
+            } => {
+                c.think(6);
+                c.action = 0x47;
+                c.step = 0;
+                c.time = 0;
+                c.damage.target_motions = Some(definition);
+                c.flags |= 0x40;
+                c.damage.target = Some(c.id);
+                c.damage.source = Some(defender);
+                c.strike.slots = [None; 2];
+            }
+            Grab {
+                target,
+                action,
+                by_item,
+            } => {
+                c.respond(action);
+                c.damage.target = Some(target);
+                c.damage.source = Some(c.id);
+                if !by_item {
+                    c.flags |= 0x40;
+                    c.action_flags2 |= 0x800000;
+                    c.strike.slots = [None; 2];
+                }
+            }
+            Slow => model.set_slow_frames(4),
+        }
+    }
+
+    pub fn damage_hit(
+        &mut self,
+        c: &mut Character,
+        model: &Model,
+        stage: &Stage,
+        held: u16,
+        rates: &EnemyRates,
+        timer: &mut impl FnMut() -> u16,
+    ) -> bool {
+        let Some(source) = c.incoming(self).copied() else {
+            return false;
+        };
+        let guard = c.guard_response(&source, held, self, rates, timer);
+        if guard != 0 {
+            return self.block(c, &source, model, guard);
+        }
+        let response = self.classify(c, &source, model, stage, timer);
+        if !matches!(response, -1 | 21) {
+            self.damage_work(c, &source, false);
+            self.consume(&source);
+        }
+        self.react(c, &source, model, response)
+    }
+}
+
+impl Mission {
+    pub fn poison(
+        &mut self,
+        c: &mut Character,
+        model: &Model,
+        seconds: i16,
+        interval: i16,
+        flags: u8,
+        source: Option<usize>,
+    ) {
+        c.poison_duration = seconds.wrapping_add(2).wrapping_mul(60);
+        c.poison_interval = interval;
+        if c.poison_flags & flags == 0 {
+            self.effect(c, model, 0x60, 11, 0.0);
+        }
+        c.poison_flags |= flags;
+        c.poison_owner = source;
+        if c.control_type == 0 {
+            c.poison_owner = None;
+            self.player_life.status = (self.player_life.status & !0x10) | 0x20;
+        }
+    }
+
+    pub fn end_poison(&mut self, c: &mut Character) {
+        c.poison_flags &= !3;
+        c.poison_owner = None;
+        c.poison_duration = 0;
+        if c.control_type == 0 {
+            self.player_life.status &= !0x20;
+        }
+    }
+}

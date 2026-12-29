@@ -254,8 +254,8 @@ impl Player {
             self.actor.action_flags2 |= 8;
             self.change_motion(data, 0x6f + index as i32, 1)?;
             self.action_facing = wrap(self.model.angles.y + self.action_facing);
-            self.command_speed = 15.5;
-            self.command_damping = 0.935;
+            self.actor.command_speed = 15.5;
+            self.actor.command_damping = 0.935;
             self.start_fixed_fall(7.0, 0.2);
             self.actor.step = 1;
         } else if !(self.motion_event < 0
@@ -287,12 +287,12 @@ impl Player {
             self.actor.action_flags2 &= !0x10;
         }
         let speed = if self.actor.action_flags & 4 != 0 {
-            self.command_speed * 0.3
+            self.actor.command_speed * 0.3
         } else {
-            self.command_speed
+            self.actor.command_speed
         };
         self.add_movement(self.action_facing, speed);
-        self.command_speed *= self.command_damping;
+        self.actor.command_speed *= self.actor.command_damping;
         Ok(())
     }
 }

@@ -294,10 +294,12 @@ fn kurenai_disc_squat_and_turn_strikes() {
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_first_contact() {
     fixture(|stage, data, mut player, control| {
-        let mut combat = Combat::default();
+        let mut mission = tenchu_kurenai::mission::Mission::new(0, 1);
+        let mut draws = 0;
         let mut port = Port::default();
         let mut enemy = tenchu_kurenai::character::Character {
             id: 10,
+            control_type: 2,
             category: 1000,
             radius: 30.0,
             height: -150.0,
@@ -307,19 +309,22 @@ fn kurenai_disc_first_contact() {
             ..Default::default()
         };
         enemy.stage_position = enemy.position;
-        enemy.enter_hit_list(&mut combat, false);
-        player.actor.enter_hit_list(&mut combat, true);
+        let mut start = stage.start;
+        start.position = enemy.position.to_array();
+        let model = Player::new(data, start).unwrap().model;
+        enemy.enter_hit_list(&mut mission.combat, false);
+        player.actor.enter_hit_list(&mut mission.combat, true);
         let mut hit_ticks = Vec::new();
         for tick in 0..25 {
-            combat.contacts(0);
+            mission.combat.contacts(0);
             port.update(Pad {
                 buttons: if tick == 0 { SQUARE } else { 0 },
                 ..Default::default()
             });
             player
-                .tick(data, stage, &port, control, &mut combat)
+                .tick(data, stage, &port, control, &mut mission.combat)
                 .unwrap();
-            enemy.read_contact(&mut combat, false);
+            enemy.read_contact(&mut mission.combat, false);
             if let Some(id) = player.actor.strike.hit_object {
                 assert_eq!(id, 10);
                 assert_eq!(
@@ -327,15 +332,25 @@ fn kurenai_disc_first_contact() {
                     (Some(player.actor.id), 1)
                 );
                 hit_ticks.push(tick);
+                let applied =
+                    mission.damage_hit(&mut enemy, &model, stage, 0, &data.rates, &mut || {
+                        draws += 1;
+                        0
+                    });
+                assert_eq!(applied, hit_ticks.len() == 1);
+                assert_eq!((enemy.life, enemy.action), (96.5, 0x24));
+                enemy.update_contact(&mut mission.combat, false);
             }
         }
+        assert_eq!((draws, mission.score.enemy_hits), (1, 1));
+        assert_eq!(enemy.damage.owner, Some(player.actor.id));
         match data.definition.hero {
             Hero::Ayame => assert_eq!(hit_ticks, [16, 17, 18, 19]),
             Hero::Rin => assert_eq!(hit_ticks, [15]),
         }
-        enemy.leave_hit_list(&mut combat, false);
-        player.actor.leave_hit_list(&mut combat, true);
-        assert!(combat.players[0].is_none() && combat.targets.is_empty());
+        enemy.leave_hit_list(&mut mission.combat, false);
+        player.actor.leave_hit_list(&mut mission.combat, true);
+        assert!(mission.combat.players[0].is_none() && mission.combat.targets.is_empty());
     });
 }
 
@@ -427,6 +442,117 @@ fn kurenai_disc_guard_chance() {
         assert_eq!(
             c.guard_response(&attack, 0, &mut m, &data.rates, &mut || panic!()),
             0
+        );
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_counter_and_deflection() {
+    use tenchu_kurenai::mission::{ActorResponse, HitEvent, ItemResponse, Mission};
+    fixture(|stage, data, mut player, _| {
+        let mut m = Mission::new(0, 1);
+        let mut other = Player::new(data, stage.start).unwrap();
+        let a = &mut other.actor;
+        a.id = 11;
+        a.position.z -= 20.0;
+        a.stage_position = a.position;
+        a.control_type = 2;
+        a.strike.id = 1;
+        a.strike.damage = 20.0;
+        a.enter_hit_list(&mut m.combat, false);
+        let c = &mut player.actor;
+        c.enter_hit_list(&mut m.combat, true);
+        c.last_hit = Some(a.id);
+        c.rotation.y = 0.0;
+        c.hit_confirmed = 1;
+        c.abilities = 0x2800;
+        c.guard.window = 1;
+        c.guard.remaining = 400;
+        let life = c.life;
+        assert!(m.damage_hit(
+            c,
+            &player.model,
+            stage,
+            CIRCLE,
+            &data.rates,
+            &mut || panic!()
+        ));
+        assert_eq!(
+            (c.action, c.life, c.damage.target, c.damage.owner),
+            (0x1e, life, Some(11), Some(c.id))
+        );
+        let HitEvent::Actor(11, response @ ActorResponse::Counter { .. }) = m.hit_events[0] else {
+            panic!()
+        };
+        m.apply_response(a, &mut other.model, response);
+        assert_eq!(
+            (a.action, a.damage.target, a.damage.owner),
+            (0x1f, Some(a.id), Some(c.id))
+        );
+        c.change_action(1);
+        m.hit_events.clear();
+        let item = &mut m.combat.targets[0];
+        item.category = 0x2713;
+        item.strike.id = 2;
+        item.strike.flags = 0x4020000;
+        assert!(m.damage_hit(
+            c,
+            &player.model,
+            stage,
+            CIRCLE,
+            &data.rates,
+            &mut || panic!()
+        ));
+        assert_eq!(c.action, 0x3c);
+        assert!(
+            m.hit_events
+                .contains(&HitEvent::Item(11, ItemResponse::Reflect(c.id)))
+        );
+        assert!(
+            !m.hit_events
+                .contains(&HitEvent::Item(11, ItemResponse::Destroy))
+        );
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_clinging_hits() {
+    use tenchu_kurenai::mission::Mission;
+    fixture(|stage, data, mut player, _| {
+        let c = &mut player.actor;
+        c.status = 1;
+        c.action = 0x1a;
+        c.action_flags = 0x44;
+        c.action_flags2 |= 0x8000000;
+        c.guard.cling = 100;
+        c.last_hit = Some(1);
+        c.hit_confirmed = 1;
+        let life = c.life;
+        let mut m = Mission::new(0, 1);
+        let mut item = Opponent {
+            id: 1,
+            category: 0x2713,
+            ..Default::default()
+        };
+        item.strike.id = 1;
+        item.strike.damage = 20.0;
+        item.strike.impact_time = 50;
+        item.strike.flags = 0x40000;
+        m.combat.targets.push(item);
+        assert!(!m.damage_hit(c, &player.model, stage, 0, &data.rates, &mut || 0));
+        assert_eq!((c.action, c.life, c.guard.cling), (0x1a, life - 14.0, 50));
+        assert_eq!(
+            (c.poison_flags, c.poison_owner, m.player_life.status),
+            (2, None, 0x20)
+        );
+        m.combat.targets[0].strike.id = 2;
+        m.random = Default::default();
+        assert!(m.damage_hit(c, &player.model, stage, 0, &data.rates, &mut || 0));
+        assert_eq!(
+            (c.action, c.life, c.guard.cling),
+            (0x2c, life - 14.0 - 4.2, 0)
         );
     });
 }

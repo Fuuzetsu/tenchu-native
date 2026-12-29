@@ -154,8 +154,8 @@ impl Player {
             for slot in attack.hits.iter_mut().rev() {
                 if let Some(target) = combat.target(*slot).filter(|t| t.action_flags & 0x800 != 0) {
                     let v = target.stage_position - self.actor.stage_position;
-                    if target::between(v.x, v.z, self.actor.rotation.y).abs() <= FRAC_PI_2 {
-                        attack.item_aim = Some(target::between(v.x, v.z, 0.0));
+                    if crate::math::between(v.x, v.z, self.actor.rotation.y).abs() <= FRAC_PI_2 {
+                        attack.item_aim = Some(crate::math::between(v.x, v.z, 0.0));
                     } else {
                         *slot = None;
                     }

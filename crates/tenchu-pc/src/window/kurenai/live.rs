@@ -1,5 +1,6 @@
 //! Native window and 60 Hz pad sampling for Kurenai.
 use super::{
+    Launch, Players,
     campaign::{Campaign, Disc},
     graphics::Graphics,
 };
@@ -43,17 +44,22 @@ struct Session {
 }
 
 impl Session {
-    fn new(assets: Disc, quick: Option<(u8, u8)>) -> Result<Self> {
+    fn new(assets: Disc, launch: Launch) -> Result<Self> {
         let store = Store::new()?;
         let settings = store.load()?;
-        let campaign = Campaign::open(assets, Storage::new()?, quick)?;
+        let campaign = Campaign::open(
+            assets,
+            Storage::new()?,
+            launch.quick,
+            launch.players != Players::Solo,
+        )?;
         let audio = Pcm::new()
             .inspect_err(|e| eprintln!("Audio unavailable. {e}"))
             .ok();
         Ok(Self {
             campaign,
             audio,
-            controls: Controls::new(),
+            controls: Controls::kurenai(launch.players == Players::Keyboard),
             pads: Default::default(),
             settings,
             store,
@@ -102,11 +108,8 @@ impl Session {
         }
         self.clock.elapse(elapsed.min(Duration::from_millis(250)));
         while self.clock.step_at_rate(60).is_some() {
-            let pad = self.controls.kurenai_pad();
-            if self
-                .campaign
-                .read(&mut self.pads, [Some(pad), None], self.paused)
-            {
+            let samples = self.controls.kurenai_pads();
+            if self.campaign.read(&mut self.pads, samples, self.paused) {
                 self.paused = !self.paused;
                 continue;
             }
@@ -130,9 +133,18 @@ impl Session {
             // TIMER0_MODE=0x83. The source resets COUNT at frame entry.
             // Host elapsed HSync periods cannot reproduce the EE cycle trace.
             let start = Instant::now();
-            let samples = self.campaign.tick(&mut self.pads.ports[0], &mut || {
+            let samples = self.campaign.tick(&mut self.pads.ports, &mut || {
                 (start.elapsed().as_nanos() * 15734 / 1_000_000_000) as u16
             })?;
+            let mut motors = [[0; 2]; 4];
+            for (dst, port) in motors.iter_mut().zip(&self.pads.ports) {
+                let [small, large] = port.vibration.motors;
+                *dst = [
+                    u16::from(large) * 257,
+                    if small == 0 { 0 } else { u16::MAX },
+                ];
+            }
+            self.controls.xbox_feedback(motors, [1.; 4]);
             if let Some(pcm) = &self.audio {
                 pcm.write(&samples.map(|frame| frame.map(|s| f32::from(s) / 32768.)));
             }
@@ -169,7 +181,11 @@ impl View {
                 .create_window(
                     crate::app_icon::window_attributes()
                         .with_title(&caption)
-                        .with_inner_size(winit::dpi::LogicalSize::new(1024., 768.))
+                        .with_inner_size(if session.campaign.coop {
+                            winit::dpi::LogicalSize::new(1280., 480.)
+                        } else {
+                            winit::dpi::LogicalSize::new(1024., 768.)
+                        })
                         .with_fullscreen(
                             session
                                 .settings
@@ -356,9 +372,9 @@ impl ApplicationHandler for Application {
 }
 
 impl Application {
-    pub(in crate::window) fn new(assets: Disc, quick: Option<(u8, u8)>) -> Result<Self> {
+    pub(in crate::window) fn new(assets: Disc, launch: Launch) -> Result<Self> {
         Ok(Self {
-            session: Session::new(assets, quick)?,
+            session: Session::new(assets, launch)?,
             view: None,
             error: None,
         })

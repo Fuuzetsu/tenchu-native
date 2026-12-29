@@ -65,12 +65,12 @@ fn clip(lens: Mat4) -> [[f32; 4]; 4] {
     (gs_to_clip * lens).to_cols_array_2d()
 }
 
-fn viewport(target: &wgpu::Texture) -> [f32; 4] {
-    let width = target.width() as f32;
+fn viewport(target: &wgpu::Texture, index: usize, count: usize) -> [f32; 4] {
+    let width = target.width() as f32 / count as f32;
     let height = target.height() as f32;
     let scale = (width / 4.).min(height / 3.);
     [
-        (width - scale * 4.) * 0.5,
+        width * index as f32 + (width - scale * 4.) * 0.5,
         (height - scale * 3.) * 0.5,
         scale * 4.,
         scale * 3.,
@@ -157,11 +157,16 @@ impl Graphics {
         }
         fade(&mut self.frame, transition);
         self.frame.upload(&self.gpu);
-        self.gpu
-            .draw(target, &uniforms, viewport(target), |gpu, pass| {
+        self.gpu.draw(
+            target,
+            &uniforms,
+            viewport(target, 0, 1),
+            true,
+            |gpu, pass| {
                 self.frame.bind(pass);
                 gpu.batch(pass, &self.frame, 0..self.frame.batches.len());
-            });
+            },
+        );
         Ok(())
     }
 
@@ -186,11 +191,37 @@ impl Graphics {
                 actors: Actors::default(),
             }));
         }
+        let split = world.partner.as_ref().is_some_and(|p| p.visible)
+            && world.mission.game.cutscene_status & 1 == 0
+            && !world.mission.in_cutscene;
+        let count = if split { 2 } else { 1 };
+        for index in 0..count {
+            self.draw_view(assets, world, target, index, count)?;
+        }
+        Ok(())
+    }
+
+    fn draw_view(
+        &mut self,
+        assets: &Assets<impl ReadAt>,
+        world: &World,
+        target: &wgpu::Texture,
+        index: usize,
+        count: usize,
+    ) -> Result<()> {
         let Scene::Stage(stage) = &mut self.scene else {
             unreachable!()
         };
         let game = &world.mission.game;
-        let player = world.player.actor.position.to_array();
+        let player = world
+            .partner
+            .as_deref()
+            .filter(|_| index == 1)
+            .map_or(&world.player, |p| &p.player)
+            .actor
+            .position
+            .to_array();
+        let view = world.projection_for(index);
         let cut = world.story.as_ref().map_or(0, |s| s.director.playback.cut);
         let visible = stage.scene.visible_in_cut(
             &world.streaming.resident,
@@ -201,7 +232,7 @@ impl Graphics {
             cut,
         );
         let fog = world.display.fog.current;
-        let [x, y, z, w] = clip(world.projection().matrix);
+        let [x, y, z, w] = clip(view.matrix);
         let [r, g, b] = fog.color.map(|c| f32::from(c) / 255.);
         let uniforms = [
             x,
@@ -214,22 +245,17 @@ impl Graphics {
         self.frame.clear();
         if !game.hidden {
             self.frame.rect([0., 0., 512., 224.], [r, g, b, 1.]);
-            stage.overlay.background(&mut self.frame, world);
+            stage.overlay.background(&mut self.frame, world, index);
         }
         let background = self.frame.batches.len();
         if !game.hidden {
-            stage.actors.draw(
-                &mut self.gpu,
-                assets,
-                world,
-                &mut self.frame,
-                &world.display.environment,
-                &world.display.lights,
-            )?;
+            stage
+                .actors
+                .draw(&mut self.gpu, assets, world, &mut self.frame, view)?;
         }
         let overlay = self.frame.batches.len();
         if !game.hidden && world.show_hud {
-            stage.overlay.hud(&mut self.frame, world);
+            stage.overlay.hud(&mut self.frame, world, index);
         }
         if let Some(story) = &world.story
             && game.cutscene_status & 1 != 0
@@ -249,8 +275,12 @@ impl Graphics {
         }
         fade(&mut self.frame, &game.fade);
         self.frame.upload(&self.gpu);
-        self.gpu
-            .draw(target, &uniforms, viewport(target), |gpu, pass| {
+        self.gpu.draw(
+            target,
+            &uniforms,
+            viewport(target, index, count),
+            index == 0,
+            |gpu, pass| {
                 if !game.hidden {
                     self.frame.bind(pass);
                     gpu.batch(pass, &self.frame, 0..background);
@@ -268,7 +298,8 @@ impl Graphics {
                 }
                 self.frame.bind(pass);
                 gpu.batch(pass, &self.frame, overlay..self.frame.batches.len());
-            });
+            },
+        );
         Ok(())
     }
 }
@@ -301,18 +332,36 @@ pub(crate) fn render(
     path: &Path,
     episode: u8,
     ticks: u32,
+    coop: bool,
 ) -> Result<()> {
     let save = Save::default();
     let hero = Hero::for_episode(episode).ok_or("Kurenai requires a story episode from 0 to 17")?;
     let mut world =
         save.loadout(hero)
             .load_world(&assets, 0, Mission::new(episode.into(), 1), &save)?;
+    if coop {
+        world.enable_coop(&assets, 0)?;
+    }
+    let mut audio = tenchu_kurenai::audio::Audio::load(&assets)?;
+    audio.begin_world(&assets, &world)?;
     for _ in 0..ticks {
         let control = Control {
             pad: save.settings.controls(),
             ..Default::default()
         };
-        world.tick(&Default::default(), control, &mut || 7)?;
+        let mut timer = || 7;
+        if coop {
+            world.tick_coop(
+                [&Default::default(), &Default::default()],
+                [control; 2],
+                &mut timer,
+            )?;
+        } else {
+            world.tick(&Default::default(), control, &mut timer)?;
+        }
+        audio.world(&assets, &mut world, &mut timer)?;
+        let game = &world.mission.game;
+        audio.tick_with_flags(&assets, game.paused, game.flags)?;
     }
     let mut graphics = pollster::block_on(async {
         let adapter = wgpu::Instance::default()
@@ -321,7 +370,9 @@ pub(crate) fn render(
             .ok_or("No graphics adapter")?;
         Graphics::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
     })?;
-    let image = graphics.gpu.capture_target([1024, 768]);
+    let image = graphics
+        .gpu
+        .capture_target(if coop { [2048, 768] } else { [1024, 768] });
     graphics.draw(&assets, &world, &image)?;
     crate::capture::read_image(&graphics.gpu.device, &graphics.gpu.queue, &image, path)
 }
@@ -368,5 +419,33 @@ mod tests {
                 .unwrap();
         }
         assert_ne!(frame, draw(&world));
+
+        let mut coop = save
+            .loadout(Hero::Rin)
+            .load_world(&assets, 0, Mission::new(3, 1), &save)
+            .unwrap();
+        coop.enable_coop(&assets, 0).unwrap();
+        for _ in 0..120 {
+            coop.tick_coop(
+                [&Default::default(), &Default::default()],
+                [Control::default(); 2],
+                &mut || 7,
+            )
+            .unwrap();
+        }
+        let target = graphics.gpu.capture_target([640, 240]);
+        graphics.draw(&assets, &coop, &target).unwrap();
+        let pixels =
+            crate::capture::read_pixels(&graphics.gpu.device, &graphics.gpu.queue, &target)
+                .unwrap();
+        let rows = pixels.chunks_exact(640 * 4);
+        for base in [0, 320 * 4] {
+            assert!(
+                rows.clone()
+                    .flat_map(|row| row[base..base + 320 * 4].chunks_exact(4))
+                    .any(|pixel| pixel[0] > 64)
+            );
+        }
+        assert!(rows.filter(|row| row[..320 * 4] != row[320 * 4..]).count() > 150);
     }
 }

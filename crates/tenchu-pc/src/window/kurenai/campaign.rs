@@ -54,6 +54,7 @@ pub(super) struct Campaign {
     storage: Storage,
     save: Save,
     quick: bool,
+    pub(super) coop: bool,
     process: Process,
     art: Option<Art>,
     tables: Tables,
@@ -69,7 +70,12 @@ fn hero(episode: u8) -> Result<Hero> {
 }
 
 impl Campaign {
-    pub fn open(assets: Disc, storage: Storage, quick: Option<(u8, u8)>) -> Result<Self> {
+    pub fn open(
+        assets: Disc,
+        storage: Storage,
+        quick: Option<(u8, u8)>,
+        coop: bool,
+    ) -> Result<Self> {
         let save = storage.load()?.unwrap_or_default();
         let mut game = Self {
             tables: assets.save_tables()?,
@@ -79,6 +85,7 @@ impl Campaign {
             storage,
             save,
             quick: quick.is_some(),
+            coop,
             process: Process::Menu(Box::new(Menu::title(false))),
             art: None,
             random: Random::default(),
@@ -122,7 +129,23 @@ impl Campaign {
         let mut m = Mission::new(request.episode.into(), request.difficulty);
         m.mode = request.mode;
         m.random = self.random;
-        let world = loadout.load_world(&self.assets, request.layout, m, &self.save)?;
+        let mut world = loadout.load_world(&self.assets, request.layout, m, &self.save)?;
+        if self.coop
+            && matches!(
+                request.mode,
+                tenchu_kurenai::mission::GameMode::Story
+                    | tenchu_kurenai::mission::GameMode::AllMissions
+            )
+        {
+            let id = usize::from(request.hero == Hero::Ayame);
+            let saved = &self.save.game.characters[id];
+            world.enable_coop(&self.assets, saved.selected_costume as u8)?;
+            let partner = world.partner.as_deref_mut().unwrap();
+            partner.player.actor.abilities = tenchu_kurenai::player::unlocked_abilities(
+                partner.data.definition.hero,
+                saved.unlocks,
+            );
+        }
         self.audio.begin_world(&self.assets, &world)?;
         self.process = Process::Game(Box::new(Run {
             request,
@@ -302,7 +325,7 @@ impl Campaign {
 
     pub fn tick(
         &mut self,
-        port: &mut Port,
+        [port, second]: &mut [Port; 2],
         timer: &mut impl FnMut() -> u16,
     ) -> Result<[[i16; 2]; audio::FRAMES]> {
         let mut paused = false;
@@ -343,7 +366,11 @@ impl Campaign {
                     pad: self.save.settings.controls(),
                     ..Default::default()
                 };
-                run.world.tick(port, control, timer)?;
+                if run.world.partner.is_some() {
+                    run.world.tick_coop([port, second], [control; 2], timer)?;
+                } else {
+                    run.world.tick(port, control, timer)?;
+                }
                 self.audio.world(&self.assets, &mut run.world, timer)?;
                 let m = &run.world.mission;
                 flags = m.game.flags;
@@ -412,10 +439,10 @@ mod tests {
         let file = root.join(CARD_FILE);
         let open = |quick| {
             let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
-            Campaign::open(assets, Storage::at(file.clone()), quick).unwrap()
+            Campaign::open(assets, Storage::at(file.clone()), quick, false).unwrap()
         };
         let mut c = open(None);
-        let mut p = Port::default();
+        let mut p = [Port::default(), Port::default()];
         let mut audible = false;
         for _ in 0..240 {
             let out = c.tick(&mut p, &mut || 7).unwrap();
@@ -437,7 +464,7 @@ mod tests {
         c.load_art().unwrap();
         assert!(!file.exists());
         for _ in 0..1600 {
-            p.digital.pressed = CIRCLE;
+            p[0].digital.pressed = CIRCLE;
             c.tick(&mut p, &mut || 7).unwrap();
             if let Process::Menu(menu) = &c.process {
                 assert_eq!(menu.request.hero, Hero::Ayame);

@@ -3,13 +3,27 @@ mod graphics;
 mod live;
 pub(super) use live::Application;
 
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Players {
+    #[default]
+    Solo,
+    Keyboard,
+    Controllers,
+}
+
+#[derive(Default, Clone, Copy)]
+pub(crate) struct Launch {
+    pub quick: Option<(u8, u8)>,
+    pub players: Players,
+}
+
 pub(crate) fn run_with_loop(
     path: &Path,
     assets: campaign::Disc,
-    quick: Option<(u8, u8)>,
+    launch: Launch,
     events: winit::event_loop::EventLoop<()>,
 ) -> Result<()> {
-    let app = Application::new(assets, quick)?;
+    let app = Application::new(assets, launch)?;
     crate::startup::remember(path, crate::startup::Destination::Kurenai);
     super::desktop::Current::Kurenai(Box::new(app)).run(events)
 }
@@ -21,19 +35,29 @@ use tenchu_kurenai::Assets;
 pub(crate) fn command(args: &[OsString]) -> Result<()> {
     let render = args[0] == "render-kurenai";
     let usage = if render {
-        "Usage: tenchu-native render-kurenai GAME.iso OUTPUT.png [--episode 0..17] [--ticks N]"
+        "Usage: tenchu-native render-kurenai GAME.iso OUTPUT.png [--episode 0..17] [--ticks N] [--coop]"
     } else {
-        "Usage: tenchu-native play-kurenai GAME.iso [--episode 0..17] [--layout 1..3]"
+        "Usage: tenchu-native play-kurenai GAME.iso [--episode 0..17] [--layout 1..3] [--coop | --two-pads]"
     };
     let options = args.get(2 + usize::from(render)..).ok_or(usage)?;
     let mut episode = None;
     let mut layout = 0;
     let mut ticks = 120;
-    for pair in options.chunks(2) {
-        let [key, n] = pair else {
-            return Err(usage.into());
-        };
-        let value = n.to_str().ok_or(usage)?;
+    let mut players = Players::Solo;
+    let mut options = options.iter();
+    while let Some(key) = options.next() {
+        if key == "--coop" || (key == "--two-pads" && !render) {
+            if players != Players::Solo {
+                return Err(usage.into());
+            }
+            players = if key == "--coop" {
+                Players::Keyboard
+            } else {
+                Players::Controllers
+            };
+            continue;
+        }
+        let value = options.next().and_then(|n| n.to_str()).ok_or(usage)?;
         match key.to_str() {
             Some("--episode") => {
                 episode = Some(value.parse::<u8>().ok().filter(|&n| n < 18).ok_or(usage)?)
@@ -53,12 +77,21 @@ pub(crate) fn command(args: &[OsString]) -> Result<()> {
     }
     let assets = Assets::open(crate::source::open_disc(Path::new(&args[1]))?)?;
     if render {
-        graphics::render(assets, args[2].as_ref(), episode.unwrap_or(0), ticks)
+        graphics::render(
+            assets,
+            args[2].as_ref(),
+            episode.unwrap_or(0),
+            ticks,
+            players != Players::Solo,
+        )
     } else {
         run_with_loop(
             args[1].as_ref(),
             assets,
-            episode.map(|n| (n, layout)),
+            Launch {
+                quick: episode.map(|n| (n, layout)),
+                players,
+            },
             winit::event_loop::EventLoop::new().map_err(|e| e.to_string())?,
         )
     }

@@ -38,8 +38,12 @@ impl Overlay {
         Self { pages, slots }
     }
 
-    pub fn background(&self, mesh: &mut Mesh, world: &World) {
-        let quake = &world.mission.quake;
+    pub fn background(&self, mesh: &mut Mesh, world: &World, index: usize) {
+        let partner = world.partner.as_deref().filter(|_| index == 1);
+        let (camera, quake, player) = partner
+            .map_or((&world.camera, &world.mission.quake, &world.player), |p| {
+                (&p.camera, &p.quake, &p.player)
+            });
         let (view, center, roll) =
             if let Some(story) = world.story.as_ref().filter(|s| s.projection().is_some()) {
                 let play = &story.director.playback;
@@ -55,7 +59,7 @@ impl Overlay {
                     play.roll,
                 )
             } else {
-                (world.camera.view(), quake.center, quake.roll)
+                (camera.view(), quake.center, quake.roll)
             };
         let environment = &world.display.environment;
         if let Some(sky) = &environment.sky
@@ -70,7 +74,7 @@ impl Overlay {
             .stage
             .events
             .get(3)
-            .map_or(0, |grid| grid.lookup(world.player.actor.position.into()));
+            .map_or(0, |grid| grid.lookup(player.actor.position.into()));
         if let Some(landscape) = &environment.landscape
             && landscape.visible(view.eye.into(), view.yaw, part)
         {
@@ -82,13 +86,17 @@ impl Overlay {
         }
     }
 
-    pub fn hud(&self, mesh: &mut Mesh, world: &World) {
-        for quad in world.display.hud.quads(
-            &world.mission,
-            &world.player,
-            &world.roster,
-            &world.projection(),
-        ) {
+    pub fn hud(&self, mesh: &mut Mesh, world: &World, index: usize) {
+        let projection = world.projection_for(index);
+        let quads = if let Some(partner) = world.partner.as_deref().filter(|_| index == 1) {
+            partner.hud_quads(&world.roster, &projection)
+        } else {
+            world
+                .display
+                .hud
+                .quads(&world.mission, &world.player, &world.roster, &projection)
+        };
+        for quad in quads {
             if let Some(&page) = self.pages.get(&quad.page) {
                 mesh.quad(page, &quad);
             }

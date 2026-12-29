@@ -292,6 +292,7 @@ impl Gpu {
         target: &w::Texture,
         view: &[[f32; 4]; 6],
         rect: [f32; 4],
+        clear: bool,
         draw: impl FnOnce(&Self, &mut w::RenderPass<'_>),
     ) {
         if self
@@ -321,7 +322,11 @@ impl Gpu {
                 view: &color,
                 resolve_target: None,
                 ops: w::Operations {
-                    load: w::LoadOp::Clear(w::Color::BLACK),
+                    load: if clear {
+                        w::LoadOp::Clear(w::Color::BLACK)
+                    } else {
+                        w::LoadOp::Load
+                    },
                     store: w::StoreOp::Store,
                 },
             })],
@@ -337,6 +342,12 @@ impl Gpu {
         });
         let [x, y, w, h] = rect;
         pass.set_viewport(x, y, w, h, 0., 1.);
+        pass.set_scissor_rect(
+            x as u32,
+            y as u32,
+            (x + w).ceil().min(target.width() as f32) as u32 - x as u32,
+            (y + h).ceil().min(target.height() as f32) as u32 - y as u32,
+        );
         pass.set_bind_group(0, &self.global, &[]);
         draw(self, &mut pass);
         drop(pass);

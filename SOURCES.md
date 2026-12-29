@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai split-screen host (2026-12-29)
+
+Split-screen is a Tenchu Native extension. SLPS-25384 has one story
+player. The PC adapter uses Tenchu Native's existing physical port
+assignment and bindings to send independent PS2 samples to the two
+actors. Each 4:3 viewport uses that player's sector, camera, visible
+chunks and cockpit against the shared world. Story scenes use the
+lead camera and a single viewport. Menu audio and the World mixer use
+the same sound dispatch for live play and the fixed-count render probe.
+
 ## Optional Kurenai two-player missions (2026-12-29)
 
 SLPS-25384 has a single call to CreatePlayer (0x182ba0) in gameDirectGame

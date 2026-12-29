@@ -118,7 +118,10 @@ impl Current {
                 else {
                     return Err("Select Japanese Tenchu Kurenai (SLPS-25384)".into());
                 };
-                Self::Kurenai(Box::new(kurenai::Application::new(*assets, None)?))
+                Self::Kurenai(Box::new(kurenai::Application::new(
+                    *assets,
+                    Default::default(),
+                )?))
             }
             Destination::Darkness => {
                 let app = crate::source::open_disc(&path)

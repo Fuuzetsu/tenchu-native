@@ -156,9 +156,10 @@ impl Actors {
         assets: &Assets<impl ReadAt>,
         world: &World,
         mesh: &mut Mesh,
-        environment: &Environment,
-        lights: &[Light],
+        view: Projection,
     ) -> Result<()> {
+        let environment = &world.display.environment;
+        let lights = &world.display.lights;
         let mut drawing = Drawing {
             actors: self,
             gpu,
@@ -166,7 +167,7 @@ impl Actors {
             world,
             environment,
             lights,
-            view: world.projection(),
+            view,
             mesh,
         };
         for instance in &world.objects.models {
@@ -202,6 +203,15 @@ impl Actors {
             }
         }
         if world.mission.game.cutscene_status & 1 == 0 {
+            if let Some(p) = world.partner.as_deref().filter(|p| p.visible) {
+                drawing.model(
+                    p.archive(),
+                    &p.player.model,
+                    p.player.actor.stage_position,
+                    Some(&p.player.weapons),
+                    None,
+                )?;
+            }
             for enemy in world.roster.semimaru.as_deref().into_iter().chain(
                 (0..world.roster.slot_count())
                     .rev()

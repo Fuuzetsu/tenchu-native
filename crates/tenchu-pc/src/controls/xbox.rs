@@ -39,7 +39,8 @@ fn buttons(bits: u32) -> u16 {
 
 #[derive(Default)]
 pub(super) struct Ports {
-    pads: [Pad; 4],
+    pub(super) pads: [Pad; 4],
+    pub(super) ps2: bool,
     keyboard_first: bool,
 }
 
@@ -124,17 +125,22 @@ impl Ports {
         let directions = u32::from(input::UP | input::DOWN | input::LEFT | input::RIGHT);
         let held = bindings.controller(|b| reading.pressed(b), pad.stick) & !directions
             | bindings.controller(|b| reading.pressed(b), [0; 4]) & directions;
-        let mut bits = buttons(held);
-        if reading.pressed(Button::RightThumb)
+        let right_thumb = reading.pressed(Button::RightThumb)
             && bindings.0[&Target::Sheathe].controller == [None; 2]
             && !bindings.0.values().any(|row| {
                 row.controller
                     .contains(&Some(PadInput::Button(Button::RightThumb)))
-            })
-        {
-            bits |= Xbox::RIGHT_THUMB;
+            });
+        if self.ps2 {
+            let bits = held | if right_thumb { u32::from(SHEATHE) } else { 0 };
+            pad.sample(id, bits, focused);
+        } else {
+            let mut bits = buttons(held);
+            if right_thumb {
+                bits |= Xbox::RIGHT_THUMB;
+            }
+            pad.sample(id, u32::from(bits) | (held & bindings::BANDAGE), focused);
         }
-        pad.sample(id, u32::from(bits) | (held & bindings::BANDAGE), focused);
     }
 }
 

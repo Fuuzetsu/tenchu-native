@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Local split-screen co-op in Kurenai pairs Rin and Ayame in one
+  mission. Use `play-kurenai GAME.iso --coop` for keyboard and controller,
+  or `--two-pads` for two controllers. Player one leads the story. Both
+  players see the same cutscene and resume with separate cameras.
+
 - Open a Japanese Tenchu Kurenai ISO with `play`, `verify` or by dragging
   the image onto Tenchu Native. The game chooser remembers its disc.
   Once connected, Kurenai sits between Return from Darkness and Shinobi

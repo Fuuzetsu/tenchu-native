@@ -119,6 +119,64 @@ fn kurenai_disc_coop_route_defeat() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_battle_event_grab() {
+    for episode in [0, 15] {
+        for owner in 0..2 {
+            let mut w = load(episode, false);
+            for _ in 0..12 {
+                step(&mut w, &Port::default());
+            }
+            let slot = w.mission.game.targets[0].unwrap();
+            w.mission.game.cutscene_status = 4;
+            w.mission.game.flags &= !9;
+            w.mission.game.hidden = false;
+            w.mission.enemy_control &= !1;
+            w.mission.game.judgment = 2;
+            let center = w.roster.get(slot).unwrap().unit.actor.position;
+            place_hero(&mut w, 0, center - Vec3::X * 440., 0.);
+            place_hero(&mut w, 1, center - Vec3::Z * 200., 0.);
+            for _ in 0..6 {
+                step(&mut w, &Port::default());
+            }
+            grab(&mut w, owner, slot);
+            if episode == 0 {
+                // The first throw hit will lower the boss below 30 HP.
+                w.roster.get_mut(slot).unwrap().unit.actor.life = 35.;
+            } else {
+                w.mission.game.mode_timer.tenths = 1;
+                w.mission.game.mode_timer.frames = 5;
+            }
+            for _ in 0..80 {
+                step(&mut w, &Port::default());
+            }
+            let g = &w.mission.game;
+            if episode == 0 {
+                assert!(w.roster.get(slot).unwrap().unit.actor.life < 30.);
+                assert_eq!(g.episode_step, 3);
+            } else {
+                assert_eq!(g.mode_timer.tenths, 0);
+                assert_eq!(g.episode_step, 50);
+            }
+            assert_eq!(g.stage_events, 0);
+            assert_eq!(g.flags & 9, 0);
+            for _ in 0..120 {
+                step(&mut w, &Port::default());
+                if w.mission.game.stage_events != 0 {
+                    break;
+                }
+            }
+            let heroes = [&w.player.actor, &w.partner.as_ref().unwrap().player.actor];
+            assert_eq!(heroes[owner].action, 1);
+            let g = &w.mission.game;
+            assert_eq!(g.stage_events, 1);
+            assert_eq!(g.episode_step, if episode == 0 { 4 } else { 100 });
+            assert_eq!(g.flags & 9, if episode == 0 { 0 } else { 9 });
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_three_bosses_grab() {
     for owner in 0..2 {
         let mut w = load(12, true);

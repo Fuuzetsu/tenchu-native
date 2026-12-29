@@ -10,6 +10,28 @@ use crate::{
 use glam::Vec3;
 use tenchu_assets::{Result, kurenai::Start};
 
+struct Players<'a> {
+    lead: &'a Character,
+    partner: Option<&'a Character>,
+}
+
+impl Players<'_> {
+    // Player_CutSceneShiftCheck only.
+    fn cutscene_ready(&self, g: &GameControl) -> bool {
+        g.cutscene_shift(self.lead) == 1 && self.partner.is_none_or(|p| g.cutscene_shift(p) == 1)
+    }
+
+    // CheckCutSceneShift adds the shortcut warp restrictions.
+    fn can_shift(&self, g: &GameControl) -> bool {
+        g.can_shift(self.lead) && self.partner.is_none_or(|p| g.can_shift(p))
+    }
+
+    fn crawling(&self) -> bool {
+        self.lead.action_flags & 0x40000 != 0
+            || self.partner.is_some_and(|p| p.action_flags & 0x40000 != 0)
+    }
+}
+
 impl GameControl {
     pub fn cutscene_shift(&self, c: &Character) -> u8 {
         if self.shift_locks != 0 {
@@ -201,13 +223,16 @@ impl Mission {
         {
             return Ok(());
         }
+        let players = Players {
+            lead: &player.actor,
+            partner,
+        };
         match self.episode {
-            2 => return self.eliminate(&player.actor, roster, show_hud),
-            3 => return self.pursuit(&player.actor, partner, roster, data, scripted),
+            2 => return self.eliminate(players, roster, show_hud),
+            3 => return self.pursuit(players, roster, data, scripted),
             12 => return self.three_bosses(player, partner, roster, data, stage.start),
             _ => (),
         }
-        let c = &player.actor;
         if self.game.episode_step == 0 {
             self.game.search_step = 0;
             self.game.episode_step = 1;
@@ -234,16 +259,16 @@ impl Mission {
             }
         }
         match self.episode {
-            0 | 4 | 9 | 10 | 13..=15 | 18..=20 => self.boss_fight(c, roster)?,
-            6 => self.episode_seven(c, roster)?,
-            7 | 8 => self.episode_eight(c, roster)?,
-            16 | 17 => self.final_battles(c, roster)?,
+            0 | 4 | 9 | 10 | 13..=15 | 18..=20 => self.boss_fight(players, roster)?,
+            6 => self.episode_seven(players, roster)?,
+            7 | 8 => self.episode_eight(players, roster)?,
+            16 | 17 => self.final_battles(players, roster)?,
             _ => (),
         }
         Ok(())
     }
 
-    fn boss_fight(&mut self, c: &Character, roster: &mut Roster) -> Result<()> {
+    fn boss_fight(&mut self, players: Players<'_>, roster: &mut Roster) -> Result<()> {
         let (models, battle, mask): (&[u16], usize, u8) = match self.episode {
             0 | 18..=20 => (&[16], 0, 1),
             4 => (&[17], 1, 1),
@@ -271,25 +296,25 @@ impl Mission {
             self.game.episode_step = 3;
         }
         if battle == 8 {
-            return self.timed_battle(c, roster);
+            return self.timed_battle(players, roster);
         }
         if self.game.episode_step == 3 {
             let g = &mut self.game;
             let boss = g.target(roster, 0)?;
             match battle {
-                0 if boss.life < 30. && g.can_shift(c) => g.stage_events |= 1,
-                1 if boss.action_flags & 0x20 != 0 && g.can_shift(c) => {
+                0 if boss.life < 30. && players.can_shift(g) => g.stage_events |= 1,
+                1 if boss.action_flags & 0x20 != 0 && players.can_shift(g) => {
                     g.stage_events |= if boss.life > 0. { 2 } else { 1 };
                     g.episode_step += 1;
                     return Ok(());
                 }
-                5 if boss.action_flags & 0x20 != 0 && g.cutscene_shift(c) == 1 => {
+                5 if boss.action_flags & 0x20 != 0 && players.cutscene_ready(g) => {
                     self.result_fade();
                     return Ok(());
                 }
                 7 if boss.action_flags & 0x20 != 0
                     && g.target(roster, 1)?.action_flags & 0x20 != 0
-                    && g.can_shift(c) =>
+                    && players.can_shift(g) =>
                 {
                     g.stage_events |= 1
                 }
@@ -311,7 +336,7 @@ impl Mission {
         Ok(())
     }
 
-    fn timed_battle(&mut self, c: &Character, roster: &mut Roster) -> Result<()> {
+    fn timed_battle(&mut self, players: Players<'_>, roster: &mut Roster) -> Result<()> {
         let g = &mut self.game;
         if g.episode_step == 3 {
             g.mode_timer.start(600);
@@ -328,11 +353,11 @@ impl Mission {
                     g.episode_step = 50;
                 }
             }
-            5 if g.target(roster, 0)?.action_flags & 0x20 != 0 && g.can_shift(c) => {
+            5 if g.target(roster, 0)?.action_flags & 0x20 != 0 && players.can_shift(g) => {
                 g.stage_events |= 2;
                 g.episode_step = 100;
             }
-            50 if g.can_shift(c) => {
+            50 if players.can_shift(g) => {
                 g.stage_events |= 1;
                 g.episode_step = 100;
                 self.map_control(true);

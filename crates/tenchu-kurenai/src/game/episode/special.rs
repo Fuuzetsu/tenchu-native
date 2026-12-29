@@ -1,4 +1,4 @@
-use super::{Character, Mission, Player, Request, Result, Roster, Start};
+use super::{Character, Mission, Player, Players, Request, Result, Roster, Start};
 use crate::player::{Resources, Warp};
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
@@ -75,7 +75,12 @@ impl Roster {
 }
 
 impl Mission {
-    pub(super) fn eliminate(&mut self, c: &Character, roster: &Roster, hud: bool) -> Result<()> {
+    pub(super) fn eliminate(
+        &mut self,
+        players: Players<'_>,
+        roster: &Roster,
+        hud: bool,
+    ) -> Result<()> {
         let actors =
             || (0..roster.slot_count()).filter_map(|i| roster.get(i).map(|e| &e.unit.actor));
         loop {
@@ -124,8 +129,8 @@ impl Mission {
                 }
                 5 if !g.paused
                     && !self.in_cutscene
-                    && c.action_flags & 0x40000 == 0
-                    && g.can_shift(c) =>
+                    && !players.crawling()
+                    && players.can_shift(g) =>
                 {
                     self.map_control(true);
                     if self.game.stage_read_status != 4 {
@@ -179,11 +184,14 @@ impl Mission {
             self.game.episode_step = 3;
         }
         let g = &mut self.game;
+        let players = Players {
+            lead: &p.actor,
+            partner,
+        };
         if g.episode_step == 3 {
             if g.target(roster, 1)?.action_flags & 0x20 != 0
                 && g.target(roster, 2)?.action_flags & 0x20 != 0
-                && g.can_shift(&p.actor)
-                && partner.is_none_or(|c| g.can_shift(c))
+                && players.can_shift(g)
             {
                 g.episode_step = if g.target(roster, 0)?.life < 0.1 {
                     10
@@ -214,8 +222,7 @@ impl Mission {
             g.episode_step = 100;
         }
         if (released || g.episode_step == 10)
-            && g.cutscene_shift(&p.actor) == 1
-            && partner.is_none_or(|c| g.cutscene_shift(c) == 1)
+            && players.cutscene_ready(g)
             && g.target(roster, 0)?.action_flags & 0x20 != 0
         {
             g.fade.start(15, 0x20000000, 0);

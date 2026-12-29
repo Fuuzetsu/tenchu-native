@@ -1,4 +1,4 @@
-use super::{Character, GameControl, Mission, Request, Result, Roster};
+use super::{GameControl, Mission, Players, Request, Result, Roster};
 use crate::enemy::Enemy;
 
 impl GameControl {
@@ -32,7 +32,11 @@ impl Roster {
 }
 
 impl Mission {
-    pub(super) fn episode_seven(&mut self, c: &Character, roster: &mut Roster) -> Result<()> {
+    pub(super) fn episode_seven(
+        &mut self,
+        players: Players<'_>,
+        roster: &mut Roster,
+    ) -> Result<()> {
         if self.game.episode_step == 1 && self.game.find_bosses(roster, &[20]) {
             roster.battle_others(true);
             self.game.episode_step = 2;
@@ -53,14 +57,18 @@ impl Mission {
             g.episode_step = 4;
         }
         match g.episode_step {
-            4 if g.judgment == 3 && g.cutscene_shift(c) == 1 => self.result_fade(),
+            4 if g.judgment == 3 && players.cutscene_ready(g) => self.result_fade(),
             5 => self.finish_results(),
             _ => (),
         }
         Ok(())
     }
 
-    pub(super) fn episode_eight(&mut self, c: &Character, roster: &mut Roster) -> Result<()> {
+    pub(super) fn episode_eight(
+        &mut self,
+        players: Players<'_>,
+        roster: &mut Roster,
+    ) -> Result<()> {
         loop {
             let g = &mut self.game;
             let step = g.episode_step;
@@ -75,7 +83,7 @@ impl Mission {
                     roster.battle_others(true);
                     self.game.episode_step += 1;
                 }
-                3 if g.target(roster, 0)?.life < 30. && g.can_shift(c) => {
+                3 if g.target(roster, 0)?.life < 30. && players.can_shift(g) => {
                     g.stage_events |= 1;
                     g.episode_step += 1;
                 }
@@ -94,7 +102,7 @@ impl Mission {
                     }
                     break;
                 }
-                7 if g.target(roster, 1)?.action_flags & 0x20 != 0 && g.can_shift(c) => {
+                7 if g.target(roster, 1)?.action_flags & 0x20 != 0 && players.can_shift(g) => {
                     g.stage_events |= 2;
                     g.episode_step += 1;
                 }
@@ -105,7 +113,7 @@ impl Mission {
                     g.episode_step = 50;
                     break;
                 }
-                50 if g.judgment == 7 && g.cutscene_shift(c) == 1 => {
+                50 if g.judgment == 7 && players.cutscene_ready(g) => {
                     self.result_fade();
                     break;
                 }
@@ -119,7 +127,7 @@ impl Mission {
         let g = &mut self.game;
         if self.episode == 8
             && g.cutscene_status & 4 == 0
-            && g.cutscene_shift(c) == 1
+            && players.cutscene_ready(g)
             && g.stage_read_status & 4 == 0
             && !self.score.undetected
         {
@@ -128,7 +136,11 @@ impl Mission {
         Ok(())
     }
 
-    pub(super) fn final_battles(&mut self, c: &Character, roster: &mut Roster) -> Result<()> {
+    pub(super) fn final_battles(
+        &mut self,
+        players: Players<'_>,
+        roster: &mut Roster,
+    ) -> Result<()> {
         let first = if self.episode == 16 { 3 } else { 2 };
         loop {
             let g = &mut self.game;
@@ -146,7 +158,7 @@ impl Mission {
                         .action_flags
                         & 0x20
                         != 0 => {}
-                4 | 8 if g.can_shift(c) => {
+                4 | 8 if players.can_shift(g) => {
                     g.stage_events |= if g.episode_step == 4 { 2 } else { 4 }
                 }
                 5 | 9 if g.cutscene_status & 4 == 0 => {

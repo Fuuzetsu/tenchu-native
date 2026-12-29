@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai episodes 0 and 15, boss health and timer events now let
+  player two finish a grab before taking control.
+
 - Shared Kurenai shortcuts now wait for both players to finish a grab
   or resolve a defeat. Travel no longer revives player two for free.
 

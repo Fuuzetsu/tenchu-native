@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai battle transitions in co-op (2026-12-30)
+
+Compared 8ba3a030 `src/game/{episode_control,episode_events,battle_control}.c`
+at each call that tests the lead before entering an event. Preserve
+the distinction between `Player_CutSceneShiftCheck`, the additional
+warp restrictions in `CheckCutSceneShift`, and the separate crawling
+test after elimination. In co-op perform each test for both active
+heroes. SLPS-25384 fixtures exercise the opening battle's 30 HP
+threshold and the stage 15 timeout in the middle of each hero's throw.
+
 ## Kurenai co-op shortcut requests (2026-12-30)
 
 Compared the supplied 8ba3a030 `src/stage/warp_request.c`

@@ -1,4 +1,4 @@
-use super::{Character, GameControl, HitEvent, Mission, Request, Result, Roster, Start};
+use super::{GameControl, HitEvent, Mission, Players, Request, Result, Roster, Start};
 use crate::player::Resources;
 
 impl GameControl {
@@ -59,8 +59,7 @@ impl GameControl {
 impl Mission {
     pub(super) fn pursuit(
         &mut self,
-        c: &Character,
-        partner: Option<&Character>,
+        players: Players<'_>,
         roster: &mut Roster,
         data: &Resources,
         scripted: bool,
@@ -90,7 +89,7 @@ impl Mission {
                 let target = g.target(roster, 1)?;
                 g.pursuit_prompt(target.status_time != 0);
                 // The event runs the pursued actor but pauses both heroes.
-                if g.cutscene_shift(c) != 1 || partner.is_some_and(|p| g.cutscene_shift(p) != 1) {
+                if !players.cutscene_ready(g) {
                     return Ok(());
                 }
                 if self.in_cutscene {
@@ -148,7 +147,7 @@ impl Mission {
                 }
                 let g = &mut self.game;
                 let boss = g.target(roster, 0)?;
-                if boss.action_flags & 0x20 != 0 && g.can_shift(c) {
+                if boss.action_flags & 0x20 != 0 && players.can_shift(g) {
                     g.stage_events |= if boss.life > 0. { 2 } else { 1 };
                     g.episode_step += 1;
                 }

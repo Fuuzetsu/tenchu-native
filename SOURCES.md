@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai arrow contacts with destroyed props (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03
+`src/collision/{hit_main,hit_lists}.c`,
+`src/stage/{break_object_setup,break_object}.c` and
+`src/item/{manager,arrow,arrow_attachment,arrow_flight}.c`.
+The priority 7000 prop task may shatter and unregister its collider.
+The arrow's attackHitObject persists through the priority 10000 item
+callback. A Japanese stage 0 fixture places ordinary and fire arrow hit
+spheres at an actual breakable and checks the stop and blast positions.
+
 ## Kurenai camera sampling for projectile launches (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03

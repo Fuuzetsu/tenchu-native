@@ -1,3 +1,5 @@
+#[path = "arrow_tests/breakable.rs"]
+mod breakable;
 use super::*;
 use tenchu_kurenai::{
     input::TRIANGLE,

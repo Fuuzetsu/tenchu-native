@@ -65,10 +65,12 @@ impl Item {
     }
 
     fn arrow_contact(&mut self, ctx: &mut Update, fire: bool) -> bool {
-        let Some(target) = ctx
+        // A breakable may already have removed itself at priority 7000.
+        // Its recorded attackHitObject still stops this arrow at priority 10000.
+        let Some(id) = ctx
             .combat
             .object(Some(self.id))
-            .and_then(|o| ctx.combat.object(o.strike.hit_object))
+            .and_then(|o| o.strike.hit_object)
         else {
             return false;
         };
@@ -77,8 +79,8 @@ impl Item {
             self.step = 0;
             return true;
         }
-        if target.human() {
-            return self.attach_bone(ctx, target.id, -1.);
+        if ctx.combat.partner(id).is_some_and(|target| target.human()) {
+            return self.attach_bone(ctx, id, -1.);
         }
         self.state = State::Bound;
         self.step = 0;

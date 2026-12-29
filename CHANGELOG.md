@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai, arrows stop at the point where they shatter a prop.
+  Fire arrows explode there even if the prop has already disappeared.
+
 - Kurenai keeps inventory taps separate from movement, including when
   W and Up are pressed together. Gamepad buttons assigned to movement
   now move the intended player while the D-pad selects items.

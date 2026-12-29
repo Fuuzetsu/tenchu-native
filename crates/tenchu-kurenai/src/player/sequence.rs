@@ -1,0 +1,85 @@
+use super::{CommandMove, Player, Resources};
+use crate::math::wrap;
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
+use tenchu_assets::{Result, kurenai::sequence::Event};
+
+const DIRECTIONS: [f32; 8] = [
+    0.0,
+    -FRAC_PI_4,
+    -FRAC_PI_2,
+    -3.0 * FRAC_PI_4,
+    PI,
+    3.0 * FRAC_PI_4,
+    FRAC_PI_2,
+    FRAC_PI_4,
+];
+const GUARD: [u64; 5] = [1 << 47, 1 << 48, 1 << 21, 1 << 46, 1 << 51];
+
+impl Player {
+    pub(super) fn sequence(&mut self, data: &Resources) -> Result<()> {
+        let c = &mut self.actor;
+        let clip = data.clip(c.motion)?;
+        for command in self.model.commands(clip, &mut c.action_flags2) {
+            if command
+                .mask
+                .is_some_and(|m| data.definition.sequence_mask & m == 0)
+            {
+                continue;
+            }
+            match command.event {
+                Event::Motion { set, clear } => {
+                    self.motion_event = (self.motion_event | set) & !clear
+                }
+                Event::ShowParts(mask) => self.model.parts |= mask,
+                Event::HideParts(mask) => self.model.parts &= !mask,
+                Event::Move {
+                    direction,
+                    speed,
+                    damping,
+                } => {
+                    let angle = *DIRECTIONS
+                        .get(direction as usize)
+                        .ok_or("Invalid sequence movement direction")?;
+                    self.command_move = Some(CommandMove {
+                        motion: c.motion,
+                        angle,
+                        speed: speed as f32 / 1000.0,
+                        damping: damping as f32 / 1000.0,
+                    });
+                }
+                Event::EndMove => self.command_move = None,
+                Event::Guard { kind, enabled } => {
+                    let mask = *GUARD
+                        .get(kind as usize)
+                        .ok_or("Invalid sequence guard type")?;
+                    if enabled {
+                        c.action_flags |= mask;
+                    } else {
+                        c.action_flags &= !mask;
+                    }
+                }
+                Event::StealthCloth(enabled) => {
+                    if enabled {
+                        c.action_flags2 |= 0x400000000;
+                    } else {
+                        c.action_flags2 &= !0x400000000;
+                    }
+                    self.events.push(command.event);
+                }
+                Event::Nop => (),
+                other => self.events.push(other),
+            }
+        }
+        if let Some(movement) = &mut self.command_move {
+            if movement.motion == c.motion {
+                let angle = wrap(c.rotation.y + movement.angle);
+                let speed = movement.speed;
+                movement.speed *= movement.damping;
+                self.add_movement(angle, speed);
+            } else {
+                self.command_move = None;
+            }
+        }
+        Ok(())
+    }
+}

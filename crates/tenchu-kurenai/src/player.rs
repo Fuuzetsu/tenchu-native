@@ -1,0 +1,405 @@
+//! Scalar player update, starting at the character task boundary.
+use crate::{
+    Assets, Stage,
+    character::Character,
+    input::{CommandHistory, Controls, L1, PlayerInput, Port, R2, Restrictions},
+    math::{sin_cos, wrap},
+    motion::Model,
+};
+use glam::Vec3;
+use std::{
+    collections::{BTreeMap, btree_map::Entry},
+    f32::consts::{FRAC_PI_4, TAU},
+};
+use tenchu_assets::{
+    ReadAt, Result,
+    kurenai::{
+        Start,
+        input::InputTables,
+        motion::{Bank, Clip, Rig},
+        player::{Hero, PlayerDefinition},
+        sequence::Event,
+    },
+};
+
+mod locomotion;
+mod sequence;
+
+pub struct Resources {
+    pub definition: PlayerDefinition,
+    pub tables: InputTables,
+    rigs: BTreeMap<u16, Rig>,
+    banks: BTreeMap<u16, Bank>,
+}
+
+impl Resources {
+    pub fn load(assets: &Assets<impl ReadAt>, hero: Hero) -> Result<Self> {
+        let definition = assets.player(hero)?;
+        let tables = assets.input_tables()?;
+        let mut rigs = BTreeMap::new();
+        let mut banks = BTreeMap::new();
+        for entry in definition.motions.iter().flatten() {
+            if let Entry::Vacant(slot) = banks.entry(entry.resource) {
+                slot.insert(
+                    assets
+                        .motions(entry.resource)?
+                        .ok_or("Missing Kurenai motion bank")?,
+                );
+            }
+            if banks[&entry.resource].clip(entry.id).is_none() {
+                return Err(format!("Missing {hero:?} motion {entry:?}"));
+            }
+        }
+        for id in std::iter::once(definition.model)
+            .chain(definition.motions.iter().flatten().map(|m| m.sole))
+        {
+            if let Entry::Vacant(slot) = rigs.entry(id) {
+                let rig = assets
+                    .rigs(id)?
+                    .into_iter()
+                    .flatten()
+                    .next()
+                    .ok_or_else(|| format!("Missing Kurenai rig {id}"))?;
+                slot.insert(rig);
+            }
+        }
+        Ok(Self {
+            definition,
+            tables,
+            rigs,
+            banks,
+        })
+    }
+
+    pub fn clip(&self, motion: i32) -> Result<&Clip> {
+        let entry = self
+            .definition
+            .motions
+            .get(motion as usize)
+            .copied()
+            .flatten()
+            .ok_or_else(|| format!("Unavailable {:?} motion {motion:#x}", self.definition.hero))?;
+        self.banks[&entry.resource]
+            .clip(entry.id)
+            .ok_or("Missing Kurenai motion".into())
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Target {
+    pub id: usize,
+    pub position: Vec3,
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct View {
+    pub eye: Vec3,
+    pub target: Vec3,
+    pub yaw: f32,
+    pub direct: bool,
+}
+
+impl View {
+    fn heading(self) -> f32 {
+        let v = self.target - self.eye;
+        if v.x == 0.0 && v.z == 0.0 {
+            self.yaw
+        } else {
+            wrap(v.x.atan2(v.z))
+        }
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct Control {
+    pub pad: Controls,
+    pub view: View,
+    pub lock_target: Option<Target>,
+    pub game_flags: u32,
+    pub port: u8,
+    pub precaution: u8,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct CommandMove {
+    motion: i32,
+    speed: f32,
+    damping: f32,
+    angle: f32,
+}
+
+pub struct Player {
+    pub actor: Character,
+    pub model: Model,
+    pub input: PlayerInput,
+    pub history: CommandHistory,
+    pub matched_commands: u32,
+    pub status: u16,
+    pub abilities: u32,
+    pub weapon: u16,
+    pub move_direction: f32,
+    pub fall_direction: f32,
+    pub camera_action: u8,
+    pub events: Vec<Event>,
+    pub motion_event: i8,
+    pub move_heading: f32,
+    pub previous_stick: f32,
+    pub hold_heading: bool,
+    pub think: u8,
+    pub previous_think: u8,
+    pub action_facing: f32,
+    pub move_speed: f32,
+    pub aligned: bool,
+    run_mode: u8,
+    run_delay: i16,
+    previous_target: Option<usize>,
+    command_move: Option<CommandMove>,
+}
+
+impl Player {
+    pub fn new(data: &Resources, start: Start) -> Result<Self> {
+        let def = &data.definition;
+        let actor = Character::player(start, def);
+        let mut model = Model::new(&data.rigs[&def.model]);
+        model.set_direction(actor.rotation);
+        model.set_position(actor.position);
+        model.select(data.clip(0)?, actor.position, actor.rotation, 0);
+        Ok(Self {
+            actor,
+            model,
+            input: PlayerInput::default(),
+            history: CommandHistory::default(),
+            matched_commands: 0,
+            status: 0,
+            abilities: 0,
+            weapon: def.weapon,
+            fall_direction: 0.0,
+            move_direction: 0.0,
+            camera_action: 0,
+            events: Vec::new(),
+            motion_event: 0,
+            move_heading: 0.0,
+            previous_stick: 0.0,
+            hold_heading: false,
+            think: 0,
+            previous_think: 0,
+            action_facing: 0.0,
+            move_speed: 0.0,
+            aligned: false,
+            run_mode: 0,
+            run_delay: 0,
+            previous_target: None,
+            command_move: None,
+        })
+    }
+
+    fn change_motion(&mut self, data: &Resources, motion: i32, blend: i16) -> Result<()> {
+        let clip = data.clip(motion)?;
+        let c = &mut self.actor;
+        if c.action_flags & 4 != 0 && c.action_flags & 0x40 == 0 {
+            c.position.y += self
+                .model
+                .select_anchored(clip, c.position, self.model.rotation, 1);
+        } else {
+            self.model
+                .select(clip, c.position, self.model.rotation, blend);
+        }
+        c.motion = motion;
+        c.action_flags2 &= !0x20000004;
+        self.motion_event = 0;
+        Ok(())
+    }
+
+    fn motion_end(&mut self) -> bool {
+        let end = self.actor.action_flags2 & 4 != 0;
+        self.actor.action_flags2 &= !4;
+        end
+    }
+
+    fn think(&mut self, state: u8) {
+        self.previous_think = self.think;
+        self.think = state;
+    }
+
+    fn set_yaw(&mut self, yaw: f32) {
+        self.actor.rotation.y = yaw;
+        self.actor.action_flags2 |= 0x800;
+    }
+
+    fn turn(&mut self, step: f32) {
+        self.set_yaw(wrap(self.actor.rotation.y + step));
+    }
+
+    fn add_movement(&mut self, angle: f32, speed: f32) {
+        let (sin, cos) = sin_cos(angle);
+        self.actor.movement.x -= speed * sin;
+        self.actor.movement.z -= speed * cos;
+    }
+
+    fn read_input(&mut self, port: &Port, control: Control) {
+        let c = &mut self.actor;
+        self.input.update(
+            port,
+            control.pad,
+            Restrictions {
+                disabled: control.game_flags & (1 << control.port) != 0,
+                direct_camera: control.view.direct,
+                limit_actions: control.game_flags & 0x20 != 0,
+                disable_attack: self.status & 0x10 != 0,
+            },
+        );
+        if self.input.lock_on {
+            c.action_flags2 |= 0x1000000000;
+        } else {
+            c.action_flags2 &= !0x1000000000;
+        }
+        c.action_flags2 &= !0x800;
+        c.previous_stage_position = c.stage_position;
+        c.movement = Vec3::ZERO;
+        c.rotation = self.model.rotation;
+        if !self.hold_heading
+            || wrap(self.previous_stick - port.angle).abs() > FRAC_PI_4
+            || self.input.level == 0
+        {
+            self.hold_heading = false;
+            self.move_heading = control.view.heading();
+            self.previous_stick = port.angle;
+        }
+        self.move_direction = if port.angle == TAU {
+            c.rotation.y
+        } else {
+            wrap(self.move_heading - port.angle)
+        };
+    }
+
+    fn command_check(&mut self, data: &Resources, port: &Port, control: Control) {
+        let c = &mut self.actor;
+        if control.port < 2 {
+            self.matched_commands = self.history.recognize(
+                &data.tables,
+                &self.input,
+                port.angle,
+                self.move_heading,
+                c.rotation.y,
+                self.abilities & 0x80 != 0 && self.weapon == 2,
+            );
+        }
+        if c.action_flags & 4 != 0 || c.action_flags2 & 8 != 0 || self.input.buttons.held & L1 != 0
+        {
+            return;
+        }
+        let locked = self.input.buttons.held & R2 != 0;
+        let has = &data.definition.actions;
+        let mut matches = self.matched_commands;
+        while matches != 0 {
+            let bit = 1u32 << matches.trailing_zeros();
+            matches &= !bit;
+            let action = match bit {
+                1 | 2 if has[0x35] => 0x35,
+                4 if has[0x34] && !locked => 0x34,
+                0x10 if has[0x34] => 0x34,
+                0x80 => 0x3d,
+                0x100 if has[0x16] => 0x16,
+                0x200 if has[0x15] => 0x15,
+                _ => continue,
+            };
+            if !locked && !matches!(bit, 0x10 | 0x80) {
+                c.rotation.y = self.move_direction;
+            }
+            c.change_action(action);
+            break;
+        }
+    }
+}
+
+impl Player {
+    fn set_world_position(&mut self, data: &Resources) {
+        let c = &mut self.actor;
+        let [minimum, maximum] = self.model.world_bounds;
+        c.body_offset = Vec3::ZERO;
+        if c.action_flags & 0x80000000 == 0 {
+            if c.action_flags & 0x200000000 != 0 {
+                let (s, cos) = sin_cos(self.model.angles.y);
+                c.body_offset = Vec3::new(-50.0 * s, 0.0, -50.0 * cos);
+            } else if c.action_flags & 0x40 != 0 {
+                if maximum.y > c.position.y {
+                    let (s, cos) = sin_cos(self.fall_direction);
+                    c.body_offset.x = 30.0 * s;
+                    c.body_offset.z = 30.0 * cos;
+                }
+                c.body_offset.y = if 20.0 + maximum.y > c.position.y {
+                    maximum.y - c.position.y
+                } else {
+                    20.0 + maximum.y - c.position.y
+                };
+            } else if c.action_flags & 0x80 != 0 {
+                c.body_offset = self.model.bone_position(20) - c.position;
+                c.body_offset.y = maximum.y - c.position.y;
+            }
+        }
+        let height = minimum.y - (c.position.y + c.body_offset.y);
+        c.height = match c.action {
+            0x13..=0x18 => height.min(-90.0),
+            0x64 => height.min(-50.0),
+            0x66 => self.model.translation.y - c.position.y,
+            _ => height,
+        };
+        c.radius = if c.action_flags & 0x8081c020 != 0 {
+            (minimum.x - maximum.x)
+                .abs()
+                .max((minimum.z - maximum.z).abs())
+                * 0.5
+        } else {
+            data.definition.radius
+        };
+    }
+
+    pub fn tick(
+        &mut self,
+        data: &Resources,
+        stage: &Stage,
+        port: &Port,
+        control: Control,
+    ) -> Result<()> {
+        self.events.clear();
+        self.read_input(port, control);
+        if self.actor.action_flags & 0x200 == 0 {
+            self.command_check(data, port, control);
+        }
+        match self.actor.action {
+            0 => self.guard(data, control)?,
+            1 => self.neutral(data, control)?,
+            2 => self.lock_run(data, control)?,
+            3 => self.run(data)?,
+            action => return Err(format!("Unimplemented Kurenai player action {action:#x}")),
+        }
+        self.sequence(data)?;
+        let motion = self.actor.motion;
+        if self.model.tick(data.clip(motion)?, false) {
+            self.actor.action_flags2 |= 4;
+        }
+        self.actor.position = self.model.position;
+        if self.actor.action_flags & 4 == 0 {
+            let sole = data.definition.motions[motion as usize].unwrap().sole;
+            if sole != data.definition.model {
+                self.model.adjust_sole(&data.rigs[&sole]);
+            }
+        }
+        self.set_world_position(data);
+        if self.actor.action_flags2 & 0x800 != 0 {
+            self.model.set_direction(self.actor.rotation);
+        }
+        if self.actor.action_flags2 & 0x10000000 != 0 {
+            self.actor.action_flags |= 1;
+            self.actor.position += self.actor.movement;
+        } else {
+            self.actor.move_on_ground(stage);
+        }
+        self.model.set_position(self.actor.position);
+        if self.actor.action_flags2 & 0x100000000000 == 0 {
+            self.model.finish_pose(true);
+        }
+        self.actor.action_flags2 &= !0x100000000000;
+        Ok(())
+    }
+}

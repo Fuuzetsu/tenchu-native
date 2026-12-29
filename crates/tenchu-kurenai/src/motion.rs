@@ -111,6 +111,23 @@ impl Model {
         }
     }
 
+    pub fn adjust_sole(&mut self, reference: &Rig) -> f32 {
+        let mut work = bones::initialize(reference);
+        for (i, (bone, source)) in work.iter_mut().zip(&mut self.bones).enumerate() {
+            bone.local = source.local;
+            source.valid = false;
+            if i != 1 {
+                bone.local.w_axis = bone.start.extend(1.0);
+            }
+        }
+        bones::update(&mut work, self.matrix, self.scale, self.parts);
+        let height = work[2].world.w_axis.y.max(work[3].world.w_axis.y);
+        let original = self.bone_position(2).y.max(self.bone_position(3).y);
+        self.bones[0].local.w_axis.y += height - original;
+        self.update(0);
+        height
+    }
+
     pub fn set_position(&mut self, position: Vec3) {
         self.translation += position - self.position;
         self.position = position;

@@ -1,5 +1,28 @@
 # Source provenance
 
+## Kurenai grounded locomotion (2026-12-29)
+
+Uses the user-supplied tenchu-kurenai-decomp `7ad678e`. The original
+selection and action branches are in `src/character/{action_tables,
+player_initialize,player_main,input_checks,command,action_control,
+player_neutral,player_guard_pose,player_run,player_run_input,target_turn,
+movement,motion_control,sequence_events,world_position}.c`. See also
+`src/motion/{sole_height,sole_offset}.c` and `src/collision/object.c`.
+The direction table, capped initial turn, run-mode delay, independent
+lock-on and camera headings, idle timer and guard release are Japanese
+timing. Motion events apply movement, damping, part masks, guard bits
+and cloth flags, with other effects queued for consumers. The initial
+base rig is the first present detail entry. The original default pose
+fallback and special survival and enemy sole-offset exceptions remain
+to be integrated when those actors and modes load.
+
+The isolated player task covers standing, guard, walking, running and
+lock-on movement. The caller supplies camera and target state. The fixtures
+use the original pad reader, episode 0 floor and two hero definitions.
+They exclude other actors, interactive stage objects, items, attachment,
+damage and the higher-priority stealth and offset checks. No unsupported
+action is advanced by substituting a grounded animation.
+
 ## Kurenai gameplay motion (2026-12-29)
 
 Reference is the supplied tenchu-kurenai-decomp `7ad678e`, specifically

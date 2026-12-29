@@ -402,3 +402,7 @@ mod tests {
         assert_eq!(pads.ports[0].digital.buffered, 0);
     }
 }
+
+#[cfg(test)]
+#[path = "kurenai/player_tests.rs"]
+mod player_tests;

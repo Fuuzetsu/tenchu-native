@@ -593,9 +593,14 @@ impl Graphics {
         self.frame.clear();
         if draw_scene {
             self.frame.rect([0., 0., 512., 224.], [r, g, b, 1.]);
-            stage
-                .overlay
-                .background(&mut self.frame, world, index, camera, aspect);
+            stage.overlay.background(
+                &mut self.frame,
+                world,
+                index,
+                camera,
+                aspect,
+                |image, layers| stage.materials.clouds(&mut self.gpu, image, layers),
+            );
         }
         let background = self.frame.batches.len();
         if draw_scene {
@@ -1415,6 +1420,15 @@ mod tests {
         assert!(difference(&sky(&world, Some(replacement(-1, 32)))) > 500);
         assert!(difference(&sky(&world, Some(replacement(0, 17)))) > 5000);
         assert!(sky(&world, None) == moon);
+        if let Some(dir) = std::env::var_os("TENCHU_MODEL_REVIEW") {
+            crate::capture::read_image(
+                &graphics.gpu.device,
+                &graphics.gpu.queue,
+                &target,
+                &std::path::Path::new(&dir).join("kurenai-dome.png"),
+            )
+            .unwrap();
+        }
         assert_eq!(world.mission.random, seed);
     }
 }

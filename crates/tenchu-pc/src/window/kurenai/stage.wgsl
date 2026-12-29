@@ -83,6 +83,30 @@ fn screen_vertex(in: Vertex, z: f32) -> Output {
     return Output(vec4(in.position.xy, 1., 1.), in.uv, in.color, 0., 0.);
 }
 
+// SkyDomePause uses PSMCT32 and TEST GEQUAL 1 for each pass. Page
+// alpha is expanded to 0..255 on upload. Undo that for GS arithmetic.
+fn cloud_sample(uv: vec2f) -> vec4i {
+    let texel = textureSampleLevel(image, image_sampler, uv, 0.);
+    return vec4i(round(texel * vec4f(255.,255.,255.,128.)));
+}
+
+@fragment fn compose_clouds(in: Output) -> @location(0) vec4f {
+    var color = cloud_sample(in.uv);
+    if color.a == 0 {
+        color = vec4i(0,0,0,1);
+    }
+    // The second UV transform is constant across the accumulation plane.
+    if in.color.x != 0. {
+        let source = cloud_sample(in.clip.xy / 256. * in.color.xy + in.color.zw);
+        if source.a != 0 {
+            // ALPHA=4 computes ((Cs-Cd)*As >> 7) + Cs, then writes As.
+            let delta = ((source.rgb - color.rgb) * source.a) >> vec3u(7);
+            color = vec4i(delta + source.rgb, source.a);
+        }
+    }
+    return vec4f(vec4i(color.rgb, color.a * 2)) / 255.;
+}
+
 // _make_bgtexanim selects TEX1 nearest on a repeating power-of-two atlas.
 fn material_pixel(uv: vec2f) -> vec4f {
     let size = vec2i(textureDimensions(image));

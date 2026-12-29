@@ -13,6 +13,9 @@ use tenchu_kurenai::scenery::Animations;
 #[path = "blade.rs"]
 mod blade;
 use blade::Blade;
+#[path = "clouds.rs"]
+mod clouds;
+use clouds::Clouds;
 
 struct Surface {
     source: Page,
@@ -23,6 +26,7 @@ struct Surface {
 
 pub(super) struct Materials {
     blade: Option<Blade>,
+    clouds: Option<Clouds>,
     surfaces: Vec<Option<Surface>>,
     mesh: Mesh,
     pending: Vec<(usize, Range<usize>)>,
@@ -51,6 +55,7 @@ impl Materials {
             .collect();
         Self {
             blade: None,
+            clouds: None,
             surfaces,
             mesh: Mesh::default(),
             pending: Vec::new(),
@@ -69,6 +74,17 @@ impl Materials {
         blade.index
     }
 
+    pub fn clouds(
+        &mut self,
+        gpu: &mut Gpu,
+        image: usize,
+        layers: tenchu_kurenai::scenery::SkyLayers,
+    ) -> usize {
+        let clouds = self.clouds.get_or_insert_with(|| Clouds::new(gpu));
+        clouds.prepare(gpu, image, layers);
+        clouds.index
+    }
+
     pub fn prepare(
         &mut self,
         gpu: &Gpu,
@@ -79,6 +95,9 @@ impl Materials {
     ) {
         if let Some(blade) = &mut self.blade {
             blade.pending = false;
+        }
+        if let Some(clouds) = &mut self.clouds {
+            clouds.pending = false;
         }
         self.pending.clear();
         self.mesh.clear();
@@ -127,6 +146,9 @@ impl Materials {
     }
 
     pub fn encode(&self, gpu: &Gpu, encoder: &mut wgpu::CommandEncoder) {
+        if let Some(clouds) = self.clouds.as_ref().filter(|clouds| clouds.pending) {
+            clouds.encode(gpu, encoder);
+        }
         if let Some(blade) = self.blade.as_ref().filter(|blade| blade.pending) {
             blade.encode(gpu, encoder);
         }

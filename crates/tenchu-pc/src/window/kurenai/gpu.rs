@@ -51,6 +51,7 @@ pub(super) enum Mode {
     TextureAdd,
     WeaponCopy,
     WeaponBrighten,
+    Clouds,
     Ripples,
     Shadow,
     Present,
@@ -82,6 +83,7 @@ impl Mode {
             | Self::WaterComposite
             | Self::TextureCopy
             | Self::WeaponCopy
+            | Self::Clouds
             | Self::Flat
             | Self::Mask
             | Self::Present
@@ -498,6 +500,7 @@ impl Gpu {
             Mode::TextureAdd,
             Mode::WeaponCopy,
             Mode::WeaponBrighten,
+            Mode::Clouds,
             Mode::Ripples,
             Mode::Shadow,
             Mode::Present,
@@ -530,7 +533,11 @@ impl Gpu {
             let volume = matches!(mode, Mode::VolumeAdd | Mode::VolumeSubtract);
             let texture = matches!(
                 mode,
-                Mode::TextureCopy | Mode::TextureAdd | Mode::WeaponCopy | Mode::WeaponBrighten
+                Mode::TextureCopy
+                    | Mode::TextureAdd
+                    | Mode::WeaponCopy
+                    | Mode::WeaponBrighten
+                    | Mode::Clouds
             );
             let depth = !texture && !matches!(mode, Mode::Reduce | Mode::Ripples | Mode::Capture);
             // Reduced captures, atlas updates, frame history and final
@@ -572,6 +579,7 @@ impl Gpu {
                 Mode::TextureCopy => "material_copy",
                 Mode::TextureAdd => "material_add",
                 Mode::WeaponCopy => "main",
+                Mode::Clouds => "compose_clouds",
                 Mode::WaterMask => "water_mask",
                 Mode::CamouflageMask => "camouflage_mask",
                 Mode::Camouflage if covered => "camouflage_ms",

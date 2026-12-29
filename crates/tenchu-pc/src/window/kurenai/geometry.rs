@@ -513,23 +513,32 @@ impl Mesh {
         self.screen_batch(page.image, mode, start, q.clamp);
     }
 
-    pub fn sky(&mut self, page: Page, batch: &scenery::Batch, alpha: u8, layer: [f32; 4]) {
+    pub fn cloud_plane(&mut self, image: usize, layers: tenchu_kurenai::scenery::SkyLayers) {
+        let [su, sv, u, v] = layers.base;
         let first = self.vertices.len() as u32;
         let start = self.indices.len() as u32;
-        let [su, sv, u, v] = layer;
+        self.vertices
+            .extend([[0., 0.], [2., 0.], [0., 2.]].map(|[x, y]| Vertex {
+                position: [2. * x - 1., 1. - 2. * y, 1., 1.],
+                uv: [x * su + u, y * sv + v],
+                color: layers.overlay.unwrap_or_default(),
+                cutoff: 0.,
+            }));
+        self.indices.extend(first..first + 3);
+        self.screen_batch(image, Mode::Clouds, start, false);
+    }
+
+    pub fn sky(&mut self, image: usize, batch: &scenery::Batch, alpha: u8) {
+        let first = self.vertices.len() as u32;
+        let start = self.indices.len() as u32;
         self.vertices.extend(batch.vertices.iter().map(|p| Vertex {
             position: Vec3::from(p.position).extend(1.).into(),
-            uv: [p.uv[0] * su + u, p.uv[1] * sv + v],
+            uv: p.uv,
             color: p.color,
             cutoff: 0.5 / 255.,
         }));
         self.indices.extend(batch.indices.iter().map(|i| i + first));
-        self.screen_batch(
-            page.image,
-            Mode::screen(Some(u64::from(alpha))),
-            start,
-            false,
-        );
+        self.screen_batch(image, Mode::screen(Some(u64::from(alpha))), start, false);
     }
 
     pub fn panorama(

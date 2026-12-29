@@ -55,6 +55,23 @@ cue to check their voice lifetimes. Another checks the display samples
 on either side of a positional pitch draw. These are isolated state
 checks. They do not establish retail device or ordinary-play parity.
 
+## Kurenai sky accumulation (2026-12-30)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/stage/sky_{parameters,patterns,
+control,texture,render}.c, src/graphics/{framebuffer_write,
+accumulation_texture,quads,registers}.c and src/dma/packets.c.
+SkyDomePause builds a 256 by 256 texture from GTEX slot 0 (page 17).
+Clear alpha 1 survives transparent texels. Scrolling stages use ST
+coordinates and the static sprite uses UV endpoints 0 and 0xff0.
+Episodes 3, 4, 22, 33 and 34 add the half-height shifted layer with
+ALPHA=4. Do the signed difference and incoming alpha write on that
+texture, then apply the vertex tint and dome blend once. Both camera
+views can reuse a finished page with matching scroll and artwork.
+The 33 Japanese dome selections checked from the user's disc need
+neither mirrored second-layer coordinates nor the line or star passes.
+GPU fixtures check signed arithmetic, transparent holes, wrap and cache
+reuse. Hardware subtexel rounding remains unverified.
+
 ## Kurenai optional scene anti-aliasing (2026-12-30)
 
 The shared F1 sample setting, Modern High and Ultra presets and F8 are
@@ -2224,9 +2241,9 @@ Tenchu Native b483a3ee. Use 60 Hz game ticks. See tenchu-kurenai-decomp
 the count reset. On the PC the callback samples elapsed host scanline
 periods within each tick. Actual EE counts need a source trace.
 Use the HUD, sky projection, display and scene texture references below
-for the overlay passes. This version draws scrolling sky layers directly.
-Their GS offscreen accumulation step and exact framebuffer alpha are
-pending. Quick launch reads the campaign profile and uses its controls
+for the overlay passes. See the later sky accumulation and presentation
+alpha changes above.
+Quick launch reads the campaign profile and uses its controls
 without writing new progress back to the profile.
 
 ## Kurenai cockpit and carried items (2026-12-29)

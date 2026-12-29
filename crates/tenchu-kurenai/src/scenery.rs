@@ -6,7 +6,7 @@ mod animation;
 pub use animation::{Animation, Animations, WaterRow, frame_water};
 mod moon;
 mod sky;
-pub use sky::{SkyState, project_sky};
+pub use sky::{SkyLayers, SkyState, project_sky};
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Flicker {

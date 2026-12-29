@@ -125,6 +125,7 @@ impl Overlay {
         index: usize,
         free: Option<View>,
         aspect: super::Aspect,
+        clouds: impl FnOnce(usize, tenchu_kurenai::scenery::SkyLayers) -> usize,
     ) {
         let partner = world.partner.as_deref().filter(|_| index == 1);
         let player = partner.map_or(&world.player, |p| &p.player);
@@ -134,8 +135,9 @@ impl Overlay {
             && let Some(&page) = self.slots.get(&0)
         {
             let batch = project_sky(sky, view, center, roll);
-            for layer in world.display.sky.layers(sky).into_iter().flatten() {
-                mesh.sky(page.scene, &batch, sky.alpha, layer);
+            if !batch.indices.is_empty() {
+                let image = clouds(page.scene.image, world.display.sky.layers(sky));
+                mesh.sky(image, &batch, sky.alpha);
             }
         }
         let part = world

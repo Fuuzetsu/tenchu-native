@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai combines scrolling clouds on the original 256×256 sky
+  texture before tinting the dome in each view.
+
 - Kurenai whistle calls play the appropriate sound and alert guards
   when the motion or reusable item triggers the call.
 

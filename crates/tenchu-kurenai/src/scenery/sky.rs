@@ -6,6 +6,13 @@ use crate::{
 use glam::{Mat4, Vec2, Vec3};
 use tenchu_assets::kurenai::scenery::{Batch, Sky, Vertex};
 
+/// Scale and offset of the GTEX page for the two accumulation draws.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SkyLayers {
+    pub base: [f32; 4],
+    pub overlay: Option<[f32; 4]>,
+}
+
 #[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub struct SkyState {
     pub scroll: [f32; 2],
@@ -32,14 +39,17 @@ impl SkyState {
 
     /// UV scale and offset of GTEX slot 0 in the accumulation buffer.
     /// A second layer uses ALPHA_1 = 4 over the first.
-    pub fn layers(&self, sky: &Sky) -> [Option<[f32; 4]>; 2] {
+    pub fn layers(&self, sky: &Sky) -> SkyLayers {
         let [u, v] = self.scroll;
         let base = if sky.speed[0] > 0. {
             [1., 1., u, 0.]
         } else {
             [255. / 256., 255. / 256., 0., 0.]
         };
-        [Some(base), (sky.speed[1] > 0.).then_some([1., 1., v, 0.5])]
+        SkyLayers {
+            base,
+            overlay: (sky.speed[1] > 0.).then_some([1., 1., v, 0.5]),
+        }
     }
 }
 

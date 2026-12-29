@@ -326,6 +326,14 @@ fn kurenai_disc_scenery_sky() {
             ..Default::default()
         };
         if let Some(sky) = environment.sky {
+            let textures = assets.scene_textures(episode).unwrap();
+            let clouds = textures.iter().find(|t| t.slot == 0).unwrap();
+            assert_eq!((clouds.page, clouds.image.size), (17, [256; 2]));
+            assert_eq!(
+                SkyState::default().layers(&sky).overlay.is_some(),
+                matches!(episode, 3 | 4 | 22 | 33 | 34),
+                "sky layers for episode {episode}"
+            );
             match sky.mesh.indices.len() / 3 {
                 728 => counts[0] += 1,
                 340 => counts[1] += 1,
@@ -352,7 +360,7 @@ fn kurenai_disc_scenery_sky() {
             if episode == 3 {
                 let mut state = SkyState::default();
                 state.tick(&sky);
-                assert_eq!(state.layers(&sky)[1], Some([1., 1., 0.0005, 0.5]));
+                assert_eq!(state.layers(&sky).overlay, Some([1., 1., 0.0005, 0.5]));
                 assert_eq!(sky.alpha, 0x48);
             }
             if episode == 5 {

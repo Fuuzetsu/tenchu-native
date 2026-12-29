@@ -145,6 +145,10 @@ impl World {
             }
         }
         swap(&mut state.roster.layout, &mut self.roster.layout);
+        swap(
+            &mut state.roster.challenge_life,
+            &mut self.roster.challenge_life,
+        );
         swap(&mut state.streaming.plan, &mut self.streaming.plan);
         swap(&mut state.streaming.layout, &mut self.streaming.layout);
         if let (Some(s), Some(w)) = (&mut state.story, &mut self.story) {

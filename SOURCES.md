@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai practice seeds (2026-12-30)
+
+The optional mode reuses Tenchu Native's seeded documents, independent
+random streams, tour shuffle, F7 editor and RFD practice pattern. Its
+restrictions are native port choices. Checked the Japanese SLPS-25384
+character, placement, route, item map and menu tables through the existing
+asset readers. Compared tenchu-kurenai-decomp 8ba3a03
+src/character/{enemy_initialize,enemy_patrol_setup,item_use_dispatch}.c,
+src/game/{costume,battle_control,episode_events}.c,
+src/menu/item_select_carry.c and src/item/{create_map,map_remap}.c.
+The normal mission task code consumes the selected profiles, loadout and
+pickup records. No disc assets are included.
+
 ## Kurenai sequence masks and controller vibration (2026-12-30)
 
 Used `src/character/{sequence_events,enemy_option_task,effect_lifetime,

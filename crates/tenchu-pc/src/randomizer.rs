@@ -4,6 +4,7 @@ mod darkness;
 mod generate;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod imports;
+pub(crate) mod kurenai;
 mod menu;
 mod random;
 mod sources;
@@ -28,6 +29,7 @@ use crate::visuals::appearance::library::Library;
 pub enum Source {
     Gaisen,
     Tenchu2,
+    Kurenai,
     #[cfg(not(target_arch = "wasm32"))]
     Darkness,
 }
@@ -38,6 +40,10 @@ impl Source {
         return self == Self::Darkness;
         #[cfg(target_arch = "wasm32")]
         false
+    }
+
+    fn native_patrols(self) -> bool {
+        self.darkness() || self == Self::Kurenai
     }
 
     fn available(self, stage: usize, hero: i16) -> bool {
@@ -57,15 +63,22 @@ impl Source {
         }
         #[cfg(target_arch = "wasm32")]
         let _ = (hero, code);
-        true
+        self != Self::Kurenai || kurenai::allows(hero, code)
     }
 
     fn limits(self) -> (u16, u16) {
-        if self.darkness() { (6, 25) } else { (20, 99) }
+        if self == Self::Kurenai {
+            (5, 25)
+        } else if self.darkness() {
+            (6, 25)
+        } else {
+            (20, 99)
+        }
     }
 
     pub fn format(self) -> &'static str {
         match self {
+            Self::Kurenai => "tenchu-kurenai-jp-randomizer",
             Self::Gaisen => "tenchu-randomizer",
             Self::Tenchu2 => "tenchu2-jp-randomizer",
             #[cfg(not(target_arch = "wasm32"))]
@@ -75,6 +88,7 @@ impl Source {
 
     pub fn heroes(self) -> &'static [&'static str] {
         match self {
+            Self::Kurenai => &["Ayame", "Rin"],
             Self::Gaisen => &["Rikimaru", "Ayame"],
             #[cfg(not(target_arch = "wasm32"))]
             Self::Darkness => &["Rikimaru", "Ayame", "Tesshu"],
@@ -84,6 +98,7 @@ impl Source {
 
     pub fn hero_model(self, hero: i16) -> String {
         match self {
+            Self::Kurenai => format!("kurenai:hero:{hero}"),
             Self::Gaisen => format!("disc:{hero}"),
             #[cfg(not(target_arch = "wasm32"))]
             Self::Darkness => format!("rfd:hero:{hero}"),
@@ -96,6 +111,7 @@ impl Source {
 
     pub fn item_names(self) -> &'static [&'static str] {
         match self {
+            Self::Kurenai => &kurenai::ITEMS,
             Self::Gaisen => &crate::ui::ITEMS,
             #[cfg(not(target_arch = "wasm32"))]
             Self::Darkness => &darkness::ITEMS,
@@ -109,7 +125,7 @@ impl Source {
             .copied()
             .enumerate()
             .filter(move |&(id, name)| {
-                (!self.darkness() || !name.is_empty()) && (self != Self::Tenchu2 || id != 3)
+                (!self.native_patrols() || !name.is_empty()) && (self != Self::Tenchu2 || id != 3)
             })
     }
 
@@ -117,6 +133,9 @@ impl Source {
         #[cfg(not(target_arch = "wasm32"))]
         if self.darkness() {
             return tenchu_rfd::challenge::ground_item(item);
+        }
+        if self == Self::Kurenai {
+            return tenchu_kurenai::world::challenge::ground_item(item);
         }
         item != 0 && item != 19 && self.items().any(|(id, _)| id == item)
     }

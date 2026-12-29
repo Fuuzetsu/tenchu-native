@@ -202,13 +202,14 @@ impl Rules {
     pub(super) fn heroes(&self, source: Source, mission: usize) -> impl Iterator<Item = i16> + '_ {
         (0..source.heroes().len() as i16).filter(move |&hero| {
             source.available(mission, hero)
+                && (source != Source::Kurenai || self.costumes(hero).next().is_some())
                 && !self.player_pool.blocked.contains(&source.hero_model(hero))
         })
     }
 
     pub(super) fn allows_stage(&self, source: Source, stage: usize) -> bool {
         !self.blocked_stages.contains(&stage)
-            && (!source.darkness()
+            && (!source.native_patrols()
                 || self
                     .heroes(source, stage)
                     .any(|hero| self.player != Player::Chosen || hero == self.character))
@@ -221,6 +222,9 @@ impl Document {
             format: source.format().into(),
             ..Default::default()
         };
+        if source == Source::Kurenai {
+            document.rules.kurenai_defaults();
+        }
         if source == Source::Tenchu2 {
             document.rules.language = Language::Japanese;
         }
@@ -239,6 +243,7 @@ impl Document {
     pub fn source(&self) -> Result<Source> {
         match self.format.as_str() {
             "tenchu-randomizer" => Ok(Source::Gaisen),
+            "tenchu-kurenai-jp-randomizer" => Ok(Source::Kurenai),
             "tenchu2-jp-randomizer" => Ok(Source::Tenchu2),
             #[cfg(not(target_arch = "wasm32"))]
             "tenchu-rfd-randomizer" => Ok(Source::Darkness),
@@ -282,7 +287,9 @@ impl Document {
     }
 
     pub fn random(&self, round: u32, domain: &str, entry: u32) -> Random {
-        if self.source().is_ok_and(Source::darkness) {
+        if self.format == Source::Kurenai.format() {
+            Random::new(&self.seed, round, &format!("kurenai-{domain}"), entry)
+        } else if self.source().is_ok_and(Source::darkness) {
             Random::new(&self.seed, round, &format!("rfd-{domain}"), entry)
         } else if self.format == Source::Tenchu2.format() {
             Random::new(&self.seed, round, &format!("t2-{domain}"), entry)
@@ -296,6 +303,19 @@ impl Document {
         let source = self.source()?;
         if source != catalog.source {
             return Err("This seed is for the other game. Open its randomizer to use it.".into());
+        }
+        if source == Source::Kurenai {
+            self.validate_kurenai()?;
+        } else if [
+            &self.sources.stages,
+            &self.sources.enemies,
+            &self.sources.items,
+        ]
+        .into_iter()
+        .flatten()
+        .any(|s| s.contains(&super::Origin::Kurenai))
+        {
+            return Err("Kurenai imports are unavailable.".into());
         }
         let r = &self.rules;
         for &game in self.sources.stages.iter().flatten() {
@@ -418,7 +438,7 @@ impl Document {
             return Err("Allow the grappling hook or turn off Guaranteed grapple".into());
         }
         for hero in 0..source.heroes().len() as i16 {
-            if source.darkness()
+            if source.native_patrols()
                 && !catalog.stages.iter().any(|&(stage, _)| {
                     (r.stages != Stages::Chosen || stage == r.mission)
                         && self.sources.stage(source, stage)
@@ -445,7 +465,7 @@ impl Document {
             if r.pickups && !allowed.iter().any(|&id| source.consumable(id)) {
                 return Err("Allow at least one consumable for randomized pickups".into());
             }
-            if !source.darkness() {
+            if !source.native_patrols() {
                 break;
             }
         }

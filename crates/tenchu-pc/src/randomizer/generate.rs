@@ -115,7 +115,7 @@ impl Run {
             let count =
                 usize::from(rules.item_types.sample(&mut random("item-types"))).min(choices.len());
             for &item in choices.iter().take(count) {
-                inventory[item] = if item == 19 {
+                inventory[item] = if item == 19 && source != Source::Kurenai {
                     1
                 } else if item == 0 || rules.infinite_items {
                     255
@@ -128,9 +128,9 @@ impl Run {
                 };
             }
         } else {
-            if source.darkness() {
+            if source.native_patrols() {
                 // Direct practice starts with a hook. The bonus stage adds a fixed set.
-                if mission == 17 {
+                if source.darkness() && mission == 17 {
                     for (id, n) in [(3, 1), (5, 3), (12, 1), (8, 3)] {
                         inventory[id] = n;
                     }

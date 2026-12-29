@@ -98,6 +98,8 @@ enum Task {
 pub struct Roster {
     #[serde(skip)]
     pub layout: Layout,
+    #[serde(skip)]
+    pub(crate) challenge_life: Vec<Option<f32>>,
     slots: Vec<Option<Task>>,
     order: Vec<usize>,
     pub kill_requested: bool,
@@ -148,6 +150,7 @@ impl Roster {
         }
         Ok(Self {
             layout,
+            challenge_life: Vec::new(),
             slots: Vec::new(),
             order: Vec::new(),
             kill_requested: false,
@@ -388,11 +391,16 @@ impl Roster {
         let task = &mut self.slots[slot];
         if let Some(Task::Created { placement, delay }) = *task {
             let row = &self.layout.placements[placement];
-            let Some(pending) = Pending::prepare(slot, placement, delay, row, data, m)? else {
+            let Some(mut pending) = Pending::prepare(slot, placement, delay, row, data, m)? else {
                 *task = None;
                 m.enemies.alive -= 1;
                 return Ok(());
             };
+            if let Some(&Some(life)) = self.challenge_life.get(placement) {
+                pending.actor.life = life;
+                pending.actor.previous_life = life;
+                pending.actor.maximum_life = life;
+            }
             *task = Some(Task::Loading(Box::new(pending)));
         }
         *task = match task.take() {

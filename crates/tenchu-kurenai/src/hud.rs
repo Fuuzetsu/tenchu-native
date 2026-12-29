@@ -87,6 +87,10 @@ impl Hud {
         }
     }
 
+    pub(crate) fn reset_life(&mut self, maximum: f32) {
+        self.life = life::PlayerLife::new(maximum);
+    }
+
     pub fn reset_enemies(&mut self) {
         self.enemies = Default::default();
     }

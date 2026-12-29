@@ -1,4 +1,5 @@
 //! Game tasks from player activation onwards, with stage and character data resident.
+pub mod challenge;
 mod checkpoint;
 mod display;
 mod edit;

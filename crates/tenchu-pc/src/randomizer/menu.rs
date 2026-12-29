@@ -135,7 +135,10 @@ impl Editor {
                 if catalog.is_some_and(|c|c.source.darkness()) {
                     ui.weak("Each RFD mission starts from a fresh copy of the game. Open F7 to retry, advance or resume your previous session.");
                 }
-                if active.is_some() && catalog.is_some_and(|c| !c.source.darkness()) {
+                if catalog.is_some_and(|c| c.source == Source::Kurenai) {
+                    ui.weak("Each roll opens a temporary solo All Missions game. End randomizer restores your previous game.");
+                }
+                if active.is_some() && catalog.is_some_and(|c| !c.source.native_patrols()) {
                     ui.weak("Host a room in F1 → General → Network multiplayer to play this roll together.");
                 }
                 if catalog.is_some_and(|c| c.source == Source::Tenchu2) {
@@ -291,7 +294,7 @@ impl Editor {
         ui.separator();
         ui.horizontal_wrapped(|ui| {
             ui.label("Quick setups:");
-            let patrol = if catalog.source.darkness() {
+            let patrol = if catalog.source.native_patrols() {
                 "Uniform patrols"
             } else {
                 "Boss patrols"
@@ -301,7 +304,7 @@ impl Editor {
                     let mut rules = Document::for_source(catalog.source).rules;
                     match name {
                         "Wild" => {
-                            if !catalog.source.darkness() {
+                            if !catalog.source.native_patrols() {
                                 rules.player = Player::Models;
                                 rules.enemy_pool = Pool::all();
                                 rules.replace_civilians = true;
@@ -315,7 +318,8 @@ impl Editor {
                             rules.stages = Stages::Random;
                             rules.enemies = Enemies::Uniform;
                             rules.enemy_health = Range::new(125, 175);
-                            rules.item_types = Range::new(6, 6);
+                            let count = catalog.source.limits().0.min(6);
+                            rules.item_types = Range::new(count, count);
                         }
                         "Boss patrols" => {
                             rules.player = Player::Models;
@@ -339,7 +343,7 @@ impl Editor {
         });
         let r = &mut self.setup.document.rules;
         ui.separator();
-        if !catalog.source.darkness() {
+        if !catalog.source.native_patrols() {
             choice(
                 ui,
                 if catalog.source == Source::Tenchu2 {
@@ -380,17 +384,19 @@ impl Editor {
             &mut r.layout,
             &[(0, "Random"), (1, "1"), (2, "2"), (3, "3")],
         );
-        range(ui, "Enemy sight distance (%)", &mut r.sight, 0, 400);
-        ui.checkbox(
-            &mut r.keep_active,
-            "Keep enemies loaded and thinking across the map",
-        );
+        if catalog.source != Source::Kurenai {
+            range(ui, "Enemy sight distance (%)", &mut r.sight, 0, 400);
+            ui.checkbox(
+                &mut r.keep_active,
+                "Keep enemies loaded and thinking across the map",
+            );
+        }
         ui.weak("Graphics remain yours. F1 visual presets and retro mode still work.");
     }
 
     fn player(&mut self, ui: &mut Ui, catalog: &Catalog) {
         let r = &mut self.setup.document.rules;
-        if catalog.source.darkness() {
+        if catalog.source.native_patrols() {
             choice(
                 ui,
                 "Player selection",
@@ -400,7 +406,13 @@ impl Editor {
                     (Player::Protagonists, "Random eligible protagonist"),
                 ],
             );
-            ui.weak("Rikimaru, Ayame and Tesshu use their own missions and moves. A tour skips stages unavailable to the selected heroes.");
+            if catalog.source == Source::Kurenai {
+                ui.weak(
+                    "Ayame and Rin use their own moves. Both can play all 18 episode variants.",
+                );
+            } else {
+                ui.weak("Rikimaru, Ayame and Tesshu use their own missions and moves. A tour skips stages unavailable to the selected heroes.");
+            }
         } else {
             choice(
                 ui,
@@ -429,7 +441,7 @@ impl Editor {
             .collect();
         choice(
             ui,
-            if catalog.source.darkness() {
+            if catalog.source.native_patrols() {
                 "Chosen protagonist"
             } else if catalog.source == Source::Tenchu2 {
                 "Chosen / fallback protagonist"
@@ -452,7 +464,7 @@ impl Editor {
         if let Some(health) = &mut r.health {
             range(ui, "Player HP", health, 1, 999);
         }
-        if catalog.source.darkness() {
+        if catalog.source.native_patrols() {
             ui.separator();
             ui.label("Allowed protagonists");
             for actor in catalog.actors.iter().filter(|a| a.player) {
@@ -462,6 +474,18 @@ impl Editor {
                     actor.id.clone(),
                     &actor.name,
                 );
+            }
+            if catalog.source == Source::Kurenai {
+                ui.separator();
+                ui.label("Allowed costumes");
+                for (id, name) in kurenai::OUTFITS.into_iter().enumerate() {
+                    allowed(
+                        ui,
+                        &mut r.player_pool.blocked,
+                        kurenai::costume(id as u8),
+                        name,
+                    );
+                }
             }
             return;
         }
@@ -492,7 +516,7 @@ impl Editor {
             ],
         );
         let sources = &mut self.setup.document.sources;
-        if r.enemies != Enemies::Original {
+        if r.enemies != Enemies::Original && catalog.source != Source::Kurenai {
             games(
                 ui,
                 "Enemy games",
@@ -506,14 +530,18 @@ impl Editor {
                         .count()
                 },
             );
-            if !catalog.source.darkness() {
+            if !catalog.source.native_patrols() {
                 ui.weak("T3 supplies compatible humanoid guards. AI and weapons use the host’s guard types.");
             }
         }
         range(ui, "Enemy HP (%)", &mut r.enemy_health, 1, 400);
         ui.checkbox(&mut r.random_facing, "Randomize starting facing");
-        if catalog.source.darkness() {
-            ui.weak("Connected T1/T2 humanoid bodies use RFD guard AI, weapons and attacks. Native replacements use profiles present in this layout and difficulty. Only ordinary patrols change: bosses, events, civilians, animals, routes and loot keep their roles. Connect discs in F6 to add bodies.");
+        if catalog.source.native_patrols() {
+            if catalog.source == Source::Kurenai {
+                ui.weak("Only ordinary patrols change. Replacements come from this layout and difficulty. Empty local pools keep the original guards. Bosses, scripted roles, civilians, animals and guards with loot stay intact.");
+            } else {
+                ui.weak("Connected T1/T2 humanoid bodies use RFD guard AI, weapons and attacks. Native replacements use profiles present in this layout and difficulty. Only ordinary patrols change: bosses, events, civilians, animals, routes and loot keep their roles. Connect discs in F6 to add bodies.");
+            }
             ui.separator();
             pool(
                 ui,
@@ -556,7 +584,7 @@ impl Editor {
             ],
         );
         let sources = &mut self.setup.document.sources;
-        if !catalog.source.darkness() {
+        if !catalog.source.native_patrols() {
             if games(
                 ui,
                 "Stage games",
@@ -577,7 +605,7 @@ impl Editor {
                 r.mission = *id;
             }
             ui.weak("Connect more discs in F6. Imported T2 and T3 maps are sandboxes. Use Next roll in F7 to move on.");
-        } else {
+        } else if catalog.source.darkness() {
             ui.weak("RFD runs use RFD maps. Choose connected T1/T2 bodies in Enemy games; they retain RFD guard behavior.");
         }
         let stages = || {
@@ -593,7 +621,9 @@ impl Editor {
                     ui.selectable_value(&mut r.mission, *id, stage_name(catalog, *id));
                 }
             });
-        if catalog.source.darkness() {
+        if catalog.source == Source::Kurenai {
+            ui.weak("A tour visits every allowed episode variant once before reshuffling. Each roll starts a new mission.");
+        } else if catalog.source.darkness() {
             ui.weak("A tour visits each eligible stage once before reshuffling. Training, the prologue and the bonus mission use Rikimaru and layout 1. Use F7 for the next roll.");
         } else {
             ui.weak("A tour visits every allowed mission once before shuffling again. Completing a mission offers the next roll, including campaign finales.");
@@ -607,7 +637,7 @@ impl Editor {
             if ui.small_button("None").clicked() {
                 r.blocked_stages.extend(stages().map(|s| s.0));
             }
-            if ui.small_button("Skip training").clicked() {
+            if catalog.source != Source::Kurenai && ui.small_button("Skip training").clicked() {
                 r.blocked_stages = stages()
                     .filter_map(|(id, _)| {
                         let training = if catalog.source.darkness() {
@@ -634,37 +664,43 @@ impl Editor {
     fn items(&mut self, ui: &mut Ui, catalog: &Catalog) {
         let r = &mut self.setup.document.rules;
         let sources = &mut self.setup.document.sources;
-        games(
-            ui,
-            "Item games",
-            &mut sources.items,
-            |g| g == catalog.source.game(),
-            |g| {
-                catalog
-                    .source
-                    .items()
-                    .filter(|(id, _)| catalog.source.item_from(*id, g))
-                    .count()
-            },
-        );
-        ui.weak("Includes items with a matching action in this game. Shared items appear once and use the host’s controls, visuals and effects.");
+        if catalog.source != Source::Kurenai {
+            games(
+                ui,
+                "Item games",
+                &mut sources.items,
+                |g| g == catalog.source.game(),
+                |g| {
+                    catalog
+                        .source
+                        .items()
+                        .filter(|(id, _)| catalog.source.item_from(*id, g))
+                        .count()
+                },
+            );
+            ui.weak("Includes items with a matching action in this game. Shared items appear once and use the host’s controls, visuals and effects.");
+        }
         ui.checkbox(&mut r.equipment, "Randomize starting loadout");
         let (types, quantity) = catalog.source.limits();
         range(ui, "Different item types", &mut r.item_types, 0, types);
         ui.weak("The guaranteed grapple is extra; it does not count toward this range.");
         range(ui, "Quantity per item", &mut r.item_count, 1, quantity);
-        ui.checkbox(
-            &mut r.infinite_items,
-            "Unlimited quantities for selected consumables",
-        );
-        if !catalog.source.darkness() {
+        if catalog.source != Source::Kurenai {
+            ui.checkbox(
+                &mut r.infinite_items,
+                "Unlimited quantities for selected consumables",
+            );
+        }
+        if !catalog.source.native_patrols() {
             ui.checkbox(&mut r.keep_grapple, "Guaranteed grapple (unlimited)");
         }
         ui.checkbox(&mut r.pickups, "Randomize ordinary ground pickups");
         if catalog.source == Source::Tenchu2 {
             ui.weak("Randomizes starting loose pickups on imported stages. Native item drops and corpse loot retain their source rules.");
         }
-        if catalog.source.darkness() {
+        if catalog.source == Source::Kurenai {
+            ui.weak("The hook stays equipped. The other five slots use items compatible with your hero. Pickups change only loose supplies. Bundles and mission objects stay in place.");
+        } else if catalog.source.darkness() {
             ui.weak("The hook always occupies the first slot. Keys, bundles, funds and traps stay in place. Tesshu starts the Limestone Caverns with his supplies scattered around the stage.");
         } else {
             ui.weak("Armour is equipment, not a ground pickup. Special mission objects stay intact. Without a grapple some routes may be unreachable.");
@@ -693,7 +729,8 @@ impl Editor {
                     .source
                     .items()
                     .filter(|(i, _)| {
-                        (*i != 0 || !catalog.source.darkness()) && sources.item(catalog.source, *i)
+                        (*i != 0 || !catalog.source.native_patrols())
+                            && sources.item(catalog.source, *i)
                     })
                     .enumerate()
                 {
@@ -909,7 +946,7 @@ fn pool(
     ));
     ui.horizontal_wrapped(|ui| {
         for group in Group::ALL {
-            if catalog.source.darkness() && group != Group::Guards {
+            if catalog.source.native_patrols() && group != Group::Guards {
                 continue;
             }
             let mut enabled = pool.groups.contains(&group);
@@ -996,7 +1033,11 @@ fn preview(ui: &mut Ui, run: &Run, catalog: &Catalog) {
                 "{} stage · {} rules · {} eligible items",
                 catalog.source.stage_game(plan.mission).label(),
                 catalog.source.game().label(),
-                run.document.items(catalog.source).count()
+                run.document
+                    .items(catalog.source)
+                    .filter(|&id| catalog.source != Source::Kurenai
+                        || catalog.source.allows_extra(plan.character, id))
+                    .count()
             ));
             ui.label(format!(
                 "Roll {} · {} · {} difficulty",
@@ -1008,24 +1049,34 @@ fn preview(ui: &mut Ui, run: &Run, catalog: &Catalog) {
                 },
                 ["Easy", "Normal", "Hard"][plan.difficulty as usize]
             ));
-            ui.label(format!(
-                "Player: {} · story: {}",
-                plan.player_model
-                    .as_ref()
-                    .map_or(catalog.source.heroes()[plan.character as usize], |id| {
-                        catalog.name(id)
-                    }),
-                if catalog.source == Source::Tenchu2 && plan.mission < 100 {
-                    catalog.source.heroes()[plan.mission / 11]
-                } else {
-                    catalog.source.heroes()[plan.character as usize]
-                }
-            ));
-            ui.label(format!(
-                "Maximum HP: {} · detection: {}%",
-                plan.health.map_or("Original".into(), |hp| hp.to_string()),
-                plan.sight
-            ));
+            if catalog.source == Source::Kurenai {
+                let costume = run.kurenai_costume(plan.character);
+                ui.label(format!(
+                    "{} · {}",
+                    catalog.source.heroes()[plan.character as usize],
+                    kurenai::OUTFITS[costume as usize]
+                ));
+            } else {
+                ui.label(format!(
+                    "Player: {} · story: {}",
+                    plan.player_model
+                        .as_ref()
+                        .map_or(catalog.source.heroes()[plan.character as usize], |id| {
+                            catalog.name(id)
+                        }),
+                    if catalog.source == Source::Tenchu2 && plan.mission < 100 {
+                        catalog.source.heroes()[plan.mission / 11]
+                    } else {
+                        catalog.source.heroes()[plan.character as usize]
+                    }
+                ));
+            }
+            let health = plan.health.map_or("Original".into(), |hp| hp.to_string());
+            if catalog.source == Source::Kurenai {
+                ui.label(format!("Maximum HP {health}"));
+            } else {
+                ui.label(format!("Maximum HP: {health} · detection: {}%", plan.sight));
+            }
             ui.separator();
             if catalog.source.darkness() && plan.mission == 4 && plan.character == 2 {
                 ui.label("Scattered supplies (the grapple stays equipped)");
@@ -1044,15 +1095,26 @@ fn preview(ui: &mut Ui, run: &Run, catalog: &Catalog) {
                 ));
             }
             ui.separator();
-            ui.label(format!(
-                "{} enemy models eligible · {}",
-                run.document.enemies(catalog).len(),
-                if run.document.rules.protect_story {
-                    "Story objectives protected"
+            let count = run.document.enemies(catalog).len();
+            if catalog.source == Source::Kurenai {
+                if run.document.rules.enemies == Enemies::Original {
+                    ui.label("Original patrol profiles");
                 } else {
-                    "Story actors may change"
+                    ui.label(format!(
+                        "{count} patrol profiles allowed before mission and difficulty restrictions"
+                    ));
                 }
-            ));
+                ui.label("Scripted roles and objectives protected");
+            } else {
+                ui.label(format!(
+                    "{count} enemy models eligible · {}",
+                    if run.document.rules.protect_story {
+                        "Story objectives protected"
+                    } else {
+                        "Story actors may change"
+                    }
+                ));
+            }
             ui.weak("Exact enemies and pickups are rolled from the mission's authored slots when it loads. Retrying retains them.");
         }
         Err(error) => {

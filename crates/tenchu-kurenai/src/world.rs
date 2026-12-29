@@ -72,7 +72,7 @@ impl World {
     ) -> Result<Self> {
         let episode = u8::try_from(mission.episode).map_err(|_| "Invalid Kurenai world episode")?;
         let mut stage = assets.stage(episode)?;
-        let mut data = Resources::load(assets, hero)?;
+        let mut data = Resources::with_costume(assets, hero, costume)?;
         let layout = assets.enemy_layout(episode, pattern)?;
         data.load_enemies(assets, &layout)?;
         let mut player = Player::new(&data, stage.start)?;
@@ -108,7 +108,6 @@ impl World {
                 &data,
                 story.as_ref(),
                 &animals,
-                costume,
                 player.actor.maximum_life,
             )?,
             animals,

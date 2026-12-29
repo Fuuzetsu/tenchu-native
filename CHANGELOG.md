@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now draws each hero’s equipped outfit and armor in both
+  co-op views and in Playhouse. Weapons follow the gallery scene’s
+  hand changes.
+
 - **F1 → General** in Kurenai lets you freeze the scene before Game
   Over or keep watching the guards. Time spent watching leaves the
   retry and saved state unchanged in solo and local co-op.

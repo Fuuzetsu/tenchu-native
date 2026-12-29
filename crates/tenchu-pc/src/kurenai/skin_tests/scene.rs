@@ -35,6 +35,7 @@ fn kurenai_disc_gallery_weapon_mounts() {
             let mut gallery =
                 Playhouse::load(&data, &save, unlock, held, Default::default()).unwrap();
             assert_eq!(gallery.world.display.player_archive, archive);
+            assert_eq!(gallery.world.player.model.parts & 0x2000 != 0, archive == 2);
             let last = if archive == 5 { 941 } else { show + 5 };
             for tick in 0..=last {
                 assert!(!gallery.tick(&data, &Port::default(), &mut || 7).unwrap());

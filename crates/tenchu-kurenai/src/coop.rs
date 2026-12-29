@@ -185,7 +185,9 @@ impl World {
         if self.partner.is_some() || self.phase() != Phase::Player {
             return Err("Kurenai co-op needs a fresh mission".into());
         }
-        let data = self.data.load_partner(assets, &self.roster.layout)?;
+        let data = self
+            .data
+            .load_partner(assets, &self.roster.layout, costume)?;
         let hero = data.definition.hero;
         let mut player = Player::new(
             &data,
@@ -194,7 +196,7 @@ impl World {
         player.actor.id = PARTNER;
         player.actor.abilities = unlocked_abilities(hero, 0);
         player.model.palette = data.definition.palette;
-        let archive = crate::world::Display::costume(data.definition.model, costume);
+        let archive = data.player_archive;
         for resource in data.rigs.keys().copied().chain([archive]) {
             if let Entry::Vacant(entry) = self.display.skins.entry(resource)
                 && let Some(skin) = assets.skin(resource)?

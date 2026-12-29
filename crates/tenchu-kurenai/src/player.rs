@@ -61,6 +61,7 @@ pub use warp::Warp;
 
 pub struct Resources {
     pub definition: PlayerDefinition,
+    pub(crate) player_archive: u16,
     pub items: tenchu_assets::kurenai::items::Items,
     pub effects: Vec<tenchu_assets::kurenai::effects::Recipe>,
     pub stealth: tenchu_assets::kurenai::stealth::Tables,
@@ -84,12 +85,21 @@ pub struct Resources {
 
 impl Resources {
     pub fn load(assets: &Assets<impl ReadAt>, hero: Hero) -> Result<Self> {
-        Self::with_banks(assets, hero, BTreeMap::new())
+        Self::with_costume(assets, hero, 0)
+    }
+
+    pub(crate) fn with_costume(
+        assets: &Assets<impl ReadAt>,
+        hero: Hero,
+        costume: u8,
+    ) -> Result<Self> {
+        Self::with_banks(assets, hero, costume, BTreeMap::new())
     }
 
     fn with_banks(
         assets: &Assets<impl ReadAt>,
         hero: Hero,
+        costume: u8,
         mut banks: BTreeMap<u16, Arc<Bank>>,
     ) -> Result<Self> {
         let definition = assets.player(hero)?;
@@ -101,9 +111,16 @@ impl Resources {
                 return Err(format!("Missing {hero:?} motion {entry:?}"));
             }
         }
-        let mut rigs = BTreeMap::new();
-        for id in std::iter::once(definition.model)
-            .chain(disguises.into_iter().flatten())
+        // _sceneModelSetDirectCh_ID loads the costume into the original
+        // resource slot. Each hero's costumes share one motion and sequence bank.
+        let player_archive = match (definition.model, costume) {
+            (0, 0..=2) | (5, 0..=4) => definition.model + u16::from(costume),
+            _ => definition.model,
+        };
+        let mut rigs = BTreeMap::from([(definition.model, Self::rig(assets, player_archive)?)]);
+        for id in disguises
+            .into_iter()
+            .flatten()
             .chain(definition.all_motions().map(|m| m.sole))
         {
             Self::load_rig(assets, &mut rigs, id)?;
@@ -113,6 +130,7 @@ impl Resources {
         Ok(Self {
             ambush_sole,
             definition,
+            player_archive,
             camera: assets.camera(hero)?,
             items: assets.items()?,
             effects: assets.effects()?,
@@ -140,19 +158,22 @@ impl Resources {
         })
     }
 
+    fn rig(assets: &Assets<impl ReadAt>, id: u16) -> Result<Rig> {
+        assets
+            .rigs(id)?
+            .into_iter()
+            .flatten()
+            .next()
+            .ok_or_else(|| format!("Missing Kurenai rig {id}"))
+    }
+
     fn load_rig(
         assets: &Assets<impl ReadAt>,
         rigs: &mut BTreeMap<u16, Rig>,
         id: u16,
     ) -> Result<()> {
         if let Entry::Vacant(slot) = rigs.entry(id) {
-            let rig = assets
-                .rigs(id)?
-                .into_iter()
-                .flatten()
-                .next()
-                .ok_or_else(|| format!("Missing Kurenai rig {id}"))?;
-            slot.insert(rig);
+            slot.insert(Self::rig(assets, id)?);
         }
         Ok(())
     }
@@ -203,9 +224,10 @@ impl Resources {
         &mut self,
         assets: &Assets<impl ReadAt>,
         layout: &Layout,
+        costume: u8,
     ) -> Result<Self> {
         let hero = self.definition.hero.other();
-        let mut partner = Self::with_banks(assets, hero, self.banks.clone())?;
+        let mut partner = Self::with_banks(assets, hero, costume, self.banks.clone())?;
         partner.load_enemies(assets, layout)?;
         // Victims can still be playing the initiator's animation after the
         // pair is released. Both views of the roster need both hero tables

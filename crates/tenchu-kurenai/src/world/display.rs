@@ -72,24 +72,16 @@ impl Display {
 }
 
 impl Display {
-    pub(crate) fn costume(model: u16, costume: u8) -> u16 {
-        match (model, costume) {
-            (0, 0..=2) | (5, 0..=4) => model + u16::from(costume),
-            _ => model,
-        }
-    }
-
     pub(super) fn load(
         assets: &Assets<impl ReadAt>,
         stage: &crate::Stage,
         data: &Resources,
         story: Option<&Story>,
         animals: &crate::animal::Animals,
-        costume: u8,
         life: f32,
     ) -> Result<Self> {
         let environment = assets.environment(stage)?;
-        let player_archive = Self::costume(data.definition.model, costume);
+        let player_archive = data.player_archive;
         let mut skins = BTreeMap::new();
         for slot in data
             .rigs

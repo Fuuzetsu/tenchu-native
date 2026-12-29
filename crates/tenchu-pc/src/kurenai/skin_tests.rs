@@ -25,6 +25,48 @@ fn check(skin: &Skin, material: Material, triangle: [Vertex; 3]) {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_armor_rigs() {
+    use tenchu_kurenai::{
+        items::Rack,
+        mission::{GameMode, Mission},
+        world::World,
+    };
+
+    let assets = assets();
+    for primary in [Hero::Rin, Hero::Ayame] {
+        let mut mission = Mission::new(0, 1);
+        mission.mode = GameMode::AllMissions;
+        let mut world =
+            World::load(&assets, primary, 0, mission, 2, &Rack::from_save([-1; 100])).unwrap();
+        world.enable_coop(&assets, 2).unwrap();
+        let partner = world.partner.as_ref().unwrap();
+        for (hero, p, archive) in [
+            (primary, &world.player, world.display.player_archive),
+            (primary.other(), &partner.player, partner.archive()),
+        ] {
+            let (base, triangles) = match hero {
+                Hero::Rin => (0, 4496),
+                Hero::Ayame => (5, 4428),
+            };
+            assert_eq!(archive, base + 2);
+            assert_eq!(p.actor.model_resource, base);
+            assert_eq!(p.actor.status & 1, 1);
+            let skin = &world.display.skins[&archive];
+            let mut count = 0;
+            draw(
+                skin,
+                &p.model,
+                p.model.position + Vec3::Z * 300.,
+                450.,
+                |_, _| count += 1,
+            );
+            assert_eq!(count, triangles, "{hero:?} armor with {primary:?} as P1");
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_skin_models() {
     let assets = assets();
     let mut counts = [0; 7];

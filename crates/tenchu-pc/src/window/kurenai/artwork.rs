@@ -127,7 +127,7 @@ pub(super) fn scene_role(
     }
 }
 
-// Archive slots after Display::costume and the cutscene cast remapping.
+// Archive slots after player costume selection and the cutscene cast remapping.
 const HEROES: [(&str, RangeInclusive<u16>); 2] = [("Rin", 0..=2), ("Ayame", 5..=9)];
 
 pub(crate) fn export(disc: Disc<impl ReadAt>, directory: &Path) -> Result<()> {

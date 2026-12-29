@@ -1,5 +1,14 @@
 # Source provenance
 
+Read-only tenchu-kurenai-decomp 8ba3a03 src/game/costume.c,
+src/scene/{character_list,character_request,model_skin}.c and
+src/model/{file_mapping,skin_bind}.c select each player's costume
+archive for the rig and parts mask in the original character slot.
+JP charctbl at 0x2b4a90 maps each hero's costumes to the same motion
+and sequence offsets. Rin's armor adds detail parts at both near
+levels. Ayame's armor changes nine translations. Co-op applies the
+same resource selection independently for each player.
+
 In the gallery, src/cutscene/{select_control,museum_read,
 museum_player_create,museum_player,character_commands}.c in read-only
 tenchu-kurenai-decomp 8ba3a03 select the costume, recreate the weapons

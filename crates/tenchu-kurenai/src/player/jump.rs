@@ -283,12 +283,16 @@ impl Player {
                     self.actor.action_flags2 |= 0x100;
                     return Ok(());
                 }
-                if player
-                    && self.model.index >= 11
-                    && self.input.buttons.buffered & CROSS != 0
-                    && matches!(self.move_mode, 0 | 1)
-                {
-                    self.actor.change_action(0x16);
+                if self.model.index >= 11 {
+                    if player
+                        && self.input.buttons.buffered & CROSS != 0
+                        && matches!(self.move_mode, 0 | 1)
+                    {
+                        self.actor.change_action(0x16);
+                    }
+                    if self.try_claws(stage) {
+                        return Ok(());
+                    }
                 }
                 self.check_jump_attack(data, stage, m, timer);
             }
@@ -353,6 +357,9 @@ impl Player {
                     }
                     self.model.hold(true);
                     self.actor.step = 2;
+                    return Ok(());
+                }
+                if self.try_claws(stage) {
                     return Ok(());
                 }
                 if self.actor.control_type == 0 {
@@ -451,7 +458,7 @@ impl Player {
                     self.change_motion(data, 0x49, 0)?;
                     self.model.hold(true);
                     self.actor.step = 3;
-                } else {
+                } else if !self.try_claws(stage) {
                     self.check_jump_attack(data, stage, m, timer);
                     self.orbit(data.jumps[5]);
                 }

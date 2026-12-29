@@ -83,6 +83,12 @@ impl Item {
                 self.step = if self.code == 0x2748 { 13 } else { 2 };
                 return;
             }
+            if self.code == 0x274e {
+                self.angles = Vec3::new(-PI / 10., FRAC_PI_2, 0.);
+                self.visible = true;
+                self.step = 10;
+                return;
+            }
             if matches!(self.code, 0x2746 | 0x2749) {
                 if self.code == 0x2749 {
                     self.angles.x = PI;
@@ -116,6 +122,14 @@ impl Item {
                 self.body.position = Vec3::Y * 5.;
             }
             self.step = 1;
+        } else if matches!(self.step, 10 | 11) {
+            if self.step == 10 {
+                ctx.particles.simple(101, ctx.owner.model.bone_position(19));
+                self.step = 11;
+            }
+            if self.user_action != c.action || c.action_flags2 & 0x1000000 != 0 || c.step > 9 {
+                self.body.flags |= 8;
+            }
         } else if self.step != 12
             && (self.user_action != c.action || c.action_flags2 & 0x1000000 != 0)
         {

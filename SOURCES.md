@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai Tekagi (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/character/player_{jump,fall,
+jump_wall,jump_tekagi,tekagi_target}.c and item_use_{dispatch,claws}.c
+select Ayame's claw action directly from an airborne wall probe.
+Preserved the stamina and delayed release counter shared on re-gripping,
+the first eligible kick target from target_{checks,angle}.c and the
+post-normalization vertical clamp in item_use_claws.c. Followed
+src/item/{held,behavior_support}.c and src/particle/create_bone.c
+for the held attachment on bone 7 and the sparks on bone 19.
+
 ## Kurenai co-op revolving walls (2026-12-30)
 
 tenchu-kurenai-decomp 8ba3a03 src/stage/rotating_wall.c, event_stage03.c

@@ -64,7 +64,9 @@ impl Player {
     }
 
     pub fn wall_camera_yaw(&self) -> Option<f32> {
-        (self.actor.action == 0x1c && self.actor.step != 0).then_some(self.wall.camera)
+        (self.actor.step != 0
+            && (self.actor.action == 0x1c || self.actor.action == 0x61 && self.item.code == 0x274e))
+            .then_some(self.wall.camera)
     }
 
     fn wall_start(&mut self, data: &Resources) -> Result<()> {

@@ -16,7 +16,8 @@ fn item_effect(kind: u16) -> &'static [u16] {
 
 fn simple_effect(kind: u16) -> &'static [u16] {
     match kind {
-        98 | 104..=107 | 160 => &[45, 46, 47, 48],
+        // CreateBoneEffect(101) emits the same four layers once at bone 19.
+        98 | 101 | 104..=107 | 160 => &[45, 46, 47, 48],
         44 => &[163, 164],
         45 => &[340],
         // ArrowExplosionCall and the fire-scroll landing are already
@@ -61,7 +62,7 @@ impl Mission {
 }
 
 impl Effects {
-    fn simple(&mut self, kind: u16, position: Vec3) {
+    pub(crate) fn simple(&mut self, kind: u16, position: Vec3) {
         for &layer in simple_effect(kind) {
             self.create(layer, None, position, Vec3::ZERO);
         }

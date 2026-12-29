@@ -11,7 +11,12 @@ pub(super) struct Warning {
 }
 
 impl Player {
-    fn climb_warning(&mut self, mission: &mut Mission) {
+    pub(super) fn start_climb_warning(&mut self, drain: i16) {
+        self.warning.remaining = (self.climb_stamina / drain - 360).max(0);
+        self.warning.step = 0;
+    }
+
+    pub(super) fn climb_warning(&mut self, mission: &mut Mission) {
         if self.warning.step == 0 {
             self.warning.strength = 50;
             self.warning.step = 1;
@@ -84,9 +89,8 @@ impl Player {
                 self.actor.action_flags2 = (self.actor.action_flags2 | 0x10) & !0x1c0;
                 self.model.hold(true);
                 self.air.steer_delay = 5;
-                self.warning.remaining = (self.climb_stamina / self.air.steer_delay - 360).max(0);
+                self.start_climb_warning(self.air.steer_delay);
                 self.camera_action = 15;
-                self.warning.step = 0;
                 self.actor.step = 1;
             }
             1 => {

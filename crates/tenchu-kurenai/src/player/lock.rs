@@ -10,7 +10,7 @@ use crate::{
 use glam::Mat4;
 use std::f32::consts::FRAC_PI_3;
 
-fn check(actor: &Character, target: &Opponent, maximum: f32) -> Option<f32> {
+pub(super) fn check(actor: &Character, target: &Opponent, maximum: f32) -> Option<f32> {
     if !(1000..10000).contains(&target.category)
         || target.action_flags2 & 0x1000000 != 0
         || target.definition == 49

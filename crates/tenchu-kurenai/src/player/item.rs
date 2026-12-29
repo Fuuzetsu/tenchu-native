@@ -1,3 +1,4 @@
+mod claws;
 mod hook;
 mod magic;
 pub use hook::Grapple;
@@ -24,6 +25,7 @@ pub struct ItemUse {
     pub(super) paralysis_kunai: Option<usize>,
     pub side: u8,
     frames: i16,
+    kick: glam::Vec3,
     pub motion: i32,
     pub saved_motion: i32,
     pub saved_step: i16,
@@ -152,7 +154,7 @@ impl Player {
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         if self.actor.step == 0 {
-            if self.actor.control_type == 0 && !matches!(self.item.code, 0x2710 | 0x273a) {
+            if self.actor.control_type == 0 && !matches!(self.item.code, 0x2710 | 0x273a | 0x274e) {
                 m.score.no_items = false;
             }
             self.actor.action_flags2 |= 8;
@@ -162,6 +164,7 @@ impl Player {
             0x273a => self.iron_spikes(data, m),
             0x2748 => self.rope_snare(data, stage, control.view, m),
             0x2749 => self.bamboo_gun(data, control.view, m),
+            0x274e => self.claws(data, m),
             0x2714 => self.caltrops(data, m),
             0x2730 | 0x2731 | 0x2738 => self.magic(data, m, timer),
             0x2742 => self.spread_throw(data, control, m),

@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai heavy hits and wall impacts (2026-12-29)
+
+Based on the supplied `tenchu-kurenai-decomp` at `8ba3a03`,
+`src/character/enemy_damage_{upper,upper_landing,super_upper,pull,
+crash,crash_move,movement,init}.c`, `src/character/motion_control.c`,
+`src/math/{distance,vu_vector}.c`, `src/motion/translation.c`,
+`src/model/skin_initialize.c` and `include/motion_data.h`. Preserve
+whole-radian heading truncation, two moves in one successive uppercut
+tick, the pull height divisor and the 26-key stride plus one key in
+the rebound test for the 27-bone rig. Disc cases include both wall
+impact orientations and both heroes at the initial stage position.
+
 ## Kurenai status effects (2026-12-29)
 
 Adapted from the user's `tenchu-kurenai-decomp` at `8ba3a03`,

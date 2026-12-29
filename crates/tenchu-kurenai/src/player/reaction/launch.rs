@@ -3,6 +3,7 @@ use crate::{combat::Opponent, player::jump::FallEnd};
 
 #[derive(Default)]
 pub(in crate::player) struct Knockdown {
+    pub(super) upper: super::upper::Upper,
     pub step: i8,
     pub launched: i32,
     pub landing: i32,
@@ -10,6 +11,20 @@ pub(in crate::player) struct Knockdown {
     pub stand: i32,
     pub delay: i16,
     pub face_up: bool,
+}
+
+impl Knockdown {
+    pub(super) fn set_down(&mut self, face_up: bool) {
+        self.down = if face_up { 63 } else { 61 };
+        self.stand = self.down + 1;
+        self.face_up = face_up;
+    }
+
+    pub(super) fn set_launch(&mut self, face_up: bool) {
+        self.launched = if face_up { 44 } else { 41 };
+        self.landing = self.launched + 1;
+        self.set_down(face_up);
+    }
 }
 
 impl Player {
@@ -38,11 +53,7 @@ impl Player {
 
     pub(super) fn launched(&mut self, face_up: bool, rise: f32, speed: f32, damping: f32) {
         let k = &mut self.knockdown;
-        k.launched = if face_up { 44 } else { 41 };
-        k.landing = k.launched + 1;
-        k.down = if face_up { 63 } else { 61 };
-        k.stand = k.down + 1;
-        k.face_up = face_up;
+        k.set_launch(face_up);
         k.step = 0;
         self.air.speed = rise;
         self.air.acceleration = 1.0;

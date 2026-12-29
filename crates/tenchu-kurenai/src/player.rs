@@ -493,6 +493,9 @@ impl Player {
             0x29 | 0x2c | 0x2d | 0x67 => {
                 self.knockback(data, mission, control.cutscene_status, timer)?
             }
+            0x2e => self.crash(data, mission, control.cutscene_status, timer)?,
+            0x2f => self.upper(data, mission, control.cutscene_status, timer)?,
+            0x30 | 0x6b => self.pull_or_upper(data, mission, control.cutscene_status, timer)?,
             0x32 => self.jump_attack(data)?,
             0x33..=0x37 => self.melee(data, control, combat)?,
             0x38 => self.conceal(data)?,

@@ -9,10 +9,12 @@ use std::f32::consts::PI;
 use tenchu_assets::{Result, kurenai::sequence::Event};
 
 mod ailment;
+mod crash;
 mod death;
 mod launch;
 mod poison;
 mod recovery;
+mod upper;
 pub(super) use launch::Knockdown;
 
 impl Player {

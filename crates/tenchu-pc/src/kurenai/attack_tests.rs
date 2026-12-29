@@ -810,3 +810,77 @@ fn kurenai_disc_followup_hit() {
         panic!("Missed downed strike");
     });
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_heavy_hits() {
+    use tenchu_kurenai::combat::Strike;
+    fixture(|stage, data, _, control| {
+        let rin = i32::from(data.definition.hero == Hero::Rin);
+        for (flags, front, end, motions) in [
+            (0xc1, false, 187 - rin, &[53, 49, 50, 42, 61, 62, 0][..]),
+            (0xc1, true, 171 - rin, &[52, 49, 50, 51, 42, 61, 62, 0]),
+            (0x341, false, 155 - rin, &[40, 41, 42, 61, 62, 0]),
+            (0x341, true, 160 - rin, &[43, 44, 45, 63, 64, 0]),
+            (0x381, false, 179 - rin, &[43, 44, 45, 63, 64, 0]),
+            (0x381, true, 174 - rin, &[40, 41, 42, 61, 62, 0]),
+            (0x101, false, 204 - rin, &[57, 58, 59, 61, 62, 0]),
+            (0x101, true, 183, &[54, 55, 56, 63, 64, 0]),
+            (0, false, 158 - 2 * rin, &[49, 50, 42, 61, 62, 0]),
+        ] {
+            let mut start = stage.start;
+            start.yaw = 0.0;
+            let mut player = Player::new(data, start).unwrap();
+            let mut m = Mission::new(0, 1);
+            let c = &mut player.actor;
+            let position =
+                c.stage_position + Vec3::new(-40.0, 0.0, if front { -95.0 } else { 95.0 });
+            if flags != 0 {
+                c.last_hit = Some(1);
+                c.hit_confirmed = 1;
+            } else {
+                c.change_action(0x2f);
+                c.damage.owner = Some(1);
+                c.damage.successive = 1;
+                if front {
+                    c.flags |= 0x40000000;
+                }
+            }
+            m.combat.targets.push(Opponent {
+                id: 1,
+                category: 1000,
+                position,
+                stage_position: position,
+                radius: 35.0,
+                strike: Strike {
+                    id: 1,
+                    damage: 10.0,
+                    flags,
+                    ..Default::default()
+                },
+                ..Default::default()
+            });
+            let mut trace = Vec::new();
+            for tick in 0..=end {
+                player
+                    .tick(data, stage, &Port::default(), control, &mut m, &mut || 0)
+                    .unwrap();
+                let c = &player.actor;
+                if trace.last() != Some(&c.motion) {
+                    trace.push(c.motion);
+                }
+                if tick == 1 && matches!(flags, 0xc1 | 0) {
+                    assert_eq!(c.rotation.y, if front { 0.0 } else { -1.1415925 });
+                    if flags == 0 {
+                        assert_eq!((c.status_delay, c.movement.y), (2, -3.988));
+                    }
+                }
+                if flags == 0x101 && tick == if front { 7 } else { 13 } {
+                    assert_eq!(c.step, 11);
+                }
+                assert_eq!(c.action == 1, tick == end);
+            }
+            assert_eq!(trace, motions);
+        }
+    });
+}

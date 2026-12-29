@@ -56,6 +56,9 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Kurenai {
             return match item {
+                Item::GrappleDetail => {
+                    "Draw a braided rope along the grapple’s original path. The hook model, launch timing and collisions stay the same."
+                }
                 Item::Gunfire => {
                     "Add directional flashes and smoke to the bamboo gun and cannon, with impact flashes for the bamboo gun. Nearby characters catch the flash when shading is enabled."
                 }
@@ -1047,7 +1050,7 @@ impl Runtime {
         #[cfg(not(target_arch = "wasm32"))]
         if self == Self::Kurenai {
             return match item {
-                ContactSparks | SparkDensity | Gunfire => None,
+                GrappleDetail | ContactSparks | SparkDensity | Gunfire => None,
                 BloodPreset | BloodHit | BloodGround | BloodDeath | BloodAmount
                 | BloodDeathSize => None,
                 Weather | WeatherAmount | WeatherWind | WeatherHeading | WeatherQuality

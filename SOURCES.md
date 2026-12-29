@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai optional braided grapple line (2026-12-30)
+
+Read the 8ba3a03 JP source in src/item/grappling_hook_draw.c and
+grappling_hook.c. Use the same flight and pull points as the original
+line strip, including the last emitted point in the taut branch.
+The optional mesh uses the existing Return from Darkness braid sweep
+in tenchu-rfd/src/gpu/rope.rs. Both games measure distance in cm.
+Flip Y for the braid light, then restore the original axis for the
+scene pass. Suppress only successfully built hook lines by item ID.
+Character cords and returning weapons keep their own draws. The
+shared Modern presets and rope demo select the same setting.
+
 ## Kurenai held grapple while aiming (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03

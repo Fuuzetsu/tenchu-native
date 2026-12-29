@@ -848,6 +848,7 @@ impl Session {
             weather: g.weather.clone(),
             blood: g.blood,
             effects: g.effects.clone(),
+            grapple: g.models.grapple,
             textures: g.textures,
             samples: g.samples,
             upscale: g.upscale,

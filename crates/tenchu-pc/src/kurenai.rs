@@ -797,7 +797,7 @@ mod tests {
 
 #[cfg(test)]
 #[path = "kurenai/player_tests.rs"]
-mod player_tests;
+pub(crate) mod player_tests;
 
 #[cfg(test)]
 #[path = "kurenai/item_tests.rs"]

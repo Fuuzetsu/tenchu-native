@@ -1282,7 +1282,7 @@ mod placements;
 mod support;
 
 #[path = "hook_tests.rs"]
-mod hook;
+pub(crate) mod hook;
 
 #[path = "throw_tests.rs"]
 mod throws;

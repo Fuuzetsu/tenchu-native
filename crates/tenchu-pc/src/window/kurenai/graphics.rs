@@ -77,6 +77,7 @@ pub(super) struct Options {
     pub weather: crate::settings::Weather,
     pub blood: crate::settings::Blood,
     pub effects: crate::settings::Effects,
+    pub grapple: bool,
     pub textures: bool,
     pub samples: u32,
     pub filtering: u16,
@@ -110,6 +111,7 @@ impl Default for Options {
             weather: Default::default(),
             blood: Default::default(),
             effects: Default::default(),
+            grapple: false,
             textures: true,
             samples: 1,
             filtering: 0,
@@ -756,6 +758,15 @@ impl Graphics {
         } else {
             background
         };
+        let mut replaced_ropes = Vec::new();
+        if draw_scene && self.options.grapple {
+            self.frame.screen_boundary();
+            for item in &world.mission.items.items {
+                if item.code == 0x2710 && self.frame.grapple(item.rope_points()) {
+                    replaced_ropes.push(item.id);
+                }
+            }
+        }
         let cloth = self.frame.screen_boundary();
         if draw_scene {
             stage.overlay.cloth(&mut self.frame, world, view);
@@ -794,7 +805,7 @@ impl Graphics {
                 view,
                 player.into(),
                 index,
-                (!replace, &self.options.blood),
+                (!replace, &self.options.blood, &replaced_ropes),
             );
             impacts::draw(&mut self.frame, world, view, aspect, &self.options.effects);
             if replace {

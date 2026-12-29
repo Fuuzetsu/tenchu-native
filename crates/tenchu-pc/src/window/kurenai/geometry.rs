@@ -488,6 +488,35 @@ impl Mesh {
         self.screen_batch(0, mode, start, false);
     }
 
+    pub fn grapple(&mut self, mut points: Vec<Vec3>) -> bool {
+        points.dedup();
+        if points.len() < 2 || points.iter().any(|p| !p.is_finite()) {
+            return false;
+        }
+        // The braid's lighting assumes Y up. Both paths use centimetres.
+        for p in &mut points {
+            p.y = -p.y;
+        }
+        let Some((vertices, indices)) = tenchu_rfd::gpu::braided_rope(&points, |p, color| {
+            let [b, g, r, a] = color.to_le_bytes();
+            Vertex {
+                position: [p.x, -p.y, p.z, 1.],
+                uv: [0.; 2],
+                color: [r, g, b, a].map(|v| f32::from(v) / 255.),
+                cutoff: 0.,
+            }
+        }) else {
+            return false;
+        };
+        let first = self.vertices.len() as u32;
+        let start = self.indices.len() as u32;
+        self.vertices.extend(vertices);
+        self.indices
+            .extend(indices.into_iter().map(|i| first + u32::from(i)));
+        self.screen_batch(0, Mode::Opaque, start, false);
+        true
+    }
+
     pub fn weather(&mut self, vertices: &[crate::render_mesh::Vertex]) {
         self.soft_particles(vertices, Mode::Weather);
     }

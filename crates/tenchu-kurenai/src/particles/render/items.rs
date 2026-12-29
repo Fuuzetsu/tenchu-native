@@ -54,10 +54,10 @@ impl Draw<'_> {
         );
     }
 
-    pub(super) fn items(&mut self, world: &World, viewer: Vec3) {
+    pub(super) fn items(&mut self, world: &World, viewer: Vec3, replaced_ropes: &[usize]) {
         let manager = &world.mission.items;
         for item in &manager.items {
-            if item.rope.is_some() {
+            if item.rope.is_some() && !replaced_ropes.contains(&item.id) {
                 self.rope(
                     item.display_rope(world.mission.game.paused)
                         .into_iter()

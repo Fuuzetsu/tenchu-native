@@ -1,6 +1,16 @@
 use super::*;
 use crate::capture;
 
+fn graphics() -> Result<Graphics> {
+    pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .unwrap();
+        Graphics::new(&adapter, wgpu::TextureFormat::Bgra8Unorm).await
+    })
+}
+
 fn draw(
     g: &mut Graphics,
     assets: &Assets<impl ReadAt>,
@@ -187,13 +197,7 @@ fn coop() -> Result<(Graphics, Assets<crate::source::DiscSource>, World)> {
             &mut || 7,
         )?;
     }
-    let g = pollster::block_on(async {
-        let adapter = wgpu::Instance::default()
-            .request_adapter(&Default::default())
-            .await
-            .unwrap();
-        Graphics::new(&adapter, wgpu::TextureFormat::Bgra8Unorm).await
-    })?;
+    let g = graphics()?;
     Ok((g, assets, w))
 }
 
@@ -438,7 +442,12 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
     let contact = Page::ContactEffects;
     assert!(runtime.pages().contains(&contact));
     let rows = rows_for(runtime, contact, &settings, &Default::default(), false);
-    for item in [Item::ContactSparks, Item::SparkDensity, Item::Gunfire] {
+    for item in [
+        Item::GrappleDetail,
+        Item::ContactSparks,
+        Item::SparkDensity,
+        Item::Gunfire,
+    ] {
         assert!(rows.iter().any(|row| row.item == item));
         assert_ne!(runtime.help(item, "fallback"), "fallback");
     }
@@ -459,6 +468,7 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
     assert!(rows.iter().all(|row| row.item != Item::BloodRetain));
     for preset in [MODERN_HIGH, MODERN_ULTRA] {
         settings.graphics.set_preset(preset);
+        assert!(settings.rendering().graphics.models.grapple);
         let effects = &settings.rendering().graphics.effects;
         assert!(effects.gunfire && effects.sparks && effects.spark_density > 0);
         let b = settings.rendering().graphics.blood;
@@ -468,6 +478,7 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
         settings.retro = true;
         assert!(!settings.rendering().graphics.effects.sparks);
         assert!(!settings.rendering().graphics.effects.gunfire);
+        assert!(!settings.rendering().graphics.models.grapple);
         assert_eq!(settings.rendering().graphics.blood, Blood::default());
         settings.retro = false;
         assert_eq!(settings.rendering().graphics.blood.hit, BloodStyle::Off);
@@ -572,13 +583,7 @@ fn kurenai_disc_impact_sparks() -> Result<()> {
     let (mut w, _, ports) = paired_combat_at(true, [false, true], -80.);
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
-    let mut g = pollster::block_on(async {
-        let adapter = wgpu::Instance::default()
-            .request_adapter(&Default::default())
-            .await
-            .unwrap();
-        Graphics::new(&adapter, wgpu::TextureFormat::Bgra8Unorm).await
-    })?;
+    let mut g = graphics()?;
     let [a, b] = &ports;
     for _ in 0..80 {
         w.tick_coop([a, b], [Control::default(); 2], &mut || 0)?;
@@ -645,13 +650,7 @@ fn kurenai_disc_modern_gunfire() -> Result<()> {
     };
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
-    let mut g = pollster::block_on(async {
-        let adapter = wgpu::Instance::default()
-            .request_adapter(&Default::default())
-            .await
-            .unwrap();
-        Graphics::new(&adapter, wgpu::TextureFormat::Bgra8Unorm).await
-    })?;
+    let mut g = graphics()?;
     g.options.hud = false;
     let target = g.gpu.capture_target([1024, 384]);
     for (code, birth, kind) in [(0x2749, 81, 120), (0x2746, 66, 122)] {
@@ -744,6 +743,46 @@ fn kurenai_disc_modern_gunfire() -> Result<()> {
             assert!(original == draw(&mut g, &assets, &w, &target, "")?);
         }
         assert_eq!(impact.is_some(), code == 0x2749);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and graphics adapter"]
+fn kurenai_disc_braided_grapple() -> Result<()> {
+    use glam::Vec3;
+    use tenchu_kurenai::player::View;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut w = crate::kurenai::player_tests::hook::grappling_world(&assets);
+    w.story = None;
+    w.mission.game.hidden = false;
+    let rope = w.mission.items.items[0].rope_points();
+    let center = rope[rope.len() / 2];
+    let mut g = graphics()?;
+    g.options.hud = false;
+    g.options.focal = 450.;
+    g.options.camera = Some(View {
+        eye: center + Vec3::Z * 190.,
+        target: center,
+        ..Default::default()
+    });
+    let target = g.gpu.capture_target([768, 576]);
+    for paused in [false, true] {
+        w.mission.game.paused = paused;
+        let name = if paused { "grapple-paused" } else { "grapple" };
+        let original = draw(&mut g, &assets, &w, &target, &format!("{name}-original"))?;
+        g.options.grapple = true;
+        let modern = draw(&mut g, &assets, &w, &target, &format!("{name}-modern"))?;
+        let pixels = original
+            .chunks_exact(4)
+            .zip(modern.chunks_exact(4))
+            .filter(|(a, b)| a != b)
+            .count();
+        assert!(pixels > 150, "{name} changed {pixels} pixels");
+        g.options.grapple = false;
+        assert!(original == draw(&mut g, &assets, &w, &target, "")?);
+        assert_eq!(w.mission.items.items[0].rope_points(), rope);
     }
     Ok(())
 }

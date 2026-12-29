@@ -258,7 +258,9 @@ amount** for opacity and **Death pool size** for spread. **F8** shows
 the originals. These options respect the game's content setting and
 leave damage, enemy detection and the **Bleeding** rules unchanged.
 
-In **F1 → Contact effects**, **Modern sparks** adds flashes and hot
+In **F1 → Contact effects**, **Detailed rope / hook** draws a braided
+rope along the grappling hook’s path in flight and during the pull.
+Modern High and Ultra enable this setting. **Modern sparks** adds flashes and hot
 trails to weapon blocks, deflections and clashes. **Spark amount** adjusts
 the number of extra sparks. Zero keeps the PS2 effects alone. Modern
 High and Ultra enable the extra sparks and **Modern gunfire**. The latter

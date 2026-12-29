@@ -8,7 +8,13 @@ use std::f32::consts::TAU;
 
 const SIDES: usize = 18;
 
-fn tube(path: &[Vec3]) -> Option<(Vec<Point>, Vec<u16>)> {
+/// Sweep a three-strand braid along a line strip in centimetres, Y up.
+/// Pass positions and packed ARGB colors to the target vertex constructor.
+/// Fall back to the original line if the mesh cannot use 16-bit indices.
+pub fn braided_rope<V>(
+    path: &[Vec3],
+    mut vertex: impl FnMut(Vec3, u32) -> V,
+) -> Option<(Vec<V>, Vec<u16>)> {
     let mut vertices = Vec::new();
     let mut indices = Vec::new();
     let mut previous = None;
@@ -60,11 +66,7 @@ fn tube(path: &[Vec3]) -> Option<(Vec<Point>, Vec<u16>)> {
                     | ((126. * light) as u32) << 16
                     | ((94. * light) as u32) << 8
                     | (56. * light) as u32;
-                vertices.push(Point {
-                    position: (center + normal * (0.74 + 0.32 * ridge)).to_array(),
-                    color,
-                    uv: [0.; 2],
-                });
+                vertices.push(vertex(center + normal * (0.74 + 0.32 * ridge), color));
                 if base != 0 {
                     let a = base + k as u16;
                     let b = base + ((k + 1) % SIDES) as u16;
@@ -76,6 +78,14 @@ fn tube(path: &[Vec3]) -> Option<(Vec<Point>, Vec<u16>)> {
         distance += length;
     }
     (!indices.is_empty()).then_some((vertices, indices))
+}
+
+fn tube(path: &[Vec3]) -> Option<(Vec<Point>, Vec<u16>)> {
+    braided_rope(path, |position, color| Point {
+        position: position.to_array(),
+        color,
+        uv: [0.; 2],
+    })
 }
 
 pub(super) fn detailed(draw: &Draw) -> Option<Box<Draw>> {

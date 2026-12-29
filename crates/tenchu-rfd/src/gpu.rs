@@ -13,6 +13,7 @@ mod expressions;
 mod models;
 mod rope;
 pub use models::ModelOptions;
+pub use rope::braided_rope;
 mod options;
 mod pipeline;
 mod resources;

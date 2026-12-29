@@ -143,8 +143,11 @@ pub fn draw_with_precipitation(
         view,
         viewer,
         camera,
-        precipitation,
-        1.,
+        LayerOptions {
+            precipitation,
+            pool_scale: 1.,
+            replaced_ropes: &[],
+        },
         |_, texture, blend, primitive| emit(texture, blend, primitive),
     );
 }
@@ -237,6 +240,13 @@ fn in_layer(
     });
 }
 
+pub struct LayerOptions<'a> {
+    pub precipitation: bool,
+    pub pool_scale: f32,
+    /// Item IDs for which the renderer has already built a 3D rope.
+    pub replaced_ropes: &'a [usize],
+}
+
 /// Retain the task layer across projection, including the splines and
 /// subtractive passes that share their sprite page with other effects.
 pub fn draw_layers(
@@ -244,8 +254,11 @@ pub fn draw_layers(
     view: Projection,
     viewer: Vec3,
     camera: usize,
-    precipitation: bool,
-    pool_scale: f32,
+    LayerOptions {
+        precipitation,
+        pool_scale,
+        replaced_ropes,
+    }: LayerOptions<'_>,
     mut emit: impl FnMut(Layer, Texture, Blend, Primitive),
 ) {
     in_layer(view, Layer::Other, &mut emit, |draw| {
@@ -262,7 +275,7 @@ pub fn draw_layers(
     for priority in [20000, 22000, 23000, 23001] {
         if priority == 22000 {
             in_layer(view, Layer::Other, &mut emit, |draw| {
-                draw.items(world, viewer)
+                draw.items(world, viewer, replaced_ropes)
             });
             continue;
         }

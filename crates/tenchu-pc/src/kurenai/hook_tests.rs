@@ -4,14 +4,10 @@ use std::f32::consts::FRAC_PI_2;
 use tenchu_assets::kurenai::Start;
 use tenchu_kurenai::input::TRIANGLE;
 
-#[test]
-#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
-fn kurenai_disc_hook_pause() {
+pub(crate) fn grappling_world(assets: &Assets<impl ReadAt>) -> tenchu_kurenai::world::World {
     use tenchu_kurenai::{items::Rack, world::World};
-    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
-    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let mut w = World::load(
-        &assets,
+        assets,
         Hero::Rin,
         0,
         Mission::new(0, 1),
@@ -50,6 +46,16 @@ fn kurenai_disc_hook_pause() {
             assert!(error < 0.001, "tick {tick}, hand offset error {error}");
         }
     }
+    w
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_hook_pause() {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut w = grappling_world(&assets);
+    let pos = w.player.actor.position;
     let hook = &w.mission.items.items[0];
     let rope = hook.rope_points();
     assert_eq!(rope.len(), 11);

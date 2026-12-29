@@ -75,7 +75,7 @@ impl Overlay {
         view: Projection,
         viewer: glam::Vec3,
         camera: usize,
-        (precipitation, blood): (bool, &crate::settings::Blood),
+        (precipitation, blood, replaced_ropes): (bool, &crate::settings::Blood, &[usize]),
     ) -> Vec<(usize, Capture)> {
         let mut captures = Vec::new();
         let mut sampling = false;
@@ -84,8 +84,11 @@ impl Overlay {
             view,
             viewer,
             camera,
-            precipitation,
-            f32::from(blood.death_size) / 100.,
+            render::LayerOptions {
+                precipitation,
+                pool_scale: f32::from(blood.death_size) / 100.,
+                replaced_ropes,
+            },
             |layer, texture, blend, primitive| {
                 let active = matches!(texture, Texture::Framebuffer | Texture::Distortion { .. });
                 if sampling && !active {

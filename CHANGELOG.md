@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai, **F1 → Contact effects → Detailed rope / hook** draws a
+  braided rope along the game’s grapple path, including during pause.
+  Modern High and Ultra enable it.
+
 - The Kurenai grappling hook stays in the player’s hand while aiming at a
   valid anchor.
 

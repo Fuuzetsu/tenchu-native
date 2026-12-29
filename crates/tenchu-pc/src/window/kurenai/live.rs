@@ -718,6 +718,35 @@ impl Application {
         self.session.notice = Some(error);
         self.session.reset_input();
     }
+    #[cfg(all(test, target_os = "linux"))]
+    pub(in crate::window) fn check_title(&mut self) -> std::sync::Weak<Window> {
+        let view = self.view.as_mut().expect("Kurenai window");
+        let game = &mut self.session;
+        game.controls.check_connection();
+        // A switch performs the normal card check without the opening movie.
+        let mut ports = Default::default();
+        for _ in 0..240 {
+            if game.campaign.at_title() {
+                break;
+            }
+            game.campaign.tick(&mut ports, &mut || 0).unwrap();
+        }
+        assert!(game.campaign.at_title());
+        view.present(game).unwrap();
+        game.key(KeyCode::F1, true);
+        for &page in crate::settings::runtime::Runtime::Kurenai.pages() {
+            game.panel.select_page(page);
+            view.present(game).unwrap();
+        }
+        game.key(KeyCode::Escape, true);
+        game.key(KeyCode::F6, true);
+        assert!(game.launcher.is_some());
+        view.present(game).unwrap();
+        game.key(KeyCode::Escape, true);
+        assert!(!game.menu_active() && game.campaign.at_title());
+        std::sync::Arc::downgrade(&view.window)
+    }
+
     pub(in crate::window) fn crash_report(&self) -> Result<Vec<u8>> {
         self.session.report()
     }

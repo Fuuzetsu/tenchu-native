@@ -294,13 +294,23 @@ mod tests {
                 "The chooser's exit request reached the game"
             );
             self.current.handler().resumed(events);
+            let kurenai = std::env::var_os("TENCHU_KURENAI_DISC").map(|_| Destination::Kurenai);
             for target in [
-                Destination::Gaisen,
-                Destination::Darkness,
-                Destination::Tenchu2,
-                Destination::Darkness,
-            ] {
+                Some(Destination::Gaisen),
+                Some(Destination::Darkness),
+                kurenai,
+                Some(Destination::Tenchu2),
+                Some(Destination::Darkness),
+                kurenai,
+            ]
+            .into_iter()
+            .flatten()
+            {
                 self.current.switch(events, &self.proxy, target).unwrap();
+                assert!(
+                    self.window.upgrade().is_none(),
+                    "The previous game kept its window"
+                );
                 assert_eq!(Destination::last_played(), Some(target));
                 if target == Destination::Gaisen {
                     self.current.switch_error("Unsupported DEFAULT.XBE".into());
@@ -338,7 +348,11 @@ mod tests {
                         app.check_title();
                     }
                     Current::Darkness(app) => self.window = app.check_title(),
-                    Current::Kurenai(_) => unreachable!(),
+                    Current::Kurenai(app) => {
+                        assert_eq!(target, Destination::Kurenai);
+                        assert_eq!(Destination::after_darkness(), target);
+                        self.window = app.check_title();
+                    }
                 }
             }
             self.proxy.send_event(()).unwrap();
@@ -351,7 +365,7 @@ mod tests {
             self.current.handler().exiting(events);
             assert!(
                 self.window.upgrade().is_none(),
-                "RFD view outlived the event loop"
+                "Game view outlived the event loop"
             );
         }
     }
@@ -372,13 +386,26 @@ mod tests {
             std::env::var_os(key)
                 .unwrap_or_else(|| panic!("Set {key} in the private test environment"));
         }
-        let saves = [
+        let mut saves = vec![
             UserFile::Progress,
             UserFile::Tenchu2Progress,
             UserFile::DarknessProgress,
-        ]
-        .map(|file| file.path().unwrap());
-        let before = saves.each_ref().map(|p| std::fs::read(p).ok());
+        ];
+        if std::env::var_os("TENCHU_KURENAI_DISC").is_some() {
+            for key in ["TENCHU_KURENAI_CONFIG", "TENCHU_KURENAI_SAVE"] {
+                std::env::var_os(key)
+                    .unwrap_or_else(|| panic!("Set {key} in the private test environment"));
+            }
+            saves.push(UserFile::KurenaiProgress);
+        }
+        let paths: Vec<_> = saves.into_iter().map(|file| file.path().unwrap()).collect();
+        let saved = || {
+            paths
+                .iter()
+                .map(|path| std::fs::read(path).ok())
+                .collect::<Vec<_>>()
+        };
+        let before = saved();
         crate::tenchu2::menu::connect(std::env::var_os("TENCHU2_JP_DISC").unwrap().as_ref())?;
         let mut events = EventLoop::builder()
             .with_any_thread(true)
@@ -400,7 +427,7 @@ mod tests {
         };
         run_events(events, &mut titles)?;
         assert!(titles.done);
-        assert_eq!(before, saves.each_ref().map(|p| std::fs::read(p).ok()));
+        assert_eq!(before, saved());
         Ok(())
     }
 }

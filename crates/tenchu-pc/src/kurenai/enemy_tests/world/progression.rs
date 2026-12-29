@@ -286,13 +286,23 @@ fn kurenai_disc_elimination() {
     }
     assert_eq!(w.mission.game.elimination.delay, 0);
     assert_eq!(w.mission.game.episode_step, 4);
-    w.mission.game.stage_read_status = 4;
+    let start = w.player.actor.position;
+    w.player.actor.position = glam::Vec3::new(4750., -500., -1350.);
+    w.streaming
+        .tick(&w.stage, &w.data, &mut w.player, &mut w.mission, false)
+        .unwrap();
+    w.player.actor.position = start;
+    assert_eq!(w.mission.game.stage_read_status, 4);
     advance(&mut w);
     assert_eq!(w.mission.game.episode_step, 5);
     assert_eq!(w.mission.game.stage_events, 0);
-    w.mission.game.stage_read_status = 0;
-    advance(&mut w);
-    assert_eq!(w.mission.game.stage_events, 1);
+    for _ in 0..50 {
+        advance(&mut w);
+        if w.mission.game.stage_events != 0 {
+            break;
+        }
+    }
+    assert_eq!(w.mission.game.stage_events & 1, 1);
 }
 
 #[test]

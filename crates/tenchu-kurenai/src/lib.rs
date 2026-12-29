@@ -21,6 +21,7 @@ pub mod random;
 pub mod save;
 pub mod score;
 pub mod skin;
+pub mod streaming;
 pub mod world;
 
 #[cfg(test)]

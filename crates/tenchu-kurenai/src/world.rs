@@ -7,6 +7,7 @@ use crate::{
     items::Rack,
     mission::Mission,
     player::{Control, Player, Resources},
+    streaming::Streaming,
 };
 use tenchu_assets::{
     ReadAt, Result,
@@ -23,6 +24,7 @@ pub enum Phase {
 
 pub struct World {
     pub stage: Stage,
+    pub streaming: Streaming,
     pub camera: Camera,
     pub data: Resources,
     pub mission: Mission,
@@ -50,9 +52,11 @@ impl World {
         let mut player = Player::new(&data, stage.start)?;
         player.model.palette = data.definition.palette;
         let mut mission = mission;
+        mission.game.stage_read_status = 1;
         mission.equip_loadout(&data.items, &mut player.actor, costume);
         let placements = Some((assets.item_map(episode, pattern)?, rack.clone()));
         Ok(Self {
+            streaming: Streaming::new(assets, &stage)?,
             stage,
             camera: Camera::new(&player, &data.camera),
             data,
@@ -79,6 +83,7 @@ impl World {
         let Self {
             camera,
             stage,
+            streaming,
             data,
             mission: m,
             player,
@@ -139,6 +144,9 @@ impl World {
                 control.view = camera.view();
                 control.port = 0;
                 control.judgment = m.game.judgment;
+                control.stage_read_status |= m.game.stage_read_status;
+                control.stage_load_paused |= streaming.load_pause;
+                control.gimmick_flags |= streaming.gimmicks;
                 player.tick_actor(data, stage, port, control, m, timer)?;
                 roster.apply_responses(data, m, first)?;
             }
@@ -149,6 +157,7 @@ impl World {
             m.story_requests(data, player, roster)?;
         }
         if matches!(phase, Phase::Objects | Phase::Running) {
+            streaming.tick(stage, data, player, m, false)?;
             m.game.record_position(stage, player);
         }
         if !paused {

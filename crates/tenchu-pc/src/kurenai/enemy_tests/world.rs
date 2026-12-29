@@ -1,6 +1,8 @@
 use super::*;
 #[path = "world/progression.rs"]
 mod progression;
+#[path = "world/streaming.rs"]
+mod streaming;
 use tenchu_kurenai::{
     items::Rack,
     world::{Phase, World},

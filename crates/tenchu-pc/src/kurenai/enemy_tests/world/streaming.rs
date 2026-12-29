@@ -1,0 +1,81 @@
+use super::{World, load};
+use glam::Vec3;
+
+fn tick(w: &mut World) {
+    let m = &mut w.mission;
+    w.streaming
+        .tick(&w.stage, &w.data, &mut w.player, m, false)
+        .unwrap();
+    m.game.fade.tick(m.game.paused);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC"]
+fn kurenai_disc_warp_direction_and_timing() {
+    let mut w = load(0);
+    let p = &mut w.player.actor;
+    p.position = Vec3::new(5750., -500., -11250.);
+    p.rotation.y = std::f32::consts::FRAC_PI_4;
+    tick(&mut w);
+    assert_eq!(w.streaming.entered, 90);
+    assert_eq!(w.mission.game.stage_read_status, 1);
+    w.player.actor.rotation.y = -std::f32::consts::FRAC_PI_4;
+    w.mission.game.cutscene_status = 4;
+    tick(&mut w);
+    assert_eq!(w.streaming.entered, -1);
+    assert_eq!(w.mission.game.stage_read_status, 1);
+    w.mission.game.cutscene_status = 0;
+    for _ in 0..16 {
+        tick(&mut w);
+        assert_eq!(w.streaming.resident.block(2), Some(0));
+        assert_eq!(w.mission.game.stage_read_status, 4);
+        assert!(w.mission.game.timer_stopped);
+    }
+    tick(&mut w);
+    assert_eq!(w.streaming.resident.block(2), Some(3));
+    assert_eq!(w.streaming.resident.block(8), None);
+    tick(&mut w);
+    assert_eq!(w.streaming.resident.block(8), Some(103));
+    tick(&mut w);
+    assert_eq!(w.streaming.resident.block(9), Some(113));
+    tick(&mut w);
+    assert_eq!(w.streaming.resident.block(10), Some(123));
+    assert_eq!(w.player.actor.position.to_array(), [6150., -1802., -11320.]);
+    assert_eq!(w.mission.game.stage_read_status, 0x4000);
+    for _ in 0..16 {
+        tick(&mut w);
+    }
+    assert_eq!(w.mission.game.stage_read_status, 1);
+    assert_eq!(w.mission.game.flags & 9, 0);
+    assert!(!w.mission.game.timer_stopped);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC"]
+fn kurenai_disc_cutscene_room_changes() {
+    for (ep, mask, duration) in [(7, 128, 6), (8, 128, 6), (16, 8, 5), (17, 8, 5)] {
+        let mut w = load(ep);
+        w.mission.game.cutscene_status = 1;
+        w.mission.game.stage_events = mask;
+        w.mission.game.fade.remaining = -1;
+        w.player.actor.position = Vec3::ZERO;
+        for _ in 0..duration - 1 {
+            tick(&mut w);
+            assert_eq!(w.mission.game.stage_read_status, 4);
+            assert_eq!(w.mission.game.stage_events, 0);
+        }
+        tick(&mut w);
+        let g = &w.mission.game;
+        assert_eq!(g.stage_read_status, 1);
+        assert!(g.timer_stopped);
+        assert_eq!(g.flags & 9, 9);
+        assert_eq!(w.player.actor.position, Vec3::ZERO);
+        if ep < 16 {
+            assert_eq!(w.streaming.resident.file(16), Some(6));
+            assert_eq!(w.streaming.resident.block(6), Some(7));
+        } else {
+            assert_eq!(w.streaming.resident.file(8), Some(7));
+            assert_eq!(w.streaming.resident.block(2), Some(8));
+        }
+    }
+}

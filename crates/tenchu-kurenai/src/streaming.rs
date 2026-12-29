@@ -1,0 +1,321 @@
+//! Logical model residency and map events at priority 200. Model setup
+//! advances even when the GPU never requests the corresponding geometry.
+mod events;
+
+use crate::{
+    Assets, Stage,
+    mission::Mission,
+    player::{Player, Resources, Warp},
+};
+use std::collections::VecDeque;
+use tenchu_assets::{
+    ReadAt, Result,
+    kurenai::{
+        BackgroundBlock, Start,
+        scenery::{Layout, Residency},
+        streaming::Plan,
+    },
+};
+
+pub struct Streaming {
+    pub plan: Plan,
+    pub layout: Layout,
+    pub resident: Residency,
+    pub event: i8,
+    pub entered: i8,
+    pub door_locks: u32,
+    pub gimmicks: u32,
+    pub landscape: u8,
+    pub markers_left: u8,
+    pub load_pause: bool,
+    history: i8,
+    queue: VecDeque<(u8, usize)>,
+    current: Option<Request>,
+    pending: Option<Request>,
+    step: Step,
+    block: usize,
+}
+
+#[derive(Clone, Copy)]
+enum Load {
+    Dynamic(usize),
+    Route(usize),
+    Gate,
+}
+
+#[derive(Clone, Copy)]
+struct Request {
+    load: Load,
+    flags: u16,
+    point: Option<Start>,
+}
+
+#[derive(Clone, Copy)]
+enum Step {
+    Check,
+    Fade,
+    Read,
+    Model(usize),
+    Next,
+    Warp,
+    Resume,
+}
+
+impl Streaming {
+    pub fn new(assets: &Assets<impl ReadAt>, stage: &Stage) -> Result<Self> {
+        let layout = assets.scenery_layout(stage)?;
+        Ok(Self {
+            plan: assets.streaming(stage)?,
+            resident: layout.initial(),
+            layout,
+            event: -1,
+            entered: -1,
+            history: -1,
+            door_locks: 0,
+            gimmicks: 0x80000000,
+            landscape: 0,
+            markers_left: 0,
+            load_pause: false,
+            queue: VecDeque::new(),
+            current: None,
+            pending: None,
+            step: Step::Check,
+            block: 0,
+        })
+    }
+
+    fn loaded(&self, block: &BackgroundBlock) -> bool {
+        self.resident.block(block.bank) == Some(u16::from(block.block as u8))
+    }
+
+    fn request(&mut self, m: &mut Mission, p: &Player, load: Load, flags: u16) -> bool {
+        let g = &mut m.game;
+        if g.cutscene_status & 0x204 != 0 || !g.can_shift(&p.actor) {
+            return false;
+        }
+        let point = match load {
+            Load::Route(index) if flags & 0x41 != 0 => Some(self.plan.routes[index].warp),
+            _ => None,
+        };
+        let req = Some(Request { load, flags, point });
+        match g.stage_read_status {
+            1 => {
+                self.current = req;
+                g.stage_read_status = 4;
+            }
+            2 if self.pending.is_none() => self.pending = req,
+            _ => return false,
+        }
+        g.timer_stopped = true;
+        if flags & 4 != 0 {
+            g.fade.start(15, 0x40000000, 0);
+        } else if flags & 8 != 0 {
+            g.fade.start(15, 0xc0000000, 0);
+        }
+        if flags & 0x100 != 0 {
+            g.cutscene_status |= 0x100;
+        }
+        m.map_control(true);
+        true
+    }
+
+    fn enqueue(&mut self, bank: u8, index: usize) {
+        if let Some(at) = self.queue.iter().position(|q| q.0 == bank) {
+            if self.queue[at].1 == index {
+                return;
+            }
+            self.queue.remove(at);
+        }
+        if self.queue.len() < 14 {
+            self.queue.push_back((bank, index));
+        }
+    }
+
+    fn dynamic(&mut self, m: &mut Mission) -> Result<()> {
+        if self.event >= 100 && !self.plan.completion.is_empty() {
+            let &[model, block] = self
+                .plan
+                .completion
+                .get((self.event - 100) as usize)
+                .ok_or_else(|| format!("Invalid Kurenai completion event {}", self.event))?;
+            let g = &mut m.game;
+            if self.resident.block(model) != Some(block.into()) {
+                if !self.load_pause {
+                    let index = self
+                        .plan
+                        .dynamic
+                        .iter()
+                        .position(|b| b.block == u16::from(block))
+                        .ok_or_else(|| format!("Missing Kurenai completion block {block}"))?;
+                    self.load_pause = true;
+                    g.paused = true;
+                    g.fade.start(15, 0xc0000000, 0);
+                    self.enqueue(model, index);
+                    g.timer_stopped = true;
+                }
+            } else if self.load_pause {
+                self.load_pause = false;
+                g.paused = false;
+                g.fade.start(15, 0xa0000000, 0);
+                g.timer_stopped = false;
+            }
+        }
+        let index = self.event.wrapping_sub(1);
+        if index >= 0 && (self.plan.first..=self.plan.last).contains(&(index as u8)) {
+            let block = self
+                .plan
+                .dynamic
+                .get(index as usize)
+                .ok_or_else(|| format!("Invalid Kurenai dynamic load {index}"))?;
+            self.enqueue(block.bank, index as usize);
+        }
+        Ok(())
+    }
+
+    pub fn tick(
+        &mut self,
+        stage: &Stage,
+        data: &Resources,
+        p: &mut Player,
+        m: &mut Mission,
+        reading_scene: bool,
+    ) -> Result<()> {
+        self.event = if m.game.paused {
+            0
+        } else {
+            self.event(stage, m, p)
+        };
+        self.stream(data, p, m, reading_scene)?;
+        self.entered = if self.history == self.event {
+            -1
+        } else {
+            self.event
+        };
+        self.history = self.event;
+        Ok(())
+    }
+
+    fn blocks(&self, load: Load) -> &[BackgroundBlock] {
+        match load {
+            Load::Route(index) => &self.plan.routes[index].blocks,
+            Load::Gate => &self.plan.stage03_gate,
+            Load::Dynamic(index) => std::slice::from_ref(&self.plan.dynamic[index]),
+        }
+    }
+
+    fn stream(
+        &mut self,
+        data: &Resources,
+        p: &mut Player,
+        m: &mut Mission,
+        reading_scene: bool,
+    ) -> Result<()> {
+        let g = &mut m.game;
+        loop {
+            match self.step {
+                Step::Check => {
+                    if g.stage_read_status == 1 {
+                        if g.cutscene_status & 0x1d != 0 {
+                            break;
+                        }
+                        let Some((_, index)) = self.queue.pop_front() else {
+                            break;
+                        };
+                        self.current = Some(Request {
+                            load: Load::Dynamic(index),
+                            flags: 0,
+                            point: None,
+                        });
+                        g.stage_read_status = 2;
+                    }
+                    self.block = 0;
+                    self.step = Step::Fade;
+                }
+                Step::Fade => {
+                    if g.stage_read_status == 4 && !g.fade.finished() {
+                        break;
+                    }
+                    self.step = Step::Read;
+                }
+                Step::Read => {
+                    if reading_scene {
+                        break;
+                    }
+                    let Some(req) = self.current else {
+                        return Err(format!(
+                            "No Kurenai stage request for status {}",
+                            g.stage_read_status
+                        ));
+                    };
+                    let block = self.blocks(req.load)[self.block];
+                    if self.resident.block(block.bank) == Some(block.block) {
+                        self.step = Step::Next;
+                        break;
+                    }
+                    self.resident.evict(block.evictions | (1 << block.bank));
+                    self.step = Step::Model(0);
+                }
+                Step::Model(index) => {
+                    let file = self.blocks(self.current.unwrap().load)[self.block].file;
+                    let models = self.layout.entries(file);
+                    let model = models.get(index).ok_or_else(|| {
+                        format!("Missing Kurenai background model {file}/{index}")
+                    })?;
+                    self.resident.install(model);
+                    if index + 1 < models.len() {
+                        self.step = Step::Model(index + 1);
+                        break;
+                    }
+                    self.step = Step::Next;
+                }
+                Step::Next => {
+                    if g.stage_read_status == 2 {
+                        self.current = None;
+                        self.step = Step::Check;
+                        g.stage_read_status = 1;
+                        break;
+                    }
+                    self.block += 1;
+                    if self.block < self.blocks(self.current.unwrap().load).len() {
+                        self.step = Step::Read;
+                        break;
+                    }
+                    g.stage_read_status = 0x4000;
+                    self.step = Step::Warp;
+                }
+                Step::Warp | Step::Resume => return self.resume(data, p, m),
+            }
+        }
+        self.dynamic(m)
+    }
+
+    fn resume(&mut self, data: &Resources, p: &mut Player, m: &mut Mission) -> Result<()> {
+        if matches!(self.step, Step::Warp) {
+            let req = self.current.unwrap();
+            if let Some(point) = req.point {
+                let kind = if req.flags & 1 != 0 {
+                    Warp::Direct
+                } else {
+                    Warp::Neutral
+                };
+                p.warp(data, m, point, kind)?;
+            }
+            if req.flags & 0x10 != 0 {
+                m.game.fade.start(15, 0x20000000, 0);
+            } else if req.flags & 0x20 != 0 {
+                m.game.fade.start(15, 0xa0000000, 0);
+            }
+            self.step = Step::Resume;
+        }
+        if m.game.fade.finished() {
+            if m.game.cutscene_status & 1 == 0 {
+                m.map_control(false);
+                m.game.timer_stopped = false;
+            }
+            m.game.stage_read_status = 1;
+            self.current = None;
+            self.step = Step::Check;
+        }
+        Ok(())
+    }
+}

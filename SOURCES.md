@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai streaming and story warps (2026-12-29)
+
+Translated tenchu-kurenai-decomp 8ba3a03 src/stage/{display,basic,
+background_stream,dynamic_loading,load_queue,warp_request,warp_complete,
+event_callbacks,event_stage03,event_stage07,rotating_wall}.c and
+src/character/player_crawl_helpers.c. Resident file reads have no device
+latency. Directory entries still initialize one at a time and a redundant
+read takes the original skip branch. The paused display callback supplies
+event zero as in SLPS-25384 at 0x173130. Dynamic-load pause recovery in
+ordinary play requires verification. Stage gimmicks, door locks and
+landscape changes are exposed separately from the model loader.
+
 ## Kurenai campaign and rack (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/title/menu.c, src/process/

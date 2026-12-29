@@ -47,6 +47,7 @@ pub struct State {
     pub placement: usize,
     pub sleep: bool,
     pub removal_flags: u16,
+    pub retire_step: Option<u8>,
     pub active_hold: i16,
     pub buttons: u32,
     /// Original stack byte when a hazard probe cannot resolve the terrain.
@@ -184,6 +185,21 @@ impl Roster {
         self.slots.len()
     }
 
+    /// GetSurvivalActiveEnemy counts occupied slots even while a task is loading.
+    pub fn active_count(&self) -> usize {
+        self.slots.iter().flatten().count()
+    }
+
+    /// Schedule enemy_reset. Its three steps run at the same priority as the enemy.
+    pub fn kill_enemy(&mut self, slot: usize) -> bool {
+        let Some(enemy) = self.get_mut(slot) else {
+            return false;
+        };
+        enemy.unit.actor.action_flags2 |= 0x1000000;
+        enemy.state.retire_step = Some(0);
+        true
+    }
+
     pub fn get(&self, slot: usize) -> Option<&Enemy> {
         match self.slots.get(slot)?.as_ref()? {
             Task::Running(enemy) => Some(enemy),
@@ -214,6 +230,9 @@ impl Roster {
             return Ok(());
         }
         self.run_enemy(slot, data, stage, player, m, timer)?;
+        if self.slots[slot].is_none() {
+            self.order.retain(|&id| id != slot);
+        }
         if let Some(e) = self.get_mut(slot) {
             e.unit.weapons.update(&e.unit.model, &data.weapons);
             e.unit.update_cord();
@@ -234,6 +253,31 @@ impl Roster {
         let Some(Task::Running(mut enemy)) = entry.take() else {
             unreachable!()
         };
+        if let Some(step) = enemy.state.retire_step {
+            let c = &mut enemy.unit.actor;
+            if step == 0 {
+                c.action_flags2 |= 0x1000000;
+                c.leave_hit_list(&mut m.combat, false);
+                for target in &mut m.master.combat_slots {
+                    if *target == Some(slot) {
+                        *target = None;
+                    }
+                }
+                if player.lock_target.is_some_and(|target| target.id == c.id) {
+                    player.lock_target = None;
+                }
+                c.action = -1;
+                c.motion = -1;
+            } else if step == 2 {
+                if c.flags & 0x800 == 0 {
+                    m.enemies.alive = m.enemies.alive.wrapping_sub(1);
+                }
+                return Ok(());
+            }
+            enemy.state.retire_step = Some(step + 1);
+            self.slots[slot] = Some(Task::Running(enemy));
+            return Ok(());
+        }
         let result = enemy.tick(self, data, stage, player, m, timer);
         self.slots[slot] = Some(Task::Running(enemy));
         result

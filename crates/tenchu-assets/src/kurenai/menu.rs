@@ -4,11 +4,13 @@ mod items;
 pub use items::{ItemGraphics, ItemSprite};
 mod players;
 mod results;
+mod round;
 use super::{Assets, player::Hero, ui};
 use crate::{ReadAt, Result, darkness::float, i16_le, pixels::Image, u16_le, u32_le};
 pub use definitions::{Definition, MissionGraphics, OptionGraphics};
 pub use players::PlayerGraphics;
 pub use results::{Label, ResultGraphics};
+pub use round::RoundGraphics;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Screen {
@@ -17,6 +19,8 @@ pub enum Screen {
     Players,
     Missions,
     Items,
+    PracticeResult,
+    SurvivalResult,
     Results { hero: Hero, rank: u8, costume: u8 },
     Abilities { hero: Hero, id: u8 },
 }
@@ -45,6 +49,7 @@ pub struct Art {
     pub options: Box<OptionGraphics>,
     pub items: Box<ItemGraphics>,
     pub results: Box<ResultGraphics>,
+    pub round: Option<Box<RoundGraphics>>,
     pub missions: Box<MissionGraphics>,
     pub title: [Sprite; 13],
     pub glyphs: [Sprite; 5],
@@ -123,6 +128,7 @@ impl<S: ReadAt> Assets<S> {
             options: Box::new(self.option_graphics()?),
             items: Box::new(self.item_graphics()?),
             results: Box::new(self.result_graphics()?),
+            round: None,
             missions: Box::new(self.mission_graphics()?),
             title: self.menu_sprites(0x2c35d0)?,
             glyphs: self.menu_sprites(0x2c36b0)?,
@@ -139,6 +145,15 @@ impl<S: ReadAt> Assets<S> {
                 art.players = Some(Box::new(self.player_graphics()?));
                 art.read(self, GRAPHICS, 0x2b6db0)?;
                 art.read(self, "ARC/PLSEL.BIN", 0x2b6df0)?;
+            }
+            Screen::PracticeResult | Screen::SurvivalResult => {
+                let practice = screen == Screen::PracticeResult;
+                art.read(
+                    self,
+                    "ARC/EXTRA.BIN",
+                    if practice { 0x2b84a0 } else { 0x2b7fe0 },
+                )?;
+                art.round = Some(Box::new(self.round_graphics(practice, art.extra(0))?));
             }
             Screen::Missions => art.read(self, "ARC/MISSSEL.BIN", 0x2b6e20)?,
             Screen::Items => {

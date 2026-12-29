@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai timed round scoring (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/boss_practice/control.c,
+src/survival/{state,score,items,enemies,stage_control,boss_control,
+boss_models,result,result_draw,product_material,digits,hud}.c,
+src/character/{enemy_lifecycle,hit_entry,enemy_death}.c,
+src/game/battle_control.c and src/scene/{episode,episode_tables}.c.
+Read the wave limits, boss groups, score tables, HUD and ranking
+sprites from SLPS-25384 and ARC/EXTRA.BIN. Preserve hit consumption,
+death and retirement ordering, spawn RNG draws, the secret boss time
+threshold, six-frame practice records and score caps through ranking
+and retry selection. Round control here covers active play. Intro
+and finish transitions, loss prompts and streamed boss changes are
+separate.
+
 ## Kurenai split-screen host (2026-12-29)
 
 Split-screen is a Tenchu Native extension. SLPS-25384 has one story

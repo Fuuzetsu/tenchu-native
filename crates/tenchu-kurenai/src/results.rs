@@ -4,6 +4,8 @@ mod draw;
 mod effects;
 mod panel;
 mod rewards;
+mod round;
+pub use round::{Round, RoundChoice, RoundResult, RoundStatus};
 
 use crate::{
     game::Fade,

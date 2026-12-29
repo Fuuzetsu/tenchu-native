@@ -108,8 +108,6 @@ pub struct ResultTables {
     pub monzen_origins: [[f32; 3]; 3],
     pub counts: [[u8; 4]; 5],
     pub scroll_points: [i16; 5],
-    pub enemy_score: [(u16, u16); 39],
-    pub item_score: [(i32, i32); 6],
 }
 
 impl<S: ReadAt> Assets<S> {
@@ -198,6 +196,37 @@ impl<S: ReadAt> Assets<S> {
             monzen_camera: self.result_camera(0x3671c0 + 3 * 24, None)?,
             counts: self.save_rows(0x367af0)?,
             scroll_points: self.save_rows(0x368240)?.map(i16::from_le_bytes),
+        })
+    }
+}
+
+#[derive(Debug)]
+pub struct RoundTables {
+    pub enemy_score: [(u16, u16); 39],
+    pub item_score: [(i32, i32); 6],
+    pub practice: [[i16; 4]; 11],
+    pub groups: [[u8; 2]; 13],
+    pub stage_sound: [i16; 12],
+    pub max_enemies: [u16; 7],
+    pub wave_kills: [u16; 7],
+    pub spawn_groups: [[u8; 3]; 6],
+    pub spawn_order: [[i16; 21]; 6],
+    pub stage_camera: [i16; 6],
+}
+
+impl<S: ReadAt> Assets<S> {
+    pub fn round_tables(&self) -> Result<RoundTables> {
+        let mut practice = [[0; 4]; 11];
+        for (i, row) in practice.iter_mut().enumerate() {
+            *row = self.save_rows(0x3d3e40 + i * 8)?.map(i16::from_le_bytes);
+        }
+        let mut spawn_order = [[0; 21]; 6];
+        for (i, row) in spawn_order.iter_mut().enumerate() {
+            *row = self
+                .save_rows(self.pointer(0x37eca0 + 4 * i)?)?
+                .map(i16::from_le_bytes);
+        }
+        Ok(RoundTables {
             enemy_score: self
                 .save_rows(0x37ecc0)?
                 .map(|[a, b, c, d]| (u16::from_le_bytes([a, b]), u16::from_le_bytes([c, d]))),
@@ -207,6 +236,14 @@ impl<S: ReadAt> Assets<S> {
                     i32::from_le_bytes([e, f, g, h]),
                 )
             }),
+            practice,
+            groups: self.save_rows(0x37ea80)?,
+            stage_sound: self.save_rows(0x37eb10)?.map(i16::from_le_bytes),
+            max_enemies: self.save_rows(0x37eb28)?.map(u16::from_le_bytes),
+            wave_kills: self.save_rows(0x37eb38)?.map(u16::from_le_bytes),
+            spawn_groups: self.save_rows(0x37eb50)?,
+            spawn_order,
+            stage_camera: self.save_rows(0x37eb68)?.map(i16::from_le_bytes),
         })
     }
 }

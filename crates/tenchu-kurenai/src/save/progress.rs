@@ -327,6 +327,54 @@ impl Progress {
     }
 }
 
+fn insert_record(
+    values: &mut [i32; 3],
+    value: i32,
+    beats: impl Fn(i32, i32) -> bool,
+) -> Option<usize> {
+    let rank = values.iter().position(|&previous| beats(value, previous))?;
+    values.copy_within(rank..2, rank + 1);
+    values[rank] = value;
+    Some(rank)
+}
+
+impl Progress {
+    /// Ranked practice times are always stored in 60 Hz ticks.
+    pub fn record_practice(
+        &mut self,
+        episode: u8,
+        hero: Hero,
+        difficulty: i16,
+        tenths: u32,
+    ) -> Result<Option<usize>> {
+        if !(21..=31).contains(&episode) || !(0..=2).contains(&difficulty) || tenths > 359994 {
+            return Err("Invalid Kurenai practice record".into());
+        }
+        let frames = tenths / 10 * 60 + tenths % 10 * 6;
+        let row =
+            &mut self.bosses[(episode - 21) as usize].times[hero as usize][difficulty as usize];
+        Ok(insert_record(row, frames as i32, |time, previous| {
+            time < previous
+        }))
+    }
+
+    /// Ties move past the tied records and can still displace a lower score.
+    pub fn record_survival(
+        &mut self,
+        episode: u8,
+        hero: Hero,
+        points: i32,
+    ) -> Result<Option<usize>> {
+        if !(33..=39).contains(&episode) || !(0..=999999).contains(&points) {
+            return Err("Invalid Kurenai survival record".into());
+        }
+        let row = &mut self.survival[(episode - 33) as usize].scores[hero as usize];
+        Ok(insert_record(row, points, |score, previous| {
+            score > previous
+        }))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -421,5 +469,24 @@ mod tests {
         assert!(save.game.title_enabled(3));
         assert!(!save.game.title_enabled(1));
         assert_eq!(save.game.missions[0].available, 0);
+    }
+
+    #[test]
+    fn side_rankings_insert_after_ties_and_keep_independent_rows() {
+        let mut p = Progress::default();
+        let hero = Hero::Rin;
+        for (time, rank) in [(701, 0), (701, 1), (770, 2), (650, 0)] {
+            assert_eq!(p.record_practice(22, hero, 2, time).unwrap(), Some(rank));
+        }
+        assert_eq!(p.bosses[1].times[1][2], [3900, 4206, 4206]);
+        assert_eq!(p.record_practice(22, hero, 2, 701).unwrap(), None);
+        assert_eq!(p.bosses[1].times[0][2], [359994; 3]);
+        assert_eq!(p.record_survival(33, hero, 10).unwrap(), Some(1));
+        assert_eq!(p.record_survival(33, hero, 15).unwrap(), Some(0));
+        assert_eq!(p.record_survival(33, hero, 10).unwrap(), None);
+        assert_eq!(p.survival[0].scores[1], [15, 10, 10]);
+        assert_eq!(p.survival[1].scores[1], [10, 5, 1]);
+        assert!(p.record_survival(32, hero, 100).is_err());
+        assert!(p.record_practice(32, hero, 0, 500).is_err());
     }
 }

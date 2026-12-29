@@ -738,3 +738,222 @@ fn kurenai_disc_player_switch_and_camera() {
     assert_eq!(menu.screen(), Screen::Missions);
     assert_eq!(menu.request.hero, Hero::Rin);
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_survival_hits_retirement_replacement_and_records() {
+    use tenchu_assets::kurenai::player::Hero;
+    use tenchu_kurenai::{
+        enemy::Roster,
+        input::{CIRCLE, Port, START},
+        mission::{GameMode, Mission},
+        player::Target,
+        results::{Round, RoundChoice, RoundResult, RoundStatus},
+    };
+    let assets = disc();
+    let mut save = Save::default();
+    let mut m = Mission::new(34, 1);
+    m.mode = GameMode::Survival;
+    let mut world = save
+        .loadout(Hero::Ayame)
+        .load_world(&assets, 0, m, &save)
+        .unwrap();
+    let mut round = Round::new(&mut world, assets.round_tables().unwrap()).unwrap();
+    let art = assets.menu_art(round.screen()).unwrap();
+    let mut timer = || 7;
+    world.roster = Roster::make(
+        assets.enemy_layout(34, 0).unwrap(),
+        &mut world.mission,
+        &mut timer,
+    )
+    .unwrap();
+    for _ in 0..2 {
+        world
+            .roster
+            .initialize(
+                &world.data,
+                &world.stage,
+                &mut world.mission,
+                |_| true,
+                &mut timer,
+            )
+            .unwrap();
+    }
+    assert_eq!(world.roster.active_count(), 2);
+    assert_eq!(world.player.actor.inventory.count(10001), 5);
+    assert_eq!(round.hud(&art, 1200).len(), 11);
+    assert_eq!(round.hud(&art, 300)[6].color[0], [64, 0, 0, 128]);
+    assert!(RoundResult::new(&round, &world, &mut save).is_err());
+    world.mission.score.enemy_hits = 3;
+    round.tick(&mut world, &mut timer).unwrap();
+    assert_eq!((round.score, round.combo), (370, 3));
+    world.mission.score.player_damage();
+    world.mission.score.enemy_hits = 1;
+    let c = &mut world.roster.get_mut(0).unwrap().unit.actor;
+    let id = c.id;
+    let value = round
+        .tables
+        .enemy_score
+        .iter()
+        .find(|pair| pair.0 == c.definition)
+        .unwrap()
+        .1;
+    c.life = 0.;
+    c.action_flags |= 0x20;
+    round.tick(&mut world, &mut timer).unwrap();
+    assert_eq!(round.score, 490 + i32::from(value) * 11 / 10);
+    assert_eq!((round.kills, round.combo), (1, 1));
+    world.player.lock_target = Some(Target {
+        id,
+        position: Default::default(),
+    });
+    world.mission.master.combat_slots[1] = Some(0);
+    round.tick(&mut world, &mut timer).unwrap();
+    for step in 0..3 {
+        world
+            .roster
+            .tick_enemy(
+                0,
+                &world.data,
+                &world.stage,
+                &mut world.player,
+                &mut world.mission,
+                &mut timer,
+            )
+            .unwrap();
+        assert!(world.player.lock_target.is_none());
+        assert_eq!(world.mission.master.combat_slots, [None; 3]);
+        assert_eq!(world.roster.get(0).is_none(), step == 2);
+    }
+    assert_eq!(world.roster.active_count(), 1);
+    round.tick(&mut world, &mut timer).unwrap();
+    assert_eq!(world.roster.active_count(), 2);
+    assert_eq!(round.kills, 1);
+    world.mission.game.mode_timer.start(1);
+    for _ in 0..6 {
+        round.tick(&mut world, &mut timer).unwrap();
+    }
+    assert_eq!(round.status, RoundStatus::Clear);
+    let mut result = RoundResult::new(&round, &world, &mut save).unwrap();
+    assert_eq!(result.items, 3100);
+    assert_eq!(result.total, (round.score + 3100) * 15 / 10);
+    assert_eq!(result.rank, Some(0));
+    assert_eq!(save.game.survival[1].status, 1);
+    assert_eq!(save.game.survival[1].scores[0], [result.total, 10, 5]);
+    let mut port = Port::default();
+    port.digital.pressed = CIRCLE;
+    assert_eq!(result.tick(&port), None);
+    assert_eq!(result.draw(&art).len(), 28);
+    port.digital.pressed = START;
+    let next = (0..124).find_map(|_| result.tick(&port));
+    assert_eq!(next, Some(RoundChoice::Retry));
+    assert_eq!(Save::decode(&save.encode()).unwrap(), save);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_practice_time_and_hidden_boss() {
+    use tenchu_assets::kurenai::player::Hero;
+    use tenchu_kurenai::{
+        enemy::Roster,
+        input::Port,
+        mission::{GameMode, Mission},
+        results::{Round, RoundResult, RoundStatus},
+    };
+    let assets = disc();
+    let mut save = Save::default();
+    let mut timer = || 1;
+    let mut m = Mission::new(21, 2);
+    m.mode = GameMode::BossPractice;
+    let mut world = save
+        .loadout(Hero::Rin)
+        .load_world(&assets, 0, m, &save)
+        .unwrap();
+    world.roster = Roster::make(
+        assets.enemy_layout(21, 0).unwrap(),
+        &mut world.mission,
+        &mut timer,
+    )
+    .unwrap();
+    for _ in 0..2 {
+        world
+            .roster
+            .initialize(
+                &world.data,
+                &world.stage,
+                &mut world.mission,
+                |_| true,
+                &mut timer,
+            )
+            .unwrap();
+    }
+    let mut round = Round::new(&mut world, assets.round_tables().unwrap()).unwrap();
+    for _ in 0..67 {
+        round.tick(&mut world, &mut timer).unwrap();
+    }
+    assert_eq!(world.mission.game.mode_timer.tenths, 11);
+    let boss = &mut world.roster.get_mut(0).unwrap().unit.actor;
+    boss.action_flags |= 0x2000000000;
+    assert_eq!(
+        round.tick(&mut world, &mut timer).unwrap(),
+        RoundStatus::Finishing
+    );
+    world.roster.get_mut(0).unwrap().unit.actor.action_flags |= 0x20;
+    assert_eq!(
+        round.tick(&mut world, &mut timer).unwrap(),
+        RoundStatus::Clear
+    );
+    let mut result = RoundResult::new(&round, &world, &mut save).unwrap();
+    assert_eq!(save.game.bosses[0].times[1][2], [66, 359994, 359994]);
+    let art = assets.menu_art(result.screen()).unwrap();
+    for _ in 0..45 {
+        result.tick(&Port::default());
+    }
+    assert_eq!(result.draw(&art).len(), 9);
+    let mut m = Mission::new(33, 1);
+    m.mode = GameMode::Survival;
+    let mut world = save
+        .loadout(Hero::Rin)
+        .load_world(&assets, 0, m, &save)
+        .unwrap();
+    let mut round = Round::new(&mut world, assets.round_tables().unwrap()).unwrap();
+    for elapsed in [6000, 5999] {
+        round.boss_index = 10;
+        round.status = RoundStatus::Finishing;
+        world.mission.game.mode_timer.start(1);
+        world.mission.game.mode_timer.elapsed = elapsed;
+        round.tick(&mut world, &mut timer).unwrap();
+        if elapsed == 6000 {
+            assert_eq!(round.status, RoundStatus::Clear);
+        } else {
+            assert_eq!(round.status, RoundStatus::LoadingBoss);
+        }
+    }
+    assert_eq!(world.mission.game.mode_timer.tenths, 1801);
+    round.tick(&mut world, &mut timer).unwrap();
+    assert_eq!(world.roster.active_count(), 2);
+    for _ in 0..2 {
+        world
+            .roster
+            .initialize(
+                &world.data,
+                &world.stage,
+                &mut world.mission,
+                |_| true,
+                &mut timer,
+            )
+            .unwrap();
+    }
+    for slot in 0..2 {
+        let c = &mut world.roster.get_mut(slot).unwrap().unit.actor;
+        c.life = 0.;
+        c.action_flags |= 0x20;
+    }
+    round.tick(&mut world, &mut timer).unwrap();
+    round.tick(&mut world, &mut timer).unwrap();
+    assert_eq!(round.boss_index, 12);
+    assert_eq!(round.status, RoundStatus::Clear);
+    let result = RoundResult::new(&round, &world, &mut save).unwrap();
+    assert_eq!(result.rank, Some(0));
+    assert_eq!(&save.game.characters[1].costumes[2..], [0, 0]);
+}

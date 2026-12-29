@@ -67,6 +67,7 @@ struct Drawing<'a, S> {
     environment: &'a Environment,
     debug_lights: Option<&'a [Light]>,
     view: Projection,
+    model_view: skin::ModelView,
     mesh: &'a mut Mesh,
     materials: &'a mut Materials,
 }
@@ -171,7 +172,8 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
                     base = image;
                     mat.texture = Some(0);
                 }
-                self.mesh.triangle(base, light, mat, tri)
+                self.mesh
+                    .model_triangle(&self.model_view, base, light, mat, tri)
             });
         }
     }
@@ -190,7 +192,8 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
             self.view.eye,
             self.view.focal_length,
             |mat, tri| {
-                self.mesh.triangle(base, &light, mat, tri);
+                self.mesh
+                    .model_triangle(&self.model_view, base, &light, mat, tri);
             },
         );
         if let Some(start) = start {
@@ -324,10 +327,11 @@ impl Actors {
         assets: &Assets<impl ReadAt>,
         world: &World,
         (mesh, materials): (&mut Mesh, &mut Materials),
-        (view, viewer): (Projection, Vec3),
+        (view, viewer, depth): (Projection, Vec3, f32),
         options: &super::Options,
     ) -> Result<()> {
         let environment = &world.display.environment;
+        let model_view = skin::ModelView::new(&view, depth);
         let debug = options.debug_light.map(|light| {
             let mut lights = super::model_lights(world).into_owned();
             lights.push(light);
@@ -353,7 +357,7 @@ impl Actors {
             // _modelDataDisplayCloth uses lights 0, 0, 1 at the eye.
             let light = environment.material(false).model_lighting(eye, eye, &[]);
             world.objects.cloth.draw(&environment.cloth, |i, mat, tri| {
-                mesh.triangle(self.cloth[i], &light, mat, tri)
+                mesh.model_triangle(&model_view, self.cloth[i], &light, mat, tri)
             });
         }
         let mut drawing = Drawing {
@@ -366,6 +370,7 @@ impl Actors {
             environment,
             debug_lights: debug.as_deref(),
             view,
+            model_view,
             mesh,
             materials,
         };

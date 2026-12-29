@@ -1,9 +1,11 @@
 //! Character dynamics advance on game ticks. Drawing only reads model state.
 mod attachment;
 mod cloth;
+mod packet;
 mod visibility;
 pub use attachment::Attachments;
 pub use cloth::{Fabric, StageCloth};
+pub use packet::ModelView;
 pub(crate) use visibility::clip_flags;
 pub use visibility::{RigidGroup, intersects_view};
 pub mod shadow;
@@ -41,6 +43,7 @@ pub struct Material {
     pub blend: bool,
     pub cull: bool,
     pub lit: bool,
+    pub scissor: bool,
     pub flags: u32,
     pub primitive: u16,
 }
@@ -67,6 +70,7 @@ impl Material {
             blend: primitive & 0x40 != 0,
             cull: legacy,
             lit,
+            scissor: false,
             primitive,
             flags,
         }
@@ -111,13 +115,14 @@ fn emit_mesh(
 ) {
     let mut vertices = [Vertex::default(); 72];
     for (index, batch) in mesh.iter().enumerate() {
-        let material = Material::new(
+        let mut material = Material::new(
             palette + batch.texture,
             flags,
             batch.primitive,
             bones.len() == 1,
             batch.colors.is_none(),
         );
+        material.scissor = batch.scissor;
         if let Some((target, amount)) = blend {
             let mix = |a: [f32; 3], b: [f32; 3]| {
                 (Vec3::from(a) * (1. - amount) + Vec3::from(b) * amount).to_array()

@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai vertex colors and primitive suppression (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/vu/{skin,legacy,initialize}.vsm
+and src/lighting/{vu_model3,vu_point}.c provide the VU color ranges, tint
+order, FTOI0 conversion and STQ/packed RGBA output. GS Gouraud colors
+interpolate linearly on the screen. Texture coordinates keep perspective.
+The final FCAND 0x3ffff suppresses an ordinary triangle if any of the
+three CLIP masks is set. Skin compares XYZ after FTOI4/ITOF4. Legacy modes
+5 and 6 use the raw divide and the scale/inverse pair from
+src/model/{vu1_packets,vu1_fog}.c. src/camera/{view,projection}.c sets
+projection depth from the stage fog. The original VIF mode distinguishes
+the separate scissor path in mode 9.
+
 ## Kurenai movie return callbacks and narration unlock (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/system/frame.c, src/process/

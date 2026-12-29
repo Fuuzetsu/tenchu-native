@@ -52,6 +52,8 @@ pub struct Batch {
     pub colors: Option<Vec<[f32; 3]>>,
     pub texture: usize,
     pub primitive: u16,
+    /// Legacy mode 9 can replace a suppressed triangle with a clipped fan.
+    pub scissor: bool,
 }
 
 impl Batch {

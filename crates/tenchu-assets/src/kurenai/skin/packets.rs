@@ -157,6 +157,7 @@ pub(super) fn skin(data: &[u8], shape: bool, slots: usize) -> Result<Mesh> {
             colors: None,
             texture,
             primitive: 0x25c,
+            scissor: false,
         });
     }
     super::check_triangles(mesh, u32_le(data, 4)?)
@@ -222,6 +223,7 @@ pub(super) fn legacy(object: &[u8], slots: usize, mesh: &mut Mesh) -> Result<()>
             colors,
             texture,
             primitive,
+            scissor: mode == 18,
         });
     }
     Ok(())

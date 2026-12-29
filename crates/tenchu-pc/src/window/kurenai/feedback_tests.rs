@@ -121,6 +121,7 @@ fn pane(mesh: &mut Mesh, bounds: [f32; 2], y: f32, z: f32, color: [u8; 4]) {
         blend: false,
         cull: false,
         lit: false,
+        scissor: false,
         flags: 0x20000,
         primitive: 3,
     };
@@ -169,6 +170,7 @@ fn kurenai_actor_depth_and_rigid_rgb() -> Result<()> {
         blend: true,
         cull: false,
         lit: false,
+        scissor: false,
         flags: 0,
         primitive: 0x25c,
     };
@@ -229,6 +231,41 @@ fn kurenai_actor_depth_and_rigid_rgb() -> Result<()> {
         [masked[1], masked[5], masked[9], masked[13]],
         [255, 157, 157, 157]
     );
+
+    // At x=5/8 Gouraud red is 159 while STQ still samples u=5/17.
+    let texture = gpu.upload(&[tenchu_assets::pixels::Image {
+        size: [4, 1],
+        rgba: [[255, 255, 0, 255], [255, 255, 0, 255], [255; 4], [255; 4]]
+            .as_flattened()
+            .to_vec(),
+    }]);
+    mesh.clear();
+    let light = tenchu_assets::kurenai::scenery::ModelLighting::default();
+    let plane = [[0., 0.], [1., 0.], [0., 1.], [1., 1.]].map(|[x, y]| skin::Vertex {
+        position: glam::Vec3::new(x * 512., y * 224., 0.5),
+        color: [x, 0., 1., 1.],
+        uv: [x, 0.5],
+        w: 1. + x * 3.,
+        ..Default::default()
+    });
+    for tri in [[0, 1, 2], [2, 1, 3]] {
+        mesh.triangle(
+            texture,
+            &light,
+            skin::Material {
+                texture: Some(0),
+                ..skin
+            },
+            tri.map(|i| plane[i]),
+        );
+    }
+    mesh.upload(&gpu);
+    gpu.draw(&target, &view, [0., 0., 4., 2.], true, |gpu, pass| {
+        mesh.bind(pass);
+        gpu.batch(pass, &mesh, 0..mesh.batches.len());
+    });
+    let pixels = crate::capture::read_pixels(&gpu.device, &gpu.queue, &target)?;
+    assert_eq!(&pixels[8..16], [159, 0, 0, 255, 223, 0, 255, 255]);
     Ok(())
 }
 

@@ -337,6 +337,7 @@ impl Graphics {
                     });
                 }
             }
+            let model_view = skin::ModelView::new(&view, 230_000_000.);
             for actor in &preview.actors {
                 let base = *pages
                     .characters
@@ -347,7 +348,10 @@ impl Graphics {
                     actor.model,
                     view.eye,
                     view.focal_length,
-                    |mat, tri| self.frame.triangle(base, &actor.lighting, mat, tri),
+                    |mat, tri| {
+                        self.frame
+                            .model_triangle(&model_view, base, &actor.lighting, mat, tri)
+                    },
                 );
             }
             if let Some((page, light)) = preview.light_sprite(art) {
@@ -590,7 +594,7 @@ impl Graphics {
                 assets,
                 world,
                 (&mut self.frame, &mut stage.materials),
-                (view, player.into()),
+                (view, player.into(), fog.depth),
                 &self.options,
             )?;
             if self.options.shadows {

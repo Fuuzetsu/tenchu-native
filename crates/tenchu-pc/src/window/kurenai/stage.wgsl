@@ -23,7 +23,7 @@ struct Vertex {
 struct Output {
     @builtin(position) clip: vec4<f32>,
     @location(0) uv: vec2<f32>,
-    @location(1) color: vec4<f32>,
+    @location(1) @interpolate(linear) color: vec4<f32>,
     @location(2) @interpolate(flat) cutoff: f32,
     @location(3) depth: f32,
 }

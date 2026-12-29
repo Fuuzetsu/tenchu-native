@@ -108,6 +108,18 @@ impl Projection {
         }
     }
 
+    /// Models test the camera's original depth range before the host
+    /// normalizes Z. Center, roll and focal length stay the same.
+    pub(crate) fn model_matrix(&self, depth: f32) -> Mat4 {
+        let mut matrix = self.matrix;
+        let [_, _, z, offset] = lens(Vec2::ZERO, 0., 0., depth).row(2).to_array();
+        matrix.x_axis.z = z * self.view.x_axis.z;
+        matrix.y_axis.z = z * self.view.y_axis.z;
+        matrix.z_axis.z = z * self.view.z_axis.z;
+        matrix.w_axis.z = z * self.view.w_axis.z + offset;
+        matrix
+    }
+
     /// RotTransPersfw1w truncates Z even outside the X/Y clip window.
     pub fn focus_depth(&self, point: Vec3) -> f32 {
         let clip = transform(self.matrix, point.extend(1.));

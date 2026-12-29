@@ -1,6 +1,6 @@
 use super::gpu::{Gpu, Mode};
 use bytemuck::{Pod, Zeroable};
-use glam::{Vec3, Vec4};
+use glam::Vec3;
 use std::ops::Range;
 use tenchu_assets::kurenai::{
     scenery::{self, ModelLighting, Scenery},
@@ -262,6 +262,19 @@ impl Mesh {
         }
     }
 
+    pub fn model_triangle(
+        &mut self,
+        view: &skin::ModelView,
+        base: usize,
+        lighting: &ModelLighting,
+        mat: skin::Material,
+        tri: [skin::Vertex; 3],
+    ) {
+        if view.accepts(mat, &tri) {
+            self.triangle(base, lighting, mat, tri);
+        }
+    }
+
     pub fn triangle(
         &mut self,
         base: usize,
@@ -283,21 +296,15 @@ impl Mesh {
         // GREATER 0 only fails at zero alpha, which leaves RGB unchanged
         // when blending is enabled.
         let fringe = mat.rgb_only && (mat.alpha_test > 2 || !mat.blend);
-        self.vertices.extend(tri.map(|v| {
-            let mut rgb = Vec3::from(lighting.ambient);
-            for (direction, color) in lighting.directions.iter().zip(&lighting.colors) {
-                rgb += Vec3::from(*color) * v.normal.dot(Vec3::from(*direction)).max(0.);
-            }
-            Vertex {
-                position: v.position.extend(v.w).into(),
-                uv: v.uv,
-                color: if mat.lit {
-                    (Vec4::from(v.color) * rgb.extend(1.)).into()
-                } else {
-                    v.color
-                },
-                cutoff: (f32::from(mat.alpha_test) - 0.5) / 255.,
-            }
+        self.vertices.extend(tri.map(|v| Vertex {
+            position: v.position.extend(v.w).into(),
+            uv: v.uv,
+            color: if mat.lit {
+                v.lit_color(lighting)
+            } else {
+                v.color
+            },
+            cutoff: (f32::from(mat.alpha_test) - 0.5) / 255.,
         }));
         self.indices.extend([offset, offset + 1, offset + 2]);
         if self.batches.len() > self.merge_from

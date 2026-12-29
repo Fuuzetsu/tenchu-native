@@ -159,3 +159,68 @@ fn kurenai_disc_loadout_world() {
     assert_eq!(world.mission.cutscene_unlock[9], 1);
     assert_eq!(save.loadout(Hero::Rin).rack.get(10008), Some(6));
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_item_choice_uses_buffered_diagonals_and_a_copy_of_stock() {
+    use tenchu_assets::kurenai::player::Hero;
+    use tenchu_kurenai::{
+        input::{CIRCLE, CROSS, DOWN, LEFT, Pad, Port, START, UP},
+        random::Random,
+        save::{ItemChoice, ItemSelect},
+    };
+    let t = disc().save_tables().unwrap();
+    let mut rng = Random::default();
+    let mut calls = 0;
+    let mut port = Port::default();
+    let save = Save::default();
+    let mut screen = ItemSelect::new(save.loadout(Hero::Ayame));
+    let mut flags = 0;
+    let mut tick = |ui: &mut ItemSelect, buttons, flags: &mut u32| {
+        port.update(Pad {
+            buttons,
+            ..Default::default()
+        });
+        ui.tick(&t.item_menu, &port, flags, &mut rng, &mut || {
+            calls += 1;
+            7
+        })
+        .unwrap()
+    };
+    for _ in 0..7 {
+        tick(&mut screen, 0, &mut flags);
+    }
+    assert!(screen.active());
+    assert_eq!((screen.cursor, screen.item, screen.stock[31]), (31, 1, 2));
+    tick(&mut screen, CIRCLE, &mut flags);
+    assert_eq!(screen.loadout.remaining, 6);
+    assert_eq!(screen.stock[31], 1);
+    tick(&mut screen, CROSS, &mut flags);
+    assert_eq!(screen.loadout.remaining, 7);
+    assert_eq!(screen.stock[31], 2);
+    tick(&mut screen, UP, &mut flags);
+    for _ in 0..3 {
+        tick(&mut screen, 0, &mut flags);
+    }
+    assert_eq!(screen.cursor, 31);
+    tick(&mut screen, 0, &mut flags);
+    assert_eq!((screen.cursor, screen.item), (32, 4));
+    tick(&mut screen, LEFT | DOWN, &mut flags);
+    for _ in 0..4 {
+        tick(&mut screen, 0, &mut flags);
+    }
+    assert_eq!((screen.cursor, screen.item), (31, 1));
+    flags = 0xe0;
+    tick(&mut screen, CIRCLE, &mut flags);
+    assert_eq!(flags, 0x80);
+    assert_eq!(screen.loadout.remaining, 0x7ff8);
+    assert_eq!(screen.loadout.rack.get(10001), Some(11));
+    assert_eq!(screen.loadout.rack.get(10009), Some(10));
+    assert_eq!(save.game.characters[0].stock[9], -1);
+    tick(&mut screen, START, &mut flags);
+    for _ in 0..63 {
+        assert_eq!(tick(&mut screen, 0, &mut flags), None);
+    }
+    assert_eq!(tick(&mut screen, 0, &mut flags), Some(ItemChoice::Play));
+    assert!(calls >= 48 + 2 * 76);
+}

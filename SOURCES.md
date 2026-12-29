@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai item selection (2026-12-29)
+
+Ported the menu controls and supply changes from tenchu-kurenai-decomp
+8ba3a03 src/menu/item_select_{create,main,cursor,carry,background,pause,
+title}.c. The cursor starts on cell 31 and reads both six-frame histories
+when the five-count delay expires. Preserve the two wrap searches, carry
+limits, ordering of directional input and Start, and Timer 0 draws for
+the title and 16 strips regardless of rendering. The menu accepts the
+source's command flags directly. PadRead returns none of these flags to
+the menu in this revision, so entry of cheat codes remains separate.
+Scene loads assume resident data. Sprite and model rendering are separate.
+
 ## Kurenai streaming and story warps (2026-12-29)
 
 Translated tenchu-kurenai-decomp 8ba3a03 src/stage/{display,basic,

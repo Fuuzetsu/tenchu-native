@@ -2,6 +2,8 @@
 use crate::input::{Controls, Mapping};
 
 mod card;
+mod item_select;
+pub use item_select::{ItemChoice, ItemSelect, Strip};
 mod loadout;
 mod progress;
 pub use loadout::{CarryError, Loadout};

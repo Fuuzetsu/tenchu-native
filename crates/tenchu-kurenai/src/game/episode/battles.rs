@@ -37,7 +37,7 @@ impl Mission {
         players: Players<'_>,
         roster: &mut Roster,
     ) -> Result<()> {
-        if self.game.episode_step == 1 && self.game.find_bosses(roster, &[20]) {
+        if self.game.episode_step == 1 && self.game.find_bosses(roster, self.episode) {
             roster.battle_others(true);
             self.game.episode_step = 2;
         }
@@ -73,7 +73,7 @@ impl Mission {
             let g = &mut self.game;
             let step = g.episode_step;
             match step {
-                1 if g.find_bosses(roster, &[19, 18]) => g.episode_step += 1,
+                1 if g.find_bosses(roster, self.episode) => g.episode_step += 1,
                 2 | 6 if g.cutscene_status & 4 != 0 => {
                     let second = g.episode_step == 6;
                     let (battle, mask) = if second { (4, 2) } else { (3, 1) };
@@ -146,7 +146,7 @@ impl Mission {
             let g = &mut self.game;
             let step = g.episode_step;
             match step {
-                1 if g.find_bosses(roster, &[12, 10]) => (),
+                1 if g.find_bosses(roster, self.episode) => (),
                 2 | 6 => {
                     let i = usize::from(g.episode_step == 6);
                     if g.judgment != first + i as i16 || !self.start_battle(roster, 9 + i, 1 << i) {

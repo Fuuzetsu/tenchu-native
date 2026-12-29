@@ -2,6 +2,98 @@ use super::*;
 use glam::Vec3;
 use tenchu_kurenai::world::ActorEdit;
 
+fn advance(w: &mut World, ticks: usize) {
+    for _ in 0..ticks {
+        w.tick(&Default::default(), Default::default(), &mut || 7)
+            .unwrap();
+    }
+}
+
+fn timed_round(episode: u8, mode: GameMode) -> World {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut m = Mission::new(episode.into(), 1);
+    m.mode = mode;
+    World::load(&assets, Hero::Rin, 0, m, 0, &Rack::from_save([-1; 100])).unwrap()
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_remove_three_bosses() {
+    let mut w = load(12);
+    advance(&mut w, 3);
+    assert_eq!(w.phase(), Phase::Running);
+    assert!(w.mission.game.targets[1].is_none());
+    assert!(w.edit_actor(0x101, ActorEdit::Remove).is_err());
+    advance(&mut w, 4);
+    assert_eq!(w.mission.game.targets[1], Some(1));
+    assert!(w.edit_actor(0x101, ActorEdit::Remove).is_err());
+    for id in 0x100..=0x102 {
+        w.edit_actor(id, ActorEdit::Defeat).unwrap();
+    }
+    advance(&mut w, 240);
+    assert_eq!(w.mission.game.episode_step, 100);
+    assert!(w.mission.game.slots[1..4].iter().all(|s| !s.active));
+    // Only the first slot still decides the episode branch.
+    assert!(w.edit_actor(0x100, ActorEdit::Remove).is_err());
+    for id in 0x101..=0x102 {
+        w.edit_actor(id, ActorEdit::Remove).unwrap();
+    }
+    advance(&mut w, 5);
+    assert!(w.roster.get(1).is_none() && w.roster.get(2).is_none());
+    assert_eq!(
+        w.mission
+            .next_episode(&w.roster, &w.player.actor, None)
+            .unwrap(),
+        13
+    );
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_remove_pursuit_target() {
+    let mut w = load(3);
+    advance(&mut w, 4);
+    w.mission.game.judgment = 1;
+    w.player.actor.inventory.add(10008, 1);
+    advance(&mut w, 3);
+    let slot = w.mission.game.targets[1].unwrap();
+    let id = w.roster.get(slot).unwrap().unit.actor.id;
+    assert!(
+        w.mission
+            .game
+            .slots
+            .iter()
+            .all(|s| !s.active || s.actor != id)
+    );
+    assert!(w.edit_actor(id, ActorEdit::Remove).is_err());
+    w.edit_actor(id, ActorEdit::Defeat).unwrap();
+    advance(&mut w, 60);
+    assert!(w.mission.game.special_end);
+    assert_eq!(
+        w.mission.game.screen,
+        tenchu_kurenai::game::Screen::GameOver
+    );
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_remove_practice_target() {
+    use tenchu_kurenai::results::RoundStatus;
+
+    let mut w = timed_round(21, GameMode::BossPractice);
+    advance(&mut w, 3);
+    assert_eq!(w.phase(), Phase::Running);
+    assert!(w.edit_actor(0x100, ActorEdit::Remove).is_err());
+    advance(&mut w, 220);
+    assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Fighting);
+    assert!(w.edit_actor(0x100, ActorEdit::Remove).is_err());
+    w.edit_actor(0x100, ActorEdit::Defeat).unwrap();
+    advance(&mut w, 215);
+    assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Clear);
+    w.edit_actor(0x100, ActorEdit::Remove).unwrap();
+}
+
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_actor_edits() {

@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai F1 actor references (2026-12-30)
+
+Reviewed 8ba3a030 `src/game/{episode_events,episode_control,battle_control,
+checkpoints,control_task}.c` and `src/survival/boss_control.c`. F1 removal
+is a native extension. The mission controller still needs the selected
+actors for its first search, active continue points, pursuit, branch
+selection or boss practice checks. Preserve those references while
+needed and leave the explicit defeat action available. SLPS-25384
+fixtures cover the first running field, pursuit failure, practice clear
+and the two expired slots after the three-boss alternate ending.
+
 ## Kurenai optional character refinement (2026-12-30)
 
 Reused the Japanese body batches from 8ba3a03 and the SLPS-25384

@@ -139,6 +139,11 @@ impl World {
             return Ok(());
         }
         let slot = id.checked_sub(0x100).ok_or("Select a mission enemy.")?;
+        let required = matches!(edit, ActorEdit::Remove)
+            && match &self.round {
+                Some(round) => round.needs_practice_actor(&self.roster, slot),
+                None => m.needs_story_actor(&self.roster, slot),
+            };
         let enemy = self
             .roster
             .get_mut(slot)
@@ -152,6 +157,14 @@ impl World {
                     return Err(
                         "Wait for the paired action to finish before removing this actor.".into(),
                     );
+                }
+                if required {
+                    return Err(if actor.life >= 1. {
+                        "The mission needs this actor. Use Kill selected actor to defeat them."
+                    } else {
+                        "This actor is still needed for the mission."
+                    }
+                    .into());
                 }
                 // An F1 removal can precede either player's pickup on the same
                 // tick. The retiring task will never run the carried callback.

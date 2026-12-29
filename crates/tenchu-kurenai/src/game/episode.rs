@@ -10,6 +10,21 @@ use crate::{
 use glam::Vec3;
 use tenchu_assets::{Result, kurenai::Start};
 
+fn boss_models(episode: i16) -> &'static [u16] {
+    match episode {
+        0 | 18..=20 => &[16],
+        3 | 4 => &[17],
+        6 => &[20],
+        7 | 8 => &[19, 18],
+        9 | 10 => &[11],
+        12 => &[31, 32, 33],
+        13 | 14 => &[14, 15],
+        15 => &[13],
+        16 | 17 => &[12, 10],
+        _ => &[],
+    }
+}
+
 struct Players<'a> {
     lead: &'a Character,
     partner: Option<&'a Character>,
@@ -70,7 +85,8 @@ impl GameControl {
             .ok_or_else(|| format!("Missing Kurenai story target {index}"))
     }
 
-    fn find_bosses(&mut self, roster: &mut Roster, models: &[u16]) -> bool {
+    fn find_bosses(&mut self, roster: &mut Roster, episode: i16) -> bool {
+        let models = boss_models(episode);
         loop {
             let i = self.search_step;
             self.targets[i] = roster.find_model(models[i]);
@@ -208,6 +224,41 @@ mod special;
 pub use special::Elimination;
 
 impl Mission {
+    pub(crate) fn needs_story_actor(&self, roster: &Roster, slot: usize) -> bool {
+        let g = &self.game;
+        if g.slots[1..]
+            .iter()
+            .any(|s| s.active && s.actor == slot + 0x100)
+        {
+            return true;
+        }
+        // F1 can run one field before the first search and between
+        // restoring the checkpoints and restarting a boss battle.
+        if g.episode_step <= 1
+            && boss_models(self.episode)
+                .iter()
+                .any(|&model| roster.find_model(model) == Some(slot))
+        {
+            return true;
+        }
+        if g.cutscene_status & 4 != 0
+            && g.episode_step == i32::from(g.battle_step)
+            && g.targets.contains(&Some(slot))
+        {
+            return true;
+        }
+        match self.episode {
+            // The pursuit saves no continue point for the moving target.
+            3 if g.episode_step <= 6 => {
+                g.targets[1].or_else(|| roster.find_model(10)) == Some(slot)
+            }
+            // Results need the defeated flag even after battle checkpoints expire.
+            12 => slot == 0,
+            15 => roster.find_model(13) == Some(slot),
+            _ => false,
+        }
+    }
+
     pub(crate) fn tick_episode(
         &mut self,
         (player, partner): (&mut Player, Option<&Character>),
@@ -269,15 +320,15 @@ impl Mission {
     }
 
     fn boss_fight(&mut self, players: Players<'_>, roster: &mut Roster) -> Result<()> {
-        let (models, battle, mask): (&[u16], usize, u8) = match self.episode {
-            0 | 18..=20 => (&[16], 0, 1),
-            4 => (&[17], 1, 1),
-            9 | 10 => (&[11], 5, 1),
-            13 | 14 => (&[14, 15], 7, 3),
-            15 => (&[13], 8, 1),
+        let (battle, mask) = match self.episode {
+            0 | 18..=20 => (0, 1),
+            4 => (1, 1),
+            9 | 10 => (5, 1),
+            13 | 14 => (7, 3),
+            15 => (8, 1),
             _ => unreachable!(),
         };
-        if self.game.episode_step == 1 && self.game.find_bosses(roster, models) {
+        if self.game.episode_step == 1 && self.game.find_bosses(roster, self.episode) {
             self.game.episode_step = 2;
         }
         if self.game.episode_step == 2

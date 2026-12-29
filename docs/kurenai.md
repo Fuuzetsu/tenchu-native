@@ -495,6 +495,8 @@ Mid-mission saves keep them. Retry reloads the original mission.
 either local player or an active enemy. Defeating a guard runs the game's
 death sequence even outside the active room, so the mission can count
 the defeat. Removing one retires the task. Both can change objectives.
+If the mission or practice round needs an actor, use **Kill selected actor**
+to defeat them. **Remove** becomes available when the game releases them.
 Use F6 to experiment without saving campaign progress.
 
 In the free camera, click a body to select it. **Pick point on floor**

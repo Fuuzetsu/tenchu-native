@@ -71,7 +71,7 @@ impl Mission {
             g.episode_step = 1;
             return Ok(());
         }
-        if g.episode_step == 1 && g.find_bosses(roster, &[17]) {
+        if g.episode_step == 1 && g.find_bosses(roster, self.episode) {
             g.episode_step = 2;
         }
         if g.episode_step == 2 {

@@ -242,6 +242,22 @@ impl Round {
         Ok(())
     }
 
+    pub(crate) fn needs_practice_actor(&self, roster: &Roster, slot: usize) -> bool {
+        if self.request.mode != GameMode::BossPractice
+            || !matches!(self.status, RoundStatus::Waiting | RoundStatus::Fighting)
+        {
+            return false;
+        }
+        let row = self.tables.practice[(self.request.episode - 21) as usize];
+        self.targets
+            .iter()
+            .zip(&row[1..])
+            .any(|(target, &resource)| {
+                resource != -1
+                    && target.or_else(|| roster.find_model(resource as u16)) == Some(slot)
+            })
+    }
+
     fn ready(&mut self, roster: &Roster) -> bool {
         if self.request.mode == GameMode::BossPractice {
             let row = self.tables.practice[(self.request.episode - 21) as usize];

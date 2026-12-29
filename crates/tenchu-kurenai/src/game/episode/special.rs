@@ -168,7 +168,7 @@ impl Mission {
             g.search_step = 0;
             g.episode_step = 1;
         }
-        if g.episode_step == 1 && g.find_bosses(roster, &[31, 32, 33]) {
+        if g.episode_step == 1 && g.find_bosses(roster, self.episode) {
             roster.sleep_after_bosses(true);
             g.save(
                 0,

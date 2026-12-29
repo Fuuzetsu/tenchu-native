@@ -1,0 +1,223 @@
+use super::{Frame, Player, Roster, Streaming};
+use crate::{
+    math::wrap,
+    mission::{HitEvent, Mission},
+    motion::{orientation, transform},
+};
+use glam::Vec3;
+use std::f32::consts::PI;
+use tenchu_assets::kurenai::{collision::Group, skin::placements};
+
+pub(super) struct Wall {
+    data: placements::Wall,
+    step: u8,
+    delay: u8,
+    frame: u8,
+    yaw: f32,
+    previous: f32,
+}
+
+fn rotate(player: &mut Player, pivot: Vec3, angle: f32) {
+    let model = &mut player.model;
+    let actor = &mut player.actor;
+    let relative = model.translation - pivot;
+    let matrix = orientation(Vec3::Y * angle, Vec3::ZERO);
+    let mut position = transform(matrix, relative.extend(0.)).truncate() + pivot;
+    position.y = actor.stage_position.y;
+    model.set_position(position);
+    actor.position = position;
+    actor.stage_position = position;
+    actor.previous_stage_position = position;
+    actor.rotation.y = wrap(model.angles.y + angle);
+    model.set_direction(actor.rotation);
+}
+
+fn camera(m: &mut Mission, scene: i8) {
+    m.hit_events.push(HitEvent::EventCamera {
+        scene: scene as u8,
+        event_group: false,
+        auto_finish: false,
+    });
+}
+
+impl Wall {
+    pub(super) fn new(data: placements::Wall) -> Self {
+        Self {
+            data,
+            step: 0,
+            delay: 0,
+            frame: 0,
+            yaw: 0.,
+            previous: 0.,
+        }
+    }
+
+    fn advance(&mut self, f: &mut Frame, stream: &mut Streaming, m: &mut Mission) {
+        let w = &self.data;
+        let pivot = w.pivot.into();
+        if self.step == 0 {
+            let actor = &f.player.actor;
+            let p = actor.position;
+            if w.event == i16::from(stream.event)
+                && actor.action_flags & 8 != 0
+                && p.y >= w.min_y
+                && (w.min_x..=w.max_x).contains(&p.x)
+                && (w.min_z..=w.max_z).contains(&p.z)
+            {
+                // Every wall publishes zero, even in the stage with three walls.
+                stream.gimmicks = stream.gimmicks & 0x7fffff00 | 0x40000000;
+                m.map_control(true);
+                self.delay = 30;
+                self.step = 1;
+            }
+            return;
+        }
+        if self.step == 1 {
+            rotate(f.player, pivot, 0.);
+            if stream.gimmicks & 0x100 != 0 {
+                return;
+            }
+            camera(m, w.entry_camera);
+            self.step = 2;
+        }
+        if self.step == 2 {
+            if self.delay > 0 {
+                self.delay -= 1;
+                return;
+            }
+            self.frame = 0;
+            self.previous = 0.;
+            f.sound(w.start_sound, pivot);
+            self.step = 3;
+        }
+        if self.step == 3 {
+            self.yaw = wrap(PI * (180. * (PI / 90. * f32::from(self.frame)).sin()) / 180.);
+            rotate(f.player, pivot, self.yaw - self.previous);
+            self.previous = self.yaw;
+            if self.frame >= 22 {
+                if self.frame == 22 {
+                    camera(m, w.exit_camera);
+                }
+                self.yaw += wrap(PI);
+            }
+            self.frame += 1;
+            if self.frame >= 45 {
+                f.sound(w.end_sound, pivot);
+                self.step = 4;
+                self.delay = 30;
+            }
+        } else if self.step == 4 {
+            if self.delay > 0 {
+                self.delay -= 1;
+                return;
+            }
+            m.hit_events.push(HitEvent::KillEventCamera);
+            self.yaw = 0.;
+            stream.gimmicks = stream.gimmicks & !0x40000000 | 0x80000000;
+            self.step = 0;
+            m.map_control(false);
+        }
+    }
+
+    pub(super) fn tick(&mut self, f: &mut Frame, stream: &mut Streaming, m: &mut Mission) {
+        if self.data.visibility & f.mask == 0 {
+            return;
+        }
+        if !f.paused {
+            if f.status & 1 != 0 {
+                return;
+            }
+            self.advance(f, stream, m);
+        }
+        f.draw(self.data.model, self.data.pivot.into(), Vec3::Y * self.yaw);
+    }
+}
+
+pub(super) struct Trap {
+    data: placements::Trap,
+    group: usize,
+    step: u8,
+    frame: u8,
+    enemy: usize,
+    angles: Vec3,
+    position: Vec3,
+}
+
+impl Trap {
+    pub(super) fn new(data: placements::Trap, group: usize) -> Self {
+        Self {
+            data,
+            group,
+            step: 0,
+            frame: 60,
+            enemy: 0,
+            angles: Vec3::ZERO,
+            position: data.position.into(),
+        }
+    }
+
+    fn contains(&self, point: Vec3) -> bool {
+        let p = &self.data;
+        point.y == p.floor_y
+            && (p.min_x..=p.max_x).contains(&point.x)
+            && (p.min_z..=p.max_z).contains(&point.z)
+    }
+
+    fn advance(&mut self, f: &mut Frame, groups: &mut [Group], roster: &Roster, m: &mut Mission) {
+        if self.step == 0 {
+            if self.contains(f.player.actor.position) {
+                m.hit_events.push(HitEvent::Rumble {
+                    port: 0,
+                    small: 1,
+                    large: 100,
+                    frames: 15,
+                });
+                self.step = 1;
+            } else {
+                if let Some(enemy) = roster.get(self.enemy)
+                    && enemy.unit.actor.flags & 0x4000 == 0
+                    && self.contains(enemy.unit.actor.position)
+                {
+                    self.step = 1;
+                }
+                self.enemy = (self.enemy + 1) & 127;
+            }
+            return;
+        }
+        if self.step == 1 {
+            self.frame -= 1;
+            if self.frame != 0 {
+                return;
+            }
+            self.step = 2;
+            groups[self.group].flags |= 0x10;
+            f.sound(self.data.sound, self.data.position.into());
+        }
+        self.position.y =
+            50. + self.data.position[1] + 1000. * (PI / 200. * f32::from(self.frame)).sin();
+        self.angles.x = wrap(PI / 180. + self.angles.x);
+        self.angles.y = wrap(PI / 360. + self.angles.y);
+        self.frame += 1;
+        if self.frame >= 100 {
+            self.step = 3;
+        }
+    }
+
+    pub(super) fn tick(
+        &mut self,
+        f: &mut Frame,
+        groups: &mut [Group],
+        roster: &Roster,
+        m: &mut Mission,
+    ) {
+        if self.step == 3 || self.data.visibility & f.mask == 0 {
+            return;
+        }
+        if !f.paused {
+            self.advance(f, groups, roster, m);
+        }
+        if self.step != 3 {
+            f.draw(self.data.model, self.position, self.angles);
+        }
+    }
+}

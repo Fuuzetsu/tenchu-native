@@ -378,3 +378,250 @@ fn kurenai_disc_attachment_and_cloth() {
     }
     assert_eq!((draws, panels), (116, 28));
 }
+
+mod objects {
+    use super::*;
+    use tenchu_kurenai::{
+        Stage,
+        collision::{Query, Search},
+        combat::Hit,
+        enemy::Roster,
+        mission::{HitEvent, Mission},
+        objects::Objects,
+        player::{Player, Resources},
+        streaming::Streaming,
+    };
+
+    struct Tasks {
+        objects: Objects,
+        player: Player,
+        stage: Stage,
+        mission: Mission,
+        stream: Streaming,
+        roster: Roster,
+        timer_reads: u32,
+    }
+
+    impl Tasks {
+        fn new(ep: u8, position: Vec3) -> Self {
+            let a = assets();
+            let mut stage = a.stage(ep).unwrap();
+            let mut mission = Mission::new(i16::from(ep), 1);
+            let mut stream = Streaming::new(&a, &stage).unwrap();
+            let mut objects = Objects::new(&a, &mut stage, &mut stream, &mut mission).unwrap();
+            let roster =
+                Roster::make(a.enemy_layout(ep, 0).unwrap(), &mut mission, &mut || 0).unwrap();
+            let data = Resources::load(&a, Hero::for_episode(ep).unwrap()).unwrap();
+            let mut player = Player::new(&data, stage.start).unwrap();
+            player.actor.position = position;
+            player.actor.stage_position = position;
+            player.model.set_position(position);
+            mission.register_player(&mut player.actor);
+            objects.initialize(&mut mission, &mut || 0);
+            Self {
+                objects,
+                player,
+                stage,
+                mission,
+                stream,
+                roster,
+                timer_reads: 0,
+            }
+        }
+
+        fn tick(&mut self, n: usize) {
+            for _ in 0..n {
+                self.objects.tick(
+                    &mut self.stage,
+                    &mut self.stream,
+                    &mut self.player,
+                    &self.roster,
+                    &mut self.mission,
+                    &mut || {
+                        self.timer_reads += 1;
+                        0
+                    },
+                );
+            }
+        }
+
+        fn visible(&self, id: u32) -> Option<Vec3> {
+            self.objects
+                .models
+                .iter()
+                .find(|m| m.model == id)
+                .map(|m| m.matrix.w_axis.truncate())
+        }
+
+        fn door_collision(&self) -> bool {
+            let query = Query {
+                mask: 0xffffffff,
+                exclude: 0,
+                player: true,
+            };
+            query
+                .search(
+                    &self.stage.groups,
+                    Vec3::new(13640., -2170., -970.),
+                    Vec3::X * 100.,
+                    Search::Line,
+                )
+                .line
+                .is_some()
+        }
+    }
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_objects_door() {
+        let mut t = Tasks::new(7, Vec3::new(13640., -2100., -970.));
+        t.player.actor.rotation.y = -std::f32::consts::FRAC_PI_2;
+        t.player.actor.action_flags = 2;
+        t.tick(6);
+        let peek = t.visible(2).unwrap();
+        assert!((-990. ..-987.).contains(&peek.z));
+        assert!(t.door_collision());
+        t.player.actor.action_flags = 0;
+        t.tick(1);
+        assert!(!t.door_collision());
+        assert_eq!(t.objects.sounds, [(3153, peek)]);
+        t.tick(10);
+        assert_eq!(t.visible(2).unwrap(), Vec3::new(13672., -2100., -1148.));
+        assert_eq!(t.objects.sounds, [(3154, peek)]);
+        t.tick(1);
+        t.player.actor.position.x = 13460.;
+        t.tick(31);
+        let door = t
+            .stage
+            .groups
+            .iter()
+            .position(|g| g.flags & 0x40 != 0 && g.object == 0 && g.index == 0)
+            .unwrap();
+        assert!(
+            t.stage.groups[door]
+                .faces
+                .iter()
+                .all(|f| f.flags & 0x1000000 != 0)
+        );
+        t.mission.game.paused = true;
+        t.tick(20);
+        t.mission.game.paused = false;
+        t.tick(30);
+        assert!(!t.door_collision());
+        t.tick(1);
+        assert!(t.door_collision());
+        assert!(
+            t.stage.groups[door]
+                .faces
+                .iter()
+                .all(|f| f.flags & 0x1000000 == 0)
+        );
+        t.tick(14);
+        assert_eq!(t.visible(2).unwrap(), Vec3::new(13672.5, -2100., -950.));
+    }
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_objects_wall_and_pitfall() {
+        let mut t = Tasks::new(7, Vec3::new(13400., -2100., -1300.));
+        t.stream.event = 40;
+        t.player.actor.action_flags = 8;
+        t.tick(1);
+        assert_eq!(t.stream.gimmicks, 0x40000000);
+        t.stream.gimmicks |= 0x100;
+        t.tick(10);
+        assert!(t.mission.hit_events.is_empty());
+        t.stream.gimmicks &= !0x100;
+        t.tick(30 + 45);
+        assert!(t.player.actor.position.x < 13311.);
+        assert_eq!(t.player.actor.position, t.player.model.translation);
+        t.tick(31);
+        assert_eq!(t.stream.gimmicks, 0x80000000);
+        assert!(matches!(
+            t.mission.hit_events.as_slice(),
+            [
+                HitEvent::EventCamera { scene: 1, .. },
+                HitEvent::EventCamera { scene: 2, .. },
+                HitEvent::KillEventCamera
+            ]
+        ));
+
+        let mut t = Tasks::new(9, Vec3::new(500., -1200., -3899.));
+        let floor = t
+            .stage
+            .groups
+            .iter()
+            .position(|g| g.flags & 0x40 != 0 && g.object == 2 && g.index == 0)
+            .unwrap();
+        t.tick(60);
+        assert_eq!(t.stage.groups[floor].flags & 0x10, 0);
+        t.tick(1);
+        assert_ne!(t.stage.groups[floor].flags & 0x10, 0);
+        assert_eq!(t.visible(15).unwrap().y, -1140.);
+        assert_eq!(t.objects.sounds[0].0, 3156);
+        t.tick(99);
+        assert!(t.visible(15).is_none());
+    }
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_objects_targets() {
+        let position = Vec3::new(2220., -2300., -2570.);
+        let mut t = Tasks::new(14, position);
+        t.mission.game.paused = true;
+        let player = t.mission.combat.players[0].as_mut().unwrap();
+        player.body = Hit::Sphere {
+            center: position - Vec3::Y * 30.,
+            radius: 20.,
+        };
+        player.action_flags = 4;
+        t.tick(1);
+        assert_eq!(t.stream.markers_left, 6);
+        t.mission.combat.players[0].as_mut().unwrap().action_flags = 1;
+        t.tick(2);
+        assert_eq!(t.stream.markers_left, 5);
+        assert_eq!(t.mission.game.stage_events, 4);
+        assert_eq!(t.mission.combat.breakables.len(), 5);
+
+        let position = Vec3::new(5765., -1800., -11110.);
+        let mut t = Tasks::new(0, position);
+        t.tick(1);
+        let p = t.mission.combat.players[0].as_mut().unwrap();
+        p.strike.flags = 1;
+        p.strike.hits[0] = Hit::Sphere {
+            center: position - Vec3::Y * 50.,
+            radius: 20.,
+        };
+        t.mission.combat.contacts(0);
+        t.tick(1);
+        assert_eq!(t.timer_reads, 7);
+        assert_eq!(t.objects.sounds, [(47, position)]);
+        assert!(
+            t.objects
+                .models
+                .iter()
+                .any(|m| m.model == 20 && m.matrix.w_axis.truncate() == position)
+        );
+        assert!(t.visible(22).is_none());
+        assert!(
+            t.stage
+                .groups
+                .iter()
+                .any(|g| g.origin == position.to_array() && g.flags & 0x90 == 0x90)
+        );
+        t.tick(1);
+        assert_eq!(t.visible(21), Some(position));
+        assert_eq!(t.visible(22).unwrap().y, position.y - 37.);
+        t.tick(12);
+        let faded: Vec<_> = t
+            .objects
+            .models
+            .iter()
+            .filter(|m| m.alpha < 1.)
+            .map(|m| m.model)
+            .collect();
+        assert_eq!(faded, [28]);
+        t.tick(55);
+        assert!(t.visible(22).is_none());
+    }
+}

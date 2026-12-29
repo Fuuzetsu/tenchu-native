@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai moving stage objects (2026-12-29)
+
+Kurenai's independent prop tasks use tenchu-kurenai-decomp 8ba3a03
+src/stage/{create_callbacks,display,background_prop_setup,background_props,
+animated_prop_setup,animated_props,door_setup,door,door_trigger,door_motion,
+rotating_wall_setup,rotating_wall,pitfall_setup,pitfall,episode_marker_setup,
+episode_marker,break_object_setup,break_object,break_fragment}.c and
+src/character/rotate.c. The moving groups and cylinder checks follow
+src/collision/{background_archive_control,hit_queries}.c. Door tests use the
+SLPS-25384 BOH faces and event grid at the first stage 3 sliding door.
+They check that collision remains solid while peeking and returns before
+the panels finish closing. Other disc fixtures exercise the wall camera,
+pitfall, marker and shared fragment fade countdown.
+
 ## Kurenai animated backgrounds (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/stage/background_stream.c,

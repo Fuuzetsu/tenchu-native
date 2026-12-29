@@ -1,6 +1,7 @@
 //! Logical model residency and map events at priority 200. Model setup
 //! advances even when the GPU never requests the corresponding geometry.
 mod events;
+pub(crate) use events::direction;
 
 use crate::{
     Assets, Stage,

@@ -1,0 +1,315 @@
+//! Stage prop tasks at priority 7000. Visibility controls both drawing and
+//! simulation for most of these objects, including collision changes.
+mod breakable;
+mod door;
+mod moving;
+
+use crate::{
+    Assets, Stage,
+    enemy::Roster,
+    math::wrap,
+    mission::{GameMode, Mission},
+    motion::orientation,
+    player::Player,
+    streaming::{Streaming, direction as facing},
+};
+use breakable::{Breakable, Marker};
+use door::Door;
+use glam::{Mat4, Vec3};
+use moving::{Trap, Wall};
+use std::f32::consts::PI;
+use tenchu_assets::{
+    ReadAt, Result,
+    kurenai::{
+        collision::Group,
+        skin::placements::{self, Kind},
+    },
+};
+
+#[derive(Debug, Clone, Copy)]
+pub struct Instance {
+    pub model: u32,
+    pub matrix: Mat4,
+    pub alpha: f32,
+}
+
+#[derive(Default)]
+pub struct Objects {
+    /// Current cut number for the Beniya visibility override.
+    pub cut: usize,
+    pub models: Vec<Instance>,
+    pub sounds: Vec<(i32, Vec3)>,
+    doors: Vec<Door>,
+    walls: Vec<Wall>,
+    traps: Vec<Trap>,
+    props: Vec<Prop>,
+    markers: Vec<Marker>,
+    breakables: Vec<Breakable>,
+    initialized: bool,
+}
+
+struct Frame<'a> {
+    models: &'a mut Vec<Instance>,
+    sounds: &'a mut Vec<(i32, Vec3)>,
+    player: &'a mut Player,
+    status: u32,
+    paused: bool,
+    mask: u32,
+}
+
+impl Frame<'_> {
+    fn sound(&mut self, sound: i32, p: Vec3) {
+        if sound != -1 {
+            self.sounds.push((sound, p));
+        }
+    }
+    fn draw(&mut self, model: u32, position: Vec3, angles: Vec3) {
+        self.models.push(Instance {
+            model,
+            matrix: orientation(angles, position),
+            alpha: 1.,
+        });
+    }
+}
+
+struct Prop {
+    data: placements::Prop,
+    group: Option<usize>,
+    angles: Vec3,
+    phase: f32,
+    descending: bool,
+}
+
+impl Prop {
+    fn tick(&mut self, f: &mut Frame, stage: &mut Stage, step: i16, block: u8) {
+        let scene = f.status & 1 != 0;
+        if let Kind::Hit { active_step, .. } = self.data.kind {
+            if let Some(group) = self.group {
+                disabled(&mut stage.groups[group], active_step != step);
+            }
+            if active_step != step || scene {
+                return;
+            }
+        }
+        let Some(p) = self.data.placement else {
+            return;
+        };
+        if matches!(self.data.kind, Kind::Wheel) && !f.paused {
+            if !matches!(block, 1 | 2) {
+                return;
+            }
+        } else if p.visibility & f.mask == 0 {
+            return;
+        }
+        let mut position: Vec3 = p.position.into();
+        match self.data.kind {
+            Kind::Fixed {
+                hide_in_cutscene,
+                active_step,
+            } => {
+                if (active_step != -1 && step != active_step) || (hide_in_cutscene && scene) {
+                    return;
+                }
+            }
+            Kind::Lantern if !f.paused => {
+                if scene {
+                    return;
+                }
+                self.phase = wrap(PI / 360. + self.phase);
+                self.angles.y = (PI / 180.) * (45. * self.phase.abs().sin());
+            }
+            Kind::Ship => {
+                if !f.paused {
+                    if scene {
+                        return;
+                    }
+                    if self.descending {
+                        self.phase -= 0.25;
+                        if self.phase <= 0. {
+                            self.descending = false;
+                        }
+                    } else {
+                        self.phase += 0.25;
+                        if self.phase > 3. {
+                            self.descending = true;
+                        }
+                    }
+                }
+                position.y += self.phase;
+            }
+            Kind::Tatami => {
+                let hide = scene || matches!(stage.episode, 7 | 8) && step == 6;
+                if !f.paused
+                    && let Some(group) = self.group
+                {
+                    disabled(&mut stage.groups[group], hide);
+                }
+                if hide {
+                    return;
+                }
+            }
+            Kind::Wheel if !f.paused => self.angles.x = wrap(self.angles.x - 0.04),
+            _ => (),
+        }
+        f.draw(p.model, position, self.angles);
+    }
+}
+
+fn disabled(group: &mut Group, disabled: bool) {
+    if disabled {
+        group.flags |= 0x10;
+    } else {
+        group.flags &= !0x10;
+    }
+}
+
+impl Objects {
+    pub fn new(
+        assets: &Assets<impl ReadAt>,
+        stage: &mut Stage,
+        stream: &mut Streaming,
+        m: &mut Mission,
+    ) -> Result<Self> {
+        let p = assets.placements(stage.episode)?;
+        let mut result = Self::default();
+        let preview = m.mode == GameMode::Preview;
+        for (i, g) in stage.groups.iter().enumerate() {
+            if g.flags & 0x40 != 0 && !preview {
+                let index = usize::from(g.index);
+                match g.object {
+                    0 => result.doors.push(Door::new(
+                        *p.doors.get(index).ok_or("Missing Kurenai door")?,
+                        i,
+                    )),
+                    2 => result.traps.push(Trap::new(
+                        *p.traps.get(index).ok_or("Missing Kurenai pitfall")?,
+                        i,
+                    )),
+                    _ => (),
+                }
+            }
+            if g.flags & 0x80 != 0 {
+                let data = p
+                    .breakables
+                    .get(usize::from(g.object))
+                    .ok_or("Missing Kurenai break object")?;
+                result.breakables.push(Breakable::new(data.clone(), g, i));
+            }
+        }
+        result.walls = p.walls.into_iter().map(Wall::new).collect();
+        for data in p.props {
+            let moving = |id| {
+                stage
+                    .groups
+                    .iter()
+                    .position(|g| g.flags & 0x40 != 0 && g.object == id)
+            };
+            let group = match data.kind {
+                Kind::Hit { .. }
+                | Kind::Disable(_)
+                | Kind::Tatami
+                | Kind::Fixed {
+                    hide_in_cutscene: true,
+                    ..
+                } if preview => continue,
+                Kind::Tatami if m.mode == GameMode::BossPractice => continue,
+                Kind::Disable(group) => {
+                    if let Some(i) = moving(group) {
+                        disabled(&mut stage.groups[i], true);
+                    }
+                    continue;
+                }
+                Kind::Hit { group, .. } => moving(group),
+                Kind::Tatami => moving(5),
+                _ => None,
+            };
+            if matches!(data.kind, Kind::Hit { .. }) && group.is_none() {
+                continue;
+            }
+            let yaw = data.placement.map_or(0., |row| row.heading);
+            result.props.push(Prop {
+                data,
+                group,
+                angles: Vec3::Y * yaw,
+                phase: 0.,
+                descending: false,
+            });
+        }
+        result.markers = p
+            .markers
+            .into_iter()
+            .enumerate()
+            .map(|(i, row)| Marker::new(row, i, m))
+            .collect();
+        stream.markers_left = result.markers.len() as u8;
+        Ok(result)
+    }
+
+    /// Creation consumes both swing phases, even though only one is animated.
+    pub fn initialize(&mut self, m: &mut Mission, timer: &mut impl FnMut() -> u16) {
+        if self.initialized {
+            return;
+        }
+        for prop in &mut self.props {
+            if prop.data.kind == Kind::Lantern {
+                prop.phase = PI * (2. * m.random.fraction(timer()));
+                m.random.fraction(timer());
+            }
+        }
+        self.initialized = true;
+    }
+
+    pub fn tick(
+        &mut self,
+        stage: &mut Stage,
+        stream: &mut Streaming,
+        player: &mut Player,
+        roster: &Roster,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) {
+        self.initialize(m, timer);
+        self.models.clear();
+        self.sounds.clear();
+        let status = m.game.cutscene_status;
+        let step = m.game.judgment;
+        let position = player.actor.position.into();
+        let mask = stream
+            .layout
+            .visibility(stage, position, status, step, self.cut)
+            .areas;
+        let block = stage
+            .events
+            .first()
+            .map_or(0, |grid| grid.lookup(player.actor.stage_position.into()));
+        let door_block = stage.events.get(3).map_or(0, |grid| grid.lookup(position));
+        let mut f = Frame {
+            models: &mut self.models,
+            sounds: &mut self.sounds,
+            player,
+            status,
+            mask,
+            paused: m.game.paused,
+        };
+        for marker in self.markers.iter_mut().rev() {
+            marker.tick(&mut f, m, stream);
+        }
+        let first_event = m.hit_events.len();
+        for object in self.breakables.iter_mut().rev() {
+            object.tick(&mut f, &mut stage.groups, m, timer);
+        }
+        m.enemy_signals(first_event);
+        for prop in self.props.iter_mut().rev() {
+            prop.tick(&mut f, stage, step, block);
+        }
+        for wall in self.walls.iter_mut().rev() {
+            wall.tick(&mut f, stream, m);
+        }
+        for trap in &mut self.traps {
+            trap.tick(&mut f, &mut stage.groups, roster, m);
+        }
+        for door in &mut self.doors {
+            door.tick(&mut f, &mut stage.groups, door_block, stream.door_locks);
+        }
+    }
+}

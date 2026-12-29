@@ -11,6 +11,7 @@ pub mod camera;
 pub mod character;
 pub mod collision;
 mod crawl;
+pub mod cutscene;
 pub mod effects;
 pub use crawl::CrawlRegion;
 pub mod input;

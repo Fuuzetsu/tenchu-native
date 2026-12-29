@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai story archive and subtitles (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 include/cutscene.h, src/cutscene/
+{resource_tables,resources,title_resources,startup,initialize_playback,
+initial_pointer}.c and the matching disc. Use the executable's
+StgCutDefTbl at 0x34a590 and CutLangTitleTbl at 0x349c60. Read the
+Japanese C00SNE.BIN and T00TD.TCD ranges by episode, preserving model
+order, the per-cut base after the 32-byte EVDv header, sixteen relative
+track pointers and unsigned glyph indices through the 0xffff sentinel.
+The six variant scenes without caption groups are valid.
+
 ## Kurenai pursuit event (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/game/{episode_events,continue_draw}.c,

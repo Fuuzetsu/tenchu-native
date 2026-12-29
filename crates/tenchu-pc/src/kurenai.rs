@@ -93,6 +93,38 @@ fn check_archive(assets: &Assets<impl ReadAt>) -> Result<ArchiveCounts> {
     Ok(counts)
 }
 
+#[derive(Default)]
+struct StoryCounts {
+    scenes: usize,
+    branches: usize,
+    cuts: usize,
+    frames: usize,
+    lines: usize,
+}
+
+fn check_scenes(assets: &Assets<impl ReadAt>) -> Result<StoryCounts> {
+    let mut counts = StoryCounts::default();
+    for episode in 0..18 {
+        let program = assets.cutscenes(episode)?;
+        for scene in program.scenes {
+            counts.scenes += 1;
+            counts.branches += usize::from(scene.branching);
+            counts.lines += scene.captions.len();
+            counts.cuts += scene.cuts.len();
+            for (i, cut) in scene.cuts.iter().enumerate() {
+                if scene.track(i, 0)?.is_empty() {
+                    return Err(format!(
+                        "Missing Kurenai system track for episode {episode} scene {} cut {i}",
+                        scene.definition.id
+                    ));
+                }
+                counts.frames += cut.duration as usize;
+            }
+        }
+    }
+    Ok(counts)
+}
+
 pub fn audit(disc: Disc<impl ReadAt>) -> Result<()> {
     let assets = Assets::open(disc)?;
     println!("Tenchu Kurenai SLPS-25384 (Japan) — verified executable");
@@ -103,6 +135,11 @@ pub fn audit(disc: Disc<impl ReadAt>) -> Result<()> {
         input.cheats.len(),
         input.commands.iter().map(Vec::len).sum::<usize>(),
         jumps.len()
+    );
+    let story = check_scenes(&assets)?;
+    println!(
+        "{} story scenes, {} branching, {} cuts, {} frames, {} subtitle lines",
+        story.scenes, story.branches, story.cuts, story.frames, story.lines
     );
     let archive = check_archive(&assets)?;
     println!(
@@ -157,6 +194,30 @@ mod tests {
     use super::*;
     use glam::Vec3;
     use tenchu_kurenai::ground::{Diagonal, Trace};
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_cutscenes() {
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+        let c = check_scenes(&assets).unwrap();
+        assert_eq!(
+            (c.scenes, c.branches, c.cuts, c.frames, c.lines),
+            (66, 2, 963, 292126, 1119)
+        );
+        let program = assets.cutscenes(7).unwrap();
+        let scene = &program.scenes[2];
+        assert!(scene.branching);
+        assert_eq!(
+            (scene.definition.next, scene.skip_cut, scene.ends),
+            (6, 49, [48, 48])
+        );
+        assert!(scene.track(49, 15).is_ok());
+        assert!(scene.track(50, 0).is_err());
+        assert!(scene.track(0, 16).is_err());
+        let program = assets.cutscenes(14).unwrap();
+        assert!(program.scenes[3..].iter().all(|s| s.captions.is_empty()));
+    }
 
     #[test]
     #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]

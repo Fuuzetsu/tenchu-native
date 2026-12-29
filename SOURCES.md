@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai scene rendering and offscreen capture (2026-12-29)
+
+Use tenchu-kurenai-decomp 8ba3a03 src/stage/display.c for visibility and
+light timing, src/game/direct.c and src/graphics/{fog_game,fade_draw}.c
+for the screen state, and the VU model, GS material and geometry references
+below. The PC renderer converts the signed 512 by 224 field about (2048,
+2048) to reversed depth, reuses tenchu-pc capture readback, and draws
+resident scene batches and animated skins with wgpu. Alpha-failed character
+texels can write RGB with depth writes disabled. This first pass shades
+per vertex and computes fog from interpolated depth. Separate post-effects,
+stage material animation and per-actor cutscene lighting are incomplete.
+The render command uses a fixed Timer 0 sample of 7 for repeatable stills.
+
 ## Kurenai overlay records and texture alpha (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 include/{draw_primitives,scene}.h,

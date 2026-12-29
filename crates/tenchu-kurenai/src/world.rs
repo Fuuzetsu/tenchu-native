@@ -1,4 +1,5 @@
 //! Game tasks from player activation onwards, with stage and character data resident.
+mod display;
 use crate::{
     Assets, Stage,
     camera::Camera,
@@ -11,6 +12,7 @@ use crate::{
     projection::Projection,
     streaming::Streaming,
 };
+pub use display::Display;
 use tenchu_assets::{
     ReadAt, Result,
     kurenai::{items::ItemMap, player::Hero},
@@ -26,6 +28,7 @@ pub enum Phase {
 
 pub struct World {
     pub stage: Stage,
+    pub display: Display,
     pub streaming: Streaming,
     pub story: Option<Story>,
     pub camera: Camera,
@@ -67,6 +70,7 @@ impl World {
             };
         Ok(Self {
             story,
+            display: Display::new(assets.environment(&stage)?),
             streaming: Streaming::new(assets, &stage)?,
             stage,
             camera: Camera::new(&player, &data.camera),
@@ -102,6 +106,7 @@ impl World {
             camera,
             story,
             stage,
+            display,
             streaming,
             data,
             mission: m,
@@ -111,6 +116,14 @@ impl World {
             placements,
             show_hud,
         } = self;
+        if *phase == Phase::Running && !m.game.paused {
+            let scene = story.as_ref().filter(|_| m.game.cutscene_status & 1 != 0);
+            let bg = scene.map(|s| s.director.playback.screen.background);
+            let eye = scene
+                .and_then(Story::projection)
+                .map_or_else(|| camera.view().eye, |p| p.eye);
+            display.fog.select(&display.environment, eye.into(), bg);
+        }
         m.hit_events.clear();
         m.game.requests.clear();
         let paused = m.game.paused;
@@ -208,6 +221,20 @@ impl World {
                 story.as_ref().is_some_and(Story::reading),
             )?;
             m.game.record_position(stage, player);
+            if !paused && m.game.cutscene_status & 1 == 0 {
+                let position = player.actor.position.into();
+                let visibility = streaming.layout.visibility(
+                    stage,
+                    position,
+                    m.game.cutscene_status,
+                    m.game.judgment,
+                    0,
+                );
+                display.lights = display.environment.lights(position, visibility.areas);
+                display
+                    .flicker
+                    .tick(&mut display.lights, |n| m.random.integer(n, timer()));
+            }
         }
         if !paused {
             if *phase != Phase::Player {
@@ -257,6 +284,9 @@ impl World {
             };
         }
         m.tick_clash_flash(paused, false);
+        if !paused {
+            display.fog.advance();
+        }
         m.game.fade.tick(paused);
         m.total_count = m.total_count.wrapping_add(1);
         Ok(())

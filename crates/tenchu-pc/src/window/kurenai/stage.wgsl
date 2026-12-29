@@ -1,0 +1,64 @@
+struct Camera {
+    projection: mat4x4<f32>,
+    fog: vec4<f32>,
+    rate: vec4<f32>,
+}
+@group(0) @binding(0) var<uniform> view: Camera;
+@group(0) @binding(1) var filtering: sampler;
+@group(1) @binding(0) var material: texture_2d<f32>;
+
+struct Vertex {
+    @location(0) position: vec4<f32>,
+    @location(1) uv: vec2<f32>,
+    @location(2) color: vec4<f32>,
+    @location(3) cutoff: f32,
+}
+struct Output {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) color: vec4<f32>,
+    @location(2) @interpolate(flat) cutoff: f32,
+    @location(3) depth: f32,
+}
+
+@vertex fn world(in: Vertex) -> Output {
+    let p = view.projection * vec4(in.position.xyz, 1.);
+    return Output(p * in.position.w, in.uv, in.color, in.cutoff, p.w);
+}
+
+@vertex fn screen(in: Vertex) -> Output {
+    let p = in.position.xy * vec2(1./256., -1./112.) + vec2(-1., 1.);
+    return Output(vec4(p, 1., 1.), in.uv, in.color, in.cutoff, 0.);
+}
+
+fn sample_color(in: Output) -> vec4<f32> {
+    let c = textureSample(material, filtering, in.uv) * in.color;
+    // scFogSet uses bits 8..14 of the low depth halfword.
+    if in.depth > 0. {
+        let depth = i32(view.fog.w * (6553600. / in.depth - 1.) * (0.5 / 6553599.5));
+        if depth >= 2 && depth < 32768 {
+            let keep = max(f32(depth >> 8u), view.rate.x) / 128.;
+            return vec4(mix(view.fog.rgb, c.rgb, keep), c.a);
+        }
+    }
+    return c;
+}
+
+@fragment fn main(in: Output) -> @location(0) vec4<f32> {
+    let c = sample_color(in);
+    if c.a < in.cutoff { discard; }
+    return c;
+}
+
+// GS AFAIL=RGB_ONLY draws the remaining texels without touching Z.
+@fragment fn fringe(in: Output) -> @location(0) vec4<f32> {
+    let c = sample_color(in);
+    if c.a <= 0. || c.a >= in.cutoff { discard; }
+    return c;
+}
+
+@fragment fn brighten(in: Output) -> @location(0) vec4<f32> {
+    let c = sample_color(in);
+    if c.a < in.cutoff { discard; }
+    return vec4(1.,1.,1.,c.a);
+}

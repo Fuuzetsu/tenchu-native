@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- `tenchu-native render-kurenai GAME.iso OUTPUT.png` renders Japanese
+  Kurenai from disc with animated characters, weapons, stage textures,
+  fog and story cameras. Use `--episode 0..17` and `--ticks N` to choose
+  the starting episode and number of neutral input ticks. Some effects,
+  scenery, props and interface layers are still missing.
+
 - `tenchu-native audit DISC` reads the Japanese Tenchu Kurenai PS2 disc
   (SLPS-25384) and checks episode starts, initial background file ranges,
   ground and object collision, event grids, character skeletons, animation

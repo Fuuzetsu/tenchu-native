@@ -69,7 +69,8 @@ fn kurenai_disc_world_startup() {
     for _ in 0..16 {
         step(&mut w, &mut draws);
     }
-    assert_eq!(draws, 14);
+    // The first map display initializes 17 flickering light slots.
+    assert_eq!(draws, 14 + 17);
     assert_eq!(w.player.model.frame, frame);
     assert_eq!(
         (
@@ -95,17 +96,24 @@ fn kurenai_disc_world_startup() {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_world_combat() {
-    for (enabled, life) in [(true, 68.545334), (false, 71.52739)] {
+    for (enabled, expected_draws) in [(true, 287), (false, 280)] {
         let mut w = load(12);
         w.mission.tech_camera_enabled = enabled;
         let mut alert = None;
         let mut damage = None;
+        let mut draws = 0;
         for tick in 1..=540 {
-            w.tick(&Default::default(), Default::default(), &mut || 7)
-                .unwrap();
-            // The guard initiates a paired attack. Camera cuts share the damage RNG.
-            assert_eq!(w.camera.scripted(), enabled && (202..414).contains(&tick));
-            if tick == 414 && enabled {
+            w.tick(&Default::default(), Default::default(), &mut || {
+                draws += 1;
+                7
+            })
+            .unwrap();
+            // Two paired attacks. Camera cuts share the stage and damage RNG.
+            assert_eq!(
+                w.camera.scripted(),
+                enabled && ((321..429).contains(&tick) || tick >= 478)
+            );
+            if tick == 429 && enabled {
                 assert_eq!(
                     (w.mission.game.fade.mode, w.mission.game.fade.remaining),
                     (0x20000000, 14)
@@ -120,7 +128,8 @@ fn kurenai_disc_world_combat() {
         }
         assert!(alert.unwrap() < damage.unwrap());
         assert_eq!(w.player.actor.life, w.mission.player_life.current);
-        assert!((w.player.actor.life - life).abs() < 0.001);
+        assert!((w.player.actor.life - 78.55455).abs() < 0.001);
+        assert_eq!(draws, expected_draws);
         assert_eq!(w.mission.items.items.len(), 3);
         assert!(w.mission.game.fade.finished());
     }

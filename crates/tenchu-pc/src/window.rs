@@ -11,6 +11,8 @@ pub(crate) mod desktop;
 mod diagnostics;
 mod enemy_replacements;
 mod frontend;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod kurenai;
 mod multiplayer;
 mod navigation;
 pub(crate) mod overlay;

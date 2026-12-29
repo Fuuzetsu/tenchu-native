@@ -77,3 +77,108 @@ fn kurenai_disc_sound_banks_and_stream_archive() {
     }
     assert_eq!(frames, 320010496);
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_voice_queue_and_bank_switches() {
+    use tenchu_kurenai::{
+        audio::{Audio, Event},
+        random::Random,
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut mixer = Audio::load(&assets).unwrap();
+    let mut random = Random::default();
+    let mut timer = || 4887;
+    for (bank, id) in [
+        (Event::None, 22),
+        (Event::Player(1), 1001),
+        (
+            Event::Stage {
+                episode: 0,
+                offset: 0,
+            },
+            3098,
+        ),
+        (
+            Event::Cutscene {
+                block: 0,
+                number: 0,
+            },
+            4001,
+        ),
+    ] {
+        mixer
+            .events(
+                &assets,
+                [bank, Event::Voice(id, 2)],
+                &mut random,
+                &mut timer,
+            )
+            .unwrap();
+        let mut heard = false;
+        for _ in 0..20 {
+            let output = mixer.tick(&assets, false).unwrap();
+            heard |= output.iter().any(|&frame| frame != [0; 2]);
+        }
+        assert!(heard, "{id}");
+        mixer
+            .event(&assets, Event::Off(id), &mut random, &mut timer)
+            .unwrap();
+        for _ in 0..2 {
+            mixer.tick(&assets, false).unwrap();
+        }
+        assert!(!mixer.voice_in_use(2));
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_stream_interrupts_loop_drain_pause_and_fade() {
+    use tenchu_kurenai::audio::{Audio, FRAMES, Music, Status};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut mixer = Audio::load(&assets).unwrap();
+    let mut frames = vec![[0; 2]; HALF_FRAMES * 94];
+    mixer.music(Music::Loop(55));
+    mixer.tick(&assets, false).unwrap();
+    mixer.tick(&assets, false).unwrap();
+    assert_eq!(mixer.music_status(), Status::Ready);
+    let first = mixer.tick(&assets, false).unwrap();
+    mixer.mix(&assets, &mut frames[FRAMES..]).unwrap();
+    assert!(frames.iter().any(|f| f[0] != f[1]));
+    assert!(frames[370432..].iter().all(|&f| f == [0; 2]));
+    assert_eq!(mixer.tick(&assets, false).unwrap(), first);
+    for _ in 0..6 {
+        mixer.tick(&assets, true).unwrap();
+    }
+    assert_eq!(mixer.music_status(), Status::Paused);
+    mixer.tick(&assets, false).unwrap();
+    assert_eq!(mixer.music_status(), Status::Playing);
+    mixer.music(Music::Once(55));
+    for _ in 0..2 {
+        mixer.tick(&assets, false).unwrap();
+    }
+    assert_eq!(mixer.music_status(), Status::Fading);
+    for _ in 0..180 {
+        mixer.tick(&assets, false).unwrap();
+        if mixer.music_status() == Status::Ready {
+            break;
+        }
+    }
+    assert_eq!(mixer.music_status(), Status::Ready);
+    mixer.tick(&assets, false).unwrap();
+    // After the ring first runs dry, the callback requests termination
+    // before the second buffered half can play.
+    mixer
+        .mix(&assets, &mut frames[FRAMES..93 * HALF_FRAMES - 1])
+        .unwrap();
+    assert_eq!(mixer.music_status(), Status::Playing);
+    mixer.mix(&assets, &mut frames[..1]).unwrap();
+    assert_eq!(mixer.music_status(), Status::Ended);
+    mixer.music(Music::Stop);
+    for _ in 0..3 {
+        mixer.tick(&assets, false).unwrap();
+    }
+    assert_eq!(mixer.music_status(), Status::Idle);
+}

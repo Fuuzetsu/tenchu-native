@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai voice and music tasks (2026-12-29)
+
+Translated tenchu-kurenai-decomp 8ba3a03 src/system/frame.c,
+src/sound/{game_bgm,background_control,game_voice,game_queue,game_volume,
+voice_status,game_initialize,resource_load}.c and src/iop/{effect_lifecycle,
+effect_timer,effect_control,timed_control,timed_play,voice_commands,voice,
+stream}.c. Reused the approach from tenchu-audio voice.rs and envelope.rs
+for fractional sample interpolation and the fixed 000f/1fc0 ADSR. The host
+mix uses linear interpolation, immediate key-off and no SPU2 reverb. It
+does not model bus contention, lost RPCs or disc retries. Initial effect
+parameters follow the zero-initialized glbStreoFlag. Timed volume changes
+can still pan these voices. The IOP ring runs on nominal DMA completion
+times independently of how the host submits audio buffers.
+
 ## Kurenai sound data (2026-12-29)
 
 Translated tenchu-kurenai-decomp 8ba3a03 src/process/startup.c,

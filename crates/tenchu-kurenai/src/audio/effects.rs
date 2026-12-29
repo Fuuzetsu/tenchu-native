@@ -1,0 +1,476 @@
+//! EE voice allocation and command batching. The IOP drains a second ring
+//! on its hard timer, independently of the EE frame and of PCM buffer size.
+use std::sync::Arc;
+
+use super::{Assets, Bank, Random, ReadAt, Result};
+use tenchu_assets::{
+    audio::adpcm::Sample,
+    kurenai::audio::{Parameter, Sounds},
+};
+
+const PITCH: u16 = 941;
+const FULL: [u16; 2] = [0x3fff; 2];
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Command {
+    #[default]
+    Empty,
+    Master([u16; 2]),
+    Gain(u8, [u16; 2]),
+    Play(u8, u16, [u16; 2], u16),
+    Off(u16),
+    Stop(u8),
+}
+
+struct Queue<const N: usize> {
+    read: usize,
+    write: usize,
+    entries: [Command; N],
+}
+
+impl<const N: usize> Default for Queue<N> {
+    fn default() -> Self {
+        Self {
+            read: 0,
+            write: 0,
+            entries: [Command::Empty; N],
+        }
+    }
+}
+
+impl<const N: usize> Queue<N> {
+    fn push(&mut self, command: Command) {
+        self.entries[self.write] = command;
+        self.write = (self.write + 1) % N;
+    }
+
+    fn pop(&mut self) -> Option<Command> {
+        if self.read == self.write {
+            return None;
+        }
+        let next = self.entries[self.read];
+        self.read = (self.read + 1) % N;
+        Some(next)
+    }
+}
+
+pub(super) struct Effects {
+    parameters: Vec<Parameter>,
+    common: Sounds,
+    player: Sounds,
+    player_number: u8,
+    other: Sounds,
+    next: u8,
+    controls: [i8; 24],
+    used: u32,
+    previous: u32,
+    ee: Queue<64>,
+    iop: Queue<32>,
+    timer: u8,
+    voices: [Voice; 24],
+    cue: Voice,
+    master: [u16; 2],
+    pub stereo: bool,
+}
+
+impl Effects {
+    pub fn load(assets: &Assets<impl ReadAt>) -> Result<Self> {
+        Ok(Self::new(
+            assets.sound_parameters()?,
+            assets.sound_bank(Bank::Common)?,
+        ))
+    }
+
+    fn new(parameters: Vec<Parameter>, common: Sounds) -> Self {
+        Self {
+            parameters,
+            common,
+            player: Sounds::default(),
+            player_number: 0,
+            other: Sounds::default(),
+            next: 1,
+            controls: [0; 24],
+            used: 0,
+            previous: 0,
+            ee: Queue::default(),
+            iop: Queue::default(),
+            timer: 0,
+            voices: std::array::from_fn(|_| Voice::default()),
+            cue: Voice::default(),
+            master: FULL,
+            stereo: false,
+        }
+    }
+
+    pub fn install(&mut self, assets: &Assets<impl ReadAt>, bank: Bank) -> Result<()> {
+        let data = assets.sound_bank(bank)?;
+        match bank {
+            Bank::Common => self.common = data,
+            Bank::Player(player) => {
+                self.player_number = u8::from(player == 1);
+                self.player = data;
+            }
+            Bank::Stage { .. } | Bank::Cutscene { .. } => {
+                self.stop_effect(0);
+                self.ee = Queue::default();
+                self.other = data;
+            }
+        }
+        Ok(())
+    }
+
+    // SCP_SEGetVoiceStat uses the last reply before requesting the next one.
+    pub fn poll(&mut self) {
+        self.used = self.previous;
+        self.previous = 0;
+        for (i, ctrl) in self.controls.iter_mut().enumerate() {
+            if *ctrl > 0 {
+                *ctrl -= 1;
+            }
+            if *ctrl != 0 {
+                self.used |= 1 << i;
+            }
+            if self.voices[i].sample.is_some() {
+                self.previous |= 1 << i;
+            }
+        }
+    }
+
+    pub fn in_use(&self, voice: u8) -> bool {
+        voice < 24 && self.used & (1 << voice) != 0
+    }
+
+    pub fn allocate(&mut self) -> Option<u8> {
+        for _ in 1..=23 {
+            if self.next > 23 {
+                self.next = 1;
+            }
+            let voice = self.next;
+            self.next += 1;
+            if !self.in_use(voice) {
+                // GetVoice clears the entire mask on success.
+                self.used &= 1 << voice;
+                let ctrl = &mut self.controls[voice as usize];
+                if *ctrl >= 0 {
+                    *ctrl = 2;
+                }
+                return Some(voice);
+            }
+        }
+        None
+    }
+
+    fn mapped(&self, sound: u16) -> Option<u16> {
+        if (3001..4000).contains(&sound) {
+            self.other
+                .exchange
+                .get(usize::from(sound - 3001))
+                .copied()
+                .filter(|&id| id != 0)
+        } else {
+            Some(sound)
+        }
+    }
+
+    pub fn play(
+        &mut self,
+        sound: u16,
+        voice: u8,
+        mut gain: [u16; 2],
+        random: &mut Random,
+        timer: &mut dyn FnMut() -> u16,
+    ) {
+        if voice >= 24 {
+            return;
+        }
+        let mut pitch = if sound >= 4000 { 2 * PITCH } else { PITCH };
+        if sound <= 4000 {
+            let index = match sound {
+                3001.. => sound - 2840,
+                1001.. => sound - 1000 + u16::from(self.player_number) * 30 + 100,
+                _ => sound,
+            };
+            let Some(parameter) = self.parameters.get(usize::from(index)) else {
+                return;
+            };
+            gain = gain.map(|v| v.min(parameter.volume));
+            let change = i32::from(parameter.pitch_variation);
+            if change != 0 {
+                // A failed stage exchange still consumes the random draw.
+                pitch =
+                    pitch.wrapping_add((random.integer(change + change, timer()) - change) as u16);
+            }
+        }
+        if let Some(id) = self.mapped(sound) {
+            self.ee.push(Command::Play(voice, id & 0x7fff, gain, pitch));
+        }
+    }
+
+    pub fn reserve(&mut self, voice: u8, reserved: bool) {
+        if voice < 24 {
+            self.controls[voice as usize] = if reserved { -1 } else { 0 };
+        }
+    }
+
+    pub fn stop(&mut self, voice: u8) {
+        if voice < 24 {
+            self.reserve(voice, false);
+            self.ee.push(Command::Stop(voice));
+        }
+    }
+
+    pub fn off(&mut self, sound: u16) {
+        if let Some(id) = self.mapped(sound) {
+            self.ee.push(Command::Off(id & 0x7fff));
+        }
+    }
+
+    pub fn gain(&mut self, voice: u8, volume: [u16; 2]) {
+        if voice < 24 && self.controls[voice as usize] != 0 {
+            self.ee.push(Command::Gain(voice, volume));
+        }
+    }
+
+    pub fn master(&mut self, volume: [u16; 2]) {
+        self.ee.push(Command::Master(volume));
+    }
+
+    pub fn pause(&mut self, paused: bool, volume: u16) {
+        let id = if paused { 25 } else { 26 };
+        self.cue.key(id, &self.common, id, [volume; 2], PITCH);
+    }
+
+    pub fn transfer(&mut self) {
+        for _ in 0..10 {
+            let Some(command) = self.ee.pop() else { return };
+            self.iop.push(command);
+        }
+        if self.ee.read != self.ee.write {
+            // K2SE_CommandTrans places the sentinel on the zero-filled
+            // eleventh command when ten entries did not drain the EE queue.
+            self.iop.push(Command::Empty);
+        }
+    }
+
+    fn stop_effect(&mut self, sound: u16) {
+        for voice in &mut self.voices[1..] {
+            if sound == 0 || voice.id == sound {
+                voice.stop();
+            }
+        }
+    }
+
+    fn process(&mut self, command: Command) {
+        match command {
+            Command::Empty => {}
+            Command::Master(gain) => self.master = gain,
+            Command::Gain(voice, gain) => self.voices[voice as usize].gain = gain,
+            Command::Stop(voice) => self.voices[voice as usize].stop(),
+            Command::Play(_, 0, ..) => self.stop_effect(0),
+            Command::Off(sound) => self.stop_effect(sound),
+            Command::Play(voice, id, mut gain, pitch) => {
+                let (bank, index) = match id {
+                    4001.. => (&self.other, id - 4000),
+                    3001.. => (&self.other, id - 3000),
+                    2001.. => return, // No second player bank is loaded.
+                    1000.. => (&self.player, id - 1000),
+                    _ => (&self.common, id),
+                };
+                if !self.stereo {
+                    gain = [gain[0].max(gain[1]); 2];
+                }
+                self.voices[voice as usize].key(id, bank, index, gain, pitch);
+            }
+        }
+    }
+
+    pub fn frame(&mut self, paused: bool) -> [i32; 2] {
+        // 36.864 MHz / 256 / 16 = 9000 Hz, three interrupts per 16 frames.
+        self.timer += 3;
+        if self.timer >= 16 {
+            self.timer -= 16;
+            if let Some(command) = self.iop.pop() {
+                self.process(command);
+            }
+        }
+        let mut sum = [0; 2];
+        for voice in &mut self.voices {
+            if let Some([left, right]) = voice.frame() {
+                sum[0] += left;
+                sum[1] += right;
+            }
+        }
+        let cue = self.cue.frame().unwrap_or([0; 2]);
+        if paused {
+            return cue;
+        }
+        std::array::from_fn(|c| cue[c] + scale(sum[c].clamp(-32768, 32767), self.master[c]))
+    }
+}
+
+// Voice and master gains use the signed low 15 bits. The surround branch
+// deliberately produces negative gains represented as values above 0x3fff.
+fn scale(value: i32, gain: u16) -> i32 {
+    (value * i32::from((gain << 1) as i16)) >> 15
+}
+
+#[derive(Default)]
+struct Voice {
+    id: u16,
+    sample: Option<Arc<Sample>>,
+    gain: [u16; 2],
+    phase: u64,
+    pitch: u16,
+    age: usize,
+}
+
+impl Voice {
+    fn key(&mut self, id: u16, bank: &Sounds, index: u16, gain: [u16; 2], pitch: u16) {
+        self.id = id;
+        let Some(sample) = bank.samples.get(usize::from(index.wrapping_sub(1))) else {
+            return;
+        };
+        self.sample = Some(Arc::clone(sample));
+        self.gain = gain;
+        self.phase = 0;
+        self.pitch = pitch;
+        self.age = 0;
+    }
+
+    fn stop(&mut self) {
+        self.id = 0;
+        self.sample = None;
+    }
+
+    fn frame(&mut self) -> Option<[i32; 2]> {
+        let sample = self.sample.as_ref()?;
+        let length = sample.frames.len();
+        let mut index = (self.phase >> 12) as usize;
+        if index >= length {
+            let Some(start) = sample.loop_start else {
+                self.sample = None;
+                return None;
+            };
+            index = start + (index - length) % (length - start);
+            self.phase = (index as u64) << 12 | (self.phase & 0xfff);
+        }
+        let a = i32::from(sample.frames[index]);
+        let b = i32::from(
+            sample
+                .frames
+                .get(index + 1)
+                .copied()
+                .or_else(|| sample.loop_start.map(|i| sample.frames[i]))
+                .unwrap_or(a as i16),
+        );
+        let value = a + (((b - a) * (self.phase as i32 & 0xfff)) >> 12);
+        self.phase += u64::from(self.pitch);
+        // All effect voices use ADSR1=0x000f, ADSR2=0x1fc0 (held sustain).
+        let level = [14336, 28672, 32767, 16383][self.age];
+        self.age = (self.age + 1).min(3);
+        Some(self.gain.map(|gain| scale((value * level) >> 15, gain)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn effects() -> Effects {
+        Effects::new(
+            vec![
+                Parameter {
+                    volume: 4000,
+                    pitch_variation: 0
+                };
+                1536
+            ],
+            Sounds {
+                samples: vec![Arc::new(Sample {
+                    frames: vec![1000, -1000],
+                    loop_start: Some(1),
+                })],
+                exchange: vec![],
+            },
+        )
+    }
+
+    #[test]
+    fn allocation_clears_busy_bits_but_leaves_the_reservation() {
+        let mut effects = effects();
+        effects.reserve(2, true);
+        effects.poll();
+        assert!(effects.in_use(2));
+        assert_eq!(effects.allocate(), Some(1));
+        assert!(!effects.in_use(2));
+        assert_eq!(effects.allocate(), Some(2));
+        effects.poll();
+        effects.poll();
+        assert!(!effects.in_use(1));
+        assert!(effects.in_use(2));
+    }
+
+    #[test]
+    fn overflowed_ee_ring_and_eleven_record_transfer() {
+        let mut effects = effects();
+        for _ in 0..64 {
+            effects.master(FULL);
+        }
+        effects.transfer();
+        assert_eq!(effects.iop.pop(), None);
+        for n in 0..11 {
+            effects.off(n);
+        }
+        effects.transfer();
+        for n in 0..10 {
+            assert_eq!(effects.iop.pop(), Some(Command::Off(n)));
+        }
+        assert_eq!(effects.iop.pop(), Some(Command::Empty));
+        effects.transfer();
+        assert_eq!(effects.iop.pop(), Some(Command::Off(10)));
+    }
+
+    #[test]
+    fn exchange_happens_after_pitch_and_parameter_selection() {
+        let mut effects = effects();
+        effects.parameters[161].pitch_variation = 50;
+        let mut random = Random::default();
+        let mut expected = random;
+        expected.draw(12);
+        effects.play(3001, 2, FULL, &mut random, &mut || 12);
+        assert_eq!(random, expected);
+        assert_eq!(effects.ee.pop(), None);
+        effects.other.exchange.push(3004);
+        let pitch = 941 + expected.integer(100, 83) - 50;
+        effects.play(3001, 2, [3000, 7000], &mut random, &mut || 83);
+        assert_eq!(
+            effects.ee.pop(),
+            Some(Command::Play(2, 3004, [3000, 4000], pitch as u16))
+        );
+        effects.play(4002, 3, FULL, &mut random, &mut || panic!());
+        assert_eq!(effects.ee.pop(), Some(Command::Play(3, 4002, FULL, 1882)));
+    }
+
+    #[test]
+    fn independent_timer_preserves_voice_zero_and_sample_loop() {
+        let mut effects = effects();
+        for voice in 0..=1 {
+            effects.ee.push(Command::Play(voice, 1, FULL, PITCH));
+        }
+        effects.transfer();
+        for _ in 0..5 {
+            assert_eq!(effects.frame(false), [0; 2]);
+        }
+        assert!(effects.frame(false)[0] > 0);
+        for _ in 0..64 {
+            effects.frame(false);
+        }
+        let both = effects.frame(false)[0];
+        effects.process(Command::Off(0));
+        let one = effects.frame(false)[0];
+        assert!(both < one && one < 0);
+        effects.process(Command::Stop(0));
+        assert_eq!(effects.frame(false), [0; 2]);
+        assert_eq!(scale(1000, 0x6000), -500);
+    }
+}

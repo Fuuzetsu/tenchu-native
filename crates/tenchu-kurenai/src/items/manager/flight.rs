@@ -50,7 +50,7 @@ impl Item {
                 self.visible = true;
                 return;
             }
-            if matches!(self.code, 0x2717 | 0x271b | 0x276b) {
+            if matches!(self.code, 0x2717 | 0x271b | 0x276b | 0x2747 | 0x276f) {
                 if self.code != 0x276b {
                     self.body.flags |= 0x8000;
                 }
@@ -65,6 +65,15 @@ impl Item {
             if self.code == 0x2742 {
                 self.angles.y = wrap(self.child_index as f32 * (-PI / 16.) - PI / 4.);
                 self.step = 2;
+                self.visible = true;
+                return;
+            }
+            if matches!(self.code, 0x2746 | 0x2749) {
+                if self.code == 0x2749 {
+                    self.angles.x = PI;
+                    self.angles.y = PI;
+                }
+                self.step = 8;
                 self.visible = true;
                 return;
             }
@@ -141,6 +150,8 @@ impl Item {
                         | 0x2736
                         | 0x2737
                         | 0x2738
+                        | 0x2746
+                        | 0x2749
                         | 0x274b
                 ) || matches!(self.code, 0x2715 | 0x2723) && self.body.flags & 0x400 != 0)
             {
@@ -406,7 +417,16 @@ impl Item {
             }
             if matches!(
                 self.code,
-                0x2713 | 0x2716 | 0x2717 | 0x271a | 0x271b | 0x272f | 0x2742 | 0x274d | 0x2765
+                0x2713
+                    | 0x2716
+                    | 0x2717
+                    | 0x271a
+                    | 0x271b
+                    | 0x272f
+                    | 0x2742
+                    | 0x2747
+                    | 0x274d
+                    | 0x2765
             ) {
                 if self.code != 0x2713 {
                     self.direction = normalized(self.direction);

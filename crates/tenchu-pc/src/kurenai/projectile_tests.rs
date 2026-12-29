@@ -579,3 +579,112 @@ fn kurenai_disc_sticky() {
         });
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_guns() {
+    for (code, hold) in [(0x2746, 1), (0x2746, 70), (0x2746, -1), (0x2749, 1)] {
+        fixture(|stage, data, mut player, mut control| {
+            let mut m = Mission::new(0, 1);
+            m.register_player(&mut player.actor);
+            player.actor.inventory.add(code, 1);
+            let mut port = Port::default();
+            control.view.eye = player.actor.position - Vec3::Y * 100.;
+            control.view.target = control.view.eye + Vec3::new(-60., 12., -80.);
+            let mut returned = None;
+            let mut effects = vec![];
+            let mut body = vec![];
+            let mut strikes = vec![];
+            let mut first = None;
+            for tick in 0..220 {
+                m.combat.contacts(0);
+                m.hit_events.clear();
+                port.update(Pad {
+                    buttons: if tick < hold || hold < 0 && tick <= 20 {
+                        TRIANGLE | if tick == 20 && hold < 0 { SQUARE } else { 0 }
+                    } else {
+                        0
+                    },
+                    ..Default::default()
+                });
+                player
+                    .tick(data, stage, &port, control, &mut m, &mut || 0)
+                    .unwrap();
+                m.tick_items(stage, data, &mut player, &mut || 0);
+                if player.actor.action != 0x61 {
+                    returned.get_or_insert(tick);
+                }
+                for e in &m.hit_events {
+                    if let HitEvent::Effect { kind, .. } = e {
+                        effects.push((tick, *kind));
+                    }
+                }
+                if let Some(o) = m
+                    .combat
+                    .targets
+                    .iter()
+                    .find(|o| matches!(o.category, 0x276f | 0x2747))
+                {
+                    first.get_or_insert((tick, o.velocity, o.strike.damage));
+                    if let Hit::Sphere { radius, .. } = o.body {
+                        body.push((tick, radius));
+                    }
+                    if let Hit::Sphere { radius, .. } = o.strike.hits[0] {
+                        strikes.push((tick, radius));
+                    }
+                }
+            }
+            assert!(m.items.items.is_empty());
+            assert_eq!(player.actor.inventory.count(code), u8::from(hold < 0));
+            if hold < 0 {
+                assert_eq!(returned, Some(21));
+                assert_eq!(first, None);
+                return;
+            }
+            let rin = data.definition.hero == Hero::Rin;
+            if code == 0x2746 && rin {
+                // Forced inventory only. Stage placement substitutes the fire arrow.
+                assert_eq!(first, None);
+                assert!(effects.is_empty());
+                assert_eq!(returned, Some(if hold == 1 { 15 } else { 75 }));
+                return;
+            }
+            let (launch, velocity, damage) = first.unwrap();
+            if code == 0x2749 {
+                let (tick, impact) = if rin { (90, 91) } else { (56, 62) };
+                assert_eq!(effects, [(tick, 0x78), (impact, 0x79)]);
+                assert_eq!((launch, damage), (tick, 120.));
+                assert!((velocity.length() - 60.).abs() < 0.001);
+                assert!(body.is_empty());
+                if rin {
+                    assert!(strikes.is_empty());
+                } else {
+                    assert_eq!(
+                        strikes,
+                        (56..=62).map(|tick| (tick, 30.)).collect::<Vec<_>>()
+                    );
+                }
+                return;
+            }
+            let (start, impact, first_body, first_blast) = if hold == 1 {
+                (41, 54, 42, 54)
+            } else {
+                (71, 89, 74, 90)
+            };
+            assert_eq!((launch, damage), (start, 100.));
+            assert!((velocity.length() - 32.).abs() < 0.001);
+            assert_eq!(effects, [(start, 0x7a), (impact, 0x7b)]);
+            assert_eq!(
+                body,
+                (first_body..impact)
+                    .step_by(4)
+                    .map(|tick| (tick, 20.))
+                    .collect::<Vec<_>>()
+            );
+            assert_eq!(
+                strikes,
+                [0, 4, 8, 12, 16, 20].map(|dt| (first_blast + dt, 150.))
+            );
+        });
+    }
+}

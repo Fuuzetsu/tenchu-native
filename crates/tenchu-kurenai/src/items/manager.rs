@@ -11,6 +11,7 @@ mod bombs;
 mod caltrops;
 mod fireworks;
 mod flight;
+mod guns;
 mod lures;
 mod mines;
 mod mouse;
@@ -377,6 +378,16 @@ impl Item {
             }
             State::Bound | State::Stay if self.code == 0x2765 => self.arrow_stay(ctx),
             State::Bound | State::Stay if self.code == 0x274d => self.fire_arrow_blast(ctx),
+            State::Release if self.code == 0x2747 => self.cannon(ctx),
+            State::Release if self.code == 0x276f => self.bamboo_shot(ctx),
+            State::Knocked if self.code == 0x276f => self.projectile(ctx),
+            State::Bound | State::Stay if self.code == 0x276f => self.bamboo_impact(ctx),
+            State::Bound | State::Stay | State::DropBound | State::DropStay
+                if self.code == 0x2747 =>
+            {
+                self.explosion(ctx)
+            }
+            State::Water if self.code == 0x2746 => self.drop_stay(ctx),
             State::Reflected => self.projectile(ctx),
             State::Release | State::Bound | State::Knocked
                 if matches!(self.code, 0x2713 | 0x2717 | 0x276b) =>
@@ -403,7 +414,7 @@ impl Item {
             State::Water
                 if !matches!(
                     self.code,
-                    0x2735 | 0x2714 | 0x271f | 0x2722 | 0x2738 | 0x2745 | 0x276b
+                    0x2735 | 0x2714 | 0x271f | 0x2722 | 0x2738 | 0x2745 | 0x276b | 0x276f
                 ) =>
             {
                 self.sink(ctx)

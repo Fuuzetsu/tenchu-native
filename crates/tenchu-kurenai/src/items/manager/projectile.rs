@@ -46,11 +46,21 @@ impl Item {
             ItemResponse::Reflect(owner) | ItemResponse::Deflect(owner)
                 if matches!(
                     self.code,
-                    0x2713 | 0x2717 | 0x271b | 0x272f | 0x276b | 0x2742 | 0x274d | 0x2765
+                    0x2713
+                        | 0x2717
+                        | 0x271b
+                        | 0x272f
+                        | 0x276b
+                        | 0x2742
+                        | 0x274d
+                        | 0x2765
+                        | 0x2747
+                        | 0x276f
                 ) =>
             {
                 self.owner = Some(owner);
-                self.state = if self.code == 0x2742 || matches!(response, ItemResponse::Reflect(_))
+                self.state = if matches!(self.code, 0x2742 | 0x2747)
+                    || matches!(response, ItemResponse::Reflect(_))
                 {
                     if self.code == 0x272f {
                         State::Bound
@@ -138,6 +148,10 @@ impl Item {
             drift += self.drift;
             self.body.velocity *= self.speed_scale;
         }
+        self.projectile_movement(ctx, drift)
+    }
+
+    pub(super) fn projectile_movement(&mut self, ctx: &Update, drift: f32) -> Vec3 {
         let mut movement = self.body.velocity;
         if self.body.flags & 0x100 != 0 || self.state == State::Reflected {
             movement.y = (movement.y + drift).min(45.);
@@ -213,10 +227,23 @@ impl Item {
             movement,
         );
         if hit == 0 {
-            ctx.combat.object_mut(Some(self.id)).unwrap().strike.hits[0] = Hit::Sphere {
-                center: self.body.position,
-                radius: 15.,
-            };
+            if self.code == 0x2747 && self.state == State::Release {
+                if self.hit_phase(ctx) {
+                    ctx.combat.object_mut(Some(self.id)).unwrap().body = Hit::Sphere {
+                        center: self.body.position,
+                        radius: 20.,
+                    };
+                }
+            } else {
+                ctx.combat.object_mut(Some(self.id)).unwrap().strike.hits[0] = Hit::Sphere {
+                    center: self.body.position,
+                    radius: if self.code == 0x276f && self.state == State::Release {
+                        30.
+                    } else {
+                        15.
+                    },
+                };
+            }
         } else {
             self.state = if hit == 2 {
                 State::Water
@@ -227,7 +254,7 @@ impl Item {
             };
             self.step = 0;
         }
-        self.visible = true;
+        self.visible = self.code != 0x276f;
     }
 
     pub(super) fn projectile(&mut self, ctx: &mut Update) {

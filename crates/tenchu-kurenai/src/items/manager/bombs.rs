@@ -117,9 +117,13 @@ impl Item {
             o.body = Hit::None;
             o.strike.flags = 0x10027051;
             o.collision_flags |= 4;
-            o.strike.damage = 50.;
+            let cannon = self.code == 0x2747;
+            o.strike.damage = if cannon { 100. } else { 50. };
             o.attack_filter &= !2;
-            self.blast(ctx, 0x71, self.body.position);
+            self.blast(ctx, if cannon { 0x7b } else { 0x71 }, self.body.position);
+            if cannon {
+                ctx.events.push(HitEvent::Sound(self.id, 0x3d));
+            }
             self.frames = 20;
             self.step = 1;
         }

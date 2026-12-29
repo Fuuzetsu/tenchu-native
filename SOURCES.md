@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai cannon and bamboo gun (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/item_use_cannon.c`,
+`item_use_bamboo_gun.c`, `src/item/cannon.c`, `cannon_explosion.c`,
+`bamboo_gun.c`, `bamboo_gun_impact.c`, `held.c`, `definitions.c` and
+`include/projectile_flight.h`. Japanese task timings include the cannon
+body's staggered contact checks and shared bomb damage timer. The bamboo
+projectile travels on its own attack volume. The tests also force equipment
+normally excluded from Rin's stage placements.
+
 ## Kurenai arrows (2026-12-29)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/item_use_arrow.c`,

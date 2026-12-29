@@ -157,10 +157,11 @@ impl Player {
         }
         match self.item.code {
             0x2761..=0x2763 | 0x2766 | 0x2767 => self.switch_weapon(data, m),
+            0x2749 => self.bamboo_gun(data, control.view, m),
             0x2714 => self.caltrops(data, m),
             0x2730 | 0x2731 | 0x2738 => self.magic(data, m, timer),
             0x2742 => self.spread_throw(data, control, m),
-            0x2713 | 0x2716 | 0x271a | 0x272f | 0x276b | 0x274d | 0x2765 => {
+            0x2713 | 0x2716 | 0x271a | 0x272f | 0x276b | 0x2746 | 0x274d | 0x2765 => {
                 self.sight_item(data, stage, control, m)
             }
             0x2715 | 0x2719 | 0x271c | 0x2720 | 0x2721 | 0x2723 | 0x2737 | 0x274b => {

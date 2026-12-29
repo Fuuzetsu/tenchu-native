@@ -113,11 +113,15 @@ impl Player {
         let step = self.actor.step;
         let tube = matches!(self.item.code, 0x2716 | 0x271a);
         let bow = self.item.code == 0x2765;
+        let cannon = self.item.code == 0x2746;
+        let launcher = tube || cannon;
+        let thrown = !launcher && !matches!(self.item.code, 0x274d | 0x2765);
         let fire = self.item.code == 0x274d;
         let camera = if tube { 0x26 } else { 0x25 };
         if step == 0 {
             self.item.motion = match self.item.code {
                 0x2765 => 0xf1,
+                0x2746 => 0x92,
                 0x274d => 0x7d,
                 0x2716 | 0x271a => 0x7f,
                 _ => 0x78,
@@ -136,9 +140,11 @@ impl Player {
                     self.actor.think(9);
                     self.actor.action_flags |= 0x20000;
                     self.equip_bow()?;
-                    self.item.side = 0;
                 } else {
                     self.actor.action_flags = 0x20000;
+                }
+                if bow || cannon {
+                    self.item.side = 0;
                 }
                 if !matches!(self.camera_action, 0x25 | 0x26) {
                     self.camera_action = 0;
@@ -179,7 +185,7 @@ impl Player {
                 }
             }
             3 if !held || self.camera_action != camera => {
-                if tube || bow || fire {
+                if !thrown {
                     self.item
                         .held
                         .and_then(|id| m.items.item_mut(id))
@@ -187,7 +193,7 @@ impl Player {
                         .body
                         .flags |= 0x10000;
                 }
-                if tube {
+                if launcher {
                     self.sight_item_start(data, m, self.item.code + 1)?;
                 }
                 self.change_motion(data, self.item.saved_motion, 0)?;
@@ -201,7 +207,7 @@ impl Player {
                     if self.camera_action == camera {
                         self.sight_turn(control.view);
                     }
-                    if !tube && !bow && !fire {
+                    if thrown {
                         self.item_message(m, 15, 20);
                     }
                 }
@@ -215,12 +221,14 @@ impl Player {
                         .take()
                         .and_then(|id| m.items.item_mut(id))
                         .ok_or("Missing Kurenai aimed projectile")?;
-                    if tube || bow || fire {
+                    if !thrown {
+                        item.body.flags |= 0x10000;
+                    }
+                    if !thrown && !cannon {
                         m.hit_events.push(super::HitEvent::Sound(
                             self.actor.id,
                             if tube { 0x32 } else { 0x35 },
                         ));
-                        item.body.flags |= 0x10000;
                     }
                     item.release(&self.model);
                     if !bow
@@ -240,7 +248,7 @@ impl Player {
                 }
                 return Ok(());
             }
-            7 if tube || bow || fire => return self.neutral_motion(data, 4, 4),
+            7 if !thrown => return self.neutral_motion(data, 4, 4),
             6 => {
                 if self.motion_end() {
                     self.neutral_motion(data, 4, 4)?;
@@ -254,10 +262,77 @@ impl Player {
             self.actor.inventory.cancel(&data.items, self.item.code)?;
             self.camera_action = 0;
             self.kill_held(m);
-            self.actor.step = if tube || bow || fire { 7 } else { 6 };
+            self.actor.step = if thrown { 6 } else { 7 };
         }
         if self.camera_action == camera {
             self.reticle = Some(true);
+        }
+        Ok(())
+    }
+}
+
+impl Player {
+    pub(super) fn bamboo_gun(
+        &mut self,
+        data: &Resources,
+        view: View,
+        m: &mut Mission,
+    ) -> Result<()> {
+        let step = self.actor.step;
+        match step {
+            0 => {
+                self.actor.action_flags = 0x20000;
+                self.camera_action = 0;
+                self.model.hold(true);
+                self.change_motion(data, 0xed, self.item.blend)?;
+                self.item.side = 0;
+                self.sight_item_start(data, m, 0x2749)?;
+                self.item.frames = 0;
+                self.item.turn_complete = true;
+                self.actor.step = 1;
+            }
+            1 | 2 => {
+                if self.actor.step == 1 && self.model.index > 20 {
+                    self.wall.camera = self.actor.rotation.y;
+                    if self.actor.control_type == 0 && self.camera_action == 0x25 {
+                        self.sight_turn(view);
+                    }
+                    self.actor.step = 2;
+                }
+                if self.motion_end() {
+                    self.item
+                        .held
+                        .and_then(|id| m.items.item_mut(id))
+                        .ok_or("Missing Kurenai bamboo gun")?
+                        .body
+                        .flags |= 0x18000;
+                    self.sight_item_start(data, m, 0x276f)?;
+                    self.change_motion(data, 0xee, 0)?;
+                    self.model.hold(true);
+                    self.actor.step = 3;
+                } else {
+                    self.item_turn();
+                }
+            }
+            3 | 4 => {
+                if self.actor.step == 3 {
+                    self.item_message(m, 15, 20);
+                    let item = self
+                        .item
+                        .held
+                        .take()
+                        .and_then(|id| m.items.item_mut(id))
+                        .ok_or("Missing Kurenai bamboo gun shot")?;
+                    item.release(&self.model);
+                    item.body.flags |= 0x10000;
+                    self.actor.step = 4;
+                }
+                if self.motion_end() {
+                    self.neutral_motion(data, 4, 4)?;
+                }
+            }
+            5 | 6 if step == 6 || self.motion_end() => self.neutral_motion(data, 4, 4)?,
+            _ => (),
         }
         Ok(())
     }

@@ -13,7 +13,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - `tenchu-native play-kurenai GAME.iso` opens the Japanese PS2 title.
   Story mode includes setup, mission and item selection, in-engine
   cutscenes, results, rewards and campaign saves. The game plays music
-  and menu sounds from disc. Press P for Start, Shift for Circle and
+  and sound effects from disc, including scene voices and positional
+  sounds. Press P for Start, Shift for Circle and
   Space for Cross. WASD moves, Alt slows movement and arrows select
   items. Doors and moving objects update collision, torches cause
   damage and the episode 16 informant reacts to contact.

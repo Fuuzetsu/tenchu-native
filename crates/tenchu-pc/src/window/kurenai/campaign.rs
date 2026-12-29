@@ -20,7 +20,7 @@ use tenchu_kurenai::{
     mission::Mission,
     player::Control,
     random::Random,
-    results::{self, Destination, Results},
+    results::{Destination, Results},
     save::{Loadout, Save, mission_number},
     world::World,
 };
@@ -123,6 +123,7 @@ impl Campaign {
         m.mode = request.mode;
         m.random = self.random;
         let world = loadout.load_world(&self.assets, request.layout, m, &self.save)?;
+        self.audio.begin_world(&self.assets, &world)?;
         self.process = Process::Game(Box::new(Run {
             request,
             loadout,
@@ -241,6 +242,7 @@ impl Campaign {
             unreachable!()
         };
         self.random = run.world.mission.random;
+        self.audio.end_world();
         self.audio.music(Music::Stop);
         self.process = match exit {
             Exit::Results => {
@@ -324,24 +326,13 @@ impl Campaign {
                     self.configure_audio();
                 }
                 for event in self.events.iter().copied() {
-                    let sound = match event {
-                        menu::Event::Vibration(s, l, n) => {
-                            if self.save.settings.vibration {
-                                port.vibration.request(s, l, n);
-                            }
-                            continue;
-                        }
-                        menu::Event::Music { id, repeat } => audio::Event::Music(if repeat {
-                            Music::Loop(id)
-                        } else {
-                            Music::Once(id)
-                        }),
-                        menu::Event::StopMusic => audio::Event::Music(Music::Stop),
-                        menu::Event::Sound(id, 0) => audio::Event::Sound(id),
-                        menu::Event::Sound(id, voice) => audio::Event::Voice(id, voice),
-                    };
+                    if let menu::Event::Vibration(s, l, n) = event
+                        && self.save.settings.vibration
+                    {
+                        port.vibration.request(s, l, n);
+                    }
                     self.audio
-                        .event(&self.assets, sound, &mut self.random, timer)?;
+                        .event(&self.assets, event, &mut self.random, timer)?;
                 }
                 if let Some(action) = action {
                     self.action(action)?;
@@ -353,13 +344,8 @@ impl Campaign {
                     ..Default::default()
                 };
                 run.world.tick(port, control, timer)?;
-                let m = &mut run.world.mission;
-                self.audio.events(
-                    &self.assets,
-                    m.game.requests.iter().copied(),
-                    &mut m.random,
-                    timer,
-                )?;
+                self.audio.world(&self.assets, &mut run.world, timer)?;
+                let m = &run.world.mission;
                 flags = m.game.flags;
                 paused = m.game.paused;
                 if let Screen::Leaving(exit) = m.game.screen {
@@ -368,20 +354,12 @@ impl Campaign {
             }
             Process::Results(score, _) => {
                 let destination = score.tick(&mut self.save, &self.tables, port, timer)?;
-                for event in score.events.iter().copied() {
-                    let sound = match event {
-                        results::Event::PlayMusic(id) => audio::Event::Music(Music::Loop(id)),
-                        results::Event::StopMusic => audio::Event::Music(Music::Stop),
-                        results::Event::Sound(id, voice) => audio::Event::Voice(id, voice),
-                        results::Event::StopVoice => audio::Event::StopVoice(1),
-                        results::Event::AbilityVoice(number) => {
-                            audio::Event::Cutscene { block: 18, number }
-                        }
-                        results::Event::LoadAbility(_) => continue,
-                    };
-                    self.audio
-                        .event(&self.assets, sound, &mut score.random, timer)?;
-                }
+                self.audio.events(
+                    &self.assets,
+                    score.events.iter().copied(),
+                    &mut score.random,
+                    timer,
+                )?;
                 if let Some(destination) = destination {
                     self.finish(destination)?;
                 }

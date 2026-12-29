@@ -12,6 +12,9 @@ impl Enemy {
     fn active(&mut self, data: &Resources, m: &mut Mission, visible: bool) -> bool {
         let state = &mut self.state;
         let c = &mut self.unit.actor;
+        // A local F1 defeat can be requested outside the active rooms.
+        // Wait for the actual death action to signal the mission objective.
+        state.finish_defeat &= c.life < 1. && c.action_flags & 0x20 == 0;
         let visible = if state.sleep || c.flags & 0x10000000 != 0 {
             state.active_hold = 0;
             false
@@ -22,7 +25,7 @@ impl Enemy {
             state.active_hold -= 1;
             true
         } else {
-            false
+            state.finish_defeat
         };
         if visible {
             if c.flags & 0x4000 != 0 {

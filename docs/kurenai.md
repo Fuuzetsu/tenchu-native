@@ -279,7 +279,8 @@ Mid-mission saves keep them. Retry reloads the original mission.
 
 **Move selected here** works for
 either local player or an active enemy. Defeating a guard runs the game's
-death sequence. Removing one retires the task. Both can change objectives.
+death sequence even outside the active room, so the mission can count
+the defeat. Removing one retires the task. Both can change objectives.
 Use F6 to experiment without saving campaign progress.
 
 In the free camera, click a body to select it. **Pick point on floor**
@@ -339,7 +340,7 @@ Each campaign has its own Kurenai save file and five mid-mission state
 slots. Select a slot under **F1 → Simulation**. Loading pauses the game.
 Press F3 to resume. Regular campaign saves and savestates are separate.
 Older Kurenai development states and rewind clips from before
-`kurenai-jp-7` are incompatible. Regular campaign saves still load.
+`kurenai-jp-8` are incompatible. Regular campaign saves still load.
 
 Set a nonzero history length under **F1 → Simulation** before using rewind.
 The timeline lets you seek, review either direction or export a clip.

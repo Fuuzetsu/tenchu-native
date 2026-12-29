@@ -51,6 +51,7 @@ pub struct State {
     pub removal_flags: u16,
     pub retire_step: Option<u8>,
     pub active_hold: i16,
+    pub(crate) finish_defeat: bool,
     pub buttons: u32,
     /// Original stack byte when a hazard probe cannot resolve the terrain.
     pub danger_attribute_fallback: u8,

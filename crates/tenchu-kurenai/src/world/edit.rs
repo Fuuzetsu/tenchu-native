@@ -151,6 +151,7 @@ impl World {
                 actor.previous_life = actor.life;
                 actor.life = 0.;
                 actor.change_action(0x20);
+                enemy.state.finish_defeat = true;
             }
         }
         Ok(())

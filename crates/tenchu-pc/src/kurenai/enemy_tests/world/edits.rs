@@ -84,3 +84,53 @@ fn kurenai_disc_teleports_across_prefetch_strips() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_offscreen_defeat_finishes_elimination() -> tenchu_assets::Result<()> {
+    use tenchu_kurenai::{
+        game::Exit,
+        input::{Port, START},
+        save::Save,
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let save = Save::default();
+    let mut w = save.loadout(Hero::for_episode(2).unwrap()).load_world(
+        &assets,
+        0,
+        Mission::new(2, 1),
+        &save,
+    )?;
+    let mut port = Port::default();
+    port.digital.held = START;
+    for _ in 0..26 {
+        w.tick(&port, Default::default(), &mut || 7)?;
+    }
+    let goal = w.floor_below(Vec3::new(12750., -1600., -3000.)).unwrap();
+    assert_eq!(w.stage.events[1].lookup(goal.into()), b'G');
+    w.edit_actor(w.player.actor.id, ActorEdit::Move(goal))?;
+    w.tick(&port, Default::default(), &mut || 7)?;
+    let mut distant = 0;
+    for i in 0..w.roster.slot_count() {
+        let Some(guard) = w.roster.get(i) else {
+            continue;
+        };
+        let c = &guard.unit.actor;
+        if !w.stage.object_visible(goal.into(), c.stage_position.into()) {
+            distant += 1;
+        }
+        w.edit_actor(c.id, ActorEdit::Defeat)?;
+    }
+    assert!(distant > 0 && !w.mission.practice.keep_active);
+    assert_eq!(w.mission.game.episode_step, 2);
+    for _ in 0..600 {
+        w.tick(&port, Default::default(), &mut || 7)?;
+        if w.mission.game.completed_exit().is_some() {
+            break;
+        }
+    }
+    assert_eq!(w.mission.game.completed_exit(), Some(Exit::Results));
+    assert_eq!(w.mission.game.next_episode, Some(4));
+    Ok(())
+}

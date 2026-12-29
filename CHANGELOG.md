@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Defeating distant guards with F1 now lets their deaths count
+  toward Kurenai objectives after you leave the room.
 - Kurenai now checks character visibility against both gameplay
   cameras and draws models and shadows in the original order.
 - In Kurenai, **F1 → Simulation → Forward melee assist** helps either

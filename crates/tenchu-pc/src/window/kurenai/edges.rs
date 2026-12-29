@@ -136,17 +136,20 @@ impl Gpu {
                 resource: w::BindingResource::TextureView(&mask),
             }],
         });
+        let depth = plane(
+            "Kurenai sampled depth",
+            w::TextureFormat::Depth32Float,
+            w::TextureUsages::TEXTURE_BINDING,
+        );
+        let read_z = Self::depth_binding(&self.device, &scene.pipelines, &depth, true);
         targets.edges = Some(Buffers {
             color: plane(
                 "Kurenai sampled color",
                 self.format,
                 w::TextureUsages::empty(),
             ),
-            depth: plane(
-                "Kurenai sampled depth",
-                w::TextureFormat::Depth32Float,
-                w::TextureUsages::empty(),
-            ),
+            depth,
+            read_z,
             mask,
             coverage,
         });
@@ -158,6 +161,7 @@ pub(super) struct Buffers {
     depth: w::TextureView,
     mask: w::TextureView,
     coverage: w::BindGroup,
+    pub(super) read_z: w::BindGroup,
 }
 
 pub(super) enum Plane<'a> {

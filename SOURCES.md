@@ -1,5 +1,25 @@
 # Source provenance
 
+## Kurenai depth-buffer fog (2026-12-30)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/system/frame.c,
+src/dma/terminate.c, src/camera/view.c and src/graphics/{depth_to_alpha,
+fog_draw,fog_setup,fog_presets,depth_state}.c. scFogSet submits the
+first priority 0 GIF packet. Compute the eight-bit opacity from the
+last model Z and the current camera's fog depth. The rectangles at
+fogRate << 8, 2 and 0x8000 supply the minimum, preserve the clear plane
+and restrict the color blend. Framebuffer-only surfaces receive the
+underlying depth. Shadows, camouflage and water complete before fog.
+Ordinary effects and the HUD come later.
+
+The separate pass reads Depth32Float through an unfilterable float
+binding, as permitted in wgpu-core 24.0.5 src/device/resource.rs.
+The optional MSAA path keeps distinct depth bands at silhouette edges.
+The direct texture reads replace the GS memory swizzle. The RGB blend
+uses the host attachment's rounding. Tests check adjacent depth values,
+the rate clamp, disabled fog, RGB without a depth write, post-fog
+sprites and a mixed-depth pixel at the supported sample counts.
+
 ## Kurenai cockpit and cutscene draw order (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/system/frame.c,

@@ -29,3 +29,19 @@ fn covered(pixel: vec4f, color: vec4f) -> Covered {
 @fragment fn camouflage_ms(in: Output) -> Covered {
     return covered(in.clip, camouflage_color(in));
 }
+
+// Each instance reads and updates only its corresponding sample. A
+// silhouette can have several depth bands in the same output pixel.
+@group(1) @binding(1) var scene_z: texture_multisampled_2d<f32>;
+
+@vertex fn fog_plane(@builtin(vertex_index) index: u32, @builtin(instance_index) sample: u32) -> Output {
+    var plane = full_vertex(index, 0.);
+    plane.cutoff = f32(sample);
+    return plane;
+}
+
+@fragment fn fog_ms(in: Output) -> Covered {
+    let sample = u32(in.cutoff);
+    let depth = textureLoad(scene_z, vec2i(in.clip.xy), i32(sample)).r;
+    return Covered(depth_fog(depth), 1u << sample);
+}

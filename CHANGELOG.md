@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai fog uses the scene depth after water and shadows, including
+  each sample when edge anti-aliasing is enabled.
+
 - Kurenai draws the cockpits, minimaps and clash flashes after the
   scene filters. In-engine scenes show the original cinematic bars
   under the captions unless **Hide cinematic bars** is enabled.

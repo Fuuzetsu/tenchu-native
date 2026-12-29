@@ -102,3 +102,107 @@ fn kurenai_msaa_scene_edges_keep_hud_coverage() -> Result<()> {
     assert!(original == draw(1)?);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a graphics adapter"]
+fn kurenai_depth_fog_uses_last_z_writer_before_screen_sprites() -> Result<()> {
+    use tenchu_assets::kurenai::scenery::AlphaTest;
+    let mut gpu = pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .unwrap();
+        Gpu::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+    })?;
+    let target = gpu.capture_target([128, 64]);
+    let mut view = gpu::SCREEN;
+    view[..4].copy_from_slice(&glam::Mat4::IDENTITY.to_cols_array_2d());
+    view[5][1] = 1.;
+    let mut mesh = Mesh::default();
+    mesh.rect([0., 0., 512., 224.], [1., 0., 0., 1.]);
+    let mut stripe = |i: usize, depth: u32, top: f32| {
+        let mut face = material_tests::quad(depth as f32 / 65536., top, [255, 0, 0]);
+        for v in &mut face.vertices {
+            v.position[0] = -1. + i as f32 / 4. + (v.position[0] + 1.) / 8.;
+        }
+        mesh.scenery_batch(0, &face, 0x44, Vec3::ZERO, true);
+    };
+    for (i, depth) in [1, 2, 255, 256, 16384, 32767, 32768]
+        .into_iter()
+        .enumerate()
+    {
+        stripe(i, depth, 1.);
+    }
+    // Two red surfaces with different Z meet halfway down pixel row 16.
+    stripe(1, 40000, 1. - 16.5 / 32.);
+    // The green panel replaces RGB below the center but leaves the previous depth intact.
+    let mut panel = material_tests::quad(0.9, 0., [0, 255, 0]);
+    panel.test = AlphaTest::FramebufferOnly;
+    mesh.scenery_batch(0, &panel, 0x44, Vec3::ZERO, true);
+    let sprites = mesh.screen_boundary();
+    mesh.rect([0., 0., 512., 14.], [1., 1., 0., 1.]);
+    mesh.upload(&gpu);
+    for n in gpu.sample_counts().to_vec() {
+        gpu.set_samples(n);
+        for (depth, rate) in [(65536., 0.), (65536., 32.), (0., 0.)] {
+            view[4] = [0., 0., 1., depth];
+            view[5][0] = rate;
+            gpu.layers(
+                gpu::Frame {
+                    lists: Some(gpu::DrawLists {
+                        mesh: &mesh,
+                        actors: 0..0,
+                        camouflage: &[],
+                        sprites: sprites..mesh.batches.len(),
+                        captures: &[],
+                    }),
+                    water: None,
+                    materials: None,
+                    effect: Default::default(),
+                    target: &target,
+                    view: &view,
+                    rect: [0., 0., 128., 64.],
+                    clear: true,
+                },
+                None,
+                |gpu, pass| {
+                    mesh.bind(pass);
+                    gpu.batch(pass, &mesh, 0..sprites);
+                },
+                |_, _, _, _| {},
+                |_, _| {},
+            );
+            let pixels = capture::read_pixels(&gpu.device, &gpu.queue, &target)?;
+            let at = |i: usize, y: usize| -> [u8; 4] {
+                let j = (y * 128 + 16 * i + 8) * 4;
+                pixels[j..j + 4].try_into().unwrap()
+            };
+            // The high byte starts contributing at Z = 256. Clear pixels,
+            // Z = 1 and Z >= 0x8000 retain their original colors.
+            for (i, k) in [255, 0, 0, 2, 128, 253, 255, 255].into_iter().enumerate() {
+                let k = if depth == 0. {
+                    255
+                } else {
+                    k.max((rate * 2.) as u8)
+                };
+                assert_eq!(at(i, 1), [255, 255, 0, 255]);
+                let top = at(i, 8);
+                assert!(
+                    top[0].abs_diff(k) <= 1 && top[2].abs_diff(255 - k) <= 1,
+                    "{n}x {i} top {top:?}"
+                );
+                let lower = at(i, 52);
+                let k = if i == 1 { 255 } else { k };
+                assert!(
+                    lower[1].abs_diff(k) <= 1 && lower[2].abs_diff(255 - k) <= 1,
+                    "{n}x {i} lower {lower:?}"
+                );
+            }
+            if depth > 0. && rate == 0. && n > 1 {
+                let edge = at(1, 16);
+                assert!(edge[0] > 0 && edge[2] > 0, "{n}x split sample {edge:?}");
+            }
+        }
+    }
+    Ok(())
+}

@@ -285,6 +285,20 @@ fn negate(color: vec3<f32>) -> vec3<f32> {
     return select(color, max(vec3(128./255.) - color, vec3(0.)), view.effect.y > 0.);
 }
 
+// scFogSet writes the high byte of the low depth halfword to alpha.
+// Two GREATER rectangles enforce the rate minimum and preserve clear
+// pixels. A third blends the fog only at depths below 0x8000.
+fn depth_fog(z: f32) -> vec4f {
+    let depth = u32(z * view.fog.w);
+    if depth < 2u || depth >= 32768u { discard; }
+    let keep = max(f32(depth >> 8u), view.rate.x);
+    return vec4f(view.fog.rgb, 1. - keep / 128.);
+}
+
+@fragment fn fog(in: Output) -> @location(0) vec4f {
+    return depth_fog(textureLoad(image, vec2i(in.clip.xy), 0).r);
+}
+
 @fragment fn opaque_output() -> @location(0) vec4f {
     return vec4f(1.);
 }
@@ -340,16 +354,10 @@ fn sample_color(in: Output) -> vec4<f32> {
         }
     }
     var c = texel * in.color;
-    // scFogSet uses bits 8..14 of the low depth halfword.
     if in.depth > 0. {
         let albedo = select(texel.rgb, vec3(1.), view.rate.z != 0.);
         let lighting = select(in.color.rgb, vec3(1.), view.rate.w != 0.);
         c = vec4(albedo * lighting * view.rate.y, c.a);
-        let depth = i32(view.fog.w * (6553600. / in.depth - 1.) * (0.5 / 6553599.5));
-        if depth >= 2 && depth < 32768 {
-            let keep = max(f32(depth >> 8u), view.rate.x) / 128.;
-            return vec4(mix(view.fog.rgb, c.rgb, keep), c.a);
-        }
     }
     return c;
 }

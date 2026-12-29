@@ -55,6 +55,7 @@ pub(super) enum Mode {
     Clouds,
     Ripples,
     Shadow,
+    Fog,
     Present,
     WaterComposite,
     Camouflage,
@@ -247,6 +248,7 @@ struct Targets {
     history: Option<History>,
     size: w::Extent3d,
     depth: w::TextureView,
+    read_z: w::BindGroup,
     accumulation: w::TextureView,
     mask: w::BindGroup,
     screen: Option<ImageTarget>,
@@ -460,6 +462,26 @@ impl Gpu {
                 push_constant_ranges: &[],
             })
         });
+        // Depth32Float also accepts non-filtering float loads. This allows
+        // texelFetch on GL without relying on depth sampler comparisons.
+        let z_layout = device.create_bind_group_layout(&w::BindGroupLayoutDescriptor {
+            label: Some("Kurenai depth read"),
+            entries: &[w::BindGroupLayoutEntry {
+                binding: u32::from(sampled.is_some()),
+                visibility: w::ShaderStages::FRAGMENT,
+                count: None,
+                ty: w::BindingType::Texture {
+                    sample_type: w::TextureSampleType::Float { filterable: false },
+                    view_dimension: w::TextureViewDimension::D2,
+                    multisampled: sampled.is_some(),
+                },
+            }],
+        });
+        let fog = device.create_pipeline_layout(&w::PipelineLayoutDescriptor {
+            label: Some("Kurenai scene depth fog"),
+            bind_group_layouts: &[globals, &z_layout],
+            push_constant_ranges: &[],
+        });
         let modes = [
             Mode::Opaque,
             Mode::Alpha,
@@ -506,6 +528,7 @@ impl Gpu {
             Mode::Clouds,
             Mode::Ripples,
             Mode::Shadow,
+            Mode::Fog,
             Mode::Present,
             Mode::WaterComposite,
             Mode::Camouflage,
@@ -542,11 +565,11 @@ impl Gpu {
                     | Mode::WeaponBrighten
                     | Mode::Clouds
             );
-            let depth = !texture && !matches!(mode, Mode::Reduce | Mode::Ripples | Mode::Capture);
+            let offscreen = texture || matches!(mode, Mode::Reduce | Mode::Ripples | Mode::Capture);
             // Reduced captures, atlas updates, frame history and final
             // presentation never use the multisampled scene attachments.
             if let Some((_, base, _)) = sampled
-                && (!depth || matches!(mode, Mode::ScreenEffect | Mode::Present | Mode::Copy))
+                && (offscreen || matches!(mode, Mode::ScreenEffect | Mode::Present | Mode::Copy))
             {
                 return base[mode as usize].clone();
             }
@@ -565,6 +588,8 @@ impl Gpu {
                 "far_focus"
             } else if mode == Mode::Capture {
                 "capture_plane"
+            } else if mode == Mode::Fog && sampled.is_some() {
+                "fog_plane"
             } else if full {
                 "full_screen"
             } else if texture || mode == Mode::Ripples {
@@ -594,6 +619,8 @@ impl Gpu {
                 Mode::Ripples => "ripples",
                 Mode::WaterComposite => "water_composite",
                 Mode::Shadow => "shadow",
+                Mode::Fog if sampled.is_some() => "fog_ms",
+                Mode::Fog => "fog",
                 Mode::Present => "opaque_output",
                 Mode::ScreenEffect => "screen_effect",
                 Mode::Copy => "copy_frame",
@@ -613,7 +640,12 @@ impl Gpu {
                 w::ColorWrites::empty()
             } else if matches!(mode, Mode::Mask | Mode::Present) {
                 w::ColorWrites::ALPHA
-            } else if rgb || matches!(mode, Mode::TextureAdd | Mode::ResultText | Mode::Fringe) {
+            } else if rgb
+                || matches!(
+                    mode,
+                    Mode::TextureAdd | Mode::ResultText | Mode::Fringe | Mode::Fog
+                )
+            {
                 w::ColorWrites::COLOR
             } else {
                 w::ColorWrites::ALL
@@ -629,6 +661,7 @@ impl Gpu {
                 label: Some("Kurenai textured triangles"),
                 layout: match mode {
                     Mode::Present => None,
+                    Mode::Fog => Some(&fog),
                     _ if covered => coverage.as_ref(),
                     _ if feedback_texture => Some(&feedback),
                     _ => Some(&layout),
@@ -666,7 +699,7 @@ impl Gpu {
                         .then_some(w::Face::Back),
                     ..Default::default()
                 },
-                depth_stencil: depth.then_some(w::DepthStencilState {
+                depth_stencil: (!offscreen && mode != Mode::Fog).then_some(w::DepthStencilState {
                     format: w::TextureFormat::Depth32Float,
                     // The score overlay follows the last 3D preview. Reuse
                     // depth for the single bit tested by DATE=DATM=1.
@@ -872,6 +905,22 @@ impl Gpu {
         );
     }
 
+    fn depth_binding(
+        device: &w::Device,
+        pipelines: &Pipelines,
+        depth: &w::TextureView,
+        sampled: bool,
+    ) -> w::BindGroup {
+        device.create_bind_group(&w::BindGroupDescriptor {
+            label: Some("Kurenai completed scene depth"),
+            layout: &pipelines[Mode::Fog as usize].get_bind_group_layout(1),
+            entries: &[w::BindGroupEntry {
+                binding: u32::from(sampled),
+                resource: w::BindingResource::TextureView(depth),
+            }],
+        })
+    }
+
     fn targets(&self, size: w::Extent3d) -> Targets {
         let image = |label, format, usage| {
             self.device
@@ -890,7 +939,7 @@ impl Gpu {
         let depth = image(
             "Kurenai Z",
             w::TextureFormat::Depth32Float,
-            w::TextureUsages::empty(),
+            w::TextureUsages::TEXTURE_BINDING,
         );
         let accumulation = image(
             "Kurenai shadow count",
@@ -908,6 +957,7 @@ impl Gpu {
         Targets {
             edges: None,
             size,
+            read_z: Self::depth_binding(&self.device, &self.pipelines, &depth, false),
             depth,
             accumulation,
             mask,
@@ -998,7 +1048,7 @@ impl Gpu {
         frame: &Frame,
         plane: Plane<'_>,
         color_load: w::LoadOp<w::Color>,
-        depth_ops: w::Operations<f32>,
+        depth_ops: impl Into<Option<w::Operations<f32>>>,
     ) -> w::RenderPass<'a> {
         let (view, resolve_target, depth) = self.targets.as_ref().unwrap().planes(plane);
         let mut pass = encoder.begin_render_pass(&w::RenderPassDescriptor {
@@ -1011,10 +1061,12 @@ impl Gpu {
                     store: w::StoreOp::Store,
                 },
             })],
-            depth_stencil_attachment: Some(w::RenderPassDepthStencilAttachment {
-                view: depth,
-                depth_ops: Some(depth_ops),
-                stencil_ops: None,
+            depth_stencil_attachment: depth_ops.into().map(|depth_ops| {
+                w::RenderPassDepthStencilAttachment {
+                    view: depth,
+                    depth_ops: Some(depth_ops),
+                    stencil_ops: None,
+                }
             }),
             ..Default::default()
         });
@@ -1028,6 +1080,41 @@ impl Gpu {
         );
         pass.set_bind_group(0, &self.global, &[]);
         pass
+    }
+
+    fn fog<'a>(
+        &self,
+        encoder: &'a mut w::CommandEncoder,
+        frame: &Frame,
+        color: &w::TextureView,
+        preserve: bool,
+    ) -> w::RenderPass<'a> {
+        let targets = self.targets.as_ref().unwrap();
+        // scFogSet is the first packet in priority 0. Use the winning
+        // Z for all color contributions including shadows and water.
+        let mut haze = self.pass(encoder, frame, Plane::Scene(color), w::LoadOp::Load, None);
+        haze.set_pipeline(&self.scene_pipelines()[Mode::Fog as usize]);
+        let z = targets
+            .edges
+            .as_ref()
+            .map_or(&targets.read_z, |ms| &ms.read_z);
+        haze.set_bind_group(1, z, &[]);
+        haze.draw(0..3, 0..self.samples());
+        drop(haze);
+        self.pass(
+            encoder,
+            frame,
+            Plane::Scene(color),
+            w::LoadOp::Load,
+            w::Operations {
+                load: w::LoadOp::Load,
+                store: if preserve {
+                    w::StoreOp::Store
+                } else {
+                    w::StoreOp::Discard
+                },
+            },
+        )
     }
 
     fn copy_capture(&self, encoder: &mut w::CommandEncoder, capture: Capture) -> &ImageTarget {
@@ -1274,6 +1361,8 @@ impl Gpu {
             .as_ref()
             .is_some_and(|lists| !lists.captures.is_empty() || !lists.camouflage.is_empty());
         let preserve = frame.water.is_some() || captures || focus;
+        let fog = frame.view[4][3] > 0.;
+        let save_z = preserve || fog;
         // Resolve each camera independently before copying to the shared
         // window. Clearing the second scene must preserve the first view.
         let filtered = self.samples() > 1
@@ -1411,7 +1500,7 @@ impl Gpu {
             },
             w::Operations {
                 load: w::LoadOp::Clear(0.),
-                store: if volumes.is_some() || preserve {
+                store: if volumes.is_some() || save_z {
                     w::StoreOp::Store
                 } else {
                     w::StoreOp::Discard
@@ -1441,7 +1530,7 @@ impl Gpu {
                 w::LoadOp::Load,
                 w::Operations {
                     load: w::LoadOp::Load,
-                    store: if preserve {
+                    store: if save_z {
                         w::StoreOp::Store
                     } else {
                         w::StoreOp::Discard
@@ -1482,6 +1571,10 @@ impl Gpu {
         // The DMA1 tail enables path 3. Complete every VIF model, including
         // the late backgrounds and their water copies, before GIF sprites
         // can read or change the framebuffer.
+        if fog {
+            drop(pass);
+            pass = self.fog(&mut encoder, &frame, color, preserve);
+        }
         if let Some(lists) = &frame.lists {
             let mesh = lists.mesh;
             mesh.bind(&mut pass);

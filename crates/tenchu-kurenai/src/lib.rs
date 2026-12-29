@@ -19,6 +19,7 @@ pub mod player;
 pub mod projection;
 pub mod random;
 pub mod save;
+pub mod scenery;
 pub mod score;
 pub mod skin;
 pub mod streaming;

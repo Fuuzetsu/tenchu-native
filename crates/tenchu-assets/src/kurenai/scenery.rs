@@ -4,10 +4,17 @@ use super::{Assets, Stage};
 use crate::{ReadAt, Result, darkness::float, u16_le, u32_le};
 use std::ops::Range;
 
+mod environment;
+mod fog;
 mod gtex;
+mod lighting;
 mod mesh;
+mod shade;
 
+pub use environment::Environment;
+pub use fog::Fog;
 pub use gtex::SceneTexture;
+pub use lighting::{Darkness, Light, Material, ModelLighting};
 pub use mesh::{Batch, Chunk, Scenery, Vertex, Visibility};
 
 const SLOTS: usize = 24;
@@ -18,6 +25,9 @@ pub struct Layout {
     files: [Range<usize>; SLOTS],
     models: Vec<Model>,
     initial: Residency,
+    background: [u32; 32],
+    cutscene: [u32; 32],
+    areas: [u32; 32],
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -47,6 +57,51 @@ pub struct Residency {
 }
 
 impl Layout {
+    pub fn visibility(
+        &self,
+        stage: &Stage,
+        player: [f32; 3],
+        status: u32,
+        judgment: i16,
+        cut: usize,
+    ) -> Visibility {
+        let block = stage
+            .events
+            .first()
+            .map_or(0, |grid| usize::from(grid.lookup(player)));
+        let mask = |table: &[u32; 32]| table.get(block).copied().unwrap_or_default();
+        let areas = mask(&self.areas);
+        if status & 0x30 != 0 {
+            return Visibility {
+                background: 0,
+                areas,
+            };
+        }
+        if status & 1 == 0 {
+            return Visibility {
+                background: mask(&self.background),
+                areas,
+            };
+        }
+        if matches!((stage.episode, judgment), (16, 5) | (17, 4)) {
+            return if cut < 3 {
+                Visibility {
+                    background: 0x103,
+                    areas: 0x1000,
+                }
+            } else {
+                Visibility {
+                    background: 0xc483c,
+                    areas: 0xc00,
+                }
+            };
+        }
+        Visibility {
+            background: mask(&self.cutscene),
+            areas,
+        }
+    }
+
     pub fn initial(&self) -> Residency {
         self.initial
     }
@@ -125,7 +180,24 @@ impl<S: ReadAt> Assets<S> {
                 stage.background
             ));
         }
-        let mut layout = Layout::default();
+        let init = self.stage_init(stage.episode)?;
+        let masks = |offset| -> Result<[u32; 32]> {
+            let pointer = self.pointer(init + offset)?;
+            let mut masks = [0; 32];
+            if pointer != 0 {
+                let bytes = self.table(pointer, 128)?;
+                for (i, mask) in masks.iter_mut().enumerate() {
+                    *mask = u32_le(bytes, i * 4)?;
+                }
+            }
+            Ok(masks)
+        };
+        let mut layout = Layout {
+            background: masks(36)?,
+            cutscene: masks(40)?,
+            areas: masks(44)?,
+            ..Layout::default()
+        };
         let mut previous = HEADER as u32;
         for (file, window) in header[72..].chunks_exact(8).enumerate() {
             let start = u32_le(window, 0)?;
@@ -190,4 +262,12 @@ impl<S: ReadAt> Assets<S> {
         layout.initial = initial;
         Ok(layout)
     }
+}
+
+fn difference(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    std::array::from_fn(|i| a[i] - b[i])
+}
+
+fn vector(data: &[u8], at: usize) -> Result<[f32; 3]> {
+    Ok([float(data, at)?, float(data, at + 4)?, float(data, at + 8)?])
 }

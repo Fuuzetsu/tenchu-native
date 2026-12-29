@@ -1,5 +1,22 @@
 # Source provenance
 
+## Kurenai SSP lighting, shades and fog (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/stage/{material_maps,shade_query,
+shade_regions,shade_side,shade_height,light_resources,light_search,
+light_flicker}.c, src/lighting/{state,presets,stage,setup,darkness,nearest,
+nearest_model,vu_model3}.c, src/graphics/fog_*.c and depth_to_alpha.c.
+Read the two SSP materials, light groups, shade cells, per-episode camera
+color indices and the SLPS-25384 preset tables. Preserve the overlapping
+shade count at the first region's flags, including adjacent 0xffffffff
+sentinels. Their arithmetic on a host FPU has no VU comparison yet.
+Area filtering retains the displaced candidate's distance. Flicker is
+per slot with caller-supplied random draws, and fog changes use 60 ticks
+of repeated addition. All ten lightSetTable records have empty darkness
+lists. The gameplay darkness query is independent of shade and carries
+its quadrant match between volumes. The renderer is responsible for
+ambient interpolation and mapping scene, effect and moving lights.
+
 ## Kurenai stage object placement (2026-12-29)
 
 Use tenchu-kurenai-decomp 8ba3a03 include/stage_{objects,door,break}.h

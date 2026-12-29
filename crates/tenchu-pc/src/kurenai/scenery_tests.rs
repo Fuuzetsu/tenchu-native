@@ -139,3 +139,58 @@ fn kurenai_disc_scenery_geometry() {
     }
     assert_eq!(counts, [245, 3456, 42862880, 1274493, 205905]);
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_scenery_environment() {
+    use tenchu_assets::kurenai::scenery::Light;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    for episode in (0..=17).chain(19..=39) {
+        let stage = assets.stage(episode).unwrap();
+        let layout = assets.scenery_layout(&stage).unwrap();
+        let env = assets
+            .environment(&stage)
+            .unwrap_or_else(|e| panic!("episode {episode}: {e}"));
+        let start = stage.start.position;
+        let visibility = layout.visibility(&stage, start, 0, 0, 0);
+        let lights = env.lights(start, visibility.areas);
+        assert!(lights.len() <= 102);
+        assert!(!env.check_darkness(start));
+        if episode == 0 {
+            assert_eq!(lights.len(), 28);
+            assert_eq!(lights[0].position, [2584.5, -1947., -11111.]);
+            assert_eq!(lights[0].flags, 0x8000);
+            let p = lights[0].position;
+            assert_eq!(Light::nearest(&lights, p), Some((0, 1.)));
+            let outer = env.fog(start, None);
+            assert_eq!(outer.color, [4, 8, 11]);
+            assert_eq!((outer.depth, outer.rate), (50_000_000., 72));
+            let inner = [4000., -1000., -10500.];
+            assert_eq!(env.fog(inner, None).color, [14, 13, 8]);
+            assert_eq!(env.fog(inner, Some(0)), outer);
+            let mut fog = tenchu_kurenai::scenery::FogState::new(&env);
+            fog.tick(&env, inner, None);
+            assert_eq!(fog.current.rate, 70);
+            for _ in 1..60 {
+                fog.tick(&env, start, None);
+            }
+            assert_eq!(fog.current, env.fog(inner, None));
+            fog.tick(&env, start, None);
+            assert_ne!(fog.current, env.fog(inner, None));
+            assert_eq!(env.fog([3200., -1000., -10500.], None), outer);
+            assert_eq!(env.lighting(start).ambient, [0.255, 0.271, 0.255]);
+            assert_eq!(env.lighting(inner).ambient, [0.35, 0.28, 0.28]);
+            assert_eq!(
+                env.lighting([4000., 6., -10500.]).ambient,
+                env.lighting(start).ambient
+            );
+        }
+        if episode == 3 {
+            assert_eq!(env.lights(start, u32::MAX).len(), 102);
+        }
+        if episode == 32 {
+            assert_eq!(env.fog(start, Some(2)).color, [134, 189, 252]);
+        }
+    }
+}

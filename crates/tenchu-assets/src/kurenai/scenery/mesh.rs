@@ -11,9 +11,6 @@ pub struct Scenery {
     pub chunks: Vec<Chunk>,
     pub textures: Vec<Image>,
     pub texture_names: Vec<String>,
-    background: [u32; 32],
-    cutscene: [u32; 32],
-    areas: [u32; 32],
 }
 
 pub struct Chunk {
@@ -136,41 +133,7 @@ impl Scenery {
         judgment: i16,
         cut: usize,
     ) -> Visibility {
-        let block = stage
-            .events
-            .first()
-            .map_or(0, |grid| usize::from(grid.lookup(player)));
-        let mask = |table: &[u32; 32]| table.get(block).copied().unwrap_or_default();
-        let areas = mask(&self.areas);
-        if status & 0x30 != 0 {
-            return Visibility {
-                background: 0,
-                areas,
-            };
-        }
-        if status & 1 == 0 {
-            return Visibility {
-                background: mask(&self.background),
-                areas,
-            };
-        }
-        if matches!((stage.episode, judgment), (16, 5) | (17, 4)) {
-            return if cut < 3 {
-                Visibility {
-                    background: 0x103,
-                    areas: 0x1000,
-                }
-            } else {
-                Visibility {
-                    background: 0xc483c,
-                    areas: 0xc00,
-                }
-            };
-        }
-        Visibility {
-            background: mask(&self.cutscene),
-            areas,
-        }
+        self.layout.visibility(stage, player, status, judgment, cut)
     }
 
     pub fn visible(
@@ -219,18 +182,6 @@ impl Scenery {
 impl<S: ReadAt> Assets<S> {
     pub fn scenery(&self, stage: &Stage) -> Result<Scenery> {
         let layout = self.scenery_layout(stage)?;
-        let init = self.stage_init(stage.episode)?;
-        let masks = |offset| -> Result<[u32; 32]> {
-            let pointer = self.pointer(init + offset)?;
-            let mut masks = [0; 32];
-            if pointer != 0 {
-                let bytes = self.table(pointer, 128)?;
-                for (i, mask) in masks.iter_mut().enumerate() {
-                    *mask = u32_le(bytes, i * 4)?;
-                }
-            }
-            Ok(masks)
-        };
         let bytes = darkness::read(&self.disc, &stage.background, 32 * 1024 * 1024)?;
         let mut chunks = Vec::with_capacity(layout.models.len());
         let mut textures = Vec::new();
@@ -269,9 +220,6 @@ impl<S: ReadAt> Assets<S> {
             chunks,
             textures,
             texture_names,
-            background: masks(36)?,
-            cutscene: masks(40)?,
-            areas: masks(44)?,
         })
     }
 }

@@ -6,7 +6,7 @@ use tenchu_assets::{
 };
 
 mod manager;
-pub use manager::{Anchor, Bee, Item, Manager, Rope, Swarm};
+pub use manager::{Anchor, Bee, Item, ItemModel, Manager, Rope, Swarm};
 pub(crate) use manager::{sight_hit, sight_target};
 pub mod physics;
 mod rack;

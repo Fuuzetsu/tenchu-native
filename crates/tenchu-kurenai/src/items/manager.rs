@@ -26,6 +26,7 @@ mod support;
 pub(crate) use projectile::{sight_hit, sight_target};
 mod pickup;
 mod placement;
+mod render;
 use super::physics::{Body, DEEP_WATER, GROUND};
 use crate::{
     Stage,
@@ -36,6 +37,7 @@ use crate::{
     random::Random,
 };
 use glam::Vec3;
+pub use render::ItemModel;
 use tenchu_assets::Result;
 
 const FIRST_ITEM: usize = 0x1000000;
@@ -198,6 +200,7 @@ pub struct Item {
     pub speed: f32,
     pub alpha: f32,
     pub visible: bool,
+    culled_attachment: bool,
     pub angles: Vec3,
     pub rope: Option<Rope>,
     pub attached_bone: usize,
@@ -245,7 +248,9 @@ impl Manager {
     }
 
     pub fn snorkel(&mut self, owner: usize) -> Result<usize> {
-        self.allocate(Some(owner), 0x2779)
+        let id = self.allocate(Some(owner), 0x2779)?;
+        self.items.last_mut().unwrap().attached_bone = 7;
+        Ok(id)
     }
 
     pub(crate) fn held(
@@ -612,6 +617,7 @@ impl Item {
             && (self.code != 0x2765 || self.step != 0)
         {
             self.update_attachment(ctx);
+            self.culled_attachment = !self.visible;
         }
         match self.draw {
             Draw::None => (),
@@ -784,6 +790,7 @@ impl Mission {
             }
             let item = &mut manager.items[i];
             item.visible = false;
+            item.culled_attachment = false;
             if item.state == State::MapInit {
                 if !manager.model_loading {
                     item.enter(&mut self.combat);

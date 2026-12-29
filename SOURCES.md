@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai item models (2026-12-29)
+
+The item submissions follow tenchu-kurenai-decomp 8ba3a03
+src/item/{initialize,display_request,visibility,held,shuriken,arrow,
+haze_guruma,haze_guruma_fan,beehive,bee,bee_setup,colored_rice}.c,
+src/character/player_swim_neutral.c and src/model/legacy_matrix.c.
+SLPS-25384 maps item categories through 0x357540 and the weapon table
+at 0x34ff80. Three categories use 0x2774 as a weapon index past the
+38 definitions, so the decoder reads the corresponding executable word.
+TgKP slot 78 model 102 is absent even though the item table names it.
+Colors use the 128-unit modulation scale of mcoldef at 0x2b1030.
+
 ## Kurenai round scheduling (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/game/{direct,battle_control}.c,

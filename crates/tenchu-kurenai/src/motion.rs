@@ -110,7 +110,10 @@ impl Model {
 
     /// boneGetMatrix with matrix mode zero for mounted legacy models.
     pub fn mount_matrix(&self, bone: usize) -> Mat4 {
-        let parent = self.bone(bone);
+        Self::mount_axes(self.bone(bone), bone)
+    }
+
+    pub(crate) fn mount_axes(parent: Mat4, bone: usize) -> Mat4 {
         if matches!(bone, 0 | 1 | 4..=7) {
             parent
         } else {

@@ -25,6 +25,8 @@ pub type Loadout = [Stack; 6];
 pub struct WorldItem {
     pub body_offset: f32,
     pub model: i32,
+    /// NinguInit's (TgKP bank, model number), including WeaponTable redirects.
+    pub legacy: Option<(u16, u16)>,
 }
 pub struct Items {
     pub world: [WorldItem; 114],
@@ -79,10 +81,25 @@ impl<S: ReadAt> Assets<S> {
         }
         let mut world = [WorldItem::default(); 114];
         let rows = self.table(0x357540, world.len() * 12)?;
-        for (item, row) in world.iter_mut().zip(rows.chunks_exact(12)) {
+        for (i, (item, row)) in world.iter_mut().zip(rows.chunks_exact(12)).enumerate() {
+            let model = crate::u32_le(row, 8)? as i32;
+            let legacy = match BASE + i as i16 {
+                0x274d | 0x2760 | 0x2764..=0x2767 | 0x276c..=0x276f | 0x2772 | 0x2781 => {
+                    // The retail decoder even indexes WeaponTable with 0x2774
+                    // for categories 0x2764/66/67. Read that word from the ELF.
+                    let kind = u16::try_from(model).map_err(|_| "Invalid Kurenai item weapon")?;
+                    let index = self.pointer(0x34ff80 + usize::from(kind) * 48)?;
+                    u16::try_from(index).ok().map(|index| (77, index))
+                }
+                _ => model
+                    .checked_sub(i32::from(BASE))
+                    .and_then(|n| u16::try_from(n).ok())
+                    .map(|index| (78, index)),
+            };
             *item = WorldItem {
                 body_offset: crate::darkness::float(row, 4)?,
-                model: crate::u32_le(row, 8)? as i32,
+                model,
+                legacy,
             };
         }
         Ok(Items {

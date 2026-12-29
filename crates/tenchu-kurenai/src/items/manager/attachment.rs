@@ -66,19 +66,16 @@ impl Item {
         let Some(pose) = self.hit_target.and_then(|id| ctx.combat.poses.get(&id)) else {
             return;
         };
-        let delta = ctx.eye - pose.translation;
-        let (range, height) = if ctx.cutscene {
-            (1000000., 700.)
-        } else {
-            (6250000., 1500.)
-        };
-        if delta.y.abs() > height {
+        let display = super::render::display_check(
+            ctx.stage,
+            ctx.cutscene,
+            ctx.eye,
+            ctx.owner.actor.position,
+            pose.translation,
+        );
+        if display.is_none() {
             self.visible = false;
-        } else if delta.x * delta.x + delta.z * delta.z < range
-            && ctx
-                .stage
-                .object_visible(ctx.owner.actor.position.into(), pose.translation.into())
-        {
+        } else if display == Some(true) {
             self.body.flags &= !0x8000;
             self.body.position = crate::motion::transform(
                 pose.bones[self.attached_bone],

@@ -115,6 +115,70 @@ fn kurenai_disc_legacy_models() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_item_models() {
+    use tenchu_kurenai::{
+        items::{Item, Rack},
+        mission::Mission,
+        world::World,
+    };
+    let assets = assets();
+    let mut w = World::load(
+        &assets,
+        Hero::Ayame,
+        0,
+        Mission::new(0, 1),
+        0,
+        &Rack::from_save([-1; 100]),
+    )
+    .unwrap();
+    let definitions = &w.data.items.world;
+    assert_eq!(definitions[0x2731 - 0x2710].legacy, Some((78, 101)));
+    assert_eq!(definitions[0x274d - 0x2710].legacy, Some((77, 29)));
+    assert_eq!(definitions[0x2764 - 0x2710].legacy, Some((77, 1)));
+    let mut present = 0;
+    for (i, def) in definitions.iter().enumerate() {
+        if let Some((slot, index)) = def.legacy {
+            // The executable names model 102 even though that directory row is empty.
+            assert_eq!(assets.legacy_skin(slot, index).unwrap().is_some(), i != 102);
+            present += 1;
+        }
+    }
+    assert_eq!(present, 83);
+
+    w.mission.game.cutscene_status = 0;
+    let owner = w.player.actor.id;
+    let p = w.player.actor.position;
+    let pose = w.mission.combat.poses.entry(owner).or_default();
+    pose.translation = p;
+    pose.bones[7] = Mat4::from_translation(p) * Mat4::from_rotation_y(std::f32::consts::FRAC_PI_2);
+    w.mission.items.snorkel(owner).unwrap();
+    for _ in 0..2 {
+        w.mission
+            .tick_items(&w.stage, &w.data, &mut w.player, &mut || 0);
+    }
+    let mut rice = Item::default();
+    rice.code = 0x2718;
+    rice.rice_color = Some([6, 23, 33]);
+    rice.body.position = p;
+    rice.visible = true;
+    rice.alpha = 64.;
+    w.mission.items.items.push(rice);
+
+    let models: Vec<_> = w.item_models(p, p).collect();
+    assert_eq!(models.len(), 2);
+    assert_eq!((models[0].slot, models[0].index), (78, 6));
+    assert!((models[0].matrix.w_axis.truncate() - p - Vec3::X * 40.).length() < 0.001);
+    assert_eq!(models[1].color, [6. / 128., 23. / 128., 33. / 128., 0.5]);
+    assert_eq!(w.item_models(p, p).collect::<Vec<_>>(), models);
+    assert_eq!(w.item_models(p + Vec3::Y * 1500., p).count(), 2);
+    assert_eq!(w.item_models(p + Vec3::X * 2500., p).count(), 0);
+    w.mission.game.cutscene_status = 1;
+    assert_eq!(w.item_models(p + Vec3::Y * 701., p).count(), 0);
+    assert_eq!(w.item_models(p + Vec3::X * 1000., p).count(), 0);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_ayame_pose() {
     let assets = assets();
     let def = assets.player(Hero::Ayame).unwrap();

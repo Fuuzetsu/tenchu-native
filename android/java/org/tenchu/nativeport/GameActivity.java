@@ -29,6 +29,10 @@ public final class GameActivity extends NativeActivity {
   private AlertDialog graphicsDialog;
   private ControllerInput controllers;
 
+  public boolean launchKurenai() {
+    return "kurenai-path".equals(getIntent().getStringExtra("game"));
+  }
+
   public boolean launchDarkness() {
     return "darkness-path".equals(getIntent().getStringExtra("game"));
   }

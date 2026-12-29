@@ -21,6 +21,30 @@ pub(crate) enum Slot {
 }
 
 impl Slot {
+    #[cfg(target_os = "android")]
+    fn android_kind(self) -> &'static str {
+        match self {
+            Self::Block => "combat-block",
+            Self::Clash => "combat-clash",
+            Self::NativeMusic => "native-music",
+            Self::NativeBoss => "native-boss",
+            Self::NativeFinal => "native-final",
+        }
+    }
+
+    #[cfg(target_os = "android")]
+    pub(crate) fn from_android_kind(kind: &str) -> Option<Self> {
+        [
+            Self::Block,
+            Self::Clash,
+            Self::NativeMusic,
+            Self::NativeBoss,
+            Self::NativeFinal,
+        ]
+        .into_iter()
+        .find(|slot| slot.android_kind() == kind)
+    }
+
     fn music(self) -> bool {
         matches!(
             self,

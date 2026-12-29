@@ -184,6 +184,25 @@ impl Session {
         }
     }
 
+    #[cfg(target_os = "android")]
+    fn system_back(&mut self, events: &ActiveEventLoop) {
+        let close = self.panel.open
+            || self.benchmarks.active()
+            || self.multiplayer.open
+            || self.randomizer.open()
+            || self.launcher.is_some()
+            || self.debug.camera.is_some()
+            || self.debug.camera_actor.is_some()
+            || self.debug.photo_mode;
+        if close {
+            self.key(KeyCode::Escape, true);
+        } else if self.campaign.at_title() && !self.multiplayer.active() {
+            events.exit();
+        } else {
+            self.key(KeyCode::F1, true);
+        }
+    }
+
     fn advance(&mut self) -> Result<()> {
         if self.benchmarks.active() {
             return Ok(());
@@ -204,6 +223,8 @@ impl Session {
             self.panel.notice = notice;
             self.reset_input();
         }
+        #[cfg(target_os = "android")]
+        self.poll_file();
         self.refresh_audio();
         let update = self.controls.poll(self.focused);
         if self.multiplayer.active() {
@@ -496,6 +517,8 @@ impl View {
         );
         self.window.pre_present_notify();
         frame.present();
+        #[cfg(target_os = "android")]
+        crate::android::first_frame();
         if let Some(target) = capture {
             let path = crate::capture::screenshot_path("kurenai")?;
             crate::capture::read_image(&gpu.device, &gpu.queue, &target, &path)?;
@@ -515,7 +538,12 @@ impl ApplicationHandler for Application {
         if self.view.is_some() {
             return;
         }
-        match pollster::block_on(View::new(events, &self.session)) {
+        #[cfg(target_os = "android")]
+        crate::android::preparing_graphics(true);
+        let view = pollster::block_on(View::new(events, &self.session));
+        #[cfg(target_os = "android")]
+        crate::android::preparing_graphics(false);
+        match view {
             Ok(view) => {
                 self.session.reset_input();
                 self.view = Some(view);
@@ -528,6 +556,10 @@ impl ApplicationHandler for Application {
     }
     fn suspended(&mut self, _: &ActiveEventLoop) {
         self.session.benchmarks.interrupt("Cancelled on suspension");
+        if self.session.multiplayer.client.is_some() {
+            self.session
+                .room_action(crate::window::multiplayer::Event::Leave);
+        }
         self.view = None;
         self.session.reset_input();
     }
@@ -550,7 +582,29 @@ impl ApplicationHandler for Application {
         }
         view.panel.event(&view.window, &event);
         let result = match event {
-            WindowEvent::RedrawRequested => view.present(session),
+            #[cfg(target_os = "android")]
+            WindowEvent::KeyboardInput {
+                event,
+                is_synthetic: false,
+                ..
+            } if event.logical_key == winit::keyboard::NamedKey::BrowserBack
+                || event.physical_key == KeyCode::BrowserBack =>
+            {
+                if event.state == ElementState::Pressed && !event.repeat {
+                    session.system_back(events);
+                }
+                Ok(())
+            }
+            WindowEvent::RedrawRequested => {
+                #[cfg(target_os = "android")]
+                if crate::android::take_back() {
+                    session.system_back(events);
+                    if events.exiting() {
+                        return;
+                    }
+                }
+                view.present(session)
+            }
             WindowEvent::Resized(new) => {
                 if size != [new.width, new.height] {
                     session
@@ -627,6 +681,11 @@ impl ApplicationHandler for Application {
             events.exit();
         }
     }
+    fn exiting(&mut self, events: &ActiveEventLoop) {
+        // The clipboard worker must stop before winit releases the display.
+        self.suspended(events);
+    }
+
     fn about_to_wait(&mut self, _: &ActiveEventLoop) {
         if let Some(view) = &self.view {
             view.window.request_redraw();

@@ -140,6 +140,11 @@ fn android_main(app: AndroidApp) {
             {
                 name = "darkness-path.txt";
             } else if env
+                .call_method(activity, jni_str!("launchKurenai"), jni_sig!("()Z"), &[])?
+                .z()?
+            {
+                name = "kurenai-path.txt";
+            } else if env
                 .call_method(activity, jni_str!("launchTenchu2"), jni_sig!("()Z"), &[])?
                 .z()?
             {
@@ -160,6 +165,18 @@ fn android_main(app: AndroidApp) {
                 disc,
                 tenchu_core::ai::Difficulty::Normal,
                 false,
+                crate::window::android_events(app)?,
+            );
+        }
+        if name == "kurenai-path.txt" {
+            startup_log("Opening Japanese Tenchu Kurenai");
+            let crate::startup::Game::Kurenai(assets) = crate::startup::open_game(&path)? else {
+                return Err("Import Tenchu Kurenai (SLPS-25384) in the launcher".into());
+            };
+            return crate::window::kurenai::run_with_loop(
+                &path,
+                *assets,
+                Default::default(),
                 crate::window::android_events(app)?,
             );
         }
@@ -363,6 +380,10 @@ pub extern "system" fn Java_org_tenchu_nativeport_LauncherActivity_prepareDisc<'
                             tenchu_assets::tenchu1::Edition::StealthAssassinsEurope => "sa-eu-path",
                         },
                     ));
+                }
+                if disc.find("SLPS_253.84").is_ok() {
+                    let key = crate::startup::import_kurenai(&path, disc)?;
+                    return Ok((path, key));
                 }
                 if tenchu_assets::darkness::supports(&disc) {
                     crate::darkness::connect(&path)?;

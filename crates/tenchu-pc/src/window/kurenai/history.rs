@@ -38,6 +38,56 @@ impl native::Target for Session {
 }
 
 impl Session {
+    #[cfg(target_os = "android")]
+    pub(super) fn poll_file(&mut self) {
+        let Some(response) = crate::android::poll_file() else {
+            return;
+        };
+        let result = response.and_then(|response| {
+            if let Some(error) = response.error {
+                return Err(error);
+            }
+            let Some(path) = response.path else {
+                return Ok(());
+            };
+            let editor = &mut self.panel.combat_sounds;
+            match response.kind.as_str() {
+                "recording" => {
+                    let bytes = savestate::read(&path)?;
+                    let mut rewind = std::mem::take(&mut self.rewind);
+                    let result = rewind.load(self, &bytes);
+                    rewind.sync(&mut self.debug);
+                    self.rewind = rewind;
+                    result
+                }
+                "rfd-music" => editor
+                    .mission
+                    .as_mut()
+                    .ok_or("Episode music unavailable")?
+                    .import(&path, response.name),
+                "sound-library" | "sound-pack" => {
+                    editor
+                        .library
+                        .import_path(response.kind == "sound-pack", &path, response.name)
+                }
+                kind => {
+                    if let Some(slot) = crate::audio::replacements::Slot::from_android_kind(kind) {
+                        editor.import_path(
+                            slot,
+                            &path,
+                            self.audio.as_ref().map(|pcm| pcm.output()),
+                        )?;
+                    }
+                    Ok(())
+                }
+            }
+        });
+        if let Err(error) = result {
+            self.notify(error);
+        }
+        self.reset_input();
+    }
+
     fn notify(&mut self, text: String) {
         if self.panel.open {
             self.panel.notice = text;

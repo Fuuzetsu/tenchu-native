@@ -57,6 +57,19 @@ disc imports, artwork or reports. You can also choose **Stay in launcher**
 in the game chooser. Returning to the launcher and recovering a crash report
 both skip automatic startup.
 
+## Play Tenchu Kurenai
+
+Choose **Play Tenchu Kurenai**, then **ISO, XISO or ZIP/TAR archive**.
+Select the Japanese PS2 ISO (SLPS-25384). The app copies about 2.9 GiB
+into private storage. Once the import finishes, tap **Play Tenchu Kurenai**
+again. This game works independently of the other discs.
+
+Use **Settings** to configure the touch controls, **Quick** to start a
+practice episode, and Android **Back** to close a panel or open settings.
+At the title screen, **Back** returns to the launcher. Suspending the game
+disconnects a network room. See the [Kurenai guide](kurenai.md) for
+campaign saves, co-op and current verification limits.
+
 ## Play Return from Darkness
 
 Choose **Play Return from Darkness**. The first time, select **ISO, XISO

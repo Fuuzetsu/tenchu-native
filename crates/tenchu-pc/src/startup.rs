@@ -99,6 +99,26 @@ pub fn open_game(path: &Path) -> Result<Game> {
     load_game(path).map_err(|error| format!("{error}\n\n{DISC_HELP}"))
 }
 
+fn open_kurenai(
+    disc: tenchu_assets::disc::Disc<source::DiscSource>,
+) -> Result<Box<tenchu_kurenai::Assets<source::DiscSource>>> {
+    let assets = tenchu_kurenai::Assets::open(disc)?;
+    assets.menu_art(tenchu_assets::kurenai::menu::Screen::Title)?;
+    assets.input_tables()?;
+    assets.save_tables()?;
+    Ok(Box::new(assets))
+}
+
+#[cfg(target_os = "android")]
+pub(crate) fn import_kurenai(
+    path: &Path,
+    disc: tenchu_assets::disc::Disc<source::DiscSource>,
+) -> Result<&'static str> {
+    open_kurenai(disc)?;
+    register(path, Destination::Kurenai)?;
+    Ok(Destination::Kurenai.android_key())
+}
+
 fn load_game(path: &Path) -> Result<Game> {
     let load = || {
         let disc = source::open_disc(path)?;
@@ -107,11 +127,7 @@ fn load_game(path: &Path) -> Result<Game> {
             return Ok(Game::Darkness(disc));
         }
         if disc.find("SLPS_253.84").is_ok() {
-            let assets = tenchu_kurenai::Assets::open(disc)?;
-            assets.menu_art(tenchu_assets::kurenai::menu::Screen::Title)?;
-            assets.input_tables()?;
-            assets.save_tables()?;
-            return Ok(Game::Kurenai(Box::new(assets)));
+            return Ok(Game::Kurenai(open_kurenai(disc)?));
         }
         if disc.find("VIDEO_TS").is_ok_and(|entry| entry.directory) {
             return Err("Found DVD video but no Xbox game partition. Select a complete Xbox disc image or the game partition (XISO).".into());

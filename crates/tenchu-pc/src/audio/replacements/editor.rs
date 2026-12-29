@@ -326,13 +326,7 @@ impl Editor {
         #[cfg(any(target_arch = "wasm32", target_os = "android"))]
         let _ = output;
         #[cfg(target_os = "android")]
-        return crate::android::import(match sound {
-            Slot::Block => "combat-block",
-            Slot::Clash => "combat-clash",
-            Slot::NativeMusic => "native-music",
-            Slot::NativeBoss => "native-boss",
-            Slot::NativeFinal => "native-final",
-        });
+        return crate::android::import(sound.android_kind());
         #[cfg(target_arch = "wasm32")]
         crate::web::recording::start(crate::web::recording::Kind::CombatSound(sound))
     }

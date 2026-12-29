@@ -12,7 +12,7 @@ game you want to play. The launcher remembers your selection on desktop.
 | [Shinobi Gaisen](docs/install.md) | Japanese PlayStation SLPS-019.01 |
 | [Tenchu 2](docs/tenchu2-native.md) | Japanese PlayStation SLPS-030.40 |
 | [Return from Darkness](docs/rfd.md) | Xbox USA/Asia 41560026, full ISO or game-partition XISO |
-| [Tenchu Kurenai](docs/kurenai.md) · desktop preview | Japanese PlayStation 2 SLPS-25384 ISO |
+| [Tenchu Kurenai](docs/kurenai.md) · desktop and Android preview | Japanese PlayStation 2 SLPS-25384 ISO |
 
 Keep PlayStation **.cue** files with their referenced **.bin** files.
 No PlayStation BIOS is needed. Original game data is not included.

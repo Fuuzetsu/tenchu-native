@@ -60,7 +60,9 @@ impl Panel {
         graphics: &mut super::Graphics,
     ) -> egui::FullOutput {
         let input = self.state.take_egui_input(window);
-        self.context.run(input, |ctx| {
+        #[cfg(target_os = "android")]
+        let (input, edited) = crate::android::text_input(&self.context, input);
+        let output = self.context.run(input, |ctx| {
             if session.benchmarks.active() {
                 session.benchmarks.show(ctx);
                 if !session.benchmarks.active() {
@@ -124,7 +126,10 @@ impl Panel {
             }
             session.inspection(ctx, graphics);
             session.show_touch(ctx);
-        })
+        });
+        #[cfg(target_os = "android")]
+        let output = crate::android::text_output(&self.context, output, edited);
+        output
     }
 
     pub fn paint(

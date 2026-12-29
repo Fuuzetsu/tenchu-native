@@ -10,7 +10,7 @@ checks. Each device runs the game locally.
 | Shinobi Gaisen | Shared missions and arena games with a camera per player | Desktop, Android and browser |
 | Japanese Tenchu 2 | Two-player co-op in a mission area with a camera per player | Desktop and Android |
 | [Return from Darkness](rfd.md) | Two-player Co-op or Versus with a separate full-screen camera on each device | Desktop and Android |
-| [Tenchu Kurenai](kurenai.md#network-co-op) | Two-player co-op in a Japanese story episode | Desktop |
+| [Tenchu Kurenai](kurenai.md#network-co-op) | Two-player co-op in a Japanese story episode | Desktop and Android preview |
 
 Use one player per device or game process. Rooms reject players who open a
 different game or build. Version 0.76.0 uses protocol 10. Upgrade a standalone

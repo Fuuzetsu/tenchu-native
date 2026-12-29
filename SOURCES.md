@@ -1,5 +1,13 @@
 # Source provenance
 
+## Kurenai Android session (2026-12-30)
+
+The Android launcher uses the same SLPS-25384 title art, pad and save
+table checks as the desktop picker. Launch, Back, the startup watchdog
+and the suspend policy follow Tenchu Native’s existing Return from
+Darkness activity and winit integration. Audio and rewind imports reuse
+the existing Android document picker and local file handlers.
+
 ## Kurenai background material tests (2026-12-30)
 
 Read the TEST_1 register in the GIF A+D packet of each DIRECT block of

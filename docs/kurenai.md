@@ -1,4 +1,4 @@
-# Tenchu Kurenai on desktop
+# Tenchu Kurenai
 
 This work in progress reads the Japanese PlayStation 2 release **SLPS-25384**.
 The game logic, disc readers and renderer run in Rust. Bring your own ISO.
@@ -6,7 +6,11 @@ No BIOS or extracted game files are needed.
 
 ## Starting a session
 
-Drop the ISO onto Tenchu Native, choose it in the desktop disc picker, or run
+On [Android](android.md#play-tenchu-kurenai), tap **Play Tenchu Kurenai** in
+the launcher to import your ISO. Use **Settings** on the touchscreen for F1
+and **Quick** for the episode launcher.
+
+On desktop, drop the ISO onto Tenchu Native, choose it in the desktop disc picker, or run
 the following commands with the path to your image. After the first launch
 you can switch games from the title screen with Left and Right.
 
@@ -215,5 +219,6 @@ and gallery scenes, training, extra modes, progression and co-op.
 These checks do not establish a complete ordinary playthrough. Visual
 effects, event timing and audio can still differ from the PS2. Host
 timer samples cannot reproduce the exact hardware RNG sequence.
-The native core also builds for WebAssembly. The desktop player is
-the current Kurenai frontend.
+The native core also builds for WebAssembly. Desktop and Android have native frontends.
+The Android preview has been cross-compiled for ARM64. On-device playback,
+touch input, suspension and network play still need testing.

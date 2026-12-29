@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- The Android preview can import a Japanese Tenchu Kurenai ISO and
+  launch the game with touch controls. Kurenai also supports per-episode
+  music choices and improved handling of transparent scenery.
+
 - Kurenai co-op lets either player turn a revolving wall or collect
   the item that opens the alternate story route in episodes 7 and 8.
   Ayame can use Tekagi to grip walls and kick while airborne.

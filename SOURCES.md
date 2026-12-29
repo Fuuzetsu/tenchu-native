@@ -1,5 +1,24 @@
 # Source provenance
 
+## Kurenai shared stage hazards and nearby props (2026-12-30)
+
+Checked tenchu-kurenai-decomp 8ba3a03 src/stage/{display,light_search,
+light_flicker,light_torch_entry,light_extra_hits,torch_hit,create_callbacks,
+animated_props,drowned_body,drowned_body_drift,episode_gates}.c. The co-op
+extension gives the original lead-view light candidates the first effect
+slots and appends candidates from areas visible only to the second hero.
+The two views share the existing capped emitter banks and rotating attack
+cylinder. Keep the source’s separate stage 3 fixed hit positions. Stage
+effects in newly active rooms can consume RNG in co-op. The light list
+used for actor shading and its flicker loop stay local to the lead.
+
+Use either hero’s stage position to turn the stage 6 waterwheel once and
+either object visibility mask to keep a stage 3 body drifting. JP fixtures
+compare the shared hit cycle and damage across pause and state restore,
+16-slot saturation, the river exit, and the wheel with the lead away.
+In episode 10 the lead’s H event selects scene 2. The gate, ceiling and
+button swap alongside collision groups 4/6 and 5/7 after this scene.
+
 ## Kurenai twin boss holds after actor edits (2026-12-30)
 
 `src/character/bs04_hold.c` at 8ba3a030 retains two independent pointers.

@@ -1,0 +1,232 @@
+use super::{Port, Vec3, World, load, step};
+use crate::rewind::{Recorder, Snapshot};
+use tenchu_assets::Result;
+use tenchu_kurenai::{checkpoint::WorldSnapshot, world::ActorEdit};
+
+fn capture(world: &World) -> Result<Snapshot> {
+    let mut recorder = Recorder::default();
+    world.capture(&mut recorder)?;
+    recorder.finish()
+}
+
+fn active_torch(w: &World) -> Vec3 {
+    let mut flames = w
+        .mission
+        .combat
+        .targets
+        .iter()
+        .filter(|o| o.strike.id == 55000);
+    let point = flames.next().unwrap().position;
+    assert!(flames.next().is_none());
+    point
+}
+
+fn flames(w: &World, kind: u16) -> Vec<Vec3> {
+    w.mission
+        .particles
+        .stage
+        .frames(&w.display.environment, false)
+        .filter(|&(k, _, _)| k == kind)
+        .map(|(_, p, _)| p)
+        .collect()
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_torches() -> Result<()> {
+    let mut w = load(0, false);
+    let port = Port::default();
+    for _ in 0..8 {
+        step(&mut w, &port);
+    }
+    // Both heroes start in the same region. There is a single task per
+    // flame, with one hit cylinder rotating across the three positions.
+    let near = flames(&w, 1);
+    assert_eq!(near.len(), 3);
+    let remote = Vec3::new(12801., -1758., -3018.);
+    w.edit_actor(1, ActorEdit::Move(remote))?;
+    for _ in 0..3 {
+        step(&mut w, &port);
+    }
+    let all = flames(&w, 1);
+    assert_eq!(all.len(), 10);
+    assert!(near.iter().all(|p| all.contains(p)));
+    assert!(all.contains(&remote));
+    assert_eq!(active_torch(&w), remote);
+    assert!(
+        w.display
+            .lights
+            .iter()
+            .all(|l| l.position != remote.to_array())
+    );
+    let life = |w: &World| w.partner.as_ref().unwrap().player.actor.life;
+    let before = life(&w);
+    w.mission.game.paused = true;
+    for _ in 0..2 {
+        step(&mut w, &port);
+    }
+    assert_eq!(active_torch(&w), remote);
+    assert_eq!(life(&w), before);
+    w.mission.game.paused = false;
+    let checkpoint = capture(&w)?;
+    let cycle = |w: &mut World| {
+        (0..10)
+            .map(|_| {
+                step(w, &port);
+                active_torch(w)
+            })
+            .collect::<Vec<_>>()
+    };
+    let hits = cycle(&mut w);
+    assert!(life(&w) < before);
+    assert_eq!(hits[9], remote);
+    assert!(all.iter().all(|p| hits.contains(p)));
+    let end = capture(&w)?;
+    w.restore(checkpoint.decode::<WorldSnapshot>()?)?;
+    assert_eq!(cycle(&mut w), hits);
+    assert!(end.bytes()? == capture(&w)?.bytes()?);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_waterwheel() -> Result<()> {
+    let mut w = load(14, false);
+    let port = Port::default();
+    for _ in 0..14 {
+        step(&mut w, &port);
+    }
+    let wheel = |w: &World| {
+        w.objects
+            .models
+            .iter()
+            .find(|m| m.model == 1)
+            .map(|m| m.matrix.y_axis)
+    };
+    let start = wheel(&w).unwrap();
+    let far = Vec3::new(5464., -2500., -8455.);
+    w.edit_actor(0, ActorEdit::Move(far))?;
+    step(&mut w, &port);
+    let next = wheel(&w).unwrap();
+    assert!((start.dot(next) - 0.04f32.cos()).abs() < 1e-6);
+    // Fourteen lead-view torches get the first fourteen slots. The
+    // partner sees another eight, of which only two fit this bank.
+    let fires = flames(&w, 198);
+    assert_eq!(fires.len(), 16);
+    assert_eq!(fires.iter().filter(|p| p.z > -5000.).count(), 2);
+    w.mission.game.paused = true;
+    step(&mut w, &port);
+    assert_eq!(wheel(&w), Some(next));
+    w.mission.game.paused = false;
+    w.edit_actor(1, ActorEdit::Move(far))?;
+    step(&mut w, &port);
+    assert!(wheel(&w).is_none());
+    assert_eq!(flames(&w, 198).len(), 14);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_river() -> Result<()> {
+    let mut w = load(7, false);
+    let port = Port::default();
+    for _ in 0..14 {
+        step(&mut w, &port);
+    }
+    let point = Vec3::new(4300., -2000., -7200.);
+    assert_eq!(w.stage.events[0].lookup(point.into()), 6);
+    let lead = w.player.actor.position;
+    assert!(!w.stage.object_visible(lead.into(), point.into()));
+    w.edit_actor(1, ActorEdit::Move(point))?;
+    let id = (0..w.roster.slot_count())
+        .find(|&i| w.roster.get(i).is_some())
+        .unwrap();
+    let enemy = w.roster.get_mut(id).unwrap();
+    enemy.state.sleep = false;
+    enemy.unit.actor.life = 0.;
+    enemy.unit.actor.action_flags = 0x20000020;
+    enemy.unit.actor.position = point;
+    enemy.unit.actor.stage_position = point;
+    enemy.unit.actor.previous_stage_position = point;
+    enemy.unit.model.set_position(point);
+    step(&mut w, &port);
+    let enemy = w.roster.get(id).unwrap();
+    assert!(!enemy.state.sleep);
+    assert_eq!(enemy.state.removal_flags, 1);
+    assert_eq!(enemy.unit.actor.position, point + Vec3::X);
+    w.edit_actor(1, ActorEdit::Move(lead))?;
+    step(&mut w, &port);
+    assert!(w.roster.get(id).unwrap().state.sleep);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_stone_gate() -> Result<()> {
+    use tenchu_kurenai::{
+        cutscene::Phase,
+        input::{Pad, START},
+        player::Control,
+    };
+    let mut w = load(10, true);
+    let mut port = Port::default();
+    let plate = Vec3::new(2350., -1000., -2700.);
+    assert_eq!(w.stage.events[1].lookup(plate.into()), b'H');
+    for step_number in [1, 2] {
+        for _ in 0..80 {
+            port.update(Pad {
+                buttons: START,
+                ..Default::default()
+            });
+            w.tick_coop(
+                [&port, &Port::default()],
+                [Control::default(); 2],
+                &mut || 7,
+            )?;
+            if w.mission.game.judgment == step_number
+                && w.story.as_ref().unwrap().director.phase == Phase::Waiting
+            {
+                break;
+            }
+        }
+        if step_number == 1 {
+            // The corridor switch is scripted. P2 can inspect the gate
+            // without starting the scene on the other hero's behalf.
+            w.edit_actor(1, ActorEdit::Move(plate))?;
+            step(&mut w, &Port::default());
+        }
+        let d = &w.story.as_ref().unwrap().director;
+        assert_eq!(
+            (d.phase, d.scene),
+            (Phase::Waiting, if step_number == 1 { 0 } else { 2 })
+        );
+        assert_eq!(w.mission.game.judgment, step_number);
+        assert!(w.partner.as_ref().unwrap().visible);
+        let enabled: Vec<_> = w
+            .stage
+            .groups
+            .iter()
+            .filter(|g| g.flags & 0x50 == 0x40 && g.object >= 4)
+            .map(|g| g.object)
+            .collect();
+        let prop = |model| {
+            w.objects
+                .models
+                .iter()
+                .find(|p| p.model == model)
+                .unwrap()
+                .matrix
+                .w_axis
+        };
+        let positions = (prop(13).x, prop(14).x, prop(17).x, prop(70).y);
+        if step_number == 1 {
+            assert_eq!(enabled, [4, 6]);
+            assert_eq!(positions, (2525., 2675., 2599., -1002.));
+            w.edit_actor(0, ActorEdit::Move(plate))?;
+        } else {
+            assert_eq!(enabled, [5, 7]);
+            assert_eq!(positions, (2820., 2820., 2899., -999.));
+        }
+    }
+    Ok(())
+}

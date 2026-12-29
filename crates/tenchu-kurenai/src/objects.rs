@@ -98,7 +98,7 @@ struct Prop {
 }
 
 impl Prop {
-    fn tick(&mut self, f: &mut Frame, stage: &mut Stage, step: i16, block: u8) {
+    fn tick(&mut self, f: &mut Frame, stage: &mut Stage, step: i16) {
         let scene = f.status & 1 != 0;
         if let Kind::Hit { active_step, .. } = self.data.kind {
             if let Some(group) = self.group {
@@ -112,7 +112,14 @@ impl Prop {
             return;
         };
         if matches!(self.data.kind, Kind::Wheel) && !f.paused {
-            if !matches!(block, 1 | 2) {
+            // The wheel uses each player’s stage coordinates during
+            // play and the drawing mask while paused. Advance once even if both are nearby.
+            let nearby = |player: &Player| {
+                stage.events.first().is_some_and(|grid| {
+                    matches!(grid.lookup(player.actor.stage_position.into()), 1 | 2)
+                })
+            };
+            if !nearby(f.player) && !f.partner.as_ref().is_some_and(|(p, _)| nearby(p)) {
                 return;
             }
         } else if p.visibility & f.mask == 0 {
@@ -315,10 +322,6 @@ impl Objects {
             .visibility(stage, position, status, step, self.cut)
             .areas;
         self.areas = [mask; 2];
-        let block = stage
-            .events
-            .first()
-            .map_or(0, |grid| grid.lookup(player.actor.stage_position.into()));
         let door_block = stage.events.get(3).map_or(0, |grid| grid.lookup(position));
         let mut partner_event = 0;
         let partner = partner.map(|p| {
@@ -359,7 +362,7 @@ impl Objects {
         }
         m.enemy_signals(first_event);
         for prop in self.props.iter_mut().rev() {
-            prop.tick(&mut f, stage, step, block);
+            prop.tick(&mut f, stage, step);
         }
         for wall in self.walls.iter_mut().rev() {
             wall.tick(&mut f, stream, m);

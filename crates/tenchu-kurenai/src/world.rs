@@ -587,29 +587,58 @@ impl World {
                     .map(|p| p.player.actor.position),
             );
             objects.cut = story.as_ref().map_or(0, |s| s.director.playback.actors.0);
+            let mut other = partner
+                .as_deref_mut()
+                .filter(|p| p.visible)
+                .map(|p| &mut p.player);
+            let mut shared = None;
             if !paused && m.game.cutscene_status & 1 == 0 {
+                let visible = |position| {
+                    streaming
+                        .layout
+                        .visibility(stage, position, m.game.cutscene_status, m.game.judgment, 0)
+                        .areas
+                };
                 let position = player.actor.position.into();
-                let visibility = streaming.layout.visibility(
-                    stage,
-                    position,
-                    m.game.cutscene_status,
-                    m.game.judgment,
-                    0,
+                let mut areas = visible(position);
+                display.lights = display.environment.lights(position, areas);
+                if let Some(p) = other.as_ref() {
+                    let position = p.actor.position.into();
+                    let extra = visible(position) & !areas;
+                    if extra != 0 {
+                        // Fill remaining torch, candle and lantern slots from
+                        // partner-only areas. Keep the original light list
+                        // and flicker draws for the story player's view.
+                        let mut lights = display.lights.clone();
+                        lights.extend(display.environment.lights(position, extra));
+                        shared = Some(lights);
+                        areas |= extra;
+                    }
+                }
+                m.particles.stage.select(
+                    &display.environment,
+                    areas,
+                    shared.as_deref().unwrap_or(&display.lights),
                 );
-                display.lights = display.environment.lights(position, visibility.areas);
-                m.particles
-                    .stage
-                    .select(&display.environment, visibility.areas, &display.lights);
                 display
                     .flicker
                     .tick(&mut display.lights, |n| m.random.integer(n, timer()));
             }
-            let other = partner
-                .as_deref_mut()
-                .filter(|p| p.visible)
-                .map(|p| &mut p.player);
-            objects.tick_players(stage, streaming, (player, other), roster, m, timer);
-            objects.background(stage, roster, player.actor.position, &display.lights, m);
+            objects.tick_players(
+                stage,
+                streaming,
+                (player, other.as_deref_mut()),
+                roster,
+                m,
+                timer,
+            );
+            objects.background_players(
+                stage,
+                roster,
+                (player.actor.position, other.map(|p| p.actor.position)),
+                shared.as_deref().unwrap_or(&display.lights),
+                m,
+            );
         }
         if !m.game.event_active && (paused || m.game.player_pauses != 0) {
             let view = story

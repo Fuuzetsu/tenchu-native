@@ -1,3 +1,5 @@
+#[path = "coop_tests/objects.rs"]
+mod objects;
 use super::Assets;
 use glam::Vec3;
 use tenchu_assets::kurenai::player::Hero;

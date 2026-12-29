@@ -101,6 +101,17 @@ impl Objects {
         lights: &[Light],
         m: &mut Mission,
     ) {
+        self.background_players(stage, roster, (viewer, None), lights, m);
+    }
+
+    pub(crate) fn background_players(
+        &mut self,
+        stage: &Stage,
+        roster: &mut Roster,
+        (lead, partner): (Vec3, Option<Vec3>),
+        lights: &[Light],
+        m: &mut Mission,
+    ) {
         if m.game.paused || m.game.player_pauses != 0 {
             return;
         }
@@ -124,7 +135,8 @@ impl Objects {
                 return false;
             };
             let mut position = e.unit.actor.position;
-            if !stage.object_visible(viewer.into(), position.into()) {
+            let visible = |viewer: Vec3| stage.object_visible(viewer.into(), position.into());
+            if !visible(lead) && !partner.is_some_and(visible) {
                 e.state.sleep = true;
                 return false;
             }

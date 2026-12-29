@@ -59,6 +59,8 @@ impl Item {
                 if matches!(
                     self.code,
                     0x2713
+                        | 0x2768
+                        | 0x2769
                         | 0x2770
                         | 0x2717
                         | 0x271b
@@ -129,6 +131,8 @@ impl Item {
         (o.strike.flags, o.strike.damage) = match self.code {
             0x2717 => (0x406000f, 1.),
             0x2770 => (0x406000f, 10.),
+            0x2768 => (0x40204c0, 10.),
+            0x2769 => (0x4020500, 0.),
             0x2713 if c.category == 3 => (0x402000c, 12.),
             _ => (0x402000c, 10.),
         };
@@ -152,15 +156,17 @@ impl Item {
         self.body.velocity = self.body.normal * speed;
         let steps = (target.y - p.y) / self.body.velocity.y;
         // The enemy variants preserve NaN from a level shot.
-        self.travel = if matches!(self.code, 0x276b | 0x2770) && steps.is_nan() {
+        self.travel = if matches!(self.code, 0x2768 | 0x2769 | 0x276b | 0x2770) && steps.is_nan() {
             steps
         } else {
             steps.min(75.)
         };
-        ctx.events.push(HitEvent::ItemEffect {
-            item: self.id,
-            kind: 0x67,
-        });
+        if !matches!(self.code, 0x2768 | 0x2769) {
+            ctx.events.push(HitEvent::ItemEffect {
+                item: self.id,
+                kind: 0x67,
+            });
+        }
         self.body.flags |= 0x200;
         self.arc_phase = 0.;
         self.drift = -0.8;
@@ -288,7 +294,9 @@ impl Item {
         } else {
             self.state = if hit == 2 {
                 State::Water
-            } else if matches!(self.code, 0x276b | 0x2770) && self.state == State::Release {
+            } else if matches!(self.code, 0x2768 | 0x2769 | 0x276b | 0x2770)
+                && self.state == State::Release
+            {
                 State::Stay
             } else {
                 State::Bound
@@ -322,6 +330,9 @@ impl Item {
             self.body.velocity
         };
         if self.code != 0x2713 {
+            if matches!(self.code, 0x2768 | 0x2769) && self.state == State::Release {
+                self.angles.y = wrap(self.angles.y - PI / 8.);
+            }
             self.dart_advance(ctx, movement);
             return;
         }

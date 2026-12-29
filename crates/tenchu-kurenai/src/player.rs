@@ -754,6 +754,7 @@ impl Player {
             0x47 if self.actor.damage.target_motions == Some(0) => {
                 self.cord_victim(data, mission, timer)?
             }
+            0x6a => self.top_hold(data, mission, timer)?,
             0x5e => self.drown(data, mission, control.cutscene_status, timer)?,
             action => {
                 return Err(format!(

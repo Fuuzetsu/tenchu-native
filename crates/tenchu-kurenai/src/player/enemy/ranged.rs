@@ -159,3 +159,94 @@ impl Enemy {
         Ok(())
     }
 }
+
+impl Enemy {
+    pub(super) fn special_throw(
+        &mut self,
+        roster: &Roster,
+        data: &Resources,
+        player: &Actor,
+        m: &mut Mission,
+    ) -> Result<()> {
+        let a = &mut self.unit;
+        let id = a.actor.definition;
+        if a.actor.step == 0 {
+            a.actor.think(9);
+            a.actor.action_flags = 0x10;
+            a.actor.action_flags2 |= 8;
+            if id == 25 {
+                a.change_motion(data, 0x59, 0)?;
+                a.model.hold(true);
+                a.prepare_shot(data, m, 0x2769, 7)?;
+                if let Some(it) = a.item.held.and_then(|id| m.items.item_mut(id)) {
+                    it.mode = 6;
+                }
+                a.actor.step = 1;
+                return Ok(());
+            }
+            a.actor.flags |= 0x30000;
+            a.model.hold(true);
+            if id == 26 {
+                a.change_motion(data, 0x5b, 0)?;
+                a.prepare_shot(data, m, 0x2769, 7)?;
+                a.actor.step = 1;
+                return Ok(());
+            }
+            if a.actor.target.is_some() && a.actor.target_distance < 200. {
+                a.change_motion(data, 0x66, 0)?;
+                a.move_speed = 12.;
+                a.actor.step = 4;
+                return Ok(());
+            }
+            a.actor.step = 1;
+        }
+        if id == 25 {
+            if a.motion_end() {
+                if a.actor.step < 3 {
+                    a.change_motion(data, 0x59 + i32::from(a.actor.step), 0)?;
+                    a.actor.step += 1;
+                } else {
+                    a.neutral_motion(data, 4, 4)?;
+                }
+            }
+            return Ok(());
+        }
+        if a.actor.step == 4 {
+            if a.model.index < 25 {
+                a.add_movement(
+                    crate::math::wrap(a.actor.rotation.y + std::f32::consts::PI),
+                    a.move_speed,
+                );
+                a.move_speed *= 0.96;
+            }
+            self.look_target(roster, player, 0.1);
+            if self.unit.motion_end() {
+                self.unit.actor.step = 1;
+            }
+            return Ok(());
+        }
+        if id == 27 && a.actor.step == 1 {
+            a.change_motion(data, 0x5b, 0)?;
+            a.prepare_shot(data, m, 0x2768, 7)?;
+            a.actor.step = 2;
+        }
+        if a.actor.step == if id == 26 { 1 } else { 2 } {
+            self.look_target(roster, player, 0.1);
+            let a = &mut self.unit;
+            if a.motion_event & 1 != 0 {
+                let held = a.item.held;
+                a.fire_shot(m)?;
+                a.item.held = held;
+                if id == 26 {
+                    m.hit_events.push(HitEvent::Sound(a.actor.id, 0x33));
+                }
+                self.state.special_attack_ready = self.state.special_attack_ready.wrapping_sub(1);
+                a.actor.step += 1;
+            }
+        }
+        if self.unit.motion_end() {
+            self.unit.neutral_motion(data, 4, 4)?;
+        }
+        Ok(())
+    }
+}

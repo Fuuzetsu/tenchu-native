@@ -14,6 +14,7 @@ mod fireworks;
 mod flight;
 mod guns;
 mod lures;
+mod mask;
 mod mines;
 mod mouse;
 mod projectile;
@@ -51,6 +52,7 @@ struct FreeSlot {
 pub struct Manager {
     pub swarms: Vec<Swarm>,
     hive_active: bool,
+    pub(crate) mask_active: bool,
     pub items: Vec<Item>,
     pub eye: Vec3,
     pub(crate) aim: Vec3,
@@ -78,6 +80,7 @@ impl Default for Manager {
             items: Vec::new(),
             swarms: Vec::new(),
             hive_active: false,
+            mask_active: false,
             eye: Vec3::ZERO,
             aim: Vec3::ZERO,
             arrow_count: 0,
@@ -116,6 +119,9 @@ enum State {
     Stationary,
     PickingUp,
     KickedRice,
+    Mask,
+    MaskFire,
+    Top,
     Expiring,
     Dummy,
     Snorkel,
@@ -414,6 +420,21 @@ impl Item {
                 self.planting(ctx)
             }
             State::Held => self.held(ctx),
+            State::Mask => self.mask(ctx),
+            State::MaskFire => self.mask_fire(ctx),
+            State::Top => self.top(ctx),
+            State::Stay | State::Bound | State::DropStay | State::DropBound
+                if self.code == 0x2769 =>
+            {
+                self.state = State::MaskFire;
+                self.step = 0;
+            }
+            State::Stay | State::Bound | State::DropStay | State::DropBound
+                if self.code == 0x2768 =>
+            {
+                ctx.spark(self.id, 0x69, self.body.position);
+                self.body.flags |= 0x200008;
+            }
             State::Reflected | State::Release if self.code == 0x2742 => self.spread_blade(ctx),
             State::Stay if self.code == 0x2742 => self.blade_stay(ctx),
             State::Bound | State::Stay if matches!(self.code, 0x2717 | 0x276b | 0x2770) => {
@@ -447,7 +468,10 @@ impl Item {
             State::Water if self.code == 0x2746 => self.drop_stay(ctx),
             State::Reflected => self.projectile(ctx),
             State::Release | State::Bound | State::Knocked
-                if matches!(self.code, 0x2713 | 0x2717 | 0x276b | 0x2770) =>
+                if matches!(
+                    self.code,
+                    0x2713 | 0x2717 | 0x2768 | 0x2769 | 0x276b | 0x2770
+                ) =>
             {
                 self.projectile(ctx)
             }
@@ -545,6 +569,7 @@ impl Item {
         if self.visible
             && self.body.flags & 0x1800 == 0x1800
             && self.hit_target.is_some()
+            && self.state != State::Top
             && (self.code != 0x2765 || self.step != 0)
         {
             self.update_attachment(ctx);
@@ -703,6 +728,9 @@ impl Mission {
                     };
                     item.alpha = 128.0;
                     item.body.flags = 0;
+                    if item.code == 0x2769 {
+                        manager.mask_active = true;
+                    }
                     if item.code == 0x2765 {
                         manager.arrow_count += 1;
                         if manager.arrow_count > 12 {
@@ -737,6 +765,9 @@ impl Mission {
                 item.body.flags |= 0x200008;
                 if item.code == 0x2765 {
                     manager.arrow_count = manager.arrow_count.saturating_sub(1);
+                }
+                if item.code == 0x2769 {
+                    manager.mask_active = false;
                 }
                 if item.code == 0x271c {
                     manager.hive_active = false;

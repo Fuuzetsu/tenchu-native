@@ -1067,6 +1067,7 @@ fn attacking_guard(
     data: &mut Resources,
     id: u8,
     action: i32,
+    distance: f32,
 ) -> (Player, Mission, Roster) {
     let mut p = Player::new(data, stage.start).unwrap();
     let mut m = Mission::new(0, 1);
@@ -1074,10 +1075,12 @@ fn attacking_guard(
     let mut layout = assets.enemy_layout(0, 0).unwrap();
     layout.initial = 2;
     let row = &mut layout.placements[1];
-    row.position = (p.actor.position + glam::Vec3::Z * 250.).extend(1.).into();
+    row.position = (p.actor.position + glam::Vec3::Z * distance)
+        .extend(1.)
+        .into();
     row.selector = id;
     row.guard_mode = if id < 15 { id - 1 } else { id + 2 };
-    row.yaw_degrees = 0;
+    row.yaw_degrees = if distance < 0. { 180 } else { 0 };
     data.load_enemies(assets, &layout).unwrap();
     let mut roster = Roster::make(layout, &mut m, &mut || 0).unwrap();
     for _ in 0..2 {
@@ -1117,7 +1120,8 @@ fn kurenai_disc_guard_combos() {
         (35, 0x33),
         (35, 0x34),
     ] {
-        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, id, action);
+        let (mut p, mut m, mut roster) =
+            attacking_guard(&assets, &stage, &mut data, id, action, 250.);
         let mut sequence = vec![];
         let mut previous = 0;
         for tick in 1..=400 {
@@ -1189,7 +1193,8 @@ fn kurenai_disc_enemy_strikes() {
         (35, 0x35),
         (35, 0x37),
     ] {
-        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, id, action);
+        let (mut p, mut m, mut roster) =
+            attacking_guard(&assets, &stage, &mut data, id, action, 250.);
         let mut sequence = vec![];
         let mut previous = -1;
         for tick in 1..=400 {
@@ -1235,7 +1240,7 @@ fn kurenai_disc_guards_and_rice() {
     let stage = assets.stage(0).unwrap();
     let mut data = Resources::load(&assets, Hero::Rin).unwrap();
     for (alert, interrupt) in [(false, false), (true, false), (false, true)] {
-        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 24, 5);
+        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 24, 5, 250.);
         m.enemy_control = 1;
         let mut port = Port::default();
         let control = Control {
@@ -1331,7 +1336,8 @@ fn kurenai_disc_guard_shots() {
         (37, 0x33),
         (37, 0x34),
     ] {
-        let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, id, action);
+        let (mut p, mut m, mut roster) =
+            attacking_guard(&assets, &stage, &mut data, id, action, 250.);
         p.tick(
             &data,
             &stage,
@@ -1382,6 +1388,90 @@ fn kurenai_disc_guard_shots() {
             );
             assert!(v.y > 3. && v.z < -19.);
             assert!(v.x.atan2(-v.z).abs() <= std::f32::consts::PI / 90. + 0.00001);
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_mask_and_top() {
+    use tenchu_kurenai::{
+        input::{Pad, Port, SQUARE},
+        mission::HitEvent,
+        player::Control,
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    for (id, escape, distance) in [
+        (26, false, 250.),
+        (27, false, 250.),
+        (27, false, -250.),
+        (27, true, -250.),
+    ] {
+        let (mut p, mut m, mut roster) = attacking_guard(
+            &assets,
+            &stage,
+            &mut data,
+            id,
+            if id == 26 { 0x41 } else { 0x38 },
+            distance,
+        );
+        let mut port = Port::default();
+        m.enemy_control = 1;
+        let mut attached = None;
+        let mut blast = None;
+        let mut steps = Vec::new();
+        let mut death = None;
+        for tick in 0..380 {
+            m.hit_events.clear();
+            m.combat.contacts(0);
+            let pressed = escape && p.actor.action == 0x6a && p.actor.step == 1 && tick % 2 == 0;
+            port.update(Pad {
+                buttons: if pressed { SQUARE } else { 0 },
+                ..Default::default()
+            });
+            p.tick(&data, &stage, &port, Control::default(), &mut m, &mut || 0)
+                .unwrap();
+            roster.apply_responses(&mut m, 0);
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            m.tick_items_with_roster(&stage, &data, &mut p, Some(&mut roster), &mut || 0);
+            if let Some(it) = m.items.items.first()
+                && it.hit_target == Some(p.actor.id)
+            {
+                attached.get_or_insert(tick);
+            }
+            if p.actor.action == 0x6a && steps.last().is_none_or(|&(_, s)| s != p.actor.step) {
+                steps.push((tick, p.actor.step));
+            }
+            if m.hit_events
+                .iter()
+                .any(|v| matches!(v, HitEvent::Blast { .. }))
+            {
+                blast = Some(tick);
+            }
+            if p.actor.action == 0x21 {
+                assert!(m.hit_events.contains(&HitEvent::Xray(0)));
+                assert_eq!(p.actor.damage.owner, Some(0x101));
+                death = Some(tick);
+                break;
+            }
+        }
+        assert_eq!(roster.get(1).unwrap().state.special_attack_ready, 2);
+        if id == 26 {
+            assert_eq!((attached, blast, p.actor.life), (Some(78), Some(319), 72.));
+        } else if distance > 0. {
+            // Background collision stops this lower throw before it reaches Rin.
+            assert_eq!((attached, death, p.actor.life), (None, None, 100.));
+            assert!(m.items.items.is_empty());
+        } else if escape {
+            assert_eq!(steps, [(30, 1), (92, 2), (130, 3)]);
+            assert_eq!((death, p.actor.life, p.actor.action), (None, 100., 1));
+        } else {
+            assert_eq!((attached, death, p.actor.life), (Some(30), Some(211), 0.));
         }
     }
 }

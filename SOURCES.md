@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai enemy masks and spinning tops (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/{em05_mask,em06_top,offset_life,damage_modifiers,damage_hit,player_death}.c`,
+`src/item/{enemy_darts,held,initialize,delete,hit_registration,manager_services,definitions,omen,koma,koma_attachment}.c`
+and `include/game_character.h`. Preserve the active mask bit, timed mask
+detachment and attack ID changes, top release paths, paired damage,
+escape input weights and enemy escape draw. Rumble and X-ray requests
+are events. The action-bound mask used during the paired grab remains
+part of the pending grab work.
+
 ## Kurenai enemy bows and blowguns (2026-12-29)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_arrow.c`,

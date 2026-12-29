@@ -88,6 +88,11 @@ impl Item {
                 self.body.position = Vec3::ZERO;
                 self.angles = Vec3::ZERO;
             }
+            if self.code == 0x2769 && self.mode == 6 {
+                self.step = 2;
+                self.visible = true;
+                return;
+            }
             if self.code == 0x2765 {
                 self.angles.y = -FRAC_PI_2;
                 self.body.position = Vec3::X * 75.;

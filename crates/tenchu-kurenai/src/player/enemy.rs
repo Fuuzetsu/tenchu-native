@@ -173,6 +173,10 @@ impl Enemy {
             0x33 | 0x34 if matches!(a.actor.definition, 16 | 20 | 37) => {
                 self.ranged(roster, data, player, m, timer)?
             }
+            0x41 if matches!(a.actor.definition, 25 | 26) => {
+                self.special_throw(roster, data, player, m)?
+            }
+            0x38 if a.actor.definition == 27 => self.special_throw(roster, data, player, m)?,
             0x33..=0x41 => self.strike_action(roster, data, stage, player, m, timer)?,
             0x61 => a.use_item(data, stage, control, m, timer)?,
             0x59 => a.win_pose(data, m, timer)?,

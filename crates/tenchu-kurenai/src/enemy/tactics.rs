@@ -188,7 +188,7 @@ impl Enemy {
             && c.life < 0.7 * c.maximum_life
             && match c.definition {
                 25 => target.actor.life < 30. && distance < def.ranges[1],
-                26 => !m.items.items.iter().any(|item| item.code == 0x2769),
+                26 => !m.items.mask_active,
                 27 => true,
                 _ => false,
             }

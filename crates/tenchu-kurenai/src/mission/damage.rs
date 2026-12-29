@@ -30,6 +30,7 @@ pub enum ItemResponse {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ActorResponse {
     DisguiseEnd,
+    HoldDamage(f32),
     TechniqueTarget,
     Throw,
     Counter {
@@ -50,6 +51,13 @@ pub enum ActorResponse {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum HitEvent {
+    Xray(u8),
+    Rumble {
+        port: u8,
+        small: u8,
+        large: u8,
+        frames: u8,
+    },
     KillTechCamera(u32),
     RenewCamera(u8),
     Skin(usize, u16),
@@ -162,7 +170,12 @@ impl Mission {
 
     fn item_response(&mut self, id: usize, response: ItemResponse) {
         if let Some(item) = self.items.item_mut(id) {
-            item.respond(response);
+            match response {
+                ItemResponse::Omen(target) | ItemResponse::Koma(target) => {
+                    item.attach_enemy_shot(target, &mut self.combat, &mut self.hit_events)
+                }
+                _ => item.respond(response),
+            }
         }
         self.hit_events.push(HitEvent::Item(id, response));
     }
@@ -242,6 +255,10 @@ impl Mission {
         use ActorResponse::*;
         match response {
             DisguiseEnd => c.disguise_time = 0,
+            HoldDamage(damage) => {
+                c.strike.flags = 1;
+                c.strike.damage = damage;
+            }
             TechniqueTarget => {
                 c.flags &= !0x400;
                 model.bone10 = Default::default();

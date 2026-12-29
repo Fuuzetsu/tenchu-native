@@ -10,6 +10,8 @@ fn kurenai_disc_magic() {
             let mut port = Port::default();
             player.actor.inventory.add(code, 1);
             m.register_player(&mut player.actor);
+            let ambient = [0.255, 0.271, 0.255];
+            player.model.ambient_color = ambient;
             let mut skins = vec![];
             let mut changes = vec![];
             let mut smoke = vec![];
@@ -29,7 +31,11 @@ fn kurenai_disc_magic() {
                 m.tick_items(stage, data, &mut player, &mut || 0);
                 for e in &m.hit_events {
                     match e {
-                        HitEvent::Skin(_, model) => skins.push((tick, *model)),
+                        HitEvent::Skin(_, model) => {
+                            assert_eq!(player.model.ambient_color, ambient);
+                            assert_eq!(player.model.lod, 0);
+                            skins.push((tick, *model));
+                        }
                         HitEvent::Effect { kind: 0x7e, .. } => fire.push(tick),
                         _ => (),
                     }
@@ -53,6 +59,7 @@ fn kurenai_disc_magic() {
             assert_eq!(player.actor.model_resource, data.definition.model);
             match code {
                 0x2730 => {
+                    assert_eq!(player.model.lod, 1);
                     assert_eq!(
                         skins,
                         [(start + 1, 30), (start + 1203, data.definition.model)]

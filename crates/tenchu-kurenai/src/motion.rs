@@ -99,7 +99,7 @@ impl Model {
         self.index = 0;
         self.bind_ready = false;
         self.render_flags = 6;
-        self.ambient_color = [0.; 3];
+        self.lod = 0;
         self.parts = rig.parts;
         self.shapes = Default::default();
         self.attachments = Default::default();

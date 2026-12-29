@@ -1391,6 +1391,22 @@ fn kurenai_disc_coop_overhead_bolts() {
 }
 
 fn paired_combat(clash: bool, initiators: [bool; 2]) -> (World, usize, [Port; 2]) {
+    let mut w = load(0, false);
+    for _ in 0..12 {
+        step(&mut w, &Port::default());
+    }
+    let (place, _, _) = active_guard(&w);
+    let pos = w.player.actor.position + Vec3::X * 200.;
+    pair_at(w, place, pos, clash, initiators)
+}
+
+fn pair_at(
+    mut w: World,
+    place: usize,
+    pos: Vec3,
+    clash: bool,
+    initiators: [bool; 2],
+) -> (World, usize, [Port; 2]) {
     use tenchu_assets::kurenai::sequence::Attack;
     use tenchu_kurenai::input::CIRCLE;
 
@@ -1405,12 +1421,6 @@ fn paired_combat(clash: bool, initiators: [bool; 2]) -> (World, usize, [Port; 2]
         flags: 0x100000,
         bones: [0; 2],
     };
-    let mut w = load(0, false);
-    for _ in 0..12 {
-        step(&mut w, &Port::default());
-    }
-    let (place, _, _) = active_guard(&w);
-    let pos = w.player.actor.position + Vec3::X * 200.;
     let distance = if clash { 110. } else { 60. };
     let id = w
         .spawn_actor(place, pos - Vec3::Z * distance, 180, &mut || 7)
@@ -1467,6 +1477,85 @@ fn paired_combat(clash: bool, initiators: [bool; 2]) -> (World, usize, [Port; 2]
         w.mission.combat.players.swap(0, i);
     }
     (w, id, controls)
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_pit_pairs() {
+    use tenchu_kurenai::{game::Screen, input::CIRCLE};
+
+    let edge = Vec3::new(7260., -1600., -4230.);
+    for (owner, clash) in [(0, true), (1, true), (1, false)] {
+        let mut w = load(5, false);
+        for _ in 0..12 {
+            step(&mut w, &Port::default());
+        }
+        let (mut w, id, mut ports) = pair_at(w, 0, edge, clash, [owner == 0, owner == 1]);
+        let guard = &mut w.roster.get_mut(id - 0x100).unwrap().unit.actor;
+        guard.guard.boost = 0;
+        guard.update_contact(&mut w.mission.combat, false);
+        w.mission.difficulty = 0;
+        w.mission.game.flags = 0;
+        for data in [&mut w.data, &mut w.partner.as_mut().unwrap().data] {
+            data.rates.level[0].offset_escape = 0.;
+            data.rates.level[0].offset_reversal = 0.;
+        }
+
+        let mut confirmed = false;
+        let finish = if clash { 112 } else { 385 };
+        for t in 0..=finish {
+            if !confirmed
+                && w.mission.game.screen == Screen::Continue
+                && w.mission.game.prompt_alpha >= 128.
+            {
+                ports[0].update(Pad {
+                    buttons: CIRCLE,
+                    ..Default::default()
+                });
+                confirmed = true;
+            }
+            w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 0)
+                .unwrap();
+            let heroes = [&w.player.actor, &w.partner.as_ref().unwrap().player.actor];
+            let actor = heroes[owner];
+            match (t, clash) {
+                (0, true) => assert_eq!(actor.action, 0x4a),
+                (22, true) => {
+                    // A natural loss of the clash opponent during recovery.
+                    assert_eq!((actor.action, actor.step), (0x4a, 6));
+                    assert!(w.roster.get(id - 0x100).unwrap().unit.actor.pitfall);
+                    assert!(w.mission.combat.object(Some(id)).is_none());
+                }
+                (2, false) => assert_eq!((actor.action, actor.offset_partner), (0x42, Some(id))),
+                (160, false) => {
+                    assert!(actor.pitfall);
+                    assert!(w.mission.combat.players[owner].is_none());
+                }
+                (262, false) => assert_eq!(w.mission.game.screen, Screen::Continue),
+                _ => {}
+            }
+            for p in &mut ports {
+                p.update(Pad::default());
+            }
+        }
+
+        let combat = &w.mission.combat;
+        let heroes = [&w.player.actor, &w.partner.as_ref().unwrap().player.actor];
+        assert_eq!(heroes[owner].action, 1);
+        assert!(
+            heroes
+                .iter()
+                .all(|p| !p.pitfall && p.offset_partner.is_none())
+        );
+        assert!(combat.players.iter().all(Option::is_some));
+        assert_eq!(w.mission.game.screen, Screen::Playing);
+        assert_eq!(w.mission.score.continues, i16::from(!clash));
+        if clash {
+            assert!(combat.corpses.ids().next().is_none());
+        } else {
+            assert_eq!(combat.corpses.ids().collect::<Vec<_>>(), [id]);
+        }
+    }
 }
 
 #[test]

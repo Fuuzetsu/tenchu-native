@@ -1,5 +1,11 @@
 # Source provenance
 
+The episode 5 pit fixture also reaches recovery with each hero while
+`src/character/{abyss_check,enemy_abyss}.c` removes the falling
+guard from contact checks. At the same edge an Ayame throw follows
+`pl01_offset_attack.c` through the fall and `src/game/continue.c`
+through recovery of both players with the guard's body registered once.
+
 ## Kurenai arrow contacts with destroyed props (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03

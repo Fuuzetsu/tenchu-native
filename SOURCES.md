@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai investigations and sight confirmation (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_think_chase.c`,
+`enemy_decision_wall_angle.c`, `enemy_behavior_bait.c`,
+`enemy_behavior_incense.c`, `enemy_behavior_noise.c`, `enemy_behavior_sign.c`,
+`enemy_behavior_field.c`, `enemy_decision_data.c` and `include/enemy_timing.h`.
+Preserve the pursuit radius restrictions, different turn origins for
+maze and patrol probes, bait abandonment and the two separate field
+timers. Confirmation decrements on all levels, while the initial wait
+only decrements above easy. Confirmation issues the battle input and
+detection event. Combat decisions follow in a separate state.
+
 ## Kurenai guard perception and wandering (2026-12-29)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_decision_data.c`,

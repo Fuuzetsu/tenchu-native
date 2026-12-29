@@ -36,7 +36,7 @@ impl Enemy {
         Ok(())
     }
 
-    fn can_jump(&self, stage: &Stage, m: &Mission, heading: f32) -> bool {
+    pub(super) fn can_jump(&self, stage: &Stage, m: &Mission, heading: f32) -> bool {
         let c = &self.unit.actor;
         !c.animal() && c.flags & 0x1000 == 0 && self.jump_wall(stage, m, heading)
     }

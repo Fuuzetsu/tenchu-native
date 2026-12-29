@@ -90,7 +90,16 @@ impl Enemy {
                         self.normal(roster, data, stage, player, m, timer)?;
                     }
                 }
+                2 | 3 => self.lured(roster, data, stage, player, m, timer)?,
                 4 => self.watch_fireworks(data, m)?,
+                5..=7 if matches!(c.guard.mode,14..=43|47..=53) => {
+                    if c.behavior_state == 7 {
+                        s.behavior_history |= 7;
+                        self.sighting(roster, data, stage, player, m, timer)?;
+                    } else {
+                        self.investigate(roster, data, stage, player, m, timer)?;
+                    }
+                }
                 7 => s.behavior_history |= 7,
                 8..=16 => s.behavior_history |= 0xd,
                 17 => s.behavior_history |= 0x11,

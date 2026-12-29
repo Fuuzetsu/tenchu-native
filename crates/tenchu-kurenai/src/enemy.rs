@@ -9,9 +9,11 @@ use glam::Vec3;
 use tenchu_assets::{Result, kurenai::patrol::Layout};
 
 mod activity;
+mod chase;
 mod commands;
 mod evidence;
 mod initialize;
+mod investigate;
 mod master;
 mod navigation;
 mod normal;
@@ -45,7 +47,9 @@ pub struct State {
     pub patrol_range_squared: f32,
     pub anchor: Vec3,
     pub patrol: Patrol,
+    /// Shared with the wall heading during a chase.
     pub alert_range: f32,
+    pub chase_wait: i32,
     pub corpse_memory: u32,
     pub investigation_frames: i16,
     pub think_step: i16,

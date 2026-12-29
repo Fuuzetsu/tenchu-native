@@ -33,12 +33,16 @@ impl Character {
     }
 
     pub fn wall_angles(&self, target: Vec3) -> Option<(f32, f32)> {
+        self.wall_angles_from(self.stage_position, target)
+    }
+
+    pub(super) fn wall_angles_from(&self, origin: Vec3, target: Vec3) -> Option<(f32, f32)> {
         let n = self.wall_normal;
         if n.x == 0.0 && n.z == 0.0 {
             return None;
         }
         let heading = wrap((-n.x).atan2(-n.z));
-        let d = self.stage_position - target;
+        let d = origin - target;
         let angle = wrap(wrap(d.x.atan2(d.z)) - heading);
         let turn = if angle < 0.0 {
             heading - FRAC_PI_2

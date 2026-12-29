@@ -30,7 +30,7 @@ impl Mission {
 }
 
 impl Player {
-    pub(super) fn voice(
+    pub(crate) fn voice(
         &mut self,
         data: &Resources,
         m: &mut Mission,

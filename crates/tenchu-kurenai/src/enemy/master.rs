@@ -127,7 +127,7 @@ impl Mission {
         }
     }
 
-    fn timing(&self, data: &Resources) -> Result<Timing> {
+    pub(super) fn timing(&self, data: &Resources) -> Result<Timing> {
         data.timing
             .get(self.difficulty as usize)
             .copied()

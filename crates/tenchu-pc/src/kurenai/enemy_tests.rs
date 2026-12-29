@@ -760,3 +760,54 @@ fn kurenai_disc_guard_evidence() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_guard_confirmation() {
+    use glam::Vec3;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(0).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    for (level, wait, confirm) in [(0, 3600, 20), (1, 480, 20), (2, 360, 10)] {
+        let mut p = Player::new(&data, stage.start).unwrap();
+        let mut layout = assets.enemy_layout(0, 0).unwrap();
+        layout.initial = 2;
+        layout.placements[1].position = (p.actor.position + Vec3::Z * 200.).extend(1.).into();
+        layout.placements[1].yaw_degrees = 0;
+        data.load_enemies(&assets, &layout).unwrap();
+        let mut m = Mission::new(0, level);
+        m.register_player(&mut p.actor);
+        let mut roster = Roster::make(layout, &mut m, &mut || 0).unwrap();
+        for _ in 0..2 {
+            roster
+                .initialize(&data, &stage, &mut m, |_| true, &mut || 0)
+                .unwrap();
+        }
+        for tick in 0..=confirm + 1 {
+            m.total_count = 15 + tick;
+            m.combat.contacts(0);
+            m.hit_events.clear();
+            roster.tick_master(&data, &mut m, &p.actor).unwrap();
+            roster
+                .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            let e = roster.get(1).unwrap();
+            if tick <= confirm {
+                assert_eq!(e.unit.actor.behavior_state, 7);
+                assert!(m.score.undetected);
+                if tick > 0 {
+                    assert_eq!(e.state.investigation_frames, (confirm - tick) as i16);
+                    assert_eq!(
+                        e.unit.actor.item_evasion_cooldown,
+                        wait - if level == 0 { 0 } else { tick as i32 }
+                    );
+                }
+            } else {
+                assert_eq!((m.master.precaution, m.score.detections), (17, 1));
+                assert_eq!((e.unit.actor.action, e.state.buttons), (1, 0x4000000));
+                assert_eq!(e.state.goal, p.actor.position);
+            }
+        }
+    }
+}

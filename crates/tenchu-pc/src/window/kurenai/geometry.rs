@@ -2,7 +2,10 @@ use super::gpu::{Gpu, Mode};
 use bytemuck::{Pod, Zeroable};
 use glam::{Vec3, Vec4};
 use std::ops::Range;
-use tenchu_assets::kurenai::scenery::{ModelLighting, Scenery};
+use tenchu_assets::kurenai::{
+    scenery::{self, ModelLighting, Scenery},
+    ui::Quad,
+};
 use tenchu_kurenai::skin;
 
 #[repr(C)]
@@ -182,5 +185,117 @@ impl Mesh {
             fringe: false,
             indices: start..start + 6,
         });
+    }
+}
+
+impl Mode {
+    fn screen(register: Option<u64>) -> Self {
+        match register {
+            None => Self::Flat,
+            Some(0x48) => Self::Glow,
+            Some(0x42) => Self::Darken,
+            Some(0x4a) => Self::Mask,
+            Some(0x54) => Self::Masked,
+            _ => Self::Overlay,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Page {
+    pub image: usize,
+    pub size: [u32; 2],
+    pub origin: [u16; 2],
+}
+
+impl Page {
+    pub const SOLID: Self = Self {
+        image: 0,
+        size: [1; 2],
+        origin: [0; 2],
+    };
+}
+
+impl Mesh {
+    fn screen_batch(&mut self, image: usize, mode: Mode, start: u32) {
+        let end = self.indices.len() as u32;
+        if start == end {
+            return;
+        }
+        if let Some(last) = self.batches.last_mut()
+            && (last.image, last.mode) == (image, mode)
+        {
+            last.indices.end = end;
+        } else {
+            self.batches.push(Batch {
+                image,
+                mode,
+                fringe: false,
+                indices: start..end,
+            });
+        }
+    }
+    pub fn quad(&mut self, page: Page, q: &Quad) {
+        let first = self.vertices.len() as u32;
+        let start = self.indices.len() as u32;
+        let mode = Mode::screen(q.blend.register());
+        for i in 0..4 {
+            let [x, y] = q.xy[i];
+            let uv = std::array::from_fn(|j| {
+                (q.uv[i][j] - f32::from(page.origin[j])) / page.size[j] as f32
+            });
+            self.vertices.push(Vertex {
+                position: [x, y, 0., 1.],
+                uv,
+                color: q.color[i].map(|v| f32::from(v) / 128.),
+                cutoff: 0.,
+            });
+        }
+        self.indices.extend([0, 1, 2, 2, 1, 3].map(|i| first + i));
+        self.screen_batch(page.image, mode, start);
+    }
+
+    pub fn sky(&mut self, page: Page, batch: &scenery::Batch, alpha: u8, layer: [f32; 4]) {
+        let first = self.vertices.len() as u32;
+        let start = self.indices.len() as u32;
+        let [su, sv, u, v] = layer;
+        self.vertices.extend(batch.vertices.iter().map(|p| Vertex {
+            position: Vec3::from(p.position).extend(1.).into(),
+            uv: [p.uv[0] * su + u, p.uv[1] * sv + v],
+            color: p.color,
+            cutoff: 0.5 / 255.,
+        }));
+        self.indices.extend(batch.indices.iter().map(|i| i + first));
+        self.screen_batch(page.image, Mode::screen(Some(u64::from(alpha))), start);
+    }
+
+    pub fn panorama(
+        &mut self,
+        page: Page,
+        part: scenery::LandscapeQuad,
+        landscape: &scenery::Landscape,
+    ) {
+        let first = self.vertices.len() as u32;
+        let start = self.indices.len() as u32;
+        let [l, t, r, b] = part.rect;
+        let [u, v, s, w] = part.uv;
+        for ([x, y], uv) in
+            [[l, t], [r, t], [l, b], [r, b]]
+                .into_iter()
+                .zip([[u, v], [s, v], [u, w], [s, w]])
+        {
+            self.vertices.push(Vertex {
+                position: [x, y, 0., 1.],
+                uv,
+                color: landscape.color,
+                cutoff: 0.5 / 255.,
+            });
+        }
+        self.indices.extend([0, 1, 2, 2, 1, 3].map(|i| first + i));
+        self.screen_batch(
+            page.image,
+            Mode::screen(Some(u64::from(landscape.alpha))),
+            start,
+        );
     }
 }

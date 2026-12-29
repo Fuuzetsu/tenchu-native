@@ -96,7 +96,7 @@ fn kurenai_disc_world_startup() {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_world_combat() {
-    for (enabled, expected_draws) in [(true, 287), (false, 280)] {
+    for (enabled, expected_draws, life) in [(true, 8263, 61.27639), (false, 8216, 51.6802)] {
         let mut w = load(12);
         w.mission.tech_camera_enabled = enabled;
         let mut alert = None;
@@ -108,12 +108,9 @@ fn kurenai_disc_world_combat() {
                 7
             })
             .unwrap();
-            // Two paired attacks. Camera cuts share the stage and damage RNG.
-            assert_eq!(
-                w.camera.scripted(),
-                enabled && ((321..429).contains(&tick) || tick >= 478)
-            );
-            if tick == 429 && enabled {
+            // The camera, flickering lights and alert flames share the damage RNG.
+            assert_eq!(w.camera.scripted(), enabled && (231..262).contains(&tick));
+            if tick == 262 && enabled {
                 assert_eq!(
                     (w.mission.game.fade.mode, w.mission.game.fade.remaining),
                     (0x20000000, 14)
@@ -128,7 +125,7 @@ fn kurenai_disc_world_combat() {
         }
         assert!(alert.unwrap() < damage.unwrap());
         assert_eq!(w.player.actor.life, w.mission.player_life.current);
-        assert!((w.player.actor.life - 78.55455).abs() < 0.001);
+        assert!((w.player.actor.life - life).abs() < 0.001);
         assert_eq!(draws, expected_draws);
         assert_eq!(w.mission.items.items.len(), 3);
         assert!(w.mission.game.fade.finished());

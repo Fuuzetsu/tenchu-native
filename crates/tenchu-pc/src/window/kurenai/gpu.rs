@@ -13,16 +13,22 @@ pub(super) enum Mode {
     Weapon,
     Fringe,
     Overlay,
+    Flat,
+    Glow,
+    Darken,
+    Mask,
+    Masked,
 }
 
 impl Mode {
     fn blend(self) -> Option<w::BlendState> {
         use w::{BlendComponent as C, BlendFactor as F, BlendOperation as Op};
         let (src_factor, dst_factor, operation) = match self {
-            Self::Opaque => return None,
-            Self::Add => (F::SrcAlpha, F::One, Op::Add),
+            Self::Opaque | Self::Flat | Self::Mask => return None,
+            Self::Masked => (F::DstAlpha, F::OneMinusDstAlpha, Op::Add),
+            Self::Add | Self::Glow => (F::SrcAlpha, F::One, Op::Add),
             Self::Brighten => (F::Dst, F::SrcAlpha, Op::Add),
-            Self::Subtract => (F::SrcAlpha, F::One, Op::ReverseSubtract),
+            Self::Subtract | Self::Darken => (F::SrcAlpha, F::One, Op::ReverseSubtract),
             _ => return Some(w::BlendState::ALPHA_BLENDING),
         };
         Some(w::BlendState {
@@ -36,7 +42,7 @@ impl Mode {
     }
 }
 
-pub(super) struct Gpu {
+pub(crate) struct Gpu {
     pub device: w::Device,
     pub queue: w::Queue,
     pub format: w::TextureFormat,
@@ -44,7 +50,7 @@ pub(super) struct Gpu {
     global: w::BindGroup,
     images: w::BindGroupLayout,
     textures: Vec<w::BindGroup>,
-    pipelines: [w::RenderPipeline; 8],
+    pipelines: [w::RenderPipeline; 13],
     depth: Option<(w::Extent3d, w::TextureView)>,
 }
 
@@ -129,35 +135,76 @@ impl Gpu {
             bind_group_layouts: &[&globals, &images],
             push_constant_ranges: &[],
         });
-        let pipelines=[Mode::Opaque,Mode::Alpha,Mode::Add,Mode::Brighten,Mode::Subtract,Mode::Weapon,Mode::Fringe,Mode::Overlay].map(|mode| {
-            let overlay=mode==Mode::Overlay;
+        let modes = [
+            Mode::Opaque,
+            Mode::Alpha,
+            Mode::Add,
+            Mode::Brighten,
+            Mode::Subtract,
+            Mode::Weapon,
+            Mode::Fringe,
+            Mode::Overlay,
+            Mode::Flat,
+            Mode::Glow,
+            Mode::Darken,
+            Mode::Mask,
+            Mode::Masked,
+        ];
+        let pipelines = modes.map(|mode| {
+            let overlay = mode as usize >= Mode::Overlay as usize;
+            let fragment = match mode {
+                Mode::Fringe => "fringe",
+                Mode::Brighten => "brighten",
+                _ => "main",
+            };
+            let mask = if mode == Mode::Mask {
+                w::ColorWrites::ALPHA
+            } else {
+                w::ColorWrites::ALL
+            };
+            let attributes =
+                w::vertex_attr_array![0=>Float32x4,1=>Float32x2,2=>Float32x4,3=>Float32];
             device.create_render_pipeline(&w::RenderPipelineDescriptor {
-                label:Some("Kurenai textured triangles"),layout:Some(&layout),
-                vertex:w::VertexState{
-                    module:&shader,entry_point:Some(if overlay {"screen"} else {"world"}),
-                    buffers:&[w::VertexBufferLayout{
-                        array_stride:size_of::<Vertex>() as u64,step_mode:w::VertexStepMode::Vertex,
-                        attributes:&w::vertex_attr_array![0=>Float32x4,1=>Float32x2,2=>Float32x4,3=>Float32],
+                label: Some("Kurenai textured triangles"),
+                layout: Some(&layout),
+                vertex: w::VertexState {
+                    module: &shader,
+                    entry_point: Some(if overlay { "screen" } else { "world" }),
+                    buffers: &[w::VertexBufferLayout {
+                        array_stride: size_of::<Vertex>() as u64,
+                        step_mode: w::VertexStepMode::Vertex,
+                        attributes: &attributes,
                     }],
-                    compilation_options:Default::default(),
+                    compilation_options: Default::default(),
                 },
-                fragment:Some(w::FragmentState{
-                    module:&shader,entry_point:Some(if mode==Mode::Fringe{"fringe"}else if mode==Mode::Brighten{"brighten"}else{"main"}),
-                    targets:&[Some(w::ColorTargetState{
-                        format,blend:mode.blend(),write_mask:w::ColorWrites::ALL,
-                    })],compilation_options:Default::default(),
+                fragment: Some(w::FragmentState {
+                    module: &shader,
+                    entry_point: Some(fragment),
+                    targets: &[Some(w::ColorTargetState {
+                        format,
+                        blend: mode.blend(),
+                        write_mask: mask,
+                    })],
+                    compilation_options: Default::default(),
                 }),
-                primitive:w::PrimitiveState{
-                    cull_mode:(mode==Mode::Weapon).then_some(w::Face::Back),
+                primitive: w::PrimitiveState {
+                    cull_mode: (mode == Mode::Weapon).then_some(w::Face::Back),
                     ..Default::default()
                 },
-                depth_stencil:Some(w::DepthStencilState{
-                    format:w::TextureFormat::Depth32Float,
-                    depth_write_enabled:!matches!(mode, Mode::Fringe|Mode::Overlay),
-                    depth_compare:if overlay {w::CompareFunction::Always}else{w::CompareFunction::Greater},
-                    stencil:Default::default(),bias:Default::default(),
+                depth_stencil: Some(w::DepthStencilState {
+                    format: w::TextureFormat::Depth32Float,
+                    depth_write_enabled: !overlay && mode != Mode::Fringe,
+                    depth_compare: if overlay {
+                        w::CompareFunction::Always
+                    } else {
+                        w::CompareFunction::Greater
+                    },
+                    stencil: Default::default(),
+                    bias: Default::default(),
                 }),
-                multisample: Default::default(),multiview:None,cache:None,
+                multisample: Default::default(),
+                multiview: None,
+                cache: None,
             })
         });
         let mut gpu = Self {
@@ -292,7 +339,7 @@ impl Gpu {
         self.queue.submit([encoder.finish()]);
     }
 
-    pub fn batch(&self, pass: &mut w::RenderPass<'_>, mesh: &Mesh, range: Range<usize>) {
+    pub(super) fn batch(&self, pass: &mut w::RenderPass<'_>, mesh: &Mesh, range: Range<usize>) {
         for batch in &mesh.batches[range] {
             pass.set_bind_group(1, &self.textures[batch.image], &[]);
             pass.set_pipeline(&self.pipelines[batch.mode as usize]);

@@ -11,6 +11,8 @@ mod bindings;
 mod diagnostic;
 pub use bindings::{BANDAGE, SHEATHE, WALK};
 mod editor;
+#[cfg(not(target_arch = "wasm32"))]
+mod kurenai;
 mod rumble;
 #[cfg(not(target_arch = "wasm32"))]
 mod xbox;

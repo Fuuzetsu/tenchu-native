@@ -70,7 +70,10 @@ impl World {
             };
         Ok(Self {
             story,
-            display: Display::new(assets.environment(&stage)?),
+            display: Display::new(
+                assets.environment(&stage)?,
+                crate::hud::Hud::load(assets, player.actor.maximum_life)?,
+            ),
             streaming: Streaming::new(assets, &stage)?,
             stage,
             camera: Camera::new(&player, &data.camera),
@@ -169,8 +172,16 @@ impl World {
             }
             if *phase != Phase::Player && !m.game.event_active {
                 roster.tick_stealth_event(data, player, m, false)?;
+                display
+                    .hud
+                    .tick_items(m, player, &data.items, *show_hud, port.repeat)?;
                 m.lock_gauge.tick(roster);
+                display.hud.tick(m, *show_hud, timer);
+                if let Some(sky) = &display.environment.sky {
+                    display.sky.tick(sky);
+                }
                 if let Some(story) = story {
+                    let read = story.director.phase == crate::cutscene::Phase::ReadSound;
                     story.tick(
                         m,
                         (player, roster),
@@ -179,6 +190,9 @@ impl World {
                         data.definition.hero,
                         *phase == Phase::Enemies,
                     )?;
+                    if read && m.game.cutscene_status & 1 != 0 {
+                        display.hud.reset_enemies();
+                    }
                 }
                 roster.init_semimaru(data, m, &mut |_| true)?;
                 roster.tick_semimaru(data, stage, player, m, timer)?;
@@ -210,6 +224,12 @@ impl World {
         if *phase != Phase::Player && stage.episode < 21 {
             m.tick_episode(player, roster, data, stage, *show_hud, camera.scripted())?;
             m.tick_story_control(stage, data, player, port)?;
+            if m.game
+                .requests
+                .contains(&crate::game::Request::ClearBattleEffects)
+            {
+                display.hud.reset_enemies();
+            }
             m.story_requests(data, player, roster)?;
         }
         if matches!(phase, Phase::Objects | Phase::Running) {
@@ -283,6 +303,7 @@ impl World {
                 Phase::Objects | Phase::Running => Phase::Running,
             };
         }
+        display.hud.queue(m, roster);
         m.tick_clash_flash(paused, false);
         if !paused {
             display.fog.advance();

@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai desktop gameplay and cockpit (2026-12-29)
+
+Host the portable mission in tenchu-pc using the GameClock, input and
+wgpu conventions of window/darkness.rs, its view and controls.rs from
+Tenchu Native b483a3ee. Use 60 Hz game ticks. See tenchu-kurenai-decomp
+8ba3a03 src/system/{ee_initialize,frame}.c for Timer 0 mode 0x83 and
+the count reset. On the PC the callback samples elapsed host scanline
+periods within each tick. Actual EE counts need a source trace.
+Use the HUD, sky projection, display and scene texture references below
+for the overlay passes. This version draws scrolling sky layers directly.
+Their GS offscreen accumulation step and exact framebuffer alpha are
+pending. Quick launch reads the campaign profile and uses its controls
+without writing new progress back to the profile.
+
 ## Kurenai cockpit and carried items (2026-12-29)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/hud/{cockpit,numbers,number_data,

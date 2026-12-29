@@ -6,6 +6,8 @@ mod actors;
 mod geometry;
 #[path = "gpu.rs"]
 mod gpu;
+#[path = "overlay.rs"]
+mod overlay;
 use actors::Actors;
 use geometry::Mesh;
 use glam::{Mat4, Vec4};
@@ -18,11 +20,12 @@ use tenchu_assets::{
 use tenchu_kurenai::{Assets, mission::Mission, player::Control, save::Save, world::World};
 
 pub(super) struct Graphics {
-    gpu: Gpu,
+    pub(super) gpu: Gpu,
     scene: Scenery,
     chunks: Vec<Range<usize>>,
     stage: Mesh,
     actors: Actors,
+    overlay: overlay::Overlay,
     frame: Mesh,
 }
 
@@ -36,7 +39,9 @@ impl Graphics {
         let mut gpu = Gpu::new(adapter, format).await?;
         let mut scene = assets.scenery(&world.stage)?;
         let (stage, chunks) = Mesh::scenery(&mut gpu, &mut scene);
+        let overlay = overlay::Overlay::new(&mut gpu, assets.scene_textures(world.stage.episode)?);
         Ok(Self {
+            overlay,
             gpu,
             scene,
             chunks,
@@ -84,6 +89,7 @@ impl Graphics {
         self.frame.clear();
         if !game.hidden {
             self.frame.rect([0., 0., 512., 224.], [r, g, b, 1.]);
+            self.overlay.background(&mut self.frame, world);
         }
         let background = self.frame.batches.len();
         if !game.hidden {
@@ -97,6 +103,9 @@ impl Graphics {
             )?;
         }
         let overlay = self.frame.batches.len();
+        if !game.hidden && world.show_hud {
+            self.overlay.hud(&mut self.frame, world);
+        }
         if let Some(story) = &world.story
             && game.cutscene_status & 1 != 0
         {

@@ -10,7 +10,14 @@ pub use playback::Playback;
 pub use screen::{Curtain, Layer, Light, Screen};
 pub use system::Caption;
 
-use crate::{Stage, enemy::Roster, game::Request, mission::Mission, player::Player};
+use crate::{
+    Stage,
+    audio::{Event, Music},
+    enemy::Roster,
+    game::Request,
+    mission::Mission,
+    player::Player,
+};
 use tenchu_assets::{
     Result,
     kurenai::cutscene::{Program, Scene},
@@ -154,17 +161,31 @@ impl Director {
                 m.game.hidden = true;
                 m.game.cutscene_status = (m.game.cutscene_status & !4) | 1;
                 self.flags = 2;
+                m.game.sound(Event::Ambient(false));
                 if self.next_flags & 4 == 0
                     && self.sound_reuse != 1
                     && m.game.stage_read_status & 2 != 0
                 {
                     return Ok(());
                 }
+                if self.next_flags & 4 == 0
+                    && self.sound_reuse != 1
+                    && self.current().sound_reuse == 0
+                {
+                    m.game.sound(Event::Cutscene {
+                        block: m.episode as u8,
+                        number: self.current().definition.cut_sound as u8,
+                    });
+                }
+                m.game.sound(Event::BeginScene);
                 self.next_flags &= !6;
                 m.game.cutscene_status &= !0x30;
                 let music = self.current().definition.music;
                 self.music = (music != u32::MAX && m.mode != crate::mission::GameMode::AllMissions)
                     .then_some(music as u16);
+                if let Some(track) = self.music {
+                    m.game.sound(Music::Once(track as u8));
+                }
                 self.phase = Phase::Initialize;
             }
             _ => (),

@@ -218,6 +218,54 @@ fn stereo_block(bytes: &[u8], halves: usize) -> Vec<[i16; 2]> {
     frames
 }
 
+/// One event table maps each of four dedicated voices to up to 12 emitters.
+pub type Ambience = [Vec<Emitter>; 4];
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Emitter {
+    pub position: [f32; 3],
+    pub full_radius: f32,
+    pub attenuation: f32,
+    pub audible_radius: f32,
+    pub sound: u16,
+}
+
+impl<S: ReadAt> Assets<S> {
+    pub fn ambient_sounds(&self, stage: u8) -> Result<Ambience> {
+        use crate::darkness::float;
+        let (events, numbers, index) = match stage {
+            0..=7 => (0x36a0d0, 0x36a110, stage),
+            19..=26 => (0x36a0f0, 0x36a410, stage - 19),
+            50 => (0x46278c, 0x36a710, 0),
+            _ => return Err(format!("Missing Kurenai ambient stage {stage}")),
+        };
+        let table = self.pointer(events + 4 * usize::from(index))?;
+        let emitters = self.object(table, 32)?;
+        let channels = self.table(numbers + 96 * usize::from(index), 96)?;
+        let mut rows = Ambience::default();
+        for (row, indices) in rows.iter_mut().zip(channels.chunks_exact(24)) {
+            for pair in indices.chunks_exact(2) {
+                let id = i16_le(pair, 0)?;
+                if id < 0 {
+                    break;
+                }
+                let entry = emitters
+                    .clone()
+                    .nth(id as usize)
+                    .ok_or("Invalid Kurenai sound emitter")?;
+                row.push(Emitter {
+                    position: [float(entry, 0)?, float(entry, 4)?, float(entry, 8)?],
+                    full_radius: float(entry, 16)?,
+                    attenuation: float(entry, 20)?,
+                    audible_radius: float(entry, 24)?,
+                    sound: u16_le(entry, 28)?,
+                });
+            }
+        }
+        Ok(rows)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -33,6 +33,7 @@ pub enum Screen {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Request {
+    Audio(crate::audio::Event),
     LoopMusic(u8),
     StopMusic,
     FadeMusic,

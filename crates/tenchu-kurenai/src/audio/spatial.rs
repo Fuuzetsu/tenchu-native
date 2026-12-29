@@ -1,0 +1,235 @@
+//! Object and position requests are allocated when requested, then run as
+//! ProLogic tasks after the ambient channels at the end of the game tick.
+use super::effects::Effects;
+use crate::{
+    math::{sin_cos, wrap},
+    motion::transform,
+    random::Random,
+};
+use glam::{Mat4, Vec3};
+use std::f32::consts::{FRAC_PI_2, TAU};
+
+pub(super) struct Listener {
+    pub position: Vec3,
+    pub view: Mat4,
+    pub surround: bool,
+}
+
+impl Listener {
+    pub fn distance(&self, position: Vec3) -> f32 {
+        let delta = self.position - position;
+        (delta.x * delta.x + delta.y * delta.y + delta.z * delta.z).sqrt()
+    }
+
+    pub fn angle(&self, point: Vec3, previous: Option<f32>) -> f32 {
+        let p = transform(self.view, point.extend(1.));
+        let mut angle = FRAC_PI_2 + p.x.atan2(p.z);
+        if let Some(last) = previous {
+            let step = 5_f32.to_radians();
+            angle = last + wrap(angle - last).clamp(-step, step);
+        }
+        // Rad_inRange2 retains two turns including both endpoints.
+        if angle > TAU {
+            angle -= 2. * TAU;
+        } else if angle < -TAU {
+            angle += 2. * TAU;
+        }
+        angle
+    }
+
+    pub fn gain(&self, angle: f32, volume: f32) -> [u16; 2] {
+        let (s, c) = sin_cos(0.5 * angle);
+        [c, s].map(|scale| {
+            let v = volume * scale;
+            if self.surround {
+                ((v * 2.) as i32 as u16) >> 1
+            } else {
+                v.abs() as u16
+            }
+        })
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Spatial {
+    tasks: Vec<Task>,
+    items: [Option<ItemLoop>; 5],
+}
+
+struct Task {
+    sound: u16,
+    voice: u8,
+    point: Vec3,
+    object: Option<usize>,
+    group: Option<usize>,
+    angle: Option<f32>,
+}
+
+struct ItemLoop {
+    voice: u8,
+    nearest: usize,
+    point: Vec3,
+    idle_frames: u8,
+}
+
+impl Spatial {
+    pub fn request(
+        &mut self,
+        effects: &mut Effects,
+        sound: u16,
+        point: Vec3,
+        object: Option<usize>,
+    ) {
+        if let Some(voice) = effects.allocate() {
+            self.tasks.push(Task {
+                voice,
+                sound,
+                point,
+                object,
+                group: None,
+                angle: None,
+            });
+        }
+    }
+
+    pub fn item(
+        &mut self,
+        effects: &mut Effects,
+        group: usize,
+        id: usize,
+        eye: Vec3,
+        positions: &impl Fn(usize) -> Option<Vec3>,
+    ) {
+        let Some(looping) = self.items.get_mut(group) else {
+            return;
+        };
+        let Some(point) = positions(id) else { return };
+        if let Some(current) = looping {
+            let other = positions(current.nearest).unwrap_or(current.point);
+            if point.distance_squared(eye) < other.distance_squared(eye) {
+                current.nearest = id;
+            }
+            current.idle_frames = 1;
+        } else {
+            let voice = effects.allocate().unwrap_or(0);
+            if voice != 0 {
+                self.tasks.push(Task {
+                    sound: [0x3a, 0x42, 0x44, 0x45, 0x37][group],
+                    point,
+                    voice,
+                    group: Some(group),
+                    object: None,
+                    angle: None,
+                });
+            }
+            *looping = Some(ItemLoop {
+                voice,
+                point,
+                nearest: id,
+                idle_frames: 1,
+            });
+        }
+    }
+
+    pub fn items(&mut self, positions: &impl Fn(usize) -> Option<Vec3>) {
+        for group in &mut self.items {
+            let Some(current) = group else { continue };
+            if current.idle_frames == 3 {
+                *group = None;
+            } else {
+                current.point = positions(current.nearest).unwrap_or(current.point);
+                current.idle_frames += 1;
+            }
+        }
+    }
+
+    pub fn tick(
+        &mut self,
+        listener: &Listener,
+        positions: &impl Fn(usize) -> Option<Vec3>,
+        effects: &mut Effects,
+        random: &mut Random,
+        timer: &mut dyn FnMut() -> u16,
+    ) {
+        self.tasks.retain_mut(|task| {
+            let voice = task.voice;
+            let initial = task.angle.is_none();
+            if !initial {
+                if let Some(group) = task.group {
+                    let current = self.items[group]
+                        .as_ref()
+                        .filter(|item| item.voice == voice);
+                    let Some(item) = current else {
+                        effects.stop(voice);
+                        return false;
+                    };
+                    task.point = item.point;
+                } else if !effects.in_use(voice) {
+                    return false;
+                } else if let Some(id) = task.object {
+                    if let Some(position) = positions(id) {
+                        task.point = position;
+                    } else {
+                        task.object = None;
+                    }
+                }
+            }
+            let angle = listener.angle(task.point, task.angle);
+            task.angle = Some(angle);
+            let distance = (listener.distance(task.point) - 150.).max(0.);
+            let volume = 16383. - 8. * distance;
+            // ProLogicLoopInit/Main retain the original signed falloff even
+            // when a non-looping object would have gone out of range.
+            if task.group.is_none() && volume < 1. {
+                if initial {
+                    effects.release_temporary(voice);
+                } else {
+                    effects.stop_reserved(voice);
+                }
+                return false;
+            }
+            let gain = listener.gain(angle, volume);
+            if initial {
+                if task.group.is_some() {
+                    effects.reserve(voice, true);
+                }
+                effects.play(task.sound, voice, gain, random, timer);
+            } else {
+                effects.gain(voice, gain);
+            }
+            true
+        });
+    }
+
+    pub fn kill(&mut self, effects: &mut Effects) {
+        for task in self.tasks.drain(..) {
+            if task.group.is_some() {
+                effects.stop(task.voice);
+            }
+        }
+        self.items = Default::default();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tracking_limits_pan_and_keeps_inverted_rear_surround_phase() {
+        let mut listener = Listener {
+            position: Vec3::ZERO,
+            view: Mat4::IDENTITY,
+            surround: true,
+        };
+        let initial = listener.angle(Vec3::NEG_X, None);
+        assert_eq!(initial, 0.);
+        let angle = listener.angle(Vec3::X, Some(initial));
+        assert_eq!(angle, 5_f32.to_radians());
+        let rear = listener.angle(Vec3::NEG_Z, None);
+        let [left, right] = listener.gain(rear, 16383.);
+        assert!(left > 16383 && right < 16383);
+        listener.surround = false;
+        assert!(listener.gain(rear, 16383.).iter().all(|&gain| gain < 16383));
+    }
+}

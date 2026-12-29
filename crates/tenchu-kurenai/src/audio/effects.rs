@@ -219,6 +219,17 @@ impl Effects {
         }
     }
 
+    pub fn release_temporary(&mut self, voice: u8) {
+        if self.controls[voice as usize] > 0 {
+            self.controls[voice as usize] = 0;
+        }
+    }
+
+    pub fn stop_reserved(&mut self, voice: u8) {
+        self.release_temporary(voice);
+        self.ee.push(Command::Stop(voice));
+    }
+
     pub fn off(&mut self, sound: u16) {
         if let Some(id) = self.mapped(sound) {
             self.ee.push(Command::Off(id & 0x7fff));

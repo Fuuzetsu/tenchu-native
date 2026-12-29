@@ -9,6 +9,7 @@ use glam::{Mat4, Vec2, Vec3, Vec4};
 #[derive(Debug, Clone, Copy)]
 pub struct Projection {
     pub eye: Vec3,
+    pub view: Mat4,
     pub matrix: Mat4,
     pub focal_length: f32,
     pub scale_y: f32,
@@ -84,6 +85,7 @@ impl Projection {
         );
         Self {
             eye,
+            view: world,
             matrix: product(lens, world),
             focal_length,
             scale_y,

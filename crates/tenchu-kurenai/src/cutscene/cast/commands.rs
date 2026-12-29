@@ -90,9 +90,17 @@ impl Track {
                     self.visible = true;
                 }
                 Payload::Words(w) => match op {
-                    0x34 => {
+                    0x30 | 0x34 | 0x79 => {
                         let base = if d.sound_reuse == 1 { 3001 } else { 4001 };
-                        self.cues.push(Cue::Voice(slot.wrapping_add(base)));
+                        let sample = if op == 0x79 {
+                            *w.first().ok_or("Missing Kurenai mouth voice")? as u16
+                        } else {
+                            slot
+                        };
+                        let id = sample.wrapping_add(base);
+                        self.cues.push(Cue::Voice(id));
+                        m.game
+                            .sound(crate::audio::Event::SceneVoice(id, self.index as u8));
                     }
                     0x12 => self.visible = false,
                     0x21..=0x24 => {

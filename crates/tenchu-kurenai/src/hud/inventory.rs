@@ -1,4 +1,4 @@
-use super::{HitEvent, HudData, Items, Mission, Player, Quad, Result, number, sprite};
+use super::{HudData, Items, Mission, Player, Quad, Result, number, sprite};
 use crate::{
     input::Buttons,
     items::{Inventory, Slot},
@@ -114,7 +114,7 @@ impl ItemsDisplay {
             }
             if c.action_flags & 0x200000028280 == 0 && m.game.flags & 1 == 0 {
                 self.select(carry, items, player.input.buttons, repeat, || {
-                    m.hit_events.push(HitEvent::Sound(c.id, 27))
+                    m.game.sound(crate::audio::Event::Sound(27))
                 })?;
             }
         }

@@ -235,8 +235,11 @@ impl Streaming {
                     self.step = Step::Fade;
                 }
                 Step::Fade => {
-                    if g.stage_read_status == 4 && !g.fade.finished() {
-                        break;
+                    if g.stage_read_status == 4 {
+                        if !g.fade.finished() {
+                            break;
+                        }
+                        g.sound(crate::audio::Event::Ambient(false));
                     }
                     self.step = Step::Read;
                 }
@@ -308,6 +311,9 @@ impl Streaming {
                 m.game.fade.start(15, 0x20000000, 0);
             } else if req.flags & 0x20 != 0 {
                 m.game.fade.start(15, 0xa0000000, 0);
+            }
+            if m.game.cutscene_status & 1 == 0 {
+                m.game.sound(crate::audio::Event::Ambient(true));
             }
             self.step = Step::Resume;
         }

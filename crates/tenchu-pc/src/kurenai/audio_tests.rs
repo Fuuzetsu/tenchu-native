@@ -182,3 +182,130 @@ fn kurenai_disc_stream_interrupts_loop_drain_pause_and_fade() {
     }
     assert_eq!(mixer.music_status(), Status::Idle);
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_ambient_channels_and_story_voice_ids() {
+    use tenchu_assets::kurenai::cutscene::Payload;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut totals = Vec::new();
+    for stage in (0..=7).chain(19..=26).chain([50]) {
+        let events = assets.ambient_sounds(stage).unwrap();
+        assert!(events.iter().all(|row| row.len() <= 12));
+        totals.push(events.iter().map(Vec::len).sum::<usize>());
+    }
+    // Stage zero leaves emitter 42 behind a -1 terminator on the fourth row.
+    assert_eq!(
+        totals,
+        [44, 10, 19, 40, 5, 24, 45, 32, 0, 0, 3, 0, 0, 6, 0, 5, 2]
+    );
+
+    let mut count = 0;
+    let mut reused = Vec::new();
+    for episode in 0..18 {
+        let program = assets.cutscenes(episode).unwrap();
+        for scene in &program.scenes {
+            // CUTMAN opcode 72 keeps the preceding bank for the chained scene.
+            let number = program
+                .scenes
+                .iter()
+                .find(|parent| {
+                    parent.definition.next == scene.definition.id
+                        && parent
+                            .cuts
+                            .iter()
+                            .any(|cut| cut.tracks[0].iter().any(|cmd| cmd.opcode() == 0x72))
+                })
+                .map_or(scene.definition.cut_sound, |parent| {
+                    reused.push((episode, parent.definition.id, scene.definition.id));
+                    parent.definition.cut_sound
+                });
+            let samples = assets
+                .sound_bank(Bank::Cutscene {
+                    block: episode,
+                    number: number as u8,
+                })
+                .unwrap()
+                .samples
+                .len();
+            for cut in &scene.cuts {
+                for track in &cut.tracks[1..] {
+                    for command in track {
+                        let sample = match (command.opcode(), &command.payload) {
+                            (0x30 | 0x34, _) => command.argument() as u16,
+                            (0x79, Payload::Words(words)) => words[0] as u16,
+                            _ => continue,
+                        };
+                        assert!(
+                            usize::from(sample) < samples,
+                            "{episode} {sample} >= {samples}"
+                        );
+                        count += 1;
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(count, 807);
+    assert_eq!(reused, [(7, 2, 6), (8, 2, 6)]);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_audio_world_cutscene() {
+    use tenchu_assets::kurenai::player::Hero;
+    use tenchu_kurenai::{
+        audio::{Audio, Event},
+        cutscene::Phase,
+        game::Request,
+        items::Rack,
+        mission::Mission,
+        world::World,
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut w = World::load(
+        &assets,
+        Hero::Rin,
+        0,
+        Mission::new(0, 1),
+        0,
+        &Rack::from_save([-1; 100]),
+    )
+    .unwrap();
+    let mut audio = Audio::load(&assets).unwrap();
+    audio.begin_world(&assets, &w).unwrap();
+    let mut timer = || 7;
+    for _ in 0..4 {
+        w.tick(&Default::default(), Default::default(), &mut timer)
+            .unwrap();
+        audio.world(&assets, &mut w, &mut timer).unwrap();
+        audio.tick(&assets, false).unwrap();
+    }
+    assert!((20..=23).all(|voice| audio.voice_in_use(voice)));
+    let director = &mut w.story.as_mut().unwrap().director;
+    director.phase = Phase::ReadSound;
+    director.scene = 0;
+    w.mission.in_cutscene = true;
+    audio.configure(100, 0, false);
+    let mut spoke = false;
+    let mut heard = false;
+    for _ in 0..310 {
+        w.tick(&Default::default(), Default::default(), &mut timer)
+            .unwrap();
+        audio.world(&assets, &mut w, &mut timer).unwrap();
+        let signal = audio.tick(&assets, false).unwrap();
+        if w.mission
+            .game
+            .requests
+            .contains(&Request::Audio(Event::SceneVoice(4016, 4)))
+        {
+            spoke = true;
+        }
+        heard |= spoke && signal.into_iter().any(|s| s != [0; 2]);
+    }
+    assert_eq!(audio.track(), Some(27));
+    assert!(spoke && heard);
+    audio.end_world();
+}

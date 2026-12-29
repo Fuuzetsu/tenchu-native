@@ -1,5 +1,6 @@
 use super::{Caption, Director, Mission, Phase, Result, Screen};
 use crate::{
+    audio::Event,
     game::Exit,
     input::{Port, START},
     mission::GameMode,
@@ -123,6 +124,7 @@ impl Director {
                 };
             }
             Phase::ReadStage => {
+                m.game.sound(Event::StopSceneVoices);
                 self.playback.roll = 0.;
                 m.game.hidden = true;
                 if m.game.stage_read_status == 1 {
@@ -144,6 +146,13 @@ impl Director {
                 }
             }
             Phase::Resume => {
+                if self.sound_reuse != 1 && scene.sound_reuse == 0 {
+                    m.game.sound(Event::Stage {
+                        episode: m.episode as u8,
+                        offset: scene.definition.stage_sound as u8,
+                    });
+                }
+                m.game.sound(Event::Ambient(true));
                 self.phase = Phase::Waiting;
                 self.wait_flags = 0;
                 m.in_cutscene = false;
@@ -155,6 +164,7 @@ impl Director {
                 m.game.hidden = false;
             }
             Phase::Final => {
+                m.game.sound(Event::StopSceneVoices);
                 m.game.skip_exit_fade = true;
                 m.game.end = Some(if m.game.cutscene_status & 8 != 0 {
                     Exit::Results

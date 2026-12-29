@@ -1,0 +1,193 @@
+//! Game-task event delivery. World clears requests and hit events at the
+//! start of the next tick, so other consumers can still observe them.
+use super::{Audio, Event, Music, ambient::Ambient, spatial::Listener};
+use crate::{
+    Assets,
+    cutscene::stage_sounds,
+    game::{GameControl, Request},
+    menu,
+    mission::HitEvent,
+    results,
+    world::{Phase, World},
+};
+use glam::Vec3;
+use tenchu_assets::{
+    ReadAt, Result,
+    kurenai::{audio::Bank, stage_number},
+};
+
+impl GameControl {
+    pub(crate) fn sound(&mut self, event: impl Into<Event>) {
+        self.requests.push(Request::Audio(event.into()));
+    }
+}
+
+impl From<menu::Event> for Event {
+    fn from(request: menu::Event) -> Self {
+        use menu::Event as Menu;
+        if let Menu::Music { id, repeat } = request {
+            Self::Music(if repeat {
+                Music::Loop(id)
+            } else {
+                Music::Once(id)
+            })
+        } else if let Menu::StopMusic = request {
+            Self::Music(Music::Stop)
+        } else if let Menu::Sound(id, voice) = request {
+            if voice == 0 {
+                Self::Sound(id)
+            } else {
+                Self::Voice(id, voice)
+            }
+        } else {
+            Self::None
+        }
+    }
+}
+
+impl From<results::Event> for Event {
+    fn from(request: results::Event) -> Self {
+        use results::Event as ResultEvent;
+        match request {
+            ResultEvent::PlayMusic(id) => Self::Music(Music::Loop(id)),
+            ResultEvent::StopMusic => Self::Music(Music::Stop),
+            ResultEvent::Sound(id, voice) => Self::Voice(id, voice),
+            ResultEvent::StopVoice => Self::StopVoice(1),
+            ResultEvent::LoadAbility(_) => Self::None,
+            ResultEvent::AbilityVoice(number) => Self::Cutscene { block: 18, number },
+        }
+    }
+}
+
+impl Audio {
+    pub fn begin_world(&mut self, assets: &Assets<impl ReadAt>, world: &World) -> Result<()> {
+        self.end_world();
+        let episode = world.stage.episode;
+        self.effects
+            .install(assets, Bank::Player(world.data.definition.hero as u8))?;
+        let read = stage_sounds(world.mission.episode);
+        if read && episode < 40 {
+            self.effects
+                .install(assets, Bank::Stage { episode, offset: 0 })?;
+        }
+        self.ambient = Ambient::default();
+        self.ambient.paused = !read;
+        if let Some(stage @ (0..=7 | 19..=26 | 50)) = stage_number(episode) {
+            self.ambient.sources = assets.ambient_sounds(stage)?;
+        }
+        Ok(())
+    }
+
+    pub fn end_world(&mut self) {
+        self.ambient.kill(&mut self.effects);
+        self.spatial.kill(&mut self.effects);
+    }
+
+    pub fn position(&mut self, id: u16, point: Vec3) {
+        self.spatial.request(&mut self.effects, id, point, None);
+    }
+
+    /// Call after World::tick and before Audio::tick. Scene commands,
+    /// gameplay requests and positional sounds all use this mission's RNG.
+    pub fn world(
+        &mut self,
+        assets: &Assets<impl ReadAt>,
+        world: &mut World,
+        timer: &mut dyn FnMut() -> u16,
+    ) -> Result<()> {
+        let projection = world.projection();
+        let running = world.phase() == Phase::Running;
+        let World {
+            mission,
+            roster,
+            player,
+            objects,
+            ..
+        } = world;
+        self.events(
+            assets,
+            mission.game.requests.iter().copied(),
+            &mut mission.random,
+            timer,
+        )?;
+        let paused = mission.game.paused;
+        if !paused {
+            for actor in std::iter::once(&mut *player).chain(roster.actors_mut()) {
+                for id in actor.sounds.drain(..) {
+                    self.spatial.request(
+                        &mut self.effects,
+                        id,
+                        actor.actor.position,
+                        Some(actor.actor.id),
+                    );
+                }
+            }
+            for (id, point) in objects.sounds.drain(..) {
+                self.position(id as u16, point);
+            }
+        }
+        let items = &mission.items;
+        let position = |id: usize| {
+            if id == player.actor.id {
+                return Some(player.actor.position);
+            }
+            if let Some(other) = &roster.semimaru
+                && other.unit.actor.id == id
+            {
+                return Some(other.unit.actor.position);
+            }
+            if let Some(other) = id.checked_sub(0x100).and_then(|slot| roster.get(slot)) {
+                return Some(other.unit.actor.position);
+            }
+            items.item(id).map(|item| item.body.position).or_else(|| {
+                items
+                    .swarms
+                    .iter()
+                    .flat_map(|swarm| &swarm.bees)
+                    .find(|bee| bee.id == id)
+                    .map(|bee| bee.position)
+            })
+        };
+        for &event in &mission.hit_events {
+            match event {
+                HitEvent::Sound(object, id) => {
+                    if let Some(point) = position(object) {
+                        self.spatial
+                            .request(&mut self.effects, id, point, Some(object));
+                    }
+                }
+                HitEvent::StopSound(id) => self.effects.off(id),
+                HitEvent::LoopSound { item, channel } => {
+                    self.spatial.item(
+                        &mut self.effects,
+                        channel as usize,
+                        item,
+                        projection.eye,
+                        &position,
+                    );
+                }
+                _ => {}
+            }
+        }
+        self.spatial.items(&position);
+        if !paused {
+            let listener = Listener {
+                position: player.actor.position + Vec3::Y * player.actor.height,
+                view: projection.view,
+                surround: self.surround,
+            };
+            if running {
+                self.ambient
+                    .tick(&listener, &mut self.effects, &mut mission.random, timer);
+            }
+            self.spatial.tick(
+                &listener,
+                &position,
+                &mut self.effects,
+                &mut mission.random,
+                timer,
+            );
+        }
+        Ok(())
+    }
+}

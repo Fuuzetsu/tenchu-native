@@ -1,5 +1,9 @@
 use super::{Director, Mission, Playback, Request, Result, Scene};
-use crate::{math::wrap, mission::GameMode};
+use crate::{
+    audio::{Event, Music},
+    math::wrap,
+    mission::GameMode,
+};
 use glam::Vec3;
 use std::f32::consts::PI;
 use tenchu_assets::kurenai::{cutscene::Payload, player::Hero};
@@ -94,6 +98,18 @@ impl Director {
                     }
                     g.fade.start((arg & 0xffff) as i32, mode, words[0]);
                 }
+                0x30 | 0x31 | 0x34 | 0x64 => {
+                    let voice = if op == 0x64 { (arg >> 16) as u8 } else { 17 };
+                    let base = if self.sound_reuse == 1 { 3001 } else { 4001 };
+                    if op == 0x31 {
+                        g.sound(Event::Reserve(voice));
+                    }
+                    g.sound(Event::SceneVoice((arg as u16).wrapping_add(base), voice));
+                }
+                0x32 => g.sound(Event::StopVoice(17)),
+                0x37 => g.requests.push(Request::FadeMusic),
+                0x38 => g.sound(Music::Once(arg as u8)),
+                0x39 => g.requests.push(Request::StopMusic),
                 0x36 => {
                     let mut music = arg as u8;
                     if m.mode == GameMode::AllMissions && matches!(music, 22 | 23) {
@@ -107,7 +123,10 @@ impl Director {
                     g.cutscene_status = 9;
                     g.hidden = true;
                 }
-                0x67 => g.cutscene_status &= !0x80,
+                0x67 => {
+                    g.cutscene_status &= !0x80;
+                    g.sound(Event::StopVoice(17));
+                }
                 0x6f => {
                     g.cutscene_status |= 0x80;
                     p.narration = arg as u16;
@@ -133,6 +152,7 @@ impl Director {
                     self.wait_flags |= 4;
                     p.wait_mask |= 1_u32.wrapping_shl(arg);
                     g.stage_events |= p.wait_mask;
+                    g.sound(Event::StopSceneVoices);
                     g.requests.push(Request::StopMusic);
                 }
                 _ => p.screen.command(p.cut, op, arg, words)?,

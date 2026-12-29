@@ -1,0 +1,152 @@
+//! SeEvent task at priority 31000. Delays skip entire distance tests.
+use super::{effects::Effects, spatial::Listener};
+use crate::random::Random;
+use tenchu_assets::kurenai::audio::{Ambience, Emitter};
+
+#[derive(Default)]
+pub(super) struct Ambient {
+    pub sources: Ambience,
+    pub active: bool,
+    pub paused: bool,
+    pub reset: bool,
+    channels: [Channel; 4],
+}
+
+#[derive(Default)]
+struct Channel {
+    delay: [i16; 12],
+    selected: Option<usize>,
+    angle: f32,
+    volume: f32,
+}
+
+fn delay(margin: f32) -> i16 {
+    if margin > 0. {
+        (margin / 20.) as i32 as i16
+    } else {
+        0
+    }
+}
+
+impl Channel {
+    fn init(&mut self, row: &[Emitter], listener: &Listener) {
+        self.selected = None;
+        self.angle = 0.;
+        self.volume = 0.;
+        for (count, source) in self.delay.iter_mut().zip(row) {
+            *count = delay(listener.distance(source.position.into()) - source.audible_radius);
+        }
+    }
+
+    fn measure(&mut self, row: &[Emitter], listener: &Listener) -> f32 {
+        let mut volume = 0.;
+        for (index, (count, source)) in self.delay.iter_mut().zip(row).enumerate() {
+            if *count != 0 {
+                *count = count.wrapping_sub(1);
+                continue;
+            }
+            let distance = listener.distance(source.position.into());
+            let margin = distance - source.audible_radius;
+            if margin > 0. {
+                *count = delay(margin);
+            } else {
+                let margin = (distance - source.full_radius).max(0.);
+                let gain = 16383. - margin * source.attenuation;
+                if gain > 1. && gain > volume {
+                    volume = gain;
+                    self.selected = Some(index);
+                }
+            }
+        }
+        volume
+    }
+}
+
+impl Ambient {
+    pub fn tick(
+        &mut self,
+        listener: &Listener,
+        effects: &mut Effects,
+        random: &mut Random,
+        timer: &mut dyn FnMut() -> u16,
+    ) {
+        if !self.active || self.reset {
+            for (channel, row) in self.channels.iter_mut().zip(&self.sources) {
+                channel.init(row, listener);
+            }
+            self.reset = false;
+        }
+        if !self.active {
+            for voice in 20..=23 {
+                effects.reserve(voice, true);
+            }
+            self.active = true;
+            return;
+        }
+        if self.paused {
+            return;
+        }
+        for (voice, (channel, row)) in (20..=23).zip(self.channels.iter_mut().zip(&self.sources)) {
+            let previous = channel.selected;
+            let mut volume = channel.measure(row, listener);
+            if volume > 1. {
+                let source = &row[channel.selected.unwrap()];
+                let same = previous == channel.selected && channel.volume > 1.;
+                channel.angle =
+                    listener.angle(source.position.into(), same.then_some(channel.angle));
+                if same {
+                    volume = channel.volume + (volume - channel.volume).min(500.);
+                    effects.gain(voice, listener.gain(channel.angle, volume));
+                } else {
+                    effects.play(
+                        source.sound,
+                        voice,
+                        listener.gain(channel.angle, volume),
+                        random,
+                        timer,
+                    );
+                }
+            } else if channel.volume > 1. {
+                effects.stop_reserved(voice);
+            }
+            channel.volume = volume;
+        }
+    }
+
+    pub fn kill(&mut self, effects: &mut Effects) {
+        if self.active {
+            for voice in 20..=23 {
+                effects.stop(voice);
+            }
+            self.active = false;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glam::{Mat4, Vec3};
+
+    #[test]
+    fn delays_skip_candidates_even_when_the_listener_moves_inside_the_radius() {
+        let mut listener = Listener {
+            position: Vec3::X * 155.,
+            view: Mat4::IDENTITY,
+            surround: false,
+        };
+        let source = Emitter {
+            audible_radius: 100.,
+            full_radius: 0.,
+            attenuation: 1.,
+            ..Default::default()
+        };
+        let mut channel = Channel::default();
+        channel.init(&[source], &listener);
+        listener.position = Vec3::X * 30.;
+        assert_eq!(channel.measure(&[source], &listener), 0.);
+        assert_eq!(channel.measure(&[source], &listener), 0.);
+        assert_eq!(channel.measure(&[source, source], &listener), 16353.);
+        assert_eq!(channel.selected, Some(0));
+    }
+}

@@ -1,6 +1,9 @@
 //! Portable sound tasks for the Japanese release. Advance with the logic
 //! clock, even if there is no audio device. Pitch variation uses game RNG.
+mod ambient;
 mod effects;
+mod events;
+mod spatial;
 mod stream;
 
 use crate::{Assets, game::Request, random::Random};
@@ -32,6 +35,10 @@ pub enum Event {
         number: u8,
     },
     Music(Music),
+    Ambient(bool),
+    BeginScene,
+    SceneVoice(u16, u8),
+    StopSceneVoices,
     /// K2SE_On_Vol uses an automatically allocated voice.
     Sound(u16),
     /// K2SE_VoiceOn_Vol takes an explicit voice number, including zero.
@@ -49,6 +56,7 @@ pub enum Event {
 impl From<Request> for Event {
     fn from(request: Request) -> Self {
         match request {
+            Request::Audio(event) => event,
             Request::LoopMusic(id) => Self::Music(Music::Loop(id)),
             Request::StopMusic => Self::Music(Music::Stop),
             Request::FadeMusic => Self::Music(Music::Fade),
@@ -72,6 +80,9 @@ pub fn config_volume(setting: u8) -> u16 {
 
 pub struct Audio {
     effects: effects::Effects,
+    ambient: ambient::Ambient,
+    spatial: spatial::Spatial,
+    scene_voices: u32,
     music: stream::Controller,
     effects_max: u16,
     music_max: u16,
@@ -83,6 +94,9 @@ impl Audio {
     pub fn load(assets: &Assets<impl ReadAt>) -> Result<Self> {
         Ok(Self {
             effects: effects::Effects::load(assets)?,
+            ambient: ambient::Ambient::default(),
+            spatial: spatial::Spatial::default(),
+            scene_voices: 0,
             music: stream::Controller::default(),
             effects_max: 0x3fff,
             music_max: 0x3fff,
@@ -148,6 +162,24 @@ impl Audio {
                 .effects
                 .install(assets, Bank::Cutscene { block, number })?,
             Event::Music(request) => self.music(request),
+            Event::Ambient(enabled) => {
+                self.ambient.paused = !enabled;
+                self.ambient.reset |= enabled;
+            }
+            Event::BeginScene => self.scene_voices = 0,
+            Event::SceneVoice(id, voice) => {
+                self.effects.play(id, voice, [0x3fff; 2], random, timer);
+                if voice < 24 {
+                    self.scene_voices |= 1 << voice;
+                }
+            }
+            Event::StopSceneVoices => {
+                for voice in 0..24 {
+                    if self.scene_voices & (1 << voice) != 0 {
+                        self.effects.stop(voice);
+                    }
+                }
+            }
             Event::Sound(id) => {
                 if let Some(voice) = self.effects.allocate() {
                     self.effects.play(id, voice, [0x3fff; 2], random, timer);

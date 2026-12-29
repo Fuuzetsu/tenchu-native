@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai ambient, positional and scene sounds (2026-12-29)
+
+Translated tenchu-kurenai-decomp 8ba3a03 src/sound/events_* and spatial_*,
+src/math/{scalar,distance}.c, src/game/{system,direct,starting_settings}.c,
+src/item/{manager,loop_sound}.c, src/items/select_control.c,
+src/stage/{background_stream,warp_complete}.c and
+src/cutscene/{read_sound,read_stage_sound,system_commands,character_commands,
+final_setup}.c. The four SeEvent channels use the executable's original
+candidate order, including the early terminator before emitter 42 in stage
+zero. System and cast requests preserve the source order. Object and actor
+requests are collected after the world tick, so their starting positions,
+voice allocation order across task lists and retired objects can differ from
+the EE. Disc bank reads complete synchronously. CUTMAN does not wait on RPC
+completion or on each audio control step during scene changes.
+
 ## Kurenai campaign host (2026-12-29)
 
 The PC process sequence follows tenchu-kurenai-decomp 8ba3a03

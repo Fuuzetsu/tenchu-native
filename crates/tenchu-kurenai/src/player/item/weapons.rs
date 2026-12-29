@@ -49,8 +49,8 @@ impl Player {
             8
         };
         self.change_motion(data, motion, 4)?;
-        // Rin keeps Ayame's lance blend table even when returning to her sword.
-        self.lance_blends = lance || data.definition.hero == Hero::Rin;
+        // Ayame keeps Rin's lance blend table even when returning to her sword.
+        self.lance_blends = lance || data.definition.hero == Hero::Ayame;
         if lance {
             self.weapons
                 .equip(if self.item.code == 0x2766 { 19 } else { 25 })?;
@@ -61,7 +61,7 @@ impl Player {
             self.actor.status |= 0x80;
         } else {
             let mut kind = data.definition.weapon;
-            if data.definition.hero == Hero::Ayame {
+            if data.definition.hero == Hero::Rin {
                 self.weapons.restore |= 1;
             } else if self.item.code == 0x2761 {
                 kind = 4;

@@ -47,9 +47,9 @@ impl Player {
             .damage
             .target
             .ok_or("Missing Kurenai stealth target")?;
-        let rin = data.definition.hero == Hero::Rin;
+        let ayame = data.definition.hero == Hero::Ayame;
         let (motion, technique, airborne) = match self.actor.action {
-            0x4b => (156, 0, !rin),
+            0x4b => (156, 0, !ayame),
             0x4d => (154, 1, false),
             0x4f => (158, 2, false),
             0x51 => (160, 3, false),
@@ -57,7 +57,7 @@ impl Player {
             0x55 => (164, 4, true),
             _ => unreachable!(),
         };
-        let technique = technique + if rin { 14 } else { 0 };
+        let technique = technique + if ayame { 14 } else { 0 };
         self.model.lod = 0;
         match self.actor.step {
             0 => {

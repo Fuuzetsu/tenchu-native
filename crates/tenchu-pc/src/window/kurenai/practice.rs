@@ -49,7 +49,7 @@ fn equipment(world: &mut World, debug: &Debug, item: Item, delta: i32) -> Result
             .iter()
             .filter(|slot| !SUPPLIES.iter().any(|&id| BASE + i16::from(id) == slot.item))
             .count();
-        let kit = [1, 3, 4, 5, 9, if hero == Hero::Ayame { 16 } else { 19 }];
+        let kit = [1, 3, 4, 5, 9, if hero == Hero::Rin { 16 } else { 19 }];
         let kit = &kit[..kit.len().min(bag.slots.len() - protected)];
         for (n, code) in counts.iter_mut().zip(SUPPLIES) {
             *n = Some(if item == Item::GiveItems && kit.contains(&code) {

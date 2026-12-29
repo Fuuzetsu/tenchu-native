@@ -18,7 +18,7 @@ fn kurenai_disc_placements() {
     }
     assert_eq!((layouts, records), (54, 287));
     fixture(|stage, data, _, control| {
-        let smoke = if data.definition.hero == Hero::Ayame {
+        let smoke = if data.definition.hero == Hero::Rin {
             10016
         } else {
             10019

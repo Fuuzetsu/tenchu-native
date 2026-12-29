@@ -88,8 +88,8 @@ fn cursor(page: usize, s: ItemSprite, art: &Art, hero: Hero, frame: &ItemFrame) 
                 50..=52 => y += 4,
                 20 | 80 => x -= 8,
                 12 => x += 8,
-                32 if hero == Hero::Ayame => y += 8,
-                40 if hero == Hero::Rin => y += 4,
+                32 if hero == Hero::Rin => y += 8,
+                40 if hero == Hero::Ayame => y += 4,
                 _ => (),
             }
             [x, y]
@@ -137,8 +137,8 @@ fn title(out: &mut Vec<Quad>, art: &Art, menu: &ItemSelect, frame: &ItemFrame) {
                 s,
                 tint(f32::from(menu.title_alpha[usize::from(s.id) - 1])),
             )),
-            4 if hero == Hero::Rin => (),
-            5 if hero == Hero::Ayame => (),
+            4 if hero == Hero::Ayame => (),
+            5 if hero == Hero::Rin => (),
             7 => out.push(cursor(art.page(s.page), s, art, hero, frame)),
             _ => out.push(submit(s, [128; 4])),
         }

@@ -11,7 +11,7 @@ fn kurenai_disc_enemy_creation() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     let layout = assets.enemy_layout(0, 2).unwrap();
     data.load_enemies(&assets, &layout).unwrap();
     let mut m = Mission::new(0, 0);
@@ -69,7 +69,7 @@ fn kurenai_disc_enemy_creation() {
 fn kurenai_disc_enemy_population() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
-    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
     let mut total = 0;
     let mut dead = 0;
     let mut falling = 0;
@@ -128,7 +128,7 @@ fn kurenai_disc_enemy_activity_and_alert() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let mut stage = assets.stage(0).unwrap();
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     let layout = assets.enemy_layout(0, 0).unwrap();
     data.load_enemies(&assets, &layout).unwrap();
     let mut m = Mission::new(0, 1);
@@ -198,7 +198,7 @@ fn kurenai_disc_snare_pair() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
     for (alert, interrupt) in [(false, false), (true, false), (true, true)] {
         let mut layout = assets.enemy_layout(0, 0).unwrap();
         layout.initial = 1;
@@ -306,7 +306,7 @@ fn kurenai_disc_enemy_sight() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     let mut layout = assets.enemy_layout(0, 0).unwrap();
     layout.initial = 2;
     let mut p = Player::new(&data, stage.start).unwrap();
@@ -391,7 +391,7 @@ fn kurenai_disc_tail_failure() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(3).unwrap();
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     let layout = assets.enemy_layout(3, 0).unwrap();
     data.load_enemies(&assets, &layout).unwrap();
     let mut m = Mission::new(3, 1);
@@ -433,7 +433,7 @@ fn kurenai_disc_guard_actions() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     let mut layout = assets.enemy_layout(0, 0).unwrap();
     layout.initial = 2;
     layout.placements[1].yaw_degrees = 0;
@@ -488,7 +488,7 @@ fn kurenai_disc_patrol_branches() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(1).unwrap();
-    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
     let mut m = Mission::new(1, 1);
     let layout = assets.enemy_layout(1, 2).unwrap();
     data.load_enemies(&assets, &layout).unwrap();
@@ -553,7 +553,7 @@ fn kurenai_disc_guard_obstacles() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     let mut layout = assets.enemy_layout(0, 0).unwrap();
     layout.initial = 2;
     layout.placements[1].yaw_degrees = 90;
@@ -605,7 +605,7 @@ fn kurenai_disc_patrol_execution() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     for (slots, interrupt, last) in [
         (&[1][..], false, 979),
         (&[4, 3][..], false, 733),
@@ -694,7 +694,7 @@ fn kurenai_disc_guard_evidence() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     let origin = Vec3::from(stage.start.position);
     for (seen, fireworks, body, script, state) in [
         (true, true, true, true, 7),
@@ -781,7 +781,7 @@ fn kurenai_disc_guard_confirmation() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     for (level, wait, confirm) in [(0, 3600, 20), (1, 480, 20), (2, 360, 10)] {
         let mut p = Player::new(&data, stage.start).unwrap();
         let mut layout = assets.enemy_layout(0, 0).unwrap();
@@ -833,7 +833,7 @@ fn kurenai_disc_guard_battle_actions() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     let mut p = Player::new(&data, stage.start).unwrap();
     p.model.set_direction(Vec3::Y * PI);
     let mut layout = assets.enemy_layout(0, 0).unwrap();
@@ -899,7 +899,7 @@ fn kurenai_disc_guard_air() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     for (action, distance) in [(0xb, 0.), (0xd, 0.), (0x14, 0.), (0x37, 199.), (0x37, 200.)] {
         let mut p = Player::new(&data, stage.start).unwrap();
         let mut layout = assets.enemy_layout(0, 0).unwrap();
@@ -964,7 +964,7 @@ fn kurenai_disc_chase_slots() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     let mut p = Player::new(&data, stage.start).unwrap();
     let mut m = Mission::new(0, 1);
     m.register_player(&mut p.actor);
@@ -1042,7 +1042,7 @@ fn kurenai_disc_guard_tactics() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     data.load_enemies(&assets, &assets.enemy_layout(0, 0).unwrap())
         .unwrap();
     for (range, rolls, phases, buttons, action) in [
@@ -1131,7 +1131,7 @@ fn kurenai_disc_guard_combos() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     for (id, action) in [
         (15, 0x33),
         (17, 0x33),
@@ -1207,7 +1207,7 @@ fn kurenai_disc_enemy_strikes() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     for (id, action) in [
         (15, 0x36),
         (18, 0x39),
@@ -1268,7 +1268,7 @@ fn kurenai_disc_guards_and_rice() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     for (alert, interrupt) in [(false, false), (true, false), (false, true)] {
         let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 24, 5, 250.);
         m.enemy_control = 1;
@@ -1359,7 +1359,7 @@ fn kurenai_disc_guard_shots() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     for (id, action) in [
         (16, 0x33),
         (16, 0x34),
@@ -1441,7 +1441,7 @@ fn kurenai_disc_mask_and_top() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     for (id, escape, distance) in [
         (26, false, 250.),
         (27, false, 250.),
@@ -1503,7 +1503,7 @@ fn kurenai_disc_mask_and_top() {
         if id == 26 {
             assert_eq!((attached, blast, p.actor.life), (Some(78), Some(319), 72.));
         } else if distance > 0. {
-            // Background collision stops this lower throw before it reaches Rin.
+            // Background collision stops this lower throw before it reaches Ayame.
             assert_eq!((attached, death, p.actor.life), (None, None, 100.));
             assert!(m.items.items.is_empty());
         } else if escape {
@@ -1522,7 +1522,7 @@ fn kurenai_disc_guard_pursuit() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     for (mode, anchor, phase, phases, buttons) in [
         (0, 0., 50, [120, 121, 121], [0; 3]),
         (1, 0., 50, [51; 3], [0x1000; 3]),
@@ -1563,7 +1563,7 @@ fn kurenai_disc_alert_transitions() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     for (id, state, flags, expected) in [
         (24, 12, 0, (12, 2, 0, 12)),
         (24, 9, 0x1000000, (17, 0, 0, 17)),
@@ -1631,7 +1631,7 @@ fn kurenai_disc_friend_chase() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     for (distance, phase, wait, expected) in [
         (125., 0, 0, (1, 0x1001, 3)),
         (350., 0, 0, (1, 0x1000, 3)),
@@ -1713,7 +1713,7 @@ fn kurenai_disc_semimaru_task() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     let mut p = Player::new(&data, stage.start).unwrap();
     let mut layout = assets.enemy_layout(0, 0).unwrap();
     layout.initial = 0;
@@ -1807,7 +1807,7 @@ fn kurenai_disc_boss_partner_loss() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     for interrupt in [false, true] {
         let mut p = Player::new(&data, stage.start).unwrap();
         let mut m = Mission::new(0, 1);
@@ -1909,7 +1909,7 @@ fn kurenai_disc_civilian_escape() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     for (id, injured, count, expected) in [
         (38, false, 0, (50, 0)),
         (38, true, 0, (10, 0x400000)),
@@ -2014,7 +2014,7 @@ fn kurenai_disc_tail_routes() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(3).unwrap();
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     for (pattern, length, nearest, branch, dest) in
         [(0, 68, 2, 67, 65), (1, 72, 4, 71, 67), (2, 87, 5, 2, 7)]
     {

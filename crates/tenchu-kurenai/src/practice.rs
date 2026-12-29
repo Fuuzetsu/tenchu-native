@@ -14,8 +14,8 @@ pub type Counts = [Option<u8>; SUPPLIES.len()];
 
 pub fn allows(hero: Hero, id: u8) -> bool {
     match id {
-        12 | 15 | 16 | 54 | 56 | 57 => hero == Hero::Ayame,
-        17..=19 | 59 | 61 => hero == Hero::Rin,
+        12 | 15 | 16 | 54 | 56 | 57 => hero == Hero::Rin,
+        17..=19 | 59 | 61 => hero == Hero::Ayame,
         _ => id == 0 || SUPPLIES.contains(&id),
     }
 }

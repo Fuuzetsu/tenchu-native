@@ -136,7 +136,7 @@ fn kurenai_disc_tether() {
                 assert_eq!(paired, [HitEvent::Item(id, ItemResponse::ReturnSpikes)]);
                 assert_eq!(
                     cleared,
-                    Some(if data.definition.hero == Hero::Ayame {
+                    Some(if data.definition.hero == Hero::Rin {
                         102
                     } else {
                         101

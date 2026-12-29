@@ -123,9 +123,9 @@ impl Gallery {
 
     fn character(&self) -> Hero {
         if self.hero == 0 {
-            Hero::Ayame
-        } else {
             Hero::Rin
+        } else {
+            Hero::Ayame
         }
     }
 

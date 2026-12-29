@@ -5,8 +5,8 @@ use tenchu_kurenai::combat::Opponent;
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_combos() {
     fixture(|stage, data, _, control| {
-        let rin = data.definition.hero == Hero::Rin;
-        for (back_after, expected) in if rin {
+        let ayame = data.definition.hero == Hero::Ayame;
+        for (back_after, expected) in if ayame {
             [
                 (None, &[(1, 84), (19, 85), (34, 86), (54, 87), (143, 0)][..]),
                 (
@@ -77,7 +77,7 @@ fn kurenai_disc_combos() {
             assert_eq!(transitions, expected);
             assert!(!player.actor.strike.active());
             if back_after.is_none() {
-                assert_eq!(mission.combat.attack_id, if rin { 4 } else { 3 });
+                assert_eq!(mission.combat.attack_id, if ayame { 4 } else { 3 });
             }
         }
     });
@@ -94,7 +94,7 @@ fn kurenai_disc_step_cancel_and_spear_window() {
             }
             let mut port = Port::default();
             let mut mission = Mission::new(0, 1);
-            let cancel = if data.definition.hero == Hero::Rin {
+            let cancel = if data.definition.hero == Hero::Ayame {
                 19
             } else {
                 16
@@ -201,7 +201,7 @@ fn kurenai_disc_target_order() {
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_arcana() {
     fixture(|stage, data, _, control| {
-        if data.definition.hero != Hero::Rin {
+        if data.definition.hero != Hero::Ayame {
             return;
         }
         for press in [None, Some(14), Some(15), Some(25), Some(26)] {
@@ -345,8 +345,8 @@ fn kurenai_disc_first_contact() {
         assert_eq!((draws, mission.score.enemy_hits), (1, 1));
         assert_eq!(enemy.damage.owner, Some(player.actor.id));
         match data.definition.hero {
-            Hero::Ayame => assert_eq!(hit_ticks, [16, 17, 18, 19]),
-            Hero::Rin => assert_eq!(hit_ticks, [15]),
+            Hero::Rin => assert_eq!(hit_ticks, [16, 17, 18, 19]),
+            Hero::Ayame => assert_eq!(hit_ticks, [15]),
         }
         enemy.leave_hit_list(&mut mission.combat, false);
         player.actor.leave_hit_list(&mut mission.combat, true);
@@ -638,7 +638,7 @@ fn kurenai_disc_reaction_ticks() {
 fn kurenai_disc_knockback() {
     use tenchu_kurenai::combat::Strike;
     fixture(|stage, data, _, control| {
-        let spin_landing = if data.definition.hero == Hero::Rin {
+        let spin_landing = if data.definition.hero == Hero::Ayame {
             40
         } else {
             41
@@ -739,7 +739,7 @@ fn kurenai_disc_knockback() {
             if flags == 0x41 && !roll {
                 assert_eq!(
                     peak,
-                    if data.definition.hero == Hero::Rin {
+                    if data.definition.hero == Hero::Ayame {
                         -106.0
                     } else {
                         -118.53125
@@ -816,17 +816,17 @@ fn kurenai_disc_followup_hit() {
 fn kurenai_disc_heavy_hits() {
     use tenchu_kurenai::combat::Strike;
     fixture(|stage, data, _, control| {
-        let rin = i32::from(data.definition.hero == Hero::Rin);
+        let ayame = i32::from(data.definition.hero == Hero::Ayame);
         for (flags, front, end, motions) in [
-            (0xc1, false, 187 - rin, &[53, 49, 50, 42, 61, 62, 0][..]),
-            (0xc1, true, 171 - rin, &[52, 49, 50, 51, 42, 61, 62, 0]),
-            (0x341, false, 155 - rin, &[40, 41, 42, 61, 62, 0]),
-            (0x341, true, 160 - rin, &[43, 44, 45, 63, 64, 0]),
-            (0x381, false, 179 - rin, &[43, 44, 45, 63, 64, 0]),
-            (0x381, true, 174 - rin, &[40, 41, 42, 61, 62, 0]),
-            (0x101, false, 204 - rin, &[57, 58, 59, 61, 62, 0]),
+            (0xc1, false, 187 - ayame, &[53, 49, 50, 42, 61, 62, 0][..]),
+            (0xc1, true, 171 - ayame, &[52, 49, 50, 51, 42, 61, 62, 0]),
+            (0x341, false, 155 - ayame, &[40, 41, 42, 61, 62, 0]),
+            (0x341, true, 160 - ayame, &[43, 44, 45, 63, 64, 0]),
+            (0x381, false, 179 - ayame, &[43, 44, 45, 63, 64, 0]),
+            (0x381, true, 174 - ayame, &[40, 41, 42, 61, 62, 0]),
+            (0x101, false, 204 - ayame, &[57, 58, 59, 61, 62, 0]),
             (0x101, true, 183, &[54, 55, 56, 63, 64, 0]),
-            (0, false, 158 - 2 * rin, &[49, 50, 42, 61, 62, 0]),
+            (0, false, 158 - 2 * ayame, &[49, 50, 42, 61, 62, 0]),
         ] {
             let mut start = stage.start;
             start.yaw = 0.0;

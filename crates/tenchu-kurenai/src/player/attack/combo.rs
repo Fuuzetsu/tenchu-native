@@ -52,16 +52,16 @@ impl Player {
                 return;
             }
             Cancel::Chain(1)
-        } else if hero == Hero::Rin && matches!(i, 4 | 6) {
+        } else if hero == Hero::Ayame && matches!(i, 4 | 6) {
             return;
-        } else if hero == Hero::Rin && i == 5 {
+        } else if hero == Hero::Ayame && i == 5 {
             if !key || self.model.frame <= end * 0.3 {
                 return;
             }
             Cancel::Action(0x34)
         } else if self.matched_commands & 3 != 0 {
             Cancel::Action(0x35)
-        } else if (i <= 1 || (i == 2 && hero == Hero::Rin))
+        } else if (i <= 1 || (i == 2 && hero == Hero::Ayame))
             && self.input.level > 0
             && self.input.buttons.held & CROSS != 0
         {
@@ -69,16 +69,16 @@ impl Player {
         } else if key {
             match (hero, i) {
                 (_, 0) => Cancel::Chain(1),
-                (Hero::Ayame, 1) if branch => {
+                (Hero::Rin, 1) if branch => {
                     self.attack.hit_step = 0;
                     Cancel::Chain(4)
                 }
-                (Hero::Rin, 1) if branch => Cancel::Chain(5),
+                (Hero::Ayame, 1) if branch => Cancel::Chain(5),
                 (_, 1) => Cancel::Chain(2),
-                (Hero::Ayame, 2) if branch => Cancel::Chain(3),
-                (Hero::Rin, 2) => Cancel::Chain(if branch { 6 } else { 3 }),
-                (Hero::Ayame, 4) if unlocked => Cancel::Action(0x3d),
-                (Hero::Rin, 3) if unlocked && branch => Cancel::Chain(4),
+                (Hero::Rin, 2) if branch => Cancel::Chain(3),
+                (Hero::Ayame, 2) => Cancel::Chain(if branch { 6 } else { 3 }),
+                (Hero::Rin, 4) if unlocked => Cancel::Action(0x3d),
+                (Hero::Ayame, 3) if unlocked && branch => Cancel::Chain(4),
                 _ => return,
             }
         } else {
@@ -188,9 +188,9 @@ impl Player {
         if self.actor.definition == 6 {
             self.bs04_branch(m, timer);
         } else if matches!(self.actor.definition, 0 | 8) {
-            self.combo_branch(Hero::Ayame, control, end);
-        } else if matches!(self.actor.definition, 1 | 11 | 13 | 14) {
             self.combo_branch(Hero::Rin, control, end);
+        } else if matches!(self.actor.definition, 1 | 11 | 13 | 14) {
+            self.combo_branch(Hero::Ayame, control, end);
         } else {
             self.enemy_branch(end);
         }

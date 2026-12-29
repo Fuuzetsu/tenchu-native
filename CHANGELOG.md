@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Corrected Rin and Ayame’s names in Kurenai’s campaign details,
+  practice controls and randomizer. Existing campaign slots and seeded
+  character selections keep their original in-game characters.
+
 - Kurenai shows equipped knuckles on both hands during gameplay.
 
 - Kurenai checks campaign storage before the company logo and offers
@@ -35,7 +39,7 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - Kurenai plays the Game Over particle sequence through the continue
   prompt and clears it when you retry.
 
-- Rin’s camouflage cloth now appears on the wall and falls away when she
+- Ayame’s camouflage cloth now appears on the wall and falls away when she
   releases it.
 
 - Kurenai now runs ambient stage particles and light effects in missions
@@ -123,14 +127,14 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 - Kurenai's gallery now replays unlocked in-engine scenes with their
   original camera, cast and stage. Hold L2 to preview armor once acquired.
-  Rin's alternate outfits now use the correct models in co-op.
+  Ayame's alternate outfits now use the correct models in co-op.
 
 - Kurenai's gallery opens the artwork, movie, rankings, abilities,
   costume and Survival pages. Gallery movies return to the same page.
   Gun smoke, muzzle flashes, clash sparks and firecracker effects are visible in play.
 
 - Kurenai now opens all eight training lessons from the title screen
-  and new-game setup. Hold L1 when entering to train as Rin.
+  and new-game setup. Hold L1 when entering to train as Ayame.
   Completing lessons updates the current campaign's training record.
   Combat now shows blood spray and ground marks when enabled.
 

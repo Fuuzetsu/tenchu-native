@@ -330,7 +330,7 @@ impl World {
                 if m.game.player_pauses == 0 {
                     if let Some(p) = partner
                         .as_deref_mut()
-                        .filter(|p| p.data.definition.hero == Hero::Rin)
+                        .filter(|p| p.data.definition.hero == Hero::Ayame)
                     {
                         p.selected(m, |p, m| {
                             roster.init_semimaru(&p.data, m, &mut |_| true)?;

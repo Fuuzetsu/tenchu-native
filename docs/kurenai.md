@@ -52,7 +52,7 @@ The D-pad can select items while you keep moving with the left stick.
 Press Select (M or Tab) to toggle the mission map. The search skill
 also opens it and shows nearby enemies. Each co-op player has a
 separate map. Press Start during a mission for the in-game pause menu. Hold L1 when
-entering training to use Rin. In the gallery, hold L2 when opening a
+entering training to use Ayame. In the gallery, hold L2 when opening a
 scene to see the hero's armor after obtaining it.
 
 ## Local co-op

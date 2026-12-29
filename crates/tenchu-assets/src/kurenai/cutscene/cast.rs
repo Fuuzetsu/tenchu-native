@@ -8,7 +8,7 @@ pub struct Member {
 }
 
 impl Member {
-    /// Costume choices are in player ID order, Ayame then Rin.
+    /// Costume choices are in player ID order, Rin then Ayame.
     pub fn archive(self, costumes: [u8; 2]) -> u16 {
         match self.model {
             0 | 16 => u16::from(costumes[0] == 1),

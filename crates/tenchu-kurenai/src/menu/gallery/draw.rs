@@ -88,9 +88,9 @@ impl Gallery {
         let selection = self.costumes.selected;
         let locked = |i: usize| save.game.characters[i].costumes[selection[i]] == -1;
         let opacity = |i: usize| if i == self.hero { 128 } else { 64 };
-        let ayame = if locked(0) { 9 } else { 7 + selection[0] };
-        let rin = [10, 13, 11, 15][selection[1]] + usize::from(locked(1));
-        for (i, texture) in [ayame, rin].into_iter().enumerate() {
+        let rin = if locked(0) { 9 } else { 7 + selection[0] };
+        let ayame = [10, 13, 11, 15][selection[1]] + usize::from(locked(1));
+        for (i, texture) in [rin, ayame].into_iter().enumerate() {
             out.push(alpha(part(art.extra(texture), parts[17 + i]), opacity(i)));
         }
         out.extend(parts[..3].iter().map(|&s| part(page, s)));

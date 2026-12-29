@@ -28,7 +28,7 @@ impl Player {
             .secondary_stealth_target
             .ok_or("Missing second Kurenai victim")?;
         let jump = self.actor.action == 0x59;
-        let initial = 6 + 4 * u8::from(jump) + 14 * u8::from(data.definition.hero == Hero::Rin);
+        let initial = 6 + 4 * u8::from(jump) + 14 * u8::from(data.definition.hero == Hero::Ayame);
         let technique = initial
             + match self.move_mode {
                 170 | 178 => 2,
@@ -113,8 +113,8 @@ impl Player {
         m: &mut Mission,
         source: &Player,
     ) -> Result<()> {
-        let rin = self.actor.damage.target_motions == Some(1);
-        let (paired, last) = match (rin, self.move_mode) {
+        let ayame = self.actor.damage.target_motions == Some(1);
+        let (paired, last) = match (ayame, self.move_mode) {
             (_, 167) => (None, Some(185)),
             (false, 169) | (true, 171 | 173 | 181) => (None, Some(182)),
             (false, 171) | (true, 169) => (None, Some(184)),

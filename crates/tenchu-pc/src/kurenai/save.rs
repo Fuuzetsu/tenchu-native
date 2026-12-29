@@ -196,7 +196,7 @@ pub(crate) fn summary(bytes: &[u8]) -> Result<Vec<String>> {
         .filter(|m| m.available == 1)
         .count();
     let mut lines = vec![format!("{cleared} / 18 episodes cleared")];
-    for (hero, name) in ["Ayame", "Rin"].into_iter().enumerate() {
+    for (hero, name) in ["Rin", "Ayame"].into_iter().enumerate() {
         let masters = progress
             .missions
             .iter()

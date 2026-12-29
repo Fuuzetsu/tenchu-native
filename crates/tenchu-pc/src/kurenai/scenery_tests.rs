@@ -380,7 +380,7 @@ fn kurenai_disc_scenery_cockpit() {
     }
     assert_eq!(hud.data.lock_point, [0., -180., 0., 1.]);
     assert_eq!(hud.data.icon(10001), Some([64., 0., 95., 31.]));
-    let resources = Resources::load(&assets, Hero::Rin).unwrap();
+    let resources = Resources::load(&assets, Hero::Ayame).unwrap();
     let mut player = Player::new(&resources, assets.stage(0).unwrap().start).unwrap();
     let mut m = Mission::new(0, 0);
     let roster = Roster::make(assets.enemy_layout(0, 0).unwrap(), &mut m, &mut || 7).unwrap();

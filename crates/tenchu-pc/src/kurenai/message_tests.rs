@@ -76,7 +76,7 @@ fn kurenai_disc_subtitles_follow_the_system_track() {
     m.game.cutscene_status = 1;
     let mut port = Port::default();
     for _ in 0..600 {
-        d.tick_playback(&mut m, Hero::Rin, &port).unwrap();
+        d.tick_playback(&mut m, Hero::Ayame, &port).unwrap();
         if (d.playback.cut, d.playback.frame) == (2, 118) {
             break;
         }
@@ -90,7 +90,7 @@ fn kurenai_disc_subtitles_follow_the_system_track() {
     assert!(quads.iter().all(|q| q.page == 34 && q.blend == Blend::Add));
     assert!(messages::subtitles(&d, false).is_empty());
     port.digital.held = START;
-    d.tick_playback(&mut m, Hero::Rin, &port).unwrap();
+    d.tick_playback(&mut m, Hero::Ayame, &port).unwrap();
     assert!(messages::subtitles(&d, true).is_empty());
 }
 
@@ -112,7 +112,7 @@ fn kurenai_disc_pause_resume_confirmation_and_game_over() {
     let mut audio = Audio::load(&assets).unwrap();
     let mut world = World::load(
         &assets,
-        Hero::Rin,
+        Hero::Ayame,
         0,
         Mission::new(0, 1),
         0,

@@ -113,7 +113,7 @@ impl Director {
                 0x36 if m.mode != GameMode::Preview || !(10..=25).contains(&(arg as u16)) => {
                     let mut music = arg as u8;
                     if m.mode == GameMode::AllMissions && matches!(music, 22 | 23) {
-                        music = if hero == Hero::Ayame { 22 } else { 23 };
+                        music = if hero == Hero::Rin { 22 } else { 23 };
                     }
                     g.requests.push(Request::LoopMusic(music));
                 }

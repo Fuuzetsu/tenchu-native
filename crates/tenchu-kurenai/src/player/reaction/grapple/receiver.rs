@@ -15,14 +15,14 @@ impl Player {
             .damage
             .source
             .ok_or("Missing Kurenai grab source")?;
-        let rin = matches!(self.actor.damage.target_motions, Some(1 | 11 | 13 | 14));
+        let ayame = matches!(self.actor.damage.target_motions, Some(1 | 11 | 13 | 14));
         if self.actor.step == 0 {
             let source = m
                 .combat
                 .partner(id)
                 .ok_or("Missing Kurenai attacker state")?;
             self.actor.think(12);
-            if rin {
+            if ayame {
                 self.actor.action_flags = 0x2000;
             } else {
                 self.camera_action = 0;
@@ -34,11 +34,11 @@ impl Player {
             let d = self.actor.stage_position - source.stage_position;
             self.action_facing = wrap(d.x.atan2(d.z));
             self.set_yaw(self.action_facing);
-            if rin {
+            if ayame {
                 self.actor.action_flags2 = (self.actor.action_flags2 | 0x18) & !0x800000;
             }
             self.target_motion(data, 187, 0)?;
-            if rin {
+            if ayame {
                 self.actor.flags |= 0x40;
                 self.model.hold(true);
                 self.camera_dummy_height = Some(self.actor.stage_position.y);
@@ -55,20 +55,20 @@ impl Player {
         if self.actor.step == 1 && self.escape_grab(data, m, timer)? {
             return Ok(());
         }
-        if rin {
+        if ayame {
             if self.actor.step == 4 {
                 return self.stand_up(data, stage, m, m.game.cutscene_status, timer);
             }
-            self.rin_receiver(data, m, id, timer)
+            self.ayame_receiver(data, m, id, timer)
         } else {
             if self.actor.step == 2 {
                 return self.stand_up(data, stage, m, m.game.cutscene_status, timer);
             }
-            self.ayame_receiver(data, m, id, timer)
+            self.rin_receiver(data, m, id, timer)
         }
     }
 
-    fn ayame_receiver(
+    fn rin_receiver(
         &mut self,
         data: &Resources,
         m: &mut Mission,
@@ -135,7 +135,7 @@ impl Player {
         Ok(())
     }
 
-    fn rin_receiver(
+    fn ayame_receiver(
         &mut self,
         data: &Resources,
         m: &mut Mission,

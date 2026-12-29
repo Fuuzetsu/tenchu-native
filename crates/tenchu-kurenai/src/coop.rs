@@ -149,8 +149,8 @@ impl World {
             return Err("Kurenai co-op needs a fresh mission".into());
         }
         let hero = match self.data.definition.hero {
-            Hero::Rin => Hero::Ayame,
             Hero::Ayame => Hero::Rin,
+            Hero::Rin => Hero::Ayame,
         };
         let mut data = Resources::load(assets, hero)?;
         data.load_enemies(assets, &self.roster.layout)?;

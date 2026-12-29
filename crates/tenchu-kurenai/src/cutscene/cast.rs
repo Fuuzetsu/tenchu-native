@@ -291,6 +291,6 @@ fn all_missions(p: &mut Player, m: &Mission) {
             model: &mut p.model,
             weapon: &mut p.weapons.flags,
         }
-        .set_equipment(expected == Hero::Ayame);
+        .set_equipment(expected == Hero::Rin);
     }
 }

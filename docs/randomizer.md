@@ -35,8 +35,8 @@ and its inventory stay on hold.
   allowed variant once before reshuffling. Choose a difficulty and one of the
   three authored layouts, or let the seed choose each.
 - Choose Ayame or Rin, or draw from the enabled heroes. Use the costume
-  checkboxes to narrow the pool or fix one outfit. Ayame has two choices and
-  Rin has four. Maximum HP can stay original or roll from 1 to 999.
+  checkboxes to narrow the pool or fix one outfit. Rin has two choices and
+  Ayame has four. Maximum HP can stay original or roll from 1 to 999.
 - Ordinary patrols can keep their native profiles, roll independently or
   share one profile. Only guards already present in the selected layout and
   difficulty supply replacements. An empty local pool keeps the original

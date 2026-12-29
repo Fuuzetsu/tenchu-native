@@ -10,7 +10,7 @@ use tenchu_kurenai::{
 fn corpse(weapon: u16) -> World {
     let mut w = World::load(
         &assets(),
-        Hero::Ayame,
+        Hero::Rin,
         0,
         Mission::new(0, 1),
         0,

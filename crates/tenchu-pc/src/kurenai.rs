@@ -54,7 +54,7 @@ fn check_archive(assets: &Assets<impl ReadAt>) -> Result<ArchiveCounts> {
                 .get(motion.resource as usize)
                 .is_some_and(|&n| usize::from(motion.id) - 2 < n)
     };
-    for hero in [Hero::Ayame, Hero::Rin] {
+    for hero in [Hero::Rin, Hero::Ayame] {
         for &motion in assets.player(hero)?.all_motions() {
             if !has_clip(motion) || !has_model(motion.sole) {
                 return Err(format!("Invalid {hero:?} motion {motion:?}"));
@@ -176,7 +176,7 @@ pub fn audit(disc: Disc<impl ReadAt>) -> Result<()> {
             motion.id, motion.resource
         );
     }
-    for hero in [Hero::Ayame, Hero::Rin] {
+    for hero in [Hero::Rin, Hero::Ayame] {
         let data = assets.player(hero)?;
         println!(
             "{hero:?}  model {}, weapon {}, {} motions",
@@ -468,6 +468,14 @@ mod tests {
     fn kurenai_disc_character_selectors() {
         let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
         let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+        // The selector on the disc labels model 0 凛 and model 5 彩女.
+        for (hero, id, model, weapon) in [(Hero::Rin, 0, 0, 1), (Hero::Ayame, 1, 5, 2)] {
+            let definition = assets.player(hero).unwrap();
+            assert_eq!(
+                (definition.id, definition.model, definition.weapon),
+                (id, model, weapon)
+            );
+        }
         for id in 0..SELECTORS {
             let d = assets.character(id).unwrap();
             assert_eq!(d.id, if matches!(id,42..=48|50..=54) { 15 } else { id });
@@ -519,8 +527,8 @@ mod tests {
             ]
         );
         for (hero, end, footstep, root) in [
-            (Hero::Ayame, 30, 9, [0, -2898, -126, 32]),
-            (Hero::Rin, 26, 3, [-59, -2992, -65, 32]),
+            (Hero::Rin, 30, 9, [0, -2898, -126, 32]),
+            (Hero::Ayame, 26, 3, [-59, -2992, -65, 32]),
         ] {
             let definition = assets.player(hero).unwrap();
             let rig = assets.rigs(definition.model).unwrap()[0].take().unwrap();
@@ -548,7 +556,7 @@ mod tests {
                 model.finish_pose(true);
                 assert!(model.bone_position(2).is_finite() && model.bone_position(3).is_finite());
             }
-            let second = if hero == Hero::Ayame { 22 } else { 15 };
+            let second = if hero == Hero::Rin { 22 } else { 15 };
             let first = footstep as u16;
             assert_eq!(
                 feet,
@@ -608,7 +616,7 @@ mod tests {
         let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
         for episode in (0..=17).chain(20..=39) {
             let stage = assets.stage(episode).unwrap();
-            let hero = Hero::for_episode(episode).unwrap_or(Hero::Ayame);
+            let hero = Hero::for_episode(episode).unwrap_or(Hero::Rin);
             let definition = assets.player(hero).unwrap();
             let mut player = Character::player(stage.start, &definition);
             player.move_on_ground(&stage);
@@ -670,15 +678,15 @@ mod tests {
         let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
         let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
         let tables = assets.input_tables().unwrap();
-        for hero in [Hero::Ayame, Hero::Rin] {
+        for hero in [Hero::Rin, Hero::Ayame] {
             let definition = assets.player(hero).unwrap();
             assert!(definition.actions[0x35]);
             let run = definition.motions[1].unwrap();
             assert_eq!(
                 (run.id, run.resource),
                 match hero {
-                    Hero::Ayame => (61, 70),
-                    Hero::Rin => (2, 65),
+                    Hero::Rin => (61, 70),
+                    Hero::Ayame => (2, 65),
                 }
             );
             assert!(definition.motions[2].is_none());

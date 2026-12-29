@@ -21,7 +21,7 @@ fn kurenai_disc_pitfall() {
     let alias = other.pitfall([4650.0, -1300.0, -5150.0]).unwrap();
     assert_eq!((alias.block, alias.limit), (6, -1750.0));
     assert!(alias.rebirth_limit > 0.0);
-    for hero in [Hero::Ayame, Hero::Rin] {
+    for hero in [Hero::Rin, Hero::Ayame] {
         let data = Resources::load(&assets, hero).unwrap();
         let mut player = Player::new(
             &data,

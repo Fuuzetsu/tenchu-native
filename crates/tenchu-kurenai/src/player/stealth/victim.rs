@@ -35,10 +35,10 @@ impl Player {
         m: &mut Mission,
         source: &Player,
     ) -> Result<()> {
-        let rin = self.actor.damage.target_motions == Some(1);
+        let ayame = self.actor.damage.target_motions == Some(1);
         // The paired clips come from the attacker's table. The final fall
         // (where present) is selected from this character's own table.
-        let (motion, paired, fall) = match (rin, self.actor.action) {
+        let (motion, paired, fall) = match (ayame, self.actor.action) {
             (false, 0x4c) => (157, Some(244), Some(182)),
             (true, 0x4c) => (157, Some(244), None),
             (false, 0x4e) => (155, None, Some(183)),

@@ -26,18 +26,18 @@ pub(super) struct Loader {
 fn remap(code: i16, hero: Hero, rack: &Rack, selection: &Selection) -> Option<i16> {
     use Hero::{Ayame, Rin};
     Some(match (hero, code) {
-        (Ayame, 0x2721) => 0x271c,
-        (Ayame, 0x2722) => 0x271f,
-        (Ayame, 0x2723) => 0x2720,
-        (Ayame, 0x274d) => 0x2746,
-        (Ayame, 0x274a | 0x274b | 0x274e | 0x2761) => return None,
-        (Rin, 0x271c) => 0x2721,
-        (Rin, 0x271f) => 0x2722,
-        (Rin, 0x2720) => 0x2723,
-        (Rin, 0x2746) => 0x274d,
-        (Rin, 0x2748 | 0x2749 | 0x2760) => return None,
-        (Rin, 0x274a) => 0x274b,
-        (Ayame, 0x2760) | (Rin, 0x2761)
+        (Rin, 0x2721) => 0x271c,
+        (Rin, 0x2722) => 0x271f,
+        (Rin, 0x2723) => 0x2720,
+        (Rin, 0x274d) => 0x2746,
+        (Rin, 0x274a | 0x274b | 0x274e | 0x2761) => return None,
+        (Ayame, 0x271c) => 0x2721,
+        (Ayame, 0x271f) => 0x2722,
+        (Ayame, 0x2720) => 0x2723,
+        (Ayame, 0x2746) => 0x274d,
+        (Ayame, 0x2748 | 0x2749 | 0x2760) => return None,
+        (Ayame, 0x274a) => 0x274b,
+        (Rin, 0x2760) | (Ayame, 0x2761)
             if rack.acquired(code) || selection.chosen.iter().any(|s| s.item == code) =>
         {
             return None;

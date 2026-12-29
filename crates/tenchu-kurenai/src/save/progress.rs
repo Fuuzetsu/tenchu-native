@@ -136,7 +136,7 @@ impl Progress {
     pub fn select_costume(&mut self, hero: Hero, costume: u8) -> bool {
         let c = &mut self.characters[hero as usize];
         if costume > 3
-            || (hero == Hero::Ayame && costume > 1)
+            || (hero == Hero::Rin && costume > 1)
             || !view(&mut c.costumes[costume as usize])
         {
             return false;
@@ -162,7 +162,7 @@ impl Progress {
         }
     }
 
-    /// The return to lesson selection checks only Ayame's Utusemi stock.
+    /// The return to lesson selection checks only Rin's Utusemi stock.
     pub fn tutorial_reward(&mut self) -> bool {
         if self.tutorial.contains(&0) || self.characters[0].stock[36] != -1 {
             return false;
@@ -216,16 +216,16 @@ impl Progress {
             }
         }
         let total = self.excess_points();
-        let rin = &mut self.characters[1].costumes;
+        let ayame = &mut self.characters[1].costumes;
         if total >= 450 {
-            unlock(&mut rin[2]);
+            unlock(&mut ayame[2]);
         }
         if total >= 500 {
-            unlock(&mut rin[3]);
+            unlock(&mut ayame[3]);
         }
         Extras {
             survival,
-            costumes: cleared || rin[2] != -1 || rin[3] != -1,
+            costumes: cleared || ayame[2] != -1 || ayame[3] != -1,
         }
     }
 
@@ -410,7 +410,7 @@ mod tests {
         assert_eq!(p.max_layout(2), 1);
         assert_eq!(p.last_mission(GameMode::Story), 12);
         assert!(p.extras().costumes);
-        assert!(p.select_costume(Hero::Rin, 1));
+        assert!(p.select_costume(Hero::Ayame, 1));
         assert_eq!(p.costumes(), [0, 1]);
         p.missions[13].rank[0][1][2] = 4;
         p.missions[13].rank[1][0][2] = 4;
@@ -432,7 +432,7 @@ mod tests {
         let mut score = Score::default();
         score.exit(121);
         let record = |p: &mut Progress, s: &Score, next| {
-            p.record(0, Hero::Rin, 0, 1, &s.result(), Some(next))
+            p.record(0, Hero::Ayame, 0, 1, &s.result(), Some(next))
                 .unwrap()
         };
         assert!(record(&mut p, &score, 1));
@@ -449,7 +449,7 @@ mod tests {
         assert!(!record(&mut p, &score, 1));
         assert_eq!(p.missions[0].time[1][0][1], 114);
         assert_eq!(p.missions[0].score[0][0][1], -1024);
-        p.record(17, Hero::Ayame, 0, 1, &score.result(), Some(100))
+        p.record(17, Hero::Rin, 0, 1, &score.result(), Some(100))
             .unwrap();
         assert_eq!(p.movies[30], -1);
         p.staff_roll();
@@ -457,7 +457,7 @@ mod tests {
     }
 
     #[test]
-    fn lessons_gate_both_rewards_on_ayame_and_settings_survive_an_aborted_stage() {
+    fn lessons_gate_both_rewards_on_rin_and_settings_survive_an_aborted_stage() {
         let mut save = Save::default();
         save.game.characters[1].stock[36] = 3;
         for i in 0..8 {
@@ -487,7 +487,7 @@ mod tests {
     #[test]
     fn side_rankings_insert_after_ties_and_keep_independent_rows() {
         let mut p = Progress::default();
-        let hero = Hero::Rin;
+        let hero = Hero::Ayame;
         for (time, rank) in [(701, 0), (701, 1), (770, 2), (650, 0)] {
             assert_eq!(p.record_practice(22, hero, 2, time).unwrap(), Some(rank));
         }

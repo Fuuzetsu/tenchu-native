@@ -78,7 +78,7 @@ fn kurenai_disc_shuriken() {
                 assert!(sight.is_empty() && target.is_none());
                 assert_eq!(launch, 27);
                 assert!(
-                    (p.y - if data.definition.hero == Hero::Rin {
+                    (p.y - if data.definition.hero == Hero::Ayame {
                         -1604.5737
                     } else {
                         -1605.3558
@@ -265,7 +265,7 @@ fn kurenai_disc_spread() {
         }
         assert_eq!(launch, Some(26));
         assert_eq!(ids, [1; 8]);
-        let seventh = if data.definition.hero == Hero::Rin {
+        let seventh = if data.definition.hero == Hero::Ayame {
             46
         } else {
             44
@@ -353,7 +353,7 @@ fn kurenai_disc_darts() {
                 return;
             }
             let (tick, _, v, aim) = first.unwrap();
-            let rin = i32::from(data.definition.hero == Hero::Rin);
+            let ayame = i32::from(data.definition.hero == Hero::Ayame);
             assert_eq!(m.combat.attack_id, 1);
             if code == 0x276b {
                 assert_eq!(tick, 27);
@@ -364,15 +364,15 @@ fn kurenai_disc_darts() {
                 if release == 1 {
                     assert_eq!(poses, [(0, 127), (40, 128), (111, 0)]);
                     assert!(sight.is_empty() && aim.is_none());
-                    assert_eq!(tick, 67 - rin);
+                    assert_eq!(tick, 67 - ayame);
                     assert_eq!(v.y, 0.);
-                    assert_eq!(sparks, [82 - rin]);
+                    assert_eq!(sparks, [82 - ayame]);
                 } else {
                     assert_eq!(poses, [(0, 127), (50, 128), (121, 0)]);
                     assert_eq!(sight, (7..50).collect::<Vec<_>>());
-                    assert_eq!(tick, 77 - rin);
+                    assert_eq!(tick, 77 - ayame);
                     assert_eq!(aim, Some(Vec3::new(2406., -1564., -8131.3335)));
-                    assert_eq!(sparks, [98 - rin]);
+                    assert_eq!(sparks, [98 - ayame]);
                 }
             }
         });
@@ -641,8 +641,8 @@ fn kurenai_disc_guns() {
                 assert_eq!(first, None);
                 return;
             }
-            let rin = data.definition.hero == Hero::Rin;
-            if code == 0x2746 && rin {
+            let ayame = data.definition.hero == Hero::Ayame;
+            if code == 0x2746 && ayame {
                 // Forced inventory only. Stage placement substitutes the fire arrow.
                 assert_eq!(first, None);
                 assert!(effects.is_empty());
@@ -651,12 +651,12 @@ fn kurenai_disc_guns() {
             }
             let (launch, velocity, damage) = first.unwrap();
             if code == 0x2749 {
-                let (tick, impact) = if rin { (90, 91) } else { (56, 62) };
+                let (tick, impact) = if ayame { (90, 91) } else { (56, 62) };
                 assert_eq!(effects, [(tick, 0x78), (impact, 0x79)]);
                 assert_eq!((launch, damage), (tick, 120.));
                 assert!((velocity.length() - 60.).abs() < 0.001);
                 assert!(body.is_empty());
-                if rin {
+                if ayame {
                     assert!(strikes.is_empty());
                 } else {
                     assert_eq!(

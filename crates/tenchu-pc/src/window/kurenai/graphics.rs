@@ -888,7 +888,7 @@ mod tests {
         let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
         let save = Save::default();
         let mut world = save
-            .loadout(Hero::Ayame)
+            .loadout(Hero::Rin)
             .load_world(&assets, 0, Mission::new(0, 1), &save)
             .unwrap();
         world.story = None;
@@ -949,7 +949,7 @@ mod tests {
         let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
         let save = Save::default();
         let mut world = save
-            .loadout(Hero::Rin)
+            .loadout(Hero::Ayame)
             .load_world(&assets, 0, Mission::new(3, 1), &save)
             .unwrap();
         for _ in 0..120 {
@@ -1041,7 +1041,7 @@ mod tests {
         assert_ne!(frame, draw(&world));
 
         let mut coop = save
-            .loadout(Hero::Rin)
+            .loadout(Hero::Ayame)
             .load_world(&assets, 0, Mission::new(3, 1), &save)
             .unwrap();
         coop.enable_coop(&assets, 0).unwrap();

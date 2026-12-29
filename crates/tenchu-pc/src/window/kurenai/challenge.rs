@@ -120,7 +120,7 @@ impl Run {
         let request = Request {
             mode: GameMode::AllMissions,
             episode: plan.mission as u8,
-            hero: [Hero::Ayame, Hero::Rin][plan.character as usize],
+            hero: [Hero::Rin, Hero::Ayame][plan.character as usize],
             layout: (plan.layout - 1) as u8,
             difficulty: i16::from(plan.difficulty),
         };

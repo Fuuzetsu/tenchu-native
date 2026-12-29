@@ -11,10 +11,10 @@ impl Player {
             .combat
             .partner(id)
             .ok_or("Missing Kurenai grab victim state")?;
-        let rin = matches!(self.actor.definition, 1 | 11 | 13 | 14);
+        let ayame = matches!(self.actor.definition, 1 | 11 | 13 | 14);
         if self.actor.step == 0 {
             self.actor.think(11);
-            if rin {
+            if ayame {
                 self.actor.action_flags = 0x2004;
                 self.actor.action_flags2 |= 0x18;
                 self.actor.disguise_time = 0;
@@ -22,7 +22,7 @@ impl Player {
                 self.actor.action_flags2 &= !0x200800100;
             }
             if other.step == 0 {
-                if !rin {
+                if !ayame {
                     self.grab_released(data, m, id, 0x43)?;
                 }
                 return Ok(());
@@ -31,7 +31,7 @@ impl Player {
         }
         if self.actor.step == 1 {
             let pose = m.combat.poses.get(&id).ok_or("Missing Kurenai grab pose")?;
-            if rin {
+            if ayame {
                 self.actor.position = pose.translation;
                 self.model.set_position(self.actor.position);
             } else {
@@ -41,22 +41,22 @@ impl Player {
             }
             self.actor.rotation.y = wrap(pose.rotation.y);
             self.model.set_direction(self.actor.rotation);
-            if !rin {
+            if !ayame {
                 self.actor.position = pose.translation;
                 self.model.set_position(self.actor.position);
             }
             self.change_motion(data, 186, 0)?;
-            if rin {
+            if ayame {
                 self.actor.action_flags2 &= !0x800000;
             }
             self.actor.begin_pair(m, id);
-            if rin {
+            if ayame {
                 self.model.hold(true);
             } else {
                 self.actor.paired_combo = false;
             }
             self.actor.step = 2;
-            if !rin {
+            if !ayame {
                 self.grab_released(data, m, id, 0x43)?;
             }
             return Ok(());
@@ -65,14 +65,14 @@ impl Player {
             self.actor.change_action(0x49);
             return Ok(());
         }
-        if rin {
-            self.rin_grab(data, m, id)
-        } else {
+        if ayame {
             self.ayame_grab(data, m, id)
+        } else {
+            self.rin_grab(data, m, id)
         }
     }
 
-    fn ayame_grab(&mut self, data: &Resources, m: &mut Mission, id: usize) -> Result<()> {
+    fn rin_grab(&mut self, data: &Resources, m: &mut Mission, id: usize) -> Result<()> {
         match self.actor.step {
             2 => {
                 self.tech_camera_target(m, Some(id), 28);
@@ -131,7 +131,7 @@ impl Player {
         Ok(())
     }
 
-    fn rin_grab(&mut self, data: &Resources, m: &mut Mission, id: usize) -> Result<()> {
+    fn ayame_grab(&mut self, data: &Resources, m: &mut Mission, id: usize) -> Result<()> {
         if self.actor.step == 2 {
             self.tech_camera_target(m, Some(id), 32);
             self.actor.step = 3;

@@ -38,8 +38,8 @@ impl<S: ReadAt> Assets<S> {
         let archive = self.disc.file(&entry);
         for (index, actor) in [Some(hero), partner].into_iter().flatten().enumerate() {
             let (ranbu, player) = match actor {
-                Hero::Ayame => (0x2b6930, 0x2b5f70),
-                Hero::Rin => (0x2b6b70, 0x2b5fb0),
+                Hero::Rin => (0x2b6930, 0x2b5f70),
+                Hero::Ayame => (0x2b6b70, 0x2b5fb0),
             };
             let mut load = |row: &[u8], slot| -> Result<()> {
                 let offset = u32_le(row, 0)?;
@@ -66,7 +66,7 @@ impl<S: ReadAt> Assets<S> {
                 let slot = match u32_le(row, 12)? {
                     6 => (ui::TECHNIQUE[index] - ui::RELOADED) as i32,
                     7 if index != 0 => continue,
-                    8 if index != 0 && hero == Hero::Ayame => continue,
+                    8 if index != 0 && hero == Hero::Rin => continue,
                     id => id as i32,
                 };
                 load(row, slot)?;

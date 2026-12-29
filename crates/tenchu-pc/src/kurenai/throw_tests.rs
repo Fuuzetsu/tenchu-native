@@ -50,13 +50,13 @@ fn kurenai_disc_bombs() {
                     hits.push(tick);
                 }
             }
-            let rin = i32::from(data.definition.hero == Hero::Rin);
+            let ayame = i32::from(data.definition.hero == Hero::Ayame);
             match code {
                 0x2715 => {
                     assert_eq!(released, Some((32, 1.5)));
                     assert_eq!(
                         bounces,
-                        if rin == 1 {
+                        if ayame == 1 {
                             [56, 73, 84, 91, 96]
                         } else {
                             [56, 75, 86, 93, 98]
@@ -78,11 +78,11 @@ fn kurenai_disc_bombs() {
                     }
                 }
                 0x2720 => {
-                    assert_eq!(released, Some((35 + rin, 24.5)));
-                    assert_eq!(bounces, [37 + rin, 46 + rin]);
-                    assert_eq!(effects, [(58 + rin, 0x81)]);
-                    assert_eq!(hits, (59 + rin..=74 + rin).collect::<Vec<_>>());
-                    assert_eq!(end, 76 + rin);
+                    assert_eq!(released, Some((35 + ayame, 24.5)));
+                    assert_eq!(bounces, [37 + ayame, 46 + ayame]);
+                    assert_eq!(effects, [(58 + ayame, 0x81)]);
+                    assert_eq!(hits, (59 + ayame..=74 + ayame).collect::<Vec<_>>());
+                    assert_eq!(end, 76 + ayame);
                 }
                 _ => {
                     assert_eq!(released, Some((32, 24.5)));
@@ -187,17 +187,17 @@ fn kurenai_disc_lures() {
                     seen.push(tick);
                 }
             }
-            let rin = i32::from(data.definition.hero == Hero::Rin);
+            let ayame = i32::from(data.definition.hero == Hero::Ayame);
             if code == 0x2719 {
                 assert_eq!(
                     bounces,
-                    if rin == 1 {
+                    if ayame == 1 {
                         [56, 73, 83, 88, 91]
                     } else {
                         [56, 73, 82, 89, 92]
                     }
                 );
-                assert_eq!(seen, (38 - rin..160).collect::<Vec<_>>());
+                assert_eq!(seen, (38 - ayame..160).collect::<Vec<_>>());
                 let pos = m.items.items[0].body.position;
                 assert_eq!(
                     m.items
@@ -230,7 +230,7 @@ fn kurenai_disc_lures() {
                         .any(|ev| matches!(ev, HitEvent::Summon { actor: 87, .. }))
                 );
             } else {
-                assert_eq!(bounces, [83 - rin, 92 - rin]);
+                assert_eq!(bounces, [83 - ayame, 92 - ayame]);
                 assert_eq!(m.semimaru_frames, 0);
                 assert_ne!(m.items.items[0].body.flags & 4, 0);
             }
@@ -298,13 +298,13 @@ fn kurenai_disc_incense_firecrackers() {
                     hit_ticks.push((tick, o.strike.id));
                 }
             }
-            let rin = i32::from(data.definition.hero == Hero::Rin);
+            let ayame = i32::from(data.definition.hero == Hero::Ayame);
             if code == 0x2721 {
-                assert_eq!(effects, [(34, 0x82), (75 + rin, 0x83)]);
-                assert_eq!(end, 257 + rin);
-                assert_eq!(sounds, (34..=255 + rin).collect::<Vec<_>>());
+                assert_eq!(effects, [(34, 0x82), (75 + ayame, 0x83)]);
+                assert_eq!(end, 257 + ayame);
+                assert_eq!(sounds, (34..=255 + ayame).collect::<Vec<_>>());
                 // Expiry returns before the phase can clear the last active hit.
-                if rin == 0 {
+                if ayame == 0 {
                     assert_eq!(hit_ticks.pop(), Some((255, 46)));
                 }
                 assert_eq!(
@@ -313,10 +313,10 @@ fn kurenai_disc_incense_firecrackers() {
                 );
                 assert!(scents.is_empty());
             } else {
-                assert_eq!(effects, [(93 + rin, 0x84)]);
-                assert_eq!(scents, (93 + rin..573 + rin).collect::<Vec<_>>());
+                assert_eq!(effects, [(93 + ayame, 0x84)]);
+                assert_eq!(scents, (93 + ayame..573 + ayame).collect::<Vec<_>>());
                 assert!(sounds.is_empty() && hit_ticks.is_empty());
-                assert_eq!(end, 657 + rin);
+                assert_eq!(end, 657 + ayame);
             }
             assert_eq!(player.actor.inventory.count(code), 0);
         });
@@ -407,7 +407,7 @@ fn kurenai_disc_hive() {
                 break;
             }
         }
-        let ready = if data.definition.hero == Hero::Rin {
+        let ready = if data.definition.hero == Hero::Ayame {
             93
         } else {
             95

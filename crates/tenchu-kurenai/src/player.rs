@@ -165,7 +165,7 @@ impl Resources {
     }
 
     pub fn load_enemies(&mut self, assets: &Assets<impl ReadAt>, layout: &Layout) -> Result<()> {
-        let companion = (self.definition.hero == Hero::Rin).then_some(49);
+        let companion = (self.definition.hero == Hero::Ayame).then_some(49);
         for selector in layout
             .placements
             .iter()
@@ -321,8 +321,8 @@ impl Player {
         model.set_position(actor.position);
         model.select(data.clip(0)?, actor.position, actor.rotation, 0);
         let mut weapons = Weapons::new(def.weapon)?;
-        weapons.event(Event::Weapon(def.hero == Hero::Rin), &actor, &mut model);
-        weapons.restore = u16::from(def.hero == Hero::Ayame);
+        weapons.event(Event::Weapon(def.hero == Hero::Ayame), &actor, &mut model);
+        weapons.restore = u16::from(def.hero == Hero::Rin);
         weapons.attach(&actor);
         Ok(Self::from_parts(
             actor,
@@ -745,7 +745,7 @@ impl Player {
             0x38 => self.conceal(data, mission)?,
             0x39 => self.hide_run(data, stage, mission, timer)?,
             0x3b => self.search_or_whistle(data)?,
-            0x3d if data.definition.hero == Hero::Ayame => self.aerial_attack(data)?,
+            0x3d if data.definition.hero == Hero::Rin => self.aerial_attack(data)?,
             0x3d => self.arcana(data, combat)?,
             _ if self.stealth_cancel.is_some() => self.cancel_stealth(data, stage, mission)?,
             0x4b | 0x4d | 0x4f | 0x51 | 0x53 | 0x55 => self.single_stealth(data, mission)?,

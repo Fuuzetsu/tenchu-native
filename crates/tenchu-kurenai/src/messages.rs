@@ -137,7 +137,7 @@ fn game_messages(world: &World, data: &Messages, out: &mut Vec<Quad>) {
             }
         }
         Screen::GameOver => {
-            let hero = usize::from(world.data.definition.hero == Hero::Rin);
+            let hero = usize::from(world.data.definition.hero == Hero::Ayame);
             draw(100, data.game_over[2], g.prompt_alpha);
             draw(100, data.game_over[3], g.message_alpha);
             draw(100, data.game_over[4 + hero], g.message_alpha);

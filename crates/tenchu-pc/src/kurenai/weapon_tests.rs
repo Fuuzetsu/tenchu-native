@@ -6,7 +6,7 @@ use tenchu_kurenai::input::TRIANGLE;
 fn kurenai_disc_weapon_change() {
     for code in [0x2766, 0x2767, 0x2761] {
         fixture(|stage, data, mut player, control| {
-            if code == 0x2761 && data.definition.hero == Hero::Ayame {
+            if code == 0x2761 && data.definition.hero == Hero::Rin {
                 return;
             }
             let mut m = Mission::new(0, 1);

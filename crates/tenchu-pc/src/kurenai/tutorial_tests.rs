@@ -44,7 +44,7 @@ fn kurenai_disc_tutorial_areas_and_progress() {
     let mut progress = Progress::default();
     let mut world = World::load(
         &assets,
-        Hero::Ayame,
+        Hero::Rin,
         0,
         mission,
         0,
@@ -265,7 +265,7 @@ fn kurenai_disc_tutorial_areas_and_progress() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
-fn kurenai_disc_tutorial_rin_repeat_and_cancel() {
+fn kurenai_disc_tutorial_ayame_repeat_and_cancel() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let mut mission = Mission::new(32, 1);
@@ -274,7 +274,7 @@ fn kurenai_disc_tutorial_rin_repeat_and_cancel() {
     progress.complete_lesson(0);
     let mut world = World::load(
         &assets,
-        Hero::Rin,
+        Hero::Ayame,
         0,
         mission,
         0,

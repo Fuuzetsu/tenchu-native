@@ -122,8 +122,8 @@ impl Character {
     pub fn player(start: Start, definition: &PlayerDefinition) -> Self {
         let mut inventory = crate::items::Inventory::default();
         inventory.equipped = match definition.hero {
-            tenchu_assets::kurenai::player::Hero::Ayame => 0x2762,
-            tenchu_assets::kurenai::player::Hero::Rin => 0x2763,
+            tenchu_assets::kurenai::player::Hero::Rin => 0x2762,
+            tenchu_assets::kurenai::player::Hero::Ayame => 0x2763,
         };
         Self {
             inventory,

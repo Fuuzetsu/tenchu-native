@@ -32,13 +32,13 @@ fn kurenai_disc_caltrops() {
                 }
             }
         }
-        let rin = i32::from(data.definition.hero == Hero::Rin);
-        assert_eq!(first, Some(27 + 2 * rin));
-        assert_eq!(settled, Some(64 + 4 * rin));
-        let radius = if rin == 0 { 50.382248 } else { 58.329468 };
+        let ayame = i32::from(data.definition.hero == Hero::Ayame);
+        assert_eq!(first, Some(27 + 2 * ayame));
+        assert_eq!(settled, Some(64 + 4 * ayame));
+        let radius = if ayame == 0 { 50.382248 } else { 58.329468 };
         assert_eq!(
             pulses,
-            (66 + 4 * rin..139)
+            (66 + 4 * ayame..139)
                 .step_by(4)
                 .map(|t| (t, radius))
                 .collect::<Vec<_>>()

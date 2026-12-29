@@ -3,17 +3,18 @@ use super::{Assets, character::Definition};
 use crate::{ReadAt, Result, darkness::float, u16_le, u32_le};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[repr(u8)]
 pub enum Hero {
-    Ayame,
-    Rin,
+    Rin = 0,
+    Ayame = 1,
 }
 
 impl Hero {
     pub fn for_episode(episode: u8) -> Option<Self> {
         match episode {
-            0 | 3 | 4 | 6 | 9 | 10 | 12 | 15 | 21 | 22 | 23 | 26 | 28 => Some(Self::Rin),
+            0 | 3 | 4 | 6 | 9 | 10 | 12 | 15 | 21 | 22 | 23 | 26 | 28 => Some(Self::Ayame),
             1 | 2 | 5 | 7 | 8 | 11 | 13 | 14 | 16 | 17 | 24 | 25 | 27 | 29 | 30 | 99 => {
-                Some(Self::Ayame)
+                Some(Self::Rin)
             }
             _ => None,
         }
@@ -97,8 +98,8 @@ impl<S: ReadAt> Assets<S> {
 
     pub(super) fn hero_combo(&self, hero: Hero) -> Result<Vec<ComboMotion>> {
         match hero {
-            Hero::Ayame => self.combo(0x351020, 6),
-            Hero::Rin => self.combo(0x350fd0, 8),
+            Hero::Rin => self.combo(0x351020, 6),
+            Hero::Ayame => self.combo(0x350fd0, 8),
         }
     }
 
@@ -110,8 +111,8 @@ impl<S: ReadAt> Assets<S> {
             lance: self.combo(0x351050, 2)?,
             lance_motions: self.motion_table(
                 match hero {
-                    Hero::Ayame => 0x34f490,
-                    Hero::Rin => 0x346990,
+                    Hero::Rin => 0x34f490,
+                    Hero::Ayame => 0x346990,
                 },
                 263,
             )?,

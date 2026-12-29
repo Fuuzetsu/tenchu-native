@@ -45,7 +45,7 @@ fn kurenai_disc_stealth_search() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    for hero in [Hero::Ayame, Hero::Rin] {
+    for hero in [Hero::Rin, Hero::Ayame] {
         let (data, mut p, mut m, _) =
             fixture(&assets, &stage, hero, &[-Vec3::Z * 175., Vec3::X * 100.]);
         for (yaw, technique) in [(0., 4), (PI, 1), (-FRAC_PI_2, 2), (FRAC_PI_2, 3)] {
@@ -125,7 +125,7 @@ fn kurenai_disc_stealth_landing_memory() {
     let (data, mut p, mut m, _) = fixture(
         &assets,
         &stage,
-        Hero::Ayame,
+        Hero::Rin,
         &[Vec3::Z * (-165.), Vec3::new(120., -40., -5.)],
     );
     p.actor.action_flags |= 4;
@@ -180,7 +180,7 @@ fn kurenai_disc_stealth_entry() {
         (2, 6, true, (0, 0, 0x57), 1),
     ] {
         let (data, mut p, mut m, mut roster) =
-            fixture(&assets, &stage, Hero::Rin, &offsets[..count]);
+            fixture(&assets, &stage, Hero::Ayame, &offsets[..count]);
         m.stealth.timer = frames;
         if prior {
             let c = &mut roster.get_mut(0).unwrap().unit.actor;
@@ -249,7 +249,7 @@ fn kurenai_disc_stealth_single() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    for hero in [Hero::Ayame, Hero::Rin] {
+    for hero in [Hero::Rin, Hero::Ayame] {
         for (i, (yaw, height)) in [
             (PI, 0.),
             (0., 0.),
@@ -359,7 +359,7 @@ fn kurenai_disc_stealth_single() {
                     assert_eq!(p.model.lod, 0);
                     assert_eq!(camera.scripted(), m.tech_camera_enabled);
                     if m.tech_camera_enabled {
-                        assert!(m.hit_events.iter().any(|e|matches!(*e,HitEvent::TechCamera{target:Some(0x100),mode,..} if mode==technique+14*u8::from(hero==Hero::Rin))));
+                        assert!(m.hit_events.iter().any(|e|matches!(*e,HitEvent::TechCamera{target:Some(0x100),mode,..} if mode==technique+14*u8::from(hero==Hero::Ayame))));
                     }
                 }
                 if m.hit_events.contains(&HitEvent::SimpleEffect(51)) {
@@ -373,10 +373,10 @@ fn kurenai_disc_stealth_single() {
                     assert!(m.game.timer_stopped);
                 }
                 effect |= match hero {
-                    Hero::Ayame => m
+                    Hero::Rin => m
                         .hit_events
                         .contains(&HitEvent::Xray([2, 1, 5, 3, 6, 7, 1, 1][i])),
-                    Hero::Rin => p
+                    Hero::Ayame => p
                         .events
                         .contains(&tenchu_assets::kurenai::sequence::Event::Neate(30)),
                 };
@@ -405,8 +405,8 @@ fn kurenai_disc_stealth_single() {
             assert_eq!(m.evaluation.stealth_kills, 1);
             assert_eq!(p.actor.offset_partner, None);
             let frames = match hero {
-                Hero::Ayame => [93, 65, 179, 116, 87, 89, 0, 65],
-                Hero::Rin => [71, 156, 62, 67, 134, 64, 0, 156],
+                Hero::Rin => [93, 65, 179, 116, 87, 89, 0, 65],
+                Hero::Ayame => [71, 156, 62, 67, 134, 64, 0, 156],
             };
             assert_eq!(active_frame.unwrap_or(0), frames[i]);
             assert_eq!(effect, i < 6);
@@ -414,7 +414,7 @@ fn kurenai_disc_stealth_single() {
                 assert_eq!((p.actor.drop_step, m.score.extra_stealth), (6, 0));
             }
             if i == 0 {
-                if hero == Hero::Ayame {
+                if hero == Hero::Rin {
                     assert_eq!(victim_motions, [157, 244, 182]);
                 } else {
                     assert_eq!(victim_motions, [157, 244]);
@@ -434,7 +434,7 @@ fn kurenai_disc_stealth_double() {
     // BOH group 234 blocks the rear victim at the default spawn.
     stage.start.position[0] += 300.;
     stage.start.position[2] -= 200.;
-    for hero in [Hero::Ayame, Hero::Rin] {
+    for hero in [Hero::Rin, Hero::Ayame] {
         for (variant, side) in [Vec3::Z, Vec3::X, -Vec3::X, Vec3::X]
             .into_iter()
             .enumerate()
@@ -550,8 +550,9 @@ fn kurenai_disc_stealth_double() {
                     assert_eq!(m.score.extra_stealth, 0);
                 } else {
                     assert!(follow);
-                    let base =
-                        12 * u8::from(hero == Hero::Rin) + 6 * u8::from(!jump) + variant as u8 * 2;
+                    let base = 12 * u8::from(hero == Hero::Ayame)
+                        + 6 * u8::from(!jump)
+                        + variant as u8 * 2;
                     assert_eq!(effects, [(15, base), (15, base + 1)]);
                     assert_eq!(m.score.extra_stealth, 10);
                 }
@@ -577,7 +578,7 @@ fn kurenai_disc_stealth_controls() {
         (0x19, true, true, 0x32),
     ] {
         let (data, mut p, mut m, mut roster) =
-            fixture(&assets, &stage, Hero::Rin, &[-Vec3::Z * 140.]);
+            fixture(&assets, &stage, Hero::Ayame, &[-Vec3::Z * 140.]);
         p.actor.change_action(action);
         m.stealth.enabled = enabled;
         if alert {
@@ -651,7 +652,7 @@ fn kurenai_disc_carry() {
     let mut stage = assets.stage(0).unwrap();
     stage.start.position[0] += 300.;
     stage.start.position[2] -= 200.;
-    for hero in [Hero::Ayame, Hero::Rin] {
+    for hero in [Hero::Rin, Hero::Ayame] {
         let (data, mut p, mut m, mut roster) =
             fixture(&assets, &stage, hero, &[Vec3::X * 300., -Vec3::Z * 100.]);
         let body = &mut roster.get_mut(0).unwrap().unit.actor;
@@ -677,7 +678,7 @@ fn kurenai_disc_carry() {
         p.actor.change_action(8);
         roster.get_mut(1).unwrap().state.corpse_memory = 3;
         let mut port = Port::default();
-        let walk_end = if hero == Hero::Rin { 105 } else { 94 };
+        let walk_end = if hero == Hero::Ayame { 105 } else { 94 };
         for tick in 0..250 {
             p.actor.can_carry = tick > 0;
             let buttons = if tick >= 120 { R1 } else { R1 | CIRCLE };
@@ -717,10 +718,10 @@ fn kurenai_disc_carry() {
                     assert_eq!(c.position, p.actor.position);
                 }
                 // The longer walk goes over the roof edge before Circle is released.
-                104 if hero == Hero::Rin => {
+                104 if hero == Hero::Ayame => {
                     assert_eq!((p.actor.action, c.motion, c.step), (0x19, 0xd6, 5))
                 }
-                120 if hero == Hero::Ayame => {
+                120 if hero == Hero::Rin => {
                     assert_eq!((p.actor.motion, c.motion, c.step), (0xd5, 0xd6, 5))
                 }
                 _ => (),
@@ -743,8 +744,8 @@ fn kurenai_disc_stealth_atlases() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     for (episode, hero, partner, offset) in [
-        (0, Hero::Ayame, Hero::Rin, 0),
-        (17, Hero::Rin, Hero::Ayame, 18),
+        (0, Hero::Rin, Hero::Ayame, 0),
+        (17, Hero::Ayame, Hero::Rin, 18),
     ] {
         let textures = assets
             .scene_textures_for(episode, hero, Some(partner))
@@ -793,7 +794,7 @@ fn kurenai_disc_stealth_impact_pauses_actors_and_round_trips() -> tenchu_assets:
     mission.mode = GameMode::Direct;
     let mut world = World::load(
         &assets,
-        Hero::Rin,
+        Hero::Ayame,
         0,
         mission,
         0,

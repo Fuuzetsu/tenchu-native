@@ -118,7 +118,7 @@ impl<S: ReadAt> Assets<S> {
                     return Err("Invalid Kurenai Monzen motion count".into());
                 }
                 let second = bank.clips.pop().unwrap();
-                let first = bank.clips.swap_remove(usize::from(hero == Hero::Ayame));
+                let first = bank.clips.swap_remove(usize::from(hero == Hero::Rin));
                 let lighting = self.result_lighting(false)?;
                 art.cast
                     .push(self.cast(5 * hero as u16, Some(first), lighting)?);
@@ -128,7 +128,7 @@ impl<S: ReadAt> Assets<S> {
                 // The game keeps scene 2 (the ordinary hero motion bank)
                 // resident through these results even on a costume change.
                 let slot = 5 * hero as u16;
-                let id = if hero == Hero::Rin { 45 } else { 15 };
+                let id = if hero == Hero::Ayame { 45 } else { 15 };
                 let mut bank = self
                     .motions(slot)?
                     .ok_or("Missing Kurenai Kaiden motions")?;

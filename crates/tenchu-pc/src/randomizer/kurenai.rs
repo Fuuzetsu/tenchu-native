@@ -16,12 +16,12 @@ pub(super) const ITEMS: [&str; 62] = {
     names[8] = "Colored rice";
     names[9] = "Poison rice";
     names[10] = "Bell";
-    names[12] = "Beehive (Ayame)";
-    names[15] = "Claymore (Ayame)";
-    names[16] = "Flash bomb (Ayame)";
-    names[17] = "Spinning firecracker (Rin)";
-    names[18] = "Mine (Rin)";
-    names[19] = "Smoke bomb (Rin)";
+    names[12] = "Beehive (Rin)";
+    names[15] = "Claymore (Rin)";
+    names[16] = "Flash bomb (Rin)";
+    names[17] = "Spinning firecracker (Ayame)";
+    names[18] = "Mine (Ayame)";
+    names[19] = "Smoke bomb (Ayame)";
     names[20] = "Antidote";
     names[31] = "Sticky bomb";
     names[32] = "Disguise scroll";
@@ -33,19 +33,19 @@ pub(super) const ITEMS: [&str; 62] = {
     names[50] = "Spread shuriken";
     names[52] = "Last stand potion";
     names[53] = "Fireworks";
-    names[54] = "Cannon (Ayame)";
-    names[56] = "Rope snare (Ayame)";
-    names[57] = "Bamboo gun (Ayame)";
-    names[59] = "Bone (Rin)";
-    names[61] = "Fire arrow (Rin)";
+    names[54] = "Cannon (Rin)";
+    names[56] = "Rope snare (Rin)";
+    names[57] = "Bamboo gun (Rin)";
+    names[59] = "Bone (Ayame)";
+    names[61] = "Fire arrow (Ayame)";
     names
 };
 
 pub(crate) fn allows(hero: i16, item: usize) -> bool {
     use tenchu_assets::kurenai::player::Hero;
     let hero = match hero {
-        0 => Hero::Ayame,
-        1 => Hero::Rin,
+        0 => Hero::Rin,
+        1 => Hero::Ayame,
         _ => return false,
     };
     u8::try_from(item).is_ok_and(|id| tenchu_kurenai::practice::allows(hero, id))
@@ -58,8 +58,8 @@ pub(crate) fn costume(id: u8) -> String {
 pub(crate) const OUTFITS: [&str; 4] = [
     "Original",
     "Costume 2",
-    "Costume 3 (Rin)",
-    "Costume 4 (Rin)",
+    "Costume 3 (Ayame)",
+    "Costume 4 (Ayame)",
 ];
 
 impl Rules {
@@ -165,12 +165,12 @@ mod tests {
                 (1, 2)
             );
             assert_eq!((plan.inventory[16], plan.inventory[19]), (0, 7));
-            let mut ayame = run.clone();
-            ayame.document.rules.player = Player::Chosen;
-            ayame.document.rules.character = 0;
-            assert!(ayame.plan(&catalog).is_err());
-            ayame.document.rules.player_pool.blocked.remove(&costume(1));
-            let other = ayame.plan(&catalog)?;
+            let mut rin = run.clone();
+            rin.document.rules.player = Player::Chosen;
+            rin.document.rules.character = 0;
+            assert!(rin.plan(&catalog).is_err());
+            rin.document.rules.player_pool.blocked.remove(&costume(1));
+            let other = rin.plan(&catalog)?;
             assert_eq!((other.inventory[16], other.inventory[19]), (7, 0));
             assert_eq!(
                 (other.mission, other.layout, other.seed),

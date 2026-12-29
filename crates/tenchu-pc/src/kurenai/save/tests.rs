@@ -60,7 +60,7 @@ fn bound_slots_round_trip_and_protect_unreadable_campaigns() {
     let bytes = fs::read(&path).unwrap();
     assert_eq!(bytes.len(), CARD_SIZE);
     let mut catalog = Catalog::load(path.clone()).unwrap();
-    let copy = catalog.create("Rin", Some(0)).unwrap();
+    let copy = catalog.create("Ayame", Some(0)).unwrap();
     catalog.select(copy).unwrap();
     let second = Storage::at(Catalog::active_path(path.clone()).unwrap());
     assert_eq!(second.load().unwrap().unwrap(), save);
@@ -111,10 +111,10 @@ fn kurenai_disc_progress_and_extras() {
     assert!(p.check_gallery(&t));
     assert_eq!(&p.gallery[5..9], &[-1, 0, 0, -1]);
     assert!(p.gallery[11..19].iter().all(|&v| v == 0));
-    assert!(!p.select_costume(Hero::Rin, 2));
+    assert!(!p.select_costume(Hero::Ayame, 2));
     p.characters[1].points = 551;
     p.check_gallery(&t);
-    assert!(p.select_costume(Hero::Rin, 2));
+    assert!(p.select_costume(Hero::Ayame, 2));
     assert_eq!(p.costumes(), [0, 3]);
     assert!(p.view_gallery(6));
     p.narration(7);
@@ -155,7 +155,7 @@ fn kurenai_disc_loadout_world() {
     save.game.characters[1].unlocks = 1 << 11;
     save.game.characters[1].stock[35] = 2;
     save.game.cutscenes[9] = 1;
-    let mut chosen = save.loadout(Hero::Rin);
+    let mut chosen = save.loadout(Hero::Ayame);
     assert_eq!(chosen.take(items, 10034), Err(CarryError::Unavailable));
     chosen.take(items, 10035).unwrap();
     assert_eq!(chosen.take(items, 10035), Err(CarryError::ItemLimit));
@@ -177,7 +177,7 @@ fn kurenai_disc_loadout_world() {
     assert_ne!(world.player.actor.status & 1, 0);
     assert!(!world.mission.score.no_items);
     assert_eq!(world.mission.cutscene_unlock[9], 1);
-    assert_eq!(save.loadout(Hero::Rin).rack.get(10008), Some(6));
+    assert_eq!(save.loadout(Hero::Ayame).rack.get(10008), Some(6));
 }
 
 #[test]
@@ -194,7 +194,7 @@ fn kurenai_disc_item_choice_uses_buffered_diagonals_and_a_copy_of_stock() {
     let mut calls = 0;
     let mut port = Port::default();
     let save = Save::default();
-    let mut screen = ItemSelect::new(save.loadout(Hero::Ayame));
+    let mut screen = ItemSelect::new(save.loadout(Hero::Rin));
     let mut flags = 0;
     let mut tick = |ui: &mut ItemSelect, buttons, flags: &mut u32| {
         port.update(Pad {
@@ -278,7 +278,7 @@ fn kurenai_disc_kaiden_rewards_use_the_presentation_stream_and_commit_in_order()
     );
     assert_eq!(t.results.monzen_camera.len(), 360);
     let mut save = Save::default();
-    let mut loadout = save.loadout(Hero::Rin);
+    let mut loadout = save.loadout(Hero::Ayame);
     loadout.take(&t.item_menu, 10008).unwrap();
     let mut world = loadout
         .load_world(&assets, 0, Mission::new(0, 1), &save)
@@ -320,7 +320,7 @@ fn kurenai_disc_kaiden_rewards_use_the_presentation_stream_and_commit_in_order()
         }
         if i == 48 {
             // 64 letters, 15 alpha peaks, four scrolls per tick and
-            // Rin's attachment from its second visible tick.
+            // Ayame's attachment from its second visible tick.
             assert_eq!(calls, 64 * 9 + 15 + 44 * 4 + 41);
         }
     }
@@ -406,7 +406,7 @@ fn kurenai_disc_result_panels_and_replay_records() {
         save.game.characters[1].stock[31] = 0;
         save.game.characters[1].unlocks = 0x1fff;
         save.game.characters[1].points = 99998;
-        let loadout = save.loadout(Hero::Rin);
+        let loadout = save.loadout(Hero::Ayame);
         let mut world = loadout
             .load_world(&assets, 0, Mission::new(0, 2), &save)
             .unwrap();
@@ -534,7 +534,7 @@ fn kurenai_disc_frontend_textures_and_title() {
         let art = assets.menu_art(screen).unwrap();
         assert!(!art.pages.is_empty());
     }
-    for hero in [Hero::Ayame, Hero::Rin] {
+    for hero in [Hero::Rin, Hero::Ayame] {
         for (rank, costume) in [(0, 0), (1, 0), (2, 1), (3, 2), (4, 0)] {
             let art = assets
                 .menu_art(Screen::Results {
@@ -710,7 +710,7 @@ fn kurenai_disc_first_options_to_story_loadout() {
     assert_eq!(
         request,
         Request {
-            hero: Hero::Rin,
+            hero: Hero::Ayame,
             difficulty: 2,
             ..Default::default()
         }
@@ -765,7 +765,7 @@ fn kurenai_disc_player_switch_and_camera() {
     for _ in 0..42 {
         tick(&mut menu, 0);
     }
-    assert_eq!(menu.selected_player().unwrap().0, Hero::Ayame);
+    assert_eq!(menu.selected_player().unwrap().0, Hero::Rin);
     assert_eq!(art.backdrops.len(), 2);
     assert!(art.backdrops[0].follow_eye);
     assert!(!art.backdrops[1].follow_eye);
@@ -778,7 +778,7 @@ fn kurenai_disc_player_switch_and_camera() {
     for _ in 0..120 {
         tick(&mut menu, 0);
     }
-    assert_eq!(menu.selected_player().unwrap().0, Hero::Rin);
+    assert_eq!(menu.selected_player().unwrap().0, Hero::Ayame);
     let preview = menu.preview().unwrap();
     assert_eq!(preview.actors[0].slot, 5);
     let eye = menu.selected_player().unwrap().2.eye;
@@ -794,7 +794,7 @@ fn kurenai_disc_player_switch_and_camera() {
         tick(&mut menu, 0);
     }
     assert_eq!(menu.screen(), Screen::Missions);
-    assert_eq!(menu.request.hero, Hero::Rin);
+    assert_eq!(menu.request.hero, Hero::Ayame);
 }
 
 #[test]
@@ -813,7 +813,7 @@ fn kurenai_disc_survival_hits_retirement_replacement_and_records() {
     let mut m = Mission::new(34, 1);
     m.mode = GameMode::Survival;
     let mut world = save
-        .loadout(Hero::Ayame)
+        .loadout(Hero::Rin)
         .load_world(&assets, 0, m, &save)
         .unwrap();
     let mut round = Round::new(&mut world, assets.round_tables().unwrap()).unwrap();
@@ -924,7 +924,7 @@ fn kurenai_disc_practice_time_and_hidden_boss() {
     let mut m = Mission::new(21, 2);
     m.mode = GameMode::BossPractice;
     let mut world = save
-        .loadout(Hero::Rin)
+        .loadout(Hero::Ayame)
         .load_world(&assets, 0, m, &save)
         .unwrap();
     world.roster = Roster::make(
@@ -971,7 +971,7 @@ fn kurenai_disc_practice_time_and_hidden_boss() {
     let mut m = Mission::new(33, 1);
     m.mode = GameMode::Survival;
     let mut world = save
-        .loadout(Hero::Rin)
+        .loadout(Hero::Ayame)
         .load_world(&assets, 0, m, &save)
         .unwrap();
     let mut round = Round::new(&mut world, assets.round_tables().unwrap()).unwrap();
@@ -1037,7 +1037,7 @@ fn kurenai_disc_rounds_in_the_running_world() {
         let mut m = Mission::new(episode, 1);
         m.mode = mode;
         let mut world = save
-            .loadout(Hero::Ayame)
+            .loadout(Hero::Rin)
             .load_world(&assets, 0, m, &save)
             .unwrap();
         let mut timer = || 0;
@@ -1135,7 +1135,7 @@ fn kurenai_disc_round_selector_records_locks_and_reentry() {
                 repeat: true
             }
         );
-        assert_eq!(menu.request.hero, Hero::Rin);
+        assert_eq!(menu.request.hero, Hero::Ayame);
         let opponent = if practice { 9 } else { 5 };
         assert_eq!(quads[opponent].color[0], [0, 0, 0, 64]);
         assert!(
@@ -1298,7 +1298,7 @@ fn kurenai_disc_gallery_pages_preserve_transitions_and_save_flags() {
     );
     assert!(tick(&mut menu, &mut save, CROSS, 108).0.is_none());
 
-    // Rin's first listed ability is index 6, scene 8, voice 19.
+    // Ayame's first listed ability is index 6, scene 8, voice 19.
     tick(&mut menu, &mut save, DOWN | CIRCLE, 66);
     tick(&mut menu, &mut save, DOWN | CIRCLE, 1);
     assert_eq!(
@@ -1311,7 +1311,7 @@ fn kurenai_disc_gallery_pages_preserve_transitions_and_save_flags() {
     assert_eq!(
         menu.screen(),
         Screen::Gallery(GalleryPage::Ability {
-            hero: Hero::Rin,
+            hero: Hero::Ayame,
             id: 8
         })
     );
@@ -1393,7 +1393,7 @@ fn kurenai_disc_gallery_pages_preserve_transitions_and_save_flags() {
     ));
 
     // Re-entry from survival starts on row six. The original EXTRA.BIN texture
-    // list stores Rin's second alternate outfit before her first one.
+    // list stores Ayame's second alternate outfit before her first one.
     for m in &mut save.game.missions {
         for hero in &mut m.rank {
             hero[0][1] = 1;
@@ -1444,7 +1444,7 @@ fn kurenai_disc_live_round_restarts_keep_world_and_rebuild_slots() {
         let mut mission = Mission::new(episode, 1);
         mission.mode = mode;
         let mut world = save
-            .loadout(Hero::Rin)
+            .loadout(Hero::Ayame)
             .load_world(&assets, 0, mission, &save)
             .unwrap();
         let tick = |world: &mut tenchu_kurenai::world::World| {
@@ -1579,7 +1579,7 @@ fn kurenai_disc_live_boss_survival_advances_to_the_bonus_encounter() {
     let mut mission = Mission::new(33, 1);
     mission.mode = GameMode::Survival;
     let mut world = save
-        .loadout(Hero::Ayame)
+        .loadout(Hero::Rin)
         .load_world(&assets, 0, mission, &save)
         .unwrap();
     let mut timer = || 7;
@@ -1660,7 +1660,7 @@ fn kurenai_disc_paused_score_toggle_samples_before_world_tasks() {
     let mut mission = Mission::new(0, 1);
     mission.mode = GameMode::Direct;
     let mut world = save
-        .loadout(Hero::Rin)
+        .loadout(Hero::Ayame)
         .load_world(&assets, 0, mission, &save)
         .unwrap();
     world.read_score_display(true);

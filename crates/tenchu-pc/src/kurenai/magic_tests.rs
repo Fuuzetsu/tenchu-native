@@ -48,8 +48,8 @@ fn kurenai_disc_magic() {
                     end.get_or_insert(tick);
                 }
             }
-            let rin = i32::from(data.definition.hero == Hero::Rin);
-            let start = 103 + 10 * rin;
+            let ayame = i32::from(data.definition.hero == Hero::Ayame);
+            let start = 103 + 10 * ayame;
             assert_eq!(player.actor.model_resource, data.definition.model);
             match code {
                 0x2730 => {
@@ -71,7 +71,7 @@ fn kurenai_disc_magic() {
                     assert_eq!(end, Some(start + 31));
                 }
                 _ => {
-                    assert_eq!(fire, [35 + rin]);
+                    assert_eq!(fire, [35 + ayame]);
                     assert_eq!(end, Some(67));
                 }
             }
@@ -153,7 +153,7 @@ fn kurenai_disc_fire_scroll() {
                     break;
                 }
             }
-            let t = if data.definition.hero == Hero::Rin {
+            let t = if data.definition.hero == Hero::Ayame {
                 36
             } else {
                 35

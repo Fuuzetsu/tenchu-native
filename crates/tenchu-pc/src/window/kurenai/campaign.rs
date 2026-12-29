@@ -191,7 +191,7 @@ impl Campaign {
                     | tenchu_kurenai::mission::GameMode::AllMissions
             )
         {
-            let id = usize::from(request.hero == Hero::Ayame);
+            let id = usize::from(request.hero == Hero::Rin);
             let saved = &save.game.characters[id];
             world.enable_coop(&self.assets, save.game.costumes()[id])?;
             let partner = world.partner.as_deref_mut().unwrap();
@@ -439,9 +439,9 @@ impl Campaign {
                     mode: GameMode::Tutorial,
                     episode: 32,
                     hero: if held & tenchu_kurenai::input::L1 != 0 {
-                        Hero::Rin
-                    } else {
                         Hero::Ayame
+                    } else {
+                        Hero::Rin
                     },
                     ..Default::default()
                 };
@@ -817,7 +817,7 @@ mod tests {
         let Process::Game(run) = &mut c.process else {
             panic!()
         };
-        assert_eq!(run.world.data.definition.hero, Hero::Rin);
+        assert_eq!(run.world.data.definition.hero, Hero::Ayame);
         run.world.mission.game.next_episode = Some(1);
         run.world.mission.score.scrolls = [1, 2, 2, 1, 3];
         c.leave(Exit::Results).unwrap();
@@ -827,7 +827,7 @@ mod tests {
             p[0].digital.pressed = CIRCLE;
             c.tick(&mut p, &mut || 7).unwrap();
             if let Process::Menu(menu) = &c.process {
-                assert_eq!(menu.request.hero, Hero::Ayame);
+                assert_eq!(menu.request.hero, Hero::Rin);
                 assert_eq!(menu.request.episode, 1);
                 break;
             }
@@ -912,7 +912,7 @@ mod tests {
             assert!(!file.exists());
         }
         let r = Request {
-            hero: Hero::Ayame,
+            hero: Hero::Rin,
             episode: 1,
             ..Default::default()
         };
@@ -931,8 +931,8 @@ mod tests {
         let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
         let mut c = Campaign::open(assets, Storage::at(file.clone()), None, true)?;
         for (held, hero, page) in [
-            (0, Hero::Ayame, Page::Title),
-            (L1, Hero::Rin, Page::Missions),
+            (0, Hero::Rin, Page::Title),
+            (L1, Hero::Ayame, Page::Missions),
         ] {
             if page == Page::Missions {
                 c.process = Process::Menu(Box::new(Menu::missions(Request::default())));

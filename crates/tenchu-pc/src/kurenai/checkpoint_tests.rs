@@ -93,7 +93,7 @@ fn kurenai_disc_checkpoint_player_banks() -> Result<()> {
     let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
     let mut w = World::load(
         &assets,
-        Hero::Rin,
+        Hero::Ayame,
         0,
         Mission::new(0, 1),
         0,
@@ -132,12 +132,12 @@ fn kurenai_disc_checkpoint_player_banks() -> Result<()> {
         }
         Ok(samples)
     };
-    let rin = clip(Hero::Rin, false)?;
     let ayame = clip(Hero::Ayame, false)?;
-    let partner = clip(Hero::Rin, true)?;
+    let rin = clip(Hero::Rin, false)?;
+    let partner = clip(Hero::Ayame, true)?;
     assert!(partner.iter().any(|&s| s != [0; 2]));
-    assert!(rin != ayame);
-    assert!(partner == ayame);
+    assert!(ayame != rin);
+    assert!(partner == rin);
     Ok(())
 }
 
@@ -178,7 +178,7 @@ fn kurenai_disc_checkpoint_world() -> Result<()> {
         let load = || -> Result<World> {
             let mut mission = Mission::new(episode, 1);
             mission.mode = mode;
-            let hero = Hero::for_episode(episode as u8).unwrap_or(Hero::Rin);
+            let hero = Hero::for_episode(episode as u8).unwrap_or(Hero::Ayame);
             let mut world = World::load(&assets, hero, 0, mission, 0, &Rack::from_save([-1; 100]))?;
             if coop {
                 world.enable_coop(&assets, 0)?;
@@ -247,7 +247,7 @@ fn kurenai_disc_checkpoint_collision() -> Result<()> {
     mission.mode = GameMode::Direct;
     let mut world = World::load(
         &assets,
-        Hero::Ayame,
+        Hero::Rin,
         0,
         mission,
         0,

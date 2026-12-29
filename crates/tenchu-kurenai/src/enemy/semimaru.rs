@@ -1,4 +1,4 @@
-//! Rin's priority 100 companion task lives outside the enemy slot array.
+//! Ayame's priority 100 companion task lives outside the enemy slot array.
 use super::{Enemy, Roster, State};
 use crate::{
     Stage,
@@ -37,7 +37,7 @@ impl Roster {
         m: &mut Mission,
         ready: &mut impl FnMut(u16) -> bool,
     ) -> Result<()> {
-        if data.definition.hero != Hero::Rin || self.semimaru.is_some() || self.kill_requested {
+        if data.definition.hero != Hero::Ayame || self.semimaru.is_some() || self.kill_requested {
             return Ok(());
         }
         let def = data

@@ -45,7 +45,7 @@ impl<S: ReadAt> Assets<S> {
         {
             *p = [float(row, 0)?, float(row, 4)?, float(row, 8)?];
         }
-        let [ayame, first, rin, second] = self.save_rows::<4, 36>(0x3e1310)?;
+        let [rin, first, ayame, second] = self.save_rows::<4, 36>(0x3e1310)?;
         Ok(ItemGraphics {
             head: self.item_sprites(0x3e1c20)?,
             grid: [
@@ -55,7 +55,7 @@ impl<S: ReadAt> Assets<S> {
             icons: self.save_rows(0x3e0eb0)?,
             explanations: self.save_rows(0x3e0f80)?,
             pos,
-            active: [ayame, rin].map(|row| row.map(|i| i == 1)),
+            active: [rin, ayame].map(|row| row.map(|i| i == 1)),
             cells: [first, second],
         })
     }

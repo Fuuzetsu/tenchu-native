@@ -125,7 +125,7 @@ fn kurenai_disc_item_models() {
     let assets = assets();
     let mut w = World::load(
         &assets,
-        Hero::Ayame,
+        Hero::Rin,
         0,
         Mission::new(0, 1),
         0,
@@ -180,9 +180,9 @@ fn kurenai_disc_item_models() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
-fn kurenai_disc_ayame_pose() {
+fn kurenai_disc_rin_pose() {
     let assets = assets();
-    let def = assets.player(Hero::Ayame).unwrap();
+    let def = assets.player(Hero::Rin).unwrap();
     let skin = assets.skin(def.model).unwrap().unwrap();
     let run = def.motions[1].unwrap();
     let bank = assets.motions(run.resource).unwrap().unwrap();
@@ -788,7 +788,7 @@ fn kurenai_disc_particle_display_frames() {
     let assets = assets();
     let mut w = World::load(
         &assets,
-        Hero::Ayame,
+        Hero::Rin,
         0,
         Mission::new(0, 1),
         0,
@@ -874,7 +874,7 @@ fn kurenai_disc_item_particles() {
     let assets = assets();
     let mut w = World::load(
         &assets,
-        Hero::Ayame,
+        Hero::Rin,
         0,
         Mission::new(0, 1),
         0,
@@ -984,7 +984,7 @@ fn kurenai_disc_hit_spray() {
     };
     let w = World::load(
         &assets(),
-        Hero::Ayame,
+        Hero::Rin,
         0,
         Mission::new(0, 1),
         0,
@@ -1103,7 +1103,7 @@ fn kurenai_disc_flash_and_firecracker() {
     ] {
         let mut w = World::load(
             &assets,
-            Hero::Ayame,
+            Hero::Rin,
             0,
             Mission::new(0, 1),
             0,
@@ -1259,7 +1259,7 @@ fn kurenai_disc_bomb_layers() {
     };
     let mut w = World::load(
         &assets(),
-        Hero::Ayame,
+        Hero::Rin,
         0,
         Mission::new(0, 1),
         0,
@@ -1403,7 +1403,7 @@ fn kurenai_disc_burning_body() {
     };
     let mut w = World::load(
         &assets(),
-        Hero::Ayame,
+        Hero::Rin,
         0,
         Mission::new(0, 1),
         0,
@@ -1531,7 +1531,7 @@ fn kurenai_disc_firework_trails() {
     };
     let mut w = World::load(
         &assets(),
-        Hero::Ayame,
+        Hero::Rin,
         0,
         Mission::new(0, 1),
         0,
@@ -1651,7 +1651,7 @@ fn kurenai_disc_status_auras() {
     ] {
         let mut w = World::load(
             &assets,
-            Hero::Ayame,
+            Hero::Rin,
             0,
             Mission::new(0, 1),
             0,
@@ -1765,7 +1765,7 @@ fn kurenai_disc_poison_smoke() {
     };
     let mut w = World::load(
         &assets(),
-        Hero::Rin,
+        Hero::Ayame,
         0,
         Mission::new(0, 1),
         0,
@@ -1829,7 +1829,7 @@ fn kurenai_disc_broken_egg() {
     };
     let mut w = World::load(
         &assets(),
-        Hero::Ayame,
+        Hero::Rin,
         0,
         Mission::new(0, 1),
         0,

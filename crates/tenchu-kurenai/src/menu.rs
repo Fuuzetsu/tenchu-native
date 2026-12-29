@@ -131,7 +131,7 @@ impl Default for Request {
             episode: 0,
             difficulty: 1,
             layout: 0,
-            hero: Hero::Rin,
+            hero: Hero::Ayame,
         }
     }
 }
@@ -213,7 +213,7 @@ impl Menu {
         Self::round(Request {
             mode: GameMode::BossPractice,
             episode: 21,
-            hero: Hero::Ayame,
+            hero: Hero::Rin,
             ..Default::default()
         })
     }
@@ -222,7 +222,7 @@ impl Menu {
         Self::round(Request {
             mode: GameMode::Survival,
             episode: 34,
-            hero: Hero::Ayame,
+            hero: Hero::Rin,
             ..Default::default()
         })
     }

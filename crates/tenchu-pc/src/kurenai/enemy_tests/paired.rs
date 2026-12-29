@@ -58,7 +58,7 @@ fn kurenai_disc_grab_selection() {
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let mut stage = assets.stage(0).unwrap();
     stage.start.yaw = 0.;
-    for hero in [Hero::Ayame, Hero::Rin] {
+    for hero in [Hero::Rin, Hero::Ayame] {
         let mut data = Resources::load(&assets, hero).unwrap();
         for (action, level, alert, reverse, expected) in [
             (1, 52, 17, false, 0),
@@ -98,7 +98,7 @@ fn kurenai_disc_player_throws() {
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let mut stage = assets.stage(0).unwrap();
     stage.start.yaw = 0.;
-    for hero in [Hero::Ayame, Hero::Rin] {
+    for hero in [Hero::Rin, Hero::Ayame] {
         let mut data = Resources::load(&assets, hero).unwrap();
         for escape in [false, true] {
             let (mut p, mut m, mut roster) = setup(&assets, &stage, &mut data, 1);
@@ -148,7 +148,7 @@ fn kurenai_disc_player_throws() {
             if escape {
                 assert_eq!(finish, Some(58));
                 assert!(hits.is_empty());
-            } else if hero == Hero::Rin {
+            } else if hero == Hero::Ayame {
                 assert_eq!(hits, [(51, 28.), (54, 21.)]);
                 assert_eq!(finish, Some(271));
             } else {
@@ -167,7 +167,7 @@ fn kurenai_disc_grab_combo() {
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let mut stage = assets.stage(0).unwrap();
     stage.start.yaw = 0.;
-    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
     let (mut p, mut m, mut roster) = setup(&assets, &stage, &mut data, 1);
     m.enemy_control = 1;
     data.rates.level[1].offset_reversal = 0.;
@@ -235,7 +235,7 @@ fn kurenai_disc_guard_throws() {
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let mut stage = assets.stage(0).unwrap();
     stage.start.yaw = 0.;
-    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
     for (id, escape, end, life) in [
         (15, false, 134, 93.),
         (15, true, 59, 100.),
@@ -311,7 +311,7 @@ fn kurenai_disc_boss_throws() {
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let mut stage = assets.stage(0).unwrap();
     stage.start.yaw = 0.;
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     for (id, action, end, life) in [
         (2, 0x42, 423, 89.5),
         (6, 0x42, 305, 86.),
@@ -415,7 +415,7 @@ fn kurenai_disc_boss_hold() {
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let mut stage = assets.stage(0).unwrap();
     stage.start.yaw = 0.;
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     for mode in 0..3 {
         let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 6, 1, -60.);
         let row = &mut roster.layout.placements[2];
@@ -556,7 +556,7 @@ fn kurenai_disc_creature_bites() {
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let mut stage = assets.stage(0).unwrap();
     stage.start.yaw = 0.;
-    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
     assert_eq!(data.dog_release.len(), 257);
     for (id, action, effort, timer, release, frames, end) in [
         (32, 0x42, false, 0, 223, 2, 338),
@@ -629,7 +629,7 @@ fn kurenai_disc_enemy_ambush() {
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let mut stage = assets.stage(0).unwrap();
     stage.start.yaw = 0.;
-    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
     for (id, mask, second, end, down) in [
         (22, false, 145, 201, 67),
         (23, false, 0, 560, 0),
@@ -736,7 +736,7 @@ fn kurenai_disc_clashes() {
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let mut stage = assets.stage(0).unwrap();
     stage.start.yaw = 0.;
-    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
+    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
     let attack = Attack {
         slot: 0,
         shape: 1,
@@ -887,7 +887,7 @@ fn kurenai_disc_last_arcana_victims() {
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let mut stage = assets.stage(0).unwrap();
     stage.start.yaw = 0.;
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     for (blocked, hp) in [(true, 100.), (false, 100.), (false, 5.)] {
         let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 15, 1, -160.);
         m.enemy_control = 1;
@@ -960,7 +960,7 @@ fn kurenai_disc_paralysis() {
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let mut stage = assets.stage(0).unwrap();
     stage.start.yaw = 0.;
-    for hero in [Hero::Ayame, Hero::Rin] {
+    for hero in [Hero::Rin, Hero::Ayame] {
         let mut data = Resources::load(&assets, hero).unwrap();
         for (distance, precaution, ability) in [
             (-175.01, 7, 0x1000),
@@ -995,10 +995,10 @@ fn kurenai_disc_paralysis() {
             (0, 1)
         );
         assert_ne!(e.state.placement_flags & 0x400, 0);
-        let release = if hero == Hero::Rin { 71 } else { 73 };
+        let release = if hero == Hero::Ayame { 71 } else { 73 };
         for tick in 0..=295 {
             if tick == 265 {
-                if hero == Hero::Ayame {
+                if hero == Hero::Rin {
                     m.master.precaution = 8;
                 } else {
                     m.master.noises[0].kind = 2;

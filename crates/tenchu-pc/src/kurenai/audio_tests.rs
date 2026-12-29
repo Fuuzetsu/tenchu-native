@@ -267,7 +267,7 @@ fn kurenai_disc_audio_world_cutscene() {
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let mut w = World::load(
         &assets,
-        Hero::Rin,
+        Hero::Ayame,
         0,
         Mission::new(0, 1),
         0,
@@ -324,7 +324,7 @@ fn kurenai_disc_concealment_audio() {
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let mut w = World::load(
         &assets,
-        Hero::Ayame,
+        Hero::Rin,
         0,
         Mission::new(0, 1),
         0,

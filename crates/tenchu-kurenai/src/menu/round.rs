@@ -55,10 +55,10 @@ impl RoundSelector {
             self.stamps[0] = Some([252., -441.]);
         } else if tick.port.menu_repeat & (LEFT | RIGHT) != 0 {
             tick.sound(21);
-            r.hero = if r.hero == Hero::Ayame {
-                Hero::Rin
-            } else {
+            r.hero = if r.hero == Hero::Rin {
                 Hero::Ayame
+            } else {
+                Hero::Rin
             };
         } else if buttons & CROSS != 0 {
             self.fade.start(15, 0x40000000, 0);

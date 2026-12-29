@@ -6,8 +6,8 @@ use tenchu_kurenai::{input::TRIANGLE, mission::HitEvent};
 fn kurenai_disc_use_recovery() {
     fixture(|stage, data, _, control| {
         let (show, sound, consume, release) = match data.definition.hero {
-            Hero::Ayame => (7, 69, 120, 133),
-            Hero::Rin => (10, 97, 97, 132),
+            Hero::Rin => (7, 69, 120, 133),
+            Hero::Ayame => (10, 97, 97, 132),
         };
         for (code, life, power) in [
             (0x2711, 100., 0),
@@ -104,7 +104,7 @@ fn kurenai_disc_drop_unused_medicine() {
             count += 1;
             count
         };
-        let landed = if data.definition.hero == Hero::Ayame {
+        let landed = if data.definition.hero == Hero::Rin {
             115
         } else {
             116

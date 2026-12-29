@@ -15,7 +15,7 @@ fn kurenai_disc_hook_to_roof() {
         control.view.yaw = COURTYARD.yaw;
         control.view.target = Vec3::from(COURTYARD.position) - Vec3::Y * 120.;
         control.view.eye = control.view.target + Vec3::new(-200., 120., 0.);
-        let catch = if data.definition.hero == Hero::Ayame {
+        let catch = if data.definition.hero == Hero::Rin {
             168
         } else {
             167

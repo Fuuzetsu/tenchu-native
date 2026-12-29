@@ -136,7 +136,7 @@ mod tests {
         counts[supply(10003).unwrap()] = Some(10);
         counts[supply(10016).unwrap()] = Some(20);
         counts[supply(10019).unwrap()] = Some(20);
-        bag.edit_supplies(Hero::Ayame, &counts)?;
+        bag.edit_supplies(Hero::Rin, &counts)?;
         assert_eq!(bag.active()[bag.selected as usize].item, 10063);
         assert_eq!(bag.count(10016), 20);
         assert_eq!(bag.count(10019), 0);
@@ -150,7 +150,7 @@ mod tests {
         assert!(bag.add(10003, 3));
         let before = bag.active().to_vec();
         assert!(
-            bag.edit_supplies(Hero::Rin, &[Some(1); SUPPLIES.len()])
+            bag.edit_supplies(Hero::Ayame, &[Some(1); SUPPLIES.len()])
                 .is_err()
         );
         assert_eq!(before, bag.active());

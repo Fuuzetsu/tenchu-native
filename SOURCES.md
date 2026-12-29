@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai protagonist names (2026-12-30)
+
+The Japanese selector's left and right name quads identify player 0 as
+凛 (Rin) and player 1 as 彩女 (Ayame). Checked both rendered menu choices
+against tenchu-kurenai-decomp 8ba3a03 src/character/player_create.c,
+Pl00_param at 0x34fda0 (model 0, weapon 1) and Pl01_param at 0x347110
+(model 5, weapon 2) in the supplied SLPS-25384. The descriptive names
+in include/game_player.h are transposed. Keep the original numeric
+indices for saves, costumes, attacks, audio and scripted episode casts.
+
 ## Kurenai knuckle equipment (2026-12-30)
 
 tenchu-kurenai-decomp 8ba3a03 src/character/{player_initialize,
@@ -107,7 +117,7 @@ stacks separate from the campaign rack is specific to the native port.
 
 ## Kurenai stealth cloth (2026-12-30)
 
-Rin's wall ability follows `src/character/{player_attachment,status_time,
+Ayame's wall ability follows `src/character/{player_attachment,status_time,
 sequence_events}.c`, `src/particle/{stealth_cloth,stealth_cloth_calc,
 stealth_cloth_task,stealth_cloth_draw}.c`, `src/animal/movement.c`,
 `src/math/{interpolation,vu_projection}.c` and `src/model/list_display.c`.
@@ -160,7 +170,7 @@ the menu preview follow `src/pad/{vibration,update}.c` and
 follow `src/cutscene/{system_commands,read_stage_sound}.c`. The native
 co-op extension routes the second actor's requests to its own controller.
 Fixtures cover signed part masks, superseded motor values and the warning
-ticks in Rin's ceiling motion.
+ticks in Ayame's ceiling motion.
 
 ## Kurenai pointer tools (2026-12-30)
 
@@ -232,7 +242,7 @@ distance from src/model/skin_{request,draw}.c. src/particle/{ground_effect,
 create_hit,create_hit_task,create_bone_task}.c select regional dust, fixed
 water planes, splash and owner-relative bone effects. The random-picture
 exclusions and drifting surface normals come from task_initialize.c and
-animation_{position,end,special}.c. The focused disc test reuses Rin's
+animation_{position,end,special}.c. The focused disc test reuses Ayame's
 movement clip with controlled ground attributes and camera distances.
 
 ## Kurenai Ranbu and stealth particles (2026-12-30)
@@ -241,7 +251,7 @@ The SLPS-25384 reader obtains layer IDs, timers, atlas variants, enemy groups
 and X-ray base records from the original executable. Ported
 `src/character/{ranbu,ranbu_setup,ranbu_motion,ranbu_draw,xray,stealth_cut,
 player_stealth_bonus,sequence_events}.c` and the throw callback for
-Ayame’s throw-receiver cut. Rendering uses the source NTSC scale from
+Rin’s throw-receiver cut. Rendering uses the source NTSC scale from
 `src/camera/setup.c`, angle normalization and polar rotation.
 Indicator, flash and Ranbu particles follow `src/particle/{create_environment,
 create_cutscene_simple,task_create,task_initialize,task_update,task_render,
@@ -1500,8 +1510,8 @@ through the stay callback. A damage response starts burning directly.
 
 Adapted tenchu-kurenai-decomp 8ba3a03 src/character/{action_tables,
 pl00_combo,pl01_combo,bs09_rolling,enemy_utility_items}.c and
-src/items/carry_counts.c. The rival definitions use the same Ayame
-or Rin rows as the corresponding player actions. BS09's direct
+src/items/carry_counts.c. The rival definitions use the same Rin
+or Ayame rows as the corresponding player actions. BS09's direct
 spread uses no inventory slot. The roll probes the requested item
 before spending the secret slot and resolving its actual item ID.
 
@@ -1647,8 +1657,8 @@ Reference tenchu-kurenai-decomp 8ba3a03, src/character/pl00_offset_{attack,victi
 pl01_offset_{attack,victim}.c, pl00_pair_range.c, offset_escape.c,
 enemy_offset_{start,release}.c, enemy_damage_guard.c, damage_transition.c,
 enemy_item_check.c and action_tables.c. Included the two recovery callbacks,
-the angle comparison with an unreachable upper bound, Rin's extra phase
-increment and Ayame's two command gates. The sequence and action can both
+the angle comparison with an unreachable upper bound, Ayame's extra phase
+increment and Rin's two command gates. The sequence and action can both
 deal damage during one grab.
 
 ## Kurenai grab selection and paired sequence events (2026-12-29)
@@ -1764,7 +1774,7 @@ Ported the separate companion lifecycle and shared character update from
 tenchu-kurenai-decomp 8ba3a03 src/character/player_{initialize,create}.c,
 semimaru_{task,init,main}.c, enemy_semimaru_call.c and command.c. The
 priority 100 task participates in collision but does not occupy an enemy
-slot. Disc fixtures use Rin's bone item, full timer expiry, repeated call,
+slot. Disc fixtures use Ayame's bone item, full timer expiry, repeated call,
 sleep and offscreen removal. No emulated play trace was available.
 
 ## Kurenai companion decisions (2026-12-29)
@@ -2065,7 +2075,7 @@ Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/item_use_cannon.c`,
 `include/projectile_flight.h`. Japanese task timings include the cannon
 body's staggered contact checks and shared bomb damage timer. The bamboo
 projectile travels on its own attack volume. The tests also force equipment
-normally excluded from Rin's stage placements.
+normally excluded from Ayame's stage placements.
 
 ## Kurenai arrows (2026-12-29)
 
@@ -2085,7 +2095,7 @@ Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/item_use_weapons.c`,
 Resolve the current animation and sequence once on selection. Sole indexing
 uses the live table even during an equipment change. Read both lance tables
 from the verified executable at 0x34f490 and 0x346990, with the shared
-0x34fb00 transition blends also selected by Rin on changing back to swords.
+0x34fb00 transition blends also selected by Ayame on changing back to swords.
 The isolated two-swing fixtures use the player's original disc resources.
 
 ## Kurenai fire scroll hit effects (2026-12-29)
@@ -2329,7 +2339,7 @@ Process selection and the first action step during the same update.
 Held bottles use the owner's bone matrix. Retain first-flight offset
 differences on interruption, both sine terms in the bounce velocity, and
 the distinct water and empty bottle timers. Disc tests cover six usable
-items, simultaneous motion bits on Rin, and interruptions. Other item
+items, simultaneous motion bits on Ayame, and interruptions. Other item
 families still need their action handlers. The owner passed to the item
 task is currently the player. Stage overrides, attachment cameras,
 breakable floors, knuckle models and rendering are pending.
@@ -2560,7 +2570,7 @@ and the definition 49 priority exception are intentional.
 Tests include the partially sorted early-out, overlapping breakables,
 slot asymmetry, grazing, signed projection and effects of pushing.
 The disc fixture uses a stationary target and real motion commands,
-with contact on four consecutive ticks for Ayame and one for Rin.
+with contact on four consecutive ticks for Rin and one for Ayame.
 It checks the contact records only. Damage, spawning and the live
 task loop are pending. The math uses the portable scalar operations
 also used for stage queries and awaits hardware comparison.
@@ -2625,12 +2635,12 @@ pl01_hide_run,status_time,player_main,player_crawl}.c` and
 `include/{game_character,save}.h`. Player state accepts the per-hero
 save mask, including the four slots with different meanings by hero.
 The Japanese dash uses 30 frames before braking and the shared
-air steering counter. Ayame's status starts on a motion command,
+air steering counter. Rin's status starts on a motion command,
 blocks attack input and expires after passing through zero.
 
 Tests on the Japanese start cover the crouching whistle request,
-Rin's search state and release, dash, braking and roll transition,
-Ayame's concealment effects, input and expiry. Save file I/O, whistle
+Ayame's search state and release, dash, braking and roll transition,
+Rin's concealment effects, input and expiry. Save file I/O, whistle
 audio, decoy hit task, map and effect output and interactions with
 other actors remain separate work.
 
@@ -2645,7 +2655,7 @@ selection, terrain and object correction at the model's overhead
 height, separate edge probes and Japanese stamina timing. The two
 warning phases can request camera shake twice during one update.
 
-A fixture using Rin and a stage 0 ceiling compares the ability and
+A fixture using Ayame and a stage 0 ceiling compares the ability and
 precaution gates, manual drop, stamina exhaustion and recharging on
 landing. Rumble and camera requests await output integration. Item use
 while hanging and hardware comparison remain to be done.
@@ -2671,7 +2681,7 @@ Tests exercise both hero rigs in isolation at the east entrance of
 the episode 0 tunnel. A standing approach selects the adjacent wall
 first. The traversal test therefore starts crouched. The wall fixtures
 cover both lateral directions, blocked travel, letting go, rolling
-off and Ayame's whistle request. No hardware comparison or complete
+off and Rin's whistle request. No hardware comparison or complete
 corner and special ability coverage is claimed.
 
 ## Kurenai crawl regions and movement (2026-12-29)

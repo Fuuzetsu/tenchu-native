@@ -40,7 +40,7 @@ fn kurenai_disc_arrows() {
                         .tick(data, stage, &port, control, &mut m, &mut || 0)
                         .unwrap();
                     m.tick_items(stage, data, &mut player, &mut || 0);
-                    if hold < 0 && data.definition.hero == Hero::Ayame && tick == 40 {
+                    if hold < 0 && data.definition.hero == Hero::Rin && tick == 40 {
                         assert!(player.events.contains(&Event::Dash(10)));
                     }
                     let c = &player.actor;
@@ -112,7 +112,7 @@ fn kurenai_disc_arrows() {
                         0
                     };
                     assert_eq!(draws, 10880 + spray);
-                } else if hold < 0 && data.definition.hero == Hero::Ayame {
+                } else if hold < 0 && data.definition.hero == Hero::Rin {
                     // Cancelling into motion 84 starts two Dash(10)
                     // layers, each with four non-rotating particles.
                     assert_eq!(draws, 2 * 4 * 17);
@@ -144,7 +144,7 @@ fn kurenai_disc_arrows() {
                         blast,
                         Some(if aimed {
                             53
-                        } else if data.definition.hero == Hero::Ayame {
+                        } else if data.definition.hero == Hero::Rin {
                             46
                         } else {
                             45

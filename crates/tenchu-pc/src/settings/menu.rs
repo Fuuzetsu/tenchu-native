@@ -1138,7 +1138,7 @@ pub fn rows_for(
                     rows.clear();
                 }
                 if d.kurenai.coop {
-                    rows.push((Item::KurenaiPlayer,"Practice player",format!("{} · {}",d.kurenai.player+1,["Ayame","Rin"][d.kurenai.hero]),"Choose whose bag, health and skills to edit. God mode and Never noticed apply to both local players."));
+                    rows.push((Item::KurenaiPlayer,"Practice player",format!("{} · {}",d.kurenai.player+1,["Rin","Ayame"][d.kurenai.hero]),"Choose whose bag, health and skills to edit. God mode and Never noticed apply to both local players."));
                 }
                 rows.push((
                     Item::KurenaiHealth,

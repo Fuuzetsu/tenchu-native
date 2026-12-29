@@ -46,7 +46,7 @@ impl<S: ReadAt> Assets<S> {
                 }
             }
         }
-        let [ayame_status, ayame, rin_status, rin] = self.save_rows(0x3e1310)?;
+        let [rin_status, rin, ayame_status, ayame] = self.save_rows(0x3e1310)?;
         Ok(Tables {
             results: self.result_tables()?,
             boss_gallery: self.save_rows(0x36d6c0)?,
@@ -56,8 +56,8 @@ impl<S: ReadAt> Assets<S> {
                 .save_rows(0x36d720)?
                 .map(|bytes| i16::from_le_bytes(bytes) as u8),
             item_menu: ItemMenu {
-                cells: [ayame, rin],
-                status: [ayame_status, rin_status],
+                cells: [rin, ayame],
+                status: [rin_status, ayame_status],
                 links: self.save_rows(0x3e1130)?,
                 fallback: self.save_rows(0x3e11d0)?,
                 diagonal: self.save_rows(0x3e1270)?,

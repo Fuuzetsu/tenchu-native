@@ -28,8 +28,8 @@ pub enum Effect {
 pub fn unlocked_abilities(hero: Hero, mask: u32) -> u32 {
     let mut abilities = ((mask & 0xff) << 8) | ((mask >> 8) & 1);
     abilities |= match hero {
-        Hero::Ayame => ((mask >> 8) & 0xe) | ((mask & 0x1000) << 4),
-        Hero::Rin => (mask >> 5) & 0xf0,
+        Hero::Rin => ((mask >> 8) & 0xe) | ((mask & 0x1000) << 4),
+        Hero::Ayame => (mask >> 5) & 0xf0,
     };
     abilities
 }
@@ -114,7 +114,7 @@ impl Player {
     }
 
     pub(super) fn search_or_whistle(&mut self, data: &Resources) -> Result<()> {
-        if data.definition.hero == Hero::Rin {
+        if data.definition.hero == Hero::Ayame {
             return self.search_map(data);
         }
         let step = self.actor.step;

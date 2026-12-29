@@ -5,7 +5,7 @@ use tenchu_kurenai::mission::HitEvent;
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_poison() {
     fixture(|stage, data, _, mut control| {
-        let landing = if data.definition.hero == Hero::Rin {
+        let landing = if data.definition.hero == Hero::Ayame {
             32
         } else {
             33

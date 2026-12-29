@@ -12,7 +12,7 @@ fn fixture(mut test: impl FnMut(&tenchu_kurenai::Stage, &Resources, Player, Cont
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    for hero in [Hero::Ayame, Hero::Rin] {
+    for hero in [Hero::Rin, Hero::Ayame] {
         let data = Resources::load(&assets, hero).unwrap();
         let player = Player::new(&data, stage.start).unwrap();
         let control = Control {
@@ -72,8 +72,8 @@ fn kurenai_disc_run_walk() {
         assert_eq!(
             feet,
             [match data.definition.hero {
-                Hero::Rin => 8,
-                Hero::Ayame => 14,
+                Hero::Ayame => 8,
+                Hero::Rin => 14,
             }]
         );
         assert_eq!((player.actor.action, player.actor.motion), (1, 0));
@@ -163,8 +163,8 @@ fn kurenai_disc_jump() {
             let mut mission = Mission::new(0, 1);
             let landing = match (running, data.definition.hero) {
                 (true, _) => 42,
-                (false, Hero::Ayame) => 46,
-                (false, Hero::Rin) => 45,
+                (false, Hero::Rin) => 46,
+                (false, Hero::Ayame) => 45,
             };
             let launch = if running { 2 } else { 7 };
             for tick in 0..=landing + 18 {
@@ -181,8 +181,8 @@ fn kurenai_disc_jump() {
                 if tick == launch && running {
                     assert!((c.position.x - 2725.073).abs() < 0.001);
                     let y = match data.definition.hero {
-                        Hero::Ayame => -1521.7,
-                        Hero::Rin => -1523.0906,
+                        Hero::Rin => -1521.7,
+                        Hero::Ayame => -1523.0906,
                     };
                     assert!((c.position.y - y).abs() < 0.001);
                 }
@@ -290,8 +290,8 @@ fn kurenai_disc_ledge() {
         start.position = [10430.0, -1830.0, 437.5];
         start.yaw = -std::f32::consts::FRAC_PI_2;
         let catch = match data.definition.hero {
-            Hero::Ayame => 3,
-            Hero::Rin => 1,
+            Hero::Rin => 3,
+            Hero::Ayame => 1,
         };
         for (left, end) in [
             ([127, 0], catch + 84),
@@ -483,11 +483,11 @@ fn kurenai_disc_step_layers() {
             let skin = [38, 26, 23, 60];
             let cloth = [50, 44, 40, 60];
             let expected = match (data.definition.hero, costume) {
-                (Hero::Ayame, 0) => [skin, cloth, cloth],
-                (Hero::Ayame, 1) => [[18, 21, 33, 60], cloth, cloth],
-                (Hero::Ayame, _) => [skin; 3],
-                (Hero::Rin, 0) => [[40, 32, 40, 60], cloth, cloth],
-                (Hero::Rin, _) => [[10, 10, 10, 60], cloth, cloth],
+                (Hero::Rin, 0) => [skin, cloth, cloth],
+                (Hero::Rin, 1) => [[18, 21, 33, 60], cloth, cloth],
+                (Hero::Rin, _) => [skin; 3],
+                (Hero::Ayame, 0) => [[40, 32, 40, 60], cloth, cloth],
+                (Hero::Ayame, _) => [[10, 10, 10, 60], cloth, cloth],
             };
             assert_eq!(colors, expected);
         }
@@ -624,7 +624,7 @@ fn kurenai_disc_wall_cloth() {
         projection::Projection,
     };
     fixture(|stage, data, _, mut control| {
-        if data.definition.hero != Hero::Rin {
+        if data.definition.hero != Hero::Ayame {
             return;
         }
         let mut start = stage.start;
@@ -632,7 +632,7 @@ fn kurenai_disc_wall_cloth() {
         start.yaw = std::f32::consts::FRAC_PI_2;
         control.view.yaw = 0.;
         let mut player = Player::new(data, start).unwrap();
-        player.actor.abilities = unlocked_abilities(Hero::Rin, 1 << 9);
+        player.actor.abilities = unlocked_abilities(Hero::Ayame, 1 << 9);
         let mut m = Mission::new(0, 1);
         m.register_player(&mut player.actor);
         let mut port = Port::default();
@@ -735,7 +735,7 @@ fn kurenai_disc_wall_release() {
         start.yaw = std::f32::consts::FRAC_PI_2;
         control.view.yaw = 0.0;
         for key in [CROSS, CIRCLE] {
-            if key == CIRCLE && data.definition.hero != Hero::Ayame {
+            if key == CIRCLE && data.definition.hero != Hero::Rin {
                 continue;
             }
             let mut player = Player::new(data, start).unwrap();
@@ -771,7 +771,7 @@ fn kurenai_disc_wall_release() {
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_ceiling() {
     fixture(|stage, data, _, mut control| {
-        if data.definition.hero != Hero::Rin {
+        if data.definition.hero != Hero::Ayame {
             return;
         }
         let mut start = stage.start;
@@ -857,7 +857,7 @@ fn kurenai_disc_whistle_and_search() {
         let mut port = Port::default();
         let mut mission = Mission::new(0, 1);
         player.actor.abilities =
-            unlocked_abilities(hero, if hero == Hero::Rin { 1 << 10 } else { 1 << 9 });
+            unlocked_abilities(hero, if hero == Hero::Ayame { 1 << 10 } else { 1 << 9 });
         for tick in 0..=122 {
             port.update(Pad {
                 buttons: R1 | if (9..61).contains(&tick) { CIRCLE } else { 0 },
@@ -868,13 +868,13 @@ fn kurenai_disc_whistle_and_search() {
                 .unwrap();
             assert_eq!(
                 player.searching_map(),
-                hero == Hero::Rin && (10..61).contains(&tick)
+                hero == Hero::Ayame && (10..61).contains(&tick)
             );
-            assert_eq!(player.whistle_requested, hero == Hero::Ayame && tick == 47);
+            assert_eq!(player.whistle_requested, hero == Hero::Rin && tick == 47);
             match (hero, tick) {
-                (Hero::Rin, 49) => assert_eq!(player.actor.motion, 12),
-                (Hero::Rin, 61) => assert_eq!(player.actor.motion, 13),
-                (Hero::Ayame, 47) => assert_eq!(player.actor.motion, 149),
+                (Hero::Ayame, 49) => assert_eq!(player.actor.motion, 12),
+                (Hero::Ayame, 61) => assert_eq!(player.actor.motion, 13),
+                (Hero::Rin, 47) => assert_eq!(player.actor.motion, 149),
                 (_, 122) => assert_eq!((player.actor.action, player.actor.motion), (8, 106)),
                 _ => (),
             }
@@ -886,12 +886,12 @@ fn kurenai_disc_whistle_and_search() {
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_concealment() {
     fixture(|stage, data, mut player, control| {
-        if data.definition.hero != Hero::Ayame {
+        if data.definition.hero != Hero::Rin {
             return;
         }
         let mut port = Port::default();
         let mut mission = Mission::new(0, 1);
-        player.actor.abilities = unlocked_abilities(Hero::Ayame, 1 << 12);
+        player.actor.abilities = unlocked_abilities(Hero::Rin, 1 << 12);
         use tenchu_kurenai::{mission::HitEvent, particles::Task, projection::Projection};
         let projection = Projection::player(
             View {
@@ -1001,14 +1001,14 @@ fn kurenai_disc_concealment() {
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_hide_run() {
     fixture(|stage, data, _, control| {
-        if data.definition.hero != Hero::Rin {
+        if data.definition.hero != Hero::Ayame {
             return;
         }
         for cancel in [0, CIRCLE, CROSS] {
             let mut player = Player::new(data, stage.start).unwrap();
             let mut port = Port::default();
             let mut mission = Mission::new(0, 1);
-            player.actor.abilities = unlocked_abilities(Hero::Rin, 1 << 11);
+            player.actor.abilities = unlocked_abilities(Hero::Ayame, 1 << 11);
             for tick in 0..=72 {
                 let key = match tick {
                     9 => L3,
@@ -1058,7 +1058,7 @@ fn kurenai_disc_weapon_history() {
     fixture(|stage, data, mut player, control| {
         let mut port = Port::default();
         let mut mission = Mission::new(0, 1);
-        let rin = data.definition.hero == Hero::Rin;
+        let ayame = data.definition.hero == Hero::Ayame;
         for tick in 0..=110 {
             port.update(Pad {
                 buttons: match tick {
@@ -1075,8 +1075,8 @@ fn kurenai_disc_weapon_history() {
                 .tick(data, stage, &port, control, &mut mission, &mut || 0)
                 .unwrap();
             let strike = &player.actor.strike;
-            // Ayame lands before motion 82 reaches its attack command on frame 15.
-            if rin && (46..54).contains(&tick) {
+            // Rin lands before motion 82 reaches its attack command on frame 15.
+            if ayame && (46..54).contains(&tick) {
                 assert_eq!((strike.id, strike.damage, strike.flags), (2, 8.0, 0x9001));
                 assert_eq!(
                     strike.hits[0],
@@ -1098,13 +1098,13 @@ fn kurenai_disc_weapon_history() {
             } else {
                 assert_eq!(strike.hits, [Hit::None; 2]);
             }
-            if tick == 54 && rin {
+            if tick == 54 && ayame {
                 assert_eq!(player.weapons.flags, 7);
             }
         }
-        assert_eq!(player.weapons.flags, u16::from(rin));
-        assert_eq!(player.weapons.primary.visible, rin);
-        assert_eq!(mission.combat.attack_id, if rin { 2 } else { 0 });
+        assert_eq!(player.weapons.flags, u16::from(ayame));
+        assert_eq!(player.weapons.primary.visible, ayame);
+        assert_eq!(mission.combat.attack_id, if ayame { 2 } else { 0 });
     });
 }
 
@@ -1112,7 +1112,7 @@ fn kurenai_disc_weapon_history() {
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_dual_weapon_weights() {
     fixture(|_, data, mut player, _| {
-        if data.definition.hero != Hero::Rin {
+        if data.definition.hero != Hero::Ayame {
             return;
         }
         let mut combat = Combat::default();

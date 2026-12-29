@@ -94,7 +94,7 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
         assert_eq!(c.inventory.count(10001), [14, 7][slot]);
         assert_eq!(
             c.inventory
-                .count(if hero == Hero::Ayame { 10016 } else { 10019 }),
+                .count(if hero == Hero::Rin { 10016 } else { 10019 }),
             10
         );
     }

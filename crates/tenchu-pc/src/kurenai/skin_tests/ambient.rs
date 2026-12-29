@@ -139,7 +139,7 @@ fn kurenai_disc_game_over_particles() {
     let data = disc.messages(0).unwrap();
     let mut w = World::load(
         &disc,
-        Hero::Ayame,
+        Hero::Rin,
         0,
         Mission::new(0, 1),
         0,

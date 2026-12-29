@@ -8,7 +8,7 @@ fn kurenai_disc_sand_throw() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     for front in [true, false] {
         let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 3, 0x36, 150.);
         m.enemy_control = 1;
@@ -82,7 +82,7 @@ fn kurenai_disc_ground_fire() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
-    let mut data = Resources::load(&assets, Hero::Rin).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
     for front in [true, false] {
         let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 6, 0x38, 150.);
         m.enemy_control = 1;

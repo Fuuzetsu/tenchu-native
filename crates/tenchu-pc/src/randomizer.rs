@@ -88,7 +88,7 @@ impl Source {
 
     pub fn heroes(self) -> &'static [&'static str] {
         match self {
-            Self::Kurenai => &["Ayame", "Rin"],
+            Self::Kurenai => &["Rin", "Ayame"],
             Self::Gaisen => &["Rikimaru", "Ayame"],
             #[cfg(not(target_arch = "wasm32"))]
             Self::Darkness => &["Rikimaru", "Ayame", "Tesshu"],

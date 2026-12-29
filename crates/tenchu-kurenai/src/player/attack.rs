@@ -74,7 +74,7 @@ impl Player {
         let grounded = c.action_flags & 4 == 0;
         match action {
             0x34 if grounded && !lance && self.matched_commands & 3 != 0 => {
-                let start = if data.definition.hero == Hero::Ayame {
+                let start = if data.definition.hero == Hero::Rin {
                     30
                 } else {
                     27

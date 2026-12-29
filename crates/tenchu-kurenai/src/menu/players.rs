@@ -56,7 +56,7 @@ impl Players {
     }
 
     fn hero(&self) -> Hero {
-        [Hero::Ayame, Hero::Rin][self.selected]
+        [Hero::Rin, Hero::Ayame][self.selected]
     }
 
     pub(super) fn scene(&self) -> Option<(Hero, &Model, Projection)> {

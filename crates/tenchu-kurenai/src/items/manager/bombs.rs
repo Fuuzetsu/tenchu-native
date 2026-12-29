@@ -75,9 +75,9 @@ impl Item {
         self.draw = Draw::None;
     }
 
-    pub(super) fn blast(&mut self, ctx: &mut Update, kind: u16) {
-        let position = self.body.position;
+    pub(super) fn blast(&mut self, ctx: &mut Update, kind: u16, position: Vec3) {
         ctx.events.push(HitEvent::Blast {
+            quake_origin: self.body.position,
             position,
             wind: [15., 100., 13.],
             quake: [6., 0.35, 1.],
@@ -110,7 +110,7 @@ impl Item {
             o.collision_flags |= 4;
             o.strike.damage = 50.;
             o.attack_filter &= !2;
-            self.blast(ctx, 0x71);
+            self.blast(ctx, 0x71, self.body.position);
             self.frames = 20;
             self.step = 1;
         }
@@ -167,8 +167,13 @@ impl Item {
             self.frames = 0;
             self.step = 4;
         }
+        self.blink();
+    }
+
+    pub(super) fn blink(&mut self) {
         self.frames += 1;
         if self.frames > 81 {
+            self.visible = false;
             self.body.flags |= 8;
         } else {
             self.visible = self.frames % (self.frames / 10 + 1) == 0;

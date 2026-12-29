@@ -54,7 +54,7 @@ fn kurenai_disc_death_ticks() {
                         0
                     })
                     .unwrap();
-                mission.tick_items(stage, data, &player, &mut || 0);
+                mission.tick_items(stage, data, &mut player, &mut || 0);
                 let c = &player.actor;
                 assert_eq!(c.motion, motion);
                 assert_eq!(mission.combat.players[0].is_some(), tick < removed);
@@ -95,7 +95,7 @@ fn kurenai_disc_death_ticks() {
                     player
                         .tick(data, stage, &port, control, &mut mission, &mut || 0)
                         .unwrap();
-                    mission.tick_items(stage, data, &player, &mut || 0);
+                    mission.tick_items(stage, data, &mut player, &mut || 0);
                 }
                 assert_eq!((player.actor.action, player.actor.life), (1, 100.0));
                 assert!(mission.items.items.is_empty());
@@ -194,7 +194,7 @@ fn kurenai_disc_substitution() {
                         &mut || 0,
                     )
                     .unwrap();
-                mission.tick_items(stage, data, &player, &mut || 0);
+                mission.tick_items(stage, data, &mut player, &mut || 0);
                 let c = &player.actor;
                 let item = mission.items.items.first();
                 assert_eq!(mission.combat.players[0].is_some(), tick >= restore);

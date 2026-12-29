@@ -934,3 +934,6 @@ mod hook;
 
 #[path = "throw_tests.rs"]
 mod throws;
+
+#[path = "mine_tests.rs"]
+mod mines;

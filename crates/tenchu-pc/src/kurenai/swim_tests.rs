@@ -73,8 +73,8 @@ fn kurenai_disc_swim_jumps() {
                 player
                     .tick(data, stage, &port, control, &mut m, &mut || 0)
                     .unwrap();
+                m.tick_items(stage, data, &mut player, &mut || 0);
                 let c = &player.actor;
-                m.tick_items(stage, data, &player, &mut || 0);
                 match tick {
                     108 if dive => {
                         assert_eq!((c.motion, c.step), (200, 4));

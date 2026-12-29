@@ -42,6 +42,7 @@ pub struct Opponent {
     pub item_flags: u32,
     pub position: Vec3,
     pub stage_position: Vec3,
+    pub bone_one: Option<Vec3>,
     pub radius: f32,
     pub life: f32,
     pub flags: u32,

@@ -57,7 +57,7 @@ fn kurenai_disc_placements() {
                 player
                     .tick(data, stage, &port, control, &mut m, &mut || 0)
                     .unwrap();
-                m.tick_items(stage, data, &player, &mut || {
+                m.tick_items(stage, data, &mut player, &mut || {
                     draws += 1;
                     0
                 });
@@ -114,7 +114,7 @@ fn kurenai_disc_pickup_full_then_interrupted() {
             player
                 .tick(data, stage, &port, control, &mut m, &mut || 0)
                 .unwrap();
-            m.tick_items(stage, data, &player, &mut || 0);
+            m.tick_items(stage, data, &mut player, &mut || 0);
             if tick == 3 {
                 assert_eq!(
                     (
@@ -170,7 +170,7 @@ fn kurenai_disc_crawl_pickup() {
             player
                 .tick(data, stage, &port, control, &mut m, &mut || 0)
                 .unwrap();
-            m.tick_items(stage, data, &player, &mut || 0);
+            m.tick_items(stage, data, &mut player, &mut || 0);
             let c = &player.actor;
             if c.action == 0x62 {
                 first.get_or_insert((tick, c.position));

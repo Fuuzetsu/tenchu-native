@@ -39,7 +39,7 @@ fn kurenai_disc_hook_to_roof() {
                 player
                     .tick(data, stage, &port, control, &mut m, &mut || 0)
                     .unwrap();
-                m.tick_items(stage, data, &player, &mut || 0);
+                m.tick_items(stage, data, &mut player, &mut || 0);
                 let c = &player.actor;
                 match tick {
                     0 => assert_eq!((c.action, c.motion, player.camera_action), (0x61, 129, 36)),
@@ -125,7 +125,7 @@ fn kurenai_disc_hook_cancel_and_miss() {
                 player
                     .tick(data, stage, &port, control, &mut m, &mut || 0)
                     .unwrap();
-                m.tick_items(stage, data, &player, &mut || 0);
+                m.tick_items(stage, data, &mut player, &mut || 0);
                 if cancel && tick == 32 {
                     assert_eq!((player.actor.step, player.item.held), (6, None));
                 }

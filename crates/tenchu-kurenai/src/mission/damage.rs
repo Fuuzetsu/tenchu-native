@@ -114,8 +114,11 @@ pub enum HitEvent {
         item: usize,
         kind: u16,
     },
+    FireworkLaunch(Vec3),
+    FireworkBurst(Vec3),
     Blast {
         position: Vec3,
+        quake_origin: Vec3,
         wind: [f32; 3],
         quake: [f32; 3],
         frames: i16,

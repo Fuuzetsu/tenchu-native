@@ -3,8 +3,10 @@
 mod hook;
 pub use hook::{Anchor, Rope};
 mod bombs;
+mod fireworks;
 mod flight;
 mod lures;
+mod mines;
 mod pickup;
 mod placement;
 use super::physics::{Body, DEEP_WATER, GROUND};
@@ -27,10 +29,12 @@ pub struct Manager {
     rice: lures::Rice,
     free: Vec<usize>,
     loader: Option<placement::Loader>,
+    pub colored_rice: u8,
     pub phase: u8,
     pub hit_phase: u8,
     pub sound_delay: [i16; 8],
     pub fireworks_frames: i16,
+    pub fireworks_source: Vec3,
     pub whistle: u16,
     pub delete_timer: i8,
     pub delete_all: bool,
@@ -44,10 +48,12 @@ impl Default for Manager {
             rice: Default::default(),
             loader: None,
             free: (FIRST_ITEM..FIRST_ITEM + CAPACITY).rev().collect(),
+            colored_rice: 0,
             phase: 0,
             hit_phase: 0,
             sound_delay: [0; 8],
             fireworks_frames: 0,
+            fireworks_source: Vec3::ZERO,
             whistle: 0,
             delete_timer: 0,
             delete_all: false,
@@ -102,6 +108,10 @@ pub struct Item {
     pub code: i16,
     pub mode: u8,
     pub hit_target: Option<usize>,
+    pub rice_color: Option<[u8; 3]>,
+    blast_radius: f32,
+    firework_distance: f32,
+    pub rocket_position: Vec3,
     pub aim_point: Option<Vec3>,
     pub effect_position: Vec3,
     pub body: Body,
@@ -184,8 +194,11 @@ impl Manager {
 
 struct Update<'a> {
     stage: &'a Stage,
+    fireworks_frames: &'a mut i16,
+    fireworks_source: &'a mut Vec3,
     rice: &'a mut lures::Rice,
-    owner: &'a Player,
+    owner: &'a mut Player,
+    selection: &'a mut super::Selection,
     combat: &'a mut Combat,
     events: &'a mut Vec<HitEvent>,
     random: &'a mut Random,
@@ -271,14 +284,22 @@ impl Item {
         match self.state {
             State::Held if self.code == 0x2710 => self.hook(ctx),
             State::HookFlight | State::HookWait | State::HookPull => self.hook(ctx),
+            State::Held if matches!(self.code, 0x2718 | 0x271f | 0x2722 | 0x2745) => {
+                self.planting(ctx)
+            }
             State::Held => self.held(ctx),
             State::Release | State::Drop | State::DropBound | State::Knocked => self.flight(ctx),
             State::Bound if self.code != 0x2735 => self.flight(ctx),
             State::Stay if matches!(self.code, 0x2715 | 0x2720 | 0x2723) => self.bomb_stay(ctx),
+            State::Stay if matches!(self.code, 0x2718 | 0x2722) => self.ground_item(ctx),
+            State::Stay if self.code == 0x2745 => self.fireworks(ctx),
+            State::Stay if self.code == 0x271f => self.claymore(ctx),
             State::Stay if self.code == 0x2719 => self.rice_stay(ctx),
             State::Stay if self.code == 0x274b => self.bone_stay(ctx),
             State::Stay if self.code != 0x2735 => self.bottle_stay(ctx),
-            State::Water if self.code != 0x2735 => self.sink(ctx),
+            State::Water if !matches!(self.code, 0x2735 | 0x271f | 0x2722 | 0x2745) => {
+                self.sink(ctx)
+            }
             State::DropStay => self.drop_stay(ctx),
             State::Explosion => self.explosion(ctx),
             State::Stationary => self.stationary(ctx),
@@ -403,7 +424,7 @@ impl Mission {
         &mut self,
         stage: &Stage,
         data: &crate::player::Resources,
-        player: &Player,
+        player: &mut Player,
         timer: &mut impl FnMut() -> u16,
     ) {
         let manager = &mut self.items;
@@ -443,6 +464,17 @@ impl Mission {
                     };
                     item.alpha = 128.0;
                     item.body.flags = 0;
+                    if item.code == 0x2718 {
+                        manager.colored_rice = (manager.colored_rice + 1) % 100;
+                        let colors = [
+                            [44, 44, 44],
+                            [46, 27, 29],
+                            [6, 23, 33],
+                            [29, 37, 17],
+                            [48, 46, 27],
+                        ];
+                        item.rice_color = Some(colors[manager.colored_rice as usize % 5]);
+                    }
                 }
             } else if item.state == State::Kill {
                 manager.free.push(item.id);
@@ -464,7 +496,10 @@ impl Mission {
             } else {
                 item.update(&mut Update {
                     stage,
+                    fireworks_frames: &mut manager.fireworks_frames,
+                    fireworks_source: &mut manager.fireworks_source,
                     owner: player,
+                    selection: &mut self.selection,
                     rice: &mut manager.rice,
                     phase: &mut manager.hit_phase,
                     sound_delay: &mut manager.sound_delay,

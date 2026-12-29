@@ -46,12 +46,16 @@ impl Item {
             }
             self.step = 1;
         } else if self.user_action != c.action || c.action_flags2 & 0x1000000 != 0 {
-            self.body.flags &= !0x8000;
-            self.detach(&ctx.owner.model, State::Drop);
-            self.drop_facing = wrap(c.rotation.y + (ctx.fraction() + 1.) * 1.8849558);
-            self.bounce_count = 0;
+            self.interrupt(ctx);
         }
         self.visible = self.body.flags & 0x8000 == 0;
+    }
+
+    pub(super) fn interrupt(&mut self, ctx: &mut Update) {
+        self.body.flags &= !0x8000;
+        self.detach(&ctx.owner.model, State::Drop);
+        self.drop_facing = wrap(ctx.owner.actor.rotation.y + (ctx.fraction() + 1.) * 1.8849558);
+        self.bounce_count = 0;
     }
 
     pub(super) fn move_horizontal(&mut self, ctx: &Update, dropping: bool) {
@@ -69,10 +73,14 @@ impl Item {
             return;
         }
         self.state = if hit & DEEP_WATER != 0 && (dropping || hit & GROUND != 0) {
-            State::Water
+            if self.code == 0x2718 {
+                State::DropStay
+            } else {
+                State::Water
+            }
         } else if hit & GROUND != 0 {
             if dropping
-                && (matches!(self.code, 0x2720 | 0x274b)
+                && (matches!(self.code, 0x2718 | 0x2720 | 0x274b)
                     || matches!(self.code, 0x2715 | 0x2723) && self.body.flags & 0x400 != 0)
             {
                 State::DropStay

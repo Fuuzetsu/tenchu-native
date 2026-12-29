@@ -26,7 +26,7 @@ fn kurenai_disc_bombs() {
                 player
                     .tick(data, stage, &port, control, &mut m, &mut || 0)
                     .unwrap();
-                m.tick_items(stage, data, &player, &mut || timer);
+                m.tick_items(stage, data, &mut player, &mut || timer);
                 for &event in &m.hit_events {
                     if let HitEvent::ItemEffect { kind, .. } | HitEvent::Effect { kind, .. } = event
                     {
@@ -115,7 +115,7 @@ fn kurenai_disc_bomb_contact() {
                 player
                     .tick(data, stage, &port, control, &mut m, &mut || 0)
                     .unwrap();
-                m.tick_items(stage, data, &player, &mut || 0);
+                m.tick_items(stage, data, &mut player, &mut || 0);
                 let item = &m.items.items[0];
                 if tick == 34 {
                     let center = item.body.position;
@@ -171,7 +171,7 @@ fn kurenai_disc_lures() {
                 player
                     .tick(data, stage, &port, control, &mut m, &mut || 0)
                     .unwrap();
-                m.tick_items(stage, data, &player, &mut || 0);
+                m.tick_items(stage, data, &mut player, &mut || 0);
                 let Some(item) = m.items.items.first() else {
                     end = tick;
                     break;
@@ -217,7 +217,7 @@ fn kurenai_disc_lures() {
                     None
                 );
                 m.items.delete_all = true;
-                m.tick_items(stage, data, &player, &mut || 0);
+                m.tick_items(stage, data, &mut player, &mut || 0);
                 assert!(m.combat.targets.is_empty());
             } else if available {
                 assert!(bounces.is_empty());

@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai planted items and fireworks (2026-12-29)
+
+Reference: user-provided tenchu-kurenai-decomp 8ba3a03, src/character/
+{item_use_placed,player_item_pickup,attachment_mine_sight,near_target,
+ground_altitude}.c, src/item/{placement,placement_floor,placement_wall,
+colored_rice,colored_rice_stay,mine,claymore,fireworks,manager_services,
+bomb,initialize,caltrop,definitions}.c. The player action and item callbacks
+share the inventory refund path. Claymore sensing uses the character's
+bone 1, height limits, sector edge distance and BOH occlusion. Fireworks
+preserve the reversed phase gate and distinct shock and obstruction origins.
+Launch and burst events await visual effects. Off-grid placement defaults
+the untouched terrain attribute to zero.
+
 ## Kurenai poisoned rice and dog bone (2026-12-29)
 
 Reference: user-provided tenchu-kurenai-decomp 8ba3a03, src/item/{dango,

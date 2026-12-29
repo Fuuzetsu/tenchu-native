@@ -81,15 +81,7 @@ impl Player {
         } else {
             (item.code, 1)
         };
-        if code == 0x2743 {
-            c.status |= 0x40;
-        }
-        if code == 0x2760 {
-            c.status |= 0x100;
-        }
-        if c.inventory.add(code, count) && primary {
-            m.selection.mark_acquired(code);
-        }
+        c.receive_item(code, count, &mut m.selection);
         Ok(())
     }
 
@@ -147,5 +139,24 @@ impl Player {
             }
         }
         Ok(())
+    }
+}
+
+impl crate::character::Character {
+    pub(crate) fn receive_item(
+        &mut self,
+        code: i16,
+        count: u8,
+        selection: &mut crate::items::Selection,
+    ) {
+        if code == 0x2743 {
+            self.status |= 0x40;
+        }
+        if code == 0x2760 {
+            self.status |= 0x100;
+        }
+        if self.inventory.add(code, count) && self.control_type == 0 {
+            selection.mark_acquired(code);
+        }
     }
 }

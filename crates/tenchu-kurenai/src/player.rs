@@ -579,6 +579,9 @@ impl Player {
         }
         self.actor
             .update_contact(&mut mission.combat, control.port == 0);
+        if let Some(o) = mission.combat.object_mut(Some(self.actor.id)) {
+            o.bone_one = Some(self.model.bone_position(1));
+        }
         self.weapons.update(&self.model, &data.weapons);
         if substituting {
             return Ok(());

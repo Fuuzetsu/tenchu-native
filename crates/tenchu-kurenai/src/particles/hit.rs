@@ -37,6 +37,12 @@ impl Effects {
             129 => (None, &[185, 186, 206]),
             132 => (None, &[232, 232, 232, 193]),
             159 => (Some(actor), &[229, 230, 231]),
+            165 => {
+                self.kill_spark = false;
+                self.create(237, Some(actor), position, Vec3::ZERO)
+                    .bone_index = 18;
+                return;
+            }
             _ => return,
         };
         let direction = if matches!(kind, 72 | 116) {

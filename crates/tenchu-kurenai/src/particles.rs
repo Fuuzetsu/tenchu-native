@@ -103,6 +103,7 @@ pub struct Animation {
     item: Option<usize>,
     hit: Option<usize>,
     phase: Phase,
+    repeating: bool,
     frames: i32,
     bone_index: i32,
     hit_height: f32,
@@ -122,6 +123,8 @@ enum Phase {
 struct Step<'a> {
     scene: Option<Scene<'a>>,
     kill_spark: bool,
+    paralysis: u8,
+    spawn_ring: bool,
     cyclone: cyclone::Cyclone,
     events: &'a mut Vec<HitEvent>,
     lights: Vec<Light>,
@@ -208,6 +211,7 @@ impl Effects {
             particles: Vec::new(),
             frame: render::Frame::default(),
             phase: Phase::Init,
+            repeating: false,
             hit: None,
             frames: 0,
             bone_index: -1,
@@ -332,6 +336,9 @@ impl Animation {
         }
         if matches!(self.phase, Phase::Init | Phase::Play)
             && (self.item_finished(ctx)
+                || self.kind == 237
+                    && self.owner.is_some()
+                    && ctx.combat.object(self.owner).is_none()
                 || ctx
                     .combat
                     .object(self.owner)
@@ -348,6 +355,7 @@ impl Animation {
                 self.phase = Phase::Set;
             }
             Phase::Set => {
+                self.repeating = recipe.repeat;
                 if matches!(self.kind, 165 | 291)
                     && let Some(pose) = self.owner.and_then(|id| ctx.combat.poses.get(&id))
                 {
@@ -369,7 +377,7 @@ impl Animation {
                 }
                 self.delay = match self.kind {
                     kind if status::pulse(kind) => u16::from(self.argument) * 2,
-                    151 | 159 => 10,
+                    88 | 151 | 159 => 10,
                     254 => u16::from(self.argument) * 20,
                     255 => u16::from(self.argument) * 10,
                     154 | 162 => (u16::from(self.argument) + 1) * 6,
@@ -453,7 +461,7 @@ impl Animation {
                 self.frame.origin = self.position;
                 self.frame.samples.clone_from(&self.particles);
                 let impact = self.animate(ctx, recipe);
-                if !recipe.repeat {
+                if !self.repeating {
                     self.frames -= 1;
                 }
                 if self.frames <= 0 {
@@ -521,7 +529,7 @@ impl Animation {
         let tint = self.dash_tint();
         for index in 0..self.particles.len() {
             let p = &mut self.particles[index];
-            if p.life == 0 && !recipe.repeat {
+            if p.life == 0 && !self.repeating {
                 continue;
             }
             let active = ctx.cutscene && (status::attached(self.kind) || self.kind == 85)
@@ -584,6 +592,25 @@ impl Animation {
                     }
                 }
                 let p = &mut self.particles[index];
+                if matches!(self.kind, 90..=92) {
+                    if self.kind == 90 && index == 0 && ctx.paralysis == 1 {
+                        ctx.spawn_ring = true;
+                        ctx.paralysis = 0;
+                    }
+                    if ctx.paralysis == 2 {
+                        self.repeating = false;
+                    }
+                    if self.kind == 92 {
+                        let (s, c) = sin_cos(-0.1);
+                        let d = p.position - self.position;
+                        let radial = crate::math::normalized(Vec3::new(
+                            c * d.x + s * d.z,
+                            0.,
+                            -s * d.x + c * d.z,
+                        )) * p.size.z;
+                        p.position = self.position + radial.with_y(d.y);
+                    }
+                }
                 match self.kind {
                     4 | 207 | 225 => p.wander(ctx),
                     254 | 255 => ctx.cyclone.update(p, index),
@@ -646,6 +673,7 @@ impl Animation {
                     180 | 208 | 219 | 239 | 240 | 250 | 286 | 290 | 292 | 340 => p.velocity *= 0.9,
                     82
                     | 84
+                    | 86
                     | 95
                     | 174
                     | 176
@@ -698,6 +726,7 @@ impl Animation {
                         | 293
                         | 294
                         | 82
+                        | 90..=92
                         | 93
                         | 94
                         | 99
@@ -730,7 +759,7 @@ impl Animation {
                 continue;
             }
             particle.life -= 1;
-            if particle.life <= 0 && recipe.repeat {
+            if particle.life <= 0 && self.repeating {
                 if self.kind == 237 {
                     self.bone_origin(ctx);
                 }
@@ -765,6 +794,8 @@ impl Mission {
         let mut ctx = Step {
             scene,
             kill_spark: effects.kill_spark,
+            paralysis: effects.paralysis,
+            spawn_ring: false,
             lights: std::mem::take(&mut effects.lights),
             fade: &mut self.game.fade,
             cyclone: effects.cyclone,
@@ -782,12 +813,11 @@ impl Mission {
             timer,
             combat: &mut self.combat,
         };
-        let count = effects.tasks.len();
         for priority in [15011, 20000, 23000, 23001] {
             if priority == 23000 {
                 effects.cloths.retain_mut(|c| c.tick(stage, ctx.combat));
             }
-            for index in (0..count).rev() {
+            for index in (0..effects.tasks.len()).rev() {
                 let task = &mut effects.tasks[index];
                 if task.priority() != priority {
                     continue;
@@ -823,6 +853,16 @@ impl Mission {
                     });
                 }
             }
+            // The floor task runs at 20000. Its child enters the same
+            // dispatch pass at 23000, before older tasks in that group.
+            if priority == 20000 && ctx.spawn_ring {
+                let player = scene
+                    .map(|s| (s.player.actor.id, s.player.actor.stage_position))
+                    .or_else(|| ctx.combat.players[0].map(|p| (p.id, p.stage_position)));
+                if let Some((id, point)) = player {
+                    effects.create(92, Some(id), point, Vec3::ZERO);
+                }
+            }
             if priority == 15011 {
                 effects
                     .stage
@@ -850,6 +890,7 @@ impl Mission {
             }
         }
         effects.lights = ctx.lights;
+        effects.paralysis = ctx.paralysis;
         effects.cyclone = ctx.cyclone;
     }
 }

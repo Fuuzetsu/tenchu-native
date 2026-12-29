@@ -80,6 +80,9 @@ fn kurenai_disc_area_attacks() {
     use tenchu_kurenai::{
         combat::Hit,
         input::{Pad, Port},
+        particles::Task,
+        player::View,
+        projection::Projection,
     };
     for (id, action, axis) in [
         (5, 0x35, 127),
@@ -90,10 +93,20 @@ fn kurenai_disc_area_attacks() {
         let escapes = axis == 0;
         let (mut p, mut m, mut roster) =
             attacking_guard(&assets, &stage, &mut data, id, action, 250.);
+        let view = Projection::player(
+            View {
+                eye: p.actor.position + glam::Vec3::new(0., -150., -300.),
+                target: p.actor.position,
+                ..Default::default()
+            },
+            640.,
+        );
         m.enemy_control = 1;
         let mut port = Port::default();
         let mut origin = None;
-        for tick in 0..=270 {
+        let stop = if escapes { 120 } else { 269 };
+        let last = if id == 5 { stop + 120 } else { 270 };
+        for tick in 0..=last {
             m.combat.contacts(0);
             m.hit_events.clear();
             let mut pad = Pad::default();
@@ -140,15 +153,97 @@ fn kurenai_disc_area_attacks() {
                 assert_eq!(
                     m.particles.paralysis,
                     match tick {
-                        0..=59 => 0,
-                        60..=268 => 1,
-                        _ => 2,
+                        60 => 1,
+                        269.. => 2,
+                        _ => 0,
                     }
                 );
+            }
+            if id == 5 {
+                let mut draws = 0;
+                m.tick_particles(&stage, &data, view, &mut || {
+                    draws += 1;
+                    32767
+                });
+                let layer = |kind| {
+                    m.particles.tasks.iter().find_map(|task| match task {
+                        Task::Animation(a) if a.kind == kind => Some(a.as_ref()),
+                        _ => None,
+                    })
+                };
+                assert_eq!(layer(90).is_some(), (30..stop + 60).contains(&tick));
+                assert_eq!(layer(91).is_some(), (30..stop + 120).contains(&tick));
+                assert_eq!(
+                    layer(92).is_some(),
+                    !escapes && (60..stop + 120).contains(&tick)
+                );
+                if tick == 31 {
+                    assert_eq!(draws, 696);
+                    let hand = roster.get(1).unwrap().unit.model.bone_position(19);
+                    for kind in [86, 87, 88] {
+                        assert_eq!(layer(kind).unwrap().position, hand);
+                    }
+                }
+                if !escapes && tick == 61 {
+                    assert_eq!(layer(92).unwrap().particles.len(), 16);
+                }
+                if !escapes && tick == 62 {
+                    let ring = layer(92).unwrap();
+                    for p in ring.particles.iter().filter(|p| p.life > 1) {
+                        let radius = (p.position - ring.position).with_y(0.).length();
+                        assert!((radius - p.size.z).abs() < 0.001);
+                    }
+                }
             }
             assert_eq!(p.actor.life, 100.);
         }
     }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_boss_body_spark() {
+    use tenchu_kurenai::{particles::Task, save::Save};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let save = Save::default();
+    let mut mission = Mission::new(28, 1);
+    mission.mode = GameMode::BossPractice;
+    let mut world = save
+        .loadout(Hero::Ayame)
+        .load_world(&assets, 0, mission, &save)
+        .unwrap();
+    let mut first = None;
+    let mut moved = false;
+    for tick in 0..24 {
+        world
+            .tick(&Default::default(), Default::default(), &mut || 7)
+            .unwrap();
+        let spark = world
+            .mission
+            .particles
+            .tasks
+            .iter()
+            .find_map(|task| match task {
+                Task::Animation(a) if a.kind == 237 => Some(a),
+                _ => None,
+            });
+        assert_eq!(spark.is_some(), (3..22).contains(&tick));
+        if (4..=20).contains(&tick) {
+            let spark = spark.unwrap();
+            let boss = &mut world.roster.get_mut(0).unwrap().unit;
+            assert_eq!(spark.particles.len(), 16);
+            let initial = *first.get_or_insert(spark.position);
+            if tick == 4 {
+                assert_eq!(initial, boss.model.bone_position(18));
+            }
+            moved |= spark.position != initial;
+            if tick == 20 {
+                boss.actor.action_flags2 |= 0x800000000;
+            }
+        }
+    }
+    assert!(moved);
 }
 
 #[test]

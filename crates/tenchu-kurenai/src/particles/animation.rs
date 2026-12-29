@@ -127,14 +127,14 @@ impl Particle {
             transform(rotation, velocity.extend(1.)).truncate()
         };
         self.acceleration = if matches!(
-            kind, 93 | 94 | 96..=99 | 165 | 227 | 229..=231 | 236 | 290 | 291 | 294 |
-            321..=324 | 329 | 330 | 332..=336 | 341..=346|237|246|252|350..=353
+            kind, 86 | 93 | 94 | 96..=99 | 165 | 227 | 229..=231 | 236 | 237 | 246 | 252 |
+            290 | 291 | 294 | 321..=324 | 329 | 330 | 332..=336 | 341..=346 | 350..=353
         ) {
             acceleration
         } else {
             transform(rotation, acceleration.extend(1.)).truncate()
         };
-        if !restart && matches!(kind, 93 | 94 | 99 | 239 | 240 | 249 | 290) {
+        if !restart && matches!(kind, 90..=94 | 99 | 239 | 240 | 249 | 290) {
             self.position.y = ctx.ground.height(self.position).y - 1.5;
         }
         if !restart && kind == 83 {
@@ -280,7 +280,8 @@ impl Particle {
         }
         if matches!(
             kind,
-            4 | 24 | 25 | 30 | 43 | 53 | 113 | 123 | 131..=137 | 141 | 146 | 147 | 193 | 202..=204 | 214 | 226 | 315 | 316 | 318 | 320 | 354|219|245
+            4 | 24 | 25 | 30 | 43 | 53 | 90 | 113 | 123 | 131..=137 | 141 | 146 | 147 |
+            193 | 202..=204 | 214 | 219 | 226 | 245 | 315 | 316 | 318 | 320 | 354
         ) && self.material_ended()
         {
             self.material_frame = 0;

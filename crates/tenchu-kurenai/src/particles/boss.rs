@@ -46,6 +46,20 @@ pub(super) fn sand_center(position: Vec3, rotation: Mat4) -> Vec3 {
 }
 
 impl Effects {
+    pub(crate) fn paralysis_rings(
+        &mut self,
+        owner: usize,
+        model: &Model,
+        player: &crate::character::Character,
+    ) {
+        for kind in [86, 86, 87, 88] {
+            self.at_bone(kind, owner, model, 19);
+        }
+        for kind in [90, 91] {
+            self.create(kind, Some(player.id), player.stage_position, Vec3::NEG_Y);
+        }
+    }
+
     pub(super) fn at_bone(
         &mut self,
         kind: u16,
@@ -137,7 +151,9 @@ impl Animation {
                 w_axis: glam::Vec4::W,
                 ..bone
             },
-            6 | 20 | 23 | 105..=107 | 217 | 238 | 248 | 249 | 284..=287 | 293 => Mat4::IDENTITY,
+            6 | 20 | 23 | 87 | 88 | 105..=107 | 217 | 238 | 248 | 249 | 284..=287 | 293 => {
+                Mat4::IDENTITY
+            }
             _ => self
                 .owner
                 .and_then(|id| ctx.combat.poses.get(&id))

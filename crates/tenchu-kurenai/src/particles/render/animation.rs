@@ -90,7 +90,7 @@ impl Draw<'_> {
         let extent = recipe.texture.extent.map(f32::from);
         for (i, p) in samples.iter().enumerate() {
             if p.delay != 0
-                || p.life == 0 && !recipe.repeat
+                || p.life == 0 && (!recipe.repeat || matches!(kind, 90..=92))
                 || !unlimited(kind) && !self.view.particle_range(p.position)
             {
                 continue;

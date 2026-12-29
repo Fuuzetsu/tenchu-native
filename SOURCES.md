@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai boss hand and paralysis effects (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/character/{enemy_body_effect,
+effect_lifetime,bs03_paralysis,effect_hit_paralysis}.c supply the spark
+owner and the signals for the paralysis rings. Followed src/particle/
+{create_hit,create_hit_task,create_bone_task,animation_delay,
+animation_position,animation_end,animation_special,task_update}.c
+for the delayed hand flash, floor placement, hit-triggered orbit and
+cancellation. src/task/{lifecycle,dispatch}.c place the inner ring's
+first callback later in the same update, at priority 23000.
+
 ## Kurenai sound library playback (2026-12-30)
 
 The native library follows tenchu-audio's local variant and preview

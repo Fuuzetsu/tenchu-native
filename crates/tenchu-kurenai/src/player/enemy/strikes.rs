@@ -38,6 +38,8 @@ impl Enemy {
             (0x35, 5) => {
                 if a.actor.step == 1 && a.motion_event & 1 != 0 {
                     m.paralysis_hit(stage, a.actor.id, player.actor.stage_position);
+                    m.particles
+                        .paralysis_rings(a.actor.id, &a.model, &player.actor);
                     a.effects.push(crate::player::Effect::Hit {
                         id: 162,
                         position: Some(a.actor.stage_position),

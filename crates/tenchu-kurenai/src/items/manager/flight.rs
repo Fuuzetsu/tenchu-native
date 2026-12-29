@@ -68,6 +68,15 @@ impl Item {
                 self.visible = true;
                 return;
             }
+            if self.code == 0x2765 {
+                self.angles.y = -FRAC_PI_2;
+                self.body.position = Vec3::X * 75.;
+            }
+            if self.code == 0x274d {
+                self.body.flags |= 0x8000;
+                self.step = 14;
+                return;
+            }
             if self.bottle() {
                 self.body.flags |= 0x8000;
                 self.angles.x = FRAC_PI_2;
@@ -77,7 +86,10 @@ impl Item {
         } else if self.step != 12
             && (self.user_action != c.action || c.action_flags2 & 0x1000000 != 0)
         {
-            if matches!(self.step, 2 | 3) || self.step == 8 && self.body.flags & 0x10000 != 0 {
+            if self.step == 14 {
+                self.release(&ctx.owner.model);
+            } else if matches!(self.step, 2 | 3) || self.step == 8 && self.body.flags & 0x10000 != 0
+            {
                 self.body.flags |= 8;
             } else {
                 self.interrupt(ctx);
@@ -394,7 +406,7 @@ impl Item {
             }
             if matches!(
                 self.code,
-                0x2713 | 0x2716 | 0x2717 | 0x271a | 0x271b | 0x272f | 0x2742
+                0x2713 | 0x2716 | 0x2717 | 0x271a | 0x271b | 0x272f | 0x2742 | 0x274d | 0x2765
             ) {
                 if self.code != 0x2713 {
                     self.direction = normalized(self.direction);

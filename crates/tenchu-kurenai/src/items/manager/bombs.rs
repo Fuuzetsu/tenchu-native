@@ -80,6 +80,9 @@ impl Item {
     }
 
     pub(super) fn blast(&mut self, ctx: &mut Update, kind: u16, position: Vec3) {
+        if kind == 0x76 {
+            ctx.events.push(HitEvent::GroundEffect { kind, position });
+        }
         ctx.events.push(HitEvent::Blast {
             quake_origin: self.body.position,
             position,
@@ -91,12 +94,14 @@ impl Item {
             ctx.sound_delay[0] = 10;
             ctx.events.push(HitEvent::Sound(self.id, 0x3d));
         }
-        ctx.events.push(HitEvent::Effect {
-            actor: self.id,
-            kind,
-            position,
-            angles: self.angles,
-        });
+        if kind != 0x76 {
+            ctx.events.push(HitEvent::Effect {
+                actor: self.id,
+                kind,
+                position,
+                angles: self.angles,
+            });
+        }
         ctx.events.push(HitEvent::Noise {
             position,
             range_squared: 6250000.,

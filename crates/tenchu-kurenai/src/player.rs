@@ -454,6 +454,7 @@ impl Player {
         control.cutscene_status |= mission.game.cutscene_status;
         if control.port == 0 {
             mission.items.eye = control.view.eye;
+            mission.items.aim = control.view.target - control.view.eye;
         }
         self.actor.control_type = control.port;
         self.actor
@@ -606,6 +607,9 @@ impl Player {
                     bones: std::array::from_fn(|i| self.model.bone(i)),
                 },
             );
+        }
+        if self.item.bow && self.actor.action != 0x61 {
+            self.restore_bow(data)?;
         }
         self.weapons.update(&self.model, &data.weapons);
         if substituting {

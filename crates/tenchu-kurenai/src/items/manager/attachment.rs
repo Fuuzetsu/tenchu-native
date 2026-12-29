@@ -26,7 +26,12 @@ impl Item {
                 return false;
             }
         }
-        let Some(pose) = ctx.combat.poses.get(&target.id) else {
+        self.attach_bone(ctx, target.id, 1.)
+    }
+
+    pub(super) fn attach_bone(&mut self, ctx: &mut Update, target: usize, sign: f32) -> bool {
+        let p = self.body.position;
+        let Some(pose) = ctx.combat.poses.get(&target) else {
             return false;
         };
         let mut closest = 1000000.;
@@ -42,10 +47,14 @@ impl Item {
             return false;
         };
         self.attached_bone = index;
-        self.body.position =
-            (p - pose.bones[index].w_axis.truncate()) * if closest <= 400. { 0.7 } else { 0.35 };
+        self.body.position = (p - pose.bones[index].w_axis.truncate())
+            * if closest <= 400. {
+                sign * 0.7
+            } else {
+                sign * 0.35
+            };
         self.local_position = self.body.position;
-        self.hit_target = Some(target.id);
+        self.hit_target = Some(target);
         self.body.flags |= 0x1800;
         self.state = State::Stay;
         self.step = 0;

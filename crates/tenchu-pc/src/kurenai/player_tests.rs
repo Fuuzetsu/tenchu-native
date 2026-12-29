@@ -951,3 +951,6 @@ mod magic;
 
 #[path = "weapon_tests.rs"]
 mod weapons;
+
+#[path = "arrow_tests.rs"]
+mod arrows;

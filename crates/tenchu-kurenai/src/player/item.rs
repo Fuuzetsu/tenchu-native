@@ -18,6 +18,7 @@ use tenchu_assets::Result;
 #[derive(Debug, Default)]
 pub struct ItemUse {
     pub code: i16,
+    pub(super) bow: bool,
     pub held: Option<usize>,
     pub side: u8,
     frames: i16,
@@ -159,7 +160,9 @@ impl Player {
             0x2714 => self.caltrops(data, m),
             0x2730 | 0x2731 | 0x2738 => self.magic(data, m, timer),
             0x2742 => self.spread_throw(data, control, m),
-            0x2713 | 0x2716 | 0x271a | 0x272f | 0x276b => self.sight_item(data, stage, control, m),
+            0x2713 | 0x2716 | 0x271a | 0x272f | 0x276b | 0x274d | 0x2765 => {
+                self.sight_item(data, stage, control, m)
+            }
             0x2715 | 0x2719 | 0x271c | 0x2720 | 0x2721 | 0x2723 | 0x2737 | 0x274b => {
                 self.throw_item(data, control, m)
             }

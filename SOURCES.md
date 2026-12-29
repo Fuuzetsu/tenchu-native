@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai arrows (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/item_use_arrow.c`,
+`item_use_fire_arrow.c`, `src/item/arrow.c`, `arrow_flight.c`,
+`arrow_attachment.c`, `held.c`, `initialize.c`, `delete.c` and
+`include/projectile_flight.h`. The temporary bow restores at priority 9101
+before weapon updates. Arrow impacts use the outgoing attack contact and
+negative nearest-bone offset. The model follows the target beginning on the
+next update. The fire arrow's blast clears owner immunity. The isolated disc
+fixtures exercise player-owned launches. Enemy aiming still needs live actors.
+
 ## Kurenai melee equipment (2026-12-29)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/item_use_weapons.c`,

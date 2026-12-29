@@ -5,6 +5,33 @@ use tenchu_assets::{
 };
 
 impl Player {
+    pub(super) fn equip_bow(&mut self) -> Result<()> {
+        self.item.bow = true;
+        self.weapons.equip(20)?;
+        self.weapons
+            .event(Event::Weapon(true), &self.actor, &mut self.model);
+        self.weapons.restore &= !1;
+        self.model.parts |= 0x80;
+        Ok(())
+    }
+
+    pub(in crate::player) fn restore_bow(&mut self, data: &Resources) -> Result<()> {
+        self.item.bow = false;
+        let equipped = self.actor.inventory.equipped;
+        if matches!(equipped, 0x2760 | 0x2762) {
+            self.weapons.restore |= 1;
+        }
+        if matches!(equipped, 0x2761..=0x2763) {
+            self.model.parts &= !0x80;
+        }
+        self.weapons.equip(match equipped {
+            0x2761 => 4,
+            0x2766 => 19,
+            0x2767 => 25,
+            _ => data.definition.weapon,
+        })
+    }
+
     pub(super) fn switch_weapon(&mut self, data: &Resources, m: &mut Mission) -> Result<()> {
         if self.actor.step != 0 {
             if self.motion_end() {

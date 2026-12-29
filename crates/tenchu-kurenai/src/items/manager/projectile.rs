@@ -46,7 +46,7 @@ impl Item {
             ItemResponse::Reflect(owner) | ItemResponse::Deflect(owner)
                 if matches!(
                     self.code,
-                    0x2713 | 0x2717 | 0x271b | 0x272f | 0x276b | 0x2742
+                    0x2713 | 0x2717 | 0x271b | 0x272f | 0x276b | 0x2742 | 0x274d | 0x2765
                 ) =>
             {
                 self.owner = Some(owner);

@@ -3,6 +3,7 @@
 mod hook;
 mod incense;
 pub use hook::{Anchor, Rope};
+mod arrow;
 mod attachment;
 mod bees;
 pub use bees::{Bee, Swarm};
@@ -40,6 +41,9 @@ pub struct Manager {
     hive_active: bool,
     pub items: Vec<Item>,
     pub eye: Vec3,
+    pub(crate) aim: Vec3,
+    arrow_count: u8,
+    clear_arrow: bool,
     rice: lures::Rice,
     incense: [Option<usize>; 8],
     free: Vec<usize>,
@@ -63,6 +67,9 @@ impl Default for Manager {
             swarms: Vec::new(),
             hive_active: false,
             eye: Vec3::ZERO,
+            aim: Vec3::ZERO,
+            arrow_count: 0,
+            clear_arrow: false,
             rice: Default::default(),
             incense: [None; 8],
             loader: None,
@@ -239,6 +246,8 @@ struct Update<'a> {
     stage: &'a Stage,
     total_count: u32,
     eye: Vec3,
+    aim: Vec3,
+    clear_arrow: &'a mut bool,
     cutscene: bool,
     model_loading: bool,
     swarms: &'a mut Vec<Swarm>,
@@ -361,6 +370,13 @@ impl Item {
             State::Explosion if self.code == 0x272f => self.sticky_blast(ctx),
             State::Stay if self.code == 0x271b => self.bell(ctx),
             State::Knocked if self.code == 0x271b => self.projectile(ctx),
+            State::Release | State::Drop | State::Knocked | State::Reflected
+                if matches!(self.code, 0x2765 | 0x274d) =>
+            {
+                self.arrow(ctx)
+            }
+            State::Bound | State::Stay if self.code == 0x2765 => self.arrow_stay(ctx),
+            State::Bound | State::Stay if self.code == 0x274d => self.fire_arrow_blast(ctx),
             State::Reflected => self.projectile(ctx),
             State::Release | State::Bound | State::Knocked
                 if matches!(self.code, 0x2713 | 0x2717 | 0x276b) =>
@@ -456,7 +472,12 @@ impl Item {
                 unreachable!()
             }
         }
-        if self.visible && self.body.flags & 0x1800 == 0x1800 && self.hit_target.is_some() {
+        // ArrowDisp uses the local offset on impact. ArrowStay follows the host next tick.
+        if self.visible
+            && self.body.flags & 0x1800 == 0x1800
+            && self.hit_target.is_some()
+            && (self.code != 0x2765 || self.step != 0)
+        {
             self.update_attachment(ctx);
         }
         match self.draw {
@@ -596,7 +617,12 @@ impl Mission {
                     };
                     item.alpha = 128.0;
                     item.body.flags = 0;
-                    if item.code == 0x272f {
+                    if item.code == 0x2765 {
+                        manager.arrow_count += 1;
+                        if manager.arrow_count > 12 {
+                            manager.clear_arrow = true;
+                        }
+                    } else if item.code == 0x272f {
                         let id = item.id;
                         let _ = manager.allocate(Some(id), 0x272e);
                     } else if item.code == 0x2718 {
@@ -623,6 +649,9 @@ impl Mission {
             {
                 item.state = State::Kill;
                 item.body.flags |= 0x200008;
+                if item.code == 0x2765 {
+                    manager.arrow_count = manager.arrow_count.saturating_sub(1);
+                }
                 if item.code == 0x271c {
                     manager.hive_active = false;
                 }
@@ -647,6 +676,8 @@ impl Mission {
                     stage,
                     total_count: self.total_count,
                     eye: manager.eye,
+                    aim: manager.aim,
+                    clear_arrow: &mut manager.clear_arrow,
                     cutscene: self.game.cutscene_status & 1 != 0,
                     fireworks_frames: &mut manager.fireworks_frames,
                     fireworks_source: &mut manager.fireworks_source,

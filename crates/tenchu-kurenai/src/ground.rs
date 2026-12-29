@@ -110,17 +110,13 @@ impl<'a> Ground<'a> {
         }
     }
 
-    fn grid_size(&self) -> f32 {
+    pub(crate) fn grid_size(&self) -> f32 {
         // Each ground bank load overwrites the same global.
         self.banks.last().unwrap().spacing
     }
 
     pub fn player_altitude(&self, position: Vec3) -> Altitude {
-        let Some(Quad {
-            vertices: [a, b, c, d],
-            attribute,
-        }) = self.quad(position)
-        else {
+        let Some(quad) = self.quad(position) else {
             return Altitude {
                 height: Height {
                     y: 1.0,
@@ -129,30 +125,16 @@ impl<'a> Ground<'a> {
                 steep_normal: None,
             };
         };
-        let minimum = a.y.min(b.y).min(c.y).min(d.y);
-        let maximum = a.y.max(b.y).max(c.y).max(d.y);
-        let threshold = 1.72 * self.grid_size();
-        let mut face = [a, b, c];
-        let mut steep_normal = None;
-        if position.y >= minimum && minimum - maximum < -threshold.max(60.0) {
-            let isolated = |v: Vec3, l: Vec3, r: Vec3| {
-                (l.y - v.y).abs() > threshold && (r.y - v.y).abs() > threshold
-            };
-            if isolated(b, a, d) {
-                face = [b, a, d];
-            } else if isolated(c, a, d) {
-                face = [c, a, d];
-            } else if isolated(d, b, c) {
-                face = [d, b, c];
-            }
-            let [p, q, r] = face;
-            let normal = (p - q).cross(r - q);
-            steep_normal = Some(normalized(if normal.y > 0.0 { -normal } else { normal }));
-        }
+        let (minimum, maximum) = quad.extents();
+        let [a, b, c, _] = quad.vertices;
+        let (face, steep_normal) = match quad.steep_face(position.y, self.grid_size()) {
+            Some((face, normal)) => (face, Some(normal)),
+            None => ([a, b, c], None),
+        };
         Altitude {
             height: Height {
                 y: triangle_height(position, face).clamp(minimum, maximum),
-                attribute: Some(attribute),
+                attribute: Some(quad.attribute),
             },
             steep_normal,
         }
@@ -229,9 +211,40 @@ pub enum Diagonal {
 }
 
 impl Quad {
-    fn overlaps(&self, low: f32, high: f32) -> bool {
+    fn extents(&self) -> (f32, f32) {
         let [a, b, c, d] = self.vertices.map(|v| v.y);
-        high >= a.min(b).min(c).min(d) && low <= a.max(b).max(c).max(d)
+        (a.min(b).min(c).min(d), a.max(b).max(c).max(d))
+    }
+
+    pub(crate) fn steep_face(&self, y: f32, size: f32) -> Option<([Vec3; 3], Vec3)> {
+        let [a, b, c, d] = self.vertices;
+        let (minimum, maximum) = self.extents();
+        let threshold = 1.72 * size;
+        if y < minimum || minimum - maximum >= -threshold.max(60.0) {
+            return None;
+        }
+        let mut face = [a, b, c];
+        let isolated = |v: Vec3, l: Vec3, r: Vec3| {
+            (l.y - v.y).abs() > threshold && (r.y - v.y).abs() > threshold
+        };
+        if isolated(b, a, d) {
+            face = [b, a, d];
+        } else if isolated(c, a, d) {
+            face = [c, a, d];
+        } else if isolated(d, b, c) {
+            face = [d, b, c];
+        }
+        let [p, q, r] = face;
+        let normal = (p - q).cross(r - q);
+        Some((
+            face,
+            normalized(if normal.y > 0.0 { -normal } else { normal }),
+        ))
+    }
+
+    fn overlaps(&self, low: f32, high: f32) -> bool {
+        let (minimum, maximum) = self.extents();
+        high >= minimum && low <= maximum
     }
 
     fn intersect(&self, from: Vec3, direction: Vec3, diagonal: Diagonal) -> Option<(Vec3, Vec3)> {

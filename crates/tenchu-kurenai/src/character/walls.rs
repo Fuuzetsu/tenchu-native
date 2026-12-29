@@ -1,0 +1,301 @@
+use super::Character;
+use crate::{
+    collision::{Query, Search},
+    ground::Ground,
+    math::{normalized, sin_cos},
+};
+use glam::{Vec2, Vec3};
+use tenchu_assets::kurenai::collision::Group;
+
+pub(super) fn xz_squared(v: Vec3) -> f32 {
+    v.x * v.x + v.z * v.z
+}
+
+#[derive(Default)]
+struct Corrections {
+    min: Vec2,
+    max: Vec2,
+}
+
+impl Corrections {
+    fn add(&mut self, v: Vec3) {
+        let correction = Vec2::new(v.x, v.z);
+        self.min = self.min.min(correction);
+        self.max = self.max.max(correction);
+    }
+
+    fn result(&self) -> Vec2 {
+        let mut v = self.min + self.max;
+        for i in 0..2 {
+            if self.min[i] < 0.0 && self.max[i] > 0.0 {
+                v[i] *= 0.5;
+            }
+        }
+        v
+    }
+}
+
+impl Character {
+    fn pending_push(&mut self) {
+        if self.action_flags2 & 0x2000 == 0 {
+            return;
+        }
+        for (i, axis) in [0, 2].into_iter().enumerate() {
+            let push = &mut self.wall_push[i];
+            let movement = &mut self.movement[axis];
+            if (*push > 0.0 && *movement < 0.0) || (*push < 0.0 && *movement > 0.0) {
+                *movement = push.clamp(-5.0, 5.0);
+                *push -= *movement;
+            } else if (*push > 0.0 && *push > *movement) || (*push < 0.0 && *push < *movement) {
+                *movement = *push;
+            }
+        }
+        if self.wall_push == Vec2::ZERO {
+            self.action_flags2 &= !0x2000;
+        }
+    }
+
+    fn apply_corrections(&mut self, original: Vec3, limit: f32) {
+        if original.y != self.movement.y {
+            let difference = original.y - self.movement.y;
+            self.stage_position.y -= difference;
+            self.position.y -= difference;
+        }
+        for (i, axis) in [0, 2].into_iter().enumerate() {
+            let initial = original[axis];
+            let corrected = &mut self.movement[axis];
+            if initial == *corrected {
+                self.wall_push[i] = 0.0;
+                continue;
+            }
+            self.action_flags2 |= 0x400;
+            if (initial >= 0.0 && *corrected < 0.0)
+                || (initial <= 0.0 && *corrected > 0.0)
+                || initial.abs() < corrected.abs()
+            {
+                let step = corrected.clamp(-limit, limit);
+                self.wall_push[i] = *corrected - step;
+                if step != *corrected {
+                    *corrected = step;
+                    self.action_flags2 |= 0x2000;
+                }
+            }
+            self.stage_position[axis] -= initial - *corrected;
+        }
+    }
+
+    pub(super) fn normal_move(&mut self, groups: &[Group], ground: &Ground) {
+        self.action_flags2 &= !0x30400;
+        self.wall_normal = Vec3::ZERO;
+        self.stage_position += self.movement;
+        self.movement.x = self.stage_position.x - self.previous_stage_position.x;
+        self.movement.z = self.stage_position.z - self.previous_stage_position.z;
+        if self.movement == Vec3::ZERO && self.action_flags2 & 0x2000 == 0 {
+            self.action_flags &= !1;
+            self.contact_position.y = self.stage_position.y;
+            return;
+        }
+        self.action_flags |= 1;
+        let movement = self.movement;
+        self.pending_push();
+        self.ground_move(groups, self.previous_stage_position);
+        self.extra_walls(ground, self.previous_stage_position);
+        self.apply_corrections(movement, 5.0);
+    }
+
+    fn ground_move(&mut self, groups: &[Group], mut probe: Vec3) {
+        let horizontal = self.movement.with_y(0.0);
+        let (distance, direction, fast) = if horizontal == Vec3::ZERO {
+            let (s, c) = sin_cos(self.rotation.y);
+            (self.radius, Vec3::new(-s, 0.0, -c), false)
+        } else {
+            let speed = xz_squared(horizontal).sqrt();
+            (speed + self.radius, normalized(horizontal), speed >= 4.0)
+        };
+        if self.motion == 0x62 {
+            probe.y = self.stage_position.y - 60.0;
+        } else {
+            probe.y -= 60.0 + self.movement.y;
+        }
+        let query = Query {
+            mask: 0x840000,
+            exclude: 0,
+            player: false,
+        };
+        let hits = query.search(
+            groups,
+            probe,
+            direction * distance,
+            Search::Many {
+                radius: self.radius,
+                capacity: 16,
+            },
+        );
+        if hits.count() == 0 {
+            return;
+        }
+        let mut extrema = Corrections::default();
+        extrema.add(self.movement);
+        let destination = self.stage_position + self.movement;
+        let mut touched = false;
+        if let Some(contact) = hits.line {
+            if contact.surface(groups).flags & 0x20 != 0 {
+                self.flags |= 0x1000;
+            }
+            let normal = contact.normal(groups);
+            self.wall_normal += normal;
+            extrema.add(normal * (distance - contact.distance));
+            touched = true;
+        }
+        for contact in hits.contacts {
+            let distance = if contact.distance < self.radius {
+                contact.distance
+            } else if fast {
+                let d = contact.position.distance(destination);
+                if d >= self.radius {
+                    continue;
+                }
+                d
+            } else {
+                continue;
+            };
+            if contact.surface(groups).flags & 0x20 != 0 {
+                self.flags |= 0x1000;
+            }
+            let normal = contact.normal(groups);
+            if normal.y.abs() < 0.9 {
+                extrema.add(normal * (self.radius - distance));
+                self.wall_normal += normal;
+                touched = true;
+            }
+        }
+        if touched {
+            let step = extrema.result();
+            self.movement.x = step.x;
+            self.movement.z = step.y;
+        }
+    }
+}
+
+impl Ground<'_> {
+    fn wall_boundary(&self, mut p: Vec3, axis: usize, movement: f32) -> Option<f32> {
+        let grid = self.grid_size();
+        let end = p[axis] + movement;
+        let positive = movement > 0.0;
+        let mut remaining = movement;
+        loop {
+            if let Some(quad) = self.quad(p) {
+                let v = quad.vertices;
+                let (mut min, mut max) = (0, 0);
+                for index in 1..4 {
+                    if v[index].y < v[min].y {
+                        min = index;
+                    } else if v[index].y > v[max].y {
+                        max = index;
+                    }
+                }
+                if p.y >= v[min].y && (v[min].y - v[max].y) / grid <= -1.72 {
+                    // X grows to the right, Z falls as the row increases.
+                    let high_side = |i: usize| if axis == 0 { i & 1 != 0 } else { i < 2 };
+                    let (side, boundary) = if high_side(min) != high_side(max) {
+                        (high_side(min), v[max][axis])
+                    } else if axis == 0 {
+                        (positive, if positive { v[0].x } else { v[1].x })
+                    } else {
+                        (positive, if positive { v[0].z } else { v[2].z })
+                    };
+                    if side == positive
+                        && (if positive {
+                            end >= boundary
+                        } else {
+                            end <= boundary
+                        })
+                    {
+                        return Some(boundary);
+                    }
+                }
+            }
+            if (positive && remaining <= 0.0) || (!positive && remaining >= 0.0) {
+                return None;
+            }
+            p[axis] += remaining.clamp(-grid, grid);
+            remaining += if positive { -grid } else { grid };
+        }
+    }
+}
+
+impl Character {
+    fn extra_walls(&mut self, ground: &Ground, mut p: Vec3) {
+        if self.motion == 0x62 {
+            p.y = self.stage_position.y - 60.0;
+        } else {
+            p.y -= 60.0;
+        }
+        if xz_squared(self.movement) >= 900.0 {
+            let axes = if self.movement.x.abs() > self.movement.z.abs() {
+                [0, 2]
+            } else {
+                [2, 0]
+            };
+            let mut probe = p;
+            for axis in axes {
+                let step = self.movement[axis];
+                if step == 0.0 {
+                    continue;
+                }
+                let radius = if step >= 0.0 {
+                    self.radius
+                } else {
+                    -self.radius
+                };
+                if let Some(boundary) = ground.wall_boundary(probe, axis, radius + step) {
+                    self.wall_normal[axis] = if step > 0.0 { -1.0 } else { 1.0 };
+                    self.movement[axis] = (boundary - probe[axis]) - radius;
+                }
+                probe[axis] += self.movement[axis];
+            }
+        }
+        self.ground_round(ground, p + self.movement);
+    }
+
+    fn ground_round(&mut self, ground: &Ground, p: Vec3) {
+        let mut corrections = Corrections::default();
+        let size = ground.grid_size();
+        let count = ((2.0 * self.radius) / size) as i32 + 2;
+        let mut sample = p;
+        sample.z -= self.radius;
+        for _ in 0..count {
+            sample.x = p.x - self.radius;
+            for _ in 0..count {
+                let Some(quad) = ground.quad(sample) else {
+                    // A miss drops accumulated corrections but retains the normal.
+                    return;
+                };
+                if let Some((_, normal)) = quad.steep_face(sample.y, size) {
+                    let [a, b, _, d] = quad.vertices;
+                    let projection = normal.dot(a - p);
+                    if projection <= 10.0 {
+                        let offset = normal * projection;
+                        let hit = p + offset;
+                        if a.x - 20.0 <= hit.x
+                            && hit.x <= 20.0 + b.x
+                            && d.z - 20.0 <= hit.z
+                            && hit.z <= 20.0 + a.z
+                        {
+                            let square = xz_squared(offset);
+                            if square < self.radius * self.radius {
+                                corrections.add(normal * (self.radius - square.sqrt()));
+                                self.wall_normal += normal;
+                            }
+                        }
+                    }
+                }
+                sample.x += size;
+            }
+            sample.z += size;
+        }
+        let step = corrections.result();
+        self.movement.x += step.x;
+        self.movement.z += step.y;
+    }
+}

@@ -1,5 +1,27 @@
 # Source provenance
 
+## Kurenai standing player collision (2026-12-29)
+
+The reference is tenchu-kurenai-decomp `7ad678e`, supplied by the user.
+The new `tenchu-kurenai/src/character` modules use the physical fields
+from `include/{game_character,player_ground_vector}.h`, the position,
+body cylinder and life setup in `src/character/player_initialize.c`
+and `src/collision/object_initialize.c`, and the action counters from
+`src/character/action_control.c`. The source update order comes from
+`src/character/{movement_main,collision_normal,ground_push,
+ground_wall_dispatch,ground_player_move,ground_extra,ground_wall,
+ground_wall_hit,ground_wall_out,ground_round,collision_floor_dispatch,
+collision_player_floor,ground_flags,ground_attribute}.c`.
+
+The current path covers unpaired standing movement on the Japanese disc.
+Wall queries use the wider margin even for the player. The floor probe
+uses the player margin. Ground contact position can differ from the height
+used for correction. The C caller can read an unwritten material byte
+outside the grid. The port retains the previous type there. Action 0x19
+is selected on walking off an edge. Airborne, attached, crouched, paired
+and swimming motion use other paths. Animation and actor interactions
+still have to provide the inputs to this step.
+
 ## Kurenai background object collision and player ground (2026-12-29)
 
 The user-supplied tenchu-kurenai-decomp at `7ad678e` provides

@@ -126,6 +126,38 @@ mod tests {
     }
     #[test]
     #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_standing() {
+        use tenchu_assets::kurenai::player::Hero;
+        use tenchu_kurenai::character::Character;
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+        for episode in (0..=17).chain(20..=39) {
+            let stage = assets.stage(episode).unwrap();
+            let hero = Hero::for_episode(episode).unwrap_or(Hero::Ayame);
+            let definition = assets.player(hero).unwrap();
+            let mut player = Character::player(stage.start, &definition);
+            player.move_on_ground(&stage);
+            assert_eq!(player.action, 1, "episode {episode}");
+            assert_eq!(player.action_flags & 1, 0);
+            assert!(player.background_hit.line.is_none());
+            if episode == 11 {
+                assert_eq!(player.contact_position.y, -250.0);
+                assert_eq!(player.position.y, -264.2);
+                for y in [-253.40001, -250.0] {
+                    player.previous_stage_position = player.stage_position;
+                    player.move_on_ground(&stage);
+                    assert!((player.position.y - y).abs() < 0.0001);
+                }
+            }
+            assert_eq!(player.position, player.contact_position);
+            if episode == 16 {
+                assert_eq!(player.ground_type, 5);
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
     fn kurenai_disc_wall() {
         use tenchu_kurenai::collision::{Query, Search};
         let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();

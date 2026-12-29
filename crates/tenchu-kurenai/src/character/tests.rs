@@ -1,0 +1,114 @@
+use super::*;
+use crate::fixtures::{grid, wall};
+
+fn standing(heights: [f32; 4]) -> (Character, Stage) {
+    let p = Vec3::new(110.0, 0.0, -210.0);
+    let stage = Stage {
+        episode: 0,
+        start: Start {
+            position: p.into(),
+            yaw: 0.0,
+        },
+        background: String::new(),
+        ground: vec![grid(heights)],
+        groups: Vec::new(),
+        events: Vec::new(),
+        initial: Vec::new(),
+    };
+    (
+        Character {
+            action: 3,
+            life: 100.0,
+            radius: 10.0,
+            position: p,
+            previous_stage_position: p,
+            stage_position: p,
+            ..Character::default()
+        },
+        stage,
+    )
+}
+
+#[test]
+fn floor_keeps_terrain_contact_when_object_controls_height() {
+    let (mut c, mut stage) = standing([0.0; 4]);
+    let mut group = wall(-8.0);
+    let face = &mut group.faces[0];
+    face.flags = 0x205a0;
+    let swap = |[x, y, z]: [f32; 3]| [x + 110.0, z, -210.0 - y];
+    face.vertices = face.vertices.map(swap);
+    face.normal = Vec3::Y.into();
+    face.sphere.center = swap(face.sphere.center);
+    group.minimum = [10.0, -8.0, -310.0];
+    group.maximum = [210.0, -8.0, -110.0];
+    group.faces.truncate(1);
+    stage.groups.push(group);
+    c.move_on_ground(&stage);
+    assert_eq!(c.ground_type, 5);
+    assert_eq!(c.action_flags2 & 0x4000, 0);
+    assert_eq!(c.flags & 0x1000, 0x1000);
+    assert_eq!(c.position.y, -8.0);
+    assert_eq!(c.contact_position.y, 0.0);
+}
+
+#[test]
+fn floor_step_limit_changes_at_ten_and_fall_begins_past_sixty() {
+    for (speed, y, expected, action) in [
+        (0.0, 60.0, 10.8, 3),
+        (10.0, 60.0, 60.0, 3),
+        (0.0, 60.1, 0.0, 0x19),
+    ] {
+        let (mut c, stage) = standing([y; 4]);
+        c.position.x -= 5.0;
+        c.previous_stage_position = c.position;
+        c.movement.x = speed;
+        c.move_on_ground(&stage);
+        assert_eq!(c.position.y, expected);
+        assert_eq!(c.action, action);
+    }
+    let (mut c, stage) = standing([61.0; 4]);
+    c.life = 0.0;
+    c.move_on_ground(&stage);
+    assert_eq!(c.action_flags & 4, 4);
+    assert_eq!(c.action, 3);
+}
+
+#[test]
+fn opposing_wall_contact_averages_motion_and_keeps_line_and_near_normals() {
+    let (mut c, mut stage) = standing([0.0; 4]);
+    let mut group = wall(-204.0);
+    group.faces.truncate(1);
+    let face = &mut group.faces[0];
+    for p in &mut face.vertices {
+        p[0] += 110.0;
+        p[1] -= 60.0;
+    }
+    face.sphere.center = [110.0, -60.0, -204.0];
+    group.minimum = [10.0, -160.0, -204.0];
+    group.maximum = [210.0, 40.0, -204.0];
+    stage.groups.push(group);
+    c.movement = Vec3::Z * 4.0;
+    c.move_on_ground(&stage);
+    assert_eq!(c.movement.z, -1.5);
+    assert_eq!(c.position.z, -211.5);
+    assert_eq!(c.wall_normal, Vec3::Z * -2.0);
+    assert_ne!(c.action_flags2 & 0x400, 0);
+}
+
+#[test]
+fn deferred_wall_push_reenters_normal_movement_while_idle() {
+    let (mut c, stage) = standing([0.0; 4]);
+    c.wall_push = Vec2::new(8.0, 0.0);
+    c.action_flags2 = 0x2000;
+    c.move_on_ground(&stage);
+    assert_eq!((c.position.x, c.wall_push.x), (115.0, 3.0));
+    c.previous_stage_position = c.stage_position;
+    c.movement = Vec3::ZERO;
+    c.move_on_ground(&stage);
+    assert_eq!((c.position.x, c.wall_push.x), (118.0, 0.0));
+    assert_ne!(c.action_flags2 & 0x2000, 0);
+    c.previous_stage_position = c.stage_position;
+    c.movement = Vec3::ZERO;
+    c.move_on_ground(&stage);
+    assert_eq!(c.action_flags2 & 0x2000, 0);
+}

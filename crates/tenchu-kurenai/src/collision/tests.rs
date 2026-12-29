@@ -1,33 +1,6 @@
 use super::*;
 
-fn wall(distance: f32) -> Group {
-    let sphere = Sphere {
-        center: [0.0, 0.0, distance],
-        radius: 200.0,
-    };
-    let face = Face {
-        vertices: [
-            [-100.0, -100.0, distance],
-            [100.0, -100.0, distance],
-            [0.0, 100.0, distance],
-        ],
-        flags: 0x40020,
-        plane_offset: -distance,
-        normal_squared: 1.0,
-        normal: Vec3::Z.to_array(),
-        sphere,
-    };
-    Group {
-        flags: 0,
-        object: 0,
-        index: 0,
-        minimum: [-100.0, -100.0, distance],
-        maximum: [100.0, 100.0, distance],
-        sphere,
-        origin: [0.0; 3],
-        faces: vec![face, face],
-    }
-}
+use crate::fixtures::wall;
 
 const QUERY: Query = Query {
     mask: 0x40000,

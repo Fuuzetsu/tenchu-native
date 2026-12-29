@@ -1,5 +1,21 @@
 # Source provenance
 
+## Kurenai ambient measurements at story and room resume (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/sound/{events_lifecycle,
+events_measure,events_update}.c, src/cutscene/{read_stage_sound,
+character_playback}.c and src/stage/{background_stream,warp_complete}.c.
+ResumeSeEvent calls InitMeasCycle immediately. After a scene, the
+player track can still move the listener before SeEventMain runs at
+priority 31000. Room loads instead resume after the direct area warp.
+Both callbacks reset the channel and delay state at the point of the
+request. Only a later audible test updates panning and playback.
+
+In the Japanese disc episode 7 and 8 opening skip fixtures, stage 3
+emitter 23 (sample 3150) is 796 units from the listener at resume and
+402 after the player warp. Its 700-unit radius and 20-unit NTSC step
+exclude four measurements before the first audible field.
+
 ## Kurenai flat colors and full-range additive sprites (2026-12-30)
 
 Used tenchu-kurenai-decomp 8ba3a03 src/graphics/{primitives,quads}.c,

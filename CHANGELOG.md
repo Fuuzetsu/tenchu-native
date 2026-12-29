@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Ambient sounds in Kurenai now start at the right time when a
+  cutscene moves the player, including the openings of episodes 7 and 8.
+
 - Corrected overly bright flashes during Kurenai clashes and the
   strength of additive and subtractive effects.
 

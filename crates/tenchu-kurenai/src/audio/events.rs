@@ -3,6 +3,7 @@
 use super::{Audio, Event, Music, PauseState, ambient::Ambient, spatial::Listener};
 use crate::{
     Assets,
+    character::Character,
     cutscene::stage_sounds,
     game::{GameControl, Request},
     menu,
@@ -190,7 +191,12 @@ impl Audio {
 }
 
 pub(crate) trait SoundTasks {
-    fn issue(&mut self, mission: &mut Mission, timer: &mut dyn FnMut() -> u16) -> Result<()>;
+    fn issue(
+        &mut self,
+        mission: &mut Mission,
+        player: &Character,
+        timer: &mut dyn FnMut() -> u16,
+    ) -> Result<()>;
     fn item_loops(&mut self, mission: &Mission);
     fn finish(&mut self, world: &mut World, timer: &mut dyn FnMut() -> u16) -> Result<()>;
 }
@@ -241,7 +247,12 @@ fn item_position(
 }
 
 impl<S: ReadAt> SoundTasks for Dispatch<'_, S> {
-    fn issue(&mut self, mission: &mut Mission, timer: &mut dyn FnMut() -> u16) -> Result<()> {
+    fn issue(
+        &mut self,
+        mission: &mut Mission,
+        player: &Character,
+        timer: &mut dyn FnMut() -> u16,
+    ) -> Result<()> {
         self.audio.events(
             self.assets,
             mission.game.requests[self.requests..].iter().copied(),
@@ -249,6 +260,10 @@ impl<S: ReadAt> SoundTasks for Dispatch<'_, S> {
             timer,
         )?;
         self.requests = mission.game.requests.len();
+        // ResumeSeEvent measures immediately, even when SeEventMain is paused.
+        if self.audio.ambient.active && self.audio.ambient.reset {
+            self.audio.ambient.initialize(Listener::origin(player));
+        }
         if mission.game.players_removed() {
             return Ok(());
         }
@@ -311,7 +326,7 @@ impl<S: ReadAt> SoundTasks for Dispatch<'_, S> {
     }
 
     fn finish(&mut self, world: &mut World, timer: &mut dyn FnMut() -> u16) -> Result<()> {
-        self.issue(&mut world.mission, timer)?;
+        self.issue(&mut world.mission, &world.player.actor, timer)?;
         // Loop_SE_Run is its own pause handler when the item manager sleeps.
         self.item_loops(&world.mission);
         let audio = &mut self.audio;
@@ -363,7 +378,7 @@ impl<S: ReadAt> SoundTasks for Dispatch<'_, S> {
         }
         if !self.pause.paused {
             let listener = Listener {
-                position: player.actor.position + Vec3::Y * player.actor.height,
+                position: Listener::origin(&player.actor),
                 view,
                 surround: audio.surround,
             };

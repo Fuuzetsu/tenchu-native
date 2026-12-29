@@ -1,6 +1,10 @@
 //! SeEvent task at priority 31000. Delays skip entire distance tests.
-use super::{effects::Effects, spatial::Listener};
+use super::{
+    effects::Effects,
+    spatial::{Listener, distance},
+};
 use crate::random::Random;
+use glam::Vec3;
 use tenchu_assets::kurenai::audio::{Ambience, Emitter};
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
@@ -31,12 +35,12 @@ fn delay(margin: f32) -> i16 {
 }
 
 impl Channel {
-    fn init(&mut self, row: &[Emitter], listener: &Listener) {
+    fn init(&mut self, row: &[Emitter], origin: Vec3) {
         self.selected = None;
         self.angle = 0.;
         self.volume = 0.;
         for (count, source) in self.delay.iter_mut().zip(row) {
-            *count = delay(listener.distance(source.position.into()) - source.audible_radius);
+            *count = delay(distance(origin, source.position.into()) - source.audible_radius);
         }
     }
 
@@ -47,7 +51,7 @@ impl Channel {
                 *count = count.wrapping_sub(1);
                 continue;
             }
-            let distance = listener.distance(source.position.into());
+            let distance = distance(listener.position, source.position.into());
             let margin = distance - source.audible_radius;
             if margin > 0. {
                 *count = delay(margin);
@@ -111,6 +115,13 @@ impl Ambient {
         }
     }
 
+    pub(super) fn initialize(&mut self, origin: Vec3) {
+        for (channel, row) in self.channels.iter_mut().zip(&self.sources) {
+            channel.init(row, origin);
+        }
+        self.reset = false;
+    }
+
     pub fn tick(
         &mut self,
         listener: &Listener,
@@ -119,10 +130,7 @@ impl Ambient {
         timer: &mut dyn FnMut() -> u16,
     ) {
         if !self.active || self.reset {
-            for (channel, row) in self.channels.iter_mut().zip(&self.sources) {
-                channel.init(row, listener);
-            }
-            self.reset = false;
+            self.initialize(listener.position);
         }
         if !self.active {
             for voice in 20..=23 {
@@ -190,7 +198,7 @@ mod tests {
             ..Default::default()
         };
         let mut channel = Channel::default();
-        channel.init(&[source], &listener);
+        channel.init(&[source], listener.position);
         listener.position = Vec3::X * 30.;
         assert_eq!(channel.measure(&[source], &listener), 0.);
         assert_eq!(channel.measure(&[source], &listener), 0.);

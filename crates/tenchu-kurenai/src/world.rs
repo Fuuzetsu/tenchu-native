@@ -372,6 +372,10 @@ impl World {
                         data.definition.hero,
                         *phase == Phase::Enemies,
                     )?;
+                    // The cast restores the player's warp after CutReadStageSeTask.
+                    if let Some(sound) = &mut sound {
+                        sound.issue(m, &player.actor, timer)?;
+                    }
                     if read && m.game.cutscene_status & 1 != 0 {
                         display.lights.clear();
                         m.particles.stage.clear_lights();
@@ -494,6 +498,9 @@ impl World {
                 m,
                 story.as_ref().is_some_and(Story::reading),
             )?;
+            if let Some(sound) = &mut sound {
+                sound.issue(m, &player.actor, timer)?;
+            }
             if let Some(tutorial) = tutorial {
                 tutorial.tick(
                     tutorial::Tick {
@@ -510,9 +517,9 @@ impl World {
                     timer,
                 )?;
                 *show_hud = tutorial.show_hud();
-            }
-            if let Some(sound) = &mut sound {
-                sound.issue(m, timer)?;
+                if let Some(sound) = &mut sound {
+                    sound.issue(m, &player.actor, timer)?;
+                }
             }
             m.game.record_position(stage, player);
             // The lead can already be standing on the continue point.
@@ -624,7 +631,7 @@ impl World {
                     // The 9150 bee request precedes Loop_SE_Run (9990).
                     // Ordinary item movement and requests follow it at 10000.
                     if let Some(sound) = &mut sound {
-                        sound.issue(m, timer)?;
+                        sound.issue(m, &player.actor, timer)?;
                         sound.item_loops(m);
                     }
                     m.run_items(
@@ -684,7 +691,7 @@ impl World {
                 // Actor and item requests claim voices before the priority
                 // 20000 assassination and 23002 cut-in cues.
                 if let Some(sound) = &mut sound {
-                    sound.issue(m, timer)?;
+                    sound.issue(m, &player.actor, timer)?;
                 }
                 m.tick_assassinations();
                 if let Some(p) = partner.as_deref_mut() {
@@ -734,7 +741,7 @@ impl World {
                         .tick_cuts(&mut m.game, second_port, second_control.pad.mapping);
                 }
                 if let Some(sound) = &mut sound {
-                    sound.issue(m, timer)?;
+                    sound.issue(m, &player.actor, timer)?;
                 }
                 m.stealth.tick_front(data, &mut m.random, timer);
                 if let Some(p) = partner.as_deref_mut() {

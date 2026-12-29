@@ -45,10 +45,14 @@ pub(super) struct Listener {
     pub surround: bool,
 }
 
+pub(super) fn distance(origin: Vec3, position: Vec3) -> f32 {
+    let delta = origin - position;
+    (delta.x * delta.x + delta.y * delta.y + delta.z * delta.z).sqrt()
+}
+
 impl Listener {
-    pub fn distance(&self, position: Vec3) -> f32 {
-        let delta = self.position - position;
-        (delta.x * delta.x + delta.y * delta.y + delta.z * delta.z).sqrt()
+    pub fn origin(actor: &crate::character::Character) -> Vec3 {
+        actor.position + Vec3::Y * actor.height
     }
 
     pub fn angle(&self, point: Vec3, previous: Option<f32>) -> f32 {
@@ -265,7 +269,7 @@ impl Spatial {
             }
             let angle = listener.angle(task.point, task.angle);
             task.angle = Some(angle);
-            let distance = (listener.distance(task.point) - 150.).max(0.);
+            let distance = (distance(listener.position, task.point) - 150.).max(0.);
             let volume = 16383. - 8. * distance;
             // ProLogicLoopInit/Main retain the original signed falloff even
             // when a non-looping object would have gone out of range.

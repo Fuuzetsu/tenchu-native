@@ -394,6 +394,87 @@ fn kurenai_disc_audio_world_cutscene() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_ambient_delay_precedes_the_player_restore() -> tenchu_assets::Result<()> {
+    use glam::Vec3;
+    use tenchu_assets::kurenai::player::Hero;
+    use tenchu_kurenai::{
+        audio::{Audio, Event},
+        cutscene::Phase,
+        game::Request,
+        input::{Port, START},
+        items::Rack,
+        mission::Mission,
+        player::Control,
+        world::World,
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut delays = Vec::new();
+    for episode in [7, 8] {
+        let mut w = World::load(
+            &assets,
+            Hero::for_episode(episode).unwrap(),
+            0,
+            Mission::new(episode.into(), 1),
+            0,
+            &Rack::from_save([-1; 100]),
+        )?;
+        let mut audio = Audio::load(&assets)?;
+        audio.begin_world(&assets, &w)?;
+        let source = audio
+            .emitters()
+            .map(|(e, _)| *e)
+            .find(|e| e.position == [9000., -1300., -8800.])
+            .unwrap();
+        assert_eq!((source.sound, source.audible_radius), (3150, 700.));
+        let point = Vec3::from(source.position);
+        let distance =
+            |w: &World| (w.player.actor.position + Vec3::Y * w.player.actor.height).distance(point);
+        let mut elapsed = None;
+        for _ in 0..400 {
+            let mut port = Port::default();
+            let d = &w.story.as_ref().unwrap().director;
+            if d.phase == Phase::Playing && d.playback.frame > 0 {
+                port.digital.held = START;
+            }
+            let before = distance(&w);
+            let pause = audio.tick_world(
+                &assets,
+                &mut w,
+                [&port; 2],
+                [Control::default(); 2],
+                &mut || 7,
+            )?;
+            audio.tick_after_tasks(&assets, pause, w.mission.game.paused)?;
+            if w.mission
+                .game
+                .requests
+                .contains(&Request::Audio(Event::Ambient(true)))
+            {
+                // ResumeSeEvent runs with the actor still on the cutscene track.
+                // Restoring the mission warp takes the listener inside the radius.
+                assert!((796.0..797.).contains(&before));
+                assert!((401.0..402.).contains(&distance(&w)));
+                elapsed = Some(0);
+            }
+            if let Some(tick) = elapsed.as_mut() {
+                let audible = audio
+                    .emitters()
+                    .any(|(e, playing)| e.position == source.position && playing);
+                if audible {
+                    delays.push(*tick);
+                    break;
+                }
+                *tick += 1;
+            }
+        }
+    }
+    assert_eq!(delays, [4, 4]);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_room_load_leaves_playback_running_and_holds_new_tracks() {
     use tenchu_assets::kurenai::player::Hero;
     use tenchu_kurenai::{

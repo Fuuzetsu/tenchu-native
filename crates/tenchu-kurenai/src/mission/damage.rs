@@ -29,6 +29,10 @@ pub enum ItemResponse {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ActorResponse {
+    Carry {
+        source: usize,
+        definition: u16,
+    },
     Pair {
         source: usize,
     },
@@ -133,6 +137,7 @@ pub enum HitEvent {
         angles: Vec3,
     },
     Corpse(usize),
+    ForgetCorpse(usize),
     Sound(usize, u16),
     StopSound(u16),
     SimpleEffect(u16),
@@ -278,6 +283,12 @@ impl Mission {
     ) {
         use ActorResponse::*;
         match response {
+            Carry { source, definition } => {
+                c.set_action(0x41);
+                c.damage.source = Some(source);
+                c.damage.target = Some(c.id);
+                c.damage.target_motions = Some(definition);
+            }
             Pair { source } => c.pair_with(source, c.id),
             StealthPoint => c.kaiden_points = c.kaiden_points.wrapping_add(1),
             Shift(step) => {

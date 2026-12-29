@@ -30,6 +30,7 @@ pub struct Combat {
     pub breakables: Vec<Opponent>,
     pub spikes: Vec<Opponent>,
     pub corpses: Registry<64>,
+    pub(crate) fallen: BTreeMap<usize, Opponent>,
     range: [f32; 2],
 }
 
@@ -44,6 +45,7 @@ impl Default for Combat {
             breakables: Vec::new(),
             spikes: Vec::new(),
             corpses: Default::default(),
+            fallen: BTreeMap::new(),
             range: [300.0, 200.0],
         }
     }
@@ -57,6 +59,7 @@ pub struct Opponent {
     pub motion: i32,
     pub action: i32,
     pub offset_action: i32,
+    pub step: i16,
     pub model_resource: u16,
     pub item_flags: u32,
     pub position: Vec3,
@@ -113,6 +116,10 @@ impl Combat {
         self.targets.iter().find(|target| target.id == id)
     }
 
+    pub(crate) fn partner(&self, id: usize) -> Option<&Opponent> {
+        self.object(Some(id)).or_else(|| self.fallen.get(&id))
+    }
+
     pub fn object(&self, id: Option<usize>) -> Option<&Opponent> {
         let id = id?;
         self.players
@@ -122,6 +129,14 @@ impl Combat {
             .chain(&self.breakables)
             .chain(&self.spikes)
             .find(|o| o.id == id)
+    }
+
+    pub(crate) fn partner_mut(&mut self, id: usize) -> Option<&mut Opponent> {
+        if self.fallen.contains_key(&id) {
+            self.fallen.get_mut(&id)
+        } else {
+            self.object_mut(Some(id))
+        }
     }
 
     pub fn object_mut(&mut self, id: Option<usize>) -> Option<&mut Opponent> {

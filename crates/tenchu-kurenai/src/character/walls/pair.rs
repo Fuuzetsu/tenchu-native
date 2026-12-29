@@ -40,7 +40,7 @@ impl Character {
     pub(crate) fn begin_pair(&mut self, m: &mut Mission, target: usize) {
         self.end_pair(m, false);
         self.pair_with(self.id, target);
-        if let Some(t) = m.combat.object_mut(Some(target)) {
+        if let Some(t) = m.combat.partner_mut(target) {
             t.offset_action = t.action;
             t.action_flags2 |= 0x100000;
         }
@@ -64,7 +64,7 @@ impl Character {
         let Some(id) = self.offset_partner else {
             return false;
         };
-        let (Some(other), Some(pose)) = (m.combat.object(Some(id)), m.combat.poses.get(&id)) else {
+        let (Some(other), Some(pose)) = (m.combat.partner(id), m.combat.poses.get(&id)) else {
             self.end_pair(m, false);
             return false;
         };

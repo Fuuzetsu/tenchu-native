@@ -49,6 +49,7 @@ pub struct Character {
     pub target: Option<usize>,
     pub target_distance: f32,
     pub abilities: u32,
+    pub can_carry: bool,
     pub poison_flags: u8,
     pub poison_owner: Option<usize>,
     pub poison_duration: i16,
@@ -109,6 +110,7 @@ impl Character {
         };
         Self {
             inventory,
+            can_carry: true,
             action: 1,
             action_flags2: 0x1003,
             behavior_state: 17,

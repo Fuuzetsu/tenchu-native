@@ -575,3 +575,94 @@ fn kurenai_disc_stealth_controls() {
         );
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_carry() {
+    use tenchu_kurenai::input::{CIRCLE, Pad, Port, R1};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut stage = assets.stage(0).unwrap();
+    stage.start.position[0] += 300.;
+    stage.start.position[2] -= 200.;
+    for hero in [Hero::Ayame, Hero::Rin] {
+        let (data, mut p, mut m, mut roster) =
+            fixture(&assets, &stage, hero, &[Vec3::X * 300., -Vec3::Z * 100.]);
+        let body = &mut roster.get_mut(0).unwrap().unit.actor;
+        body.life = 0.;
+        body.change_action(0x20);
+        body.update_contact(&mut m.combat, false);
+        for _ in 0..360 {
+            m.hit_events.clear();
+            roster
+                .tick_enemy(0, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            if roster.get(0).unwrap().unit.actor.action_flags2 & 0x40000000 != 0 {
+                break;
+            }
+        }
+        let body = &roster.get(0).unwrap().unit.actor;
+        let id = body.id;
+        assert_eq!(m.combat.corpses.ids().collect::<Vec<_>>(), [id]);
+        assert!(m.combat.target(Some(id)).is_none());
+        p.actor.position = body.position + Vec3::Z * 30.;
+        p.actor.stage_position = p.actor.position;
+        p.model.set_position(p.actor.position);
+        p.actor.change_action(8);
+        roster.get_mut(1).unwrap().state.corpse_memory = 3;
+        let mut port = Port::default();
+        let walk_end = if hero == Hero::Rin { 105 } else { 94 };
+        for tick in 0..250 {
+            p.actor.can_carry = tick > 0;
+            let buttons = if tick >= 120 { R1 } else { R1 | CIRCLE };
+            port.update(Pad {
+                buttons,
+                left: if (80..walk_end).contains(&tick) {
+                    [255, 127]
+                } else {
+                    [127, 127]
+                },
+                ..Default::default()
+            });
+            m.combat.contacts(0);
+            m.hit_events.clear();
+            p.tick(&data, &stage, &port, Default::default(), &mut m, &mut || 0)
+                .unwrap();
+            roster.apply_responses(&data, &mut m, 0).unwrap();
+            roster
+                .tick_enemy(0, &data, &stage, &mut p, &mut m, &mut || 0)
+                .unwrap();
+            let c = &roster.get(0).unwrap().unit.actor;
+            match tick {
+                0 => assert_eq!(p.actor.action, 8),
+                1 => {
+                    assert_eq!((p.actor.action, c.action, c.motion), (0x40, 0x41, 0xd4));
+                    assert_eq!(m.combat.corpses.ids().count(), 0);
+                    assert_eq!(roster.get(1).unwrap().state.corpse_memory, 3);
+                }
+                2 => {
+                    assert_eq!(p.actor.offset_partner, Some(id));
+                    assert_eq!((p.actor.motion, c.motion), (0xd3, 0xd4));
+                    assert_eq!(roster.get(1).unwrap().state.corpse_memory, 2);
+                }
+                63 => assert_eq!((p.actor.motion, c.motion), (0xd9, 0xda)),
+                81..=93 => {
+                    assert_eq!((p.actor.motion, c.motion), (0xd7, 0xd8));
+                    assert_eq!(c.position, p.actor.position);
+                }
+                // The longer walk goes over the roof edge before Circle is released.
+                104 if hero == Hero::Rin => {
+                    assert_eq!((p.actor.action, c.motion, c.step), (0x19, 0xd6, 5))
+                }
+                120 if hero == Hero::Ayame => {
+                    assert_eq!((p.actor.motion, c.motion, c.step), (0xd5, 0xd6, 5))
+                }
+                _ => (),
+            }
+        }
+        assert_eq!((p.actor.action, p.actor.offset_partner), (8, None));
+        assert_eq!(m.combat.corpses.ids().collect::<Vec<_>>(), [id]);
+        assert!(m.combat.target(Some(id)).is_none());
+        assert_eq!(roster.get(0).unwrap().unit.actor.offset_partner, None);
+    }
+}

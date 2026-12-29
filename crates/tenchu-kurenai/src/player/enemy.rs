@@ -94,6 +94,15 @@ impl Roster {
                 && let Some(e) = self.by_id_mut(actor)
             {
                 e.unit.cancel_victim(data, m, multiple)?;
+            } else if let HitEvent::ForgetCorpse(id) = m.hit_events[i]
+                && let Some(body) = self.by_id_mut(id)
+            {
+                let mask = !1u32.wrapping_shl(body.state.placement as u32);
+                for slot in 0..self.slot_count() {
+                    if let Some(enemy) = self.get_mut(slot) {
+                        enemy.state.corpse_memory &= mask;
+                    }
+                }
             }
         }
         Ok(())
@@ -186,6 +195,7 @@ impl Enemy {
         if !companion && self.state.retreat_delay > 0 {
             self.state.retreat_delay -= 1;
         }
+        let action_events = m.hit_events.len();
         match a.actor.action {
             1..=4 => self.battle_action(roster, data, stage, player, m, timer)?,
             5..=7 => self.patrol_action(data, stage, player, m, timer)?,
@@ -215,6 +225,9 @@ impl Enemy {
             0x33 | 0x34 if matches!(a.actor.definition, 16 | 20 | 37) => {
                 self.ranged(roster, data, player, m, timer)?
             }
+            0x41 if a.actor.life < 1. && matches!(a.actor.damage.target_motions, Some(0 | 1)) => {
+                a.carried(data, m, player, timer)?
+            }
             0x41 if a.actor.definition == 6 => a.bs04_event(data, player, m)?,
             0x41 if matches!(a.actor.definition, 25 | 26) => {
                 self.special_throw(roster, data, player, m)?
@@ -236,6 +249,8 @@ impl Enemy {
             _ => a.reaction_action(data, stage, control, m, timer)?,
         }
         let a = &mut self.unit;
+        m.respond_to(player, action_events);
+        roster.apply_responses(data, m, action_events)?;
         a.sequence(data, stage, m, timer)?;
         a.advance_motion(data)?;
         a.set_world_position(data);

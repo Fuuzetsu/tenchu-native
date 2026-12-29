@@ -27,6 +27,7 @@ impl Character {
             return;
         }
         self.action_flags2 &= !0x1000;
+        combat.fallen.remove(&self.id);
         let entry = Opponent {
             id: self.id,
             ..Default::default()
@@ -64,9 +65,21 @@ impl Character {
     }
 
     pub fn update_contact(&self, combat: &mut Combat, player: bool) {
+        if self.action_flags2 & 0x1000 != 0 {
+            if let Some(object) = combat.fallen.get_mut(&self.id) {
+                self.write_contact(object, player);
+            }
+            return;
+        }
         let Some(object) = self.contact(combat, player) else {
             return;
         };
+        self.write_contact(object, player);
+    }
+
+    pub(crate) fn write_contact(&self, object: &mut Opponent, player: bool) {
+        object.id = self.id;
+        object.step = self.step;
         object.category = self.category;
         object.definition = self.definition;
         object.motion = self.motion;

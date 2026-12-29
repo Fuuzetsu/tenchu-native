@@ -143,6 +143,8 @@ impl Player {
             self.actor.change_action(9);
         } else if down & CROSS != 0 {
             self.actor.change_action(0x3e);
+        } else if self.try_carry(stage, m) {
+            return Ok(());
         } else if !self.crouch_skill(false)
             && self.turn_to(control.lock_target, 0.41887903) == Turn::Untargeted
         {
@@ -223,6 +225,8 @@ impl Player {
             }
             self.actor.action_flags &= !2;
             self.actor.change_action(0x36);
+        } else if self.try_carry(stage, m) {
+            return Ok(());
         } else if !self.crouch_skill(true) && !corridor && self.actor.motion != 0x6c {
             self.try_attach(stage, control, true);
         }

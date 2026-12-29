@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai body carrying (2026-12-29)
+
+Reference tenchu-kurenai-decomp 8ba3a03, src/character/player_create.c,
+options.c, carry_entry.c, player_carry_{carrier,corpse,checks}.c,
+player_squat_{move,neutral}.c, attachment_assassination.c and status.c.
+Stored noncombat positions and skeletons for dead actors, separately from
+hit targets. Ported carry permission, pickup, memory invalidation, fixed
+turn and walking, release, interruption and return to the death loop.
+
 ## Kurenai stealth controls (2026-12-29)
 
 Reference tenchu-kurenai-decomp 8ba3a03, src/character/stealth_checks.c,

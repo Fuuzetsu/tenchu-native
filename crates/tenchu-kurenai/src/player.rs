@@ -28,6 +28,7 @@ use tenchu_assets::{
 mod attack;
 pub use attack::Attack;
 mod attachment;
+mod carry;
 mod ceiling;
 mod crawl;
 mod enemy;
@@ -679,6 +680,7 @@ impl Player {
             0x1a => self.hanging(data, stage)?,
             0x1b => self.drop_ledge(data, stage, mission, timer)?,
             0x1c => self.attached(data, control)?,
+            0x40 => self.carry(data, mission, control.cutscene_status)?,
             0x46 if self.actor.definition == 0 => self.cord_attack(data, mission)?,
             0x32 => self.jump_attack(data)?,
             0x33..=0x37 => self.melee(data, control, combat)?,
@@ -822,19 +824,26 @@ impl Player {
     }
 
     pub(crate) fn store_pose(&self, data: &Resources, mission: &mut crate::mission::Mission) {
-        if self.actor.action_flags2 & 0x1000 == 0 {
-            mission.combat.poses.insert(
-                self.actor.id,
-                crate::combat::Pose {
-                    height: self.actor.height,
-                    body_bottom: data.character(&self.actor).bottom,
-                    world_bounds: self.model.world_bounds,
-                    rotation: self.actor.rotation,
-                    translation: self.model.translation,
-                    bones: std::array::from_fn(|i| self.model.bone(i)),
-                },
+        if self.actor.action_flags2 & 0x1000 != 0 {
+            if self.actor.life >= 1. || self.actor.control_type == 0 {
+                return;
+            }
+            self.actor.write_contact(
+                mission.combat.fallen.entry(self.actor.id).or_default(),
+                false,
             );
         }
+        mission.combat.poses.insert(
+            self.actor.id,
+            crate::combat::Pose {
+                height: self.actor.height,
+                body_bottom: data.character(&self.actor).bottom,
+                world_bounds: self.model.world_bounds,
+                rotation: self.actor.rotation,
+                translation: self.model.translation,
+                bones: std::array::from_fn(|i| self.model.bone(i)),
+            },
+        );
     }
 
     fn resolve_movement(

@@ -855,3 +855,104 @@ fn kurenai_disc_particle_display_frames() {
     assert_eq!(first, Some(37));
     assert!(counts.iter().all(|&n| n > 0), "{counts:?}");
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_item_particles() {
+    use tenchu_kurenai::{
+        input::{Pad, Port, TRIANGLE},
+        items::Rack,
+        mission::{HitEvent, Mission},
+        particles::{
+            Task,
+            render::{self, Blend, Primitive, Texture},
+        },
+        player::Control,
+        world::World,
+    };
+    let assets = assets();
+    let mut w = World::load(
+        &assets,
+        Hero::Ayame,
+        0,
+        Mission::new(0, 1),
+        0,
+        &Rack::from_save([-1; 100]),
+    )
+    .unwrap();
+    w.story = None;
+    w.mission.game.cutscene_status = 0;
+    w.mission.game.cutscene_mode = 0;
+    w.mission.game.hidden = false;
+    let mut port = Port::default();
+    for _ in 0..8 {
+        w.tick(&port, Control::default(), &mut || 0).unwrap();
+    }
+    w.mission.game.flags = 0;
+    w.player.actor.inventory.add(0x2713, 1);
+    let mut launch = None;
+    let mut impact = None;
+    let mut trail = 0;
+    for tick in 0..110 {
+        port.update(Pad {
+            buttons: if tick == 0 { TRIANGLE } else { 0 },
+            ..Default::default()
+        });
+        w.tick(&port, Control::default(), &mut || 0).unwrap();
+        for &event in &w.mission.hit_events {
+            match event {
+                HitEvent::ItemEffect { item, kind: 103 } => launch = Some((tick, item)),
+                HitEvent::GroundEffect { kind: 104, .. } => impact = Some(tick),
+                _ => (),
+            }
+        }
+        let tasks = &w.mission.particles.tasks;
+        if let Some((start, item)) = launch
+            && tick >= start + 2
+            && tick <= start + 5
+        {
+            let star = w.mission.items.item(item).unwrap();
+            let Some(Task::Animation(task)) = tasks
+                .iter()
+                .find(|t| matches!(t,Task::Animation(a) if a.kind==12))
+            else {
+                panic!()
+            };
+            assert_eq!(task.particles.len(), 8);
+            assert_eq!(task.particles[0].position, star.body.position);
+            if tick >= start + 3 {
+                assert_ne!(task.particles[1].position, task.particles[0].position);
+            }
+        }
+        render::draw(
+            &w,
+            w.projection(),
+            w.player.actor.position,
+            |page, blend, prim| {
+                if let (Texture::Page(5), Blend::Add, Primitive::Quad(_)) = (page, blend, prim) {
+                    trail += 1;
+                }
+            },
+        );
+        if let Some((start, _)) = launch
+            && tick == start + 4
+        {
+            assert_eq!(trail, 18);
+        }
+        if impact == Some(tick) {
+            let layers = tasks
+                .iter()
+                .filter_map(|t| {
+                    if let Task::Animation(a) = t {
+                        Some(a.kind)
+                    } else {
+                        None
+                    }
+                })
+                .collect::<Vec<_>>();
+            assert!(layers.ends_with(&[45, 46, 47, 48]));
+        }
+    }
+    assert!(launch.is_some() && impact.is_some());
+    assert!(w.mission.particles.tasks.is_empty());
+}

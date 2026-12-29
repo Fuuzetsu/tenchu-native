@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai projectile particles (2026-12-29)
+
+tenchu-kurenai-decomp 8ba3a03 src/particle/create_{item,item_task,hit_simple,
+hit_task}.c connects item and ground contacts to particle recipes. Attachment
+3 mirrors the item in the display handler and checks src/item/lifecycle.c
+Item_AttacheEffectKillCheck during init and playback. Special restarts,
+trails and damping follow src/particle/animation_{end,repeat,special}.c and
+task_{initialize,set,update}.c. The sixteen slots cap counts above sixteen.
+
 ## Kurenai round transitions, pause and prompts (2026-12-29)
 
 The supplied tenchu-kurenai-decomp 8ba3a03 files boss_practice/control.c,

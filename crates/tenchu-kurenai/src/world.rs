@@ -409,6 +409,7 @@ impl World {
                     .as_ref()
                     .and_then(Story::projection)
                     .unwrap_or_else(|| camera.projection(&m.quake));
+                m.emit_particles();
                 m.tick_particles(stage, data, projection, timer);
                 if *phase == Phase::Running {
                     m.tick_stealth_indicator(player, data, stage, *show_hud);

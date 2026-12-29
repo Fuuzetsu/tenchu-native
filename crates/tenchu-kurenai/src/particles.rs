@@ -3,6 +3,7 @@
 mod animation;
 mod arrow;
 mod boss;
+mod emit;
 pub mod render;
 use crate::{
     Stage,
@@ -54,6 +55,7 @@ pub struct Animation {
     frame: render::Frame,
     rotation: Mat4,
     owner: Option<usize>,
+    item: Option<usize>,
     hit: Option<usize>,
     phase: Phase,
     frames: i32,
@@ -73,6 +75,7 @@ enum Phase {
 }
 
 struct Step<'a> {
+    items: &'a crate::items::Manager,
     recipes: &'a [Recipe],
     ground: Ground<'a>,
     projection: Projection,
@@ -106,6 +109,7 @@ impl Effects {
         self.tasks.push(Task::Animation(Animation {
             kind,
             owner,
+            item: None,
             position,
             rotation,
             velocity: Vec3::ZERO,
@@ -210,10 +214,11 @@ impl Animation {
         self.frame.samples.clear();
         let recipe = &ctx.recipes[usize::from(self.kind)];
         if matches!(self.phase, Phase::Init | Phase::Play)
-            && ctx
-                .combat
-                .object(self.owner)
-                .is_some_and(|o| o.action_flags2 & 0x801000000 != 0)
+            && (self.item_finished(ctx)
+                || ctx
+                    .combat
+                    .object(self.owner)
+                    .is_some_and(|o| o.action_flags2 & 0x801000000 != 0))
         {
             self.phase = Phase::Reset;
             return None;
@@ -273,7 +278,9 @@ impl Animation {
                 self.frame.origin = self.position;
                 self.frame.samples.clone_from(&self.particles);
                 let impact = self.animate(ctx, recipe);
-                self.frames -= 1;
+                if !recipe.repeat {
+                    self.frames -= 1;
+                }
                 if self.frames <= 0 {
                     self.delete_hit(ctx.combat);
                     self.phase = Phase::Reset;
@@ -341,22 +348,24 @@ impl Animation {
             if p.life == 0 {
                 continue;
             }
-            let active = p.delay == 0
-                && if matches!(recipe.primitive, 0 | 16 | 24 | 28) {
-                    ctx.projection.particle_range(p.position)
-                } else {
-                    ctx.projection.billboard(
-                        p.position,
-                        p.size.truncate(),
-                        recipe.rotating.then_some(p.angle),
-                    )
-                };
+            let active = matches!(self.kind, 95 | 100 | 101 | 103)
+                || p.delay == 0
+                    && if !matches!(recipe.primitive, 2 | 3 | 5 | 6 | 29 | 30) {
+                        ctx.projection.particle_range(p.position)
+                    } else {
+                        ctx.projection.billboard(
+                            p.position,
+                            p.size.truncate(),
+                            recipe.rotating.then_some(p.angle),
+                        )
+                    };
             if active {
                 p.play(self.kind, recipe, ctx.wind);
                 if index == 0 {
                     self.move_hit(ctx);
-                    if self.kind == 285
-                        && recipe.duration[1] - self.particles[0].life <= recipe.count as i32
+                    if matches!(self.kind, 12 | 228 | 242)
+                        || self.kind == 285
+                            && recipe.duration[1] - self.particles[0].life <= recipe.count as i32
                     {
                         for i in (1..self.particles.len()).rev() {
                             self.particles[i].position = self.particles[i - 1].position;
@@ -366,16 +375,6 @@ impl Animation {
                 }
                 let p = &mut self.particles[index];
                 match self.kind {
-                    236 | 284 | 287 => {
-                        if p.material_ended() {
-                            p.setup(ctx, self.kind, self.position, self.rotation, true);
-                        }
-                        if self.kind == 236 {
-                            p.velocity *= 0.95;
-                        }
-                    }
-                    227 => p.velocity *= 0.95,
-                    96 | 97 => p.velocity *= 0.98,
                     174 | 176 | 177 => {
                         let mut restart = index != 0;
                         if index == 0 {
@@ -396,25 +395,56 @@ impl Animation {
                         if restart && p.material_ended() {
                             p.setup(ctx, self.kind, self.position, self.rotation, true);
                         }
-                        p.velocity *= 0.95;
                     }
-                    180 | 239 | 240 | 286 | 290 => p.velocity *= 0.9,
-                    269 | 271 => {
+                    269 | 271 | 295 => {
                         let (s, c) = sin_cos(0.15);
                         let d = p.position - self.position;
                         p.position =
                             Vec3::new(c * d.x + s * d.z, d.y, -s * d.x + c * d.z) + self.position;
                     }
+                    272 => p.size.y = p.size.x,
                     _ => (),
                 }
-                if matches!(self.kind, 93 | 94 | 99 | 174 | 176 | 177 | 284 | 286 | 287) {
+                if animation::random_phase(self.kind)
+                    && !matches!(self.kind, 174 | 176 | 177)
+                    && p.material_ended()
+                {
+                    p.setup(ctx, self.kind, self.position, self.rotation, true);
+                }
+                match self.kind {
+                    180 | 239 | 240 | 286 | 290 | 340 => p.velocity *= 0.9,
+                    82 | 95 | 174 | 176 | 177 | 188 | 227 | 236 => p.velocity *= 0.95,
+                    96 | 97 | 163 | 295 | 296 => p.velocity *= 0.98,
+                    _ => (),
+                }
+                if matches!(
+                    self.kind,
+                    82 | 93
+                        | 94
+                        | 99
+                        | 174
+                        | 176
+                        | 177
+                        | 187
+                        | 188
+                        | 284
+                        | 286
+                        | 287
+                        | 295
+                        | 296
+                        | 340
+                ) {
                     let fraction = p.life as f32 / recipe.duration[0] as f32;
                     if fraction < 0.2 {
                         p.color[3] = (f32::from(p.color[3]) * (fraction / 0.2)) as u8;
                     }
                 }
             }
-            self.particles[index].life -= 1;
+            let particle = &mut self.particles[index];
+            particle.life -= 1;
+            if particle.life == 0 && recipe.repeat {
+                particle.setup(ctx, self.kind, self.position, self.rotation, false);
+            }
         }
         impact
     }
@@ -430,6 +460,7 @@ impl Mission {
     ) {
         let effects = &mut self.particles;
         let mut ctx = Step {
+            items: &self.items,
             recipes: &data.effects,
             ground: Ground::new(stage),
             projection,

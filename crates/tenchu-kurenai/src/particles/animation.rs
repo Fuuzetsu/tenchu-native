@@ -31,6 +31,13 @@ fn sample(range: &Range, axis: usize, r: f32) -> f32 {
     low + (range.maximum[axis] - low) * r
 }
 
+pub(super) fn random_phase(kind: u16) -> bool {
+    matches!(
+        kind,
+        82 | 95 | 100 | 101 | 174 | 176 | 177 | 187 | 188 | 236 | 284 | 287 | 295 | 296 | 340
+    )
+}
+
 impl Particle {
     pub(super) fn setup(
         &mut self,
@@ -52,6 +59,9 @@ impl Particle {
         };
         if !restart && matches!(kind, 93 | 94 | 99 | 239 | 240 | 290) {
             self.position.y = ctx.ground.height(self.position).y - 1.5;
+        }
+        if !restart && kind == 83 {
+            self.position.y = ctx.ground.height(self.position).y - 10.;
         }
         self.previous = self.position;
     }
@@ -104,8 +114,9 @@ impl Particle {
         if !restart {
             self.life = duration;
             self.uv = r.texture.uv;
+            self.picture_frame = 0;
             self.picture = rng.integer(r.texture.pictures, timer());
-            if matches!(kind, 174 | 176 | 177 | 236 | 284 | 287) {
+            if random_phase(kind) {
                 self.material_frame = rng.integer(self.material_duration, timer());
             }
         }

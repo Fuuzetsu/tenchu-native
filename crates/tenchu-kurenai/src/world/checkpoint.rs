@@ -33,6 +33,7 @@ pub struct WorldSnapshot {
     partner: Option<Box<PartnerSnapshot>>,
     roster: Roster,
     show_hud: bool,
+    score_display: Option<(i16, i32)>,
     tutorial: Option<Box<TutorialSnapshot>>,
     round: Option<Box<RoundSnapshot>>,
     phase: Phase,
@@ -118,6 +119,7 @@ impl World {
         out.value(&self.partner)?;
         out.value(&self.roster)?;
         out.value(&self.show_hud)?;
+        out.value(&self.score_display)?;
         out.value(&self.tutorial)?;
         out.value(&self.round)?;
         out.value(&self.phase)?;
@@ -164,6 +166,7 @@ impl World {
         self.mission = *state.mission;
         self.roster = state.roster;
         self.show_hud = state.show_hud;
+        self.score_display = state.score_display;
         self.phase = state.phase;
         self.placements = state.placements;
         Ok(())

@@ -13,6 +13,16 @@ and voice banks on the user's disc. The ISO fixtures compare six native
 sessions after rewind and resumed ticks and compare mixed PCM. These
 are local state consistency checks. No retail timing trace was used.
 
+## Kurenai live score and elapsed time (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/pad/{read,state,cheats,cheat_data}.c,
+src/score/timing.c, src/game/{control,direct,continue}.c and
+src/font/debug_{initialize,text,glyph}.c. The second pad toggles the
+display in the pause menu. PadRead samples total and HSync counter 2
+before the game tasks. Recalculating the score includes an active
+detection. The two 8-pixel lines use the ASCII cells of the first Japanese
+font page and draw even when the regular HUD is hidden.
+
 ## Kurenai timed round control and in-place retries (2026-12-29)
 
 Ported the priority-150 callbacks in tenchu-kurenai-decomp 8ba3a03

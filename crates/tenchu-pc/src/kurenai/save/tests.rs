@@ -1619,3 +1619,84 @@ fn kurenai_disc_live_boss_survival_advances_to_the_bonus_encounter() {
     RoundResult::new(r, &world, &mut save).unwrap();
     assert_eq!(&save.game.characters[1].costumes[2..], &[0, 0]);
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_paused_score_toggle_samples_before_world_tasks() {
+    use tenchu_assets::kurenai::player::Hero;
+    use tenchu_kurenai::{
+        input::{Context, DOWN, Pad, Pads, Port, SQUARE, START, UP},
+        messages,
+        mission::{GameMode, Mission},
+        pause::Pause,
+        player::Control,
+        score::Score,
+        world::Phase,
+    };
+    let assets = disc();
+    let inputs = assets.input_tables().unwrap();
+    let art = assets.messages(0).unwrap();
+    let save = Save::default();
+    let mut mission = Mission::new(0, 1);
+    mission.mode = GameMode::Direct;
+    let mut world = save
+        .loadout(Hero::Rin)
+        .load_world(&assets, 0, mission, &save)
+        .unwrap();
+    world.read_score_display(true);
+    assert_eq!(world.score_display, None);
+    let mut timer = || 0;
+    while world.phase() != Phase::Running {
+        world
+            .tick(&Port::default(), Control::default(), &mut timer)
+            .unwrap();
+    }
+    world.show_hud = false;
+    world.mission.game.paused = true;
+    world.mission.score = Score::default();
+    world.mission.score.start_detection(10, 0);
+    world.mission.stage_ticks = 970;
+    let mut pads = Pads::default();
+    for enabled in [true, false] {
+        for button in [SQUARE, SQUARE, DOWN, DOWN, UP, UP] {
+            for buttons in [0, button] {
+                pads.read(
+                    [
+                        Some(Pad::default()),
+                        Some(Pad {
+                            buttons,
+                            ..Default::default()
+                        }),
+                    ],
+                    Some(Context::Paused),
+                    &inputs,
+                );
+                world.read_score_display(pads.show_score);
+            }
+        }
+        assert_eq!(pads.show_score, enabled);
+        assert_eq!(pads.ports[0].digital.pressed, START);
+        if enabled {
+            assert_eq!(world.score_display, Some((148, 970)));
+            assert_eq!(world.mission.score.penalty_seconds, 1);
+            world.mission.stage_ticks = 3600;
+            let row = messages::overlay(&world, &art, &Pause::default(), false);
+            assert_eq!(row[0].xy[0], [16., 148.]);
+            assert_eq!(row[9].xy[3], [23., 163.]);
+            let text: String = row
+                .iter()
+                .map(|q| {
+                    assert_eq!(q.page, 34);
+                    let [u, v] = q.uv[0];
+                    char::from(32 + (v / 16.) as u8 * 32 + (u / 8.) as u8)
+                })
+                .collect();
+            assert_eq!(text, "SCORE:148TIME 000:16");
+        } else {
+            assert!(messages::overlay(&world, &art, &Pause::default(), true).is_empty());
+        }
+    }
+    world.mission.in_cutscene = true;
+    world.read_score_display(true);
+    assert_eq!(world.score_display, None);
+}

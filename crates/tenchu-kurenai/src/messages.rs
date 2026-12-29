@@ -178,6 +178,24 @@ fn confirmation(out: &mut Vec<Quad>) {
     }
 }
 
+// dbfix_printf uses the 8×16 ASCII cells above the Japanese glyphs. The
+// original score display sets both size registers to eight for these lines.
+fn debug_line(out: &mut Vec<Quad>, y: f32, text: &str) {
+    for (column, byte) in text.bytes().enumerate() {
+        let cell = byte - 0x20;
+        let u = f32::from(cell % 32) * 8.;
+        let v = f32::from(cell / 32) * 16.;
+        let x = 16. + column as f32 * 8.;
+        out.push(Quad::rect(
+            34,
+            [x, y, x + 7., y + 7.],
+            [u + 0.5, v + 0.5, u + 7.5, v + 15.5],
+            WHITE,
+            Blend::Add,
+        ));
+    }
+}
+
 /// Paused menu, loading indicator and glyph list. Page numbers 100 and
 /// higher (except SOLID) refer to upload slots instead of resident pages.
 pub fn overlay(world: &World, data: &Messages, pause: &Pause, enabled: bool) -> Vec<Quad> {
@@ -223,6 +241,14 @@ pub fn overlay(world: &World, data: &Messages, pause: &Pause, enabled: bool) -> 
             [128, 128, 128, alpha],
             Blend::Alpha,
         ));
+    }
+    if let Some((score, ticks)) = world.score_display {
+        debug_line(&mut out, 148., &format!("SCORE:{score}"));
+        debug_line(
+            &mut out,
+            156.,
+            &format!("TIME {:03}:{:02}", ticks / 3600, ticks % 3600 / 60),
+        );
     }
     if let Some(story) = &world.story {
         out.extend(subtitles(&story.director, enabled));

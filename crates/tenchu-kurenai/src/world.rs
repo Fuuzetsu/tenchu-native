@@ -44,6 +44,7 @@ pub struct World {
     pub partner: Option<Box<crate::coop::Partner>>,
     pub roster: Roster,
     pub show_hud: bool,
+    pub score_display: Option<(i16, i32)>,
     pub tutorial: Option<Box<Tutorial>>,
     pub round: Option<Box<crate::results::Round>>,
     phase: Phase,
@@ -110,6 +111,7 @@ impl World {
             partner: None,
             roster: Roster::pending(layout)?,
             show_hud: tutorial.is_none(),
+            score_display: None,
             tutorial,
             round: None,
             phase: Phase::Player,
@@ -125,6 +127,29 @@ impl World {
             world.round = Some(Box::new(round));
         }
         Ok(world)
+    }
+
+    /// APP_GAMEPLAY remains set while the in-game pause menu is open.
+    pub fn gameplay(&self) -> bool {
+        let m = &self.mission;
+        self.phase == Phase::Running
+            && matches!(
+                m.mode,
+                GameMode::Story | GameMode::AllMissions | GameMode::Direct
+            )
+            && m.game.screen == crate::game::Screen::Playing
+            && !m.game.continuing
+            && !m.in_cutscene
+    }
+
+    /// PadRead samples both counters before the tasks for this tick. A live
+    /// score recalculation updates the penalty of an ongoing detection.
+    pub fn read_score_display(&mut self, enabled: bool) {
+        self.score_display = (enabled && self.gameplay()).then(|| {
+            let m = &mut self.mission;
+            let ticks = m.stage_ticks as i32;
+            (m.score.running_total(ticks), ticks)
+        });
     }
 
     pub fn projection(&self) -> Projection {
@@ -175,6 +200,7 @@ impl World {
             item_map,
             placements,
             show_hud,
+            score_display: _,
             round,
             tutorial,
         } = self;

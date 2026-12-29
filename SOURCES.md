@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai manual save and load dialogs (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/menu/{option_state,option_pages}.c,
+src/save/{menu_requests,save_menu,load_menu,message_requests,message_display,
+message_positions}.c, include/memory_card_menu.h and scene/menu_loaders.c.
+Read the 41 message records at SLPS-25384 address 0x2c1300 and the nine
+MEMCARDJ.BIN texture entries at 0x2b7d10. Portable options wait on the card
+task for the choice, retry and result displays. The host answers directory
+checks, reads and writes for the active native campaign. Damaged files are
+preserved. Native slots do not emulate formatting, physical card removal
+or sector transfer delays. Network sessions use separate in-memory slots
+which neither read the local campaign nor stamp local time.
+
 ## Kurenai bomb explosion (2026-12-29)
 
 tenchu-kurenai-decomp 8ba3a03 src/item/bomb.c, src/particle/create_hit.c

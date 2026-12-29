@@ -1,5 +1,7 @@
 //! Front-end updates with resident textures. The host clocks and presents these
 //! separately, including any requested sound or movie.
+mod card;
+pub use card::{CardReply, CardRequest};
 mod gallery;
 mod items;
 mod missions;
@@ -319,8 +321,9 @@ impl Menu {
             State::Options(page, choice) => {
                 if let Some(outcome) = page.tick(tick) {
                     match outcome {
-                        Outcome::Save => return Ok(Some(Action::Save)),
-                        Outcome::Load => return Ok(Some(Action::Load)),
+                        Outcome::Save | Outcome::Load => {
+                            page.card = Some(card::Card::new(outcome == Outcome::Save));
+                        }
                         _ => {
                             let tutorial =
                                 outcome == Outcome::Tutorial || *choice == Choice::Tutorial;

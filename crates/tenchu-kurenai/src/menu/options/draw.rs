@@ -279,6 +279,14 @@ impl Options {
 
     pub(in crate::menu) fn draw(&self, out: &mut Vec<Quad>, save: &Save, art: &Art) {
         let g = &art.options;
+        if let Some(card) = &self.card {
+            if self.state == State::SaveLoad {
+                out.extend(g.backdrop.iter().map(|s| s.quad(art)));
+                out.push(g.memory[0].quad(art));
+            }
+            card.draw(out, art);
+            return;
+        }
         match self.state {
             State::SavePrompt | State::Saving if self.initial => {
                 out.extend(g.save.iter().map(|s| s.quad(art)));

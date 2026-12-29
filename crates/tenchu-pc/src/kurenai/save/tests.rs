@@ -20,6 +20,26 @@ fn clock_bytes_and_campaign_summary() {
 }
 
 #[test]
+fn volatile_slots_keep_room_state_independent_of_other_rooms_and_wall_time() {
+    let room = Storage::volatile();
+    let other = Storage::volatile();
+    let mut save = Save::default();
+    let clock = save.game.time;
+    assert!(room.load().unwrap().is_none());
+    save.game.characters[1].stock[32] = 6;
+    room.write(&mut save).unwrap();
+    assert_eq!(save.game.time, clock);
+    save.game.characters[1].stock[32] = 0;
+    assert!(other.load().unwrap().is_none());
+    other.write(&mut save).unwrap();
+    assert_eq!(
+        room.load().unwrap().unwrap().game.characters[1].stock[32],
+        6
+    );
+    assert_eq!(other.load().unwrap().unwrap(), save);
+}
+
+#[test]
 fn bound_slots_round_trip_and_protect_unreadable_campaigns() {
     let root = std::env::temp_dir().join(format!(
         "tenchu-kurenai-{}-{}",
@@ -1699,4 +1719,123 @@ fn kurenai_disc_paused_score_toggle_samples_before_world_tasks() {
     world.mission.in_cutscene = true;
     world.read_score_display(true);
     assert_eq!(world.score_display, None);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_manual_card_prompts_protect_the_campaign() {
+    use tenchu_assets::kurenai::menu::Screen;
+    use tenchu_kurenai::{
+        input::{CIRCLE, CROSS, DOWN, Port, UP},
+        menu::{Menu, Tick},
+        random::Random,
+    };
+    let root = std::env::temp_dir().join(format!("tenchu-krn-manual-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let file = root.join(CARD_FILE);
+    let storage = Storage::at(file.clone());
+    let assets = disc();
+    let title = assets.menu_art(Screen::Title).unwrap();
+    let options = assets.menu_art(Screen::Options).unwrap();
+    let tables = assets.save_tables().unwrap();
+    let mut save = Save::default();
+    save.settings.show_initial_options = false;
+    save.game.characters[0].stock[31] = 6;
+    let mut menu = Menu::title(true);
+    let mut random = Random::default();
+    let mut advance = |save: &mut Save, frames, buttons, available| {
+        let mut last = Vec::new();
+        for frame in 0..frames {
+            let mut port = Port::default();
+            port.digital.pressed = buttons;
+            port.menu_repeat = buttons;
+            let art = match menu.screen() {
+                Screen::Title => &title,
+                Screen::Options => &options,
+                _ => unreachable!(),
+            };
+            let action = menu
+                .tick(&mut Tick {
+                    save,
+                    tables: &tables,
+                    art,
+                    port: &port,
+                    random: &mut random,
+                    flags: &mut 0,
+                    timer: &mut || 0,
+                    events: &mut Vec::new(),
+                })
+                .unwrap();
+            assert!(action.is_none());
+            storage.service_card(&mut menu, save, available);
+            if frame + 1 == frames && menu.screen() == Screen::Options {
+                for quad in menu.draw(save, &options) {
+                    let id = options.options.card.iter().position(|s| {
+                        let q = s.uploaded(options.extra(s.page), s.x, s.y);
+                        q.page == quad.page && q.xy == quad.xy && q.uv == quad.uv
+                    });
+                    if let Some(id) = id {
+                        last.push(id);
+                    }
+                }
+            }
+        }
+        last
+    };
+    // Title → options → memory. Enter the first save confirmation.
+    advance(&mut save, 3, 0, true);
+    advance(&mut save, 1, UP, true);
+    advance(&mut save, 1, CIRCLE, true);
+    advance(&mut save, 115, 0, true);
+    advance(&mut save, 4, DOWN, true);
+    advance(&mut save, 1, CIRCLE, true);
+    advance(&mut save, 38, 0, true);
+    advance(&mut save, 1, CIRCLE, true);
+    assert_eq!(advance(&mut save, 30, 0, true), [15]);
+    advance(&mut save, 1, CIRCLE, true);
+    assert!(!file.exists());
+    assert_eq!(advance(&mut save, 45, 0, true), [15, 27]);
+    advance(&mut save, 1, CIRCLE, true);
+    assert_eq!(advance(&mut save, 2, 0, true), [5]);
+    let stored = fs::read(&file).unwrap();
+    assert_eq!(Save::decode(&stored).unwrap(), save);
+    advance(&mut save, 1, CIRCLE, true);
+    advance(&mut save, 24, 0, true);
+
+    // Reject the overwrite and confirm cancellation.
+    save.game.characters[0].stock[31] = 0;
+    advance(&mut save, 1, CIRCLE, true);
+    assert_eq!(advance(&mut save, 78, 0, true), [19, 27]);
+    advance(&mut save, 1, CROSS, true);
+    assert_eq!(advance(&mut save, 49, 0, true), [8, 27]);
+    advance(&mut save, 1, CIRCLE, true);
+    assert_eq!(advance(&mut save, 3, 0, true), [10]);
+    advance(&mut save, 1, CIRCLE, true);
+    advance(&mut save, 24, 0, true);
+    assert_eq!(fs::read(&file).unwrap(), stored);
+
+    advance(&mut save, 1, DOWN, true);
+    advance(&mut save, 1, CIRCLE, true);
+    assert_eq!(advance(&mut save, 78, 0, true), [37, 27]);
+    advance(&mut save, 1, CIRCLE, true);
+    assert_eq!(advance(&mut save, 9, 0, true), [6]);
+    assert_eq!(save.game.characters[0].stock[31], 6);
+    advance(&mut save, 1, CIRCLE, true);
+    advance(&mut save, 24, 0, true);
+
+    // A missing active slot gets the continue/retry prompt. Recheck a
+    // damaged image, then leave both the running profile and file intact.
+    let before = save.clone();
+    fs::write(&file, [1, 2, 3]).unwrap();
+    advance(&mut save, 1, CIRCLE, false);
+    advance(&mut save, 78, 0, false);
+    advance(&mut save, 1, CIRCLE, false);
+    assert_eq!(advance(&mut save, 55, 0, false), [12, 7, 27]);
+    advance(&mut save, 1, CROSS, true);
+    assert_eq!(advance(&mut save, 55, 0, true), [24, 7, 27]);
+    advance(&mut save, 1, CIRCLE, true);
+    assert_eq!(advance(&mut save, 3, 0, true), [9]);
+    assert_eq!(save, before);
+    assert_eq!(fs::read(&file).unwrap(), [1, 2, 3]);
+    fs::remove_dir_all(root).unwrap();
 }

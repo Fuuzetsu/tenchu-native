@@ -155,7 +155,17 @@ impl<S: ReadAt> Assets<S> {
         const RESULTS: &str = "ARC/RESULTS.BIN";
         match screen {
             Screen::Title => art.read(self, GRAPHICS, 0x2b5ee0)?,
-            Screen::Options => art.read(self, "ARC/OPTION.BIN", 0x2b8940)?,
+            Screen::Options => {
+                art.read(self, "ARC/OPTION.BIN", 0x2b8940)?;
+                // Scene 10 is resident alongside the options. Its nine
+                // texture sheets occupy the extra texture buffers.
+                let mapping = art.mapping;
+                art.read(self, "ARC/MEMCARDJ.BIN", 0x2b7d10)?;
+                art.mapping = mapping;
+                if art.extra.len() != 9 {
+                    return Err("Missing Kurenai card message textures".into());
+                }
+            }
             Screen::Players => {
                 art.players = Some(Box::new(self.player_graphics()?));
                 art.read(self, GRAPHICS, 0x2b6db0)?;

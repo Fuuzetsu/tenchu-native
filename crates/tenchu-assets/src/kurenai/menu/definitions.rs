@@ -59,6 +59,7 @@ pub struct OptionGraphics {
     pub memory: [Definition; 9],
     pub memory_selected: [Definition; 3],
     pub memory_toggle: [Definition; 4],
+    pub card: [Definition; 41],
     pub save: [Definition; 3],
     pub tutorial: [Definition; 3],
     pub brackets: [[[i32; 2]; 2]; 3],
@@ -95,7 +96,25 @@ impl<S: ReadAt> Assets<S> {
         for (i, x) in brackets.iter_mut().flatten().flatten().enumerate() {
             *x = u32_le(positions, i * 4)? as i32;
         }
+        // SprPosSet stores a width and height here instead of the inclusive
+        // bottom-right UV used by the rest of the option sprites.
+        let mut card = self.definitions(0x2c1300)?;
+        for row in &mut card {
+            let [u, v, width, height] = row.uv;
+            if row.page >= 9
+                || u < 0
+                || v < 0
+                || width < 1
+                || height < 1
+                || i32::from(u) + i32::from(width) > 512
+                || i32::from(v) + i32::from(height) > 480
+            {
+                return Err("Invalid Kurenai card message rectangle".into());
+            }
+            row.uv = [u, v, u + width - 1, v + height - 1];
+        }
         Ok(OptionGraphics {
+            card,
             backdrop: self.definitions(0x36bdc0)?,
             rows: self.definitions(0x36be00)?,
             selected: self.definitions(0x36bf40)?,

@@ -54,6 +54,7 @@ enum State {
 #[derive(Default)]
 pub(super) struct Options {
     pub fade: Fade,
+    pub(super) card: Option<super::card::Card>,
     initial: bool,
     story: bool,
     state: State,
@@ -249,6 +250,12 @@ impl Options {
     }
 
     pub(super) fn tick(&mut self, tick: &mut Tick) -> Option<Outcome> {
+        if let Some(card) = &mut self.card {
+            if card.tick(tick) {
+                self.card = None;
+            }
+            return None;
+        }
         let pressed = tick.port.digital.pressed;
         self.preview_delay = self.preview_delay.saturating_sub(1);
         let mut outcome = None;

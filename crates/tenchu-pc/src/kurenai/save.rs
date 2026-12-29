@@ -4,12 +4,20 @@ use crate::{
     storage,
 };
 use chrono::{Datelike, Local, Timelike};
-use std::path::PathBuf;
+use std::{cell::RefCell, path::PathBuf};
 use tenchu_assets::Result;
-use tenchu_kurenai::save::Save;
+use tenchu_kurenai::{
+    menu::{CardReply, CardRequest, Menu},
+    save::Save,
+};
+
+enum Slot {
+    File(PathBuf),
+    Volatile(RefCell<Option<Box<Save>>>),
+}
 
 pub struct Storage {
-    path: PathBuf,
+    slot: Slot,
 }
 
 impl Storage {
@@ -18,16 +26,77 @@ impl Storage {
     }
 
     pub fn at(path: PathBuf) -> Self {
-        Self { path }
+        Self {
+            slot: Slot::File(path),
+        }
+    }
+
+    /// An isolated network room starts empty and never samples a local clock.
+    pub fn volatile() -> Self {
+        Self {
+            slot: Slot::Volatile(RefCell::default()),
+        }
+    }
+
+    fn read_slot(&self) -> std::result::Result<Option<Save>, (CardReply, String)> {
+        let path = match &self.slot {
+            Slot::File(path) => path,
+            Slot::Volatile(slot) => return Ok(slot.borrow().as_deref().cloned()),
+        };
+        match storage::read(path) {
+            Ok(bytes) => Save::decode(&bytes)
+                .map(Some)
+                .map_err(|error| (CardReply::Damaged, format!("{}: {error}", path.display()))),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err((
+                CardReply::Unavailable,
+                format!("{}: {error}", path.display()),
+            )),
+        }
     }
 
     pub fn load(&self) -> Result<Option<Save>> {
-        match storage::read(&self.path) {
-            Ok(bytes) => Save::decode(&bytes)
-                .map(Some)
-                .map_err(|error| format!("{}: {error}", self.path.display())),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(format!("{}: {error}", self.path.display())),
+        self.read_slot().map_err(|(_, error)| error)
+    }
+
+    /// Service the options dialog after Menu::tick. A quick launch or
+    /// unavailable campaign has no active slot. Keep the previous profile on
+    /// every load failure, and never overwrite a damaged card image.
+    pub fn service_card(&self, menu: &mut Menu, save: &mut Save, available: bool) {
+        let Some(request) = menu.card_request() else {
+            return;
+        };
+        let reply = if available {
+            self.card_operation(request, save)
+        } else {
+            CardReply::Unavailable
+        };
+        menu.card_reply(reply);
+    }
+
+    fn card_operation(&self, request: CardRequest, save: &mut Save) -> CardReply {
+        let profile = match self.read_slot() {
+            Ok(profile) => profile,
+            Err((reply, _)) => return reply,
+        };
+        match request {
+            CardRequest::Check if profile.is_some() => CardReply::Present,
+            CardRequest::Check => CardReply::Empty,
+            CardRequest::Load => {
+                if let Some(loaded) = profile {
+                    *save = loaded;
+                    CardReply::Complete
+                } else {
+                    CardReply::Failed
+                }
+            }
+            CardRequest::Save { overwrite } => {
+                if profile.is_some() == overwrite && self.store(save).is_ok() {
+                    CardReply::Complete
+                } else {
+                    CardReply::Failed
+                }
+            }
         }
     }
 
@@ -47,10 +116,19 @@ impl Storage {
     pub fn write(&self, save: &mut Save) -> Result<()> {
         // Never turn a damaged or unrelated file into a new campaign.
         self.load()?;
-        let mut image = save.clone();
-        image.game.time = clock(Local::now());
-        storage::atomic_write(&self.path, &image.encode())?;
-        save.game.time = image.game.time;
+        self.store(save)
+    }
+
+    fn store(&self, save: &mut Save) -> Result<()> {
+        match &self.slot {
+            Slot::File(path) => {
+                let mut image = save.clone();
+                image.game.time = clock(Local::now());
+                storage::atomic_write(path, &image.encode())?;
+                save.game.time = image.game.time;
+            }
+            Slot::Volatile(slot) => *slot.borrow_mut() = Some(Box::new(save.clone())),
+        }
         Ok(())
     }
 }

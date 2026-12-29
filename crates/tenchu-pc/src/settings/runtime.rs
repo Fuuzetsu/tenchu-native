@@ -104,6 +104,9 @@ impl Runtime {
                 Item::Inventory(_) => {
                     "Edit a stack from 0 to 25. A bag holds seven types including the hook. Reset forgets the remembered count."
                 }
+                Item::ResetTweaks => {
+                    "Return to original movement speed, sight, guard activation, attacks and armor. Disable practice tools. Keeps bags, skills and graphics."
+                }
                 Item::IndependentAttacks => {
                     "Allow more than three enemies to pursue the players and remove the extra wait between chain or dart shots. Each enemy still uses its own attack timing."
                 }
@@ -842,7 +845,9 @@ impl Runtime {
                 | KurenaiHealth | KurenaiSkills | GodMode | Stealth | Armor | GiveItems
                 | ClearItems | Inventory(_) | RememberExperiment | RememberItems
                 | ReduceItemCounts | SightDistance | KeepEnemiesActive | MultiTargetAttacks
-                | IndependentAttacks | Filtering | Magnification => None,
+                | IndependentAttacks | Filtering | Magnification | ResetTweaks | GameplayPreset => {
+                    None
+                }
                 _ => Some("This setting is unavailable in Kurenai."),
             };
         }
@@ -1306,6 +1311,7 @@ impl Runtime {
             && !matches!(
                 edit,
                 Edit::Preset(_)
+                    | Edit::GameplayPreset(_)
                     | Edit::Coordinate(0..=2, _)
                     | Edit::Multiplayer
                     | Edit::Randomizer

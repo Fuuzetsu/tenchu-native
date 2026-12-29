@@ -4,7 +4,7 @@ use crate::{
     rewind::Recorder,
     settings::menu::{Page, rows_for},
 };
-use tenchu_kurenai::{enemy::Noise, mission::GameMode};
+use tenchu_kurenai::{enemy::Noise, mission::GameMode, practice::Options};
 
 fn campaign(coop: bool) -> Result<Campaign> {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
@@ -205,6 +205,49 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
     let w = s.campaign.world_mut().unwrap();
     assert_eq!(w.player.actor.status & 1, 1);
     assert_eq!(w.partner.as_ref().unwrap().player.actor.status & 1, 0);
+    let bag = w.player.actor.inventory.active().len();
+    s.settings.fast_preset_cutscenes = true;
+    change(&mut s, IndependentAttacks, 1)?;
+    change(&mut s, MultiTargetAttacks, 1)?;
+    change(&mut s, Armor, 1)?;
+    for index in [2, 3, 4, 0, 1] {
+        let edit = Edit::GameplayPreset(index);
+        assert_eq!(Runtime::Kurenai.unavailable_edit(&edit), None);
+        assert!(s.practice_edit(&edit)?);
+        assert_eq!(
+            gameplay::current_for(Runtime::Kurenai, &s.settings, &s.debug),
+            Some(index)
+        );
+        let w = s.campaign.world().unwrap();
+        assert_eq!(w.player.actor.status & 1, 1);
+        assert_eq!(w.partner.as_ref().unwrap().player.actor.status & 1, 0);
+        assert_eq!(w.player.actor.inventory.active().len(), bag);
+        assert_eq!(w.mission.practice.god_mode, index == 4);
+        assert_eq!(w.mission.practice.stealth, index == 4);
+        assert_eq!(s.debug.click_teleport, index == 4);
+        assert_eq!(
+            s.settings.cutscene_speed,
+            if matches!(index, 1..=3) { 4 } else { 1 }
+        );
+        assert_eq!(
+            w.mission.practice.sight_percent,
+            [100, 100, 125, 75, 100][index]
+        );
+    }
+    change(&mut s, GameplayPreset, -1)?;
+    assert_eq!(
+        s.campaign.world().unwrap().mission.practice,
+        Options::default()
+    );
+    s.practice_edit(&Edit::GameplayPreset(4))?;
+    change(&mut s, ResetTweaks, 1)?;
+    assert_eq!(
+        s.campaign.world().unwrap().mission.practice,
+        Options::default()
+    );
+    let settings = s.store.load()?;
+    assert!(!settings.experiment.click_teleport && !settings.experiment.god_mode);
+    assert!(settings.experiment.remember && !settings.experiment.armor);
     std::fs::remove_dir_all(root).map_err(|e| e.to_string())
 }
 

@@ -335,7 +335,7 @@ fn show_on_screen(
                             }
                         });
                     }
-                    if menu.page==Page::Simulation && runtime!=Runtime::Kurenai {
+                    if menu.page==Page::Simulation && !(runtime==Runtime::Kurenai && debug.kurenai.seeded) {
                         let mut fast=settings.fast_preset_cutscenes;
                         if ui.checkbox(&mut fast,"Use 4× cutscenes with guard presets").on_hover_text("Living world, Keen guards and Relaxed stealth normally select 1×. Enable this to accelerate and mute their cutscenes.").changed() {
                             edits.push(Edit::Preference(Preference::FastPresetCutscenes(fast)));

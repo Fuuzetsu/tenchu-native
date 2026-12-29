@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai gameplay presets (2026-12-30)
+
+Reuse Tenchu Native settings/gameplay.rs for activation, sight, scene
+speed, practice and the reset command. Local host preferences only.
+Reset both players to their equipped armor, retain both item bags and
+skills, and cancel pointer tools. Seeded attempts keep separate combat
+rules and do not change the user's cutscene setting or remembered edits.
+The network campaign has no gameplay preset controls.
+
 ## Kurenai pause callbacks and item controls (2026-12-30)
 
 Reference tenchu-kurenai-decomp 8ba3a03 src/task/{dispatch,lifecycle}.c,

@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now supports all five gameplay presets and **Reset
+  simulation tweaks** under **F1 → Simulation**.
 - Fixed Kurenai’s HUD while paused and cleared stuck lock-on input
   when retrying training and extra rounds.
 - Kurenai’s **F1 → Graphics** adds texture filtering up to 16×

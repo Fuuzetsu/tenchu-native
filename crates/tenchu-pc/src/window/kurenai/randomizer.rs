@@ -247,6 +247,12 @@ mod tests {
             s.campaign.world().unwrap().mission.practice,
             tenchu_kurenai::practice::Options::default()
         );
+        s.edit(Edit::GameplayPreset(3));
+        let options = s.campaign.world().unwrap().mission.practice;
+        assert_eq!(options.sight_percent, 75);
+        assert!(options.keep_active);
+        s.edit(Edit::GameplayPreset(0));
+        assert!(s.settings.keep_enemies_active && s.settings.experiment.god_mode);
         s.edit(Edit::Change(crate::settings::menu::Item::SightDistance, 1));
         assert_eq!(s.debug.sight_percent, 125);
         assert_eq!(s.settings.sight_percent, 200);

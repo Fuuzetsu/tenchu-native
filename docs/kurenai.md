@@ -216,6 +216,15 @@ choose a track from a connected disc for mission music. Changes affect
 playback only. The game keeps its original audio cues and timing. Reset
 a shortcut to hear the original again.
 
+Choose a **Gameplay preset** under **F1 → Simulation**. **Living world**
+keeps distant enemies active. **Keen guards** also increases sight range
+to 125%, while **Relaxed stealth** reduces it to 75%. **Practice**
+enables God mode, Never noticed and click-to-teleport during a mission.
+Use **Original** or **Reset simulation tweaks** to restore normal speed,
+guard behavior and attacks. All presets keep both bags, outfits, skills
+and graphics settings. They restore each outfit's armor protection.
+In F7, presets last for the current attempt and leave cutscene speed alone.
+
 Open **F1 → Experiment** for local practice. **God mode** prevents
 ordinary damage to both players and keeps hit reactions. Item costs,
 falls into the void and scripted deaths still apply. **Never noticed**

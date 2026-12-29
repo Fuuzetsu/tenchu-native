@@ -67,44 +67,78 @@ pub fn current(settings: &Settings, debug: &Debug) -> Option<usize> {
     current_for(Runtime::Gaisen, settings, debug)
 }
 
+pub(crate) fn kurenai_options(
+    settings: &Settings,
+    debug: &Debug,
+) -> tenchu_kurenai::practice::Options {
+    let k = &debug.kurenai;
+    tenchu_kurenai::practice::Options {
+        god_mode: debug.god_mode,
+        stealth: debug.stealth,
+        sight_percent: debug.sight_percent,
+        keep_active: if k.seeded {
+            k.keep_active
+        } else {
+            settings.keep_enemies_active
+        },
+        independent_attacks: if k.seeded {
+            k.independent_attacks
+        } else {
+            settings.kurenai_independent_attacks
+        },
+        multi_target: if k.seeded {
+            k.multi_target
+        } else {
+            settings.kurenai_multi_target_attacks
+        },
+    }
+}
+
 pub fn current_for(runtime: Runtime, settings: &Settings, debug: &Debug) -> Option<usize> {
+    let k = &debug.kurenai;
+    let seeded = runtime == Runtime::Kurenai && k.seeded;
+    let armor = runtime == Runtime::Kurenai && k.initial_armor[k.player];
     PRESETS.iter().position(|p| {
-        settings.keep_enemies_active == p.active
-            && match runtime {
-                Runtime::Kurenai => false,
-                Runtime::Darkness => {
-                    !settings.rfd_bleeding.enabled
-                        && !settings.rfd_sheathing.enabled
-                        && !settings.rfd_walking.enabled
-                        && !settings.rfd_back_special
-                        && !settings.rfd_camera_relative
-                        && settings.rfd_circle_action == Default::default()
-                        && settings.rfd_movesets == [0; 2]
-                        && settings.rfd_styles.iter().all(String::is_empty)
-                        && !settings.rfd_guard_controls
-                        && !settings.rfd_strict_corpse_sight
-                        && !settings.rfd_attack_assist
-                        && !settings.rfd_multi_target_attacks
-                        && !settings.rfd_independent_attacks
-                        && !settings.rfd_quick_shuriken_dodge
-                        && !settings.rfd_behavior.enabled
-                        && settings.rfd_reinforcement_limit == 0
-                        && settings.rfd_reinforcement_call == Default::default()
-                        && !settings.rfd_damage_escalation.enabled()
-                        && settings.rfd_executions.chance == 0
-                        && !settings.rfd_dismemberment.active()
-                        && settings.rfd_stealth_heads == super::RFD_STEALTH_HEADS
-                }
-                _ => original_ps1_rules(settings, p.active),
+        let rules = match runtime {
+            Runtime::Kurenai => {
+                let opts = kurenai_options(settings, debug);
+                opts.keep_active == p.active && !opts.independent_attacks && !opts.multi_target
             }
+            Runtime::Darkness => {
+                !settings.rfd_bleeding.enabled
+                    && !settings.rfd_sheathing.enabled
+                    && !settings.rfd_walking.enabled
+                    && !settings.rfd_back_special
+                    && !settings.rfd_camera_relative
+                    && settings.rfd_circle_action == Default::default()
+                    && settings.rfd_movesets == [0; 2]
+                    && settings.rfd_styles.iter().all(String::is_empty)
+                    && !settings.rfd_guard_controls
+                    && !settings.rfd_strict_corpse_sight
+                    && !settings.rfd_attack_assist
+                    && !settings.rfd_multi_target_attacks
+                    && !settings.rfd_independent_attacks
+                    && !settings.rfd_quick_shuriken_dodge
+                    && !settings.rfd_behavior.enabled
+                    && settings.rfd_reinforcement_limit == 0
+                    && settings.rfd_reinforcement_call == Default::default()
+                    && !settings.rfd_damage_escalation.enabled()
+                    && settings.rfd_executions.chance == 0
+                    && !settings.rfd_dismemberment.active()
+                    && settings.rfd_stealth_heads == super::RFD_STEALTH_HEADS
+            }
+            _ => original_ps1_rules(settings, p.active),
+        };
+        rules
+            && (runtime == Runtime::Kurenai || settings.keep_enemies_active == p.active)
             && debug.sight_percent == p.sight
-            && settings.cutscene_speed == p.cutscene_speed(settings)
+            && (seeded || settings.cutscene_speed == p.cutscene_speed(settings))
             && debug.speed == 100
             && debug.god_mode == p.practice
             && debug.stealth == p.practice
             && debug.click_teleport == p.practice
             && !debug.click_kill
-            && !debug.armor
+            && debug.armor == armor
     })
 }
 

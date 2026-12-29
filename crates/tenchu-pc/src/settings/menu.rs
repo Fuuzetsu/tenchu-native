@@ -2914,13 +2914,11 @@ pub fn rows_for(
             (
                 Item::KeepEnemiesActive,
                 "Keep all enemies active",
-                on(
-                    if runtime == super::runtime::Runtime::Kurenai && d.kurenai.seeded {
-                        d.kurenai.keep_active
-                    } else {
-                        s.keep_enemies_active
-                    },
-                ),
+                on(if runtime == super::runtime::Runtime::Kurenai {
+                    super::gameplay::kurenai_options(s, d).keep_active
+                } else {
+                    s.keep_enemies_active
+                }),
                 "GAMEPLAY EDIT: distant enemies keep thinking and patrolling. Each placed guard can call once per alert; recruits cannot call. Reinforcements need terrain cover. Ends recording.",
             ),
             (
@@ -2928,10 +2926,9 @@ pub fn rows_for(
                 "Independent enemy attacks",
                 on(match runtime {
                     super::runtime::Runtime::Darkness => s.rfd_independent_attacks,
-                    super::runtime::Runtime::Kurenai if d.kurenai.seeded => {
-                        d.kurenai.independent_attacks
+                    super::runtime::Runtime::Kurenai => {
+                        super::gameplay::kurenai_options(s, d).independent_attacks
                     }
-                    super::runtime::Runtime::Kurenai => s.kurenai_independent_attacks,
                     _ => s.independent_attacks,
                 }),
                 "GAMEPLAY EDIT: each enemy uses its own attack cooldown instead of sharing a timer. More enemies can attack together; individual attack speed is unchanged. Ends recording.",
@@ -2947,8 +2944,9 @@ pub fn rows_for(
                 "Multi-target player attacks",
                 on(match runtime {
                     super::runtime::Runtime::Darkness => s.rfd_multi_target_attacks,
-                    super::runtime::Runtime::Kurenai if d.kurenai.seeded => d.kurenai.multi_target,
-                    super::runtime::Runtime::Kurenai => s.kurenai_multi_target_attacks,
+                    super::runtime::Runtime::Kurenai => {
+                        super::gameplay::kurenai_options(s, d).multi_target
+                    }
                     _ => s.multi_target_attacks,
                 }),
                 "New melee swings can hit several targets, once per target with each weapon hitbox. Keeps normal damage, blocking, weapon clashes and terrain checks. Items and enemy attacks are unchanged. Gameplay option; disables input recording and TRIAL records.",

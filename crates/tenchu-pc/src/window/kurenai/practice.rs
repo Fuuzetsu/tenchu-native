@@ -4,13 +4,13 @@ use super::{Result, Session};
 use crate::{
     debug::{Debug, InventorySlot},
     randomizer::Source,
-    settings::{menu::Item, overlay::Edit, runtime::Runtime},
+    settings::{gameplay, menu::Item, overlay::Edit, runtime::Runtime},
 };
 use tenchu_assets::kurenai::{items::BASE, player::Hero};
 use tenchu_kurenai::{
     character::Character,
     player::unlocked_abilities,
-    practice::{Counts, Options, SUPPLIES, allows},
+    practice::{Counts, SUPPLIES, allows},
     world::World,
 };
 
@@ -98,26 +98,7 @@ impl Session {
         };
         let debug = &self.debug;
         let saved = self.settings.experiment;
-        world.mission.practice = Options {
-            god_mode: debug.god_mode,
-            stealth: debug.stealth,
-            sight_percent: debug.sight_percent,
-            independent_attacks: if debug.kurenai.seeded {
-                debug.kurenai.independent_attacks
-            } else {
-                self.settings.kurenai_independent_attacks
-            },
-            multi_target: if debug.kurenai.seeded {
-                debug.kurenai.multi_target
-            } else {
-                self.settings.kurenai_multi_target_attacks
-            },
-            keep_active: if debug.kurenai.seeded {
-                debug.kurenai.keep_active
-            } else {
-                self.settings.keep_enemies_active
-            },
-        };
+        world.mission.practice = gameplay::kurenai_options(&self.settings, debug);
         for (hero, c) in players(world) {
             let counts = saved
                 .kurenai_items(hero)
@@ -182,16 +163,61 @@ impl Session {
         }
     }
 
+    fn gameplay_preset(&mut self, index: usize) -> Result<()> {
+        let preset = gameplay::PRESETS
+            .get(index)
+            .ok_or("Unknown gameplay preset.")?;
+        if preset.practice && self.campaign.world().is_none() {
+            return Err("Start a local mission to use the Practice preset.".into());
+        }
+        self.cancel_pick();
+        let d = &mut self.debug;
+        d.speed = 100;
+        d.sight_percent = preset.sight;
+        d.click_teleport = preset.practice;
+        d.god_mode = preset.practice;
+        d.stealth = preset.practice;
+        if let Some(world) = self.campaign.world_mut() {
+            for (slot, (_, c)) in players(world).enumerate() {
+                c.status = (c.status & !1) | u16::from(d.kurenai.initial_armor[slot]);
+            }
+        }
+        if d.kurenai.seeded {
+            d.kurenai.keep_active = preset.active;
+            d.kurenai.multi_target = false;
+            d.kurenai.independent_attacks = false;
+        } else {
+            self.settings.keep_enemies_active = preset.active;
+            self.settings.kurenai_multi_target_attacks = false;
+            self.settings.kurenai_independent_attacks = false;
+            self.settings.sight_percent = preset.sight;
+            self.settings.cutscene_speed = preset.cutscene_speed(&self.settings);
+            self.settings
+                .experiment
+                .capture(Runtime::Kurenai, d, Item::GameplayPreset, false);
+            self.settings.experiment.armor = false;
+        }
+        self.refresh_equipment();
+        self.apply_practice(false);
+        if !self.randomizer.active() {
+            self.store.write(&self.settings)?;
+        }
+        Ok(())
+    }
+
     pub(super) fn practice_edit(&mut self, edit: &Edit) -> Result<bool> {
         use Item::*;
         let (item, delta, reset) = match *edit {
+            Edit::GameplayPreset(_) => (GameplayPreset, 0, false),
             Edit::Change(item, d) => (item, d, false),
             Edit::Reset(item) => (item, 0, true),
             _ => return Ok(false),
         };
         if !matches!(
             item,
-            RememberExperiment
+            GameplayPreset
+                | ResetTweaks
+                | RememberExperiment
                 | RememberItems
                 | ReduceItemCounts
                 | GodMode
@@ -217,6 +243,21 @@ impl Session {
         }
         self.sync_practice(false);
         self.refresh_equipment();
+        if matches!(item, GameplayPreset | ResetTweaks) {
+            let count = gameplay::PRESETS.len() as i32;
+            let index = if let Edit::GameplayPreset(index) = *edit {
+                index
+            } else if reset || item == ResetTweaks {
+                0
+            } else {
+                gameplay::current_for(Runtime::Kurenai, &self.settings, &self.debug)
+                    .map_or(if delta < 0 { count - 1 } else { 0 }, |i| {
+                        (i as i32 + delta).rem_euclid(count)
+                    }) as usize
+            };
+            self.gameplay_preset(index)?;
+            return Ok(true);
+        }
         let previous = self.settings.experiment;
         let seeded = self.randomizer.active();
         if seeded && matches!(item, RememberExperiment | RememberItems | ReduceItemCounts) {

@@ -54,10 +54,21 @@ list_display}.c, src/stage/{ground_read,cloth_task}.c, src/cutscene/object_archi
 and src/character/weapon_texture.c at the same revision. Read the TEXx table
 once per TgKP directory, including 8 pages in CHARA.BIN archives 77–79,
 24 in the unique SSP directories and 14 in ARC/CMDL.BIN. The SSP also
-contains 16 cloth images. The 3,735 catalog entries resolve to 1,957 distinct
-decoded IDs. Substitute only the source of the blade sweep or animated GS
-copy and preserve the dimensions and timing of its destination. Rebuild
-those copies on artwork switches, including during pause.
+contains 16 cloth images. Substitute only the source of the blade sweep
+or animated GS copy and preserve the dimensions and timing of its
+destination. Rebuild those copies on artwork switches, including
+during pause.
+
+For ARC/GTEX.BIN, src/scene/episode.c supplies the common and episode
+tables. src/stage/{sky_texture,sky_landscape,moon_draw}.c select slot
+zero for clouds, the LandscopeTexID arrays for panoramas and the resident
+moon pages. src/particle/{recipe_data,task_render}.c select resident
+pages and use upload slot 3 in episode 33 or slot 5 elsewhere for the
+dust effects. Particle 300 uses slot 9. Keep the original binding available
+when a HUD and a particle share a page. The local catalog has 33 dome,
+20 panorama, 29 moon and 246 effect references, bringing the total to
+4,063 names for 1,980 distinct decoded IDs in the Japanese release.
+Movies, HUD, portraits, text and live framebuffer captures stay separate.
 
 The desktop exporter shares visuals/export.rs with the RFD command.
 Use tenchu-assets pixels::image_id, the version-one pack.json texture

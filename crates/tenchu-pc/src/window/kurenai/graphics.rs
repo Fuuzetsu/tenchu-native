@@ -456,6 +456,8 @@ impl Graphics {
             let overlay = overlay::Overlay::new(
                 &mut self.gpu,
                 assets.scene_textures_for(world.stage.episode, heroes.0, heroes.1)?,
+                world.stage.episode,
+                &world.display.environment,
             );
             let round = if let Some(round) = &world.round {
                 let mut art = assets.menu_art(round.screen())?;
@@ -1347,21 +1349,40 @@ mod tests {
         graphics.options.focal = 450.;
         let target = graphics.gpu.capture_target([321, 241]);
         let seed = world.mission.random;
-        let mut sky = |world: &World| {
+        let textures = assets.scene_textures(world.stage.episode).unwrap();
+        let replacement = |slot, page| {
+            let texture = textures
+                .iter()
+                .find(|t| t.slot == slot && t.page == page)
+                .unwrap();
+            super::super::artwork::Images::fixture(
+                [&texture.image],
+                tenchu_assets::pixels::Image {
+                    size: [15, 7],
+                    rgba: [244, 15, 223, 255].repeat(15 * 7),
+                },
+            )
+        };
+        let mut sky = |world: &World, pack| {
+            graphics.artwork = pack;
             graphics.draw(&assets, world, &target).unwrap();
             crate::capture::read_pixels(&graphics.gpu.device, &graphics.gpu.queue, &target).unwrap()
         };
-        let moon = sky(&world);
+        let moon = sky(&world, None);
         let tasks = std::mem::take(&mut world.display.environment.moons);
-        let clouds = sky(&world);
-        let changed = moon
-            .chunks_exact(4)
-            .zip(clouds.chunks_exact(4))
-            .filter(|(a, b)| a != b)
-            .count();
+        let clouds = sky(&world, None);
+        let difference = |frame: &[u8]| {
+            moon.chunks_exact(4)
+                .zip(frame.chunks_exact(4))
+                .filter(|(a, b)| a != b)
+                .count()
+        };
+        let changed = difference(&clouds);
         assert!(changed > 500, "{changed} moon pixels");
         world.display.environment.moons = tasks;
-        assert_eq!(sky(&world), moon);
+        assert!(difference(&sky(&world, Some(replacement(-1, 32)))) > 500);
+        assert!(difference(&sky(&world, Some(replacement(0, 17)))) > 5000);
+        assert!(sky(&world, None) == moon);
         assert_eq!(world.mission.random, seed);
     }
 }

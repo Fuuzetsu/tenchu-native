@@ -13,7 +13,11 @@ use std::{
 use tenchu_assets::{
     ReadAt, Result,
     disc::Disc,
-    kurenai::{Assets, motion::SLOTS},
+    kurenai::{
+        Assets,
+        motion::SLOTS,
+        scenery::{Environment, SceneTexture},
+    },
     pixels::Image,
 };
 
@@ -96,6 +100,33 @@ impl Library {
     }
 }
 
+/// Only scene draws have a replacement binding. For example, the
+/// particle pass and the HUD can read separate portions of GS page 3.
+pub(super) fn scene_role(
+    episode: u8,
+    env: &Environment,
+    image: &SceneTexture,
+) -> Option<&'static str> {
+    match image.slot {
+        0 if env.sky.is_some() => Some("sky"),
+        slot if env
+            .landscape
+            .as_ref()
+            .is_some_and(|l| l.slots().contains(&slot)) =>
+        {
+            Some("landscape")
+        }
+        -1 if env.moons.iter().any(|m| m.page == usize::from(image.page)) => Some("moon"),
+        // Particles 87–99 select a different dust slot in episode
+        // 33. Particle 300 reads the slot also bound to HUD page zero.
+        3 if episode == 33 => Some("effects"),
+        5 if episode != 33 => Some("effects"),
+        9 => Some("effects"),
+        -1 if (2..=6).contains(&image.page) => Some("effects"),
+        _ => None,
+    }
+}
+
 // Archive slots after Display::costume and the cutscene cast remapping.
 const HEROES: [(&str, RangeInclusive<u16>); 2] = [("Rin", 0..=2), ("Ayame", 5..=9)];
 
@@ -131,8 +162,26 @@ pub(crate) fn export(disc: Disc<impl ReadAt>, directory: &Path) -> Result<()> {
                 }
             }
             let ssp = assets.stage_material_path(episode)?;
+            let env = assets.environment(&stage)?;
+            for texture in assets.scene_textures(episode)? {
+                let Some(role) = scene_role(episode, &env, &texture) else {
+                    continue;
+                };
+                let binding = if texture.slot < 0 {
+                    format!("page-{}", texture.page)
+                } else {
+                    format!("slot-{}", texture.slot)
+                };
+                save(
+                    &format!(
+                        "ARC/GTEX.BIN/episode-{episode}/{role}/{binding}/id-{}",
+                        texture.id
+                    ),
+                    texture.image,
+                )?;
+            }
             if materials.insert(ssp.clone()) {
-                for (i, item) in assets.environment(&stage)?.cloth.into_iter().enumerate() {
+                for (i, item) in env.cloth.into_iter().enumerate() {
                     save(&format!("{ssp}/cloth-{i}"), item.texture)?;
                 }
                 if let Some(pages) = assets.prop_textures(episode, true)? {

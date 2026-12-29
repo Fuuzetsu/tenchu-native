@@ -369,32 +369,10 @@ private.
 
 ## Local artwork
 
-On desktop, choose a new or empty directory for the artwork catalog.
-
-```sh
-tenchu-native export-kurenai-artwork "Tenchu Kurenai.iso" assets/hd-kurenai
-```
-
-The export contains `catalog.json`, an empty `pack.json` and original PNGs
-under `textures/`. The catalog lists static scenery and the playable
-characters' costumes. Identical images share one ID. Keep the original
-export private.
-
-1. Copy a PNG to a new name inside the folder, for example
-   `textures/my-wall.png`. Edit the copy and preserve the transparent
-   areas. PNGs can be up to 2048 pixels per side. The pack can contain up
-   to 16,777,216 unique decoded pixels.
-2. In `pack.json`, keep `"version": 1`. Add an entry inside `"textures"`
-   using the original 32-character ID from the catalog as the key and
-   `"textures/my-wall.png"` as its value.
-3. Open **F1 → Visual assets**, turn on **Replacement artwork** and
-   choose **Reload asset pack**. Unchanged images come from the disc.
-   F8 shows the original textures. If an edit fails to load, the last
-   working pack stays active.
-
-You can also use `tenchu-kurenai-hd.tar.zst` next to the executable or set
-`TENCHU_KURENAI_ASSET_PACK` to a folder or archive. An empty environment
-variable disables discovery.
+On desktop, open **F1 → Visual assets** to load or reload a local
+texture pack. The [Kurenai artwork guide](kurenai-artwork.md)
+covers exporting a catalog from your Japanese disc, replacing a
+texture and comparing it to the original with F8.
 
 ## Current verification limits
 

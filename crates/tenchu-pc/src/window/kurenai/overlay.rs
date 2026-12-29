@@ -3,22 +3,38 @@ use super::{
     gpu::{Capture, Gpu},
 };
 use std::collections::HashMap;
-use tenchu_assets::kurenai::{hud::HudData, scenery::SceneTexture, ui::SOLID};
+use tenchu_assets::kurenai::{
+    hud::HudData,
+    scenery::{Environment, SceneTexture},
+    ui::SOLID,
+};
 use tenchu_kurenai::{
     particles::render::{self, Texture},
     projection::Projection,
 };
 use tenchu_kurenai::{player::View, scenery::project_sky, world::World};
 
+#[derive(Clone, Copy)]
+struct Entry {
+    original: Page,
+    scene: Page,
+}
+
 pub(super) struct Overlay {
-    pages: HashMap<usize, Page>,
-    slots: HashMap<i32, Page>,
+    pages: HashMap<usize, Entry>,
+    slots: HashMap<i32, Entry>,
 }
 
 impl Overlay {
-    pub fn new(gpu: &mut Gpu, textures: Vec<SceneTexture>) -> Self {
+    pub fn new(gpu: &mut Gpu, textures: Vec<SceneTexture>, episode: u8, env: &Environment) -> Self {
         let mut slots = HashMap::new();
-        let mut pages = HashMap::from([(SOLID, Page::SOLID)]);
+        let mut pages = HashMap::from([(
+            SOLID,
+            Entry {
+                original: Page::SOLID,
+                scene: Page::SOLID,
+            },
+        )]);
         for texture in &textures {
             let page = usize::from(texture.page);
             let cockpit =
@@ -26,11 +42,16 @@ impl Overlay {
             if !cockpit && texture.slot < 0 {
                 continue;
             }
-            let entry = Page {
+            let original = Page {
                 image: gpu.upload(std::slice::from_ref(&texture.image)),
                 size: texture.image.size,
                 origin: texture.origin,
             };
+            let mut scene = original;
+            if super::super::artwork::scene_role(episode, env, texture).is_some() {
+                scene.image = gpu.scene_binding(original.image, &texture.image);
+            }
+            let entry = Entry { original, scene };
             if cockpit {
                 pages.insert(page, entry);
             }
@@ -73,8 +94,8 @@ impl Overlay {
                 })
             };
             let page = match texture {
-                Texture::Page(page) => self.pages.get(&page).copied(),
-                Texture::Slot(slot) => self.slots.get(&slot).copied(),
+                Texture::Page(page) => self.pages.get(&page).map(|e| e.scene),
+                Texture::Slot(slot) => self.slots.get(&slot).map(|e| e.scene),
                 Texture::Framebuffer => frame(Capture::Framebuffer, true),
                 Texture::Distortion { capture } => frame(Capture::Distortion, capture),
                 Texture::Solid => Some(Page::SOLID),
@@ -92,7 +113,7 @@ impl Overlay {
     pub fn moons(&self, mesh: &mut Mesh, world: &World, index: usize, free: Option<View>) {
         world.moons(index, free, |page, sprite| {
             if let Some(&page) = self.pages.get(&page) {
-                mesh.effect(page, render::Blend::Alpha, sprite);
+                mesh.effect(page.scene, render::Blend::Alpha, sprite);
             }
         });
     }
@@ -114,7 +135,7 @@ impl Overlay {
         {
             let batch = project_sky(sky, view, center, roll);
             for layer in world.display.sky.layers(sky).into_iter().flatten() {
-                mesh.sky(page, &batch, sky.alpha, layer);
+                mesh.sky(page.scene, &batch, sky.alpha, layer);
             }
         }
         let part = world
@@ -132,7 +153,7 @@ impl Overlay {
                 -aspect.margin(),
             ) {
                 if let Some(&page) = self.slots.get(&quad.slot) {
-                    mesh.panorama(page, quad, landscape);
+                    mesh.panorama(page.scene, quad, landscape);
                 }
             }
         }
@@ -164,8 +185,79 @@ impl Overlay {
                 self.pages.get(&quad.page)
             };
             if let Some(&page) = entry {
-                mesh.quad(page, &quad);
+                mesh.quad(page.original, &quad);
             }
         }
     }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_effect_art_and_ui_share_a_page() -> tenchu_assets::Result<()> {
+    use super::{Assets, gpu};
+    use tenchu_assets::{
+        kurenai::ui::{Blend, Quad},
+        pixels::Image,
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let env = assets.environment(&assets.stage(0)?)?;
+    let textures = assets.scene_textures(0)?;
+    let page = usize::from(assets.effects()?[267].environment);
+    let source = HudData::texture(&textures, page).unwrap();
+    let pack = super::super::artwork::Images::fixture(
+        [&source.image],
+        Image {
+            size: [19, 8],
+            rgba: [200, 20, 230, 255].repeat(19 * 8),
+        },
+    );
+    let mut gpu = pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .unwrap();
+        Gpu::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+    })?;
+    gpu.set_artwork(Some(pack.clone()));
+    let overlay = Overlay::new(&mut gpu, textures, 0, &env);
+    let mut mesh = Mesh::default();
+    let scene = overlay.pages[&page].scene;
+    let [w, h] = scene.size.map(|n| n as f32);
+    let quad = |x| {
+        Quad::rect(
+            page,
+            [x, 0., x + 256., 224.],
+            [0., 0., w, h],
+            [128; 4],
+            Blend::Opaque,
+        )
+    };
+    mesh.quad(scene, &quad(0.));
+    overlay.quads(&mut mesh, vec![quad(256.)]);
+    mesh.upload(&gpu);
+    let target = gpu.capture_target([128, 64]);
+    let mut render = |pack| {
+        assert!(!gpu.select_artwork(pack));
+        gpu.draw(
+            &target,
+            &gpu::SCREEN,
+            [0., 0., 128., 64.],
+            true,
+            |gpu, pass| {
+                mesh.bind(pass);
+                gpu.batch(pass, &mesh, 0..mesh.batches.len());
+            },
+        );
+        crate::capture::read_pixels(&gpu.device, &gpu.queue, &target)
+    };
+    let disc = render(None)?;
+    let painted = render(Some(&pack))?;
+    assert!(render(None)? == disc);
+    for (a, b) in disc.chunks_exact(512).zip(painted.chunks_exact(512)) {
+        assert_eq!(&a[..256], &a[256..]);
+        assert_eq!(&a[256..], &b[256..]);
+        assert!(b[..256].chunks_exact(4).all(|p| p[..3] == [200, 20, 230]));
+    }
+    Ok(())
 }

@@ -8,14 +8,16 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - Kurenai now supports **Damage per repeat detection** in **F1 →
   Simulation**. Inspect a guard to see how many times they spotted
   you and how much extra damage they deal. The setting starts off.
-
 - Kurenai local co-op now lets each hero choose supplies in Story
   and All Missions. Retry restores both bags. Unused items and
   pickups return to the right hero after a win.
-
-- Kurenai supports local replacement textures for scenery and both
-  heroes under **F1 → Visual assets**. Use `export-kurenai-artwork`
-  to create a catalog from your Japanese disc.
+- Kurenai supports [local artwork](docs/kurenai-artwork.md) for
+  characters, equipment, scenery, weather and special effects under
+  **F1 → Visual assets**. Use `export-kurenai-artwork` to create a
+  catalog from your Japanese disc.
+- Kurenai now sorts and clips weapons, items and stage props in
+  each camera. Spatial sounds retain their original positions
+  when an actor or item disappears.
 - Kurenai title and gallery menus now follow the music transitions.
   Movies finish pending audio changes so old sounds do not return
   when playback ends.

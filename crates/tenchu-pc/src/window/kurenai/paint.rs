@@ -55,15 +55,30 @@ impl Gpu {
         }
     }
 
-    fn replace(&mut self, page: usize, source: &Image, alpha_weighted: bool) {
+    /// Some GTEX pages double as HUD atlases. Alias the original GPU
+    /// material so F8 still has the disc binding for the scene pass.
+    pub fn scene_binding(&mut self, page: usize, source: &Image) -> usize {
+        if self.paint.is_none() {
+            return page;
+        }
+        let alias = self.textures.len();
+        if self.replace(alias, source, true) {
+            self.textures.push(self.textures[page].clone());
+            alias
+        } else {
+            page
+        }
+    }
+
+    fn replace(&mut self, page: usize, source: &Image, alpha_weighted: bool) -> bool {
         let cache = self.paint.as_ref().unwrap();
         let id = image_id(source.size.map(|x| x as u16), &source.rgba);
         let Some(image) = cache.art.textures.get(&id) else {
-            return;
+            return false;
         };
         let limit = self.device.limits().max_texture_dimension_2d;
         if !image.size.iter().all(|&n| (1..=limit).contains(&n)) {
-            return;
+            return false;
         }
         // The pack loader shares each distinct PNG in an Arc. Several
         // parts of a stage can use it under different original IDs.
@@ -80,5 +95,6 @@ impl Gpu {
             .or_insert_with(|| material.clone());
         cache.by_page.resize_with(page + 1, || None);
         cache.by_page[page] = Some(material);
+        true
     }
 }

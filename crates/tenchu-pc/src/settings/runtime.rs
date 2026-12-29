@@ -198,7 +198,7 @@ impl Runtime {
                     "Hide the letterbox bars on in-engine Kurenai story scenes."
                 }
                 Item::AssetPack => {
-                    "Use local artwork for 3D scenery and character models. Unknown images keep their disc textures. F8 temporarily restores all original artwork."
+                    "Use local artwork for scenery, models, skies and particle effects. Unmatched textures and the HUD keep their disc images. F8 temporarily restores the original artwork."
                 }
                 Item::ReloadAssets => {
                     "Reload pack.json and local PNGs from TENCHU_KURENAI_ASSET_PACK or assets/hd-kurenai. The last working pack stays active if a file fails to load."

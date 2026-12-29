@@ -22,6 +22,10 @@ pub struct LandscapeQuad {
 }
 
 impl Landscape {
+    pub fn slots(&self) -> &[i32] {
+        &self.slots
+    }
+
     /// GetMiniMapStage00 uses the player's event grid 3 for both visits.
     pub fn visible(&self, eye: [f32; 3], yaw: f32, minimap_part: u8) -> bool {
         match self.episode {

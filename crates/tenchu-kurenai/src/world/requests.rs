@@ -2,7 +2,7 @@
 //! precede those tasks. LOD and animation see the eye at model-list time.
 use super::{World, display::Ambient};
 use crate::{motion::Model, projection::Projection, skin};
-use tenchu_assets::kurenai::skin::Skin;
+use tenchu_assets::kurenai::{scenery::Light, skin::Skin};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SkinActor {
@@ -21,6 +21,21 @@ pub(super) struct Views {
 }
 
 impl World {
+    pub fn light_slot(&self, slot: u8) -> Option<Light> {
+        match slot {
+            0 | 2 => Some(Light::FALLBACK),
+            1 | 3 => Some(self.display.environment.material(slot == 3).light),
+            8..=109 => self.display.lights.get(usize::from(slot - 8)).copied(),
+            111..=127 if !self.mission.game.paused => self
+                .mission
+                .particles
+                .lights
+                .get(usize::from(slot - 111))
+                .copied(),
+            _ => None,
+        }
+    }
+
     pub(super) fn request_views(&self) -> Views {
         let (view, center, roll) = self.sky_camera(0, None);
         let focal = self
@@ -191,6 +206,8 @@ impl World {
         let m = &mut self.mission;
         let scene = m.game.cutscene_status & 1 != 0;
         let display = &self.display;
+        let paused = m.game.paused;
+        let hidden = m.game.fade.models_hidden();
         for owner in requests {
             let (archive, model, ambient) = match owner {
                 SkinActor::Player => {
@@ -254,21 +271,45 @@ impl World {
                     (
                         crate::objects::Spy::RESOURCE,
                         &mut spy.model,
-                        Ambient::Local,
+                        Ambient::Unshaded,
                     )
                 }
                 SkinActor::Animal(index) => {
                     let (slot, model) = self.animals.model_mut(index).unwrap();
-                    (slot, model, Ambient::Local)
+                    (slot, model, Ambient::Unshaded)
                 }
             };
             let Some(skin) = display.skins.get(&archive) else {
                 continue;
             };
             let member = matches!(ambient, Ambient::Scene(_));
-            if let Some(other) =
+            let requested = !model.skipped_request;
+            let selected = if paused || hidden {
+                None
+            } else {
                 views.request(skin, model, scene, member, owner == SkinActor::Partner)
-            {
+            };
+            // weaponTask copies the prior pair before shadowListDiaplay
+            // replaces it. Paused weapons only refresh their first slot.
+            if paused || m.game.player_pauses != 0 {
+                model.weapon_lights[0] = model.nearest_lights[0];
+            } else {
+                model.weapon_lights = model.nearest_lights;
+            }
+            let conditional =
+                member || owner == SkinActor::Spy || paused && matches!(owner, SkinActor::Enemy(_));
+            let accepted =
+                selected.is_some() || paused && !hidden && model.render_flags & 0x100 != 0;
+            if requested && (!conditional || accepted) && !matches!(owner, SkinActor::Animal(_)) {
+                let effects = if paused {
+                    &[][..]
+                } else {
+                    m.particles.lights.as_slice()
+                };
+                model.nearest_lights =
+                    Light::model_slots(model.position.into(), &display.lights, effects);
+            }
+            if let Some(other) = selected {
                 let projection = if other { second.unwrap_or(main) } else { main };
                 display.advance(skin, model, projection, ambient, m, timer);
             }

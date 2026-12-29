@@ -19,7 +19,7 @@ use tenchu_assets::{
 };
 
 pub(super) enum Ambient<'a> {
-    Local,
+    Unshaded,
     Actor(&'a Character),
     Scene([f32; 3]),
 }
@@ -147,7 +147,7 @@ impl Display {
         let scene = mission.game.cutscene_status & 1 != 0;
         let target = match ambient {
             Ambient::Scene(rgb) => rgb,
-            Ambient::Local => self.environment.lighting(model.translation.into()).ambient,
+            Ambient::Unshaded => self.environment.material(false).ambient,
             Ambient::Actor(c) => {
                 let shade = mission.particles.burning_shade(c.id);
                 self.environment

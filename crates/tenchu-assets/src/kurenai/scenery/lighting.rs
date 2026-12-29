@@ -17,7 +17,7 @@ pub struct Light {
     pub flags: u16,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ModelLighting {
     pub ambient: [f32; 3],
     pub directions: [[f32; 3]; 3],
@@ -65,7 +65,7 @@ impl Darkness {
 
 impl Light {
     // SetStgLightData leaves slots 0 and 2 enabled with a zero color.
-    const FALLBACK: Self = Self {
+    pub const FALLBACK: Self = Self {
         position: [0., 0., -1000.],
         color: [0.; 3],
         radius: 100.,
@@ -115,6 +115,38 @@ impl Light {
         }
         result
     }
+
+    /// Static point lights occupy 8..110. The effect bank starts at 111.
+    /// A full effect bank can report one extra slot, rejected by lightForMatrix.
+    pub fn model_slots(position: [f32; 3], stage: &[Self], effects: &[Self]) -> [u8; 2] {
+        let points = (8..110).zip(stage.iter().copied());
+        let extra = (111..=128).zip(effects.iter().copied());
+        Self::pair(position, points.chain(extra), 0)
+    }
+
+    fn pair<T: Copy>(
+        position: [f32; 3],
+        lights: impl Iterator<Item = (T, Light)>,
+        fallback: T,
+    ) -> [T; 2] {
+        let mut pair = [(10_000_000_000., fallback); 2];
+        for (key, light) in lights {
+            if !light.is_point() {
+                continue;
+            }
+            let distance = squared(difference(position, light.position));
+            let range = 2.5 * light.radius;
+            if distance < range * range {
+                let mut candidate = (distance, key);
+                for entry in &mut pair {
+                    if candidate.0 < entry.0 {
+                        std::mem::swap(entry, &mut candidate);
+                    }
+                }
+            }
+        }
+        [pair[0].1, pair[1].1]
+    }
 }
 
 impl Material {
@@ -130,43 +162,59 @@ impl Material {
         })
     }
 
-    /// Gameplay picks a pair of lights at the character's stage position.
-    /// The draw packet normalizes their directions at the model origin.
+    /// Mode 3 shadow requests replace the two nearest slots. Weapons
+    /// inherit these selections even when closer to a different light.
+    pub fn model_lights(self, position: [f32; 3], lights: &[Light]) -> [Light; 3] {
+        let [first, second] =
+            Light::pair(position, lights.iter().map(|&l| (l, l)), Light::FALLBACK);
+        [first, second, self.light]
+    }
+
     pub fn model_lighting(
         self,
         stage_position: [f32; 3],
         model_position: [f32; 3],
         lights: &[Light],
     ) -> ModelLighting {
-        let mut pair = [(10_000_000_000., Light::FALLBACK); 2];
-        for &light in lights {
-            if !light.is_point() {
-                continue;
-            }
-            let distance = squared(difference(stage_position, light.position));
-            let range = 2.5 * light.radius;
-            if distance < range * range {
-                let mut candidate = (distance, light);
-                for entry in &mut pair {
-                    if candidate.0 < entry.0 {
-                        std::mem::swap(entry, &mut candidate);
-                    }
-                }
-            }
-        }
-        let mut result = ModelLighting::from_lights(
-            self.ambient,
-            model_position,
-            [pair[0].1, pair[1].1, self.light],
-        );
-        result.strength = pair[0].1.strength(stage_position);
+        let selected = self.model_lights(stage_position, lights);
+        let mut result = ModelLighting::from_lights(self.ambient, model_position, selected);
+        result.strength = selected[0].strength(stage_position);
         result
+    }
+
+    /// Items and knuckles keep 0, 0, 1, 0. A bee replaces the last
+    /// index by slot 30. The leading two zero-color lights collapse to one.
+    pub fn item_lighting(self, position: [f32; 3], extra: Option<Light>) -> ModelLighting {
+        ModelLighting::points(
+            self.ambient,
+            position,
+            [
+                Light::FALLBACK,
+                self.light,
+                extra.unwrap_or(Light::FALLBACK),
+            ],
+        )
     }
 }
 
 impl ModelLighting {
     /// _getModelLightMatrix3 attenuates the first two lights only.
     pub fn from_lights(ambient: [f32; 3], model_position: [f32; 3], lights: [Light; 3]) -> Self {
+        Self::evaluate(ambient, model_position, lights, 2)
+    }
+
+    /// _getPointLightMatrix attenuates every lane at the rigid origin.
+    /// Mounted weapons inherit a fourth light of 0 or 2, both black.
+    pub fn points(ambient: [f32; 3], model_position: [f32; 3], lights: [Light; 3]) -> Self {
+        Self::evaluate(ambient, model_position, lights, 3)
+    }
+
+    fn evaluate(
+        ambient: [f32; 3],
+        model_position: [f32; 3],
+        lights: [Light; 3],
+        point_count: usize,
+    ) -> Self {
         let mut result = Self {
             ambient,
             colors: [[0.; 3]; 3],
@@ -181,7 +229,7 @@ impl ModelLighting {
             let length = squared(delta).sqrt();
             let inverse = if length == 0. { 0. } else { 1. / length };
             result.directions[i] = delta.map(|v| v * inverse);
-            let factor = if i == 2 || length == 0. {
+            let factor = if i >= point_count || length == 0. {
                 1.
             } else {
                 (inverse * light.radius).clamp(0., 1.)
@@ -302,6 +350,56 @@ mod tests {
         };
         let lights = lighting.search([0.; 3], 1, &[make_light(1.), make_light(101.5)]);
         assert_eq!(lights[101], make_light(101.5));
+    }
+
+    #[test]
+    fn effect_bank_does_not_shift_into_unused_stage_slots() {
+        let source = Light {
+            flags: 0,
+            position: [0.; 3],
+            ..Light::FALLBACK
+        };
+        let farther = Light {
+            position: [5., 0., 0.],
+            ..source
+        };
+        assert_eq!(Light::model_slots([0.; 3], &[source], &[source]), [8, 111]);
+        assert_eq!(Light::model_slots([0.; 3], &[farther], &[source]), [111, 8]);
+        assert_eq!(
+            Light::model_slots([0.; 3], &[], &[source, source]),
+            [111, 112]
+        );
+    }
+
+    #[test]
+    fn mounted_light_ids_follow_the_actor_but_falloff_uses_the_weapon() {
+        let make = |x, color| Light {
+            position: [x, 0., 0.],
+            color,
+            radius: 10.,
+            flags: 0,
+            ..Light::FALLBACK
+        };
+        let key = make(0., [0., 1., 0.]);
+        let near_actor = make(0., [1., 0., 0.]);
+        let near_blade = make(40., [0., 0., 1.]);
+        let material = Material {
+            ambient: [0.1; 3],
+            light: key,
+        };
+        let origin = [40., 0., 0.];
+        let ids = material.model_lights([0.; 3], &[near_actor, near_blade]);
+        let sword = ModelLighting::points(material.ambient, origin, ids);
+        assert_eq!(sword.colors, [[0.0625, 0., 0.], [0.; 3], [0., 0.0625, 0.]]);
+        assert_eq!(
+            ModelLighting::from_lights(material.ambient, origin, ids).colors[2],
+            key.color
+        );
+        let item = material.item_lighting(origin, None);
+        assert_eq!(item.colors, [[0.; 3], [0., 0.0625, 0.], [0.; 3]]);
+        let bee = material.item_lighting(origin, Some(near_blade));
+        assert_eq!(bee.colors[2], near_blade.color);
+        assert_eq!(bee.ambient, material.ambient);
     }
 
     #[test]

@@ -122,6 +122,7 @@ impl Track {
         }
         if self.saved.is_none() {
             self.lights = [0, 0, 1, 0, 0];
+            body.model.nearest_lights = [0; 2];
             body.model.lod = 0x80;
             self.saved = Some(Start {
                 position: body.model.translation.into(),

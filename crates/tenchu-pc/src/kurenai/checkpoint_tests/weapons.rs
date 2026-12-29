@@ -30,6 +30,52 @@ fn ribbons(w: &World) -> Vec<(Blend, [render::Vertex; 4])> {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_legacy_light_slots() -> Result<()> {
+    use tenchu_kurenai::world::ActorEdit;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut w = World::load(
+        &assets,
+        Hero::Ayame,
+        0,
+        Mission::new(0, 1),
+        0,
+        &Rack::from_save([-1; 100]),
+    )?;
+    w.story = None;
+    w.mission.game.cutscene_status = 0;
+    w.mission.game.cutscene_mode = 0;
+    w.mission.game.hidden = false;
+    let tick = |w: &mut World| w.tick(&Default::default(), Default::default(), &mut || 7);
+    for _ in 0..12 {
+        tick(&mut w)?;
+    }
+    assert!(w.player.weapons.primary.visible);
+    assert_eq!(w.player.model.nearest_lights, [18, 17]);
+    // Cross the room boundary into the radius of a different stage lamp.
+    // Slot IDs survive even though this area's light bank is shorter.
+    let lamp = w.light_slot(8).unwrap();
+    w.edit_actor(0, ActorEdit::Move(lamp.position.into()))?;
+    tick(&mut w)?;
+    assert_eq!(w.player.model.nearest_lights, [8, 0]);
+    assert_eq!(w.player.model.weapon_lights, [18, 17]);
+    let before = world_state(&w)?;
+    w.mission.game.paused = true;
+    tick(&mut w)?;
+    assert_eq!(w.player.model.weapon_lights, [8, 17]);
+    w.mission.game.paused = false;
+    tick(&mut w)?;
+    assert_eq!(w.player.model.weapon_lights, [8, 0]);
+    w.restore(before.decode::<WorldSnapshot>()?)?;
+    assert_eq!(w.player.model.nearest_lights, [8, 0]);
+    assert_eq!(w.player.model.weapon_lights, [18, 17]);
+    tick(&mut w)?;
+    assert_eq!(w.player.model.weapon_lights, [8, 0]);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_weapon_ribbons() -> Result<()> {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;

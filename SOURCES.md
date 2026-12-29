@@ -1,5 +1,22 @@
 # Source provenance
 
+## Kurenai model light slots (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/system/frame.c,
+src/model/{list_display,shadow_control,shadow_display,shadow_request,
+skin_initialize,legacy_initialize,legacy_lighting,legacy_matrix}.c and
+src/character/{options,enemy_initialize,weapon_modelled,weapon_pause}.c
+place the priority-9300 weapon copy before the shadow-list search.
+Store both pairs of IDs on the model and resolve them against the current
+light bank. src/lighting/{nearest_model,setup,matrix,vu_point,vu_model3}.c
+and src/stage/light_resources.c give slot ranges and attenuation.
+src/cutscene/{character_playback,character_commands}.c update the initial
+pair. src/animal/{chicken,lifecycle,sequence}.c and src/stage/beniya_spy.c
+distinguish ordinary skin submissions from mode-3 shadow requests.
+src/item/{bee_setup,knuckle_initialize}.c give the respective fourth indices
+of 30 and 0. All prop packets in the Japanese SSP and CMDL directories
+provide vertex colors. They bypass the point-light matrix.
+
 ## Kurenai guard visibility and shuriken options (2026-12-30)
 
 Read tenchu-kurenai-decomp 8ba3a03 src/character/{enemy_item_evasion,

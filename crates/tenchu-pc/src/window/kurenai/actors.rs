@@ -4,7 +4,7 @@ use std::collections::{HashMap, hash_map::Entry};
 use tenchu_assets::{
     ReadAt, Result,
     kurenai::{
-        scenery::{Environment, Light, ModelLighting},
+        scenery::{Environment, Light, Material, ModelLighting},
         skin::Skin,
     },
 };
@@ -63,7 +63,7 @@ struct Drawing<'a, S> {
     assets: &'a Assets<S>,
     world: &'a World,
     environment: &'a Environment,
-    lights: &'a [Light],
+    debug_lights: Option<&'a [Light]>,
     view: Projection,
     mesh: &'a mut Mesh,
     materials: &'a mut Materials,
@@ -176,8 +176,6 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
             .characters
             .entry(id)
             .or_insert_with(|| self.gpu.upload_world(&skin.textures, &[]));
-        let mut actor_light = light;
-        actor_light.ambient = model.ambient_color;
         let start = (model.render_flags & 0x20000 != 0).then(|| self.mesh.screen_boundary());
         skin::draw(
             skin,
@@ -185,7 +183,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
             self.view.eye,
             self.view.focal_length,
             |mat, tri| {
-                self.mesh.triangle(base, &actor_light, mat, tri);
+                self.mesh.triangle(base, &light, mat, tri);
             },
         );
         if let Some(start) = start {
@@ -196,27 +194,23 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
         }
     }
 
+    fn sources(&self, slots: [u8; 2], material: Material, point: [f32; 3]) -> [Light; 3] {
+        if let Some(lights) = self.debug_lights {
+            return material.model_lights(point, lights);
+        }
+        let [a, b] = slots.map(|slot| self.world.light_slot(slot).unwrap_or(Light::FALLBACK));
+        [a, b, material.light]
+    }
+
     fn character(
         &mut self,
         order: (u8, u16),
         id: u16,
         model: &'a Model,
-        position: Vec3,
+        stage_position: Option<Vec3>,
         weapons: Option<&Weapons>,
         track: Option<&Track>,
     ) -> Result<()> {
-        let light = if let Some((track, story)) = track.zip(self.world.story.as_ref()) {
-            let point = model.position.into();
-            story
-                .director
-                .playback
-                .screen
-                .material(track, self.environment)
-                .model_lighting(point, point, self.lights)
-        } else {
-            self.environment
-                .model_lighting(position.into(), model.position.into(), self.lights)
-        };
         if let Some(track) = track {
             for prop in track
                 .props
@@ -231,7 +225,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
                         RigidGroup::Scene,
                         Key::Prop(def.model, def.stage),
                         matrix,
-                        light,
+                        ModelLighting::default(),
                         [1.; 4],
                     )?;
                 }
@@ -253,6 +247,10 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
                 weapons.and_then(|w| w.knuckles(model, self.world.mission.game.cutscene_status))
         {
             for matrix in pair.into_iter().rev() {
+                let light = self
+                    .environment
+                    .material(false)
+                    .item_lighting(matrix.w_axis.truncate().into(), None);
                 self.request(RigidGroup::Mounted, Key::Knuckle, matrix, light, [1.; 4])?;
             }
         }
@@ -262,14 +260,31 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
         {
             return Ok(());
         }
+        let material = if let Some((track, story)) = track.zip(self.world.story.as_ref()) {
+            story
+                .director
+                .playback
+                .screen
+                .material(track, self.environment)
+        } else if let Some(position) = stage_position {
+            self.environment.lighting(position.into())
+        } else {
+            self.environment.material(false)
+        };
+        let point = model.position.into();
+        let sources = self.sources(model.nearest_lights, material, point);
+        let light = ModelLighting::from_lights(model.ambient_color, point, sources);
         self.queue.push((order, Packet::Skin { id, model, light }));
         if let Some(weapons) = weapons {
+            let sources = self.sources(model.weapon_lights, material, point);
             for mount in weapons
                 .secondary
                 .iter()
                 .chain(std::iter::once(&weapons.primary))
             {
                 if mount.visible {
+                    let origin = mount.matrix.w_axis.truncate().into();
+                    let light = ModelLighting::points(material.ambient, origin, sources);
                     self.request(
                         RigidGroup::Mounted,
                         Key::Weapon(mount.kind),
@@ -288,7 +303,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
             order,
             self.world.display.archive(p.actor.model_resource),
             &p.model,
-            p.actor.stage_position,
+            Some(p.actor.stage_position),
             Some(&p.weapons),
             track,
         )
@@ -306,11 +321,11 @@ impl Actors {
         options: &super::Options,
     ) -> Result<()> {
         let environment = &world.display.environment;
-        let mut lights = super::model_lights(world);
-        if let Some(light) = options.debug_light {
-            lights.to_mut().push(light);
-        }
-        let lights = lights.as_ref();
+        let debug = options.debug_light.map(|light| {
+            let mut lights = super::model_lights(world).into_owned();
+            lights.push(light);
+            lights
+        });
         self.shadows.clear();
         if options.shadows {
             world.draw_shadows(view, |operation, triangle| {
@@ -342,19 +357,17 @@ impl Actors {
             assets,
             world,
             environment,
-            lights,
+            debug_lights: debug.as_deref(),
             view,
             mesh,
             materials,
         };
         for instance in &world.objects.models {
-            let origin = instance.matrix.w_axis.truncate().to_array();
-            let light = environment.model_lighting(origin, origin, lights);
             drawing.request(
                 RigidGroup::Stage,
                 Key::Prop(instance.model, true),
                 instance.matrix,
-                light,
+                ModelLighting::default(),
                 [1., 1., 1., instance.alpha],
             )?;
         }
@@ -374,7 +387,7 @@ impl Actors {
                         order,
                         actor.archive,
                         &actor.model,
-                        actor.model.translation,
+                        None,
                         actor.weapons.as_ref(),
                         Some(&actor.track),
                     )?;
@@ -385,14 +398,14 @@ impl Actors {
                         order,
                         tenchu_kurenai::objects::Spy::RESOURCE,
                         model,
-                        model.translation,
+                        None,
                         None,
                         None,
                     )?;
                 }
                 SkinActor::Animal(index) => {
                     let (slot, model) = world.animals.model(index).unwrap();
-                    drawing.character(order, slot, model, model.translation, None, None)?;
+                    drawing.character(order, slot, model, None, None, None)?;
                 }
                 SkinActor::Partner => {
                     let p = world.partner.as_deref().unwrap();
@@ -400,7 +413,7 @@ impl Actors {
                         order,
                         p.archive(),
                         &p.player.model,
-                        p.player.actor.stage_position,
+                        Some(p.player.actor.stage_position),
                         Some(&p.player.weapons),
                         None,
                     )?;
@@ -415,7 +428,9 @@ impl Actors {
         }
         for item in world.item_models(view.eye, viewer) {
             let origin = item.matrix.w_axis.truncate().to_array();
-            let light = environment.model_lighting(origin, origin, lights);
+            let light = environment
+                .material(false)
+                .item_lighting(origin, item.extra_light);
             drawing.request(
                 if item.mounted {
                     RigidGroup::Mounted

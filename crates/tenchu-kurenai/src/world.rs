@@ -793,10 +793,7 @@ impl World {
         objects
             .cloth
             .tick(&display.environment.cloth, areas, &display.wind, m, timer);
-        if !paused
-            && !models_hidden
-            && (m.mode != GameMode::Preview || m.game.cutscene_status & 1 != 0)
-        {
+        if m.mode != GameMode::Preview || m.game.cutscene_status & 1 != 0 {
             self.advance_skins(views, timer);
         }
         let Self {

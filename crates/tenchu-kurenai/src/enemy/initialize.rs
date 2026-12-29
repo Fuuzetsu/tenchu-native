@@ -113,6 +113,7 @@ impl Pending {
         } = self;
         let def = data.character(&c);
         let mut model = Model::new(&data.rigs[&def.model]);
+        model.nearest_lights = [0, 3];
         model.set_direction(c.rotation);
         model.set_position(c.position);
         c.target = m.combat.players[0].map(|p| p.id);

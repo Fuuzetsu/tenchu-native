@@ -6,7 +6,7 @@ use crate::{
     world::World,
 };
 use glam::{Mat4, Vec3};
-use tenchu_assets::kurenai::items::BASE;
+use tenchu_assets::kurenai::{items::BASE, scenery::Light};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ItemModel {
@@ -15,6 +15,7 @@ pub struct ItemModel {
     pub index: u16,
     pub matrix: Mat4,
     pub mounted: bool,
+    pub extra_light: Option<Light>,
     /// Multipliers relative to mcoldef (128,128,128,128).
     pub color: [f32; 4],
 }
@@ -188,6 +189,7 @@ impl Item {
             index,
             matrix,
             mounted,
+            extra_light: None,
             color: [r, g, b, self.alpha].map(|v| v / 128.),
         })
     }
@@ -202,7 +204,7 @@ impl World {
             .items
             .iter()
             .filter_map(move |item| item.model(self, eye, viewer));
-        let bees = manager.swarms.iter().flat_map(|swarm| {
+        let bees = manager.swarms.iter().flat_map(move |swarm| {
             swarm
                 .bees
                 .iter()
@@ -213,6 +215,7 @@ impl World {
                     index: 14,
                     matrix: orientation(Vec3::Y * bee.yaw, bee.position),
                     mounted: false,
+                    extra_light: self.light_slot(30),
                     color: [1., 1., 1., swarm.alpha / 128.],
                 })
         });

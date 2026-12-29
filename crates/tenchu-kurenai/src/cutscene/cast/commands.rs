@@ -37,6 +37,7 @@ impl Track {
         self.shape(body, 2, 0, 1);
         self.shape(body, 3, 0, 1);
         self.lights = [0, 0, 1, 0, 0];
+        body.model.nearest_lights = [0; 2];
         if matches!(m.episode, 13 | 14) && d.scene == 0 && body.resource == 14 {
             self.cues.push(Cue::KillSpark);
             m.particles.kill_spark = true;
@@ -145,6 +146,11 @@ impl Track {
                         for (target, value) in self.lights.iter_mut().zip(values) {
                             if value >= 0 {
                                 *target = value;
+                            }
+                        }
+                        for (slot, value) in body.model.nearest_lights.iter_mut().zip(values) {
+                            if value >= 0 {
+                                *slot = u8::try_from(value).unwrap_or(u8::MAX);
                             }
                         }
                     }

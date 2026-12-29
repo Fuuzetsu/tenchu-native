@@ -269,7 +269,7 @@ mod tests {
                 assert!(layout.initial <= layout.placements.len());
                 for p in &layout.placements {
                     totals[2] += p.routes.len();
-                    totals[3] += p.routes.iter().map(Vec::len).sum::<usize>();
+                    totals[3] += p.routes.iter().map(|r| r.declared).sum::<usize>();
                     for (level, count) in active.iter_mut().enumerate() {
                         *count += usize::from(p.enabled(level as u8));
                     }
@@ -286,7 +286,7 @@ mod tests {
             (24, 26, 0x140007)
         );
         assert_eq!(guard.position, [2590., -1499., -8710., 1.]);
-        let route = &guard.routes[0];
+        let route = &guard.routes[0].commands;
         assert_eq!(route.len(), 13);
         assert_eq!(
             (route[0].code, route[0].x, route[0].z, route[0].frames),

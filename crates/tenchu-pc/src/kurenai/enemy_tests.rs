@@ -466,3 +466,69 @@ fn kurenai_disc_guard_actions() {
     assert_eq!(e.unit.actor.inventory.count(10091), 3);
     assert_eq!((e.unit.actor.action, e.state.selected_item), (0x61, 10003));
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_patrol_branches() {
+    use glam::Vec3;
+    use tenchu_kurenai::enemy::Patrol;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let stage = assets.stage(1).unwrap();
+    let mut data = Resources::load(&assets, Hero::Ayame).unwrap();
+    let mut m = Mission::new(1, 1);
+    let layout = assets.enemy_layout(1, 2).unwrap();
+    data.load_enemies(&assets, &layout).unwrap();
+    let mut roster = Roster::make(layout, &mut m, &mut || 0).unwrap();
+    for _ in 0..2 {
+        roster
+            .initialize(&data, &stage, &mut m, |_| true, &mut || 0)
+            .unwrap();
+    }
+    let e = roster.get_mut(10).unwrap();
+    let layout = assets.enemy_layout(1, 2).unwrap();
+    let row = &layout.placements[10];
+    let route = &row.routes[0];
+    assert_eq!((route.declared, route.commands.len()), (31, 45));
+    assert_eq!(
+        e.state.patrol.nearest(row, Vec3::ZERO, &m.master).unwrap(),
+        42
+    );
+    e.state.placement_flags |= 0x400;
+    e.unit.actor.action_flags2 |= 0x80000000000;
+    e.start_command(row, &mut m, &mut || 0).unwrap();
+    assert_eq!(e.state.patrol.index, 0);
+    assert_eq!(e.state.goal, Vec3::new(12230., 0., -530.));
+    assert_eq!(e.unit.actor.action_flags2 & 0x80000000000, 0);
+    for (y, to) in [(1799., 0), (1800., 28)] {
+        let mut calls = 0;
+        e.unit.actor.position.y = y;
+        e.state.patrol.index = 27;
+        e.start_command(row, &mut m, &mut || {
+            calls += 1;
+            0
+        })
+        .unwrap();
+        assert_eq!((calls, e.state.patrol.index), (2, to));
+    }
+    e.state.patrol.index = 30;
+    e.start_command(row, &mut m, &mut || 0).unwrap();
+    assert_eq!(e.state.patrol.index, 9);
+    for expected in [0, 18, 0] {
+        e.state.patrol.index = 17;
+        e.start_command(row, &mut m, &mut || 0).unwrap();
+        e.state.patrol.branch(row, &mut m.master).unwrap();
+        assert_eq!(e.state.patrol.index, expected);
+    }
+    let second = assets.enemy_layout(12, 2).unwrap();
+    let row = &second.placements[8];
+    for expected in [10, 0, 10] {
+        let mut p = Patrol {
+            index: 9,
+            command: 19,
+            ..Default::default()
+        };
+        p.branch(row, &mut m.master).unwrap();
+        assert_eq!(p.index, expected);
+    }
+}

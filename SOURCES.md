@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai patrol script setup (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `include/enemy_patrol.h`,
+`src/character/enemy_decision_table_change.c`, `enemy_patrol_setup.c`,
+`enemy_patrol_control.c` and `enemy_look_angle.c`. Route sizes remain
+the ELF symbol lengths. PatrolPosNearCheck scans to flag 2, so seven
+unterminated symbols also read subsequent records up to that flag from
+the verified executable. Preserve strict height tests, random samples
+for each immediate jump, and X halfwords used as counters keyed by
+executable address. The counters currently live for one mission.
+
 ## Kurenai guard idle, walking and turning (2026-12-29)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_active.c`,

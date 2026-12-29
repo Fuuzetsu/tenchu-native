@@ -11,9 +11,11 @@ use tenchu_assets::{Result, kurenai::patrol::Layout};
 mod activity;
 mod initialize;
 mod master;
+mod patrol;
 mod sight;
 use initialize::Pending;
 pub use master::{Master, Noise};
+pub use patrol::Patrol;
 
 pub struct Enemy {
     pub unit: Actor,
@@ -32,7 +34,12 @@ pub struct State {
     pub placement_flags: u32,
     pub patrol_range_squared: f32,
     pub anchor: Vec3,
-    pub route: usize,
+    pub patrol: Patrol,
+    pub goal: Vec3,
+    pub behavior_time: i16,
+    pub behavior_history: u16,
+    pub movement_buttons: u32,
+    pub escape_heading: f32,
     pub player_distance: f32,
     pub escape_state: i8,
     pub special_attack_ready: i8,

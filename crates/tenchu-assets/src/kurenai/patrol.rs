@@ -21,7 +21,14 @@ pub struct Placement {
     pub difficulty_mask: u32,
     pub items: [u16; 4],
     pub anchor: [i16; 2],
-    pub routes: Vec<Vec<Command>>,
+    pub routes: Vec<Route>,
+}
+
+#[derive(Debug)]
+pub struct Route {
+    pub address: u32,
+    pub declared: usize,
+    pub commands: Vec<Command>,
 }
 
 impl Placement {
@@ -80,7 +87,7 @@ impl<S: ReadAt> Assets<S> {
         })
     }
 
-    fn routes(&self, address: usize) -> Result<Vec<Vec<Command>>> {
+    fn routes(&self, address: usize) -> Result<Vec<Route>> {
         let mut routes = Vec::new();
         if address != 0 {
             for entry in self.object(address, 4)? {
@@ -88,11 +95,28 @@ impl<S: ReadAt> Assets<S> {
                 if route == 0 {
                     break;
                 }
-                routes.push(
-                    self.object(route, 20)?
-                        .map(Command::parse)
-                        .collect::<Result<_>>()?,
-                );
+                let mut commands = self
+                    .object(route, 20)?
+                    .map(Command::parse)
+                    .collect::<Result<Vec<_>>>()?;
+                let declared = commands.len();
+                // PatrolPosNearCheck follows the end flag even beyond the last
+                // declared command. Seven arrays reach other ELF data this way.
+                if !commands.iter().any(|c| c.flags & 2 != 0) {
+                    loop {
+                        let row = self.table(route + 20 * commands.len(), 20)?;
+                        let command = Command::parse(row)?;
+                        commands.push(command);
+                        if command.flags & 2 != 0 {
+                            break;
+                        }
+                    }
+                }
+                routes.push(Route {
+                    address: route as u32,
+                    declared,
+                    commands,
+                });
             }
         }
         Ok(routes)

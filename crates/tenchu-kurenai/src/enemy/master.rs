@@ -26,6 +26,8 @@ pub struct Master {
     pub distance: f32,
     pub status: i16,
     pub stop: i16,
+    pub patrol_signal: u32,
+    pub(super) counters: std::collections::BTreeMap<u32, i16>,
     pub communication: u8,
     pub communication_frames: i16,
     pub communication_sender: Option<usize>,

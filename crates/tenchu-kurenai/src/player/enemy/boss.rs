@@ -121,14 +121,13 @@ impl Actor {
             }
             3 => {
                 self.actor.hold_frames = self.actor.hold_frames.wrapping_sub(1);
-                if self.actor.hold_frames < 0 || end {
-                    self.change_motion(data, 172, 0)?;
-                    self.model.hold(true);
-                    self.actor.step = 4;
-                } else {
-                    let ally = roster
-                        .actor(self.actor.hold_partner, player)
-                        .ok_or("Missing BS05 during Kurenai BS04 hold")?;
+                // Both bosses are present in every authored layout. F1 can
+                // remove the supporting actor or reuse its slot mid-hold.
+                if self.actor.hold_frames >= 0
+                    && !end
+                    && let Some(ally) = roster.actor(self.actor.hold_partner, player)
+                    && ally.actor.definition == 7
+                {
                     if self.actor.target.is_some() {
                         let d = self.actor.position - ally.actor.position;
                         let angle = crate::math::wrap(
@@ -142,6 +141,10 @@ impl Actor {
                         kind: 14,
                         frames: 10,
                     });
+                } else {
+                    self.change_motion(data, 172, 0)?;
+                    self.model.hold(true);
+                    self.actor.step = 4;
                 }
             }
             4 if self.motion_end() => self.neutral_motion(data, 4, 4)?,

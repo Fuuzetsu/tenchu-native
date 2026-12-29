@@ -440,10 +440,7 @@ impl Enemy {
             }
             _ => None,
         };
-        for id in [paired, actor.hold_partner, actor.offset_partner]
-            .into_iter()
-            .flatten()
-        {
+        for id in [paired, actor.offset_partner].into_iter().flatten() {
             if heroes.contains(&id) {
                 return id == PARTNER;
             }
@@ -460,7 +457,13 @@ impl Enemy {
             }
         }
         for hero in [lead, &p.player] {
-            if hero.actor.hold_partner == Some(actor.id)
+            // The rear hold keeps its owner while a second boss hits the
+            // victim. The game leaves that slot populated after release.
+            let held = (hero.actor.action == 0x47
+                || hero.actor.action == 0x43 && hero.actor.alternate_grab)
+                && hero.actor.damage.target_motions == Some(6)
+                && hero.actor.hold_partner == Some(actor.id);
+            if held
                 || hero.actor.offset_partner == Some(actor.id)
                 || hero.actor.damage.target == Some(actor.id)
                     && hero.actor.action_flags & 0x40000000000 != 0

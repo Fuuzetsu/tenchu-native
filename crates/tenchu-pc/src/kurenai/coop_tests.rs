@@ -1424,6 +1424,83 @@ fn kurenai_disc_coop_contested_combat() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_boss_hold_removal() {
+    use tenchu_kurenai::{mission::ActorResponse, world::ActorEdit};
+    let mut w = load(14, false);
+    for _ in 0..12 {
+        step(&mut w, &Port::default());
+    }
+    let pos = w.player.actor.position;
+    let owner = w
+        .spawn_actor(0, pos - Vec3::Z * 60., 180, &mut || 7)
+        .unwrap();
+    let ally = w
+        .spawn_actor(1, pos + Vec3::X * 500., 180, &mut || 7)
+        .unwrap();
+    let slot = owner - 0x100;
+    let m = &mut w.mission;
+    m.enemy_control = 1;
+    let pair = |other| ActorResponse::Grapple {
+        source: owner,
+        target: 0,
+        other,
+        special: false,
+    };
+    let boss = &mut w.roster.get_mut(slot).unwrap().unit;
+    let player = &mut w.player;
+    m.apply_response(
+        &mut boss.actor,
+        &mut boss.model,
+        pair(player.actor.definition),
+    );
+    m.apply_response(
+        &mut player.actor,
+        &mut player.model,
+        pair(boss.actor.definition),
+    );
+    boss.actor.alternate_grab = true;
+    player.actor.alternate_grab = true;
+    boss.actor.update_contact(&mut m.combat, false);
+    player.actor.update_contact(&mut m.combat, true);
+
+    for tick in 0..=170 {
+        if tick == 91 {
+            w.edit_actor(ally, ActorEdit::Remove).unwrap();
+        }
+        if tick == 170 {
+            // A later target selection must survive the previous victim's
+            // retained hold pointer, even if the boss has not moved away.
+            w.roster.get_mut(slot).unwrap().unit.actor.target = Some(1);
+        }
+        w.tick_coop(
+            [&Port::default(), &Port::default()],
+            [Control::default(); 2],
+            &mut || 0,
+        )
+        .unwrap();
+        let boss = &w.roster.get(slot).unwrap().unit.actor;
+        let p = &w.player.actor;
+        match tick {
+            90 => {
+                assert_eq!(
+                    (boss.hold_partner, p.hold_partner),
+                    (Some(ally), Some(owner))
+                );
+                assert_eq!((boss.motion, p.motion), (170, 171));
+            }
+            93 => assert_eq!((boss.motion, p.motion), (172, 171)),
+            94 => assert_eq!((boss.motion, p.motion), (172, 173)),
+            170 => {
+                assert_eq!((p.action, p.offset_partner), (1, None));
+                assert_eq!((boss.target, boss.offset_partner), (Some(1), None));
+            }
+            _ => (),
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_place_guard() {
     use tenchu_kurenai::world::ActorEdit;
     let mut w = load(0, false);

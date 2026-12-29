@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai twin boss holds after actor edits (2026-12-30)
+
+`src/character/bs04_hold.c` at 8ba3a030 retains two independent pointers.
+The victim follows the holder while taking damage from a second actor.
+The holder turns toward the last BS05 in the roster. Episode 14/15,
+survival and boss practice layouts all include both actors, as verified
+against the corresponding `src/patrol/*.c` records. In the optional PC
+editor, if the support slot disappears or changes role during the hold,
+take the existing timeout branch and its original 172/173 release
+motions. The co-op AI reads the victim pointer only during the hold.
+The SLPS-25384 fixture spawns the episode 14 pair, removes the support
+actor, checks both release motions and verifies the next target change.
+
 ## Kurenai co-op clashes and guard escapes (2026-12-30)
 
 The supplied Japanese decompilation at 8ba3a030, in

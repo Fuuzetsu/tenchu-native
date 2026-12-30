@@ -1019,7 +1019,14 @@ impl Graphics {
                     map: &map,
                 },
             );
-            impacts::draw(&mut self.frame, world, view, aspect, &self.options.effects);
+            impacts::draw(
+                &mut self.frame,
+                world,
+                view,
+                aspect,
+                room,
+                &self.options.effects,
+            );
             stage.weather.leaves(
                 &mut self.frame,
                 world,

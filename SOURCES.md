@@ -1,5 +1,38 @@
 # Source provenance
 
+## Kurenai stage particles and water contacts in co-op (2026-12-30)
+
+Compared SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/stage/{display,light_callbacks,effect_resources,light_search,light_flicker,light_torch_entry}.c`,
+`src/particle/{create_stage,ground_effect}.c` and
+`src/character/sequence_foot.c`. MapManDispTask reads stageVisibility
+for one player. BasicStageEffectCtrl uses the SSP block bit for each
+group. SetStgSearchLight filters the light groups before assigning
+candle, torch and Andon slots. Pausing retains those slots. The
+stage 05 L2 branch still suppresses the SSP groups.
+
+Co-op presentation reuses each room's sampled mask and lamp search.
+The lead search fills the shared tasks first. Additional slots come
+from partner-only groups. Match shared sources before the flicker
+colour and use the original slot order even when the JP Andon ID
+array overwrites later position vectors. Episode 3's two searches
+have 61 and 33 lanterns for 64 slots. Episode 0 shares three of
+twelve torch positions. Draw eligibility leaves the underlying task
+capacity, hits, random stream and animation clocks unchanged.
+
+At the episode 11 waterfall, the two masks are 0x70 and 0x0e.
+Submitting both groups to both cameras left the seven layers of a
+type 15 emitter hanging over unsubmitted terrain. Motion command 12
+also makes 38 and 41 at Y = -155 on a run through attribute 13.
+Check the water contact's own area after confirming the remote body
+is blocked and has a floor only in its own view. A skipped skin
+request does not cancel a lingering contact. Keep the splash where
+the contact is local, shared or unclassified. This limited
+co-op extension covers the original ground layers and optional
+extra spray. The solo game, shared scenes and full-area preview
+keep their active effects. It does not attempt to clip arbitrary
+projectiles or model missing geometry.
+
 ## Kurenai jump selection after a dash or throw (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `include/game_character.h`,

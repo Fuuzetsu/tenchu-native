@@ -3,7 +3,7 @@ use crate::{settings::Effects, visuals::contact::Contact};
 use glam::{Mat4, Vec3};
 use tenchu_kurenai::{
     camera::surface,
-    particles::render::{gunfire, splashes, weapon_impacts},
+    particles::render::{Room, gunfire, splashes, weapon_impacts},
 };
 
 pub(super) fn draw(
@@ -11,6 +11,7 @@ pub(super) fn draw(
     world: &World,
     view: Projection,
     aspect: Aspect,
+    room: Room,
     settings: &Effects,
 ) {
     if settings.gunfire {
@@ -31,6 +32,9 @@ pub(super) fn draw(
     if settings.splashes {
         let mut water = Contact::default();
         for (origin, age, kind) in splashes(world) {
+            if !room.splash_visible(world, origin) {
+                continue;
+            }
             let strength = match kind {
                 279 => 0.55,
                 38 => 0.85,

@@ -48,10 +48,10 @@ impl StageDraw<'_> {
             || self.visible.is_empty()
             || stage.object_visible(a.position.into(), b.position.into())
             || stage.object_visible(b.position.into(), a.position.into())
-            || !skin::visible(
+            // A hidden model can still have active effects in its room.
+            || !skin::in_range(
                 world.display.skins.get(&archive)?,
-                &remote.model,
-                eye,
+                eye.distance_squared(remote.model.position),
                 false,
             )
             || chunks().any(|i| self.visible.contains(&i))

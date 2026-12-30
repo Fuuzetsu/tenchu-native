@@ -311,6 +311,29 @@ impl Room {
         self.preview || (self.occluded != Some(actor) && world.skin_in_room(actor, self.camera))
     }
 
+    /// GroundEffect leaves the spray at the contact after the foot
+    /// moves away. Only exclude a contact after confirming the body is
+    /// behind missing scenery and the point is in the other area alone.
+    pub fn splash_visible(self, world: &World, origin: Vec3) -> bool {
+        if self.preview || self.occluded.is_none() {
+            return true;
+        }
+        let g = &world.mission.game;
+        let areas = world
+            .streaming
+            .layout
+            .visibility(
+                &world.stage,
+                origin.into(),
+                g.cutscene_status,
+                g.judgment,
+                0,
+            )
+            .areas;
+        let views = world.objects.areas;
+        areas & views[self.camera] != 0 || areas & views[1 - self.camera] == 0
+    }
+
     fn owner(self, world: &World, id: usize) -> bool {
         let actor = if id == world.player.actor.id {
             SkinActor::Player
@@ -360,12 +383,7 @@ pub fn draw_layers(
 ) {
     in_layer(view, Layer::Other, &mut emit, |draw| {
         draw.weapons(world, room);
-        for (kind, origin, samples) in world
-            .mission
-            .particles
-            .stage
-            .frames(&world.display.environment, world.mission.game.paused)
-        {
+        for (kind, origin, samples) in room.stage_frames(world) {
             draw.samples(world, kind, origin, samples);
         }
     });
@@ -395,7 +413,7 @@ pub fn draw_layers(
                         return;
                     }
                     if player_pools || !a.player_pool(world) {
-                        draw.animation(world, a, pool_scale);
+                        draw.animation(world, a, room, pool_scale);
                     }
                 }
                 super::Task::Arrow(a) => draw.arrow(a),

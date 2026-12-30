@@ -40,6 +40,89 @@ struct Cycle {
     timer: i32,
 }
 
+impl render::Room {
+    /// Keep each split-screen camera's SSP groups while both sets of
+    /// active emitters advance together. The stage task samples these
+    /// masks before subsequent movement and the paused lamp list holds.
+    pub fn stage_frames(
+        self,
+        world: &crate::world::World,
+    ) -> impl Iterator<Item = (u16, Vec3, &[Particle])> {
+        let env = &world.display.environment;
+        let mut areas = u32::MAX;
+        let mut lamps = [u64::MAX; 3];
+        if let Some(p) = world
+            .partner
+            .as_deref()
+            .filter(|p| !self.preview && p.separate_view(&world.mission))
+        {
+            areas = world.objects.areas[self.camera];
+            if let Some(second) = p.room_lights() {
+                lamps = lamp_slots(&world.display.lights, second, self.camera);
+            }
+        }
+        world
+            .mission
+            .particles
+            .stage
+            .draw_frames(env, world.mission.game.paused, move |task| {
+                match task.source {
+                    Source::Group(i) => areas & (1 << env.effects[usize::from(i)].block) != 0,
+                    source => lamps[source.bank()] & (1 << task.slot) != 0,
+                }
+            })
+    }
+}
+
+// The lead search supplies the first slots in each bank. Partner-only
+// groups fill the remaining slots. Shared sources need the first slot
+// in both views. Reuse selection order because the Andon ID array can
+// overwrite the original coordinates in the second half of the bank.
+fn lamp_slots(lead: &[Light], partner: &[Light], camera: usize) -> [u64; 3] {
+    let mut mask = if camera == 0 { [0; 3] } else { [u64::MAX; 3] };
+    let mut counts = [0; 3];
+    for light in lead {
+        if let Some((bank, slot)) = next_lamp(&mut counts, light) {
+            if camera == 0 {
+                mask[bank] |= 1 << slot;
+            } else if !partner.iter().any(|l| l.same_source(light)) {
+                mask[bank] &= !(1 << slot);
+            }
+        }
+    }
+    mask
+}
+
+impl Source {
+    fn bank(self) -> usize {
+        match self {
+            Self::Candle => 0,
+            Self::Torch => 1,
+            Self::Andon => 2,
+            Self::Group(_) => unreachable!(),
+        }
+    }
+}
+
+fn next_lamp(counts: &mut [usize; 3], light: &Light) -> Option<(usize, usize)> {
+    let bank = if light.flags & 0x6000 != 0 {
+        Source::Candle
+    } else if light.flags & 0x8400 != 0 {
+        Source::Torch
+    } else if light.flags & 0x200 != 0 {
+        Source::Andon
+    } else {
+        return None;
+    }
+    .bank();
+    let slot = counts[bank];
+    if slot == 64 {
+        return None;
+    }
+    counts[bank] += 1;
+    Some((bank, slot))
+}
+
 impl StageEffects {
     pub(crate) fn compatible(&self, live: &Self, recipes: &[Recipe]) -> bool {
         self.game_over.compatible()
@@ -148,17 +231,7 @@ impl StageEffects {
         let mut banks = [[Vec3::ZERO; 64]; 3];
         let mut counts = [0; 3];
         for (index, light) in lights {
-            let bank = if light.flags & 0x6000 != 0 {
-                0
-            } else if light.flags & 0x8400 != 0 {
-                1
-            } else if light.flags & 0x200 != 0 {
-                2
-            } else {
-                continue;
-            };
-            let slot = counts[bank];
-            if slot < 64 {
+            if let Some((bank, slot)) = next_lamp(&mut counts, &light) {
                 banks[bank][slot] = light.position.into();
                 // Stage 01 allocates 64 Andon tasks over a 32-vector bank.
                 // __SetLhtTorchData stores the candidate index immediately
@@ -167,16 +240,13 @@ impl StageEffects {
                 if bank == 2 && slot % 4 != 3 {
                     banks[bank][32 + slot / 4][slot % 4] = f32::from_bits(u32::from(index));
                 }
-                counts[bank] += 1;
             }
         }
         for task in &mut self.emitters {
-            let bank = match task.source {
-                Source::Candle => 0,
-                Source::Torch => 1,
-                Source::Andon => 2,
-                Source::Group(_) => continue,
-            };
+            if matches!(task.source, Source::Group(_)) {
+                continue;
+            }
+            let bank = task.source.bank();
             let slot = usize::from(task.slot);
             task.visible = slot < counts[bank];
             task.light = task.visible.then(|| banks[bank][slot]);
@@ -196,9 +266,19 @@ impl StageEffects {
         environment: &'a Environment,
         paused: bool,
     ) -> impl Iterator<Item = (u16, Vec3, &'a [Particle])> {
+        self.draw_frames(environment, paused, |_| true)
+    }
+
+    fn draw_frames<'a>(
+        &'a self,
+        environment: &'a Environment,
+        paused: bool,
+        visible: impl Fn(&Emitter) -> bool + 'a,
+    ) -> impl Iterator<Item = (u16, Vec3, &'a [Particle])> {
         self.emitters.iter().rev().filter_map(move |task| {
             let samples = task.samples(paused);
-            (!samples.is_empty()).then(|| (task.kind, task.anchor(environment), samples))
+            (!samples.is_empty() && visible(task))
+                .then(|| (task.kind, task.anchor(environment), samples))
         })
     }
 

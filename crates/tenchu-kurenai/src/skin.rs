@@ -279,7 +279,8 @@ pub fn visible(skin: &Skin, model: &Model, eye: Vec3, in_cutscene: bool) -> bool
         && in_range(skin, eye.distance_squared(model.position), in_cutscene)
 }
 
-pub(crate) fn in_range(skin: &Skin, distance: f32, in_cutscene: bool) -> bool {
+/// Camera range at skin request time, using squared world distance.
+pub fn in_range(skin: &Skin, distance: f32, in_cutscene: bool) -> bool {
     let near = if matches!(skin.resource, 20 | 36) {
         14400.
     } else {

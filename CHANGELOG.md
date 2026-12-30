@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Keep flames, mist and foot splashes in the correct room when Kurenai
+  co-op partners are separated.
+
 - Restore the boss's forward jump speed after a dash attack or a rolling
   shuriken throw in Kurenai Episode 24.
 

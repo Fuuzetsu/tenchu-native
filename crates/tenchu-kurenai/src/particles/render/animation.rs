@@ -66,7 +66,13 @@ impl Draw<'_> {
         ])
     }
 
-    pub(super) fn animation(&mut self, world: &World, task: &Animation, pool_scale: f32) {
+    pub(super) fn animation(
+        &mut self,
+        world: &World,
+        task: &Animation,
+        room: super::Room,
+        pool_scale: f32,
+    ) {
         let kind = task.kind;
         if task.delay != 0
             || matches!(kind, 5 | 10 | 11)
@@ -83,6 +89,14 @@ impl Draw<'_> {
         } else {
             (task.frame.origin, &task.frame.samples)
         };
+        // CreateGndEffect requests 139–148, 150 and their companion layers.
+        if matches!(
+            kind,
+            26 | 38..=41 | 175 | 178 | 201 | 279 | 280 | 288 | 289 | 291
+        ) && !room.splash_visible(world, parent)
+        {
+            return;
+        }
         if kind == 281 && pool_scale != 1. {
             // Scale the four stains in the surface plane before projection.
             let mut scaled = samples.clone();

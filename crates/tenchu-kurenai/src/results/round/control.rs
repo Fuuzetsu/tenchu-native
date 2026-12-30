@@ -368,7 +368,13 @@ impl Round {
             11 | 13 => m.map_control(true),
             100 => {
                 team.release_lock(m);
-                if team.all(|p| m.game.cutscene_shift(&p.actor) == 1) {
+                // A grab can kill either hero after time expires. The JP
+                // solo callback waits for shift 1 even then. A team must
+                // take the shared loss before admitting a clear.
+                if team.partner.is_some() && team.defeated() {
+                    self.status = RoundStatus::Defeated;
+                    m.game.episode_step = 200;
+                } else if team.all(|p| m.game.cutscene_shift(&p.actor) == 1) {
                     self.banner.set(Step::TimeUp);
                     m.game.episode_step = 101;
                 }

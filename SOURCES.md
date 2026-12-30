@@ -1,5 +1,23 @@
 # Source provenance
 
+## Kurenai Survival grabs at time-up (2026-12-30)
+
+Checked SLPS-25384 and read-only tenchu-kurenai-decomp 8ba3a03
+`src/game/control_task.c`, `src/survival/{stage_control,product_title}.c`,
+`src/character/{cutscene_control,em05_mask}.c` and
+`src/stage/player_control.c`. EP34–39 use GameCtrlTaskEx. Step 14
+advances the clock and score, then checks for death before time-up.
+Step 100 waits for Player_CutSceneShiftCheck to return 1. A throw
+already in progress can kill the player during that wait. The shift
+then goes from 5 to 2. Preserve this JP solo wait and the different
+outcome of a lethal hit on the last clock field.
+
+The native co-op extension sends a team loss to step 200 if either
+player dies during that wait. The EP36 fixtures place a weakened
+target beside the first guard and set the clock during a throw or
+mask grab. Check both controller assignments, the loss selector,
+retry and a surviving target reaching results.
+
 ## Kurenai crawl and swim input during a co-op wall turn (2026-12-30)
 
 Compared SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

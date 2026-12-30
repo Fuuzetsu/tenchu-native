@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op Survival, a lethal grab that finishes after the
+  timer expires now leads to the defeat screen and retry controls.
+
 - In Kurenai co-op, a hero can keep swimming, using a snorkel, or
   crawling while the other turns a revolving wall. Loading a new area
   still pauses both heroes.

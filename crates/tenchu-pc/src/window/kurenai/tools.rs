@@ -1132,6 +1132,55 @@ mod tests {
 
     #[test]
     #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_survival_late_throw_retry() -> Result<()> {
+        use crate::kurenai::coop_tests::rounds::expiring_throw;
+        use tenchu_kurenai::results::RoundStatus;
+        let root = std::env::temp_dir().join(format!("tenchu-krn-timeout-{}", std::process::id()));
+        std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let disc = Disc::open(crate::source::open_disc(path.as_ref())?)?;
+        let mut campaign = Campaign::open(disc, Storage::volatile(), None, false)?;
+        let request = Request::quick(36, 0, Some(Hero::Ayame))?;
+        campaign.launch_with_costumes(request, false, [None; 2])?;
+        let mut s = Session::with_campaign(
+            campaign,
+            settings::Settings::default(),
+            Store {
+                path: root.join("settings.json"),
+            },
+            Players::Solo,
+            None,
+            settings::library::Manager::new(root.join("presets.json")),
+        );
+        let begin = |s: &mut Session| -> Result<()> {
+            for _ in 0..640 {
+                s.campaign.tick(&mut s.pads.ports, &mut || 7)?;
+                let w = s.campaign.world().unwrap();
+                if w.round.as_ref().unwrap().status == RoundStatus::Fighting {
+                    assert_eq!(w.player.actor.life, w.player.actor.maximum_life);
+                    assert_eq!(w.mission.game.mode_timer.tenths, 1200);
+                    return Ok(());
+                }
+            }
+            Err("The Survival round did not reach combat".into())
+        };
+        *s.campaign.world_mut().unwrap() = expiring_throw(false, 8., 80);
+        let w = s.campaign.world().unwrap();
+        assert_eq!(w.mission.game.episode_step, 100);
+        assert_eq!(w.mission.game.cutscene_shift(&w.player.actor), 2);
+        assert!(!w.round.as_ref().unwrap().record_ready());
+        s.key(Key::F6, true);
+        s.launcher.as_mut().unwrap().row = RETRY;
+        s.navigate(Action::Confirm);
+        assert!(!s.menu_active());
+        assert_eq!(s.campaign.quick_request(), request);
+        begin(&mut s)?;
+        std::fs::remove_dir_all(root).map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
     fn kurenai_disc_practice_teleport() -> Result<()> {
         use crate::settings::menu::Page;
         use Item::*;

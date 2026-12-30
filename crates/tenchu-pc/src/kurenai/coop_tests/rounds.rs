@@ -792,6 +792,135 @@ fn kurenai_disc_coop_survival_mask() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_survival_loss_during_time_up() {
+    use tenchu_kurenai::{
+        input::{CIRCLE, START},
+        results::RoundChoice,
+    };
+
+    // EP36's EM05 can take a throw or a mask grab against a weakened
+    // target. In both cases the clock expires before the damage event.
+    for (lead, victim, mask) in [
+        (Hero::Ayame, 0, false),
+        (Hero::Rin, 1, false),
+        (Hero::Rin, 0, true),
+        (Hero::Ayame, 1, true),
+    ] {
+        let mut w = arena_with_hero(36, lead);
+        face_opponent(&mut w, victim, 0, 122.);
+        face_opponent(&mut w, 1 - victim, 1, 122.);
+        w.roster.get_mut(0).unwrap().unit.actor.life = 20.;
+        [
+            &mut w.player.actor,
+            &mut w.partner.as_mut().unwrap().player.actor,
+        ][victim]
+            .life = if mask { 24. } else { 8. };
+        let start = if mask { 185 } else { 80 };
+        let mut ports = [Port::default(), Port::default()];
+        let mut choice = None;
+        for t in 0..900 {
+            if t == start {
+                w.mission.game.mode_timer.start(1);
+            }
+            if w.mission.game.episode_step == 700 {
+                ports[0].digital.pressed = if victim == 0 { CIRCLE } else { START };
+            }
+            w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 12)
+                .unwrap();
+            let heroes = [&w.player.actor, &w.partner.as_ref().unwrap().player.actor];
+            let p = heroes[victim];
+            let round = w.round.as_ref().unwrap();
+            assert!(!round.record_ready());
+            if t == start + 5 {
+                assert_eq!(w.mission.game.episode_step, 100);
+                assert_eq!(p.action, if mask { 0x45 } else { 0x43 });
+                assert_eq!(round.status, RoundStatus::Clear);
+                assert!(p.life > 0.);
+            }
+            if p.life <= 0. {
+                assert_eq!(round.status, RoundStatus::Defeated);
+                assert!(heroes[1 - victim].life > 0.);
+            }
+            choice = round.loss_choice(&w.mission);
+            if choice.is_some() {
+                break;
+            }
+        }
+        if victim == 0 {
+            assert_eq!(choice, Some(RoundChoice::Selector));
+        } else {
+            assert_eq!(choice, Some(RoundChoice::Retry));
+            w.restart_round(false).unwrap();
+            for _ in 0..640 {
+                step(&mut w, &Port::default());
+                if w.round.as_ref().unwrap().status == RoundStatus::Fighting {
+                    break;
+                }
+            }
+            assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Fighting);
+            assert_eq!(w.mission.game.mode_timer.tenths, 1200);
+            for p in [&w.player.actor, &w.partner.as_ref().unwrap().player.actor] {
+                assert_eq!(p.life, p.maximum_life);
+                assert_eq!(p.offset_partner, None);
+            }
+        }
+    }
+}
+
+pub(crate) fn expiring_throw(coop: bool, hp: f32, expiry: usize) -> World {
+    let mut w = arena_players(36, Hero::Ayame, coop);
+    face_opponent(&mut w, 0, 0, 122.);
+    if coop {
+        face_opponent(&mut w, 1, 1, 122.);
+    }
+    w.player.actor.life = hp;
+    w.roster.get_mut(0).unwrap().unit.actor.life = 20.;
+    for t in 0..=360 {
+        if t == expiry {
+            w.mission.game.mode_timer.start(1);
+        }
+        let count = if coop { 12 } else { 22 };
+        w.tick(&Port::default(), Control::default(), &mut || count)
+            .unwrap();
+        if t == 111 {
+            assert_eq!(w.player.actor.action, 0x43);
+            assert!(w.player.actor.life < hp);
+            assert_eq!(w.player.actor.life <= 0., hp == 8.);
+            assert_eq!(w.mission.game.mode_timer.tenths, 0);
+        }
+    }
+    w
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_survival_throw_on_expiry() {
+    for (coop, hp, expiry) in [
+        (false, 8., 106),
+        (false, 8., 80),
+        (false, 24., 80),
+        (true, 24., 80),
+    ] {
+        let w = expiring_throw(coop, hp, expiry);
+        let round = w.round.as_ref().unwrap();
+        if expiry == 106 {
+            // A lethal contact on the final clock field wins over time-up.
+            assert_eq!(round.status, RoundStatus::Defeated);
+            assert_eq!(w.mission.game.episode_step, 700);
+            assert!(!round.record_ready());
+        } else if hp == 8. {
+            // Keep the JP solo wait. Step 100 does not recheck death.
+            assert_eq!(w.mission.game.episode_step, 100);
+            assert_eq!(w.mission.game.cutscene_shift(&w.player.actor), 2);
+            assert!(!round.record_ready());
+        } else {
+            assert!(round.record_ready());
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_boss_pause_on_finishing_hit() {
     use tenchu_kurenai::{
         input::{CIRCLE, START},

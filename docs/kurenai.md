@@ -182,6 +182,12 @@ Survival counts unused supplies from both bags. Co-op clears can unlock
 Boss Survival and costumes. The game keeps best times and high scores
 for solo play. The co-op window title shows **Unranked**.
 
+In solo Survival, a lethal throw that finishes after time runs out
+can leave the game waiting for the round to end. This matches the
+Japanese game. Choose **F6 → Retry current session** to restart the
+round. In co-op, losing either hero during this wait ends the round
+as a defeat.
+
 In **Training**, player one picks the lesson, turns the instruction
 pages and presses Start to finish. Hold L1 on entry to lead with Ayame.
 Both heroes join when the field opens. The crawl markers follow each

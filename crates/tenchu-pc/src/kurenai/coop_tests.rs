@@ -15,7 +15,7 @@ mod objects;
 #[path = "coop_tests/pickup.rs"]
 mod pickup;
 #[path = "coop_tests/rounds.rs"]
-mod rounds;
+pub(crate) mod rounds;
 #[path = "coop_tests/scoring.rs"]
 mod scoring;
 #[path = "coop_tests/substitution.rs"]

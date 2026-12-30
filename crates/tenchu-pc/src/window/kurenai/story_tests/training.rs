@@ -37,7 +37,9 @@ fn last_lesson(c: &mut Campaign, rewarded: bool) -> Result<()> {
     let w = c.world().unwrap();
     assert_eq!(w.roster.active_count(), 2);
     assert!(w.tutorial.as_ref().unwrap().playing());
-    assert!(c.menu_guide(false).is_none());
+    let guide = c.menu_guide(false).unwrap();
+    assert!(guide.selection.contains("map"));
+    assert!(guide.controls.contains(&"Start  Finish lesson"));
     pads[1].digital.pressed = START;
     c.tick(&mut pads, &mut || 7)?;
     assert!(c.world().unwrap().tutorial.as_ref().unwrap().playing());
@@ -151,6 +153,13 @@ fn kurenai_disc_tutorial_keyboard() -> Result<()> {
     assert!(controller.controls.contains(&"Cross  Back"));
     advance(&mut c, CIRCLE, 1)?;
     assert!(tip(&c).contains("Left Alt"));
+    advance(&mut c, START, 49)?;
+    let tip = |c: &Campaign| c.guide_with_keys(false, Some(&keyboard)).unwrap().selection;
+    assert!(tip(&c).contains("J to jump"));
+    advance(&mut c, 0, 512)?;
+    assert!(tip(&c).contains("Press J again"));
+    advance(&mut c, START, 1)?;
+    assert!(c.menu_guide(false).is_none());
     Ok(())
 }
 

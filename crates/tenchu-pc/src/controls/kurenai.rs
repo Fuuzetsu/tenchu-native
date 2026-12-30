@@ -121,10 +121,13 @@ impl Controls {
             let [up, left, down, right] = targets.map(|t| self.guide_key(t));
             Some(format!("{} / {} / {} / {}", up?, left?, down?, right?))
         };
+        let pair = |a, b| Some(format!("{} / {}", self.guide_key(a)?, self.guide_key(b)?));
         match button {
             "Left stick" => stick([Up, Left, Down, Right]),
             "Right stick" => stick([LookUp, LookLeft, LookDown, LookRight]),
-            "L1 / R1" => Some(format!("{} / {}", self.guide_key(L1)?, self.guide_key(R1)?)),
+            "Camera left / right" => pair(LookLeft, LookRight),
+            "Camera up / down" => pair(LookUp, LookDown),
+            "L1 / R1" => pair(L1, R1),
             "Start or Cross" => Some(format!(
                 "{} or {}",
                 self.guide_key(Start)?,

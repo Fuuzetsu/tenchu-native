@@ -144,8 +144,13 @@ two pages of Basic controls show the movement keys and walk modifier.
 Camera page 3 lists the right stick keys in order of up, left, down
 and right. The original diagram shows the defaults. Circle, Cross and
 Start keep their menu functions. Press Start on any instruction page
-to enter practice. The guide hides during play, movies, cutscenes and
-photo mode.
+to enter practice.
+
+During practice, a short tip follows the scrolling instructions. Press
+**Start** to finish a lesson. In Stealth kills, **Select** resets the six
+guards. Player one uses these commands in co-op. Hiding the HUD hides
+the practice tips. The guide stays out of regular gameplay, movies,
+cutscenes and photo mode.
 
 ## Continuing Story
 

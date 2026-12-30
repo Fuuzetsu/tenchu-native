@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai practice instructions (2026-12-30)
+
+Read the eight final EXTRA.BIN strip textures via the JP tutorial
+directory at 0x4627b4. The 8, 9, 7, 8, 8, 9, 5 and 4 rows contain
+fragments of sentences. Group adjacent rows for a short English tip
+as the leading edge of a new line enters the picture. Compare
+`tenchu-kurenai-decomp` 8ba3a03 `src/tutorial/{game,line_task}.c`.
+ExpLineDisp advances to the next row after 256 active fields and
+pauses with Player_CutSceneShiftCheck. The first player controls Start
+and the practice reset in lesson 4. The optional overlay does not
+advance any tasks. Player_SitaiKakae_0 in `src/character/player_carry_carrier.c`
+checks both 0x20 and 0x08 on every carry field. Releasing either guard
+or crouch sets down the body.
+
 ## Kurenai first-session menu reads (2026-12-30)
 
 Read `tenchu-kurenai-decomp` 8ba3a03

@@ -194,6 +194,9 @@ fn areas_and_progress(coop: bool) {
         } else {
             assert_eq!(prompts, world.tutorial.as_ref().unwrap().quads());
         }
+        let guide = help(&world, &Default::default());
+        assert!(guide.controls.contains(&"Start  Finish lesson"));
+        assert_eq!(guide.controls.contains(&"Select  Reset guards"), index == 3);
         assert_eq!(world.mission.game.judgment, index as i16 + 1);
         assert_eq!(world.mission.game.flags & 9, 0);
         assert_eq!(world.mission.game.stage_read_status, 1);
@@ -274,6 +277,18 @@ fn areas_and_progress(coop: bool) {
                 assert!(world.partner.as_ref().unwrap().player.actor.life > 0.);
             }
             step(&mut world, SELECT);
+            assert!(
+                tenchu_kurenai::menu::Guide::game(
+                    &world,
+                    &Default::default(),
+                    None,
+                    false,
+                    false,
+                    Default::default(),
+                    |_| None,
+                )
+                .is_none()
+            );
             assert_ne!(world.mission.game.flags & 1, 0);
             for _ in 0..300 {
                 step(&mut world, 0);

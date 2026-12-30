@@ -42,6 +42,25 @@ impl Tutorial {
                 _ => None,
             };
         }
+        if self.playing() && self.status & super::REPLACING == 0 {
+            let lesson = self.tables.lessons[self.lesson];
+            // The strip pauses with its JP task. Only show the newest
+            // message on fields where the player can finish the lesson.
+            if !self
+                .quads
+                .iter()
+                .any(|q| q.page == lesson.first + lesson.pages)
+            {
+                return None;
+            }
+            let row = (self.line + lesson.lines - 1) % lesson.lines;
+            let controls: &[&str] = if number == 4 {
+                &["Select  Reset guards", "Start  Finish lesson"]
+            } else {
+                &["Start  Finish lesson"]
+            };
+            return Some(Guide::new(practice(number, row, pad, key)?, controls));
+        }
         if self.status & EXPLAIN != 0 && self.state == 2 {
             let pages = self.tables.lessons[self.lesson].pages;
             let current = self.page + 1;
@@ -58,6 +77,78 @@ impl Tutorial {
     }
 }
 
+fn buttons(pad: Controls, label: impl Fn(&str) -> String) -> [String; 8] {
+    pad.mapping
+        .buttons_by_action()
+        .map(|i| label(Guide::BUTTONS[i]))
+}
+
+// Group the 20-pixel rows of each EXTRA.BIN strip into complete instructions.
+// During play keep the bound key short so the tip fits above the character.
+fn practice(
+    lesson: usize,
+    row: usize,
+    pad: Controls,
+    key: impl Fn(&str) -> Option<String>,
+) -> Option<String> {
+    let label = |name: &str| key(name).unwrap_or_else(|| name.to_owned());
+    let [attack, guard, item, jump, crouch, lock, look, cycle] = buttons(pad, label);
+    let engage = if pad.toggle_lock { "Press" } else { "Hold" };
+    Some(match (lesson, row) {
+        (1, 0..=1) => format!(
+            "{} to move, {jump} to jump, {crouch} to crouch.",
+            label("Left stick")
+        ),
+        (1, 2..=3) => format!("Press {jump} again in the air to jump farther."),
+        (1, 4) => format!("Crouch and press {jump} to flip back."),
+        (1, 5..=7) => format!("Move while crouching and press {jump} to roll."),
+        (2, 0..=1) => format!("Hold {crouch} beside a wall to hug it."),
+        (2, 2) => "Move sideways while hanging or hugging a wall.".into(),
+        (2, 3..=4) => format!("{engage} {lock} to focus, then move sideways."),
+        (2, 5..=6) => format!("Press {jump} while moving in focus to sidestep."),
+        (2, 7..=8) => format!("Stand still in focus and press {jump} to flip forward."),
+        (3, 0) => format!("Use {cycle} or the D-pad to choose a tool."),
+        (3, 1) => format!("Press {item} to use the selected tool."),
+        (3, 2..=3) => format!("Hold {item} to aim a ranged tool."),
+        (3, 4..=6) => format!(
+            "Aim with {} and release {item} to fire.",
+            label("Left stick")
+        ),
+        (4, 0..=1) => format!("Press {attack} near an unaware guard for a stealth kill."),
+        (4, 2..=3) => format!("Stand between two guards and press {attack} for a double kill."),
+        (4, 4..=5) => "These guards ignore you during practice.".into(),
+        (4, 6..=7) => "In a mission, stay out of sight or the guards will attack.".into(),
+        (5, 0..=1) => format!("Press {attack} to attack or {guard} to guard."),
+        (5, 2) => format!("{engage} {lock} to face a nearby enemy."),
+        (5, 3..=4) => format!("Face an enemy, move toward them and press {guard} to throw."),
+        (5, 5..=7) => format!("Press {crouch} as the enemy grabs you to break the throw."),
+        (6, 0..=1) => format!(
+            "Turn the camera with {}.",
+            key("Camera left / right").unwrap_or_else(|| "the right stick".into())
+        ),
+        (6, 2) => format!(
+            "Adjust camera height with {}.",
+            key("Camera up / down").unwrap_or_else(|| "the right stick".into())
+        ),
+        (6, 3) => format!("Hold {look} to enter first person."),
+        (6, 4..=5) => format!(
+            "In first person, use {} to look around.",
+            label("Left stick")
+        ),
+        (6, 6..=8) => "You can look around while crouching or hugging a wall.".into(),
+        (7, 0..=1) => format!(
+            "Swim with {}, jump with {jump} or hide with {crouch}.",
+            label("Left stick")
+        ),
+        (7, 2) => "Running through shallow water alerts guards.".into(),
+        (7, 3..=4) => "Walk or crouch to move quietly through shallow water.".into(),
+        (8, 0) => format!("Press {} to open or close the map.", label("Select")),
+        (8, 1..=2) => format!("Hold {crouch} and {guard} near a fallen guard to carry the body."),
+        (8, 3) => format!("Release {crouch} or {guard} to put the body down."),
+        _ => return None,
+    })
+}
+
 // One-based numbers match the labels printed on the EXTRA.BIN pages.
 // The lesson menus always use physical buttons. The descriptions refer
 // to the assignments the player will use on entering the practice area.
@@ -68,10 +159,7 @@ fn instruction(
     key: impl Fn(&str) -> Option<String>,
 ) -> Option<String> {
     let label = |name: &str| key(name).map_or_else(|| name.to_owned(), |k| format!("{k} ({name})"));
-    let [attack, guard, item, jump, crouch, lock, look, cycle] = pad
-        .mapping
-        .buttons_by_action()
-        .map(|i| label(Guide::BUTTONS[i]));
+    let [attack, guard, item, jump, crouch, lock, look, cycle] = buttons(pad, label);
     let select = label("Select");
     let engage = if pad.toggle_lock { "Press" } else { "Hold" };
     Some(match (lesson, page) {
@@ -209,9 +297,9 @@ fn instruction(
                 "Press {select} to open or close the map. Boss fights and other lessons disable it."
             )
         }
-        (8, 3) => format!(
-            "Carry with the left stick. Press {crouch} or release {guard} to put the body down."
-        ),
+        (8, 3) => {
+            format!("Carry with the left stick. Release {crouch} or {guard} to put the body down.")
+        }
         (8, 4) => {
             "Hide bodies before guards see them. Carrying a body limits movement and tool use."
                 .into()

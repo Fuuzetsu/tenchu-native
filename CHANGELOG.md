@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s English guide now follows the scrolling instructions in all
+  eight practice areas. It shows how to finish a lesson or reset guards
+  and corrects the instructions for putting down a body.
+
 - In Kurenai, the title, Options, Mission Select and Item Select now wait
   for their original loading steps before taking input. Switching bags in
   local co-op keeps the item screen ready.

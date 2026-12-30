@@ -297,10 +297,20 @@ impl Session {
         if self.multiplayer.open {
             return None;
         }
+        let practice = self.campaign.world().is_some_and(|w| {
+            !w.mission.game.paused && w.tutorial.as_ref().is_some_and(|lesson| lesson.playing())
+        });
+        if practice && !self.settings.show_hud {
+            return None;
+        }
         if let Some(slot) = self.network_view() {
             let mut hint = self.campaign.guide_with_keys(true, self.guide_keyboard())?;
             if slot != 0 {
-                hint.controls = &["Player one chooses"];
+                hint.controls = if practice {
+                    &["Player one ends the lesson"]
+                } else {
+                    &["Player one chooses"]
+                };
             }
             return Some(hint);
         }

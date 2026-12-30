@@ -85,7 +85,7 @@ impl Item {
                     } else if self.owner == Some(crate::coop::PARTNER) {
                         ctx.owner.actor.stage_position
                     } else {
-                        ctx.primary.0
+                        ctx.primary.position
                     },
                     eye: ctx.eye,
                     scene: ctx.cutscene,

@@ -25,10 +25,8 @@ impl Item {
                     .target
                     .ok_or("Missing Kurenai explosive kunai target")?;
                 let hip = ctx
-                    .hero_hips
-                    .iter()
-                    .flatten()
-                    .find_map(|&(id, hip)| (id == target).then_some(hip))
+                    .hero(target)
+                    .map(|hero| hero.hip)
                     .or_else(|| {
                         ctx.combat
                             .poses

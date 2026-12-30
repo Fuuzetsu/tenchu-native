@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai overhead bowgun targeting (2026-12-30)
+
+Checked 8ba3a030 `src/item/bowgun.c` and `src/character/` files
+`bs04_bowgun.c`, `enemy_communication.c`, `enemy_lifecycle.c`.
+BowGunComesDown samples the player's stage position and object yaw after
+60 fields even if the hit entry has expired. The type 6 warning uses the
+original owner and the hero's position. In co-op an ascending bolt follows
+the archer's chosen hero up to enemy_reset and samples that hero at
+descent. Checked both directions in episode 13 after retargeting, removal,
+a checkpoint, further movement and the target's death.
+
 ## Kurenai Training skill resets (2026-12-30)
 
 Checked Japanese SLPS-25384 against tenchu-kurenai-decomp 8ba3a03

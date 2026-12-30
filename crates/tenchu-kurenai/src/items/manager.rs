@@ -407,13 +407,34 @@ impl Manager {
     }
 }
 
+// Several projectiles address a player directly after damage or a fall
+// has removed that hero from the hit list.
+struct HeroTarget {
+    id: usize,
+    position: Vec3,
+    yaw: f32,
+    hip: Vec3,
+    visible: bool,
+}
+
+impl HeroTarget {
+    fn new(hero: &Player, visible: bool) -> Self {
+        Self {
+            id: hero.actor.id,
+            position: hero.actor.stage_position,
+            yaw: hero.model.rotation.y,
+            hip: hero.model.bone_position(1),
+            visible,
+        }
+    }
+}
+
 struct Update<'a> {
     stage: &'a Stage,
     total_count: u32,
-    primary: (Vec3, f32),
-    partner_position: Option<Vec3>,
+    primary: &'a HeroTarget,
+    partner: Option<&'a HeroTarget>,
     scene_viewer: Option<Vec3>,
-    hero_hips: &'a [Option<(usize, Vec3)>; 2],
     bs04_alive: bool,
     eye: Vec3,
     camera_target: Vec3,
@@ -440,6 +461,18 @@ struct Update<'a> {
 }
 
 impl Update<'_> {
+    fn hero(&self, id: usize) -> Option<&HeroTarget> {
+        if self.primary.id == id {
+            Some(self.primary)
+        } else {
+            self.partner.filter(|p| p.id == id)
+        }
+    }
+
+    fn visible_partner(&self) -> Option<&HeroTarget> {
+        self.partner.filter(|p| p.visible)
+    }
+
     fn spark(&mut self, item: &Item, kind: u16, position: Vec3) {
         if self.sound_delay[3] == 0 {
             self.events.push(item.sound_event(0x2c));
@@ -884,16 +917,13 @@ impl Mission {
         manager.phase = manager.phase.wrapping_add(1);
         manager.hit_phase = manager.phase;
         manager.place(data, &self.selection, &mut self.random, timer);
-        let primary = (player.actor.stage_position, player.model.rotation.y);
+        let primary = HeroTarget::new(player, true);
+        let second = partner
+            .as_deref()
+            .map(|p| HeroTarget::new(&p.player, p.visible));
         // CutReadSeTask switches NowCamera to camera 7 for the shared
         // scene. The object visibility block follows glbPlayer->position.
         let scene_viewer = scene_camera.map(|_| player.actor.position);
-        let partner_position = partner
-            .as_deref()
-            .filter(|p| p.visible)
-            .map(|p| p.player.actor.stage_position);
-        let hero_hips = [Some(&*player), partner.as_deref().map(|p| &p.player)]
-            .map(|p| p.map(|p| (p.actor.id, p.model.bone_position(1))));
         let mut break_probe_used = false;
         let mut i = 0;
         while i < manager.items.len() {
@@ -1059,10 +1089,9 @@ impl Mission {
                 let (eye, camera_target) =
                     scene_camera.map_or((eye, camera_target), |v| (v.eye, v.target));
                 let mut ctx = Update {
-                    primary,
-                    partner_position,
+                    primary: &primary,
+                    partner: second.as_ref(),
                     scene_viewer,
-                    hero_hips: &hero_hips,
                     bs04_alive,
                     incense_change: None,
                     model_loading: manager.model_loading,

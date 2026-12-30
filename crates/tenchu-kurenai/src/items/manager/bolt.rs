@@ -75,27 +75,26 @@ impl Item {
                 self.body.position += self.body.velocity;
             } else {
                 self.body.velocity = Vec3::Y * 20.;
-                // BowGunComesDown reads the current player after the ascent.
-                // In co-op this is the hero the shooter is pursuing now.
-                let (position, yaw, target) = if let Some(p) = &ctx.combat.players[1]
-                    && ctx.owner.actor.target == Some(p.id)
-                    && let Some(pose) = ctx.combat.poses.get(&p.id)
-                {
-                    (p.stage_position, pose.object_yaw, Some(p.id))
-                } else {
-                    let (position, yaw) = ctx.primary;
-                    let target = ctx.combat.players[0].as_ref().map(|p| p.id);
-                    (position, yaw, target)
-                };
-                self.body.position = position + straight(yaw, 20.);
+                // BowGunComesDown reads glbPlayer after the ascent. Follow
+                // the archer's current target even without a hit entry.
+                let hero = self
+                    .hit_target
+                    .take()
+                    .or(ctx.owner.actor.target)
+                    .and_then(|id| ctx.hero(id))
+                    .unwrap_or(ctx.primary);
+                let target = Some(hero.id);
+                self.body.position = hero.position + straight(hero.yaw, 20.);
                 self.body.position.y -= 900.;
                 self.child_index = 0;
-                ctx.events.push(HitEvent::Communication {
-                    sender: ctx.owner.actor.id,
-                    target,
-                    kind: 6,
-                    frames: 20,
-                });
+                if let Some(sender) = self.owner {
+                    ctx.events.push(HitEvent::Communication {
+                        sender,
+                        target,
+                        kind: 6,
+                        frames: 20,
+                    });
+                }
                 self.step = 2;
             }
         } else if self.step == 3 {
@@ -105,6 +104,22 @@ impl Item {
 }
 
 impl Manager {
+    pub(crate) fn retire_archer(&mut self, actor: &super::Character) {
+        // Preserve which hero to follow before enemy_reset frees this slot.
+        // The actual position is sampled when the ascent ends.
+        for item in &mut self.items {
+            if item.owner == Some(actor.id)
+                && item.code == 0x276d
+                && item.state == State::Release
+                && item.child_index == 0
+                && item.step <= 1
+                && item.hit_target.is_none()
+            {
+                item.hit_target = actor.target;
+            }
+        }
+    }
+
     pub(super) fn add_bolt(&mut self, index: usize) {
         let parent = &self.items[index];
         let position = parent.body.position;

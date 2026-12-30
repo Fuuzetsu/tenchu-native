@@ -1809,31 +1809,117 @@ fn kurenai_disc_removed_body_pickup() {
     }
 }
 
+fn overhead_archer(selected: usize) -> (World, usize) {
+    use tenchu_kurenai::world::ActorEdit;
+
+    let mut w = load(13, false);
+    let idle = Port::default();
+    for _ in 0..12 {
+        step(&mut w, &idle);
+    }
+    w.mission.game.flags = 0;
+    let arena = w.roster.get(1).unwrap().unit.actor.stage_position;
+    for hero in 0..2 {
+        let x = if hero == selected { 150. } else { 605. };
+        let point = w.floor_below(arena + Vec3::new(x, -180., -160.)).unwrap();
+        w.edit_actor(hero, ActorEdit::Move(point)).unwrap();
+    }
+    let id = w.spawn_actor(1, arena, 180, &mut || 7).unwrap();
+    let c = &mut w.roster.get_mut(id - 0x100).unwrap().unit.actor;
+    c.flags |= 0x80008000;
+    c.target = Some(selected);
+    c.behavior_state = 17;
+    c.change_action(0x38);
+    w.mission.enemy_control |= 1;
+    (w, id)
+}
+
+fn volley_center(w: &World, id: usize, selected: usize) -> Vec3 {
+    use tenchu_kurenai::{math::sin_cos, mission::HitEvent};
+
+    assert!(w.mission.hit_events.iter().any(|e| matches!(
+        e, HitEvent::Communication {sender, target, kind: 6, frames: 20} if *sender == id && *target == Some(selected)
+    )));
+    let hero = [&w.player, &w.partner.as_ref().unwrap().player][selected];
+    let (s, c) = sin_cos(hero.model.rotation.y);
+    hero.actor.stage_position - Vec3::new(20. * s, 900., 20. * c)
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_overhead_after_removal() -> tenchu_assets::Result<()> {
+    use crate::kurenai::checkpoint_tests::world_state;
+    use tenchu_kurenai::{checkpoint::WorldSnapshot, world::ActorEdit};
+
+    for (victim, retire) in [(0, true), (1, true), (0, false), (1, false)] {
+        let (mut w, id) = overhead_archer(if retire { 1 - victim } else { victim });
+        let idle = Port::default();
+        let slot = id - 0x100;
+        if retire {
+            let arena = w.roster.get(1).unwrap().unit.actor.stage_position;
+            for _ in 0..32 {
+                step(&mut w, &idle);
+            }
+            // Change targets during the ascent, then retire the archer.
+            let point = w.floor_below(arena + Vec3::new(60., -180., -86.)).unwrap();
+            w.edit_actor(victim, ActorEdit::Move(point))?;
+            for _ in 32..49 {
+                step(&mut w, &idle);
+            }
+            assert_eq!(w.roster.get(slot).unwrap().unit.actor.target, Some(victim));
+            w.edit_actor(id, ActorEdit::Remove)?;
+            for _ in 49..56 {
+                step(&mut w, &idle);
+            }
+            assert!(w.roster.get(slot).is_none());
+            w.restore(world_state(&w)?.decode::<WorldSnapshot>()?)?;
+            let moved = w.floor_below(point + Vec3::new(0., -240., 120.)).unwrap();
+            w.edit_actor(victim, ActorEdit::Move(moved))?;
+        } else {
+            // Death unlinks the target before the projectile turns back.
+            let dead = if victim == 0 {
+                &mut w.player.actor
+            } else {
+                &mut w.partner.as_mut().unwrap().player.actor
+            };
+            dead.life = 0.;
+            dead.change_action(0x20);
+            for _ in 0..56 {
+                step(&mut w, &idle);
+            }
+        }
+        for _ in 56..85 {
+            step(&mut w, &idle);
+        }
+        assert_eq!(w.mission.combat.players[victim].is_some(), retire);
+        let center = volley_center(&w, id, victim);
+        let bolt = w
+            .mission
+            .items
+            .items
+            .iter()
+            .find(|i| i.owner == Some(id) && i.code == 0x276d)
+            .unwrap();
+        assert_eq!(bolt.body.position, center);
+        for _ in 85..=140 {
+            step(&mut w, &idle);
+        }
+        let heroes = [&w.player.actor, &w.partner.as_ref().unwrap().player.actor];
+        assert_eq!(heroes[1 - victim].life, 100.);
+        if retire {
+            assert!(heroes[victim].life < 100.);
+            assert_eq!(heroes[victim].damage.owner, Some(id));
+        }
+    }
+    Ok(())
+}
+
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_overhead_bolts() {
-    use tenchu_kurenai::{math::sin_cos, mission::HitEvent, world::ActorEdit};
-
     for selected in [0, 1] {
-        let mut w = load(13, false);
+        let (mut w, id) = overhead_archer(selected);
         let idle = Port::default();
-        for _ in 0..12 {
-            step(&mut w, &idle);
-        }
-        w.mission.game.flags = 0;
-        let arena = w.roster.get(1).unwrap().unit.actor.stage_position;
-        for hero in 0..2 {
-            let x = if hero == selected { 150. } else { 605. };
-            let point = w.floor_below(arena + Vec3::new(x, -180., -160.)).unwrap();
-            w.edit_actor(hero, ActorEdit::Move(point)).unwrap();
-        }
-        let id = w.spawn_actor(1, arena, 180, &mut || 7).unwrap();
-        let c = &mut w.roster.get_mut(id - 0x100).unwrap().unit.actor;
-        c.flags |= 0x80008000;
-        c.target = Some(selected);
-        c.behavior_state = 17;
-        c.change_action(0x38);
-        w.mission.enemy_control |= 1;
         for _ in 0..85 {
             step(&mut w, &idle);
         }
@@ -1841,12 +1927,7 @@ fn kurenai_disc_coop_overhead_bolts() {
             w.roster.get(id - 0x100).unwrap().unit.actor.target,
             Some(selected)
         );
-        assert!(w.mission.hit_events.iter().any(|e| matches!(
-            e, HitEvent::Communication {sender, target, kind: 6, frames: 20} if *sender == id && *target == Some(selected)
-        )));
-        let hero = [&w.player, &w.partner.as_ref().unwrap().player][selected];
-        let (s, c) = sin_cos(hero.model.rotation.y);
-        let center = hero.actor.stage_position - Vec3::new(20. * s, 900., 20. * c);
+        let center = volley_center(&w, id, selected);
         let bolts = |world: &World| {
             world
                 .mission

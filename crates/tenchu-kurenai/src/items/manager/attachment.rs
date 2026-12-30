@@ -89,7 +89,7 @@ impl Item {
     }
 
     pub(super) fn update_attachment(&mut self, ctx: &Update) {
-        if self.hit_target == Some(crate::coop::PARTNER) && ctx.partner_position.is_none() {
+        if self.hit_target == Some(crate::coop::PARTNER) && ctx.visible_partner().is_none() {
             // Keep the link while the host is out of the cast. The fan
             // inherits this flag and keeps spinning until the host returns.
             self.body.flags |= 0x8000;

@@ -82,17 +82,19 @@ impl Enemy {
     ) -> bool {
         self.state.buttons = 0;
         let c = &self.unit.actor;
+        // Only the straight shots need the sender's transform. The
+        // overhead warning can arrive after the archer has retired.
         let sender = m.master.communication_sender;
-        if sender == Some(c.id) {
+        if sender.is_none() || sender == Some(c.id) {
             return false;
         }
-        let Some(sender) = roster.actor(sender, player) else {
-            return false;
-        };
-        let sender = &sender.actor;
         let scene = c.guard.mode == 1 && m.game.cutscene_status & 4 != 0;
         match m.master.communication {
             1 | 2 | 4 | 5 if c.definition == 6 => {
+                let Some(sender) = roster.actor(sender, player) else {
+                    return false;
+                };
+                let sender = &sender.actor;
                 let Some(turn) = c.bowgun_turn(sender.stage_position, sender.rotation.y) else {
                     return false;
                 };

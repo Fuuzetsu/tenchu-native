@@ -137,12 +137,8 @@ impl Mission {
     // A warning lasts twenty fields. The archer and his ally may
     // pursue different heroes, or change targets while it is active.
     pub(crate) fn bowgun_warning_position(&self) -> Option<Vec3> {
-        let id = self.master.communication_target?;
         self.combat
-            .players
-            .iter()
-            .flatten()
-            .find(|p| p.id == id)
+            .damage_owner(self.master.communication_target)
             .map(|p| p.stage_position)
     }
 

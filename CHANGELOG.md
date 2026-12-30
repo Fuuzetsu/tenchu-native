@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op, a volley fired overhead follows the intended hero even
+  when the archer leaves the fight before the bolts come down.
+
 - Removing F1 skill grants in Kurenai Training restores the course
   restrictions for each player. Saved skills remain available outside Training.
 

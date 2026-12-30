@@ -32,6 +32,7 @@ fn kurenai_secondary_motion_options() {
     );
     for item in [
         Item::HairMotion,
+        Item::BodyMotion,
         Item::ClothMotion,
         Item::EquipmentMotion,
         Item::MotionStrength,
@@ -41,11 +42,10 @@ fn kurenai_secondary_motion_options() {
         assert!(rows.iter().any(|r| r.item == item));
         assert_ne!(runtime.help(item, "fallback"), "fallback");
     }
-    assert!(rows.iter().all(|r| r.item != Item::BodyMotion));
     for preset in [MODERN_HIGH, MODERN_ULTRA] {
         settings.graphics.set_preset(preset);
         let m = &settings.rendering().graphics.motion;
-        assert!(m.hair && m.cloth && m.equipment);
+        assert!(m.hair && m.cloth && m.equipment && m.body);
         assert!(m.wind > 0 && m.strength > 0);
         settings.retro = true;
         assert!(!settings.rendering().graphics.motion.actors());
@@ -303,5 +303,132 @@ fn kurenai_disc_secondary_cameras() -> Result<()> {
     let ties = draw(&mut g, &w, "ties")?;
     let [a, b] = diff(&hood, &ties);
     assert!(a > 20 && b == 0, "{a} {b}");
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_pack_motion() -> Result<()> {
+    use super::super::{
+        artwork::Library,
+        campaign::{Campaign, Disc},
+        pack_motion::Springs,
+    };
+    use crate::{kurenai::save::Storage, settings::Settings};
+    use tenchu_kurenai::input::{Pad, Port};
+
+    let example = include_str!("../../../../../docs/kurenai-artwork.md")
+        .split_once("## Secondary motion")
+        .unwrap()
+        .1
+        .split_once("```json")
+        .unwrap()
+        .1
+        .split_once("```")
+        .unwrap()
+        .0;
+    let root = std::env::temp_dir().join(format!("kurenai-motion-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    let file = root.join("pack.json");
+    std::fs::write(&file, example).unwrap();
+    let mut artwork = Library::default();
+    let mut settings = Settings::default();
+    settings.graphics.motion.body = true;
+    artwork.load(Some(&root))?;
+    let pack = artwork.active(&settings).unwrap();
+    assert!(pack.textures.is_empty());
+    for invalid in [
+        "kurenai/81/20",
+        "kurenai/5/29",
+        "kurenai/8",
+        "kurenai/-1/20",
+    ] {
+        std::fs::write(&file, example.replace("kurenai/0/20", invalid)).unwrap();
+        assert!(artwork.load(Some(&root)).is_err());
+        assert!(std::sync::Arc::ptr_eq(
+            &artwork.active(&settings).unwrap(),
+            &pack
+        ));
+    }
+    std::fs::remove_dir_all(root).unwrap();
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let disc = Disc::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut c = Campaign::open(disc, Storage::volatile(), Some((0, 0)), true)?;
+    let w = c.world_mut().unwrap();
+    w.story = None;
+    w.mission.game.cutscene_status = 0;
+    w.mission.game.cutscene_mode = 0;
+    w.mission.game.hidden = false;
+    let mut springs = Springs::default();
+    let mut port = Port::default();
+    for t in 0..36 {
+        port.update(Pad {
+            left: if t < 30 { [127, 0] } else { [0, 127] },
+            ..Pad::default()
+        });
+        c.world_mut()
+            .unwrap()
+            .tick_coop([&port; 2], [Control::default(); 2], &mut || 7)?;
+        springs.advance(&c, &settings, Some(&pack));
+    }
+    c.world_mut().unwrap().mission.game.fade.alpha = 0.;
+    let world = c.world().unwrap();
+    let before = checkpoint(world)?.bytes()?;
+    let mut g = super::screen_tests::graphics()?;
+    g.artwork = Some(pack.clone());
+    g.options.motion = settings.graphics.motion.clone();
+    g.options.widescreen = true;
+    g.options.hud = false;
+    let rin = world.partner.as_ref().unwrap();
+    assert_eq!(rin.archive(), 0);
+    let target = rin.player.model.bone_position(20);
+    g.options.cinematic = [-58., 58.].map(|x| {
+        Some((
+            View {
+                eye: target + Vec3::new(x, -8., 70.),
+                target,
+                ..Default::default()
+            },
+            460.,
+        ))
+    });
+    let texture = g.gpu.capture_target([1280, 360]);
+    let draw = |g: &mut Graphics, name: &str| -> Result<Vec<u8>> {
+        c.draw(g, &texture)?;
+        if !name.is_empty()
+            && let Some(dir) = std::env::var_os("TENCHU_MODEL_REVIEW")
+        {
+            capture::read_image(
+                &g.gpu.device,
+                &g.gpu.queue,
+                &texture,
+                &Path::new(&dir).join(format!("kurenai-pack-{name}.png")),
+            )?;
+        }
+        capture::read_pixels(&g.gpu.device, &g.gpu.queue, &texture)
+    };
+    for heroes in [false, true] {
+        g.options.detail.heroes = heroes;
+        g.poses.springs = Default::default();
+        let fixed = draw(&mut g, if heroes { "" } else { "fixed" })?;
+        g.poses.springs = springs.sample(&c, &settings, Some(&pack), 1.);
+        let moved = draw(&mut g, if heroes { "" } else { "moved" })?;
+        let mut changed = [0; 2];
+        for (i, (a, b)) in fixed.chunks_exact(4).zip(moved.chunks_exact(4)).enumerate() {
+            changed[i % 1280 / 640] += usize::from(a != b);
+        }
+        assert!(
+            changed.iter().all(|n| *n > 20),
+            "heroes {heroes}, changed {changed:?}"
+        );
+        springs.advance(&c, &settings, Some(&pack));
+        g.poses.springs = springs.sample(&c, &settings, Some(&pack), 1.);
+        assert!(draw(&mut g, "")? == moved);
+        settings.retro = true;
+        g.poses.springs = springs.sample(&c, &settings, Some(&pack), 1.);
+        assert!(draw(&mut g, "")? == fixed);
+        settings.retro = false;
+    }
+    assert!(before == checkpoint(world)?.bytes()?);
     Ok(())
 }

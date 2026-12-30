@@ -124,6 +124,7 @@ impl Session {
             self.campaign = offline.campaign;
             self.cinematic = offline.cinematic;
             self.motion = Default::default();
+            self.springs = Default::default();
             self.pads = offline.pads;
             self.debug = offline.debug;
             self.paused = offline.paused;
@@ -164,6 +165,7 @@ impl Session {
                 keyboard_first: self.controls.keyboard_first(),
             }));
             self.motion = Default::default();
+            self.springs = Default::default();
             self.network.stream = Stream::new(slot);
             self.controls.reserve_keyboard(false);
             self.reset_input();
@@ -222,6 +224,11 @@ impl Session {
             let pcm = self.campaign.tick(&mut self.pads.ports, &mut timer)?;
             self.cinematic.advance(&self.campaign, &self.settings);
             self.campaign.advance_tracks(&self.settings.graphics);
+            self.springs.advance(
+                &self.campaign,
+                &self.settings,
+                self.artwork.active(&self.settings).as_ref(),
+            );
             let done = self.campaign.world().is_none();
             let digest = (check && !done)
                 .then(|| checksum(&self.campaign, &self.pads))

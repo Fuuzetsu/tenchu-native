@@ -276,6 +276,8 @@ delay. Pause or step to see the current tick. F8 and Original turn it off.
 Use **F1 → Secondary motion** to adjust how hair, sashes, ties and
 accessories move during play and in-engine scenes. **Modern High**
 and **Modern Ultra** set strength to 80% and breeze to 20%.
+**Body motion** controls additional regions in a [local artwork
+pack](kurenai-artwork.md#secondary-motion) during gameplay.
 Set strength to zero or press **F8** to see the original motion.
 
 **Cinematic stealth-kill camera** in **F1 → Graphics** pans between

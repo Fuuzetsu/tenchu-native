@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai artwork packs can add movement to character meshes through
+  **F1 → Secondary motion**. The [artwork guide](docs/kurenai-artwork.md#secondary-motion)
+  includes an example for Rin’s starting outfit.
+
 - Kurenai now restarts Survival and Boss Practice on the correct
   frame after choosing Retry on the defeat screen.
 

@@ -87,6 +87,7 @@ struct Drawing<'a, S> {
     margin: f32,
     grapple: Option<Key>,
     motion: &'a crate::settings::Motion,
+    springs: &'a super::super::pack_motion::Frame,
     blood: &'a crate::settings::Blood,
     blades: Option<&'a Blades>,
     wounds: Option<&'a Marks>,
@@ -252,9 +253,13 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
             model,
             motion,
             |body, emit| {
-                self.actors
-                    .bodies
-                    .draw(id, body, (paint, &self.model_view, &light), emit)
+                self.actors.bodies.draw(
+                    id,
+                    body,
+                    (owner, self.springs),
+                    (paint, &self.model_view, &light),
+                    emit,
+                )
             },
             |mat, tri| {
                 self.mesh.model_triangle(
@@ -400,6 +405,21 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
         }
         Ok(())
     }
+}
+
+pub(in crate::window::kurenai) fn visit_bodies(
+    world: &World,
+    mut submit: impl FnMut(usize, u16, &Model),
+) {
+    let poses = Default::default();
+    world.visit_skins(|actor, _, model| {
+        if !model.skipped_request && model.render_flags & 0x3000 == 0 {
+            let character = Character::request(world, &poses, actor);
+            if let Some(owner) = character.owner {
+                submit(owner, character.id, model);
+            }
+        }
+    });
 }
 
 fn secondary(world: &World, s: &crate::settings::Motion, model: &Model) -> skin::SecondaryMotion {
@@ -590,6 +610,7 @@ impl Actors {
                 .filter(|_| options.grapple)
                 .map(|(slot, index)| Key::Item(slot, index)),
             motion: &options.motion,
+            springs: &poses.springs,
             blood: &options.blood,
             blades: spray
                 .filter(|_| options.blood.weapons && options.blood.amount > 0)

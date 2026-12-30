@@ -86,3 +86,57 @@ HUD and dialogue, menu backgrounds, portrait overlays and movies
 keep their disc images. A shared sprite page can change a particle
 while the HUD continues using the original page. The pack affects both
 local cameras and stays on your own machine in network play.
+
+## Secondary motion
+
+A pack can also add movement to part of a costume. To try it, save
+this example as `pack.json` in a new pack folder. Turn on **F1 →
+Visual assets → Replacement artwork** and **F1 → Secondary motion →
+Body motion**. Run or turn quickly in Rin’s starting outfit and watch
+the cloth at her waist. No replacement PNGs are needed.
+
+```json
+{
+  "version": 1,
+  "textures": {},
+  "motion": {
+    "kurenai/0/20": [
+      {
+        "kind": "body",
+        "axis": [0, 1, 0],
+        "start": -1100,
+        "end": -800,
+        "anchor": [0, -970, 0],
+        "limit": 8,
+        "region": {
+          "center": [0, -970, 0],
+          "radii": [210, 175, 185]
+        }
+      }
+    ]
+  }
+}
+```
+
+The key is `kurenai/<CHARA.BIN archive>/<bone>`. Use the number after
+`CHARA.BIN/` in the catalog for the current outfit. Rin starts with
+archive 0 and Ayame with 5. The bone number is the index used by the
+mesh, from 0 to 28. Each vertex follows the weights of its bones.
+To restrict movement to a texture slot across all palettes, add
+`"materials": ["slot-0"]` to the rule. Up to four rules can share a key.
+
+Use millimetres in the unposed mesh. Negative Y points up. The animated
+position of `anchor` drives the spring. For `hair`, `cloth` and
+`equipment`, leave out `region`. Weight increases from `start` to `end`
+along the unit `axis`. With `"absolute": true` it increases on both sides
+of the origin. The interval must span at least four times `limit`.
+
+For `body`, the ellipsoid gives full weight at its centre, fading to
+zero at its edges. Supply a valid axis and interval as above. Keep
+`limit` at or below 10 mm and one quarter of the smallest radius.
+**Motion strength** scales the displacement. **Breeze** has no effect
+on body rules.
+
+These rules affect the main character meshes in gameplay, including
+both co-op players and guards. Separate cloth strips and attachments
+keep their built-in controls. Rules stay local in a network game.

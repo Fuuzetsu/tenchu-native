@@ -1,7 +1,7 @@
 use super::*;
 use crate::capture;
 
-fn graphics() -> Result<Graphics> {
+pub(super) fn graphics() -> Result<Graphics> {
     pollster::block_on(async {
         let adapter = wgpu::Instance::default()
             .request_adapter(&Default::default())

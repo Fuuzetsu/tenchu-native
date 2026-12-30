@@ -96,11 +96,22 @@ impl Material {
 
 type Matrices = [Mat4; BONES + 2];
 
+fn joint(model: &Model, rig: &Rig, i: usize) -> Mat4 {
+    let j = if i >= BONES { i - 17 } else { i };
+    product(model.bone(i), Mat4::from_cols_array(&rig.bind[j]))
+}
+
+/// Follow a point in bind space without depending on either camera's LOD.
+pub fn bind_matrix(skin: &Skin, model: &Model, index: usize) -> Option<Mat4> {
+    let Geometry::Character(character) = &skin.geometry else {
+        return None;
+    };
+    let base = character.level(0)?;
+    (index < BONES + 2).then(|| joint(model, &base.rig, index))
+}
+
 fn matrices(model: &Model, rig: &Rig) -> Matrices {
-    std::array::from_fn(|i| {
-        let j = if i >= BONES { i - 17 } else { i };
-        product(model.bone(i), Mat4::from_cols_array(&rig.bind[j]))
-    })
+    std::array::from_fn(|i| joint(model, rig, i))
 }
 
 fn deform(p: &Point, bones: &[Mat4], projection: Option<&[Mat4]>) -> Vertex {
@@ -127,12 +138,18 @@ fn deform(p: &Point, bones: &[Mat4], projection: Option<&[Mat4]>) -> Vertex {
     }
 }
 
+enum Points<'a> {
+    Original,
+    Blend(&'a Mesh, f32),
+    Adjust(&'a dyn Fn(usize, Point) -> Point),
+}
+
 fn emit_mesh(
     mesh: &Mesh,
     bones: &[Mat4],
     palette: usize,
     flags: u32,
-    blend: Option<(&Mesh, f32)>,
+    points: Points<'_>,
     view: Option<(&ModelView, &[Mat4])>,
     emit: &mut impl FnMut(Material, [Vertex; 3], Option<(&Batch, [usize; 3])>),
 ) {
@@ -141,7 +158,7 @@ fn emit_mesh(
         let material = Material::batch(batch, palette, flags, bones.len() == 1);
         // Scissored batches retain the undivided position for Z cuts.
         let projection = view.filter(|_| !material.scissor).map(|(_, m)| m);
-        if let Some((target, amount)) = blend {
+        if let Points::Blend(target, amount) = points {
             let mix = |a: [f32; 3], b: [f32; 3]| {
                 (Vec3::from(a) * (1. - amount) + Vec3::from(b) * amount).to_array()
             };
@@ -158,6 +175,10 @@ fn emit_mesh(
                     bones,
                     projection,
                 );
+            }
+        } else if let Points::Adjust(adjust) = points {
+            for (dst, p) in vertices.iter_mut().zip(&batch.points) {
+                *dst = deform(&adjust(batch.texture, *p), bones, projection);
             }
         } else {
             for (dst, p) in vertices.iter_mut().zip(&batch.points) {
@@ -344,13 +365,31 @@ pub struct Body<'a> {
 impl Body<'_> {
     /// Submit this body's native triangles with their matching bind positions.
     /// Legacy scissor fans can introduce corners outside the source mesh.
-    pub fn draw(&self, mut emit: impl FnMut(Material, [Vertex; 3], Option<[Vec3; 3]>)) {
+    pub fn draw(&self, emit: impl FnMut(Material, [Vertex; 3], Option<[Vec3; 3]>)) {
+        self.submit(Points::Original, emit);
+    }
+
+    /// Apply cosmetic offsets before skinning and projection. Paint keeps the
+    /// original bind positions so it follows the deformed surface.
+    pub fn draw_adjusted(
+        &self,
+        adjust: impl Fn(usize, Point) -> Point,
+        emit: impl FnMut(Material, [Vertex; 3], Option<[Vec3; 3]>),
+    ) {
+        self.submit(Points::Adjust(&adjust), emit);
+    }
+
+    fn submit(
+        &self,
+        points: Points<'_>,
+        mut emit: impl FnMut(Material, [Vertex; 3], Option<[Vec3; 3]>),
+    ) {
         emit_mesh(
             self.mesh,
             self.bones,
             self.palette,
             self.flags,
-            None,
+            points,
             self.view,
             &mut |m, t, source| {
                 let bind = source.map(|(batch, indices)| {
@@ -451,7 +490,9 @@ fn draw_character<F: FnMut(Material, [Vertex; 3])>(
             &bones,
             palette,
             model.render_flags,
-            blend,
+            blend.map_or(Points::Original, |(target, amount)| {
+                Points::Blend(target, amount)
+            }),
             projection,
             &mut |m, t, _| emit(m, t),
         )
@@ -509,7 +550,7 @@ fn draw_character<F: FnMut(Material, [Vertex; 3])>(
                     &local,
                     palette,
                     model.render_flags,
-                    None,
+                    Points::Original,
                     view.zip(clip.as_ref().map(Matrices::as_slice)),
                     &mut |m, t, _| emit(m, t),
                 );
@@ -547,7 +588,7 @@ fn draw_object(
             &[matrix],
             0,
             u32::from(*flags),
-            None,
+            Points::Original,
             view,
             &mut |m, t, _| emit(m, t),
         );

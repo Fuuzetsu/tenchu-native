@@ -111,6 +111,7 @@ impl Session {
         self.death = Default::default();
         self.cinematic = Default::default();
         self.motion = Default::default();
+        self.springs = Default::default();
         self.debug.clear_trail();
         self.sync_practice(true);
         if let Some((graphics, retro, sharp_text, widescreen, hud_size)) = visuals {
@@ -166,6 +167,7 @@ impl Session {
     }
 
     pub(super) fn clear_history(&mut self) {
+        self.springs = Default::default();
         self.debug.clear_trail();
         self.rewind = Default::default();
         self.rewind.sync(&mut self.debug);

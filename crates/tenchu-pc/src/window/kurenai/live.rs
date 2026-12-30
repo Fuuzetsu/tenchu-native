@@ -72,6 +72,7 @@ struct Session {
     death: death::Wait,
     cinematic: cinematic::Cameras,
     motion: super::interpolation::History,
+    springs: super::pack_motion::Springs,
     benchmarks: benchmark::Benchmarks,
     performance: Performance,
     artwork: super::artwork::Library,
@@ -185,6 +186,7 @@ impl Session {
             death: Default::default(),
             cinematic: Default::default(),
             motion: Default::default(),
+            springs: Default::default(),
             capture: false,
             panel: Default::default(),
             presets,
@@ -450,6 +452,11 @@ impl Session {
             self.death_tick();
             self.cinematic.advance(&self.campaign, &self.settings);
             self.campaign.advance_tracks(&self.settings.graphics);
+            self.springs.advance(
+                &self.campaign,
+                &self.settings,
+                self.artwork.active(&self.settings).as_ref(),
+            );
             let rewind = Instant::now();
             self.record_state();
             time.rewind += ms(rewind);
@@ -633,12 +640,18 @@ impl View {
             .gpu
             .measure_frame(session.settings.show_performance);
         self.graphics.options = session.options();
-        session.motion.poses(
+        let alpha = session.motion.poses(
             &session.campaign,
             &session.settings,
             &mut self.graphics.poses,
         );
         self.graphics.artwork = session.artwork.active(&session.settings);
+        self.graphics.poses.springs = session.springs.sample(
+            &session.campaign,
+            &session.settings,
+            self.graphics.artwork.as_ref(),
+            alpha,
+        );
         session.campaign.draw(&mut self.graphics, &frame.texture)?;
         let profile = self.graphics.gpu.profile.as_ref().unwrap();
         let sample = profile.timer.as_ref().and_then(|timer| timer.latest);

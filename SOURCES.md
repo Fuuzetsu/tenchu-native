@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai local mesh motion rules (2026-12-30)
+
+The optional pack path uses the existing Tenchu Native version-one
+manifest, motion::Rule regions and clocked springs from
+crates/tenchu-pc/src/visuals. As in window/darkness/motion.rs, world
+displacement is mapped back through the joint before applying weights
+and normal gradients. Kurenai uses its own skin palette and centimetre
+coordinates. The bind matrices, mesh indices and Q12 skin weights
+follow SLPS-25384 and tenchu-kurenai-decomp 8ba3a03 skin_draw.c.
+Tested the documented archive 0, bone 20 example on the user disc.
+The extra displacements are local presentation features.
+
 ## Kurenai Survival and Boss Practice retries (2026-12-30)
 
 Checked SLPS-25384 and read-only tenchu-kurenai-decomp 8ba3a03

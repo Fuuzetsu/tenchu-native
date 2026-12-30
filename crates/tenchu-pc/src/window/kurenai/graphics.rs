@@ -5,6 +5,7 @@ mod aspect;
 pub(super) use aspect::Aspect;
 #[path = "actors.rs"]
 mod actors;
+pub(super) use actors::visit_bodies;
 #[cfg(test)]
 #[path = "blade_tests.rs"]
 mod blade_tests;

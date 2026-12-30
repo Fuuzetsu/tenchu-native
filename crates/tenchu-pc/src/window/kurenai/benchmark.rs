@@ -15,6 +15,7 @@ const CLIPS: [(u8, u8); 4] = [(0, 0), (3, 0), (11, 0), (13, 2)];
 struct Scene {
     game: Campaign,
     motion: super::super::interpolation::History,
+    springs: super::super::pack_motion::Springs,
     pads: Pads,
     start: Camera,
     pivot: f32,
@@ -35,6 +36,7 @@ impl Scene {
         Ok(Box::new(Self {
             game,
             motion: Default::default(),
+            springs: Default::default(),
             pads,
             start,
             pivot,
@@ -189,6 +191,11 @@ impl Benchmarks {
         scene.motion.capture(&scene.game, &run.settings);
         tick(&mut scene.game, &mut scene.pads)?;
         scene.motion.advance(0.5);
+        scene.springs.advance(
+            &scene.game,
+            &run.settings,
+            self.graphics.as_ref().unwrap().artwork.as_ref(),
+        );
         if !scene
             .game
             .world()
@@ -207,9 +214,13 @@ impl Benchmarks {
         let graphics = self.graphics.as_mut().unwrap();
         let camera = scene.camera(run.frame as f32 / run.frames() as f32);
         graphics.options = Session::render_options(&run.settings, Some(camera));
-        scene
+        let alpha = scene
             .motion
             .poses(&scene.game, &run.settings, &mut graphics.poses);
+        graphics.poses.springs =
+            scene
+                .springs
+                .sample(&scene.game, &run.settings, graphics.artwork.as_ref(), alpha);
         scene.game.draw(graphics, target)?;
         timing.draw.submit = graphics.gpu.profile.as_ref().unwrap().submit_ms;
         timing.prepare = ms(start) - timing.draw.submit;

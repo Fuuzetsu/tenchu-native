@@ -26,6 +26,7 @@ pub(super) struct History {
 
 #[derive(Default)]
 pub(super) struct Poses {
+    pub(super) springs: super::pack_motion::Frame,
     models: HashMap<SkinActor, Box<Model>>,
     items: HashMap<Item, Mat4>,
 }
@@ -148,11 +149,11 @@ impl History {
         }
     }
 
-    pub(super) fn poses(&self, c: &Campaign, settings: &Settings, out: &mut Poses) {
+    pub(super) fn poses(&self, c: &Campaign, settings: &Settings, out: &mut Poses) -> f32 {
         out.models.clear();
         out.items.clear();
         let Some(w) = self.sample(c, settings) else {
-            return;
+            return 1.;
         };
         w.visit_skins(|actor, resource, current| {
             if let Some((id, previous)) = self.models.get(&actor)
@@ -175,6 +176,7 @@ impl History {
                 }
             });
         }
+        self.alpha
     }
 }
 

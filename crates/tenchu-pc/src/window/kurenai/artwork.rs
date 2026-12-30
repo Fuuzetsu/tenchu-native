@@ -22,6 +22,7 @@ use tenchu_assets::{
 };
 
 pub(super) struct Images {
+    pub rules: super::pack_motion::Rules,
     pub textures: BTreeMap<String, Arc<Image>>,
 }
 
@@ -37,7 +38,10 @@ impl Images {
                 (id, painted.clone())
             })
             .collect();
-        Arc::new(Self { textures })
+        Arc::new(Self {
+            textures,
+            rules: Default::default(),
+        })
     }
 }
 
@@ -70,9 +74,10 @@ impl Library {
             *self = Self::default();
             return Ok("No local Kurenai artwork pack found. Using the disc.".into());
         };
-        let textures = pack::Pack::load(path)
-            .map_err(|e| format!("{} — {e}", path.display()))?
-            .textures;
+        let pack = pack::Pack::load(path).map_err(|e| format!("{} — {e}", path.display()))?;
+        let textures = pack.textures;
+        let rules = super::pack_motion::Rules::parse(pack.motion)?;
+        let motion = rules.count();
         if let Some(id) = textures.keys().find(|id| {
             id.len() != 32
                 || !id
@@ -83,11 +88,11 @@ impl Library {
         }
         let count = textures.len();
         let status = format!(
-            "Loaded {count} local Kurenai replacements from {}",
+            "Loaded {count} Kurenai textures and {motion} motion rules from {}",
             path.display()
         );
         self.root = Some(path.to_owned());
-        self.images = (count != 0).then(|| Arc::new(Images { textures }));
+        self.images = (count != 0 || motion != 0).then(|| Arc::new(Images { textures, rules }));
         Ok(status)
     }
 

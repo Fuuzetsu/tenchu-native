@@ -433,6 +433,9 @@ impl Runtime {
                 Item::VegetationVariation => {
                     "Vary the shape and angle of tagged foliage clusters. Each placement keeps the same shape in both views. Trunks and roots stay fixed."
                 }
+                Item::BodyMotion => {
+                    "Add movement to regions defined by a local Kurenai artwork pack. Enable Replacement artwork and load a pack with body rules. Breeze leaves these regions alone."
+                }
                 Item::HairMotion => {
                     "Add follow-through to the original hair joints on Rin, Ayame and other supported actors. Faces, body animation and hitboxes stay unchanged."
                 }
@@ -1357,8 +1360,8 @@ impl Runtime {
                 FoliageDetail | VegetationVariation | FallingLeaves | LeafDensity => None,
                 GrappleDetail | ContactSparks | SparkDensity | Gunfire | ContactSplashes
                 | ContactScatter => None,
-                HairMotion | ClothMotion | EquipmentMotion | MotionStrength | MotionResponse
-                | MotionWind => None,
+                HairMotion | ClothMotion | EquipmentMotion | BodyMotion | MotionStrength
+                | MotionResponse | MotionWind => None,
                 Water | WaterReflective | WaterRipples | WaterReflections | WaterFlow
                 | WaterFoam | WaterSpray | WaterDetail => None,
                 BloodPreset | BloodHit | BloodGround | BloodDeath | BloodAmount | BloodDrips

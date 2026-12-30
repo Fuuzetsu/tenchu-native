@@ -2,12 +2,12 @@
 use super::*;
 use tenchu_kurenai::input::{SQUARE, START, UP};
 
-fn session(label: &str) -> Result<Session> {
+fn session(label: &str, episode: u8) -> Result<Session> {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let disc = Disc::open(crate::source::open_disc(path.as_ref())?)?;
     let root = std::env::temp_dir().join(format!("tenchu-krn-{label}-{}", std::process::id()));
     Ok(Session::with_campaign(
-        Campaign::open(disc, Storage::volatile(), Some((0, 0)), true)?,
+        Campaign::open(disc, Storage::volatile(), Some((episode, 0)), true)?,
         Settings::default(),
         Store {
             path: root.join("settings.json"),
@@ -21,7 +21,7 @@ fn session(label: &str) -> Result<Session> {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_fresh_start_after_host_menu() -> Result<()> {
-    let mut s = session("resume")?;
+    let mut s = session("resume", 0)?;
     for _ in 0..90 {
         s.campaign.tick(&mut s.pads.ports, &mut || 7)?;
     }
@@ -88,7 +88,7 @@ fn kurenai_disc_fresh_start_after_host_menu() -> Result<()> {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_offline_playback_rate() -> Result<()> {
-    let mut s = session("speed")?;
+    let mut s = session("speed", 0)?;
     s.sync_practice(false);
     for _ in 0..90 {
         s.campaign.tick(&mut s.pads.ports, &mut || 7)?;
@@ -105,23 +105,97 @@ fn kurenai_disc_offline_playback_rate() -> Result<()> {
     assert_eq!(s.speed(), 100);
     s.campaign.intro();
     assert_eq!(s.speed(), 200);
+    s.debug.speed = 25;
+    assert_eq!(s.speed(), 100);
     s.last -= Duration::from_secs(1);
     s.advance()?;
-    assert_eq!(s.clock.ticks(), 30);
+    assert_eq!(s.clock.ticks(), 15);
 
+    s.debug.speed = 50;
     s.key(KeyCode::Backspace, true);
     assert_eq!(s.speed(), 0);
     s.key(KeyCode::F4, true);
     s.advance()?;
-    assert_eq!(s.clock.ticks(), 31);
+    assert_eq!(s.clock.ticks(), 16);
     s.advance()?;
-    assert_eq!(s.clock.ticks(), 31);
+    assert_eq!(s.clock.ticks(), 16);
     s.key(KeyCode::Backspace, false);
     assert_eq!(s.speed(), 200);
     s.settings.cutscene_speed = 0;
     s.key(KeyCode::F3, true);
     s.advance()?;
-    assert!(s.clock.ticks() > 31);
+    assert!(s.clock.ticks() > 16);
     assert_eq!(s.clock.interpolation_at_rate(60), 0.);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_offline_speed_stops_at_the_pause_menu() -> Result<()> {
+    let mut s = session("pause-rate", 0)?;
+    s.sync_practice(false);
+    for _ in 0..90 {
+        s.campaign.tick(&mut s.pads.ports, &mut || 7)?;
+    }
+    s.debug.speed = 0;
+    s.key(KeyCode::KeyP, true);
+    s.advance()?;
+    assert!(s.campaign.world().unwrap().mission.game.paused);
+    assert_eq!(s.clock.ticks(), 1);
+    assert_eq!(s.speed(), 100);
+    s.key(KeyCode::KeyP, false);
+    s.last -= Duration::from_secs(1);
+    s.advance()?;
+    assert_eq!(s.clock.ticks(), 16);
+    s.key(KeyCode::KeyP, true);
+    s.last -= Duration::from_secs(1);
+    s.advance()?;
+    assert_eq!(s.speed(), 0);
+    assert_eq!(s.clock.ticks(), 17);
+    assert_eq!(s.clock.interpolation_at_rate(60), 0.);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_offline_speed_keeps_game_prompts_at_normal_rate() -> Result<()> {
+    use tenchu_kurenai::{game::Screen, results::RoundStatus};
+    let mut story = session("continue-rate", 0)?;
+    story.debug.speed = 25;
+    for prompt in [Screen::Continue, Screen::GameOver] {
+        story.campaign.world_mut().unwrap().mission.game.screen = prompt;
+        assert_eq!(story.speed(), 100);
+    }
+    let mut training = session("training-rate", 32)?;
+    training.debug.speed = 400;
+    for _ in 0..90 {
+        training
+            .campaign
+            .tick(&mut training.pads.ports, &mut || 7)?;
+    }
+    assert_eq!(training.speed(), 100);
+    let mut survival = session("survival-rate", 34)?;
+    survival.debug.speed = 0;
+    for _ in 0..180 {
+        survival
+            .campaign
+            .tick(&mut survival.pads.ports, &mut || 7)?;
+    }
+    assert_eq!(survival.speed(), 0);
+    for status in [
+        RoundStatus::Clear,
+        RoundStatus::Defeated,
+        RoundStatus::Timeout,
+    ] {
+        survival
+            .campaign
+            .world_mut()
+            .unwrap()
+            .round
+            .as_mut()
+            .unwrap()
+            .status = status;
+        assert_eq!(survival.speed(), 100);
+    }
     Ok(())
 }

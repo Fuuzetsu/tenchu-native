@@ -234,18 +234,33 @@ impl Session {
     }
 
     fn speed(&self) -> u16 {
-        if self.campaign.playing_movie()
-            || self.campaign.world().is_some_and(|w| w.mission.in_cutscene)
-        {
-            if self.controls.held(KeyCode::Backspace) {
-                0
-            } else {
-                self.settings.cutscene_speed * self.debug.speed
+        use tenchu_kurenai::{game::Screen, results::RoundStatus};
+
+        if !self.campaign.playing_movie() {
+            let Some(w) = self.campaign.world() else {
+                return 100;
+            };
+            let g = &w.mission.game;
+            if g.paused
+                || matches!(g.screen, Screen::Continue | Screen::GameOver)
+                || w.tutorial.as_ref().is_some_and(|lesson| !lesson.playing())
+                || w.round.as_ref().is_some_and(|round| {
+                    matches!(
+                        round.status,
+                        RoundStatus::Clear | RoundStatus::Defeated | RoundStatus::Timeout
+                    )
+                })
+            {
+                return 100;
             }
-        } else if self.campaign.world().is_some() {
-            self.debug.speed
+            if !w.mission.in_cutscene {
+                return self.debug.speed;
+            }
+        }
+        if self.controls.held(KeyCode::Backspace) {
+            0
         } else {
-            100
+            self.settings.cutscene_speed * self.debug.speed
         }
     }
 
@@ -379,17 +394,20 @@ impl Session {
         let unpaced = step || speed == 0;
         if unpaced {
             self.clock.discard_host_backlog();
+        } else if speed > 100 {
+            self.clock
+                .elapse_bounded(elapsed, Duration::from_millis(250));
         } else {
             self.clock.elapse(elapsed.min(Duration::from_millis(250)));
         }
-        // Give Max a time slice between presentations. Stop at the first
-        // field of a different playback rate, even during a long redraw.
+        // A slow movie decode at 16x must still return to the event loop.
+        // Carry finite-rate time to the next redraw until the rate changes.
         let deadline = Instant::now() + Duration::from_millis(12);
         for field in 0..2048 {
+            if field != 0 && (step || (unpaced || speed > 100) && Instant::now() >= deadline) {
+                break;
+            }
             if unpaced {
-                if field != 0 && (step || Instant::now() >= deadline) {
-                    break;
-                }
                 self.clock.step_unpaced();
             } else if self.clock.step_at_rate(rate).is_none() {
                 break;

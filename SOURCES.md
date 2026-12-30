@@ -1,5 +1,13 @@
 # Source provenance
 
+## Kurenai timing on in-game prompts (2026-12-30)
+
+The host uses the existing menu and round states ported from the supplied
+8ba3a03 `src/{pause,game,tutorial,survival}` sources to restore normal
+timing on Pause, Continue, Game Over, lesson selection and round results.
+Finite fast-forward keeps a maximum of 250 ms of host time across redraws.
+The 60 Hz PS2 simulation and synchronized network clock stay unchanged.
+
 ## Kurenai projected character and sky shadows (2026-12-30)
 
 The PS2 shadow volumes in `tenchu-kurenai/src/skin/shadow.rs` still follow

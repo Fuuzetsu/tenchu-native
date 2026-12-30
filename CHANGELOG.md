@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai fast-forward returns to normal speed at Pause, Continue, Training
+  selection and round results. Accelerated movies also yield between frames
+  to keep the controls responsive.
+
 - Kurenai’s PS2 character shadows and sky shadows now have separate F1
   switches. Auto-optimise can lower the cost of character shadows without
   removing shadows from scenery.

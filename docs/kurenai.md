@@ -244,8 +244,9 @@ Offline, **Cutscene speed** multiplies the simulation speed during story
 scenes, movies and Playhouse performances. Hold **Backspace** during
 playback for **Max**. **Unlimited** and **Max** run as many whole game ticks
 as the host can fit between displays. F4 still advances exactly one tick.
-Playback is silent away from normal speed. The main menus and online
-rooms keep their usual timing.
+Playback is silent away from normal speed. Menus keep their usual timing,
+including Pause, Continue, the Training selector and round results.
+Online rooms use their own synchronized clock.
 
 To explore beyond the rooms loaded around the player, enable **F1 →
 Camera → Always load all areas** and release the first camera with **F2**.

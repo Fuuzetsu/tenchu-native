@@ -258,6 +258,13 @@ fn play_pair(seeded: bool, extra: Option<u8>) -> Result<()> {
             .each_ref()
             .map(|s| checksum(&s.campaign, &s.pads).unwrap());
         assert_eq!(states[0], states[1]);
+        if !seeded && extra.is_none() && round == 0 {
+            control_mission(&mut games)?;
+            for (s, expected) in games.iter().zip(&offline) {
+                assert!(s.multiplayer.open);
+                assert_eq!(&checksum(&s.campaign, &s.pads)?, expected);
+            }
+        }
     }
     games[1].room_action(Event::Lobby);
     let deadline = Instant::now() + Duration::from_secs(15);
@@ -278,6 +285,105 @@ fn play_pair(seeded: bool, extra: Option<u8>) -> Result<()> {
     }
     assert!(games[0].paused && games[0].controls.keyboard_first());
     assert!(!games[1].paused && !games[1].controls.keyboard_first());
+    Ok(())
+}
+
+// Exercise the confirmed inputs on a live relay before requesting a new
+// round. Use the host clock only for pacing, never to assert guest progress.
+fn control_mission(games: &mut [Session; 2]) -> Result<()> {
+    use super::super::KeyCode::*;
+    let deadline = Instant::now() + Duration::from_secs(25);
+    let advance = |games: &mut [Session; 2], frames| -> Result<()> {
+        let end = games[0].network.stream.frame() + frames;
+        while games.iter().any(|s| s.network.stream.frame() < end) {
+            for s in &mut *games {
+                let due = s.network.stream.frame() < end;
+                s.network_tick(if due {
+                    Duration::from_nanos(16_666_667)
+                } else {
+                    Duration::ZERO
+                })?;
+                assert!(s.network_view().is_some());
+            }
+            assert!(
+                Instant::now() < deadline,
+                "waiting for confirmed input at {end}"
+            );
+            thread::sleep(Duration::from_millis(1));
+        }
+        Ok(())
+    };
+    let tap = |s: &mut Session, key| {
+        s.key(key, true);
+        s.key(key, false);
+    };
+    let pos = |s: &Session| {
+        s.campaign
+            .world()
+            .unwrap()
+            .partner
+            .as_ref()
+            .unwrap()
+            .player
+            .actor
+            .position
+    };
+    let start = pos(&games[0]);
+    tap(&mut games[1], KeyP);
+    games[1].key(KeyD, true);
+    advance(games, 25)?;
+    for s in &*games {
+        assert!(!s.campaign.world().unwrap().mission.game.paused);
+        assert_eq!(s.pads.ports[1].level, 2);
+        assert_ne!(pos(s), start);
+    }
+    tap(&mut games[1], F1);
+    games[1].key(KeyD, false);
+    advance(games, 16)?;
+    for s in &*games {
+        assert_eq!(s.pads.ports[1].level, 0);
+    }
+    tap(&mut games[1], F1);
+    let generation = games[0].campaign.generation;
+    for s in &mut *games {
+        s.settings.kurenai_menu_guide = true;
+    }
+    let select = |games: &mut [Session; 2], slot: usize, key, choice: &str| -> Result<()> {
+        tap(&mut games[slot], key);
+        advance(games, 16)?;
+        for s in &*games {
+            assert_eq!(s.selection_guide().unwrap().selection, choice);
+        }
+        Ok(())
+    };
+    select(games, 0, KeyP, "Resume")?;
+    select(games, 1, ArrowDown, "Resume")?;
+    select(games, 0, ArrowDown, "Restart mission")?;
+    select(games, 0, ShiftLeft, "Restart mission?")?;
+    tap(&mut games[0], ShiftLeft);
+    advance(games, 110)?;
+    for s in &*games {
+        assert_eq!(s.campaign.generation, generation + 1);
+        assert!(!s.campaign.world().unwrap().mission.game.paused);
+        assert_eq!(s.campaign.practice_costumes(), [Some(2), Some(4)]);
+    }
+    assert_eq!(
+        checksum(&games[0].campaign, &games[0].pads)?,
+        checksum(&games[1].campaign, &games[1].pads)?
+    );
+
+    select(games, 0, KeyP, "Resume")?;
+    select(games, 0, ArrowDown, "Restart mission")?;
+    select(games, 0, ArrowDown, "Return to lobby")?;
+    select(games, 0, ShiftLeft, "Return to lobby?")?;
+    tap(&mut games[0], ShiftLeft);
+    while games.iter().any(|s| s.network.offline.is_some()) {
+        for s in &mut *games {
+            s.network_tick(Duration::from_nanos(16_666_667))?;
+        }
+        assert!(Instant::now() < deadline, "waiting for the mission exit");
+        thread::sleep(Duration::from_millis(1));
+    }
     Ok(())
 }
 

@@ -141,7 +141,8 @@ impl Wall {
             self.step = 3;
         }
         if self.step == 3 {
-            self.yaw = wrap(PI * (180. * (PI / 90. * f32::from(self.frame)).sin()) / 180.);
+            self.yaw =
+                wrap(PI * (180. * crate::math::trig::sin(PI / 90. * f32::from(self.frame))) / 180.);
             rotate(rider, pivot, self.yaw - self.previous);
             self.previous = self.yaw;
             if self.frame >= 22 {
@@ -269,8 +270,9 @@ impl Trap {
             groups[self.group].flags |= 0x10;
             m.stage_sound(self.data.sound, self.data.position.into());
         }
-        self.position.y =
-            50. + self.data.position[1] + 1000. * (PI / 200. * f32::from(self.frame)).sin();
+        self.position.y = 50.
+            + self.data.position[1]
+            + 1000. * crate::math::trig::sin(PI / 200. * f32::from(self.frame));
         self.angles.x = wrap(PI / 180. + self.angles.x);
         self.angles.y = wrap(PI / 360. + self.angles.y);
         self.frame += 1;

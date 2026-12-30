@@ -158,7 +158,7 @@ impl Prop {
                     return;
                 }
                 self.phase = wrap(PI / 360. + self.phase);
-                self.angles.y = (PI / 180.) * (45. * self.phase.abs().sin());
+                self.angles.y = (PI / 180.) * (45. * crate::math::trig::sin(self.phase.abs()));
             }
             Kind::Ship => {
                 if !f.paused {

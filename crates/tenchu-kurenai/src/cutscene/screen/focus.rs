@@ -30,7 +30,7 @@ impl Shift {
         let frame = f32::from(self.frame);
         let displacement = if self.eased {
             let step = std::f32::consts::FRAC_PI_2 / self.duration as i16 as f32;
-            self.shift * (step * frame).sin()
+            self.shift * crate::math::trig::sin(step * frame)
         } else {
             let step = |value: f32| value / self.duration as f32 * (frame + 1.);
             Vec2::new(step(self.shift.x), step(self.shift.y))

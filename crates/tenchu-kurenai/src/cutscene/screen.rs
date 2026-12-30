@@ -186,7 +186,7 @@ impl Curtain {
         let sine = self.flags & 0x1000 != 0;
         let displacement = if sine {
             let step = std::f32::consts::FRAC_PI_2 / self.duration as f32;
-            (self.target as f32 * (step * self.frame as f32).sin()) as i32 as f32
+            (self.target as f32 * crate::math::trig::sin(step * self.frame as f32)) as i32 as f32
         } else {
             self.target as f32 / self.duration as f32 * (self.frame + 1) as f32
         };

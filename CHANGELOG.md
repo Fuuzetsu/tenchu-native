@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai movement, moving walls, sliding doors, wind and animation
+  blends now use the Japanese game’s sine and cosine calculations.
+  This keeps small differences in the host math library from changing
+  those updates across platforms.
+
 - In Kurenai, a spinning top can still deliver its delayed hit after
   the guard leaves the area. The victim’s health bar now shows the
   damage and the other co-op player’s health stays unchanged.

@@ -172,13 +172,13 @@ impl Door {
         self.frames = (distance / speed) as i32;
         self.frame = 0;
         self.rate = FRAC_PI_2 / self.frames as f32;
-        let (sin, cos) = self.data.heading.sin_cos();
+        let (sin, cos) = crate::math::trig::sin_cos(self.data.heading);
         self.direction = Vec3::new(-sin, 0., -cos);
         self.step = 11;
     }
 
     fn move_panel(&mut self, index: usize, start: Vec3) {
-        let distance = self.distance * (self.rate * self.frame as f32).sin();
+        let distance = self.distance * crate::math::trig::sin(self.rate * self.frame as f32);
         self.positions[index].x = start.x + self.direction.x * distance;
         self.positions[index].z = start.z + self.direction.z * distance;
         self.frame += 1;

@@ -33,10 +33,12 @@ fn numbers(out: &mut Vec<Quad>, page: usize, x: f32, y: f32, text: &str, practic
 
 impl RoundSelector {
     fn portraits(&self, out: &mut Vec<Quad>, save: &Save, art: &Art, practice: bool) {
-        let y = self.angle.map(|a| 100. + 11.547 * a.cos());
+        let y = self
+            .angle
+            .map(|a| 100. + 11.547 * crate::math::trig::cos(a));
         let rear = usize::from(y[0] > y[1]);
         for i in [rear, 1 - rear] {
-            let x = 64. + [-64., 64.][i] * self.angle[i].sin();
+            let x = 64. + [-64., 64.][i] * crate::math::trig::sin(self.angle[i]);
             let a = (6.4 * (y[i] - 90.)).min(128.);
             let base = if practice { 1 } else { 2 };
             let costume = save.game.characters[i].selected_costume.clamp(0, [1, 3][i]) as usize;
@@ -53,7 +55,7 @@ impl RoundSelector {
     fn arrows(&self, out: &mut Vec<Quad>, art: &Art, base: usize, a: u8) {
         for (i, d) in [-5., 5.].into_iter().enumerate() {
             let q = alpha(part(art, base + i), a);
-            out.push(moved(q, fixed(d * self.arrow.sin()), 0.));
+            out.push(moved(q, fixed(d * crate::math::trig::sin(self.arrow)), 0.));
         }
     }
 

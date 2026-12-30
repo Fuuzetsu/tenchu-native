@@ -1,5 +1,25 @@
 # Source provenance
 
+## Kurenai half-degree table and continuous motion (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 src/math/{sine_table,quaternion}.c,
+src/stage/{door_motion,wind_task,pitfall,rotating_wall,background_prop_setup}.c,
+src/model/background_texture_animation.c, src/camera/angles.c and the
+corresponding sinf/cosf calls in the HUD, menus, result and scene tasks.
+The half-degree table advances one single-precision step at a time.
+Direct calls use continuous angles, including the three weights in
+QuaternionSlerp. Derived the reduction and kernels for bounded game
+angles from SLPS-25384 at 0x1212b8, 0x121738, 0x1220f0, 0x122810 and
+0x122ab0. Verified all 31 short reduction keys at 0x3da418 against
+the top 24 bits of each multiple of π/2.
+
+A local comparison of 121,844 angles included all 721 table inputs,
+ranges near quadrant boundaries and random bounded angles. The isolated
+MIPS probe uses truncation for the quadrant conversion and ordinary
+single precision elsewhere. It does not reproduce EE floating-point
+hardware. The large-argument library path for angles above 201.06 radians
+is outside the normal game angle range.
+
 ## Kurenai delayed spinning top damage (2026-12-30)
 
 Checked 8ba3a030 `src/character/{em06_top,offset_life}.c` and

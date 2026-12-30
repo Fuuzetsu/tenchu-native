@@ -126,9 +126,9 @@ fn slerp(start: Vec4, mut end: Vec4, weight: f32) -> Vec4 {
         angle = PI - angle;
         end = -end;
     }
-    let reciprocal = 1.0 / angle.sin();
-    let finish = (angle * weight).sin();
-    let begin = (angle * (1.0 - weight)).sin();
+    let reciprocal = 1.0 / crate::math::trig::sin(angle);
+    let finish = crate::math::trig::sin(angle * weight);
+    let begin = crate::math::trig::sin(angle * (1.0 - weight));
     (start * begin + end * finish) * reciprocal
 }
 

@@ -94,7 +94,7 @@ impl Gallery {
             out.push(alpha(part(art.extra(texture), parts[17 + i]), opacity(i)));
         }
         out.extend(parts[..3].iter().map(|&s| part(page, s)));
-        let wave = self.arrow.sin();
+        let wave = crate::math::trig::sin(self.arrow);
         let (dx, a) = if self.step == 102 {
             (wave, 128)
         } else {
@@ -136,7 +136,7 @@ impl Gallery {
         };
         out.push(part(page, s[kind]));
         out.push(part(page, s[4]));
-        arrows(out, page, &s[5..], self.arrow.sin(), 128);
+        arrows(out, page, &s[5..], crate::math::trig::sin(self.arrow), 128);
         let (index, status) = self.thumbnail(save);
         if self.step != 151 {
             let thumb = if status == -1 {
@@ -187,7 +187,7 @@ impl Gallery {
 
     fn draw_ranking(&self, out: &mut Vec<Quad>, page: usize, save: &Save, g: &GalleryGraphics) {
         let s = &g.ranking;
-        let wave = self.arrow.sin();
+        let wave = crate::math::trig::sin(self.arrow);
         out.extend(s[..8].iter().map(|&s| part(page, s)));
         arrows(out, page, &s[8..], wave, 128);
         if self.row != 0 {

@@ -227,7 +227,7 @@ impl Players {
         if !(99..=101).contains(&self.step) {
             return;
         }
-        let offset = (self.angle.sin() * 5.) as i32;
+        let offset = (crate::math::trig::sin(self.angle) * 5.) as i32;
         for (x, y, w, h, u, v, tw, th, label) in [
             (182 - offset, 182, 24, 32, 192, 120, 24, 30, false),
             (300 + offset, 182, 24, 32, 216, 120, 24, 30, false),

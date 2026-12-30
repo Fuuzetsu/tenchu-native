@@ -7,7 +7,7 @@ impl Results {
     fn kaiden(&self, out: &mut Vec<Quad>, art: &Art) {
         let p = &self.panel;
         out.push(Quad::rect(art.page(8), SHEET, UV, NORMAL, Blend::Opaque));
-        let glow = (p.glow_angle.sin() * 16.).abs() as u8;
+        let glow = (crate::math::trig::sin(p.glow_angle) * 16.).abs() as u8;
         let [down, up, right, left] = p.mist;
         for (alpha, uv) in [
             (128 - glow, [448., up, 128., up + 256.]),

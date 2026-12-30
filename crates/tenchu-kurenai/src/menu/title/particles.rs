@@ -96,7 +96,7 @@ impl Particle {
         let radius = self.size * 0.5;
         let a = self.alpha as u8;
         if petal {
-            let sine = self.angle.sin();
+            let sine = crate::math::trig::sin(self.angle);
             let c = (128. * sine).abs() as u8;
             out.push(Quad::rect(
                 page,

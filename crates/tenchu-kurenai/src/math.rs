@@ -1,4 +1,5 @@
 mod direction;
+pub(crate) mod trig;
 pub(crate) use direction::{atan, atan2};
 
 use glam::Vec3;
@@ -33,7 +34,7 @@ static SINE: LazyLock<[f32; 901]> = LazyLock::new(|| {
     let mut table = [0.0; 901];
     let mut angle = 0.0f32;
     for index in 0..=720 {
-        table[index] = angle.sin();
+        table[index] = trig::sin(angle);
         angle += PI / 360.0;
         if angle > PI {
             angle -= TAU;
@@ -78,6 +79,20 @@ pub(crate) fn normalized(v: Vec3) -> Vec3 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn original_sine_steps_span_the_wrap_and_second_quadrant() {
+        for (index, bits) in [
+            (14, 0x3df9_96a4),
+            (115, 0x3f57_e888),
+            (360, 0x373e_8884),
+            (361, 0xbc0e_c92c),
+            (628, 0xbf38_27b8),
+        ] {
+            assert_eq!(sample(index).to_bits(), bits);
+            assert_eq!(sample(index - 720), sample(index));
+        }
+    }
 
     #[test]
     fn retains_both_half_turns_and_truncates_before_lookup() {

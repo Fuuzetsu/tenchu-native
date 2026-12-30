@@ -102,7 +102,7 @@ fn fixed(v: f32) -> f32 {
 }
 
 fn pulse(phase: f32) -> u8 {
-    (128. * phase.sin()).abs() as u8
+    (128. * crate::math::trig::sin(phase)).abs() as u8
 }
 
 fn tint(alpha: f32) -> [u8; 4] {

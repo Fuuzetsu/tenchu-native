@@ -19,7 +19,7 @@ impl Missions {
         for (i, s) in g.difficulty.iter().enumerate() {
             let mut q = s.quad(art);
             if i < 4 {
-                let dx = if i < 2 { -5. } else { 5. } * self.wave.sin();
+                let dx = if i < 2 { -5. } else { 5. } * crate::math::trig::sin(self.wave);
                 q = moved(q, fixed(dx), 0.);
                 if i & 1 != 0 {
                     q = alpha(q, pulse(2. * self.glow));

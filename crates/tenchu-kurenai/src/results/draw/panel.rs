@@ -244,7 +244,7 @@ impl Results {
                 [0., v, 511., v + 47.],
             ));
         }
-        let dx = p.arrow_angle.sin() * 6.;
+        let dx = crate::math::trig::sin(p.arrow_angle) * 6.;
         for (flag, x, y, u, w) in [
             (8, 232., 32. - dx * 0.5, 96., 48.),
             (4, 232., 132. + dx * 0.5, 144., 48.),

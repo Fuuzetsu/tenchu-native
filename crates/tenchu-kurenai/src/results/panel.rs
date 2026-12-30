@@ -166,7 +166,7 @@ impl Panel {
                     self.timer = 10;
                     self.step = 104;
                 }
-                self.banner_x = self.banner_angle.sin() * 512. - 512.;
+                self.banner_x = crate::math::trig::sin(self.banner_angle) * 512. - 512.;
             }
             104 if self.timer >= 0 => {
                 self.shadow[0] += 0.9;

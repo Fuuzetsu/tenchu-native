@@ -99,7 +99,7 @@ impl Fire {
         for p in self.particles.iter().filter(|p| p.active) {
             let x = 42 * 16 + fixed(p.offset[0]);
             let y = fixed(157. * 0.625 * 2.) + (fixed(p.offset[1]) >> 1);
-            let (sin, cos) = p.angle.sin_cos();
+            let (sin, cos) = crate::math::trig::sin_cos(p.angle);
             let c = fixed(p.radius * 0.8 * cos);
             let s = fixed(p.radius * sin);
             let u = f32::from(p.frame) * 32. + 0.5;

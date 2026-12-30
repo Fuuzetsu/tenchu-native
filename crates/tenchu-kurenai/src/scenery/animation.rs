@@ -145,9 +145,9 @@ impl Animation {
             8..=11 if flags & 0x40000000 != 0 => {
                 let factor = match self.frame {
                     ..180 => 1.,
-                    180..300 => (PI * f32::from(self.frame - 180) / 120.).cos(),
+                    180..300 => crate::math::trig::cos(PI * f32::from(self.frame - 180) / 120.),
                     300..420 => -1.,
-                    420..480 => -(PI * f32::from(self.frame - 420) / 60.).cos(),
+                    420..480 => -crate::math::trig::cos(PI * f32::from(self.frame - 420) / 60.),
                     _ => {
                         self.frame = 0;
                         1.

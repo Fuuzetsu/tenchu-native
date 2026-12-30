@@ -146,10 +146,11 @@ impl Wind {
         } else {
             let heading = PI * (2. * random.fraction(timer()));
             let strength = random.fraction(timer());
+            let (sin, cos) = crate::math::trig::sin_cos(heading);
             let set_heading = |horizontal: f32, a: &mut Vec3| {
                 let speed = 0.1 * (horizontal * strength);
-                a.x = speed * -heading.sin();
-                a.z = speed * -heading.cos();
+                a.x = speed * -sin;
+                a.z = speed * -cos;
             };
             set_heading(self.horizontal, &mut self.acceleration);
             let (interval, range) = if self.episode == 39 && self.region.is_none() {

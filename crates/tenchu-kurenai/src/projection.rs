@@ -61,9 +61,9 @@ pub(crate) fn camera_yaw(eye: Vec3, target: Vec3) -> f32 {
     let diff = crate::math::atan2(sin_diff, cos_diff);
     let z = wrap((sum - diff) / 2.);
     let divisor = if (FRAC_PI_4..=3. * FRAC_PI_4).contains(&z.abs()) {
-        -up.x / z.sin()
+        -up.x / crate::math::trig::sin(z)
     } else {
-        right.x / z.cos()
+        right.x / crate::math::trig::cos(z)
     };
     wrap(crate::math::atan2(forward.x, divisor))
 }

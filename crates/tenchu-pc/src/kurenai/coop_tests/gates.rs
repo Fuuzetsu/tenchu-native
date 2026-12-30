@@ -387,14 +387,15 @@ fn scene_tick(w: &mut World, port: &mut Port, field: usize) -> Result<()> {
 }
 
 fn opening(ep: u8) -> Result<World> {
-    opening_as(ep, Hero::for_episode(ep).unwrap())
+    opening_as(ep, Hero::for_episode(ep).unwrap(), 1)
 }
 
-fn opening_as(ep: u8, lead: Hero) -> Result<World> {
-    let mut w = super::party(ep, true, 0, lead, true);
+fn opening_as(ep: u8, lead: Hero, difficulty: i16) -> Result<World> {
+    let mut mission = super::Mission::new(ep.into(), difficulty);
     if lead != Hero::for_episode(ep).unwrap() {
-        w.mission.mode = tenchu_kurenai::mission::GameMode::AllMissions;
+        mission.mode = tenchu_kurenai::mission::GameMode::AllMissions;
     }
+    let mut w = super::mission_party(mission, true, 0, lead, true);
     let mut port = Port::default();
     for field in 0..42 {
         scene_tick(&mut w, &mut port, field)?;
@@ -474,6 +475,37 @@ fn kurenai_disc_coop_gate_elimination_lock() -> Result<()> {
     Ok(())
 }
 
+fn final_guard(w: &mut World, owner: usize, slot: usize) {
+    for i in 0..w.roster.slot_count() {
+        if i != slot {
+            w.roster.kill_enemy(i);
+        }
+    }
+    let guard = &mut w.roster.get_mut(slot).unwrap().unit.actor;
+    guard.life = 10.;
+    let spot = guard.position + Vec3::Z * 200.;
+    place_hero(w, owner, spot, 0.);
+    super::scoring::equip(w, owner, 0x2738);
+}
+
+fn finish_elimination(w: &mut World, slot: usize) -> Result<()> {
+    for _ in 0..600 {
+        advance(w, 0, &Port::default())?;
+        let g = &w.mission.game;
+        if g.episode_step == 6 && g.stage_read_status == 1 {
+            break;
+        }
+    }
+    let goal = w.streaming.plan.routes[4].warp.position;
+    assert_eq!(w.player.actor.position.to_array(), goal);
+    assert_ne!(
+        w.roster.get(slot).unwrap().unit.actor.action_flags & 0x20,
+        0
+    );
+    assert_eq!(w.mission.game.episode_step, 6);
+    Ok(())
+}
+
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_gate_on_last_hit() -> Result<()> {
@@ -486,17 +518,8 @@ fn kurenai_disc_coop_gate_on_last_hit() -> Result<()> {
     ] {
         // Keep the final guard on his EP2 placement. The other hero is
         // twenty walking fields from event 91 in a different room.
-        let mut w = opening_as(2, lead)?;
-        for i in 0..w.roster.slot_count() {
-            if i != 9 {
-                w.roster.kill_enemy(i);
-            }
-        }
-        let guard = &mut w.roster.get_mut(9).unwrap().unit.actor;
-        guard.life = 10.;
-        let spot = guard.position + Vec3::Z * 200.;
-        place_hero(&mut w, owner, spot, 0.);
-        super::scoring::equip(&mut w, owner, 0x2738);
+        let mut w = opening_as(2, lead, 1)?;
+        final_guard(&mut w, owner, 9);
         let walker = 1 - owner;
         place_hero(&mut w, walker, Vec3::new(6290., -1802., -11320.), FRAC_PI_2);
         let hit = 75 + (lead as usize ^ owner);
@@ -548,17 +571,60 @@ fn kurenai_disc_coop_gate_on_last_hit() -> Result<()> {
             // Crossing a field later respects the original gate lock.
             assert_eq!(w.mission.game.stage_read_status, 1);
         }
-        for _ in 0..600 {
-            advance(&mut w, 0, &Port::default())?;
-            let g = &w.mission.game;
-            if g.episode_step == 6 && g.stage_read_status == 1 {
+        finish_elimination(&mut w, 9)?;
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_gate_after_continue() -> Result<()> {
+    use tenchu_kurenai::input::CIRCLE;
+
+    for lead in [Hero::Rin, Hero::Ayame] {
+        let mut w = opening_as(2, lead, 0)?;
+        final_guard(&mut w, 1, 8);
+        place_hero(&mut w, 0, Vec3::new(5620., -1802., -11320.), 0.);
+        w.player.actor.life = 1.;
+        super::scoring::equip(&mut w, 0, 10005);
+
+        // P1's explosion is lethal. P2 can still cast the scroll before
+        // the prompt opens, leaving the final guard in a distant room.
+        let mut ports = [Port::default(), Port::default()];
+        for field in 0..650 {
+            let confirm = w.mission.game.prompt_alpha >= 128.;
+            ports[0].update(Pad {
+                buttons: if field == 10 {
+                    TRIANGLE
+                } else if confirm {
+                    CIRCLE
+                } else {
+                    0
+                },
+                ..Pad::default()
+            });
+            ports[1].update(Pad {
+                buttons: if field == 195 { TRIANGLE } else { 0 },
+                ..Pad::default()
+            });
+            w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)?;
+            if w.mission.score.continues != 0 {
                 break;
             }
         }
-        let goal = w.streaming.plan.routes[4].warp.position;
-        assert_eq!(w.player.actor.position.to_array(), goal);
-        assert_ne!(w.roster.get(9).unwrap().unit.actor.action_flags & 0x20, 0);
-        assert_eq!(w.mission.game.episode_step, 6);
+        assert_eq!(w.mission.score.continues, 1);
+        let c = &w.roster.get(8).unwrap().unit.actor;
+        assert_eq!(
+            (c.life, c.damage.owner, c.action_flags & 0x20),
+            (0., Some(1), 0)
+        );
+        for rider in 0..2 {
+            let position = actor(&w, rider).0.actor.position;
+            assert!(!w.stage.object_visible(position.into(), c.position.into()));
+        }
+        let snapshot = world_state(&w)?;
+        w.restore(snapshot.decode::<WorldSnapshot>()?)?;
+        finish_elimination(&mut w, 8)?;
     }
     Ok(())
 }

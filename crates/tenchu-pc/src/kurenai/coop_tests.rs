@@ -73,13 +73,17 @@ fn layout_hero(ep: u8, scene: bool, route: u8, hero: Hero) -> World {
 }
 
 fn party(ep: u8, scene: bool, route: u8, hero: Hero, coop: bool) -> World {
+    mission_party(Mission::new(i16::from(ep), 1), scene, route, hero, coop)
+}
+
+fn mission_party(mission: Mission, scene: bool, route: u8, hero: Hero, coop: bool) -> World {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let mut world = World::load(
         &assets,
         hero,
         route,
-        Mission::new(i16::from(ep), 1),
+        mission,
         0,
         &Rack::from_save([-1; 100]),
     )

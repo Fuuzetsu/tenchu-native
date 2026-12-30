@@ -1,5 +1,22 @@
 # Source provenance
 
+## Kurenai EP2 Continue during the last death (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/game/{control,continue,episode_events}.c` and
+`src/character/{enemy_main,enemy_activity,enemy_death_loop}.c`.
+GameCtrlContinueTask restores the saved position in slot zero before
+its thirty-field delay. Outside battle, control resumes on the same
+episode step. The separate wait for 0x20 in Epidode03CtrlProc still
+applies if another death was underway during the prompt.
+
+When the partner rejoins the lead at Continue, preserve unfinished
+EP2 enemy deaths just as at a shared gate. The isolated SLPS-25384
+Easy test uses slot 8, a lethal self-hit on the lead and the other
+hero's fire scroll in a separate room. It restores the rejoined
+state with the enemy's 0x20 still clear and checks the forced route
+to G. Both lead assignments use the Easy enemy layout.
+
 ## Kurenai physical contact at a split room boundary (2026-12-30)
 
 Read `tenchu-kurenai-decomp` 8ba3a03

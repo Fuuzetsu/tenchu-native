@@ -65,8 +65,8 @@ impl Elimination {
 }
 
 impl Roster {
-    // A shared gate can move both heroes away on the last hit. EP2
-    // locks the return before waiting for the death action to set 0x20.
+    // A gate or Continue can move both heroes away on the last hit.
+    // EP2 locks the return before waiting for the death flag 0x20.
     pub(crate) fn finish_remote_defeats(&mut self) {
         for slot in 0..self.slot_count() {
             if let Some(guard) = self.get_mut(slot)

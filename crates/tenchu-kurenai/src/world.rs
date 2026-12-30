@@ -628,12 +628,12 @@ impl World {
                     || episode_warp
                     || (route_warp && round.is_none() && tutorial.is_none()))
             {
+                if m.episode == 2 && m.game.episode_step <= 3 {
+                    roster.finish_remote_defeats();
+                }
                 let warp = if resumed {
                     p.selected(m, |p, m| m.prepare_continue(&mut p.player))
                 } else if route_warp && !episode_warp {
-                    if m.episode == 2 && m.game.episode_step <= 3 {
-                        roster.finish_remote_defeats();
-                    }
                     Warp::Rejoin
                 } else {
                     Warp::Neutral

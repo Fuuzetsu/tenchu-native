@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Keep the last Episode 2 guard’s death running if Easy Continue moves
+  both Kurenai players away before the objective updates.
+
 - In Kurenai split screen, guards in the other player’s room no longer
   push, block or hit you through a room boundary.
 

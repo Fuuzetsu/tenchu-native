@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai door peeks and directional room transitions now use the
+  hero’s current facing on the frame a turn finishes.
+
 - Heroes and guards moved out of a pit with Kurenai’s F1 tools can
   take hits again after landing.
 

@@ -16,10 +16,12 @@ fn kurenai_disc_warp_direction_and_timing() {
     let p = &mut w.player.actor;
     p.position = Vec3::new(5750., -500., -11250.);
     p.rotation.y = std::f32::consts::FRAC_PI_4;
+    w.player.model.set_direction(p.rotation);
     tick(&mut w);
     assert_eq!(w.streaming.entered, 90);
     assert_eq!(w.mission.game.stage_read_status, 1);
     w.player.actor.rotation.y = -std::f32::consts::FRAC_PI_4;
+    w.player.model.set_direction(w.player.actor.rotation);
     w.mission.game.cutscene_status = 4;
     tick(&mut w);
     assert_eq!(w.streaming.entered, -1);

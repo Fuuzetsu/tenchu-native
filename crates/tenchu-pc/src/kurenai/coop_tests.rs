@@ -20,6 +20,8 @@ mod rounds;
 mod scoring;
 #[path = "coop_tests/substitution.rs"]
 mod substitution;
+#[path = "coop_tests/terrain.rs"]
+mod terrain;
 #[path = "coop_tests/traps.rs"]
 mod traps;
 #[path = "coop_tests/traversal.rs"]

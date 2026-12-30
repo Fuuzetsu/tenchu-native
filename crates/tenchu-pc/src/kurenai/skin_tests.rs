@@ -784,6 +784,7 @@ mod objects {
     fn kurenai_disc_objects_door() {
         let mut t = Tasks::new(7, Vec3::new(13640., -2100., -970.));
         t.player.actor.rotation.y = -std::f32::consts::FRAC_PI_2;
+        t.player.model.set_direction(t.player.actor.rotation);
         t.player.actor.action_flags = 2;
         t.tick(6);
         let peek = t.visible(2).unwrap();
@@ -836,6 +837,7 @@ mod objects {
             let mut t = Tasks::new(episode, point);
             assert_eq!(t.stage.events[3].lookup(point.into()), 0x43);
             t.player.actor.rotation.y = -std::f32::consts::FRAC_PI_2;
+            t.player.model.set_direction(t.player.actor.rotation);
             let door = t
                 .stage
                 .groups

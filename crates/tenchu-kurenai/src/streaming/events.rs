@@ -2,7 +2,10 @@ use super::{Load, Streaming};
 use crate::{Stage, mission::Mission, player::Player};
 use std::f32::consts::{FRAC_PI_4, PI};
 
-pub(crate) fn direction(yaw: f32) -> u32 {
+pub(crate) fn direction(player: &Player) -> u32 {
+    // GetFrontModelDirection uses object.rotation, written by motionExecuteGame.
+    // The character's stage rotation can still contain the pre-motion heading.
+    let yaw = player.model.rotation.y;
     if yaw > -FRAC_PI_4 && yaw < FRAC_PI_4 {
         8
     } else if (FRAC_PI_4..3. * PI / 4.).contains(&yaw) {
@@ -132,7 +135,7 @@ impl Streaming {
         if partner_ready
             && (ep == 11 || pos.y >= route.minimum_height)
             && (matches!(ep, 0..=2 | 5 | 6) || !self.loaded(&route.blocks[0]))
-            && route.directions & direction(c.rotation.y) != 0
+            && route.directions & direction(p) != 0
         {
             if ep >= 16 && flags == 0x105 {
                 self.landscape = 1;

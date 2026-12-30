@@ -13,7 +13,7 @@ use tenchu_kurenai::{
     world::ActorEdit,
 };
 
-fn advance(w: &mut World, rider: usize, port: &Port) -> Result<()> {
+pub(super) fn advance(w: &mut World, rider: usize, port: &Port) -> Result<()> {
     if w.partner.is_some() {
         let idle = Port::default();
         let mut ports = [&idle; 2];

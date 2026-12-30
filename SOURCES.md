@@ -1,5 +1,24 @@
 # Source provenance
 
+## Kurenai stage direction after a turn (2026-12-30)
+
+Checked SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+src/character/{player_main,motion_control}.c, src/motion/game.c
+and src/stage/{display,rotating_wall,door,door_trigger,door_motion,
+event_callbacks,event_stage03,event_stage07}.c. Player input starts
+with stageRotation copied from the object. motionExecuteGame updates
+object.rotation from the clip, and motionSetDirectionGame synchronizes
+it with the model when directed. GetFrontModelDirection reads the
+object at the stage task. Use the resulting model yaw for both the door
+test and the full-load direction masks on stages 00–03 and 05–07.
+Keep stageRotation in the movement and collision code.
+
+The episode 9 and 10 fixtures exercise the Circle branch while peeking
+on either side of the direction change in motion 0x73. Both players
+operate door 0 and its BOH group 1. The late route fixtures check
+episode 15 event 80 and episodes 16 and 17 event 89 on the first
+qualifying field. Only the story lead initiates a route.
+
 ## Kurenai moving a falling actor (2026-12-30)
 
 Checked 8ba3a030 `src/character/{abyss_check,warp,enemy_activity}.c`.

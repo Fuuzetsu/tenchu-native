@@ -114,7 +114,7 @@ impl Door {
             return Request::Hold;
         }
 
-        let facing = direction == facing(actor.rotation.y);
+        let facing = direction == facing(player);
         let attached = player.wall_state() == 3;
         let crouching = actor.action_flags & 2 != 0;
         if self.flags & PEEK != 0 {

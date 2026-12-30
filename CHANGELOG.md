@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op, one player drowning no longer interrupts the
+  other player’s camera during a defeat.
+
 - In Kurenai co-op, the short fade after a throw now stays on the
   player who performed it. Shared story transitions still cover both views.
 

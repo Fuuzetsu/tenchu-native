@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai co-op cameras after hit-list removal (2026-12-30)
+
+Checked 8ba3a030 `src/character/{enemy_death_drowning,enemy_death_loop,
+player_camera_requests}.c`. The dying player requests technique 38
+after CmnJob_HitEntryDelete and technique 41 after the victory pose.
+The camera still targets that player's model. Keep the co-op views
+separate during both requests even after both hit entries are gone.
+The SLPS-25384 episode 0 test uses two deep-water positions and both
+orders of entry.
+
 ## Kurenai co-op technique fades (2026-12-30)
 
 Checked 8ba3a030 `src/character/player_camera_requests.c`,

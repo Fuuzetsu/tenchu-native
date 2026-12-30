@@ -132,6 +132,56 @@ fn kurenai_disc_coop_tech_camera_handoff() -> Result<()> {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_unlinked_drowning_cameras() {
+    let water = [
+        Vec3::new(10462.5, -919., -9162.5),
+        Vec3::new(9462.5, -919., -9337.5),
+    ];
+    for first in [0, 1] {
+        let mut w = super::load(0, false);
+        for t in 0..=135 {
+            if t == 18 || t == 23 {
+                let owner = if t == 18 { first } else { 1 - first };
+                let player = if owner == 0 {
+                    &mut w.player
+                } else {
+                    &mut w.partner.as_mut().unwrap().player
+                };
+                player.actor.life = 0.;
+                place_hero(&mut w, owner, water[owner], 0.);
+            }
+            step(&mut w, &Port::default());
+            let (actor, mode) = match t {
+                19 => (first, 38),
+                24 => (1 - first, 38),
+                130 => (first, 41),
+                135 => (1 - first, 41),
+                _ => continue,
+            };
+            let m = &w.mission;
+            assert!(m.combat.players[actor].is_none());
+            assert!(m.hit_events.contains(&HitEvent::TechCamera {
+                actor,
+                target: None,
+                action: 0x5e,
+                mode,
+            }));
+            let cameras = [
+                w.camera.scripted(),
+                w.partner.as_ref().unwrap().camera.scripted(),
+            ];
+            assert!(cameras[first]);
+            assert_eq!(cameras[1 - first], t >= 24);
+            assert!(!m.hit_events.iter().any(|event| matches!(
+                event,
+                HitEvent::KillPlayerTechCamera { .. } | HitEvent::KillTechCamera(_)
+            )));
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_legacy_tech_camera_command() -> Result<()> {
     let mut w = simultaneous_throws(Hero::Rin);
     // Older checkpoints stored the direct KillTechCamera(0) as variant nine.

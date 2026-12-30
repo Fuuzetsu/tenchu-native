@@ -27,15 +27,20 @@ pub(super) struct Script {
 }
 
 impl Mission {
-    fn scoped_tech_camera(&self, player: usize) -> bool {
-        // A pit fall unlinks the player before stopping their camera.
-        player == crate::coop::PARTNER
-            || self.combat.players[1].is_some()
-            || self.combat.off_list.contains_key(&crate::coop::PARTNER)
+    fn other_camera_owner(&self, player: usize) -> Option<usize> {
+        // Drowning and pit falls remove the hit entry before requesting
+        // or stopping the player's camera. The model is still active.
+        if player == crate::coop::PARTNER {
+            return Some(0);
+        }
+        self.combat.players[1]
+            .as_ref()
+            .or_else(|| self.combat.off_list.get(&crate::coop::PARTNER))
+            .map(|other| other.id)
     }
 
     pub(crate) fn stop_tech_script(&mut self, player: usize, mode: u32) {
-        let event = if self.scoped_tech_camera(player) {
+        let event = if self.other_camera_owner(player).is_some() {
             HitEvent::KillPlayerTechCamera { player, mode }
         } else {
             HitEvent::KillTechCamera(mode)
@@ -50,7 +55,7 @@ impl Mission {
     fn finish_tech_camera(&mut self, player: usize, fade_in: bool, shared: bool) {
         let mode = if fade_in { 0x20000000 } else { 0x20000001 };
         if self.camera_flags & 4 != 0 {
-            let owner = (!shared && self.scoped_tech_camera(player)).then_some(player);
+            let owner = (!shared && self.other_camera_owner(player).is_some()).then_some(player);
             self.game.fade.start_technique(mode, owner);
         }
         self.camera_flags &= !0x14;
@@ -96,8 +101,8 @@ impl Camera {
                     action,
                     mode,
                 } => {
-                    if m.combat.players[1]
-                        .is_some_and(|other| actor == other.id || target == Some(other.id))
+                    if m.other_camera_owner(player.actor.id)
+                        .is_some_and(|other| actor == other || target == Some(other))
                     {
                         continue;
                     }

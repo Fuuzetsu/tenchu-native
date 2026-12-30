@@ -292,6 +292,58 @@ fn retry_at_pause(w: &mut World) {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_retry_presets() {
+    use tenchu_assets::kurenai::items::Stack;
+    use tenchu_kurenai::mission::HitEvent;
+
+    let mut w = arena(21);
+    // The retail start and retry presets are identical. Vary the retry
+    // rows to ensure each player's own resources reach the round callback.
+    w.data.items.boss_start[1] = Stack {
+        item: 10001,
+        count: 2,
+    };
+    w.partner.as_mut().unwrap().data.items.boss_start[1] = Stack {
+        item: 10005,
+        count: 3,
+    };
+    retry_at_pause(&mut w);
+    for _ in 0..320 {
+        step(&mut w, &Port::default());
+        if w.round.as_ref().unwrap().status == RoundStatus::Fighting {
+            break;
+        }
+    }
+    assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Fighting);
+    let lead = &w.player.actor.inventory;
+    let other = &w.partner.as_ref().unwrap().player.actor.inventory;
+    assert_eq!((lead.count(10001), lead.count(10005)), (2, 0));
+    assert_eq!((other.count(10001), other.count(10005)), (0, 3));
+
+    let mut w = arena(34);
+    let cameras = &mut w.round.as_mut().unwrap().tables.stage_camera;
+    cameras.swap(0, 1);
+    retry_at_pause(&mut w);
+    for _ in 0..120 {
+        step(&mut w, &Port::default());
+        if w.camera.scripted() {
+            assert!(w.partner.as_ref().unwrap().camera.scripted());
+            assert!(w.mission.hit_events.iter().any(|event| matches!(
+                event,
+                HitEvent::EventCamera {
+                    owner: None,
+                    scene: 10,
+                    ..
+                }
+            )));
+            return;
+        }
+    }
+    panic!("Missing Survival intro after retry");
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_retry_on_the_clash_field() {
     let idle = Port::default();
     for (ep, lead, owner, strike, retry_early) in [

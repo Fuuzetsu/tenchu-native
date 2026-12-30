@@ -300,7 +300,7 @@ impl Round {
                 team.warp(m, stage)?;
                 m.game.requests.push(Request::ClearBattleEffects);
                 team.each(m, |m, p, data| {
-                    p.actor.inventory.preset(&data.items.boss_practice);
+                    p.actor.inventory.preset(&data.items.boss_start);
                     m.lock_gauge.disabled = false;
                     recover(m, p);
                     m.end_poison(&mut p.actor);
@@ -360,12 +360,16 @@ impl Round {
             10 => {
                 self.spawn_index = 0;
                 m.game.mode_timer.start(1200);
-                self.banner
-                    .set(Step::StartCamera(9 + self.request.episode - 34));
+                let scene = self.tables.stage_camera[usize::from(self.request.episode - 34)];
+                self.banner.set(Step::StartCamera(
+                    u8::try_from(scene).map_err(|_| "Invalid Kurenai Survival camera")?,
+                ));
+                m.map_control(true);
                 m.game.episode_step = 11;
             }
             11 if self.banner.complete => {
                 self.banner.set(Step::Begin);
+                m.map_control(true);
                 m.game.episode_step = 13;
             }
             11 | 13 => m.map_control(true),

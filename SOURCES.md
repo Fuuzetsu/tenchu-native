@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai arena presets and camera handoff (2026-12-30)
+
+Checked 8ba3a03 src/items/{carry_initialize,carry_presets}.c,
+src/boss_practice/control.c and src/survival/stage_control.c.
+BattleItemInitialize reads _ITEM_CARRY_BSPRACTICE at 0x4626a0.
+The boss retry at step 504 uses _ITEM_CARRY_BSP at 0x4641a8.
+The JP rows agree but are separate tables. Survival step 10 indexes
+SurvEventCamNum at 0x37eb68 and falls through to disable control,
+including when the start banner replaces the camera. Verified by
+varying the two heroes’ retry bags and the first two camera entries
+in memory after their original openings.
+
 ## Kurenai scene lens handoff (2026-12-30)
 
 SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

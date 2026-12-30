@@ -192,9 +192,9 @@ fn kurenai_disc_options_recover_card_mapping_and_relaunch_both_players() -> Resu
     press(&mut c, UP, 2)?;
     press(&mut c, UP, 2)?;
     press(&mut c, CIRCLE, 40)?;
-    press(&mut c, CIRCLE, 80)?;
+    press(&mut c, CIRCLE, 272)?;
     assert_eq!(fs::read(&card).unwrap(), original);
-    press(&mut c, CIRCLE, 12)?;
+    press(&mut c, CIRCLE, 30)?;
     let mut loaded = open()?;
     assert_eq!(loaded.save.settings, c.save.settings);
 

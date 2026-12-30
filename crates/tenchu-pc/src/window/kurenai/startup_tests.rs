@@ -28,7 +28,11 @@ fn advance(game: &mut Campaign, ticks: usize, pressed: u16, messages: &[usize]) 
                 .glyph()
         })
         .collect();
-    assert_eq!(menu.draw(&game.save, art), expected);
+    assert_eq!(
+        menu.draw(&game.save, art),
+        expected,
+        "after {ticks} ticks, messages {messages:?}"
+    );
     Ok(())
 }
 
@@ -158,7 +162,7 @@ fn kurenai_disc_direct_start_keeps_effects_mute() -> Result<()> {
     assert!(!audible(&mut f6)?);
 
     let mut full = open(None)?;
-    for _ in 0..200 {
+    for _ in 0..405 {
         if full.at_title() {
             break;
         }
@@ -190,8 +194,11 @@ fn kurenai_disc_startup_before_company_logo() -> Result<()> {
     };
     let mut ports = [Port::default(), Port::default()];
     let mut empty = open(Storage::volatile())?;
-    advance(&mut empty, 3, 0, &[11])?;
-    advance(&mut empty, 3, 0, &[11])?;
+    // Scene 10 loads nine sheets, then a full card check alternates
+    // 90 requests and completion polls. The directory takes four fields.
+    advance(&mut empty, 22, 0, &[])?;
+    advance(&mut empty, 1, 0, &[11])?;
+    advance(&mut empty, 185, 0, &[11])?;
     empty.tick(&mut ports, &mut || 0)?;
     assert_eq!(empty.movie.as_ref().unwrap().part, Part::Company);
     story_tests::first_picture(&mut empty, Part::Company, 35)?;
@@ -209,7 +216,9 @@ fn kurenai_disc_startup_before_company_logo() -> Result<()> {
     let mut game = open(slot)?;
     assert_eq!(game.save, profile);
     game.save = Save::default();
-    advance(&mut game, 7, 0, &[16])?;
+    advance(&mut game, 208, 0, &[11])?;
+    advance(&mut game, 1, 0, &[16])?;
+    advance(&mut game, 13, CIRCLE, &[16])?;
     advance(&mut game, 1, 0, &[6])?;
     assert_eq!(game.save, profile);
     advance(&mut game, 180, 0, &[6])?;
@@ -238,12 +247,13 @@ fn kurenai_disc_startup_retry_and_continue() -> Result<()> {
     // Inaccessible slot. Restoring access during the delay restarts the check.
     fs::create_dir(&file).unwrap();
     let mut game = open()?;
-    advance(&mut game, 4, 0, &[22])?;
+    advance(&mut game, 203, 0, &[22])?;
     advance(&mut game, 2, CIRCLE, &[22])?;
     fs::remove_dir(&file).unwrap();
     fs::write(&file, saved.encode()).unwrap();
-    advance(&mut game, 3, 0, &[11])?;
-    advance(&mut game, 5, 0, &[6])?;
+    // The yes/no prompt survives the first field of the new check.
+    advance(&mut game, 60, 0, &[11, 27])?;
+    advance(&mut game, 200, 0, &[6])?;
     advance(&mut game, 1, CIRCLE, &[6])?;
     game.tick(&mut ports, &mut || 0)?;
     assert!(game.at_title());
@@ -251,19 +261,25 @@ fn kurenai_disc_startup_retry_and_continue() -> Result<()> {
     game.save.settings.music_volume = 75;
     game.action(Action::Save, 0)?;
     game.load_art()?;
-    advance(&mut game, 52, CIRCLE, &[19])?;
+    advance(&mut game, 253, CIRCLE, &[19])?;
     assert_eq!(game.storage.load()?, Some(saved.clone()));
+    // The first accepted choice remains latched until the quick
+    // check ends, even if the opposite button follows immediately.
     advance(&mut game, 1, CIRCLE, &[19, 27])?;
+    assert_eq!(game.events, [menu::Event::Sound(22, 0)]);
+    advance(&mut game, 14, CROSS, &[19, 27])?;
+    assert!(game.events.is_empty());
     advance(&mut game, 1, 0, &[30, 27])?;
-    advance(&mut game, 1, 0, &[25])?;
+    assert_eq!(game.storage.load()?, Some(saved.clone()));
+    advance(&mut game, 14, 0, &[25])?;
     assert_eq!(game.storage.load()?.unwrap().settings.music_volume, 75);
 
     // A checksum failure is reported after the load request. Both buttons
     // trigger their sounds and Cross wins when pressed together.
     fs::write(&file, [1, 2, 3]).unwrap();
     let mut retry = open()?;
-    advance(&mut retry, 7, 0, &[16])?;
-    advance(&mut retry, 1, 0, &[24])?;
+    advance(&mut retry, 209, 0, &[16])?;
+    advance(&mut retry, 14, 0, &[24])?;
     advance(&mut retry, 45, CIRCLE, &[24, 40])?;
     advance(&mut retry, 1, CIRCLE | CROSS, &[24, 40, 27])?;
     assert_eq!(
@@ -271,8 +287,11 @@ fn kurenai_disc_startup_retry_and_continue() -> Result<()> {
         [menu::Event::Sound(22, 0), menu::Event::Sound(21, 0)]
     );
     // The second key-on replaces the first on hardware voice zero.
-    // A fresh IOP field starts at the same 3/16 timer phase.
+    // Advance the IOP to the same phase as the first active prompt.
     let mut explicit = Audio::load(&assets)?;
+    for _ in 0..268 {
+        explicit.tick(&assets, false)?;
+    }
     explicit.events(
         &assets,
         [audio::Event::Voice(22, 0), audio::Event::Voice(21, 0)],
@@ -286,13 +305,13 @@ fn kurenai_disc_startup_retry_and_continue() -> Result<()> {
     assert!(samples == explicit.tick(&assets, false)?);
     assert!(retry.audio.voice_in_use(0));
     assert!((1..24).all(|v| !retry.audio.voice_in_use(v)));
-    advance(&mut retry, 5, 0, &[6])?;
+    advance(&mut retry, 215, 0, &[6])?;
     assert_eq!(retry.save, saved);
 
     // Continuing without loading must also protect a slot repaired later.
     fs::write(&file, [1, 2, 3]).unwrap();
     let mut skip = open()?;
-    advance(&mut skip, 54, CIRCLE, &[24, 40, 27])?;
+    advance(&mut skip, 284, CIRCLE, &[24, 40, 27])?;
     skip.tick(&mut ports, &mut || 0)?;
     assert!(skip.at_title());
     assert_eq!(skip.save, Save::default());
@@ -325,15 +344,16 @@ fn kurenai_disc_save_dialog_suspends_the_gallery_and_movies() -> Result<()> {
     assert_eq!(game.process.page(), Some(Page::AutoSave));
 
     // Cancel creating a new save. The gallery keeps its position.
-    advance(&mut game, 3, 0, &[11])?;
+    advance(&mut game, 3, 0, &[])?;
     let Process::Menu(menu) = &game.process else {
         unreachable!()
     };
     assert_eq!(menu.fade().remaining, 2);
-    advance(&mut game, 49, 0, &[15])?;
-    advance(&mut game, 1, CROSS, &[8, 27])?;
+    advance(&mut game, 250, 0, &[15])?;
+    advance(&mut game, 1, CROSS, &[15, 27])?;
+    advance(&mut game, 14, 0, &[8, 27])?;
     advance(&mut game, 45, CIRCLE, &[8])?;
-    advance(&mut game, 1, CIRCLE, &[10, 27])?;
+    advance(&mut game, 16, CIRCLE, &[10, 27])?;
     advance(&mut game, 1, CIRCLE, &[10, 27])?;
     game.tick(&mut ports, &mut || 0)?;
     assert_eq!(game.process.page(), gallery);
@@ -343,24 +363,26 @@ fn kurenai_disc_save_dialog_suspends_the_gallery_and_movies() -> Result<()> {
     game.main_menu()?;
     game.offer_save(Some(Launch::Title));
     game.load_art()?;
-    advance(&mut game, 3, 0, &[11])?;
+    advance(&mut game, 22, 0, &[11])?;
     let Process::Menu(menu) = &game.process else {
         unreachable!()
     };
     assert!(menu.fade().finished());
     assert_eq!(menu.fade().alpha, 0.);
-    advance(&mut game, 4, 0, &[15])?;
+    advance(&mut game, 186, 0, &[15])?;
     fs::create_dir(&file).unwrap();
-    advance(&mut game, 2, 0, &[12])?;
-    advance(&mut game, 1, 0, &[12, 8])?;
+    advance(&mut game, 60, 0, &[12, 27])?;
+    advance(&mut game, 2, 0, &[12, 8])?;
     fs::remove_dir(&file).unwrap();
-    advance(&mut game, 3, 0, &[11])?;
-    advance(&mut game, 4, 0, &[15])?;
-    advance(&mut game, 46, CIRCLE, &[15, 27])?;
+    advance(&mut game, 60, 0, &[11, 27])?;
+    advance(&mut game, 186, 0, &[15])?;
+    advance(&mut game, 60, CIRCLE, &[15, 27])?;
     assert!(!file.exists());
     advance(&mut game, 1, 0, &[17, 27])?;
+    advance(&mut game, 12, CROSS, &[17])?;
+    assert!(!file.exists());
+    advance(&mut game, 3, CROSS, &[5])?;
     assert_eq!(game.storage.load()?, Some(game.save.clone()));
-    advance(&mut game, 2, CROSS, &[5])?;
     game.tick(&mut ports, &mut || 0)?;
     assert_eq!(game.process.page(), Some(Page::Title));
     assert_eq!(game.movie.as_ref().unwrap().part, Part::Title);
@@ -421,5 +443,70 @@ fn kurenai_disc_title_attract_and_movie_return() -> Result<()> {
             repeat: false
         }));
     }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_campaign_switch_while_card_busy() -> Result<()> {
+    use crate::campaign_saves::{Catalog, Game, Manager};
+
+    let root = std::env::temp_dir().join(format!("tenchu-krn-cards-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let primary = root.join(CARD_FILE);
+    let mut saved = Save::default();
+    saved.game.characters[1].stock[31] = 4;
+    saved.settings.show_initial_options = false;
+    let original = saved.encode();
+    fs::write(&primary, &original).unwrap();
+    let mut catalog = Catalog::load(primary.clone())?;
+    let fresh = catalog.create("Fresh", None)?;
+    let broken = catalog.create("Damaged", None)?;
+    let file = catalog.path(fresh)?;
+    let damaged = catalog.path(broken)?;
+    fs::write(&damaged, [1, 2, 3]).unwrap();
+    let mut manager = Manager::default();
+    manager.open_at(Game::Kurenai, primary.clone())?;
+
+    // Interrupt startup during the read. Neither the queued logo nor
+    // the old profile may resume after switching campaigns.
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Arc::new(Disc::open(crate::source::open_disc(path.as_ref())?)?);
+    let mut c = Campaign::with_disc(assets, Storage::at(primary.clone()), None, false)?;
+    c.intro();
+    advance(&mut c, 216, 0, &[16])?;
+    c.switch(&mut manager, fresh)?;
+    assert!(c.at_title());
+    assert_eq!(c.save, Save::default());
+    assert_eq!(Catalog::active_path(primary.clone())?, file);
+
+    // A fresh save and an overwrite both remain reversible until the
+    // native file request. A refused switch must leave the dialog alone.
+    for (id, message) in [(0, 17), (fresh, 30)] {
+        c.save.game.characters[1].stock[31] = 7;
+        c.offer_save(Some(Launch::Title));
+        c.load_art()?;
+        advance(&mut c, 280, CIRCLE, &[message])?;
+        manager.open_at(Game::Kurenai, primary.clone())?;
+        assert!(c.switch(&mut manager, broken).is_err());
+        assert_eq!(c.process.page(), Some(Page::AutoSave));
+        c.switch(&mut manager, id)?;
+        for _ in 0..40 {
+            c.tick(&mut Default::default(), &mut || 7)?;
+        }
+        assert!(c.at_title());
+        assert_eq!(
+            c.save,
+            if id == 0 {
+                saved.clone()
+            } else {
+                Save::default()
+            }
+        );
+        assert_eq!(fs::read(&primary).unwrap(), original);
+        assert_eq!(fs::read(&damaged).unwrap(), [1, 2, 3]);
+        assert!(!file.exists());
+    }
+    fs::remove_dir_all(root).unwrap();
     Ok(())
 }

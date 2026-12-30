@@ -106,10 +106,10 @@ impl Storage {
     }
 
     fn card_operation(&self, request: CardRequest, save: &mut Save) -> CardReply {
-        // MemCardCheck(1) keeps polling while the error prompt is visible.
-        // A slot need only be accessible, not decodable, for this operation.
+        // MemCardCheck tests accessibility. The later directory and
+        // transfer callbacks inspect the contents of the active slot.
         #[cfg(not(target_arch = "wasm32"))]
-        if let (CardRequest::Poll, Slot::File(path)) = (request, &self.slot) {
+        if let (CardRequest::Check | CardRequest::Poll, Slot::File(path)) = (request, &self.slot) {
             return match std::fs::File::open(path).and_then(|file| file.metadata()) {
                 Ok(metadata) if metadata.is_file() => CardReply::Present,
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => CardReply::Empty,
@@ -121,8 +121,13 @@ impl Storage {
             Err((reply, _)) => return reply,
         };
         match request {
-            CardRequest::Check | CardRequest::Poll if profile.is_some() => CardReply::Present,
-            CardRequest::Check | CardRequest::Poll => CardReply::Empty,
+            CardRequest::Check | CardRequest::Directory | CardRequest::Poll => {
+                if profile.is_some() {
+                    CardReply::Present
+                } else {
+                    CardReply::Empty
+                }
+            }
             CardRequest::Load => {
                 if let Some(loaded) = profile {
                     *save = loaded;

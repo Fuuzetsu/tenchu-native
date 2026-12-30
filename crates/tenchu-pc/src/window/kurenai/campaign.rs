@@ -1185,7 +1185,7 @@ mod tests {
         let mut c = open(None);
         let mut p = [Port::default(), Port::default()];
         let mut audible = false;
-        for _ in 0..240 {
+        for _ in 0..450 {
             let out = c.tick(&mut p, &mut || 7).unwrap();
             audible |= out.iter().any(|pair| *pair != [0, 0]);
         }
@@ -1604,7 +1604,7 @@ mod tests {
         pads[0].digital.pressed = CIRCLE;
         let mut prompted = false;
         let mut request = None;
-        for step in 0..300 {
+        for step in 0..550 {
             c.tick(&mut pads, &mut timer)?;
             if let Some(w) = c.world()
                 && w.mission.game.screen == Screen::Leaving(Exit::SurvivalSelect)

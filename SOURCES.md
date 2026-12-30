@@ -1,5 +1,27 @@
 # Source provenance
 
+## Kurenai card checks and interrupted transfers (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 `src/task/{dispatch,lifecycle}.c`,
+`src/scene/{lifecycle,menu_loaders,texture_stream}.c`, `src/process/
+{startup,save}.c`, `src/menu/{option_state,option_pages}.c` and
+`src/save/{menu_requests,requests,load_menu,save_menu,card_checks,
+synchronize,read,write}.c`. The nine SLPS-25384 MEMCARDJ sheets have
+separate submit and completion callbacks. Card requests at priority
+31000 run before their same-priority caller starting the following
+field. MemCardCheck1000 counts 90 or 30 completion polls, alternating
+with slot requests. The directory takes four callbacks. Both successful
+file operations take 14 callbacks with a resident icon. The overwrite
+and retry tasks retain a choice while their quick check finishes.
+
+The empty native slot reaches the title or queues the company sequence
+on field 209 from scene submission. A valid slot with no input reaches
+that handoff on field 405, including its 180-field success message.
+The isolated tests use temporary campaign files. No extra delay is
+assumed for physical drive or memory-card latency. Files have no PS2
+format or cluster operations. Unavailable and damaged slots stay protected.
+A cancelled manual load still preserves local unsaved progress.
+
 ## Kurenai finishing blows and F1 actor edits (2026-12-30)
 
 Checked 8ba3a030 `src/boss_practice/control.c` and

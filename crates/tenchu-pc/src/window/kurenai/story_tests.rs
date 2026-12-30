@@ -96,7 +96,7 @@ fn advance(c: &mut Campaign, buttons: u16, fields: usize) -> Result<()> {
 
 fn open_title(c: &mut Campaign, row: u8) -> Result<()> {
     let mut ports = [Port::default(), Port::default()];
-    for _ in 0..200 {
+    for _ in 0..405 {
         if c.at_title() {
             break;
         }
@@ -225,7 +225,7 @@ fn commit_save(c: &mut Campaign) -> Result<()> {
     assert_eq!(c.process.page(), Some(Page::AutoSave));
     let mut ports = [Port::default(), Port::default()];
     ports[0].digital.pressed = CIRCLE;
-    for _ in 0..160 {
+    for _ in 0..300 {
         assert!(!c.playing_movie());
         c.tick(&mut ports, &mut || 7)?;
         if c.process.page() != Some(Page::AutoSave) {

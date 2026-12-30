@@ -2119,12 +2119,12 @@ fn kurenai_disc_manual_card_prompts_protect_the_campaign() {
     advance(&mut save, 1, CIRCLE, true);
     advance(&mut save, 38, 0, true);
     advance(&mut save, 1, CIRCLE, true);
-    assert_eq!(advance(&mut save, 30, 0, true), [15]);
+    assert_eq!(advance(&mut save, 226, 0, true), [15]);
     advance(&mut save, 1, CIRCLE, true);
     assert!(!file.exists());
     assert_eq!(advance(&mut save, 45, 0, true), [15, 27]);
     advance(&mut save, 1, CIRCLE, true);
-    assert_eq!(advance(&mut save, 2, 0, true), [5]);
+    assert_eq!(advance(&mut save, 28, 0, true), [5]);
     let stored = fs::read(&file).unwrap();
     assert_eq!(Save::decode(&stored).unwrap(), save);
     advance(&mut save, 1, CIRCLE, true);
@@ -2133,9 +2133,9 @@ fn kurenai_disc_manual_card_prompts_protect_the_campaign() {
     // Reject the overwrite and confirm cancellation.
     save.game.characters[0].stock[31] = 0;
     advance(&mut save, 1, CIRCLE, true);
-    assert_eq!(advance(&mut save, 78, 0, true), [19, 27]);
+    assert_eq!(advance(&mut save, 272, 0, true), [19, 27]);
     advance(&mut save, 1, CROSS, true);
-    assert_eq!(advance(&mut save, 49, 0, true), [8, 27]);
+    assert_eq!(advance(&mut save, 59, 0, true), [8, 27]);
     advance(&mut save, 1, CIRCLE, true);
     assert_eq!(advance(&mut save, 3, 0, true), [10]);
     advance(&mut save, 1, CIRCLE, true);
@@ -2144,9 +2144,9 @@ fn kurenai_disc_manual_card_prompts_protect_the_campaign() {
 
     advance(&mut save, 1, DOWN, true);
     advance(&mut save, 1, CIRCLE, true);
-    assert_eq!(advance(&mut save, 78, 0, true), [37, 27]);
+    assert_eq!(advance(&mut save, 86, 0, true), [37, 27]);
     advance(&mut save, 1, CIRCLE, true);
-    assert_eq!(advance(&mut save, 9, 0, true), [6]);
+    assert_eq!(advance(&mut save, 201, 0, true), [6]);
     assert_eq!(save.game.characters[0].stock[31], 6);
     advance(&mut save, 1, CIRCLE, true);
     advance(&mut save, 24, 0, true);
@@ -2156,13 +2156,13 @@ fn kurenai_disc_manual_card_prompts_protect_the_campaign() {
     let before = save.clone();
     fs::write(&file, [1, 2, 3]).unwrap();
     advance(&mut save, 1, CIRCLE, false);
-    advance(&mut save, 78, 0, false);
+    advance(&mut save, 86, 0, false);
     advance(&mut save, 1, CIRCLE, false);
-    assert_eq!(advance(&mut save, 55, 0, false), [12, 7, 27]);
+    assert_eq!(advance(&mut save, 227, 0, false), [12, 7, 27]);
     advance(&mut save, 1, CROSS, true);
-    assert_eq!(advance(&mut save, 55, 0, true), [24, 7, 27]);
+    assert_eq!(advance(&mut save, 261, 0, true), [24, 7, 27]);
     advance(&mut save, 1, CIRCLE, true);
-    assert_eq!(advance(&mut save, 3, 0, true), [9]);
+    assert_eq!(advance(&mut save, 16, 0, true), [9]);
     assert_eq!(save, before);
     assert_eq!(fs::read(&file).unwrap(), [1, 2, 3]);
     fs::remove_dir_all(root).unwrap();

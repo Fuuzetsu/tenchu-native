@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai startup, overwrite and retry prompts now wait for the original
+  card checks. Changing profiles during a pending transfer cancels it
+  before it can affect the newly selected slot.
+
 - Kurenai Boss Practice and Boss Survival now finish normally if
   you use F1 to edit actors just after the last hit.
 

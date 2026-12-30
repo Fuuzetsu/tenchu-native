@@ -944,7 +944,9 @@ impl Application {
         game.controls.check_connection();
         // A switch performs the normal card check without the opening movie.
         let mut ports = Default::default();
-        for _ in 0..240 {
+        // An empty slot takes 209 fields. A successful load and its
+        // full result notice reach the title on field 405.
+        for _ in 0..405 {
             if game.campaign.at_title() {
                 break;
             }

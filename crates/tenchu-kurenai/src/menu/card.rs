@@ -7,6 +7,7 @@ use crate::input::{CIRCLE, CROSS};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CardRequest {
     Check,
+    Directory,
     Poll,
     Load,
     Save { overwrite: bool },
@@ -48,7 +49,6 @@ impl Menu {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Step {
-    Scene,
     Ready,
     ConfirmLoad,
     LoadInput,
@@ -74,6 +74,14 @@ pub(super) enum Operation {
     Save,
 }
 
+// Equal-priority requests start on the next field, before their
+// submitting menu. MemCardCheck alternates slot requests and sync polls.
+// The native file and resident disc icon add no hardware wait states.
+const CHECK: u8 = 90 * 2;
+const QUICK: u8 = 30 * 2;
+const DIRECTORY: u8 = 4; // chdir and getdir, each with a separate completion
+const TRANSFER: u8 = 14; // ENTER_DIRECTORY..CHECK_SAVE or CREATE_DIRECTORY..FINISH_SAVE
+
 pub(super) struct Card {
     operation: Operation,
     overwrite: bool,
@@ -82,6 +90,8 @@ pub(super) struct Card {
     secondary: Option<u8>,
     prompt: u8,
     delay: u8,
+    remaining: u8,
+    choice: Option<bool>,
     request: Option<CardRequest>,
     reply: Option<CardReply>,
 }
@@ -91,7 +101,12 @@ impl Card {
         Self {
             operation,
             overwrite: false,
-            step: Step::Scene,
+            step: Step::Ready,
+            // Nine MEMCARDJ sheets plus stage 100 and the final two
+            // scene callbacks. Boot includes the initial submit. Options
+            // and ProcessGame already submit on the creating field.
+            remaining: 2 * 9 + 3 + u8::from(operation == Operation::Startup),
+            choice: None,
             message: None,
             secondary: None,
             prompt: 0,
@@ -101,12 +116,29 @@ impl Card {
         }
     }
 
+    // The host services requests after Menu::tick. Queue on the final
+    // request field so an interrupted transfer cannot write a new slot.
+    fn receive(&mut self, request: CardRequest) -> Option<CardReply> {
+        self.remaining = self.remaining.saturating_sub(1);
+        if self.remaining == 1 {
+            self.request = Some(request);
+        }
+        if self.remaining == 0 {
+            self.reply.take()
+        } else {
+            None
+        }
+    }
+
     fn choose(&mut self, tick: &mut Tick, poll: bool) -> Option<bool> {
         if self.delay > 0 {
             self.delay -= 1;
             return None;
         }
         self.prompt = 2;
+        if self.choice.is_some() {
+            return self.choice;
+        }
         let pressed = tick.port.digital.pressed;
         let mut choice = None;
         if pressed & CIRCLE != 0 {
@@ -129,6 +161,7 @@ impl Card {
 
     fn retry(&mut self, message: u8, unavailable: bool) {
         self.message = Some(message);
+        self.delay = 45;
         self.step = Step::Retry(unavailable);
     }
 
@@ -145,7 +178,10 @@ impl Card {
             self.step = LoadInput;
         }
         if let Retry(unavailable) = self.step {
-            self.delay = 45;
+            // The retry and error branches poll for input even on
+            // the field that starts the quick check.
+            self.choice = None;
+            self.remaining = QUICK + 1;
             self.step = RetryInput(unavailable);
         }
         if self.step == Result {
@@ -153,8 +189,11 @@ impl Card {
             self.step = ResultWait;
         }
         match self.step {
-            Scene => self.step = Ready,
             Ready => {
+                self.remaining -= 1;
+                if self.remaining != 0 {
+                    return false;
+                }
                 self.step = if self.operation == Operation::Load {
                     ConfirmLoad
                 } else {
@@ -169,63 +208,70 @@ impl Card {
             Check => {
                 self.message = Some(11);
                 self.overwrite = false;
-                self.request = Some(CardRequest::Check);
+                self.remaining = CHECK;
                 self.step = WaitCheck;
             }
-            WaitCheck => match self.reply {
+            WaitCheck => match self.receive(CardRequest::Check) {
                 Some(Unavailable) => {
-                    self.reply = None;
                     self.retry(if startup { 22 } else { 12 }, true);
                 }
                 Some(_) => self.step = Directory,
                 None => (),
             },
-            Directory => self.step = WaitDirectory,
-            WaitDirectory => match self.reply.take() {
+            Directory => {
+                self.remaining = DIRECTORY;
+                self.step = WaitDirectory;
+            }
+            WaitDirectory => match self.receive(CardRequest::Directory) {
                 Some(status @ (Present | Empty)) if saving => {
                     self.overwrite = status == Present;
+                    self.delay = 45;
                     self.step = ConfirmSave;
                 }
                 Some(Present) => self.step = Begin,
                 Some(Empty) if startup => self.step = Done,
-                // A damaged native file still has a directory entry. At
-                // startup the checksum failure belongs to START_WAIT_LOAD.
-                Some(Damaged) if startup => self.step = Begin,
+                // Checksum errors are reported after the transfer. Never
+                // offer to overwrite an undecodable native slot.
+                Some(Damaged) if !saving => self.step = Begin,
                 Some(Empty) => self.retry(18, false),
                 Some(Damaged) => self.retry(24, false),
-                _ => self.retry(if startup { 22 } else { 12 }, true),
+                Some(_) => self.retry(if startup { 22 } else { 12 }, true),
+                None => (),
             },
             ConfirmSave => {
                 self.message = Some(if self.overwrite { 19 } else { 15 });
-                self.delay = 45;
-                self.request = Some(CardRequest::Poll);
+                self.remaining = QUICK;
+                self.choice = None;
                 self.step = SaveInput;
             }
             SaveInput => {
-                let choice = self.choose(tick, true);
-                if self.reply.take() == Some(Unavailable) {
-                    self.retry(12, true);
-                } else {
-                    match choice {
+                self.choice = self.choose(tick, true);
+                match self.receive(CardRequest::Poll) {
+                    Some(Unavailable) => self.retry(12, true),
+                    Some(_) => match self.choice.take() {
                         Some(true) => self.step = Begin,
                         Some(false) => self.retry(8, false),
-                        None => self.request = Some(CardRequest::Poll),
-                    }
+                        None => self.step = ConfirmSave,
+                    },
+                    None => (),
                 }
             }
             Begin => {
-                self.request = Some(if saving {
-                    self.message = Some(if self.overwrite { 30 } else { 17 });
-                    CardRequest::Save {
-                        overwrite: self.overwrite,
-                    }
-                } else {
-                    self.message = Some(16);
-                    CardRequest::Load
+                self.message = Some(match (saving, self.overwrite) {
+                    (true, true) => 30,
+                    (true, false) => 17,
+                    (false, _) => 16,
                 });
+                self.remaining = TRANSFER;
                 self.step = Wait;
             }
-            Wait => match self.reply.take() {
+            Wait => match self.receive(if saving {
+                CardRequest::Save {
+                    overwrite: self.overwrite,
+                }
+            } else {
+                CardRequest::Load
+            }) {
                 Some(Complete) if saving => self.result(if self.overwrite { 25 } else { 5 }),
                 Some(Complete) => self.result(6),
                 Some(Damaged) => self.retry(24, false),
@@ -245,16 +291,20 @@ impl Card {
                     _ => None,
                 };
                 let poll = self.message != Some(8) || !self.overwrite;
-                let changed = self
-                    .reply
-                    .take()
-                    .is_some_and(|reply| (reply == Unavailable) != unavailable);
-                match self.choose(tick, poll) {
+                self.choice = self.choose(tick, poll);
+                let mut changed = false;
+                if poll {
+                    let Some(reply) = self.receive(CardRequest::Poll) else {
+                        return false;
+                    };
+                    changed = (reply == Unavailable) != unavailable;
+                }
+                match self.choice.take() {
                     Some(true) if startup => self.step = Done,
                     Some(true) => self.result(if saving { 10 } else { 9 }),
                     Some(false) => self.step = Check,
                     None if changed => self.step = Check,
-                    None if poll => self.request = Some(CardRequest::Poll),
+                    None if poll => self.step = Retry(unavailable),
                     None => (),
                 }
             }

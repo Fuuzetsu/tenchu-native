@@ -305,12 +305,12 @@ pub(super) fn replay_after_credits(mut c: Campaign) -> Result<()> {
     // Cancel a manual load with unsaved progress, then accept the next load.
     memory(&mut c)?;
     advance(&mut c, 1, DOWN)?;
-    advance(&mut c, 80, CIRCLE)?;
+    advance(&mut c, 85, CIRCLE)?;
     advance(&mut c, 4, CROSS)?;
     advance(&mut c, 26, CIRCLE)?;
     assert_eq!(rank(&c.save), 4);
-    advance(&mut c, 80, CIRCLE)?;
-    advance(&mut c, 12, CIRCLE)?;
+    advance(&mut c, 85, CIRCLE)?;
+    advance(&mut c, 202, CIRCLE)?;
     advance(&mut c, 26, CIRCLE)?;
     assert_eq!(c.save.settings, prior.settings);
     assert_eq!(c.save.game.missions, prior.game.missions);

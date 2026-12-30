@@ -120,7 +120,9 @@ impl Enemy {
         let def = data.character(c);
         let t = &player.actor;
         let alert = m.master.precaution;
-        let locked = c.flags & 0x80000000 != 0 || alert == 17;
+        // The previous sighting belongs to _TargetSelect's actor. During
+        // battle, _TargetViewCheck skips the angle tests for either hero.
+        let locked = alert == 17 || (c.flags & 0x80000000 != 0 && c.target == Some(t.id));
         let eye = c.stage_position + Vec3::Y * (0.9 * c.height);
         let target_height = ((if alert < 8 { 0.3 } else { 0.5 }) * t.height).abs();
         let d = t.stage_position - Vec3::Y * target_height - c.stage_position;

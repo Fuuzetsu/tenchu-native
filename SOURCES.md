@@ -1,5 +1,29 @@
 # Source provenance
 
+## Kurenai guard sight during a co-op approach (2026-12-30)
+
+Checked the supplied `tenchu-kurenai-decomp` 8ba3a030,
+`src/character/{enemy_main,enemy_target_select,enemy_visibility,enemy_behavior_field,player_stealth_search}.c`.
+The Japanese guard tests sight every 16 fields using the placement index.
+`_TargetSelect` always chooses the same hero. `_TargetViewCheck` omits
+angle checks for a previous sighting or a battle alert of 17.
+`_enemyThinkField` keeps the sight bit set during confirmation and turns
+toward the actor it is confirming.
+
+The native co-op extension attributes that earlier sighting to the
+current target. A second hero can keep a guard's room active during
+confirmation, including when its target crosses an area boundary.
+A closer hero entering the cone can still take over at the next scan.
+Transfers before battle discard an unconfirmed sighting. Behavior
+states 14 and up retain the alert for pursuit and support, including
+when the master processes the previous field's alert.
+With SLPS-25384 episode 0 slot 2 and episode 3 slot 4, a sprint and
+Square from behind now select rear actions 0x4d/0x4e. The previous
+shared sight bit made the guard turn toward the unseen player and
+produce a side kill. Delaying the attack until alert 17 selects 0x33.
+The fixtures include solo sight, both co-op seats, a block 3 to 6
+transfer and a checkpoint just before the confirming scan.
+
 ## Kurenai stage cloth on separated cameras (2026-12-30)
 
 Compared SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

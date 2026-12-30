@@ -3,6 +3,17 @@ use crate::{Stage, character::Character, mission::Mission, player::Resources};
 use glam::Vec3;
 
 impl Enemy {
+    // _enemyThinkField keeps looking at the hero it spotted, even
+    // reasserting the sight bit between checks while confirming the alarm.
+    pub(crate) fn confirming_sighting(&self, m: &Mission) -> bool {
+        let c = &self.unit.actor;
+        c.behavior_state == 7
+            && c.flags & 0x80000000 != 0
+            && c.guard.mode != 45
+            && !c.chase_exempt
+            && m.master.precaution != 17
+    }
+
     pub fn can_move(&self, include_alert: bool, distance: f32) -> bool {
         self.state.noise_group != 0
             || (include_alert && self.unit.actor.behavior_state != 1)
@@ -88,11 +99,11 @@ impl Enemy {
         self.sense_distance(distance, &mut m.master.distance);
         let paired = self.unit.actor.paired_with(player);
         let position = self.unit.actor.stage_position.into();
-        // A grab can move the roots into different blocks. The selected
-        // hero still owns the motion bank while the other sees this actor.
+        // A pair or an ongoing sighting can keep a target in a different
+        // block while the other hero keeps this guard's room active.
         let visible = m.practice.keep_active
             || stage.object_visible(player.position.into(), position)
-            || paired
+            || (paired || self.confirming_sighting(m))
                 && m.combat.players[1]
                     .as_ref()
                     .is_some_and(|other| stage.object_visible(other.position.into(), position));

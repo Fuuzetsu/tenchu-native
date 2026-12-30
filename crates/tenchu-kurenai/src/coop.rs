@@ -569,22 +569,35 @@ impl Enemy {
             hero.actor.alive_check() == 1
                 && stage.object_visible(hero.actor.position.into(), actor.stage_position.into())
         };
-        if !active(&p.player) {
-            return false;
+        let target = actor.target.filter(|id| heroes.contains(id));
+        let confirming = self.confirming_sighting(m)
+            && target.is_some_and(|id| {
+                let hero = if id == PARTNER { &p.player } else { lead };
+                hero.actor.alive_check() == 1
+            });
+        let first = active(lead);
+        let second = active(&p.player);
+        if !confirming {
+            if !second {
+                return false;
+            }
+            if !first {
+                return true;
+            }
         }
-        if !active(lead) {
-            return true;
-        }
-        if let Some(id) = actor.target.filter(|id| heroes.contains(id))
+        if let Some(id) = target
             && m.total_count.wrapping_add(self.state.placement as u32) & 15 != 0
         {
             return id == PARTNER;
         }
         let position = actor.stage_position;
-        let a = self.sees_candidate(&p.data, stage, m, lead);
-        let b = self.sees_candidate(&p.data, stage, m, &p.player);
+        let a = first && self.sees_candidate(&p.data, stage, m, lead);
+        let b = second && self.sees_candidate(&p.data, stage, m, &p.player);
         if a != b {
             return b;
+        }
+        if !a && confirming {
+            return target == Some(PARTNER);
         }
         position.distance_squared(p.player.actor.stage_position)
             < position.distance_squared(lead.actor.stage_position)
@@ -613,7 +626,19 @@ impl Enemy {
         }
         let c = &mut self.unit.actor;
         if c.target == Some(PARTNER) || c.target == Some(lead.actor.id) {
-            c.target = Some(if other { PARTNER } else { lead.actor.id });
+            let next = if other { PARTNER } else { lead.actor.id };
+            if c.target != Some(next)
+                && c.flags & 0x80000000 != 0
+                && c.behavior_state < 14
+                && m.master.precaution != 17
+            {
+                // A room change can transfer control between sight checks.
+                // Don't pass an unconfirmed sighting to a new target.
+                // Alerted guards still need the bit for pursuit and support.
+                c.flags &= !0x80000000;
+                m.guard_view(c, None);
+            }
+            c.target = Some(next);
         }
         other
     }

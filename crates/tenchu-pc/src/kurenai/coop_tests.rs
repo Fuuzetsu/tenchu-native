@@ -36,6 +36,8 @@ pub(crate) mod rounds;
 mod scoring;
 #[path = "coop_tests/shooter.rs"]
 mod shooter;
+#[path = "coop_tests/sight.rs"]
+mod sight;
 #[path = "coop_tests/sole.rs"]
 mod sole;
 #[path = "coop_tests/substitution.rs"]

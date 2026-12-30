@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Guards in Kurenai co-op now keep watching the player they spotted.
+  Approaching from behind no longer inherits the other player’s detection.
+
 - In Kurenai split screen, draw hanging cloth only in the areas visible
   to each camera.
 

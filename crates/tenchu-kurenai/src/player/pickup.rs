@@ -185,7 +185,10 @@ impl crate::character::Character {
         if code == 0x2760 {
             self.status |= 0x100;
         }
-        if self.inventory.add(code, count) && self.control_type == 0 {
+        // Player_GetItemSet skips the icon only for -1. SetAdditionItem
+        // returns zero when a failed placement comes back to a full stack.
+        self.inventory.add(code, count);
+        if self.control_type == 0 && !self.inventory.held(code) {
             selection.mark_acquired(code);
         }
     }

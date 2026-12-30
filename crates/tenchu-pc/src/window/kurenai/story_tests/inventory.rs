@@ -234,3 +234,87 @@ fn kurenai_disc_story_coop_pause_restart_and_item_select() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_story_coop_blocked_rice_placement() -> Result<()> {
+    use tenchu_kurenai::{
+        input::{Pad, TRIANGLE},
+        practice::{Counts, SUPPLIES},
+        world::ActorEdit,
+    };
+    let assets = assets()?;
+    for owner in 0..2 {
+        // JP item 8 normally caps at five. The built-in unlimited command
+        // raises that to 99, while pickups can only increase a stack to 25.
+        for (count, held) in [(1, false), (26, false), (1, true)] {
+            let mut c = Campaign::with_disc(Arc::clone(&assets), Storage::volatile(), None, true)?;
+            let request = Request::default();
+            for profile in &mut c.save.game.characters {
+                profile.stock[8] = count;
+            }
+            let pack = |hero| {
+                let mut loadout = c.save.loadout(hero);
+                loadout.unlimited = count == 26;
+                for _ in 0..count {
+                    loadout.take(&c.tables.item_menu, 10008).unwrap();
+                }
+                loadout
+            };
+            let mut loadout = pack(request.hero);
+            loadout.add_partner(&pack(request.hero.other()));
+            c.start(request, loadout)?;
+            ready(&mut c)?;
+            let w = c.world_mut().unwrap();
+            let player = if owner == 0 {
+                &mut w.player
+            } else {
+                &mut w.partner.as_mut().unwrap().player
+            };
+            player.actor.rotation.y = std::f32::consts::FRAC_PI_2;
+            let bag = &mut player.actor.inventory;
+            if held {
+                let mut overrides = Counts::default();
+                overrides[SUPPLIES.binary_search(&8).unwrap()] = Some(1);
+                let hero = if owner == 0 {
+                    request.hero
+                } else {
+                    request.hero.other()
+                };
+                bag.edit_supplies(hero, &overrides)?;
+                bag.hold_supplies(Some(&overrides));
+            }
+            bag.selected = 1;
+            bag.cursor = 1;
+            w.edit_actor(owner, ActorEdit::Move([4955., -1925., -1450.].into()))?;
+            let mut ports = [Port::default(), Port::default()];
+            for tick in 0..=46 {
+                ports[owner].update(Pad {
+                    buttons: if tick == 4 { TRIANGLE } else { 0 },
+                    ..Default::default()
+                });
+                c.tick(&mut ports, &mut || 7)?;
+            }
+            let w = c.world().unwrap();
+            let p = w.partner.as_ref().unwrap();
+            for (id, (actor, selection)) in [
+                (&w.player.actor, &w.mission.selection),
+                (&p.player.actor, &p.selection),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let n = if id == owner { count.min(25) } else { count };
+                assert_eq!(actor.inventory.count(10008), n as u8);
+                if id == owner && !held {
+                    assert_eq!(selection.acquired.len(), 1);
+                    let icon = selection.acquired[0];
+                    assert_eq!((icon.item, icon.blinks, icon.delay), (10008, 10, 0));
+                } else {
+                    assert!(selection.acquired.is_empty());
+                }
+            }
+        }
+    }
+    Ok(())
+}

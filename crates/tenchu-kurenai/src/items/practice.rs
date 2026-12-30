@@ -32,7 +32,7 @@ impl PracticeBag {
 }
 
 impl Inventory {
-    pub(super) fn held(&self, item: i16) -> bool {
+    pub(crate) fn held(&self, item: i16) -> bool {
         self.practice.as_ref().is_some_and(|bag| {
             bag.held != 0 && supply(item).is_some_and(|i| bag.held & (1 << i) != 0)
         })

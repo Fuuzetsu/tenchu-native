@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai blocked rice placement and the pickup icon (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03 `src/item/placement.c`,
+`src/character/player_item_pickup.c` and `src/items/{carry_counts,acquired}.c`.
+SLPS-25384 `Player_GetItemSet` at 0x18c5f0 calls `SetAdditionItem`,
+then branches on equality with -1 at 0x18c5fc. A stack at the 25-item
+pickup limit returns zero and still triggers the indicator. The JP
+unlimited carry table allows up to 99 portions of colored rice.
+
 ## Kurenai Story pause and both inventories (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03 `src/system/frame.c`,

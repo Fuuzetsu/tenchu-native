@@ -39,6 +39,9 @@ character and its model, including damageSource at CmnJob_OffsetLifeDown.
 Keep those reads available without advancing an inactive enemy.
 Checked the episode 3 rooftop between blocks 2 and 1, including a Circle
 grab, a connecting 0x38 attack, reactivation and enemy_reset.
+The co-op extension accepts either visible block during a pair without
+changing the action's hero or motion bank. Explicit sleep still wins,
+and the mode 45 pursuit resumes watching the lead after the pair.
 
 ## Kurenai Survival grabs at time-up (2026-12-30)
 

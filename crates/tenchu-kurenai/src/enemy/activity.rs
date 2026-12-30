@@ -77,11 +77,15 @@ impl Enemy {
         }
         self.sense_distance(distance, &mut m.master.distance);
         let paired = self.unit.actor.paired_with(player);
+        let position = self.unit.actor.stage_position.into();
+        // A grab can move the roots into different blocks. The selected
+        // hero still owns the motion bank while the other sees this actor.
         let visible = m.practice.keep_active
-            || stage.object_visible(
-                player.position.into(),
-                self.unit.actor.stage_position.into(),
-            );
+            || stage.object_visible(player.position.into(), position)
+            || paired
+                && m.combat.players[1]
+                    .as_ref()
+                    .is_some_and(|other| stage.object_visible(other.position.into(), position));
         if !self.active(data, m, visible, paired) {
             return false;
         }

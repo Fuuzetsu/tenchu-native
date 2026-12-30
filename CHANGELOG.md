@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- A Kurenai guard in a co-op grab now stays active while either hero
+  can see the guard’s room. The original target keeps the grab until
+  it finishes.
+
 - Kurenai artwork packs can add movement to character meshes through
   **F1 → Secondary motion**. The [artwork guide](docs/kurenai-artwork.md#secondary-motion)
   includes an example for Rin’s starting outfit.
